@@ -4,6 +4,11 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+### Security
+
+- The lock moves `serde_json` to 1.0.157, past RUSTSEC-2026-0649, -0650
+  (parsing a `Value` from untrusted input can overflow the stack) and -0659.
+
 ### Fixed
 
 - `levels_above`, `levels_below` and `storey_end` (and `slab-contact`'s
@@ -52,6 +57,9 @@ All notable changes are documented here. This project follows Semantic Versionin
   of a layer, profile or constituent set agree on `MaterialSet`; a kept
   mesh's colour carries no source, so it reads as before. The door-items
   derivation key names `ifc-geometry` 0.34.1.
+- With `axiolid-mesh-compile` 0.3.50, a curved operand that a plane face cuts
+  obliquely is meshed more finely, so the cut stays within the chord budget:
+  such a body has more triangles (axiolid/kernel#380).
 - With `axiolid-mesh-compile` 0.3.47, a boolean whose mesh has more shells
   than its exact result is unmeasured by that name, where it was bounded
   without checking them, and a section run along a curve whose frame is read

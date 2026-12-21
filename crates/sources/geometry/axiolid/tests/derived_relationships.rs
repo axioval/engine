@@ -605,6 +605,71 @@ fn a_straddling_extent_or_an_unmeasured_level_refuses() {
     ));
 }
 
+#[test]
+fn storeys_sharing_an_elevation_refuse_only_the_spaces_that_may_reach_them() {
+    // `ug` and `fg` share the band 0..3 (next elevation `og` at 3); the
+    // spaces on `og` and above do not reach it.
+    let build = |reason: &str| {
+        let geometry = AxiolidGeometry::new()
+            .with_mesh(id("cellar"), cuboid([0.0, 0.0, 0.0], [4.0, 4.0, 3.0]))
+            .with_mesh(id("upper"), cuboid([10.0, 0.0, 3.0], [14.0, 4.0, 6.0]))
+            .with_mesh(id("tall"), cuboid([20.0, 0.0, 1.5], [24.0, 4.0, 6.0]));
+        handle(
+            ["cellar", "upper", "tall"]
+                .into_iter()
+                .fold(
+                    AxiolidDerivedRelationshipService::new(geometry),
+                    |service, space| service.with_space(id(space)),
+                )
+                .with_shared_level(id("ug"), 0.0, Some(3.0), reason)
+                .with_shared_level(id("fg"), 0.0, Some(3.0), reason)
+                .with_level(id("og"), 3.0, Some(6.0)),
+        )
+    };
+    let sharing = build("another storey shares its elevation");
+    let levels = ["ug", "fg", "og"];
+    // Away from the shared band: decided as before.
+    let (upper, _) = select(
+        &sharing,
+        "upper",
+        &levels,
+        SPANS,
+        TraversalDirection::Forward,
+    )
+    .unwrap();
+    assert_eq!(upper, ["og"]);
+    // 0.5 m into the band is under the overlap, as for a measured level.
+    let brush_geometry =
+        AxiolidGeometry::new().with_mesh(id("brush"), cuboid([0.0, 0.0, 2.5], [4.0, 4.0, 6.0]));
+    let brushing = handle(
+        AxiolidDerivedRelationshipService::new(brush_geometry)
+            .with_space(id("brush"))
+            .with_shared_level(id("ug"), 0.0, Some(3.0), "shared")
+            .with_level(id("og"), 3.0, Some(6.0)),
+    );
+    let (brush, _) = select(
+        &brushing,
+        "brush",
+        &["ug", "og"],
+        SPANS,
+        TraversalDirection::Forward,
+    )
+    .unwrap();
+    assert_eq!(brush, ["og"]);
+    // Within or reaching into it: undecided, with the cause named.
+    for space in ["cellar", "tall"] {
+        match select(&sharing, space, &levels, SPANS, TraversalDirection::Forward) {
+            Err(RelationshipSelectionError::Unavailable(message)) => {
+                assert!(
+                    message.contains("another storey shares its elevation"),
+                    "{message}"
+                );
+            }
+            other => panic!("{space}: {other:?}"),
+        }
+    }
+}
+
 const INTERSECTS: &str = "axioval:derived.intersects";
 
 /// A 0.3 m square beam `beam` 6 m along x; a duct `through` crossing it

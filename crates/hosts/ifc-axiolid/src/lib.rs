@@ -3815,8 +3815,9 @@ fn storey_height(source: &Parsed, entity: EntityId) -> Height {
 /// Declares every `IfcBuildingStorey` a level for `spans-level`: its band
 /// runs from its placement's height up to the next storey's of the same
 /// parent (open above for the highest). A storey whose placement cannot be
-/// read, is tilted, or shares its height with a sibling has no band, so a
-/// request it could answer refuses.
+/// read or is tilted has no band, so every request refuses. Storeys sharing
+/// a height share one band (up to the next greater height), and a space that
+/// may reach it refuses, as it cannot be told to which of them it belongs.
 fn with_levels(
     mut service: AxiolidDerivedRelationshipService,
     parsed: &BTreeMap<SourceId, Parsed>,
@@ -3852,12 +3853,20 @@ fn with_levels(
             service = match height {
                 Err(reason) => service.with_unmeasured_level(level, reason),
                 #[allow(clippy::float_cmp)]
-                Ok(height) if heights.iter().filter(|other| **other == height).count() > 1 => {
-                    service.with_unmeasured_level(level, "another storey shares its elevation")
-                }
                 Ok(height) => {
+                    // The band ends at the next *distinct* elevation, so
+                    // storeys at one elevation have the same band.
                     let top = heights.iter().copied().find(|other| *other > height);
-                    service.with_level(level, height, top)
+                    if heights.iter().filter(|other| **other == height).count() > 1 {
+                        service.with_shared_level(
+                            level,
+                            height,
+                            top,
+                            "another storey shares its elevation",
+                        )
+                    } else {
+                        service.with_level(level, height, top)
+                    }
                 }
             };
         }

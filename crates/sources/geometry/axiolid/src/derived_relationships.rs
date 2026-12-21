@@ -149,6 +149,26 @@ pub struct AxiolidDerivedRelationshipService {
     declared: Arc<Declared>,
 }
 
+/// A declared level's height band, bottom and top (open above for the
+/// highest).
+#[derive(Clone)]
+enum Level {
+    /// A band no other level shares.
+    Measured(f64, Option<f64>),
+    /// The band a level shares with another at the same elevation, which
+    /// of them a space belongs to being unstated: a space whose extent
+    /// cannot reach the band is decided, one that may reach it refuses.
+    Shared(f64, Option<f64>, String),
+    /// A level with no band at all, or an invalid one: it could be the
+    /// answer for any space.
+    Unmeasured(String),
+}
+
+/// Whether `bottom` and `top` bound a band: finite, `top` above `bottom`.
+fn valid_band(bottom: f64, top: Option<f64>) -> bool {
+    bottom.is_finite() && top.is_none_or(|top| top.is_finite() && top > bottom)
+}
+
 /// What a derived-relationship service derives over: the geometry and the
 /// host's declarations. What it derives of them (each subject's edges, the
 /// declared spaces' bodies, each pair's intersection) is the check's
@@ -162,7 +182,7 @@ pub(crate) struct Declared {
     spaces: BTreeSet<ObjectId>,
     /// Each declared level's height band, bottom and top (open above for
     /// the highest), or why it has none.
-    levels: BTreeMap<ObjectId, Result<(f64, Option<f64>), String>>,
+    levels: BTreeMap<ObjectId, Level>,
     openings: BTreeSet<ObjectId>,
     /// Walls and slabs, the subjects of `adjacent-across`.
     separators: BTreeSet<ObjectId>,
@@ -211,10 +231,35 @@ impl AxiolidDerivedRelationshipService {
     /// which level comes next is semantic, so the host states both.
     #[must_use]
     pub fn with_level(self, level: ObjectId, bottom: f64, top: Option<f64>) -> Self {
-        let band = if bottom.is_finite() && top.is_none_or(|top| top.is_finite() && top > bottom) {
-            Ok((bottom, top))
+        let band = if valid_band(bottom, top) {
+            Level::Measured(bottom, top)
         } else {
-            Err(format!(
+            Level::Unmeasured(format!(
+                "level {level} has no height band from {bottom} to {top:?}"
+            ))
+        };
+        self.declare(|declared| {
+            declared.levels.insert(level, band);
+        })
+    }
+
+    /// Declares a level whose band, from `bottom` up to `top` (the next
+    /// elevation above, open for the highest), another level shares, so
+    /// which of them a space belongs to is not stated. A `spans-level`
+    /// request decides a space whose extent cannot reach the band and
+    /// refuses one that may, naming `reason`.
+    #[must_use]
+    pub fn with_shared_level(
+        self,
+        level: ObjectId,
+        bottom: f64,
+        top: Option<f64>,
+        reason: impl Into<String>,
+    ) -> Self {
+        let band = if valid_band(bottom, top) {
+            Level::Shared(bottom, top, reason.into())
+        } else {
+            Level::Unmeasured(format!(
                 "level {level} has no height band from {bottom} to {top:?}"
             ))
         };
@@ -229,7 +274,9 @@ impl AxiolidDerivedRelationshipService {
     #[must_use]
     pub fn with_unmeasured_level(self, level: ObjectId, reason: impl Into<String>) -> Self {
         self.declare(|declared| {
-            declared.levels.insert(level, Err(reason.into()));
+            declared
+                .levels
+                .insert(level, Level::Unmeasured(reason.into()));
         })
     }
 
@@ -798,12 +845,24 @@ impl Declared {
         );
         let mut derived = Derived::default();
         for (level, band) in &self.levels {
-            let (floor, ceiling) = band.clone()?;
+            let (floor, ceiling, shared) = match band {
+                Level::Measured(floor, ceiling) => (*floor, *ceiling, None),
+                Level::Shared(floor, ceiling, reason) => (*floor, *ceiling, Some(reason)),
+                Level::Unmeasured(reason) => return Err(reason.clone()),
+            };
             let ceiling = ceiling.unwrap_or(f64::INFINITY);
             // The least and most the extent can reach into the band.
             let least = (top - deviation).min(ceiling) - (bottom + deviation).max(floor);
             let most = (top + deviation).min(ceiling) - (bottom - deviation).max(floor);
-            if least > 0.0 && least >= sure_need {
+            if let Some(reason) = shared {
+                if most > 0.0 && most >= possible_need {
+                    return Err(format!(
+                        "whether space {subject} spans level {level} is undecided: {reason}, \
+                         and its extent {bottom}..{top} ± {deviation} may reach into the band \
+                         from {floor}"
+                    ));
+                }
+            } else if least > 0.0 && least >= sure_need {
                 derived.edges.push(Edge {
                     target: level.clone(),
                     note: format!(

@@ -13,6 +13,12 @@ All notable changes are documented here. This project follows Semantic Versionin
   works; a concept with the id `Elevation` is still taken first. No such
   concept, or several, is an invalid declaration naming the requirement,
   never a guess ([#511](https://github.com/axioval/engine/issues/511)).
+- `axioval:derived.spans-level` no longer leaves every space of a model
+  undecided when storeys share an elevation. Storeys at one elevation share
+  one band, up to the next greater elevation; a space whose extent cannot
+  reach that band is decided as before, and one that may reach it stays not
+  evaluated, naming that another storey shares its elevation
+  ([#513](https://github.com/axioval/engine/issues/513)).
 - A space whose extruded profile has a corner next to collinear ones reads as
   a closed solid, so containment and adjacency read it (`axiolid-mesh-compile`
   0.3.47, #477).

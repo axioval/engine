@@ -18,6 +18,7 @@
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
+use axioval_engine::ConceptBindings;
 use axioval_engine::template::Template;
 use axioval_engine::{
     CapabilityEvaluation, CompiledRule, NotEvaluatedReason, ParameterDescriptor, RuleCapability,
@@ -87,11 +88,36 @@ impl RuleCapability for SlabContact {
     }
 }
 
-/// The attribute storeys are ordered by.
-const ELEVATION: PropertyRef<'static> = PropertyRef {
-    set: Some(ATTRIBUTE_SET),
-    name: "Elevation",
-};
+/// The source attribute storeys are ordered by.
+const ELEVATION: &str = "Elevation";
+
+/// The property concept that reads [`ELEVATION`] in `source`.
+///
+/// A plan compiled from packages names concepts, not source attributes, so
+/// the attribute is the concept whose id is `Elevation` or, as for every
+/// rule property, the one whose external name in the source's type system is
+/// `Elevation` (#511): a package that prefixes its ids works. None, or
+/// several, is refused with the requirement named. Without bindings (a host
+/// evaluating in the source's own vocabulary) the attribute is its own name.
+fn elevation_concept(context: &RuleContext<'_>, source: &SourceId) -> Result<String, Unavailable> {
+    let Some(bindings) = context.services.get::<ConceptBindings>() else {
+        return Ok(ELEVATION.to_owned());
+    };
+    bindings
+        .property_named(ELEVATION, source)
+        .map(ToOwned::to_owned)
+        .map_err(|error| {
+            let (reason, message) = axioval_engine::binding_reason(&error);
+            (
+                reason,
+                format!(
+                    "storeys are ordered by their `{ELEVATION}` attribute, which needs exactly \
+                     one property concept named `{ELEVATION}` (its id or its external name): \
+                     {message}"
+                ),
+            )
+        })
+}
 
 /// Every selected storey's elevation, and the lowest and highest per source.
 #[derive(Clone)]
@@ -125,8 +151,20 @@ pub(crate) fn ordered(
 ) -> Result<Storeys, Unavailable> {
     let mut elevations = BTreeMap::new();
     let mut extremes: BTreeMap<SourceId, (f64, f64)> = BTreeMap::new();
+    let mut concepts: BTreeMap<SourceId, String> = BTreeMap::new();
     for storey in universe {
-        let resolved = resolve(context, storey, ELEVATION)?;
+        if !concepts.contains_key(&storey.id.source) {
+            let concept = elevation_concept(context, &storey.id.source)?;
+            concepts.insert(storey.id.source.clone(), concept);
+        }
+        let resolved = resolve(
+            context,
+            storey,
+            PropertyRef {
+                set: Some(ATTRIBUTE_SET),
+                name: &concepts[&storey.id.source],
+            },
+        )?;
         let Some(PropertyValue::Quantity {
             value,
             dimension: QuantityDimension::Length,

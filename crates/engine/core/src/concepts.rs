@@ -76,6 +76,28 @@ pub enum BindingError {
         /// Distinct candidate names, sorted.
         names: Vec<String>,
     },
+    /// No property concept has the external name in the source's declared
+    /// type systems.
+    #[error("no {kind} concept has the external name `{name}` in type systems {type_systems:?}")]
+    NoConceptNamed {
+        /// Catalog the concept was looked up in.
+        kind: ConceptKind,
+        /// The external name asked for.
+        name: String,
+        /// Type systems the source declared.
+        type_systems: Vec<String>,
+    },
+    /// Several concepts have the external name in the source's declared
+    /// type systems, and none is the concept whose id is the name itself.
+    #[error("{kind} concepts {concepts:?} all have the external name `{name}`")]
+    AmbiguousName {
+        /// Catalog the concepts were looked up in.
+        kind: ConceptKind,
+        /// The external name asked for.
+        name: String,
+        /// Their identifiers, sorted.
+        concepts: Vec<String>,
+    },
 }
 
 /// Canonical concepts of every definition package a ruleset loaded.
@@ -223,6 +245,56 @@ impl ConceptBindings {
     /// Source name of a property-set concept.
     pub fn property_set(&self, concept: &str, source: &SourceId) -> Result<&str, BindingError> {
         self.bind(ConceptKind::PropertySet, concept, source)
+    }
+
+    /// The property concept a capability reads by the name its source gives
+    /// it, for a capability that must read one attribute whatever id the
+    /// definition package chose (#511).
+    ///
+    /// A concept whose id is `external` wins, as before. Otherwise the one
+    /// property concept whose external name in a type system the source
+    /// declares is `external` (a package may prefix its ids). No such
+    /// concept, or several, is refused; never one picked.
+    ///
+    /// # Errors
+    ///
+    /// A source with no declared type system, no concept or several named
+    /// `external`, or a concept that cannot bind.
+    pub fn property_named(&self, external: &str, source: &SourceId) -> Result<&str, BindingError> {
+        let key = (ConceptKind::Property, external.to_owned());
+        if let Some(((_, id), _)) = self.catalog.entries.get_key_value(&key) {
+            return Ok(id);
+        }
+        let declared = self
+            .type_systems
+            .get(source)
+            .filter(|systems| !systems.is_empty())
+            .ok_or_else(|| BindingError::UndeclaredTypeSystem(source.clone()))?;
+        let named: Vec<&str> = self
+            .catalog
+            .entries
+            .iter()
+            .filter(|((kind, _), names)| {
+                *kind == ConceptKind::Property
+                    && names.iter().any(|name| {
+                        name.name == external && declared.iter().any(|s| **s == *name.type_system)
+                    })
+            })
+            .map(|((_, id), _)| id.as_str())
+            .collect();
+        match named.as_slice() {
+            [id] => Ok(id),
+            [] => Err(BindingError::NoConceptNamed {
+                kind: ConceptKind::Property,
+                name: external.to_owned(),
+                type_systems: declared.iter().map(ToString::to_string).collect(),
+            }),
+            _ => Err(BindingError::AmbiguousName {
+                kind: ConceptKind::Property,
+                name: external.to_owned(),
+                concepts: named.iter().map(ToString::to_string).collect(),
+            }),
+        }
     }
 
     fn bind(
@@ -419,7 +491,9 @@ impl SnapshotBoundService for TypeHierarchyServiceHandle {
 #[must_use]
 pub fn binding_reason(error: &BindingError) -> (axioval_ir::NotEvaluatedReason, String) {
     let reason = match error {
-        BindingError::UnknownConcept { .. } => axioval_ir::NotEvaluatedReason::InvalidDeclaration,
+        BindingError::UnknownConcept { .. }
+        | BindingError::NoConceptNamed { .. }
+        | BindingError::AmbiguousName { .. } => axioval_ir::NotEvaluatedReason::InvalidDeclaration,
         _ => axioval_ir::NotEvaluatedReason::UnboundConcept,
     };
     (reason, error.to_string())

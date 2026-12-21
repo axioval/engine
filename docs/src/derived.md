@@ -2058,7 +2058,16 @@ anchor open.
 storeys of the object's source above and below its one storey by their
 `Elevation` attribute, as `slab-contact` leaves out the top or bottom
 storey: 0 on the top or bottom one. An object on no storey or several, or a
-storey without a length elevation, is open.
+storey without a length elevation, is open. `storey_end` orders storeys the
+same way.
+
+The attribute is read through the property concept named `Elevation`, found
+as a rule's properties are: the concept whose id is `Elevation`, else the one
+property concept whose external name in a type system the source declares is
+`Elevation`, so a package may prefix its ids (`t.attr.Elevation`). Where no
+concept carries the name, or several do and none has the id `Elevation`, every
+object is open as an invalid declaration naming the requirement (and the
+concepts), never one picked.
 
 ### Stacks, shelving, extents and meshes
 

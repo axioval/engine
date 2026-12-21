@@ -6,6 +6,13 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- `levels_above`, `levels_below` and `storey_end` (and `slab-contact`'s
+  storey skipping) read the storeys' `Elevation` attribute through the
+  property concept whose external name is `Elevation`, as rule properties
+  resolve, so a definition package that prefixes its ids (`t.Elevation`)
+  works; a concept with the id `Elevation` is still taken first. No such
+  concept, or several, is an invalid declaration naming the requirement,
+  never a guess ([#511](https://github.com/axioval/engine/issues/511)).
 - A space whose extruded profile has a corner next to collinear ones reads as
   a closed solid, so containment and adjacency read it (`axiolid-mesh-compile`
   0.3.47, #477).

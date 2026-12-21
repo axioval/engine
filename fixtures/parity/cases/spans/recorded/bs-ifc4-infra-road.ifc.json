@@ -1568,7 +1568,7 @@
       "evidence": [
         {
           "exact": true,
-          "locator": "vertical-extent:ifc-step:bs-ifc4-infra-road.ifc/#761",
+          "locator": "parking_bay;min_width=@min_width;max_width=@max_width;min_length=@min_length;max_length=@max_length;min_height=@min_height;max_height=@max_height;aisles=@aisles;aisle_reach=@aisle_reach;orientation=@orientation;angle_tolerance=@angle_tolerance;obstacles=@obstacles;obstruction_reach=@obstruction_reach;end_obstructions=@end_obstructions;side_obstructions=@side_obstructions;applies_when=@applies_when;orientations=@orientations;end_states=@end_states;side_states=@side_states;side_zone_length=@side_zone_length;neighbour_reach=@neighbour_reach;selection=@selection#3",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
@@ -2051,7 +2051,7 @@
       "rule_id": "centre-line-against-wall"
     },
     {
-      "message": "centre line: the walls beside ifc-step:bs-ifc4-infra-road.ifc/#761 cannot be measured: plan span unavailable: the least-area rectangle of ifc-step:bs-ifc4-infra-road.ifc/#761 is tied, so its sides are not the footprint's own",
+      "message": "centre line: front not decided: no side of ifc-step:bs-ifc4-infra-road.ifc/#761 is surely nearer a wall than the others",
       "object_id": {
         "local_id": "#761",
         "source": {
@@ -2147,7 +2147,7 @@
       "rule_id": "parking-filter"
     },
     {
-      "message": "length along the bay's own axes is 20 m; at most 6 m, if the bound applies to it: its orientation may be parallel or unclear (ifc-step:bs-ifc4-infra-road.ifc/#761 may be a neighbour within reach; several orientations enclose ifc-step:bs-ifc4-infra-road.ifc/#761 with the least area; the centres of ifc-step:bs-ifc4-infra-road.ifc/#744 and ifc-step:bs-ifc4-infra-road.ifc/#761 are too close to tell where one lies from the other; the centres of ifc-step:bs-ifc4-infra-road.ifc/#744 and ifc-step:bs-ifc4-infra-road.ifc/#823 are too close to tell where one lies from the other; the centres of ifc-step:bs-ifc4-infra-road.ifc/#744 and ifc-step:bs-ifc4-infra-road.ifc/#839 are too close to tell where one lies from the other)",
+      "message": "length along the bay's own axes is 20 m; at most 6 m, if the bound applies to it: its orientation may be parallel or unclear (the centres of ifc-step:bs-ifc4-infra-road.ifc/#744 and ifc-step:bs-ifc4-infra-road.ifc/#761 are too close to tell where one lies from the other; the centres of ifc-step:bs-ifc4-infra-road.ifc/#744 and ifc-step:bs-ifc4-infra-road.ifc/#823 are too close to tell where one lies from the other; the centres of ifc-step:bs-ifc4-infra-road.ifc/#744 and ifc-step:bs-ifc4-infra-road.ifc/#839 are too close to tell where one lies from the other)",
       "object_id": {
         "local_id": "#744",
         "source": {
@@ -2159,7 +2159,7 @@
       "rule_id": "parking-filter"
     },
     {
-      "message": "its own axes are unknown: several orientations enclose ifc-step:bs-ifc4-infra-road.ifc/#761 with the least area; its orientation may be parallel or perpendicular or angled or unclear (ifc-step:bs-ifc4-infra-road.ifc/#645 may be a neighbour within reach; ifc-step:bs-ifc4-infra-road.ifc/#659 may be a neighbour within reach; ifc-step:bs-ifc4-infra-road.ifc/#672 may be a neighbour within reach; ifc-step:bs-ifc4-infra-road.ifc/#685 may be a neighbour within reach; ifc-step:bs-ifc4-infra-road.ifc/#744 may be a neighbour within reach; ifc-step:bs-ifc4-infra-road.ifc/#823 may be a neighbour within reach; ifc-step:bs-ifc4-infra-road.ifc/#839 may be a neighbour within reach; several orientations enclose ifc-step:bs-ifc4-infra-road.ifc/#761 with the least area)",
+      "message": "length along the bay's own axes is 20 m; at most 6 m, if the bound applies to it: its orientation may be parallel or unclear (the centres of ifc-step:bs-ifc4-infra-road.ifc/#761 and ifc-step:bs-ifc4-infra-road.ifc/#744 are too close to tell where one lies from the other; the centres of ifc-step:bs-ifc4-infra-road.ifc/#761 and ifc-step:bs-ifc4-infra-road.ifc/#823 are too close to tell where one lies from the other; the centres of ifc-step:bs-ifc4-infra-road.ifc/#761 and ifc-step:bs-ifc4-infra-road.ifc/#839 are too close to tell where one lies from the other)",
       "object_id": {
         "local_id": "#761",
         "source": {
@@ -2171,7 +2171,7 @@
       "rule_id": "parking-filter"
     },
     {
-      "message": "length along the bay's own axes is 20 m; at most 6 m, if the bound applies to it: its orientation may be parallel or unclear (ifc-step:bs-ifc4-infra-road.ifc/#761 may be a neighbour within reach; several orientations enclose ifc-step:bs-ifc4-infra-road.ifc/#761 with the least area; the centres of ifc-step:bs-ifc4-infra-road.ifc/#823 and ifc-step:bs-ifc4-infra-road.ifc/#744 are too close to tell where one lies from the other; the centres of ifc-step:bs-ifc4-infra-road.ifc/#823 and ifc-step:bs-ifc4-infra-road.ifc/#761 are too close to tell where one lies from the other; the centres of ifc-step:bs-ifc4-infra-road.ifc/#823 and ifc-step:bs-ifc4-infra-road.ifc/#839 are too close to tell where one lies from the other)",
+      "message": "length along the bay's own axes is 20 m; at most 6 m, if the bound applies to it: its orientation may be parallel or unclear (the centres of ifc-step:bs-ifc4-infra-road.ifc/#823 and ifc-step:bs-ifc4-infra-road.ifc/#744 are too close to tell where one lies from the other; the centres of ifc-step:bs-ifc4-infra-road.ifc/#823 and ifc-step:bs-ifc4-infra-road.ifc/#761 are too close to tell where one lies from the other; the centres of ifc-step:bs-ifc4-infra-road.ifc/#823 and ifc-step:bs-ifc4-infra-road.ifc/#839 are too close to tell where one lies from the other)",
       "object_id": {
         "local_id": "#823",
         "source": {
@@ -2183,7 +2183,7 @@
       "rule_id": "parking-filter"
     },
     {
-      "message": "length along the bay's own axes is 20 m; at most 6 m, if the bound applies to it: its orientation may be parallel or unclear (ifc-step:bs-ifc4-infra-road.ifc/#761 may be a neighbour within reach; several orientations enclose ifc-step:bs-ifc4-infra-road.ifc/#761 with the least area; the centres of ifc-step:bs-ifc4-infra-road.ifc/#839 and ifc-step:bs-ifc4-infra-road.ifc/#744 are too close to tell where one lies from the other; the centres of ifc-step:bs-ifc4-infra-road.ifc/#839 and ifc-step:bs-ifc4-infra-road.ifc/#761 are too close to tell where one lies from the other; the centres of ifc-step:bs-ifc4-infra-road.ifc/#839 and ifc-step:bs-ifc4-infra-road.ifc/#823 are too close to tell where one lies from the other)",
+      "message": "length along the bay's own axes is 20 m; at most 6 m, if the bound applies to it: its orientation may be parallel or unclear (the centres of ifc-step:bs-ifc4-infra-road.ifc/#839 and ifc-step:bs-ifc4-infra-road.ifc/#744 are too close to tell where one lies from the other; the centres of ifc-step:bs-ifc4-infra-road.ifc/#839 and ifc-step:bs-ifc4-infra-road.ifc/#761 are too close to tell where one lies from the other; the centres of ifc-step:bs-ifc4-infra-road.ifc/#839 and ifc-step:bs-ifc4-infra-road.ifc/#823 are too close to tell where one lies from the other)",
       "object_id": {
         "local_id": "#839",
         "source": {
@@ -2229,42 +2229,6 @@
       },
       "reason": "incomplete_evidence",
       "rule_id": "parking-filter"
-    },
-    {
-      "message": "its own axes are unknown: several orientations enclose ifc-step:bs-ifc4-infra-road.ifc/#761 with the least area",
-      "object_id": {
-        "local_id": "#761",
-        "source": {
-          "document": "bs-ifc4-infra-road.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "parking-oriented"
-    },
-    {
-      "message": "whether the bay is parallel to an aisle is unknown: several orientations enclose ifc-step:bs-ifc4-infra-road.ifc/#761 with the least area; several orientations enclose ifc-step:bs-ifc4-infra-road.ifc/#761 with the least area; several orientations enclose ifc-step:bs-ifc4-infra-road.ifc/#761 with the least area; several orientations enclose ifc-step:bs-ifc4-infra-road.ifc/#761 with the least area; several orientations enclose ifc-step:bs-ifc4-infra-road.ifc/#761 with the least area; several orientations enclose ifc-step:bs-ifc4-infra-road.ifc/#761 with the least area; several orientations enclose ifc-step:bs-ifc4-infra-road.ifc/#761 with the least area",
-      "object_id": {
-        "local_id": "#761",
-        "source": {
-          "document": "bs-ifc4-infra-road.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "parking-oriented"
-    },
-    {
-      "message": "its own axes are unknown: several orientations enclose ifc-step:bs-ifc4-infra-road.ifc/#761 with the least area",
-      "object_id": {
-        "local_id": "#761",
-        "source": {
-          "document": "bs-ifc4-infra-road.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "parking-sizes"
     }
   ],
   "rules": [
@@ -2348,14 +2312,14 @@
     {
       "checked": 32,
       "failed": 0,
-      "not_evaluated": 1,
+      "not_evaluated": 0,
       "rule_id": "parking-oriented",
-      "status": "not_evaluated"
+      "status": "passed"
     },
     {
       "checked": 32,
       "failed": 32,
-      "not_evaluated": 1,
+      "not_evaluated": 0,
       "rule_id": "parking-sizes",
       "status": "failed"
     },

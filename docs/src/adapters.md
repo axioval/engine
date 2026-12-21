@@ -953,6 +953,23 @@ tessellated footprint widens every half extent and the centre by its chord
 deviation and has an unproven orientation. This is the adapter's one
 rectangle: sections and the shelf layout below use the same computation.
 
+The kernel's choice is exact over the coordinates it is given, but a building
+turned against the project's axes places a plain rectangle's corners with
+rounding, so the edge along one side and the one along the next, a quarter turn
+on, enclose areas that differ in the last digits or tie exactly, and the
+kernel counts two orientations (#519). An exact footprint's orientation is
+therefore settled over every hull edge: each corner lies within 16 machine
+epsilons of the largest coordinate `M` of the exact one (the placement
+rounding), so two measurements of one half extent differ by at most
+`e = 64 ε M`. The orientations whose area is within the area that bound moves
+(`4e(h₀ + h₁ + l₀ + l₁) + 8e²`) of the least are the near-least ones. If their
+half extents agree within `4e`, the most that area admits, and their axes agree
+up to quarter turns within the turn `e` allows the shorter side, they are one
+orientation: the half extents grow to hold them (each widened by `e`), the
+centre radius by the farthest centre, and the axes' turn by the farthest axis.
+Otherwise, such as a hexagon whose rectangles differ in side length, the
+orientation is tied and the sides are refused, whatever the rounding.
+
 Recesses are the pockets between a footprint's outer boundary and its convex
 hull. On a simple counter-clockwise ring the ring vertices on the hull's
 boundary follow the hull in order, and between two consecutive ones any

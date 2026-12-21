@@ -19,6 +19,16 @@ All notable changes are documented here. This project follows Semantic Versionin
   reach that band is decided as before, and one that may reach it stays not
   evaluated, naming that another storey shares its elevation
   ([#513](https://github.com/axioval/engine/issues/513)).
+- `rectangle_side` (length and width) reads a plain rectangular space in a
+  building turned against the project's axes. The turned placement rounds the
+  rectangle's corners, so the orientations along two neighbouring edges tied
+  exactly (or differed in the last digits) and the space was refused as having
+  several least-area orientations. Orientations whose area is within the
+  rounding bound of the least and whose rectangles agree within it are now one,
+  the sides widened by that bound (`64 ε M` of the largest coordinate, four
+  times the placement rounding); a footprint with truly different least-area
+  rectangles, rounded or not, stays tied and refused
+  ([#519](https://github.com/axioval/engine/issues/519)).
 - A space whose extruded profile has a corner next to collinear ones reads as
   a closed solid, so containment and adjacency read it (`axiolid-mesh-compile`
   0.3.47, #477).

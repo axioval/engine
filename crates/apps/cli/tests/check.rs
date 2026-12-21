@@ -28134,3 +28134,116 @@ fn with_geometry_a_triangle_count_rule_meshes_only_its_subjects() {
     assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
     assert_eq!(report_text(&selected), report_text(&every));
 }
+
+/// A building whose placement turns the x axis to `(0.6, 0.8, 0)`, holding
+/// the spaces `boxes` lists as `[x0, y0, x1, y1]`, each a closed
+/// `IfcPolygonalFaceSet` of exact local coordinates, 2.60 m high, under an
+/// identity placement (#519). Space `i` is `#(119 + 20 i)`.
+fn rotated_building_with_spaces(boxes: &[[f64; 4]]) -> String {
+    let mut spaces: Vec<String> = Vec::new();
+    for (index, [x0, y0, x1, y1]) in boxes.iter().enumerate() {
+        let first = 100 + 20 * u32::try_from(index).unwrap();
+        let [points, set, shape, definition, space] = [0, 1, 2, 3, 19].map(|offset| first + offset);
+        let corners = [
+            (x0, y0, 0.0),
+            (x1, y0, 0.0),
+            (x1, y1, 0.0),
+            (x0, y1, 0.0),
+            (x0, y0, 2.6),
+            (x1, y0, 2.6),
+            (x1, y1, 2.6),
+            (x0, y1, 2.6),
+        ];
+        let coordinates: Vec<String> = corners
+            .iter()
+            .map(|(x, y, z)| format!("({x:?},{y:?},{z:?})"))
+            .collect();
+        let rings = [
+            [1, 4, 3, 2],
+            [5, 6, 7, 8],
+            [1, 2, 6, 5],
+            [2, 3, 7, 6],
+            [3, 4, 8, 7],
+            [4, 1, 5, 8],
+        ];
+        let mut faces: Vec<String> = Vec::new();
+        let mut references = Vec::new();
+        for (face, ring) in rings.iter().enumerate() {
+            let id = first + 4 + u32::try_from(face).unwrap();
+            faces.push(format!(
+                "#{id}=IFCINDEXEDPOLYGONALFACE(({},{},{},{}));\n",
+                ring[0], ring[1], ring[2], ring[3]
+            ));
+            references.push(format!("#{id}"));
+        }
+        spaces.push(format!(
+            "#{points}=IFCCARTESIANPOINTLIST3D(({}),$);\n{}\
+             #{set}=IFCPOLYGONALFACESET(#{points},.T.,({}),$);\n\
+             #{shape}=IFCSHAPEREPRESENTATION(#5,'Body','Tessellation',(#{set}));\n\
+             #{definition}=IFCPRODUCTDEFINITIONSHAPE($,$,(#{shape}));\n\
+             #{space}=IFCSPACE('00000000000000000000{space}',$,$,$,$,#3,#{definition},$,.ELEMENT.,$,$);\n",
+            coordinates.join(","),
+            faces.concat(),
+            references.join(","),
+        ));
+    }
+    format!(
+        "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('n','t',(''),(''),'p','o','a');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n\
+         #1=IFCCARTESIANPOINT((0.,0.,0.));\n\
+         #2=IFCAXIS2PLACEMENT3D(#1,$,$);\n\
+         #4=IFCDIRECTION((0.,0.,1.));\n\
+         #5=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#2,$);\n\
+         #6=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n\
+         #7=IFCUNITASSIGNMENT((#6));\n\
+         #8=IFCPROJECT('0000000000000000000008',$,'P',$,$,$,$,(#5),#7);\n\
+         #11=IFCDIRECTION((0.6,0.8,0.));\n\
+         #12=IFCAXIS2PLACEMENT3D(#1,#4,#11);\n\
+         #13=IFCLOCALPLACEMENT($,#12);\n\
+         #10=IFCBUILDING('0000000000000000000010',$,'B',$,$,#13,$,$,.ELEMENT.,$,$,$);\n\
+         #3=IFCLOCALPLACEMENT(#13,#2);\n\
+         {}ENDSEC;\nEND-ISO-10303-21;\n",
+        spaces.concat()
+    )
+}
+
+/// #519 end to end: the sides of a rectangular space are measured in a
+/// building turned against the project's axes.
+#[test]
+fn with_geometry_a_rectangular_space_in_a_rotated_building_has_its_own_axes() {
+    let case = Case::new("geometry-rotated-rectangle-side");
+    let model = rotated_building_with_spaces(&[[0.0, 0.0, 4.0, 4.0], [5.0, 0.0, 9.0, 3.0]]);
+    let side = |name: &str| {
+        case.geometry_rule(
+            &model,
+            &[("space", "IfcSpace")],
+            "axioval:capability.expression",
+            &registry_signature("axioval:capability.expression"),
+            entity("space"),
+            json!({"requirement": {"type": "expression", "value": {
+                "kind": "compare", "operator": "greaterThanOrEquals", "label": "value",
+                "left": {"kind": "property", "propertySet": "axioval:measured", "property": name},
+                "right": {"kind": "literal",
+                          "value": {"type": "quantity", "value": 3.5, "unit": "m"}}}}}),
+        )
+    };
+    let judged = |result: &Value, key: &str| -> Vec<String> {
+        let mut objects: Vec<String> = result["report"][key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|entry| entry["object_id"]["local_id"].as_str())
+            .map(str::to_owned)
+            .collect();
+        objects.sort();
+        objects
+    };
+    // Both lengths (4 m) reach 3.5 m; the 4 x 3 m space's width does not.
+    let (output, result) = side("rectangle_side;side=length");
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(judged(&result, "findings").is_empty(), "{result:#}");
+    assert!(judged(&result, "not_evaluated").is_empty(), "{result:#}");
+    let (output, result) = side("rectangle_side;side=width");
+    assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
+    assert_eq!(judged(&result, "findings"), ["#139"], "{result:#}");
+    assert!(judged(&result, "not_evaluated").is_empty(), "{result:#}");
+}

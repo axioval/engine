@@ -39,7 +39,8 @@
 //! extents along the measured axes lie within `d` of the measured ones, but
 //! which orientation encloses the true footprint with least area is not
 //! known: its orientation is unproven. Several orientations of least area
-//! (up to quarter turns) are tied.
+//! (up to quarter turns) are tied, unless they are one within the rounding
+//! of the footprint's coordinates (`merge_near_ties`, #519).
 //!
 //! A section, the intersection of several exact footprints, takes its width
 //! and length from the same rectangle over its outer vertices, and only
@@ -318,6 +319,159 @@ impl Enclosing {
     }
 }
 
+/// The rectangle the kernel chose, with its half extents as numbers.
+struct Chosen {
+    axes: [[f64; 2]; 2],
+    centre: [f64; 2],
+    halves: [f64; 2],
+}
+
+/// What the other near-least orientations of a footprint say of the chosen
+/// rectangle.
+enum Merged {
+    /// No other orientation encloses the footprint with a different
+    /// rectangle: nothing to merge.
+    Alone,
+    /// Every orientation of near-least area has the chosen rectangle within
+    /// the rounding bound; the chosen one's intervals grow to hold theirs.
+    Agree {
+        /// The farthest another rectangle's centre lies from the chosen one.
+        centre_gap: f64,
+        /// How far, in radians, another's axes lie from the chosen ones
+        /// (up to quarter turns), with their own rounding.
+        turn_gap: f64,
+        /// The half extents of the others, each `(lower, upper)`, in the
+        /// order of the chosen rectangle's axes.
+        halves: [(f64, f64); 2],
+    },
+    /// Another orientation of near-least area encloses the footprint with
+    /// a rectangle of other sides (or other axes): the orientation is tied.
+    Differ,
+}
+
+/// Whether the least-area orientation is one, once the rounding of the
+/// footprint's own coordinates is counted.
+///
+/// The kernel decides the least area exactly, over the coordinates it is
+/// given. A building turned against the project's axes places a plain
+/// rectangle's corners with rounding (`placement_rounding`, 16 machine
+/// epsilons of the largest coordinate `M`, about 1e-15 m at 10 m), so the
+/// four corners are not exactly a rectangle: the orientation along one edge
+/// and the one along the next, a quarter turn on, enclose slightly different
+/// areas, or by chance exactly equal ones that the kernel counts as two
+/// orientations. Either way the same rectangle is meant.
+///
+/// Each corner lies within `16 ε M` of the exact one, so a side (a
+/// difference of two projections) within `32 ε M` of the exact side and two
+/// measurements of one side within `64 ε M` of each other: the bound `e`
+/// used here, for half extents too (generous by two), and it is the kernel's
+/// own fallback bound for a rotated rectangle's rounding. Every hull edge is
+/// tried as an orientation, with its rectangle's half extents `h`, and one
+/// is near least when its area `4 h0 h1` lies within `4 e (h0 + h1 + l0 +
+/// l1) + 8 e^2` of the least one `l`: each of the four half extents moving
+/// by `e`. The near-least orientations are one if their half extents agree
+/// within `4 e` (in some order; that area admits a shorter half extent up to
+/// `2 e (1 + short / long)` off, at most `4 e`) and their axes agree up to quarter turns
+/// within twice the axis error `e` allows over the shorter side, the least
+/// certain edge an orientation is read from; otherwise they are tied.
+///
+/// `tied` says the kernel counted several orientations. Half extents that
+/// come out equal to the last digit do not settle that count: the axes
+/// still decide whether it is one rectangle.
+fn merge_near_ties(points: &[Point2], chosen: &Chosen, tied: bool) -> Merged {
+    let hull = hull_of(points.iter().map(|p| (p.x, p.y)).collect());
+    if hull.len() < 3 {
+        return Merged::Alone;
+    }
+    let size = hull
+        .iter()
+        .fold(0.0_f64, |size, (x, y)| size.max(x.abs()).max(y.abs()));
+    let e = 64.0 * f64::EPSILON * size;
+    let mut found = Vec::with_capacity(hull.len());
+    for (index, a) in hull.iter().enumerate() {
+        let b = hull[(index + 1) % hull.len()];
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let length = dx.hypot(dy);
+        if length == 0.0 {
+            continue;
+        }
+        let u = [dx / length, dy / length];
+        let v = [-u[1], u[0]];
+        let span = |axis: [f64; 2]| {
+            hull.iter()
+                .map(|p| p.0 * axis[0] + p.1 * axis[1])
+                .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), t| {
+                    (low.min(t), high.max(t))
+                })
+        };
+        let ((u0, u1), (v0, v1)) = (span(u), span(v));
+        let (mu, mv) = (f64::midpoint(u0, u1), f64::midpoint(v0, v1));
+        found.push((
+            [u, v],
+            [u[0] * mu + v[0] * mv, u[1] * mu + v[1] * mv],
+            [0.5 * (u1 - u0), 0.5 * (v1 - v0)],
+        ));
+    }
+    let area = |halves: &[f64; 2]| 4.0 * halves[0] * halves[1];
+    let Some(least) = found
+        .iter()
+        .min_by(|a, b| area(&a.2).total_cmp(&area(&b.2)))
+        .map(|least| least.2)
+    else {
+        return Merged::Alone;
+    };
+    let near: Vec<_> = found
+        .iter()
+        .filter(|(_, _, h)| {
+            let slack = 4.0 * e * (h[0] + h[1] + least[0] + least[1]) + 8.0 * e * e;
+            area(h) <= area(&least) + slack
+        })
+        .collect();
+    let sorted = |h: &[f64; 2]| [h[0].min(h[1]), h[0].max(h[1])];
+    #[allow(clippy::float_cmp)]
+    let identical = near.iter().all(|(_, _, h)| sorted(h) == sorted(&least));
+    let [short, long] = sorted(&chosen.halves);
+    let allowed = 2.0 * axis_error(short, e);
+    let (mut centre_gap, mut turn_gap) = (0.0_f64, 0.0_f64);
+    let mut merged = [(f64::INFINITY, f64::NEG_INFINITY); 2];
+    for (axes, centre, h) in near {
+        let (own, other) = (sorted(h), sorted(&least));
+        if (own[0] - other[0]).abs() > 4.0 * e || (own[1] - other[1]).abs() > 4.0 * e {
+            return Merged::Differ;
+        }
+        let u = chosen.axes[0];
+        let angle = (u[0] * axes[0][1] - u[1] * axes[0][0])
+            .atan2(u[0] * axes[0][0] + u[1] * axes[0][1])
+            .rem_euclid(std::f64::consts::FRAC_PI_2);
+        let angle = angle.min(std::f64::consts::FRAC_PI_2 - angle);
+        if angle > allowed {
+            return Merged::Differ;
+        }
+        turn_gap = turn_gap.max(angle);
+        centre_gap =
+            centre_gap.max((centre[0] - chosen.centre[0]).hypot(centre[1] - chosen.centre[1]) + e);
+        // Pair each half extent with the chosen one it is nearer to.
+        let straight = (h[0] - chosen.halves[0]).abs() + (h[1] - chosen.halves[1]).abs();
+        let crossed = (h[0] - chosen.halves[1]).abs() + (h[1] - chosen.halves[0]).abs();
+        let paired = if straight <= crossed {
+            [h[0], h[1]]
+        } else {
+            [h[1], h[0]]
+        };
+        for (slot, value) in merged.iter_mut().zip(paired) {
+            *slot = (slot.0.min(value - e).max(0.0), slot.1.max(value + e));
+        }
+    }
+    if identical && !tied {
+        return Merged::Alone;
+    }
+    Merged::Agree {
+        centre_gap,
+        turn_gap: turn_gap + axis_error(long, e),
+        halves: merged,
+    }
+}
+
 /// The least-area rectangle around `points`, lying within `deviation` of
 /// the true shape's vertices: a positive deviation widens the centre and
 /// the half extents and leaves the orientation unproven, and several
@@ -328,7 +482,7 @@ pub(crate) fn least_area_rectangle(
 ) -> Result<Enclosing, RectangleError> {
     let measured = minimum_area_rectangle(points)?;
     let rectangle = measured.rectangle;
-    let orientation = if deviation > 0.0 {
+    let mut orientation = if deviation > 0.0 {
         RectangleOrientation::Unproven
     } else if measured.evidence.minimal_orientations > 1 {
         RectangleOrientation::Tied
@@ -339,7 +493,7 @@ pub(crate) fn least_area_rectangle(
     // Along the coordinate axes nothing is turned: the extremes are input
     // coordinates, and only their differences and sums round.
     #[allow(clippy::float_cmp)]
-    let (centre, radius, halves, turn) = if axes[0] == [1.0, 0.0] {
+    let (centre, mut radius, mut halves, mut turn) = if axes[0] == [1.0, 0.0] {
         let extremes = |coordinate: fn(&Point2) -> f64| {
             points
                 .iter()
@@ -362,6 +516,36 @@ pub(crate) fn least_area_rectangle(
             axis_error(a.max(b), error),
         )
     };
+    if deviation == 0.0 {
+        let chosen = Chosen {
+            axes,
+            centre,
+            halves: [
+                f64::midpoint(halves[0].0, halves[0].1),
+                f64::midpoint(halves[1].0, halves[1].1),
+            ],
+        };
+        let tied = orientation == RectangleOrientation::Tied;
+        match merge_near_ties(points, &chosen, tied) {
+            Merged::Alone => {}
+            Merged::Agree {
+                centre_gap,
+                turn_gap,
+                halves: merged,
+            } => {
+                // The tie was rounding: every near-least orientation has
+                // the same rectangle within the rounding bound, so it is
+                // one orientation, and the measurement covers all of them.
+                orientation = RectangleOrientation::Unique;
+                radius += centre_gap;
+                turn += turn_gap;
+                for (half, other) in halves.iter_mut().zip(merged) {
+                    *half = (half.0.min(other.0), half.1.max(other.1));
+                }
+            }
+            Merged::Differ => orientation = RectangleOrientation::Tied,
+        }
+    }
     Ok(Enclosing {
         centre,
         radius: radius + deviation,

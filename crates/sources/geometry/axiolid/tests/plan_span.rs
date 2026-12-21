@@ -426,3 +426,125 @@ fn a_section_through_a_curved_or_bodiless_space_is_refused() {
         ));
     }
 }
+
+/// The four corners of a 4 × 3 m rectangle (x 5..9, y 0..3) as a building
+/// turned to `(0.6, 0.8)` places them (#519): rounded, so they are not
+/// exactly a rectangle, and the edge along one side and the one along the
+/// next enclose exactly equal areas, which the kernel counts as two
+/// orientations.
+#[allow(clippy::unreadable_literal)] // the rounded digits are the point
+const TURNED_4_BY_3: [(f64, f64); 4] = [
+    (3.0, 4.000000000000001),
+    (5.4, 7.2),
+    (2.999999999999999, 9.0),
+    (0.5999999999999996, 5.800000000000001),
+];
+
+/// A rectangle turned by a placement is measured along its own axes, its
+/// sides widened by the rounding bound (#519): never narrower than the
+/// 4 × 3 m it is, and no wider than that bound.
+#[test]
+fn a_rounded_rectangle_in_a_turned_building_has_its_own_axes() {
+    let spans =
+        service(AxiolidGeometry::new().with_mesh(id("room"), prism(&TURNED_4_BY_3, 0.0, 2.6)));
+    let rectangle = spans.measure_rectangle(&id("room")).unwrap();
+    assert_eq!(rectangle.orientation(), RectangleOrientation::Unique);
+    let [width, length] = rectangle.width_and_length().unwrap();
+    for ((lower, upper), side) in [width, length].into_iter().zip([3.0, 4.0]) {
+        assert!(lower <= side && side <= upper, "{side} in {lower}..{upper}");
+        assert!(upper - lower < 1e-9, "{side}: {lower}..{upper}");
+    }
+    // The measurement is not exact: the corners were rounded.
+    assert!(!rectangle.is_exact());
+    // The same rectangle one quarter turn on is the same measurement.
+    let quarter: Vec<(f64, f64)> = TURNED_4_BY_3.iter().map(|(x, y)| (-y, *x)).collect();
+    let spans = service(AxiolidGeometry::new().with_mesh(id("room"), prism(&quarter, 0.0, 2.6)));
+    let [width, length] = spans
+        .measure_rectangle(&id("room"))
+        .unwrap()
+        .width_and_length()
+        .unwrap();
+    assert!(width.0 <= 3.0 && 3.0 <= width.1 && length.0 <= 4.0 && 4.0 <= length.1);
+}
+
+/// A footprint with two different least-area rectangles stays tied in a
+/// turned building (#519): the rounding of its corners does not make one
+/// of them the answer, and a section through it has no width.
+#[test]
+fn a_tied_footprint_in_a_turned_building_is_still_refused() {
+    let (cos, sin) = (0.6_f64, 0.8_f64);
+    let hexagon: Vec<(f64, f64)> = [
+        (2.0, 0.0),
+        (2.0, 2.0),
+        (0.0, 2.0),
+        (-2.0, 0.0),
+        (-2.0, -2.0),
+        (0.0, -2.0),
+    ]
+    .iter()
+    .map(|(x, y)| (cos * x - sin * y, sin * x + cos * y))
+    .collect();
+    let spans = service(AxiolidGeometry::new().with_mesh(id("shaft"), prism(&hexagon, 0.0, 3.0)));
+    let rectangle = spans.measure_rectangle(&id("shaft")).unwrap();
+    assert_eq!(rectangle.orientation(), RectangleOrientation::Tied);
+    assert!(rectangle.width_and_length().is_err());
+    assert!(matches!(
+        spans.measure_section(&[id("shaft")]),
+        Err(PlanSpanError::Unavailable(_))
+    ));
+}
+
+/// A long thin rectangle in a turned building has one orientation, and its
+/// sides contain 6 and 1 m (#519).
+#[test]
+fn a_thin_rectangle_in_a_turned_building_is_unique() {
+    let (cos, sin) = (0.6_f64, 0.8_f64);
+    let corners: Vec<(f64, f64)> = [(0.0, 0.0), (6.0, 0.0), (6.0, 1.0), (0.0, 1.0)]
+        .iter()
+        .map(|(x, y)| (cos * x - sin * y, sin * x + cos * y))
+        .collect();
+    let spans = service(AxiolidGeometry::new().with_mesh(id("hall"), prism(&corners, 0.0, 3.0)));
+    let rectangle = spans.measure_rectangle(&id("hall")).unwrap();
+    assert_eq!(rectangle.orientation(), RectangleOrientation::Unique);
+    let [width, length] = rectangle.width_and_length().unwrap();
+    assert!(width.0 <= 1.0 && 1.0 <= width.1 && length.0 <= 6.0 && 6.0 <= length.1);
+}
+
+/// Rectangles of many shapes, turns and places all have their own axes
+/// (#519), also where both orientations enclose equal areas with equal
+/// sides to the last digit, and where a thin one lies far out.
+#[test]
+fn rectangles_at_any_turn_and_place_have_their_own_axes() {
+    let shapes = [
+        (3.0, 3.0),
+        (4.0, 3.0),
+        (4.0, 4.0),
+        (3.0, 2.7),
+        (12.0, 1.2),
+        (40.0, 1.5),
+        (60.0, 0.2),
+    ];
+    let places = [(0.0, 0.0), (5.0, 0.0), (37.3, 81.9), (2500.0, 1300.0)];
+    let mut refused = Vec::new();
+    for step in 0..360_u32 {
+        let (sin, cos) = (f64::from(step) * 0.5).to_radians().sin_cos();
+        for (long, short) in shapes {
+            for (x, y) in places {
+                let corners = [(x, y), (x + long, y), (x + long, y + short), (x, y + short)]
+                    .map(|(x, y)| (cos * x - sin * y, sin * x + cos * y));
+                let geometry = AxiolidGeometry::new().with_mesh(id("r"), prism(&corners, 0.0, 2.6));
+                let rectangle = service(geometry).measure_rectangle(&id("r")).unwrap();
+                let held = rectangle.width_and_length().is_ok_and(|sides| {
+                    sides.into_iter().zip([short, long]).all(|(side, own)| {
+                        // The test's own turning rounds the corners too.
+                        side.0 <= own + 1e-11 && own - 1e-11 <= side.1 && side.1 - side.0 < 1e-9
+                    })
+                });
+                if !held {
+                    refused.push((step, long, short, x));
+                }
+            }
+        }
+    }
+    assert!(refused.is_empty(), "{} refused: {refused:?}", refused.len());
+}

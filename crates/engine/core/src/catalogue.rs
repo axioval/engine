@@ -367,12 +367,19 @@ pub struct ColumnEntry {
     pub required: bool,
 }
 
+/// The alternatives of a one-of group, each the parameters stated together.
+pub type OneOf = &'static [&'static [&'static str]];
+
 /// One measured value, and whether this host measures it.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MeasuredEntry {
     #[serde(flatten)]
     pub descriptor: &'static MeasuredDescriptor,
+    /// The value's one-of group: of all the parameters its alternatives
+    /// name, a request states exactly those of one alternative.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub one_of: Option<OneOf>,
     /// The coherent SI unit it is answered in.
     pub unit: &'static str,
     /// Whether a registered provider or the engine measures it; a rule
@@ -386,6 +393,9 @@ pub struct MeasuredEntry {
 pub struct MemberEntry {
     #[serde(flatten)]
     pub descriptor: &'static MemberDescriptor,
+    /// The list's one-of group, as a measured value's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub one_of: Option<OneOf>,
     pub available: bool,
 }
 
@@ -772,6 +782,7 @@ pub fn catalogue(
             .iter()
             .map(|descriptor| MeasuredEntry {
                 descriptor,
+                one_of: descriptor.one_of(),
                 unit: descriptor.unit(),
                 available: registry.measures(descriptor.name),
             })
@@ -780,6 +791,7 @@ pub fn catalogue(
             .iter()
             .map(|descriptor| MemberEntry {
                 descriptor,
+                one_of: descriptor.list.one_of(),
                 available: registry.measures_members(descriptor.list.name),
             })
             .collect(),

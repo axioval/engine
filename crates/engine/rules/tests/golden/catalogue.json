@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.8.0",
+  "schemaVersion": "1.9.0",
   "languages": [
     "en",
     "de"
@@ -71642,6 +71642,14 @@
           "text": "Wie viele Gegenstücke im Umkreis oder in einer Kontextzone liegen: ein Intervall von den sicher bis zu den möglicherweise darin liegenden, ein Punkt, wenn alle entschieden sind."
         }
       ],
+      "oneOf": [
+        [
+          "radius"
+        ],
+        [
+          "zone"
+        ]
+      ],
       "unit": "1",
       "available": true
     },
@@ -73285,6 +73293,18 @@
           "text": "Die lichte Höhe einer Tür, wie `keyed-limit` sie als `clear-height` liest: angegeben, sonst die Gesamthöhe weniger Sturzbekleidung und Schwelle."
         }
       ],
+      "oneOf": [
+        [
+          "stated"
+        ],
+        [
+          "overall"
+        ],
+        [
+          "stated",
+          "overall"
+        ]
+      ],
       "unit": "m",
       "available": true
     },
@@ -73398,6 +73418,38 @@
           "language": "de",
           "text": "Die lichte Breite einer Tür, wie `keyed-limit` sie als `clear-width` liest: angegeben, sonst aus den Flügeln, sonst die Gesamtbreite weniger dem Abzug."
         }
+      ],
+      "oneOf": [
+        [
+          "stated"
+        ],
+        [
+          "from_leaves"
+        ],
+        [
+          "overall",
+          "deduction"
+        ],
+        [
+          "stated",
+          "from_leaves"
+        ],
+        [
+          "stated",
+          "overall",
+          "deduction"
+        ],
+        [
+          "from_leaves",
+          "overall",
+          "deduction"
+        ],
+        [
+          "stated",
+          "from_leaves",
+          "overall",
+          "deduction"
+        ]
       ],
       "unit": "m",
       "available": true
@@ -74307,6 +74359,16 @@
           "language": "de",
           "text": "Die Kapazität der Quellen, deren Wirkung den Grundriss erreicht, jede mal ihrem Faktor, von den sicher bis zu allen möglicherweise beitragenden, über die gelesenen Beiträge; `effective_unread` sagt, wie viele nicht lesbar sind."
         }
+      ],
+      "oneOf": [
+        [
+          "capacity_property",
+          "capacity_multiplier"
+        ],
+        [
+          "capacity_property",
+          "capacity_multiplier_property"
+        ]
       ],
       "unit": "m2",
       "available": true
@@ -75441,6 +75503,16 @@
           "text": "Wie viele Beiträge zu `effective_capacity` nicht lesbar sind: eine Quelle ohne Kapazität oder Faktor oder mit einem anderer Art, und Quellen, die sich nicht verorten lassen."
         }
       ],
+      "oneOf": [
+        [
+          "capacity_property",
+          "capacity_multiplier"
+        ],
+        [
+          "capacity_property",
+          "capacity_multiplier_property"
+        ]
+      ],
       "unit": "1",
       "available": true
     },
@@ -75979,6 +76051,14 @@
           "language": "de",
           "text": "Die Tiefe des Körpers entlang einer Achse: sein höchster weniger sein tiefster Punkt, auf sie projiziert."
         }
+      ],
+      "oneOf": [
+        [
+          "axis"
+        ],
+        [
+          "direction"
+        ]
       ],
       "unit": "m",
       "available": true
@@ -76791,6 +76871,11 @@
           "language": "de",
           "text": "Wie viele Laufflächen der Absturzdienst in der einen Anfrage gemessen hat, aus der `guard_edges` die Kanten jeder Lauffläche liest, wie `horizontal-guard` ihn fragt: abgelehnt, wie die Regel, wo die Lücken keine Suche ergeben, eine Rollenauswahl Objekte unentschieden lässt oder der Dienst nicht messen kann."
         }
+      ],
+      "oneOf": [
+        [
+          "surfaces"
+        ]
       ],
       "unit": "1",
       "available": true
@@ -79004,6 +79089,18 @@
           "text": "Die lichtdurchlässige Fläche einer Öffnung nach dem ersten Schritt einer Rückfallkette, der eine ergibt, wie der Zähler `light-area` von `area-ratio` sie ableitet: die angegebene Fläche, sonst die spezifischste Lichtflächenzeile zu Gesamtgröße und Typ, sonst die Gesamtgröße abzüglich des Rahmenabzugs."
         }
       ],
+      "oneOf": [
+        [
+          "light_area_table"
+        ],
+        [
+          "frame_width"
+        ],
+        [
+          "light_area_table",
+          "frame_width"
+        ]
+      ],
       "unit": "m2",
       "available": true
     },
@@ -79206,6 +79303,18 @@
           "language": "de",
           "text": "Die Gesamtbreite oder -höhe, die eine Öffnung angibt, mit der ihre Lichtfläche verglichen und aus der sie abgeleitet wird."
         }
+      ],
+      "oneOf": [
+        [
+          "light_area_table"
+        ],
+        [
+          "frame_width"
+        ],
+        [
+          "light_area_table",
+          "frame_width"
+        ]
       ],
       "unit": "m",
       "available": true
@@ -79410,6 +79519,18 @@
           "language": "de",
           "text": "1, wo die Lichtfläche der Öffnung aus dem Schritt stammt, 0, wo ein anderer sie ergibt: über Öffnungen summiert, wie viele Flächen jeder Schritt ergab."
         }
+      ],
+      "oneOf": [
+        [
+          "light_area_table"
+        ],
+        [
+          "frame_width"
+        ],
+        [
+          "light_area_table",
+          "frame_width"
+        ]
       ],
       "unit": "1",
       "available": true
@@ -80038,6 +80159,17 @@
           "text": "Der größte Wert, den ein Gegenstück im Umkreis angibt: ein Gegenstück, dessen Abstand den Radius überdeckt, kann ihn anheben; null, wo ein sicher darin liegendes Gegenstück keinen angibt oder keines darin liegt."
         }
       ],
+      "oneOf": [
+        [
+          "radius"
+        ],
+        [
+          "group"
+        ],
+        [
+          "zone"
+        ]
+      ],
       "unit": "1",
       "available": true
     },
@@ -80445,6 +80577,17 @@
           "language": "de",
           "text": "Der Mittelwert der Werte, die die Gegenstücke im Umkreis angeben; ungeprüft, solange ein Gegenstück darin liegen kann oder nicht, null, wo ein sicher darin liegendes keinen angibt oder keines darin liegt."
         }
+      ],
+      "oneOf": [
+        [
+          "radius"
+        ],
+        [
+          "group"
+        ],
+        [
+          "zone"
+        ]
       ],
       "unit": "1",
       "available": true
@@ -80972,6 +81115,17 @@
           "language": "de",
           "text": "Der kleinste Wert, den ein Gegenstück im Umkreis angibt: ein Gegenstück, dessen Abstand den Radius überdeckt, kann ihn senken; null, wo ein sicher darin liegendes Gegenstück keinen angibt oder keines darin liegt."
         }
+      ],
+      "oneOf": [
+        [
+          "radius"
+        ],
+        [
+          "group"
+        ],
+        [
+          "zone"
+        ]
       ],
       "unit": "1",
       "available": true
@@ -84004,6 +84158,14 @@
           "text": "Die Fläche der Abstandsfläche der Wand (`setback_area`) außerhalb einer Kontextzone, etwa ihres Flurstücks mit der Hälfte der angrenzenden öffentlichen Fläche, bei jedem Rand, den die angegebene Genauigkeit der Zone zulässt: bei null liegt sie innerhalb, und eine, die den Rand innerhalb der Genauigkeit überschreitet, liegt nie sicher innerhalb."
         }
       ],
+      "oneOf": [
+        [
+          "zone"
+        ],
+        [
+          "stands_in"
+        ]
+      ],
       "unit": "m2",
       "available": true
     },
@@ -84393,6 +84555,18 @@
           "text": "Die lichte Höhe des Raums, die der Mengendienst mit den Regalen misst, wie `shelf-capacity` sie mit der Oberkante der Regale vergleicht."
         }
       ],
+      "oneOf": [
+        [
+          "doors"
+        ],
+        [
+          "openings"
+        ],
+        [
+          "doors",
+          "openings"
+        ]
+      ],
       "unit": "m",
       "available": true
     },
@@ -84616,6 +84790,18 @@
           "language": "de",
           "text": "Die laufenden Meter Regal, die die Anordnung im Raum unterbringt, die Freiflächen seiner Türen und Öffnungen ausgespart, wie `shelf-capacity` sie misst."
         }
+      ],
+      "oneOf": [
+        [
+          "doors"
+        ],
+        [
+          "openings"
+        ],
+        [
+          "doors",
+          "openings"
+        ]
       ],
       "unit": "m",
       "available": true
@@ -86107,6 +86293,14 @@
           "text": "1, wo das eine Geschoss, das die Traversierung vom Objekt aus erreicht, nach dem Attribut `Elevation` der Geschosse das höchste (`top`) oder niedrigste (`bottom`) seiner Quelle ist, 0, wo nicht: das Geschoss, das `slab-contact` auslässt."
         }
       ],
+      "oneOf": [
+        [
+          "relationship"
+        ],
+        [
+          "path"
+        ]
+      ],
       "unit": "1",
       "available": true
     },
@@ -86413,6 +86607,17 @@
           "text": "Die Summe der Werte, die die Gegenstücke im Umkreis angeben: ein Intervall, wo der Abstand eines Gegenstücks den Radius überdeckt, da es seinen Wert oder nichts beiträgt; null, wo keines darin liegt, kein Wert, wo ein sicher darin liegendes keinen angibt."
         }
       ],
+      "oneOf": [
+        [
+          "radius"
+        ],
+        [
+          "group"
+        ],
+        [
+          "zone"
+        ]
+      ],
       "unit": "1",
       "available": true
     },
@@ -86645,6 +86850,14 @@
           "language": "de",
           "text": "Wie dick der Körper entlang einer Richtung ist: ein Intervall mit jeder örtlichen Dicke, ein verjüngtes Bauteil reicht von dünnster bis dickster."
         }
+      ],
+      "oneOf": [
+        [
+          "direction"
+        ],
+        [
+          "face"
+        ]
       ],
       "unit": "m",
       "available": true
@@ -87852,6 +88065,14 @@
           "text": "Der Wert, den eine Kontextzone angibt, etwa eine Baugebietsfläche eines Bebauungsplans: wie angegeben (`null`, wo die Zone keinen angibt, nie ein Vorgabewert), belegt als Angabe der Zone. Ein Winkel: die vorgeschriebene Dachneigung (`roof_pitch`) oder die kleinste und größte zulässige."
         }
       ],
+      "oneOf": [
+        [
+          "zone"
+        ],
+        [
+          "stands_in"
+        ]
+      ],
       "unit": "rad",
       "available": true
     },
@@ -87925,6 +88146,14 @@
           "language": "de",
           "text": "Die Fläche einer neben dem Modell gelieferten Kontextzone (ein Flurstück, eine Baugebietsfläche), in die Modellkoordinaten des Objekts gelegt: ein Intervall, das jeden Rand hält, den ihre angegebene Genauigkeit zulässt. Die GRZ ist `zone_footprint_area` durch sie."
         }
+      ],
+      "oneOf": [
+        [
+          "zone"
+        ],
+        [
+          "stands_in"
+        ]
       ],
       "unit": "m2",
       "available": true
@@ -88000,6 +88229,14 @@
           "language": "de",
           "text": "Der kleinste Abstand im Grundriss von der Grundfläche des Objekts zur Linie einer Kontextzone (einer Baulinie) oder zu ihrem Rand (dem eines Flurstücks, einer Baugrenze), null, wo sie sich berühren, erweitert um die angegebene Genauigkeit der Zone."
         }
+      ],
+      "oneOf": [
+        [
+          "zone"
+        ],
+        [
+          "stands_in"
+        ]
       ],
       "unit": "m",
       "available": true
@@ -88231,6 +88468,14 @@
           "text": "Die Fläche der Grundfläche des Objekts innerhalb einer Kontextzone, bei jedem Rand, den die angegebene Genauigkeit der Zone zulässt. Bei null liegt nichts davon innerhalb."
         }
       ],
+      "oneOf": [
+        [
+          "zone"
+        ],
+        [
+          "stands_in"
+        ]
+      ],
       "unit": "m2",
       "available": true
     },
@@ -88334,6 +88579,14 @@
           "text": "Der Wert, den eine Kontextzone angibt, etwa eine Baugebietsfläche eines Bebauungsplans: wie angegeben (`null`, wo die Zone keinen angibt, nie ein Vorgabewert), belegt als Angabe der Zone. Eine Höhe über dem Gelände: der Traufe, des Firsts oder der Oberkante, vorgeschrieben, kleinste oder größte. Eine Höhe, die die Zone über einem anderen Bezug angibt, wird nicht ausgewertet, nie als Höhe über dem Gelände gelesen."
         }
       ],
+      "oneOf": [
+        [
+          "zone"
+        ],
+        [
+          "stands_in"
+        ]
+      ],
       "unit": "m",
       "available": true
     },
@@ -88409,6 +88662,14 @@
           "language": "de",
           "text": "Die Fläche der Grundfläche des Objekts außerhalb einer Kontextzone (jenseits einer Baugrenze, außerhalb ihres Flurstücks), bei jedem Rand, den die angegebene Genauigkeit der Zone zulässt: bei null liegt die Grundfläche innerhalb, und eine, die den Rand innerhalb dieser Genauigkeit überspannt, liegt nie sicher innerhalb."
         }
+      ],
+      "oneOf": [
+        [
+          "zone"
+        ],
+        [
+          "stands_in"
+        ]
       ],
       "unit": "m2",
       "available": true
@@ -88509,6 +88770,14 @@
           "language": "de",
           "text": "Der Wert, den eine Kontextzone angibt, etwa eine Baugebietsfläche eines Bebauungsplans: wie angegeben (`null`, wo die Zone keinen angibt, nie ein Vorgabewert), belegt als Angabe der Zone. Eine reine Zahl: die kleinste oder größte Grundflächenzahl (GRZ) oder Geschossflächenzahl (GFZ), oder die vorgeschriebene, kleinste oder größte Zahl der Vollgeschosse. Eine gemessene GRZ, `zone_inside_area` durch `zone_area` des Flurstücks, wird mit `coverage_ratio_max` verglichen."
         }
+      ],
+      "oneOf": [
+        [
+          "zone"
+        ],
+        [
+          "stands_in"
+        ]
       ],
       "unit": "1",
       "available": true
@@ -89777,6 +90046,11 @@
             }
           ]
         }
+      ],
+      "oneOf": [
+        [
+          "selection"
+        ]
       ],
       "available": true
     },
@@ -96297,6 +96571,16 @@
           ]
         }
       ],
+      "oneOf": [
+        [
+          "selection",
+          "relationship"
+        ],
+        [
+          "selection",
+          "path"
+        ]
+      ],
       "available": true
     },
     {
@@ -100400,6 +100684,16 @@
           ]
         }
       ],
+      "oneOf": [
+        [
+          "capacity_property",
+          "capacity_multiplier"
+        ],
+        [
+          "capacity_property",
+          "capacity_multiplier_property"
+        ]
+      ],
       "available": true
     },
     {
@@ -103440,6 +103734,15 @@
           ]
         }
       ],
+      "oneOf": [
+        [
+          "diameter_metres"
+        ],
+        [
+          "width_metres",
+          "length_metres"
+        ]
+      ],
       "available": true
     },
     {
@@ -103738,6 +104041,15 @@
         }
       ],
       "fields": [],
+      "oneOf": [
+        [
+          "diameter"
+        ],
+        [
+          "width",
+          "length"
+        ]
+      ],
       "available": true
     },
     {
@@ -109200,6 +109512,18 @@
           ]
         }
       ],
+      "oneOf": [
+        [
+          "prefix_length"
+        ],
+        [
+          "gap_free"
+        ],
+        [
+          "prefix_length",
+          "gap_free"
+        ]
+      ],
       "available": true
     },
     {
@@ -114305,6 +114629,18 @@
           ]
         }
       ],
+      "oneOf": [
+        [
+          "door_selector"
+        ],
+        [
+          "opening_selector"
+        ],
+        [
+          "door_selector",
+          "opening_selector"
+        ]
+      ],
       "available": true
     },
     {
@@ -118824,6 +119160,14 @@
             }
           ]
         }
+      ],
+      "oneOf": [
+        [
+          "zone"
+        ],
+        [
+          "stands_in"
+        ]
       ],
       "available": true
     }

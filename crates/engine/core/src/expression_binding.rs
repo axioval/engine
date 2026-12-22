@@ -146,10 +146,12 @@ pub(crate) fn catalogue_types(
 /// Checks that every rule parameter the measured name `name` names
 /// (`@name`) is one the rule states, of the kind its measured parameter
 /// takes ([`axioval_ir::measured::ParameterReference`]). The anchor is
-/// always bound.
+/// always bound. With every parameter it names stated, the name must state
+/// one alternative of its one-of group.
 fn references(name: &str, parameters: &BTreeMap<String, ParameterValue>) -> Result<(), String> {
     use axioval_ir::measured::{MeasuredArgument, ParameterReference};
     let call = axioval_ir::measured::parse(name).map_err(|error| error.to_string())?;
+    call.check_one_of().map_err(|error| error.to_string())?;
     for (key, argument) in call.references() {
         let MeasuredArgument::Parameter(parameter) = argument else {
             continue;

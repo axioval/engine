@@ -25,6 +25,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 use serde::ser::SerializeStruct;
 
+mod alternatives;
 mod members;
 mod registry;
 
@@ -625,6 +626,11 @@ pub enum MeasuredError {
     },
     #[error("`{name}` needs `{key}`")]
     Missing { name: String, key: String },
+    /// No alternative of the value's one-of group
+    /// ([`MeasuredDescriptor::one_of`]) is stated; `alternatives` lists
+    /// what would complete one, quoted.
+    #[error("`{name}` needs {alternatives}")]
+    MissingOneOf { name: String, alternatives: String },
     #[error("`{name}` parameter `{key}`: {detail}")]
     Invalid {
         name: String,
@@ -740,12 +746,14 @@ fn parse_in(
     }
     facing(descriptor, &arguments)?;
     reach(descriptor, &stated, &arguments)?;
-    zone_or_kind(descriptor, &stated)?;
-    Ok(MeasuredCall {
+    let call = MeasuredCall {
         descriptor,
         arguments,
         bound_from: BTreeMap::new(),
-    })
+    };
+    call.check_written()?;
+    shape(&call)?;
+    Ok(call)
 }
 
 /// Where a value's `face` may face a direction, `face=facing` states its
@@ -796,30 +804,31 @@ fn facing(
     Ok(())
 }
 
-/// Where a value names its context zone by id (`zone`) or by the kind of
-/// zone the object stands in (`stands_in`), it states exactly one.
-fn zone_or_kind(
-    descriptor: &MeasuredDescriptor,
-    stated: &BTreeMap<&'static str, &str>,
-) -> Result<(), MeasuredError> {
-    if descriptor.parameter("stands_in").is_none() || descriptor.parameter("zone").is_none() {
-        return Ok(());
+/// Where a search places one of several shapes (`shape`), the shape it names
+/// states its own dimensions: a circle its diameter, a rectangle its width
+/// and length. A shape a rule parameter names is checked once bound, by the
+/// code searching for it.
+fn shape(call: &MeasuredCall) -> Result<(), MeasuredError> {
+    let suffix = match call.name() {
+        "free_floor_fit" => "_metres",
+        "free_placements" => "",
+        _ => return Ok(()),
+    };
+    let needed: &[&str] = match call.choice("shape") {
+        Some("circle") => &["diameter"],
+        Some("rectangle") => &["width", "length"],
+        _ => return Ok(()),
+    };
+    for key in needed {
+        let key = format!("{key}{suffix}");
+        if call.argument(&key).is_none() {
+            return Err(MeasuredError::Missing {
+                name: call.name().to_owned(),
+                key,
+            });
+        }
     }
-    match (
-        stated.contains_key("zone"),
-        stated.contains_key("stands_in"),
-    ) {
-        (false, false) => Err(MeasuredError::Missing {
-            name: descriptor.name.to_owned(),
-            key: "zone".to_owned(),
-        }),
-        (true, true) => Err(MeasuredError::Invalid {
-            name: descriptor.name.to_owned(),
-            key: "stands_in".to_owned(),
-            detail: "it names the zone in place of `zone`; state one of them".to_owned(),
-        }),
-        _ => Ok(()),
-    }
+    Ok(())
 }
 
 /// Where a value reaches its counterparts by a walking profile
@@ -828,9 +837,8 @@ fn zone_or_kind(
 /// measure states any of the profile. A measure a rule parameter names is
 /// checked once bound, by the code measuring it.
 ///
-/// Where it reaches them by a shared `group` or a context `zone`
-/// instead, it states exactly one of `radius`, `group` and `zone`, and
-/// with `group` or `zone` nothing of a distance.
+/// Where it reaches them by a shared `group` or a context `zone` instead
+/// (one alternative of its one-of group), it states nothing of a distance.
 fn reach(
     descriptor: &MeasuredDescriptor,
     stated: &BTreeMap<&'static str, &str>,
@@ -848,12 +856,6 @@ fn reach(
             .filter(|key| stated.contains_key(key))
             .collect();
         match named.as_slice() {
-            [] => {
-                return Err(MeasuredError::Missing {
-                    name: name(),
-                    key: "radius".to_owned(),
-                });
-            }
             ["radius"] => {}
             [reach] => {
                 let distance = [
@@ -882,20 +884,8 @@ fn reach(
                 }
                 return Ok(());
             }
-            [.., last] => {
-                return Err(MeasuredError::Invalid {
-                    name: name(),
-                    key: (*last).to_owned(),
-                    detail: format!(
-                        "one of {} reaches the counterparts",
-                        reaches
-                            .iter()
-                            .map(|key| format!("`{key}`"))
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    ),
-                });
-            }
+            // None, or several: the value's one-of group refuses them.
+            _ => return Ok(()),
         }
     }
     if descriptor.parameter("walking_radius").is_none() {
@@ -1354,8 +1344,10 @@ mod tests {
 
     #[test]
     fn a_property_of_the_rule_binds_as_stated() {
-        let mut call =
-            parse("door_clear_width;stated=@clear_width;overall=Attributes/OverallWidth").unwrap();
+        let mut call = parse(
+            "door_clear_width;stated=@clear_width;overall=Attributes/OverallWidth;deduction=0.1",
+        )
+        .unwrap();
         assert_eq!(
             call.argument("stated"),
             Some(&MeasuredArgument::Parameter("clear_width".into()))
@@ -1442,7 +1434,7 @@ mod tests {
 
     #[test]
     fn a_parameter_lists_the_reference_it_takes() {
-        let call = parse(SHELVING).unwrap();
+        let call = parse(&format!("{SHELVING};doors=IfcDoor")).unwrap();
         let json = |key: &str| serde_json::to_value(call.parameter(key).unwrap()).unwrap();
         assert_eq!(json("doors")["references"], "selector");
         assert_eq!(json("doors")["kind"]["type"], "objects");

@@ -179,6 +179,7 @@ pub(crate) fn parse(name: &str) -> Result<MeasuredName, String> {
 
 /// The engine's form of a call whose every argument is bound.
 fn of_call(call: MeasuredCall) -> Result<MeasuredName, String> {
+    call.check_one_of().map_err(|error| error.to_string())?;
     Ok(match call.descriptor.name {
         MEASURED_BOTTOM_ABOVE_LEVEL => {
             let Some(MeasuredArgument::Path(steps)) = call.argument("path") else {
@@ -206,21 +207,7 @@ fn of_call(call: MeasuredCall) -> Result<MeasuredName, String> {
         SLOPE | SLOPE_ALONG | CROSS_FALL | INCLINATION | GRADIENT_DIRECTION => {
             MeasuredName::Surface(call)
         }
-        EXTENT | THICKNESS => {
-            let (first, second) = if call.name() == EXTENT {
-                ("axis", "direction")
-            } else {
-                ("direction", "face")
-            };
-            if call.argument(first).is_some() == call.argument(second).is_some() {
-                return Err(format!(
-                    "`{}` takes either `{first}` or `{second}`",
-                    call.name()
-                ));
-            }
-            MeasuredName::Dimension(call)
-        }
-        LENGTH | PERIMETER => MeasuredName::Dimension(call),
+        EXTENT | THICKNESS | LENGTH | PERIMETER => MeasuredName::Dimension(call),
         name if clearance::NAMES.contains(&name) => MeasuredName::Clearance(call),
         name if space::NAMES.contains(&name) => MeasuredName::Space(call),
         name if levels::NAMES.contains(&name) => MeasuredName::Level(call),

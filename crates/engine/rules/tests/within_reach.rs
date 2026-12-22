@@ -510,11 +510,14 @@ fn a_group_reach_states_no_distance() {
     use axioval_ir::measured::parse;
     let base = "sum_within;to=extinguisher;value=Pset_Extinguisher/Units";
     for (written, expected) in [
-        (base.to_owned(), "`sum_within` needs `radius`"),
+        (
+            base.to_owned(),
+            "`sum_within` needs `radius`, `group` or `zone`",
+        ),
         (
             format!("{base};radius=15;group=compartments"),
-            "`sum_within` parameter `group`: one of `radius`, `group`, `zone` reaches the \
-             counterparts",
+            "`sum_within` parameter `group`: it is stated beside `radius`; state only \
+             `radius`, `group` or `zone`",
         ),
         (
             format!("{base};group=compartments;from=2"),

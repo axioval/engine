@@ -278,3 +278,57 @@ fn a_definition_of_other_parameters_is_refused_naming_rule_capability_and_parame
         );
     }
 }
+
+/// A definition of an `expression` whose rules state the requirement.
+fn requirement() -> Value {
+    definition(
+        "expression",
+        &[
+            ("requirement", "expression", true),
+            ("deviation", "expression", false),
+            ("message", "string", false),
+        ],
+    )
+}
+
+fn expression_rule(id: &str, requirement: &Value) -> Value {
+    rule(
+        id,
+        &json!({"requirement": {"type": "expression", "value": requirement}}),
+    )
+}
+
+#[test]
+fn a_measured_value_without_one_of_its_alternatives_is_refused_when_validated() {
+    let case = Case::new("one-of");
+    let definitions = definitions("IfcWall", &[], &requirement());
+    let read = |name: &str| {
+        json!({"kind": "isDefined", "operand": {
+            "kind": "property", "propertySet": "axioval:measured", "property": name,
+        }})
+    };
+    for (name, expected) in [
+        ("thickness", "`thickness` needs `direction` or `face`"),
+        ("extent", "`extent` needs `axis` or `direction`"),
+        ("zone_area", "`zone_area` needs `zone` or `stands_in`"),
+        (
+            "door_clear_width",
+            "`door_clear_width` needs `stated`, `from_leaves` or `overall` with `deduction`",
+        ),
+        (
+            "extent;axis=x;direction=1,0,0",
+            "`extent` parameter `direction`: it is stated beside `axis`; state only `axis` or \
+             `direction`",
+        ),
+    ] {
+        let output = case.validate(&definitions, &[expression_rule("measured", &read(name))]);
+        assert_eq!(output.status.code(), Some(1), "{name}");
+        let refused = stderr(&output);
+        assert!(refused.contains("rule `measured`"), "{refused}");
+        assert!(refused.contains(expected), "{refused}");
+    }
+    for name in ["thickness;direction=x", "extent;axis=own_x"] {
+        let output = case.validate(&definitions, &[expression_rule("measured", &read(name))]);
+        assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    }
+}

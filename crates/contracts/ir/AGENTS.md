@@ -126,7 +126,12 @@ Keep this crate serializable and deterministic. It must not depend on a source f
   may name the reading rule's parameter, `@name`, and an `objects`
   parameter the anchor, `@anchor`; they parse as
   `MeasuredArgument::Parameter`/`Anchor` and are bound by the rule
-  (`MeasuredCall::bind`, `MeasuredSelection` for objects), never here. A
+  (`MeasuredCall::bind`, `MeasuredSelection` for objects), never here.
+  Parameters a request needs one of are a group in `measured/alternatives.rs`
+  (`MeasuredDescriptor::one_of`): the one table the parser, the engine and
+  the catalogue read. A provider refusing a request for lacking one of
+  several parameters needs an entry there; `measured_one_of.rs` of the rules
+  crate holds the two to each other. A
   member list takes none.
 - `RuleSetPackage::values` (`ValueDefinition`: localized name, optional
   description, expression) is omitted when empty so rulesets serialize as

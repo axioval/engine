@@ -17,6 +17,18 @@ All notable changes are documented here. This project follows Semantic Versionin
 - `FacadeFace::with_undecided_by` and `undecided_by` name the unmeasured
   objects that leave open whether a face looks outside
   ([#507](https://github.com/axioval/engine/issues/507)).
+- The catalogue (1.9.0) states the one-of parameter groups of measured
+  values and member lists as `oneOf`, such as `[["direction"], ["face"]]`
+  of `thickness`, and `validate` refuses a request that states none or
+  several of the alternatives, naming them. Before, only the `zone_*` and
+  `*_within` values were refused; `thickness`, `extent`, `storey_end`,
+  `effective_capacity`, `effective_unread`, `shelf_length`,
+  `shelf_clear_height`, `door_clear_width`, `door_clear_height`,
+  `light_area`, `light_size`, `light_step` and `guard_surfaces`, and eight
+  member lists, validated and were then not evaluated on every object.
+  **Breaking** for code matching `MeasuredError` exhaustively: it has a new
+  variant, `MissingOneOf`
+  ([#528](https://github.com/axioval/engine/issues/528)).
 
 ### Fixed
 

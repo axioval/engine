@@ -407,6 +407,8 @@ pub fn measured_members_bound(
     object: &ObjectId,
     call: &axioval_ir::measured::MeasuredCall,
 ) -> Result<(Vec<MeasuredMember>, Vec<Evidence>), PropertyResolutionError> {
+    call.check_one_of()
+        .map_err(|error| PropertyResolutionError::InvalidArgument(error.to_string()))?;
     let providers = services.get::<Providers>().ok_or_else(|| {
         PropertyResolutionError::MissingService(format!(
             "no built-in code measures `{}` outside a run",

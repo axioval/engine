@@ -372,13 +372,13 @@ fn a_zone_reach_states_no_distance() {
     for (written, expected) in [
         (
             format!("{base};radius=15;zone=P1"),
-            "`sum_within` parameter `zone`: one of `radius`, `group`, `zone` reaches the \
-             counterparts",
+            "`sum_within` parameter `zone`: it is stated beside `radius`; state only `radius`, \
+             `group` or `zone`",
         ),
         (
             format!("{base};group=parcels;zone=P1"),
-            "`sum_within` parameter `zone`: one of `radius`, `group`, `zone` reaches the \
-             counterparts",
+            "`sum_within` parameter `zone`: it is stated beside `group`; state only `radius`, \
+             `group` or `zone`",
         ),
         (
             format!("{base};zone=P1;from=2"),
@@ -387,7 +387,8 @@ fn a_zone_reach_states_no_distance() {
         ),
         (
             "count_within;to=tree;zone=P1;radius=3".to_owned(),
-            "`count_within` parameter `zone`: one of `radius`, `zone` reaches the counterparts",
+            "`count_within` parameter `zone`: it is stated beside `radius`; state only `radius` \
+             or `zone`",
         ),
         (
             "count_within;to=tree;zone=P1;projection=horizontal".to_owned(),
@@ -396,7 +397,7 @@ fn a_zone_reach_states_no_distance() {
         ),
         (
             "count_within;to=tree".to_owned(),
-            "`count_within` needs `radius`",
+            "`count_within` needs `radius` or `zone`",
         ),
     ] {
         assert_eq!(parse(&written).unwrap_err().to_string(), expected);

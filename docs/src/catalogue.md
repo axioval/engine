@@ -24,8 +24,8 @@ takes the host's texts for every capability it registered.
 | `valueTypes` | The value types expression fields take and nodes yield. |
 | `units` | The base units, every unit symbol a written unit may use (scale, exponents, aliases), and the dimensions measured values are answered in. |
 | `capabilities` | Every registered capability by id: whether it grades deviations or takes authored parameters, and each parameter's package kind, requirement, whether it may be per object, the type an expression parameter must have, and a table's columns. A capability built as a [template](./templates.md) also carries `template`: its declaration checks, services, message texts and forms, and `requirements`, each form as one expression with its block tree, for an editor to expand. |
-| `measuredValues` | The registry of measured values: parameters, dimension and unit, services, exactness, whose value each is (`subject`: `source` or `project`, each object's where left out; since 1.2.0), what leaves them not evaluated, and whether this host measures them (`available`). |
-| `measuredMembers` | The measured member lists with their fields. |
+| `measuredValues` | The registry of measured values: parameters, dimension and unit, services, exactness, whose value each is (`subject`: `source` or `project`, each object's where left out; since 1.2.0), the one-of group (`oneOf`, below; since 1.9.0), what leaves them not evaluated, and whether this host measures them (`available`). |
+| `measuredMembers` | The measured member lists with their fields, and `oneOf` as a measured value's. |
 | `expressionCategories`, `expressionKinds` | Every expression node kind: its `kind` tag, category, fields (each an expression of the value types it accepts, a list of them, a name and what it names, a choice, a flag, a selector, a path or a literal), and how its result type follows (`resultRule`). `floor` and `ceil` take an optional `step`, and `interpolate` and `lookup2` are listed, since 1.3.0; `catalogue`, with the names it refers to `catalogue` and `catalogueColumn`, since 1.5.0; `zone`, referring to `zone`, `zoneKind` and `zoneValue`, and the `catalogue` field `at`, since 1.6.0. |
 | `expressionComparisons` | The operators of `compare`, with the value types each compares. |
 | `aggregateFunctions`, `aggregateSources` | What an aggregate computes and what it ranges over. |
@@ -33,6 +33,31 @@ takes the host's texts for every capability it registered.
 | `selectorKinds`, `selectorComparisons` | Every selector kind a package writes, with its fields, and the operators of `property` and `source` selectors. |
 | `relationships` | Path step directions, the source-neutral stated relationships, the derived relationships with their parameters and defaults, the relation a ruleset declares, and the flow through distribution networks (`flow`, since 1.4.0). |
 | `concepts` | For each `--definitions` package: its object types, property sets, properties and rule definitions. A definition's parameter its instances may not state carries `"fixed": true` (since 1.7.0, [Fixed parameters](./capabilities.md#fixed-parameters)); an editor shows it read-only. Each definition carries `available` (since 1.8.0): `true` when a rule of it binds to this engine, `false` when its capability is not registered here (`"unavailable": {"reason": "unknownCapability", ...}`, a package written for another engine or version) or its parameters are not the capability's signature (`signatureMismatch`), with `message` the refusal `compile` gives. The definition is listed either way; an editor disables an unavailable one instead of offering a template that cannot compile. |
+
+### One-of groups
+
+Some measured values need one of several parameters, none of which is
+required by itself. `oneOf` on the value lists the alternatives, each the
+parameters stated together:
+
+```json
+{"name": "thickness", "oneOf": [["direction"], ["face"]]}
+{"name": "effective_capacity", "oneOf": [["capacity_property", "capacity_multiplier"],
+                                         ["capacity_property", "capacity_multiplier_property"]]}
+```
+
+Of all the parameters the alternatives name, a request states exactly
+those of one alternative: `thickness` with `direction` and `face` is
+refused as `thickness` with neither. Where parameters may stand together,
+their combination is an alternative of its own (`shelf_length` takes
+`doors`, `openings` or both). Any other parameter is independent of the
+group. A search placing a `shape` needs the alternative of that shape.
+`axioval validate` refuses a rule whose request is incomplete, naming what
+is missing, by the same table.
+
+The lists a built-in capability reads with its whole declaration
+(`distance_items`, `parking_bay`, the `…_verdicts`) have no group: their
+modes and rows decide what they need, and the capability checks that.
 
 Every list is in a stable order: capabilities by id, measured values and
 member lists as their registries order them, node kinds and selector kinds

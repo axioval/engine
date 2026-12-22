@@ -1180,7 +1180,7 @@ impl AxiolidWalkabilityService {
                     }
                     let sign = if slot == 0 { -1.0 } else { 1.0 };
                     if let Some(point) = landing(frame, &floors[side.floor], u, sign, radius)
-                        && sweep_inside(&grounds[side.floor].past(&frame.id)?, &[point], radius)?
+                        && stands(&grounds[side.floor].past(&frame.id)?, &[point], radius)
                     {
                         found[slot] = Some(point);
                     }
@@ -1195,7 +1195,7 @@ impl AxiolidWalkabilityService {
             for (side, point) in portal.sides.iter().zip(found) {
                 if let (Some(side), Some(point)) = (side, point)
                     && hubs[side.floor].is_none()
-                    && sweep_inside(&grounds[side.floor].free, &[*point], radius)?
+                    && stands(&grounds[side.floor].free, &[*point], radius)
                 {
                     hubs[side.floor] = Some(*point);
                 }
@@ -1206,7 +1206,7 @@ impl AxiolidWalkabilityService {
             if hub.is_none()
                 && let Some(point) = centroid(free)
                 && contains(free, point)
-                && sweep_inside(free, &[point], radius)?
+                && stands(free, &[point], radius)
             {
                 *hub = Some(point);
             }
@@ -1417,9 +1417,7 @@ impl AxiolidWalkabilityService {
                 let floor = &floors[side.floor];
                 let ground = &grounds[side.floor];
                 let proven = match (hubs[side.floor], landings[index][slot]) {
-                    (Some(hub), Some(point)) => {
-                        witness(&ground.past(id)?, hub, point, radius)?.is_some()
-                    }
+                    (Some(hub), Some(point)) => walks(&ground.past(id)?, hub, point, radius),
                     _ => false,
                 };
                 let face = face_region(id, slot);
@@ -1505,7 +1503,7 @@ impl AxiolidWalkabilityService {
                                 local = subtract(&local, &ground.swings_but(Some(id))?)?;
                                 local = join(&local, &ground.past(id)?)?;
                             }
-                            sweep_inside(&local, &[start, mid, end], radius)?
+                            stands(&local, &[start, mid, end], radius)
                         }
                         _ => false,
                     }
@@ -1527,7 +1525,7 @@ impl AxiolidWalkabilityService {
                     let domain = intersect(&grounds[a].free, &grounds[b].free)?;
                     level_apart(first, second)
                         <= step.map_or(LANDING_REACH, |step| step + ON_SURFACE)
-                        && witness(&domain, from, to, radius)?.is_some()
+                        && walks(&domain, from, to, radius)
                 }
                 (Some(from), Some(to))
                     if step.is_some()
@@ -1541,7 +1539,7 @@ impl AxiolidWalkabilityService {
                             &bridge(first, second, &grounds[a], &grounds[b], gap)?,
                         )?;
                     }
-                    witness(&domain, from, to, radius)?.is_some()
+                    walks(&domain, from, to, radius)
                 }
                 _ => false,
             };
@@ -2224,8 +2222,8 @@ impl AxiolidWalkabilityService {
         );
         let swept = match (hubs[below], hubs[above]) {
             (Some(from), Some(to)) => {
-                witness(&grounds[below].free, from, landings[0], radius)?.is_some()
-                    && witness(&grounds[above].free, landings[1], to, radius)?.is_some()
+                walks(&grounds[below].free, from, landings[0], radius)
+                    && walks(&grounds[above].free, landings[1], to, radius)
             }
             _ => false,
         };
@@ -2328,8 +2326,7 @@ impl AxiolidWalkabilityService {
                 }
                 let proven = match (hubs[*a], hubs[*b]) {
                     (Some(from), Some(to)) => {
-                        sweep_inside(&car, &[from], radius)?
-                            && witness(&grounds[*b].free, from, to, radius)?.is_some()
+                        stands(&car, &[from], radius) && walks(&grounds[*b].free, from, to, radius)
                     }
                     _ => false,
                 };
@@ -2438,6 +2435,19 @@ fn hanging<'d, 'g: 'd>(
         }
     }
     Ok(found)
+}
+
+/// Whether a disc of `radius` provably stays inside `domain` along `path`.
+/// Where the overlay refuses to build the proof there is none, and the walk
+/// is open; it takes no other passage with it.
+fn stands(domain: &Plan, path: &[Point2], radius: f64) -> bool {
+    sweep_inside(domain, path, radius).unwrap_or(false)
+}
+
+/// Whether a walk of a disc of `radius` between two points of `domain` is
+/// proven, as [`stands`].
+fn walks(domain: &Plan, from: Point2, to: Point2, radius: f64) -> bool {
+    witness(domain, from, to, radius).is_ok_and(|path| path.is_some())
 }
 
 /// How far apart the levels of two floors lie, in metres.

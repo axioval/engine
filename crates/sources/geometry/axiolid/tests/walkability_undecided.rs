@@ -868,6 +868,42 @@ fn exact_verdicts_agree_with_a_walk_on_a_grid_at_length() {
     }
 }
 
+/// The surfaces hidden in a building, and how each is.
+type Hidden = Vec<(usize, u64)>;
+
+/// A building, the surfaces hidden in it and whether its rooms are declared
+/// volumes; `None` for one without a surface.
+fn drawn(dice: &mut Dice, gaps: &[f64]) -> Option<(Building, Hidden, bool)> {
+    let building = Building::new(dice, gaps);
+    if building.surfaces.is_empty() {
+        return None;
+    }
+    let hidden = (0..dice.pick(&[1, 1, 2, 3]))
+        .map(|_| {
+            let at = dice.next() % building.surfaces.len() as u64;
+            (usize::try_from(at).unwrap(), dice.next())
+        })
+        .collect();
+    let volumes = dice.chance(80);
+    Some((building, hidden, volumes))
+}
+
+/// The gaps the long comparison draws from.
+const GAPS: &[f64] = &[0.0, 0.0, 0.0, 0.15, 0.25];
+
+/// A building of the long comparison in which the overlay refuses the proof
+/// of one walk: it stays open, and the snapshot stands.
+#[test]
+fn a_walk_whose_proof_the_overlay_refuses_takes_no_other_with_it() {
+    let mut dice = Dice(5 * 0x9e37_79b9);
+    let (building, hidden, volumes) = (0..=156)
+        .map(|_| drawn(&mut dice, GAPS))
+        .last()
+        .flatten()
+        .unwrap();
+    assert!(building.snapshot(&hidden, volumes).is_some());
+}
+
 /// Compares every pair of objects in `cases` buildings: what is cut off with
 /// some surfaces undecided is cut off with all exact, and what is reached is
 /// never cut off with all exact. Returns
@@ -878,17 +914,9 @@ fn sweep(seed: u64, cases: usize, gaps: &[f64]) -> [usize; 4] {
     let mut dice = Dice(seed);
     let mut counts = [0; 4];
     for case in 0..cases {
-        let building = Building::new(&mut dice, gaps);
-        if building.surfaces.is_empty() {
+        let Some((building, hidden, volumes)) = drawn(&mut dice, gaps) else {
             continue;
-        }
-        let hidden: Vec<(usize, u64)> = (0..dice.pick(&[1, 1, 2, 3]))
-            .map(|_| {
-                let at = dice.next() % building.surfaces.len() as u64;
-                (usize::try_from(at).unwrap(), dice.next())
-            })
-            .collect();
-        let volumes = dice.chance(80);
+        };
         let Some(exact) = building.snapshot(&[], volumes) else {
             continue;
         };
@@ -970,9 +998,7 @@ fn undecided_surfaces_never_contradict_the_exact_ones() {
 #[ignore = "minutes long"]
 fn undecided_surfaces_never_contradict_the_exact_ones_at_length() {
     let runs: Vec<_> = (1..=8_u64)
-        .map(|seed| {
-            std::thread::spawn(move || sweep(seed * 0x9e37_79b9, 400, &[0.0, 0.0, 0.0, 0.15, 0.25]))
-        })
+        .map(|seed| std::thread::spawn(move || sweep(seed * 0x9e37_79b9, 400, GAPS)))
         .collect();
     let ended: Vec<_> = runs
         .into_iter()

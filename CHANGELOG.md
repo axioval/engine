@@ -271,6 +271,9 @@ All notable changes are documented here. This project follows Semantic Versionin
   without a footprint, such as an opening, are not evaluated, as its
   `plan_area` is. They read as 0, so an upper limit passed every such object
   ([#502](https://github.com/axioval/engine/issues/502)).
+- Where the plan overlay refuses to build the proof of one walk, only that
+  passage of the walkability snapshot stays unproven; the refusal took every
+  route of the model with it.
 - A slab selected both as a walkable surface and as an obstacle stays an
   obstacle for every surface but itself. It was dropped, so a route under a
   gallery 1.8 m up passed for a body 2 m high. One that ends inside the

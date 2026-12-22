@@ -1249,7 +1249,7 @@ pub enum Decision {
     Consistent {
         key: &'static str,
         value: &'static str,
-        consistent: Consistent,
+        consistent: Box<Consistent>,
     },
     /// A group decision: each selected object satisfies the selector a
     /// rule states; those that do not are grouped by the values of the
@@ -1551,6 +1551,10 @@ pub struct Unique {
     pub case_sensitive: &'static str,
     pub require: &'static str,
     pub missing: &'static str,
+    /// A value of which it is not known whether another object holds it too:
+    /// known only within bounds, or beside one that is. `{objects}` names
+    /// those that may, with their values.
+    pub overlaps: &'static str,
 }
 
 /// What [`Decision::Consistent`] reads of the rule.
@@ -1808,6 +1812,9 @@ pub struct ProportionGroups {
     pub ungrouped: &'static str,
     pub undecided_ungrouped: &'static str,
     pub undecided: &'static str,
+    /// A group value known only within bounds that other objects' may or may
+    /// not lie in.
+    pub overlaps: &'static str,
     pub unreadable: &'static str,
     pub only_required: &'static str,
     pub fail: &'static str,
@@ -1822,6 +1829,8 @@ pub struct ConsistentMessages {
     /// A value known only within bounds that may or may not be the others',
     /// without a tolerance.
     pub overlaps: &'static str,
+    /// A key known only within bounds that may or may not be the others'.
+    pub open_key: &'static str,
     pub keyed: &'static str,
     pub unkeyed: &'static str,
     pub straddles: &'static str,
@@ -2907,7 +2916,7 @@ mod tests {
         let decision = Decision::Consistent {
             key: "key",
             value: "value",
-            consistent: Consistent {
+            consistent: Box::new(Consistent {
                 across: "across_sources",
                 case_sensitive: "case_sensitive",
                 same_kind: "same_kind",
@@ -2917,6 +2926,7 @@ mod tests {
                     differs: "",
                     differs_unkeyed: "",
                     overlaps: "",
+                    open_key: "",
                     keyed: "",
                     unkeyed: "",
                     straddles: "",
@@ -2927,7 +2937,7 @@ mod tests {
                     not_finite: "",
                     inexact: "",
                 },
-            },
+            }),
         };
         let read = |name: &str| property(if name == "key" { "Mark" } else { "Rating" });
         let Expression::Compare {

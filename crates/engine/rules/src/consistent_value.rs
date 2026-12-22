@@ -2,16 +2,10 @@
 
 use std::sync::LazyLock;
 
-use axioval_engine::comparison::{self, Order, Tolerance};
-use axioval_engine::expression::Unit;
 use axioval_engine::template::Template;
 use axioval_engine::{
     CapabilityEvaluation, CompiledRule, ParameterDescriptor, RuleCapability, RuleContext,
 };
-
-use axioval_ir::PropertyValue;
-
-use crate::support::number_bounds;
 
 #[cfg(feature = "parity-reference")]
 pub(crate) mod reference;
@@ -32,7 +26,9 @@ mod template;
 /// disagreement. Values known only within bounds, such as an area measured
 /// on a tessellated body, disagree where their bounds lie apart; where they
 /// overlap, the objects are not evaluated unless they surely disagree with
-/// another. Objects with no key value (absent, null or blank) form one
+/// another. An object whose key is known only within bounds that another key
+/// may lie in belongs to no sure group and is not evaluated. Objects with no
+/// key value (absent, null or blank) form one
 /// group of their own in each scope, so a missing key is reported only when
 /// those objects disagree on the value.
 ///
@@ -51,41 +47,6 @@ mod template;
 /// It runs as a template ([`axioval_engine::template`]): the stated key and
 /// value judged by the group decision `Decision::Consistent`.
 pub struct ConsistentValue;
-
-/// Whether two stated values are one, without a tolerance: `None` where one
-/// is known only within bounds and may or may not be the other.
-///
-/// `keys` tells whether their exact keys agree, which decides values stated
-/// exactly. Numbers of which either is known only within bounds, or which
-/// were measured from `geometry`, whose last digits decide nothing (#369),
-/// are compared as every rule compares numbers.
-pub(crate) fn same(
-    [first, second]: [Option<&PropertyValue>; 2],
-    keys: bool,
-    geometry: bool,
-) -> Option<bool> {
-    let measured = |value: &PropertyValue| matches!(value, PropertyValue::Measured { .. });
-    let (Some(first), Some(second)) = (first, second) else {
-        return Some(keys);
-    };
-    if !(geometry || measured(first) || measured(second)) {
-        return Some(keys);
-    }
-    let (Some((a, b, held)), Some((c, d, dimension))) =
-        (number_bounds(first), number_bounds(second))
-    else {
-        return Some(keys);
-    };
-    if held != dimension {
-        return Some(false);
-    }
-    let tolerance = if geometry {
-        Tolerance::measured(&Unit::of(held).of_measured())
-    } else {
-        Tolerance::EXACT
-    };
-    comparison::numbers(Order::Equal, (a, b), (c, d), &tolerance).ok()
-}
 
 static TEMPLATE: LazyLock<Template> = LazyLock::new(template::template);
 

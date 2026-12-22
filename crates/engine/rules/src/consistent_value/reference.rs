@@ -16,6 +16,7 @@ use crate::support::{
     Parameters, PropertyRef, Unavailable, display, exact_f64, finding, invalid, resolve, scope_key,
     undefined, value_key,
 };
+use crate::value_classes::Class;
 
 /// Requires objects sharing a `key` value to share their `value` too.
 ///
@@ -32,7 +33,9 @@ use crate::support::{
 /// disagreement. Values known only within bounds, such as an area measured
 /// on a tessellated body, disagree where their bounds lie apart; where they
 /// overlap, the objects are not evaluated unless they surely disagree with
-/// another. Objects with no key value (absent, null or blank) form one
+/// another. An object whose key is known only within bounds that another key
+/// may lie in belongs to no sure group and is not evaluated. Objects with no
+/// key value (absent, null or blank) form one
 /// group of their own in each scope, so a missing key is reported only when
 /// those objects disagree on the value.
 ///
@@ -67,6 +70,10 @@ struct Member<'a> {
     span: Option<(f64, f64)>,
     evidence: Vec<Evidence>,
 }
+
+/// An object grouped by a key: its scope and kind, the key it states (`None`
+/// without one), its exact key and the member.
+type Keyed<'a> = ((String, String), Option<PropertyValue>, String, Member<'a>);
 
 /// A declared tolerance on numeric values.
 #[derive(Clone, Copy)]
@@ -196,7 +203,7 @@ impl RuleCapability for ConsistentValue {
                 }
             };
         let (selected, mut evaluation) = select_objects(context, &rule.selector);
-        let mut groups: BTreeMap<(String, String, String), Group<'_>> = BTreeMap::new();
+        let mut keyed: Vec<Keyed<'_>> = Vec::new();
         for object in selected {
             let answers = resolve(context, object, key)
                 .and_then(|found_key| Ok((found_key, resolve(context, object, value)?)));
@@ -258,11 +265,35 @@ impl RuleCapability for ConsistentValue {
                 || NO_KEY.to_owned(),
                 |held| value_key(held, true, case_sensitive),
             );
-            groups
-                .entry((scope, kind, group_key))
-                .or_insert_with(|| (key_value.map(|held| display(Some(held))), Vec::new()))
-                .1
-                .push(member);
+            keyed.push(((scope, kind), key_value.cloned(), group_key, member));
+        }
+        // The group of a key known only within bounds is known only where no
+        // other key may be the same.
+        let classes = crate::value_classes::classes_by(
+            &keyed
+                .iter()
+                .map(|(scope, held, name, _)| (scope, held.as_ref(), name.as_str()))
+                .collect::<Vec<_>>(),
+            axioval_engine::expression::from_geometry(key.set, key.name),
+        );
+        let mut groups: BTreeMap<(String, String, String), Group<'_>> = BTreeMap::new();
+        for (((scope, kind), held, _, member), class) in keyed.into_iter().zip(classes) {
+            match class {
+                Class::Sure(name) => groups
+                    .entry((scope, kind, name))
+                    .or_insert_with(|| (held.as_ref().map(|held| display(Some(held))), Vec::new()))
+                    .1
+                    .push(member),
+                Class::Open(_) => evaluation.push_object_not_evaluated(
+                    member.object.id.clone(),
+                    NotEvaluatedReason::IncompleteEvidence,
+                    format!(
+                        "consistent-value: {key} is {}, which may or may not be the key of \
+                         other objects",
+                        display(held.as_ref())
+                    ),
+                ),
+            }
         }
         let names = Names { key, value };
         let geometry = axioval_engine::expression::from_geometry(value.set, value.name);
@@ -274,7 +305,7 @@ impl RuleCapability for ConsistentValue {
             if spread.is_some() {
                 return Some(keys);
             }
-            super::same([one.stated.as_ref(), other.stated.as_ref()], keys, geometry)
+            crate::value_classes::same([one.stated.as_ref(), other.stated.as_ref()], keys, geometry)
         };
         for (shown_key, members) in groups.into_values() {
             let distinct: BTreeSet<&str> = members.iter().map(|m| m.value.as_str()).collect();

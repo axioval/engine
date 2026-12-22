@@ -17,6 +17,7 @@ use crate::support::{
     Parameters, PropertyRef, Traversal, Unavailable, display, finding, invalid, resolve,
     traversal_parameters, undefined, value_key,
 };
+use crate::value_classes::Class;
 
 #[derive(Clone, Copy)]
 enum Operator {
@@ -496,7 +497,7 @@ fn by_group(
     let property = by.property;
     let selection = Population::of(context, &rule.selector);
     let mut evaluation = CapabilityEvaluation::default();
-    let mut groups: BTreeMap<(String, String), Group> = BTreeMap::new();
+    let mut counted = Vec::new();
     // Scopes holding an object whose group value could not be read.
     let mut unreadable: BTreeSet<String> = BTreeSet::new();
     for object in context.project.objects() {
@@ -546,24 +547,70 @@ fn by_group(
             }
         };
         let key = value_key(value, true, by.case_sensitive);
+        counted.push((
+            (scope, value.clone(), key),
+            &object.id,
+            resolved.evidence(),
+            (as_provided, as_required),
+        ));
+    }
+    // A value known only within bounds that another may lie in names no sure
+    // group: its object may count in each it reaches.
+    let classes = crate::value_classes::classes_by(
+        &counted
+            .iter()
+            .map(|((scope, value, key), ..)| (scope, Some(value), key.as_str()))
+            .collect::<Vec<_>>(),
+        axioval_engine::expression::from_geometry(property.set, property.name),
+    );
+    let mut groups: BTreeMap<(String, String), Group> = BTreeMap::new();
+    let mut possible = Vec::new();
+    for (((scope, value, _), object, evidence, (as_provided, as_required)), class) in
+        counted.into_iter().zip(classes)
+    {
+        let key = match class {
+            Class::Sure(name) => name,
+            Class::Open(names) => {
+                evaluation.push_object_not_evaluated(
+                    object.clone(),
+                    NotEvaluatedReason::IncompleteEvidence,
+                    format!(
+                        "{property} is {}, which may or may not be the value of other objects, \
+                         so the group the object counts in is undecided",
+                        display(Some(&value))
+                    ),
+                );
+                possible.extend(
+                    names
+                        .into_iter()
+                        .map(|name| ((scope.clone(), name), object)),
+                );
+                continue;
+            }
+        };
         let group = groups.entry((scope, key)).or_insert_with(|| Group {
-            shown: display(Some(value)),
+            shown: display(Some(&value)),
             ..Group::default()
         });
-        group.evidence.extend(resolved.evidence());
+        group.evidence.extend(evidence);
         for (membership, members) in [
             (as_provided, &mut group.provided),
             (as_required, &mut group.required),
         ] {
             match membership {
                 Membership::Yes => {
-                    members.insert(object.id.clone());
+                    members.insert(object.clone());
                 }
                 Membership::Undecided => {
-                    group.undecided.insert(object.id.clone());
+                    group.undecided.insert(object.clone());
                 }
                 Membership::No => {}
             }
+        }
+    }
+    for (name, object) in possible {
+        if let Some(group) = groups.get_mut(&name) {
+            group.undecided.insert(object.clone());
         }
     }
     for ((scope, _), group) in groups {

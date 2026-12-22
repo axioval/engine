@@ -175,6 +175,8 @@ fn groups() -> Form {
             undecided_ungrouped: "{group_property} is {group:stated}, and whether the object is \
                                   counted is undecided",
             undecided: "{label}: {undecided} object(s) cannot be assigned to either population",
+            overlaps: "{group_property} is {group:stated}, which may or may not be the value of \
+                       other objects, so the group the object counts in is undecided",
             unreadable: "{label}: an object whose {group_property} could not be read may belong \
                          here",
             only_required: "{label}: {required} required object(s) and no provided object; the \

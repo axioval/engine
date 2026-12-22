@@ -7,6 +7,11 @@ use axioval_engine::{
     CapabilityEvaluation, CompiledRule, ParameterDescriptor, RuleCapability, RuleContext,
 };
 
+use axioval_ir::wording::Listed as _;
+use axioval_ir::{ObjectId, PropertyValue};
+
+use crate::support::display;
+
 #[cfg(feature = "parity-reference")]
 pub(crate) mod reference;
 mod template;
@@ -29,6 +34,13 @@ mod template;
 /// of its own, and its finding names exactly those; `1.0` and `1.2` under a
 /// tolerance of `0.1` are both near `1.1` but not near each other.
 ///
+/// A value known only within bounds, such as an elevation measured on a
+/// tessellated body, repeats another only where every value between the
+/// bounds does (under a tolerance), and is another only where none does.
+/// Else both objects are not evaluated, unless they surely repeat a third.
+/// Values measured exactly are one value within the rounding of their
+/// coordinates.
+///
 /// Every object sharing a value gets one finding naming the others. An
 /// object without a value (absent, null or blank) gets a finding of its own
 /// unless `require_value` is `false`, in which case it is not compared.
@@ -36,6 +48,26 @@ mod template;
 /// It runs as a template ([`axioval_engine::template`]): the stated
 /// property judged by the group decision `Decision::Unique`.
 pub struct UniqueValue;
+
+/// How many objects an open outcome names before it counts the rest.
+const NAMED: usize = 3;
+
+/// The objects whose value may be the one judged, each with its value.
+pub(crate) fn objects<'a>(
+    others: impl ExactSizeIterator<Item = (&'a ObjectId, &'a PropertyValue)>,
+) -> String {
+    let more = others.len().saturating_sub(NAMED);
+    let named = others
+        .take(NAMED)
+        .map(|(object, value)| message!("{object} ({value})", object, value = display(Some(value))))
+        .collect::<Vec<_>>()
+        .listed(", ");
+    if more == 0 {
+        named
+    } else {
+        message!("{named} and {more} more", named, more)
+    }
+}
 
 static TEMPLATE: LazyLock<Template> = LazyLock::new(template::template);
 

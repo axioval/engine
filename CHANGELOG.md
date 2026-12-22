@@ -237,6 +237,18 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- `unique-value` no longer reads a value known only within bounds by its text:
+  two objects both measured to 2.9 to 3.1 m were duplicates, and overlapping
+  bounds distinct. Bounds lying apart are distinct; else the objects are not
+  evaluated, naming each other. Values measured exactly repeat within the
+  rounding of their coordinates. The same holds where `consistent-value` and
+  `relative-count` group by such a value, where a clash is excluded by a value
+  two systems share (equal bounds hid the clash), and in what the copies of a
+  duplicate differ in. **Breaking** for code building `Unique`,
+  `ProportionGroups` or `ConsistentMessages`, which have the new messages
+  `overlaps` and `open_key`, and for `Decision::Consistent`, whose
+  `consistent` is boxed
+  ([#551](https://github.com/axioval/engine/issues/551)).
 - `property-predicate` judges a value known only within bounds, such as an
   area measured on a tessellated body: it passes or is a finding where the
   whole interval lies on one side of the target, and is not evaluated where it

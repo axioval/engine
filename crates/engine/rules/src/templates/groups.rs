@@ -17,12 +17,25 @@ use super::{Constant, Outcome, Plan, Read, read_values, render};
 use crate::expression_leaves::ObjectLeaves;
 use crate::selection::{Selection, select_shared, selector_matches};
 use crate::support::{
-    Parameters, PropertyRef, bound_label, display, finding, resolve, scope_key, undefined,
-    value_key,
+    Parameters, PropertyRef, bound_label, display, finding, number_bounds, resolve, scope_key,
+    undefined, value_key,
 };
+
+use crate::value_classes::{Class, Near, classes_by, is_measured};
 
 /// An object holding a value: the object, the value, its evidence.
 type Holder<'a> = (&'a Object, PropertyValue, Vec<Evidence>);
+
+/// A number: its comparison domain as a key and as a dimension, and the
+/// interval it lies in.
+type Number = (String, Option<QuantityDimension>, (f64, f64));
+
+/// The numbers of one group and domain, each with its holder and the key it
+/// has where all of them are stated exactly.
+type Numbers<'a> = (
+    Option<QuantityDimension>,
+    Vec<(Holder<'a>, (f64, f64), Option<String>)>,
+);
 
 /// A boolean parameter of the plan (or its default), false where unstated.
 fn flag(plan: &Plan<'_>, name: &str) -> bool {
@@ -33,23 +46,24 @@ fn flag(plan: &Plan<'_>, name: &str) -> bool {
 }
 
 /// A number's comparison domain (unit-less, or one quantity dimension) and
-/// its value, in SI for a quantity; `None` for anything that is not a
-/// number.
-fn numeric(value: &PropertyValue) -> Option<Result<(String, f64), String>> {
-    match value {
-        PropertyValue::Decimal(value) => Some(Ok(("number".into(), *value))),
-        PropertyValue::Integer(value) => Some(if value.unsigned_abs() <= 1 << 53 {
-            #[allow(clippy::cast_precision_loss)]
-            Ok(("number".into(), *value as f64))
-        } else {
-            Err("integer cannot be represented exactly as a decimal".into())
-        }),
-        PropertyValue::Quantity { value, dimension } => Some(Ok((
-            format!("quantity:{}", dimension.unit_symbol()),
-            *value,
-        ))),
-        _ => None,
+/// the interval it lies in, in SI for a quantity; `None` for anything that is
+/// not a number.
+fn numeric(value: &PropertyValue) -> Option<Result<Number, String>> {
+    if matches!(value, PropertyValue::Integer(_)) && number_bounds(value).is_none() {
+        return Some(Err(
+            "integer cannot be represented exactly as a decimal".into()
+        ));
     }
+    number_bounds(value)
+        .map(|(lower, upper, dimension)| Ok((domain(dimension), dimension, (lower, upper))))
+}
+
+/// A comparison domain as a key: unit-less, or one quantity dimension.
+fn domain(dimension: Option<QuantityDimension>) -> String {
+    dimension.map_or_else(
+        || "number".to_owned(),
+        |dimension| format!("quantity:{}", dimension.unit_symbol()),
+    )
 }
 
 /// Runs a form deciding each object against its group.
@@ -72,8 +86,10 @@ pub(super) fn run(
     let (selected, mut evaluation) = select_shared(context, &rule.selector);
     // (group, value) -> objects holding it.
     let mut holders: BTreeMap<(String, String), Vec<Holder<'_>>> = BTreeMap::new();
-    // (group, domain) -> numbers compared pair by pair under a tolerance.
-    let mut near: BTreeMap<(String, String), Vec<(Holder<'_>, f64)>> = BTreeMap::new();
+    // (group, domain) -> numbers, compared pair by pair under a tolerance and
+    // where one is known only within bounds or measured from geometry.
+    let mut numbers: BTreeMap<(String, String), Numbers<'_>> = BTreeMap::new();
+    let geometry = super::of_geometry(plan, value);
     for object in selected {
         let _on = axioval_engine::progress::subject(&object.id);
         let mut leaves = ObjectLeaves::new(context, object, Some(&rule.parameters));
@@ -122,74 +138,105 @@ pub(super) fn run(
         };
         evidence.extend(read.evidence);
         let stated = stated.expect("an undefined value was handled above");
-        let number = if tolerance.is_exact() {
-            None
-        } else {
-            numeric(&stated)
-        };
+        let number = numeric(&stated);
         let key = value_key(&stated, trim, case_sensitive);
         let holder = (object, stated, evidence);
         match number {
-            None => holders.entry((group, key)).or_default().push(holder),
-            Some(Err(message)) => evaluation.push_object_not_evaluated(
+            // Compared exactly, an integer no decimal states is its own key.
+            Some(Err(message)) if !tolerance.is_exact() => evaluation.push_object_not_evaluated(
                 object.id.clone(),
                 NotEvaluatedReason::InvalidEvidence,
                 message,
             ),
-            // Rounding is transitive: the rounded value is the key.
-            Some(Ok((domain, number))) if tolerance.rounds() => holders
-                .entry((group, format!("{domain}:{}", tolerance.round(number))))
-                .or_default()
-                .push(holder),
-            Some(Ok((domain, number))) => {
-                near.entry((group, domain))
-                    .or_default()
-                    .push((holder, number));
+            None | Some(Err(_)) => holders.entry((group, key)).or_default().push(holder),
+            Some(Ok((domain, dimension, bounds))) => {
+                let key = if tolerance.is_exact() {
+                    Some(key)
+                } else if tolerance.rounds() {
+                    // Rounding is transitive: the rounded value is the key.
+                    Some(format!("{domain}:{}", tolerance.round(bounds.0)))
+                } else {
+                    None
+                };
+                numbers
+                    .entry((group, domain))
+                    .or_insert_with(|| (dimension, Vec::new()))
+                    .1
+                    .push((holder, bounds, key));
             }
         }
     }
     let suffix = tolerance.suffix();
-    for group in holders.into_values() {
-        report(
-            plan,
-            rule,
-            value,
-            &suffix,
-            &group,
-            |_, _| true,
-            &mut evaluation,
-        );
+    let mut near = Vec::new();
+    for ((group, _), (dimension, members)) in numbers {
+        let keyed = !geometry
+            && members
+                .iter()
+                .all(|((_, stated, _), _, key)| key.is_some() && !is_measured(stated));
+        if keyed {
+            for (holder, _, key) in members {
+                holders
+                    .entry((group.clone(), key.unwrap_or_default()))
+                    .or_default()
+                    .push(holder);
+            }
+        } else {
+            near.push((dimension, members));
+        }
     }
-    for group in near.into_values() {
-        let (group, numbers): (Vec<_>, Vec<_>) = group.into_iter().unzip();
-        let near = |a: usize, b: usize| tolerance.equal(numbers[a], numbers[b]);
-        report(plan, rule, value, &suffix, &group, near, &mut evaluation);
+    let words = (plan, rule, value, unique, suffix.as_str());
+    for group in holders.into_values() {
+        let all: Vec<usize> = (0..group.len()).collect();
+        let near = |at: usize| Near {
+            surely: all.iter().copied().filter(|other| *other != at).collect(),
+            possibly: Vec::new(),
+        };
+        report(words, &group, near, &mut evaluation);
+    }
+    for (dimension, members) in near {
+        let (group, bounds): (Vec<_>, Vec<_>) = members
+            .into_iter()
+            .map(|(holder, bounds, _)| (holder, bounds))
+            .unzip();
+        let found = crate::value_classes::near(&bounds, dimension, tolerance, geometry);
+        report(words, &group, |at| found[at].clone(), &mut evaluation);
     }
     evaluation
 }
 
 /// Reports each holder that is `near` another one of its group, relating
-/// exactly those: every other one for an equal key, and for a tolerance
-/// the ones within it of this holder's own value.
+/// exactly those: every other one for an equal key, and for numbers compared
+/// pair by pair the ones equal to this holder's own value. One that only may
+/// be is open, naming those it may be.
 fn report(
-    plan: &Plan<'_>,
-    rule: &CompiledRule,
-    value: &'static str,
-    suffix: &str,
+    (plan, rule, value, unique, suffix): (&Plan<'_>, &CompiledRule, &'static str, &Unique, &str),
     group: &[Holder<'_>],
-    near: impl Fn(usize, usize) -> bool,
+    near: impl Fn(usize) -> Near,
     evaluation: &mut CapabilityEvaluation,
 ) {
     for (index, (object, stated, own)) in group.iter().enumerate() {
-        let neighbours: Vec<&Holder<'_>> = group
-            .iter()
-            .enumerate()
-            .filter(|(other, _)| *other != index && near(index, *other))
-            .map(|(_, holder)| holder)
-            .collect();
-        if neighbours.is_empty() {
+        let near = near(index);
+        let mut read = Read::default();
+        if near.surely.is_empty() {
+            if !near.possibly.is_empty() {
+                read.stated.insert(value, Some(stated.clone()));
+                read.named.insert(
+                    "objects",
+                    crate::unique_value::objects(
+                        near.possibly
+                            .iter()
+                            .map(|other| (&group[*other].0.id, &group[*other].1)),
+                    ),
+                );
+                evaluation.push_object_not_evaluated(
+                    object.id.clone(),
+                    NotEvaluatedReason::IncompleteEvidence,
+                    render(plan, &read, unique.overlaps),
+                );
+            }
             continue;
         }
+        let neighbours: Vec<&Holder<'_>> = near.surely.iter().map(|other| &group[*other]).collect();
         let evidence = own
             .iter()
             .chain(neighbours.iter().flat_map(|(_, _, evidence)| evidence))
@@ -198,7 +245,6 @@ fn report(
         let related = std::iter::once(object.id.clone())
             .chain(neighbours.iter().map(|(other, _, _)| other.id.clone()))
             .collect();
-        let mut read = Read::default();
         read.stated.insert(value, Some(stated.clone()));
         read.named.insert("others", neighbours.len().to_string());
         read.named.insert("tolerance:suffix", suffix.to_owned());
@@ -311,6 +357,10 @@ struct Member<'a> {
 /// without one) and its members.
 type Group<'a> = (Option<PropertyValue>, Vec<Member<'a>>);
 
+/// An object grouped by a key: its scope and kind, the key it states (`None`
+/// without one), its exact key and the member.
+type Keyed<'a> = ((String, String), Option<PropertyValue>, String, Member<'a>);
+
 /// How a [`Consistent`] decision words one member of a group: the names it
 /// reads, each object's stated key and value, and its message parts.
 struct Words<'p, 't> {
@@ -361,7 +411,7 @@ pub(super) fn consistent(
     // Checked by the declaration (`Check::Traversal`).
     let traversal = Parameters(rule).traversal().ok().flatten();
     let (selected, mut evaluation) = select_shared(context, &rule.selector);
-    let mut groups: BTreeMap<(String, String, String), Group<'_>> = BTreeMap::new();
+    let mut keyed: Vec<Keyed<'_>> = Vec::new();
     for object in selected {
         let _on = axioval_engine::progress::subject(&object.id);
         let mut leaves = ObjectLeaves::new(context, object, Some(&rule.parameters));
@@ -436,17 +486,46 @@ pub(super) fn consistent(
             || NO_KEY.to_owned(),
             |held| value_key(held, true, case_sensitive),
         );
-        groups
-            .entry((scope, kind, group_key))
-            .or_insert_with(|| (found_key, Vec::new()))
-            .1
-            .push(Member {
+        keyed.push((
+            (scope, kind),
+            found_key,
+            group_key,
+            Member {
                 object,
                 class,
                 stated,
                 span,
                 evidence,
-            });
+            },
+        ));
+    }
+    // The group of a key known only within bounds is known only where no
+    // other key may be the same.
+    let classes = classes_by(
+        &keyed
+            .iter()
+            .map(|(scope, held, name, _)| (scope, held.as_ref(), name.as_str()))
+            .collect::<Vec<_>>(),
+        super::of_geometry(plan, key),
+    );
+    let mut groups: BTreeMap<(String, String, String), Group<'_>> = BTreeMap::new();
+    for (((scope, kind), held, _, member), class) in keyed.into_iter().zip(classes) {
+        match class {
+            Class::Sure(name) => groups
+                .entry((scope, kind, name))
+                .or_insert_with(|| (held, Vec::new()))
+                .1
+                .push(member),
+            Class::Open(_) => {
+                let mut read = Read::default();
+                read.stated.insert(key, held);
+                evaluation.push_object_not_evaluated(
+                    member.object.id.clone(),
+                    NotEvaluatedReason::IncompleteEvidence,
+                    render(plan, &read, messages.open_key),
+                );
+            }
+        }
     }
     let words = Words {
         plan,
@@ -466,7 +545,7 @@ pub(super) fn consistent(
         if spread.is_some() {
             return Some(keys);
         }
-        crate::consistent_value::same([one.stated.as_ref(), other.stated.as_ref()], keys, geometry)
+        crate::value_classes::same([one.stated.as_ref(), other.stated.as_ref()], keys, geometry)
     };
     for (shown_key, members) in groups.into_values() {
         let distinct: BTreeSet<&str> = members.iter().map(|m| m.class.as_str()).collect();

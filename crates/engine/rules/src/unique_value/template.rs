@@ -99,6 +99,7 @@ pub(crate) fn template() -> Template {
                     case_sensitive: "case_sensitive",
                     require: "require_value",
                     missing: "{property} has no value",
+                    overlaps: "{property} {value:stated} may or may not be the value of {objects}",
                 },
             },
             fail: "{property} {value:stated} is also used by {others} other object(s)\

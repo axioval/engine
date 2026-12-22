@@ -799,7 +799,9 @@ The declaration checks `property`, the four flags' kinds, the traversal
 and the tolerance, in the capability's order. Its findings read
 `{property} {value:stated} is also used by {others} other object(s)
 {tolerance:suffix}` and, for an object without a value, `{property} has
-no value`.
+no value`. A value known only within bounds, or beside one that is, may
+repeat another: `{property} {value:stated} may or may not be the value of
+{objects}`.
 
 ### `consistent-value`
 
@@ -819,6 +821,8 @@ objects without {key} have {others}`, and under a tolerance `{value} is
 tolerance, a value known only within bounds that overlap another's is open:
 `{value} is {value:stated}, which may or may not be the value of the other
 {objects}: {others}`.
+A key known only within bounds another key may lie in names no sure group:
+`{key} is {key:stated}, which may or may not be the key of other objects`.
 
 ### `selector-conformance`
 
@@ -848,7 +852,11 @@ and both flags' kinds. An anchor's finding reads `{provided:least}
 provided and {required:least} required object(s) {relation}; required
 {requirement}`, and one with undecided members is open with `{undecided}
 related object(s) {relation} cannot be assigned to either population`. A
-group's outcomes start `group {group_property} {group:stated}`.
+group's outcomes start `group {group_property} {group:stated}`. An object
+whose group value is known only within bounds another value may lie in is
+open: `{group_property} is {group:stated}, which may or may not be the value
+of other objects, so the group the object counts in is undecided`; so is each
+group it may count in.
 
 ### `property-value`
 

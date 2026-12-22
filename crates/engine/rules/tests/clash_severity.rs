@@ -418,3 +418,84 @@ fn invalid_severities_refuse_the_rule() {
         );
     }
 }
+
+/// #551: whether two copies differ in a quantity known only within bounds is
+/// unknown where the bounds overlap, however alike they read.
+#[test]
+fn copies_known_within_bounds_differ_only_where_the_bounds_lie_apart() {
+    let rule = clash(vec![(
+        "duplicate_quantities",
+        table(&[&[
+            ("property_set", string("Pset")),
+            ("property", string("Length")),
+        ]]),
+    )]);
+    let between = |lower: f64, upper: f64| PropertyValue::Measured {
+        lower,
+        upper,
+        dimension: None,
+    };
+    for (other, words) in [
+        (
+            between(2.0, 2.2),
+            "whether they differ in Pset.Length is unknown",
+        ),
+        (
+            between(2.1, 2.3),
+            "whether they differ in Pset.Length is unknown",
+        ),
+        (
+            between(3.0, 3.2),
+            "Pset.Length (2 to 2.2 (measured) and 3 to 3.2 (measured))",
+        ),
+    ] {
+        let model = model("wall")
+            .value("a", "Pset", "Length", between(2.0, 2.2))
+            .value("b", "Pset", "Length", other);
+        let (_, message) = only(&run(model, copies(1.0, 1.0), &rule));
+        assert!(message.contains(words), "{message}");
+    }
+}
+
+/// #551: a pair is excluded by a value its systems share, reported where
+/// they surely state two, and not evaluated where they may state one.
+#[test]
+fn systems_known_within_bounds_exclude_only_what_surely_shares_one() {
+    let rule = clash(vec![
+        ("exclude_paths", common::strings(&["serves"])),
+        (
+            "exclude_target_property",
+            common::property(Some("Pset"), "Pressure"),
+        ),
+    ]);
+    let between = |lower: f64, upper: f64| PropertyValue::Measured {
+        lower,
+        upper,
+        dimension: None,
+    };
+    for (first, second, found, open) in [
+        (
+            PropertyValue::Decimal(2.0),
+            PropertyValue::Decimal(2.0),
+            0,
+            0,
+        ),
+        (between(2.0, 2.2), between(2.0, 2.2), 0, 1),
+        (between(2.0, 2.2), PropertyValue::Decimal(2.1), 0, 1),
+        (between(2.0, 2.2), between(3.0, 3.2), 1, 0),
+    ] {
+        let model = model("wall")
+            .object("s1", "system")
+            .object("s2", "system")
+            .edge("serves", "a", "s1")
+            .edge("serves", "b", "s2")
+            .value("s1", "Pset", "Pressure", first.clone())
+            .value("s2", "Pset", "Pressure", second.clone());
+        let evaluation = run(model, intersection((0.3, 0.3)), &rule);
+        assert_eq!(
+            (evaluation.findings().len(), unevaluated(&evaluation).len()),
+            (found, open),
+            "{first:?} {second:?}: {evaluation:?}"
+        );
+    }
+}

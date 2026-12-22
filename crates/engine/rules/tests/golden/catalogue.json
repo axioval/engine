@@ -11613,6 +11613,7 @@
                   "differs": "{value} is {value:stated} where other objects with {key} {key:stated} have {others}",
                   "differsUnkeyed": "{key} has no value, and {value} is {value:stated} where other objects without {key} have {others}",
                   "overlaps": "consistent-value: {value} is {value:stated}, which may or may not be the value of the other {objects}: {others}",
+                  "openKey": "consistent-value: {key} is {key:stated}, which may or may not be the key of other objects",
                   "keyed": "objects with {key} {key:stated}",
                   "unkeyed": "objects without {key}",
                   "straddles": "consistent-value: the range of {value} over the {objects} may lie on either side of the tolerance {spread}",
@@ -49618,6 +49619,7 @@
                 "ungrouped": "{group_property} is {group:stated}, so the object counts in no group",
                 "undecidedUngrouped": "{group_property} is {group:stated}, and whether the object is counted is undecided",
                 "undecided": "{label}: {undecided} object(s) cannot be assigned to either population",
+                "overlaps": "{group_property} is {group:stated}, which may or may not be the value of other objects, so the group the object counts in is undecided",
                 "unreadable": "{label}: an object whose {group_property} could not be read may belong here",
                 "onlyRequired": "{label}: {required} required object(s) and no provided object; the group is present only in the required set",
                 "fail": "{label}: {provided} provided and {required} required object(s); required {requirement}"
@@ -68249,7 +68251,8 @@
                 "trim": "trim",
                 "caseSensitive": "case_sensitive",
                 "require": "require_value",
-                "missing": "{property} has no value"
+                "missing": "{property} has no value",
+                "overlaps": "{property} {value:stated} may or may not be the value of {objects}"
               }
             },
             "fail": "{property} {value:stated} is also used by {others} other object(s){tolerance:suffix}",

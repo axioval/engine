@@ -536,3 +536,53 @@ mod generated {
         }
     }
 }
+
+/// #551: an object whose group value is known only within bounds may count
+/// in every group the bounds reach, so those are not evaluated.
+#[test]
+fn a_group_value_known_within_bounds_leaves_the_groups_it_may_join_open() {
+    use axioval_ir::PropertyValue;
+    let measured = |lower: f64, upper: f64| PropertyValue::Measured {
+        lower,
+        upper,
+        dimension: None,
+    };
+    // Four workplaces and no basin at 1, one basin that may stand there, and
+    // five workplaces to one basin at 7.
+    let model = |basin: PropertyValue| {
+        let mut model = Model::default()
+            .object("b", "washbasin")
+            .value("b", "Loc", "Code", basin);
+        for index in 0..4 {
+            let id = format!("near-{index}");
+            model = model.object(&id, "workplace").value(
+                &id,
+                "Loc",
+                "Code",
+                PropertyValue::Decimal(1.0),
+            );
+        }
+        model
+            .object("far", "workplace")
+            .value("far", "Loc", "Code", PropertyValue::Decimal(7.0))
+    };
+    let evaluation = check(model(measured(0.9, 1.1)), by_code(vec![]));
+    // At 7 there is surely no basin; at 1 there may be one.
+    assert_eq!(flagged(&evaluation), ["far"]);
+    assert_eq!(
+        unevaluated(&evaluation),
+        [
+            ("b".to_owned(), NotEvaluatedReason::IncompleteEvidence),
+            ("near-0".to_owned(), NotEvaluatedReason::IncompleteEvidence),
+        ]
+    );
+    assert_eq!(
+        evaluation.not_evaluated_outcomes()[0].message(),
+        "Loc.Code is 0.9 to 1.1 (measured), which may or may not be the value of other objects, \
+         so the group the object counts in is undecided"
+    );
+    // Apart from both, it is a group of its own.
+    let evaluation = check(model(measured(3.0, 3.1)), by_code(vec![]));
+    assert_eq!(flagged(&evaluation), ["far", "near-0"]);
+    assert!(evaluation.not_evaluated_outcomes().is_empty());
+}

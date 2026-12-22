@@ -3,18 +3,20 @@
 //! crate's tests (`parity-reference` feature). It is no capability of any
 //! registry.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
+use axioval_engine::comparison::{self, Order};
+use axioval_engine::expression::Unit;
 use axioval_engine::{
     CapabilityEvaluation, CompiledRule, ParameterDescriptor, ParameterType, RuleCapability,
     RuleContext,
 };
-use axioval_ir::{Evidence, Object, PropertyValue};
+use axioval_ir::{Evidence, Object, PropertyValue, QuantityDimension};
 
 use crate::selection::select_objects;
 use crate::support::{
-    Parameters, PropertyRef, Unavailable, display, finding, resolve, scope_key, undefined,
-    value_key,
+    Parameters, PropertyRef, Unavailable, display, finding, number_bounds, resolve, scope_key,
+    undefined, value_key,
 };
 
 /// Requires a property to be unique among the selected objects of one scope.
@@ -35,13 +37,17 @@ use crate::support::{
 /// of its own, and its finding names exactly those; `1.0` and `1.2` under a
 /// tolerance of `0.1` are both near `1.1` but not near each other.
 ///
+/// A value known only within bounds repeats another only where every value
+/// between the bounds does, and is another only where none does; else both
+/// are not evaluated, unless they surely repeat a third.
+///
 /// Every object sharing a value gets one finding naming the others. An
 /// object without a value (absent, null or blank) gets a finding of its own
 /// unless `require_value` is `false`, in which case it is not compared.
 pub struct UniqueValue;
 
-/// An object holding a value: the object, the value as shown, its evidence.
-type Holder<'a> = (&'a Object, String, Vec<Evidence>);
+/// An object holding a value: the object, the value, its evidence.
+type Holder<'a> = (&'a Object, PropertyValue, Vec<Evidence>);
 
 /// A number's comparison domain (unit-less, or one quantity dimension) and
 /// its value, in SI for a quantity; `None` for anything that is not a number.
@@ -81,6 +87,7 @@ impl RuleCapability for UniqueValue {
         .collect()
     }
 
+    #[allow(clippy::too_many_lines)]
     fn evaluate(&self, context: &RuleContext<'_>, rule: &CompiledRule) -> CapabilityEvaluation {
         let parameters = Parameters(rule);
         let parsed = (|| {
@@ -109,6 +116,12 @@ impl RuleCapability for UniqueValue {
         let mut holders: BTreeMap<(String, String), Vec<Holder<'_>>> = BTreeMap::new();
         // (scope, domain) -> numbers compared pair by pair under a tolerance.
         let mut near: BTreeMap<(String, String), Vec<(Holder<'_>, f64)>> = BTreeMap::new();
+        // Every number, by scope and dimension, and which of those hold one
+        // known only within bounds or measured from geometry: those are
+        // compared every one with every other.
+        let geometry = axioval_engine::expression::from_geometry(property.set, property.name);
+        let mut all = Vec::new();
+        let mut measured = BTreeSet::new();
         for object in selected {
             let resolved = match resolve(context, object, property) {
                 Ok(resolved) => resolved,
@@ -140,7 +153,22 @@ impl RuleCapability for UniqueValue {
                 };
             evidence.extend(resolved.evidence());
             let value = value.expect("an undefined value was handled above");
-            let holder = (object, display(Some(value)), evidence);
+            let holder = (object, value.clone(), evidence);
+            let bounded = matches!(value, PropertyValue::Measured { .. });
+            if (bounded || geometry)
+                && let Some((_, _, dimension)) = number_bounds(value)
+            {
+                measured.insert((scope.clone(), dimension.map(QuantityDimension::unit_symbol)));
+            }
+            if let Some((lower, upper, dimension)) = number_bounds(value) {
+                all.push((
+                    (scope.clone(), dimension.map(QuantityDimension::unit_symbol)),
+                    (holder.clone(), (lower, upper), dimension),
+                ));
+            }
+            if bounded {
+                continue;
+            }
             let number = if tolerance.is_exact() {
                 None
             } else {
@@ -169,20 +197,51 @@ impl RuleCapability for UniqueValue {
             }
         }
         let suffix = tolerance.suffix();
-        for group in holders.into_values() {
-            report(
-                rule,
-                property,
-                &suffix,
-                &group,
-                |_, _| true,
-                &mut evaluation,
-            );
+        let of_measured = |scope: &str, value: &PropertyValue| {
+            number_bounds(value).is_some_and(|(_, _, dimension)| {
+                measured.contains(&(
+                    scope.to_owned(),
+                    dimension.map(QuantityDimension::unit_symbol),
+                ))
+            })
+        };
+        for ((scope, _), group) in holders {
+            if !of_measured(&scope, &group[0].1) {
+                report(
+                    rule,
+                    property,
+                    &suffix,
+                    &group,
+                    |_, _| Some(true),
+                    &mut evaluation,
+                );
+            }
         }
-        for group in near.into_values() {
+        for ((scope, _), group) in near {
+            if of_measured(&scope, &group[0].0.1) {
+                continue;
+            }
             let (group, numbers): (Vec<_>, Vec<_>) = group.into_iter().unzip();
-            let near = |a: usize, b: usize| tolerance.equal(numbers[a], numbers[b]);
+            let near = |a: usize, b: usize| Some(tolerance.equal(numbers[a], numbers[b]));
             report(rule, property, &suffix, &group, near, &mut evaluation);
+        }
+        for key in &measured {
+            let group: Vec<_> = all
+                .iter()
+                .filter(|(held, _)| held == key)
+                .map(|(_, member)| member)
+                .collect();
+            let holders: Vec<Holder<'_>> =
+                group.iter().map(|(holder, ..)| holder.clone()).collect();
+            let tolerance = if geometry {
+                tolerance.and_measured(&Unit::of(group[0].2).of_measured())
+            } else {
+                tolerance
+            };
+            let near = |a: usize, b: usize| {
+                comparison::numbers(Order::Equal, group[a].1, group[b].1, &tolerance).ok()
+            };
+            report(rule, property, &suffix, &holders, near, &mut evaluation);
         }
         evaluation
     }
@@ -190,23 +249,39 @@ impl RuleCapability for UniqueValue {
 
 /// Reports each holder that is `near` another one of its group, naming
 /// exactly those: every other one for an equal key, and for a tolerance the
-/// ones within it of this holder's own value.
+/// ones within it of this holder's own value. One that may be near another
+/// (`None`) and surely is near none is open.
 fn report(
     rule: &CompiledRule,
     property: PropertyRef<'_>,
     suffix: &str,
     group: &[Holder<'_>],
-    near: impl Fn(usize, usize) -> bool,
+    near: impl Fn(usize, usize) -> Option<bool>,
     evaluation: &mut CapabilityEvaluation,
 ) {
     for (index, (object, value, own)) in group.iter().enumerate() {
-        let neighbours: Vec<&Holder<'_>> = group
-            .iter()
-            .enumerate()
-            .filter(|(other, _)| *other != index && near(index, *other))
-            .map(|(_, holder)| holder)
-            .collect();
+        let others = |verdict: Option<bool>| -> Vec<&Holder<'_>> {
+            group
+                .iter()
+                .enumerate()
+                .filter(|(other, _)| *other != index && near(index, *other) == verdict)
+                .map(|(_, holder)| holder)
+                .collect()
+        };
+        let value = display(Some(value));
+        let neighbours = others(Some(true));
         if neighbours.is_empty() {
+            let possible = others(None);
+            if !possible.is_empty() {
+                evaluation.push_object_not_evaluated(
+                    object.id.clone(),
+                    axioval_ir::NotEvaluatedReason::IncompleteEvidence,
+                    format!(
+                        "{property} {value} may or may not be the value of {}",
+                        super::objects(possible.iter().map(|(other, held, _)| (&other.id, held)))
+                    ),
+                );
+            }
             continue;
         }
         let evidence = own

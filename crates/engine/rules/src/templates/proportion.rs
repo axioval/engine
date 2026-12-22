@@ -14,6 +14,7 @@ use super::{Constant, Outcome, Plan, Read, read_values, render};
 use crate::counts::Population;
 use crate::expression_leaves::ObjectLeaves;
 use crate::support::{Parameters, Unavailable, finding, invalid, undefined, value_key};
+use crate::value_classes::{Class, classes_by};
 
 /// An order a ratio's two sides stand in.
 #[derive(Clone, Copy, Debug)]
@@ -345,6 +346,17 @@ fn population(plan: &Plan<'_>, context: &RuleContext<'_>, name: &str) -> Populat
     }
 }
 
+/// An object counted, with the value it is grouped by.
+struct Counted<'o> {
+    scope: String,
+    value: PropertyValue,
+    key: String,
+    object: &'o ObjectId,
+    evidence: Vec<Evidence>,
+    /// Whether it is provided and required.
+    memberships: (Membership, Membership),
+}
+
 /// Runs a form judging the proportion per group of the counted objects.
 #[allow(clippy::too_many_lines)]
 pub(super) fn groups(
@@ -363,7 +375,7 @@ pub(super) fn groups(
     let required = population(plan, context, groups.required);
     let selection = Population::of(context, &rule.selector);
     let mut evaluation = CapabilityEvaluation::default();
-    let mut grouped: BTreeMap<(String, String), Group> = BTreeMap::new();
+    let mut counted: Vec<Counted<'_>> = Vec::new();
     // Scopes holding an object whose group value could not be read.
     let mut unreadable: BTreeSet<String> = BTreeSet::new();
     for object in context.project.objects() {
@@ -420,25 +432,69 @@ pub(super) fn groups(
                 continue;
             }
         };
-        let key = value_key(&value, true, case_sensitive);
-        let group = grouped.entry((scope, key)).or_insert_with(|| Group {
-            value: Some(value),
-            ..Group::default()
+        counted.push(Counted {
+            scope,
+            key: value_key(&value, true, case_sensitive),
+            value,
+            object: &object.id,
+            evidence: read.evidence,
+            memberships: (as_provided, as_required),
         });
-        group.evidence.extend(read.evidence);
-        for (membership, members) in [
-            (as_provided, &mut group.provided),
-            (as_required, &mut group.required),
-        ] {
-            match membership {
-                Membership::Yes => {
-                    members.insert(object.id.clone());
+    }
+    // An object counts in the group of a value known only within bounds only
+    // where no other value may be the same; else it may count in each group
+    // it reaches.
+    let classes = classes_by(
+        &counted
+            .iter()
+            .map(|one| (one.scope.as_str(), Some(&one.value), one.key.as_str()))
+            .collect::<Vec<_>>(),
+        super::of_geometry(plan, groups.value),
+    );
+    let mut grouped: BTreeMap<(String, String), Group> = BTreeMap::new();
+    let mut possible: Vec<((String, String), ObjectId)> = Vec::new();
+    for (one, class) in counted.into_iter().zip(classes) {
+        match class {
+            Class::Sure(name) => {
+                let group = grouped.entry((one.scope, name)).or_insert_with(|| Group {
+                    value: Some(one.value),
+                    ..Group::default()
+                });
+                group.evidence.extend(one.evidence);
+                for (membership, members) in [
+                    (one.memberships.0, &mut group.provided),
+                    (one.memberships.1, &mut group.required),
+                ] {
+                    match membership {
+                        Membership::Yes => {
+                            members.insert(one.object.clone());
+                        }
+                        Membership::Undecided => {
+                            group.undecided.insert(one.object.clone());
+                        }
+                        Membership::No => {}
+                    }
                 }
-                Membership::Undecided => {
-                    group.undecided.insert(object.id.clone());
-                }
-                Membership::No => {}
             }
+            Class::Open(names) => {
+                let mut read = Read::default();
+                read.stated.insert(groups.value, Some(one.value));
+                evaluation.push_object_not_evaluated(
+                    one.object.clone(),
+                    NotEvaluatedReason::IncompleteEvidence,
+                    render(plan, &read, groups.overlaps),
+                );
+                possible.extend(
+                    names
+                        .into_iter()
+                        .map(|name| ((one.scope.clone(), name), one.object.clone())),
+                );
+            }
+        }
+    }
+    for (name, object) in possible {
+        if let Some(group) = grouped.get_mut(&name) {
+            group.undecided.insert(object);
         }
     }
     for ((scope, _), group) in grouped {

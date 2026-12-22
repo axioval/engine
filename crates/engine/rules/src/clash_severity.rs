@@ -313,15 +313,18 @@ impl Severities {
                     let key = |value: Option<&axioval_ir::PropertyValue>| {
                         value.map(|value| value_key(value, false, true))
                     };
-                    if key(a.value()) == key(b.value()) {
-                        agree.push(property.to_string());
-                    } else {
-                        differ.push(message!(
+                    let geometry =
+                        axioval_engine::expression::from_geometry(property.set, property.name);
+                    let keys = key(a.value()) == key(b.value());
+                    match crate::value_classes::same([a.value(), b.value()], keys, geometry) {
+                        Some(true) => agree.push(property.to_string()),
+                        None => unknown.push(property.to_string()),
+                        Some(false) => differ.push(message!(
                             "{property} ({value} and {value_2})",
                             property,
                             value = display(a.value()),
                             value_2 = display(b.value())
-                        ));
+                        )),
                     }
                 }
                 _ => unknown.push(property.to_string()),

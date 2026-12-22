@@ -113,7 +113,7 @@ pub(crate) fn template() -> Template {
             decision: Decision::Consistent {
                 key: "key",
                 value: "value",
-                consistent: Consistent {
+                consistent: Box::new(Consistent {
                     across: "across_sources",
                     case_sensitive: "case_sensitive",
                     same_kind: "same_kind",
@@ -126,6 +126,8 @@ pub(crate) fn template() -> Template {
                                           where other objects without {key} have {others}",
                         overlaps: "consistent-value: {value} is {value:stated}, which may or may \
                                    not be the value of the other {objects}: {others}",
+                        open_key: "consistent-value: {key} is {key:stated}, which may or may not \
+                                   be the key of other objects",
                         keyed: "objects with {key} {key:stated}",
                         unkeyed: "objects without {key}",
                         straddles: "consistent-value: the range of {value} over the {objects} \
@@ -143,7 +145,7 @@ pub(crate) fn template() -> Template {
                         inexact: "consistent-value: integer cannot be represented exactly as a \
                                   decimal",
                     },
-                },
+                }),
             },
             fail: "",
             undecided: "",

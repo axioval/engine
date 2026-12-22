@@ -350,6 +350,184 @@ mod unique {
         );
     }
 
+    /// Spaces `s1`, `s2`, ... at the given levels.
+    fn at_levels(levels: &[PropertyValue]) -> Model {
+        let mut model = Model::default();
+        for (index, level) in levels.iter().enumerate() {
+            let id = format!("s{}", index + 1);
+            model = model
+                .object(&id, "space")
+                .value(&id, "Pset", "Level", level.clone());
+        }
+        model
+    }
+
+    fn unique_levels(
+        levels: &[PropertyValue],
+        extra: Vec<(&str, ParameterValue)>,
+    ) -> axioval_engine::CapabilityEvaluation {
+        let mut parameters = vec![("property", property(Some("Pset"), "Level"))];
+        parameters.extend(extra);
+        at_levels(levels).evaluate(
+            &common::Held(
+                &axioval_rules::UniqueValue,
+                &axioval_rules::reference::UniqueValue,
+            ),
+            &rule(ID, kind("space"), parameters),
+        )
+    }
+
+    fn length(value: f64) -> PropertyValue {
+        PropertyValue::Quantity {
+            value,
+            dimension: axioval_ir::QuantityDimension::Length,
+        }
+    }
+
+    fn between(lower: f64, upper: f64) -> PropertyValue {
+        PropertyValue::Measured {
+            lower,
+            upper,
+            dimension: Some(axioval_ir::QuantityDimension::Length),
+        }
+    }
+
+    /// #551: a value known only within bounds is another one only where the
+    /// bounds lie apart, and never surely the same, however alike they read.
+    #[test]
+    fn overlapping_values_may_or_may_not_repeat() {
+        let open = |ids: &[&str]| -> Vec<(String, NotEvaluatedReason)> {
+            ids.iter()
+                .map(|id| ((*id).to_owned(), NotEvaluatedReason::IncompleteEvidence))
+                .collect()
+        };
+        for (levels, flagged_ids, open_ids) in [
+            // Apart: distinct.
+            (
+                vec![between(2.9, 2.95), between(3.0, 3.1), length(4.0)],
+                vec![],
+                vec![],
+            ),
+            // Alike, overlapping, and one holding an exact value.
+            (
+                vec![between(2.9, 3.1), between(2.9, 3.1)],
+                vec![],
+                vec!["s1", "s2"],
+            ),
+            (
+                vec![between(2.9, 3.1), between(3.0, 3.2)],
+                vec![],
+                vec!["s1", "s2"],
+            ),
+            (
+                vec![length(3.0), between(2.9, 3.1)],
+                vec![],
+                vec!["s1", "s2"],
+            ),
+            // Two that surely repeat are found, whatever a third may be.
+            (
+                vec![length(3.0), length(3.0), between(2.9, 3.1), length(9.0)],
+                vec!["s1", "s2"],
+                vec!["s3"],
+            ),
+            // Another dimension is another value.
+            (
+                vec![
+                    between(2.9, 3.1),
+                    PropertyValue::Decimal(3.0),
+                    PropertyValue::String("3".into()),
+                ],
+                vec![],
+                vec![],
+            ),
+        ] {
+            let evaluation = unique_levels(&levels, vec![]);
+            assert_eq!(flagged(&evaluation), flagged_ids, "{levels:?}");
+            assert_eq!(unevaluated(&evaluation), open(&open_ids), "{levels:?}");
+        }
+        let evaluation = unique_levels(&[length(3.0), between(2.9, 3.1)], vec![]);
+        let messages: Vec<&str> = evaluation
+            .not_evaluated_outcomes()
+            .iter()
+            .map(axioval_engine::CapabilityNotEvaluated::message)
+            .collect();
+        assert_eq!(
+            messages,
+            [
+                format!(
+                    "Pset.Level 3 m may or may not be the value of {} (2.9 to 3.1 m (measured))",
+                    common::id("s2")
+                ),
+                format!(
+                    "Pset.Level 2.9 to 3.1 m (measured) may or may not be the value of {} (3 m)",
+                    common::id("s1")
+                ),
+            ]
+        );
+        // A tolerance decides what the bounds leave open, or opens what lies
+        // apart by less than it.
+        let near =
+            |levels: &[PropertyValue]| unique_levels(levels, vec![("tolerance", number(0.5))]);
+        let evaluation = near(&[between(2.9, 3.1), length(3.0)]);
+        assert_eq!(flagged(&evaluation), ["s1", "s2"]);
+        assert!(evaluation.not_evaluated_outcomes().is_empty());
+        let evaluation = near(&[between(2.9, 3.1), length(3.5)]);
+        assert_eq!(unevaluated(&evaluation), open(&["s1", "s2"]));
+        let evaluation = near(&[between(2.9, 3.1), length(3.7)]);
+        assert!(evaluation.findings().is_empty());
+        assert!(evaluation.not_evaluated_outcomes().is_empty());
+    }
+
+    /// Bodies standing at zero, their tops at the elevation their name states
+    /// in millimetres, `turned` ones less the last digits.
+    struct Tops;
+
+    impl axioval_engine::VerticalExtentService for Tops {
+        fn measure_vertical_extent(
+            &self,
+            object: &axioval_ir::ObjectId,
+        ) -> Result<axioval_engine::VerticalExtent, axioval_engine::VerticalExtentError> {
+            let (level, turned) = object.local_id.split_once('-').unwrap();
+            let top = level.parse::<f64>().unwrap() / 1000.0;
+            let top = if turned == "turned" { top - 1e-10 } else { top };
+            axioval_engine::VerticalExtent::try_new(
+                object.clone(),
+                axioval_engine::ElevationInterval::exact(0.0)?,
+                axioval_engine::ElevationInterval::exact(top)?,
+                axioval_ir::Evidence::exact(common::source(), "top"),
+            )
+        }
+    }
+
+    /// #551: heights measured exactly are one within the rounding of placed
+    /// coordinates (#369), and nothing more.
+    #[test]
+    fn heights_equal_but_for_the_last_digits_repeat() {
+        let model = ["2500-straight", "2500-turned", "2501-straight"]
+            .into_iter()
+            .fold(Model::default(), |model, name| model.object(name, "space"));
+        let evaluation = model.evaluate_measured(
+            &common::Held(
+                &axioval_rules::UniqueValue,
+                &axioval_rules::reference::UniqueValue,
+            ),
+            &rule(
+                ID,
+                kind("space"),
+                vec![("property", property(Some("axioval:measured"), "extent_z"))],
+            ),
+            |services| {
+                services
+                    .register(axioval_engine::VerticalExtentServiceHandle::new(
+                        std::sync::Arc::new(Tops),
+                    ))
+                    .unwrap();
+            },
+        );
+        assert_eq!(flagged(&evaluation), ["2500-straight", "2500-turned"]);
+        assert!(evaluation.not_evaluated_outcomes().is_empty());
+    }
+
     #[test]
     fn values_repeat_after_trimming_and_without_regard_to_case() {
         let evaluation = check(vec![]);
@@ -770,6 +948,51 @@ mod consistent {
         );
         // Alone it agrees with itself.
         let evaluation = thickness(walls(&[measured(0.2395, 0.2415)]), None);
+        assert!(evaluation.findings().is_empty());
+        assert!(evaluation.not_evaluated_outcomes().is_empty());
+    }
+
+    /// #551: objects whose key is known only within bounds share a group
+    /// with others only as far as is known.
+    #[test]
+    fn a_key_known_within_bounds_names_no_group_another_may_share() {
+        let keyed = |keys: &[PropertyValue], widths: &[f64]| {
+            let mut model = Model::default();
+            for (index, (key, width)) in keys.iter().zip(widths).enumerate() {
+                let id = format!("w{}", index + 1);
+                model = model
+                    .object(&id, "wall")
+                    .value(&id, "Pset", "Type", key.clone())
+                    .value(&id, "Pset", "Width", metres(*width));
+            }
+            thickness(model, None)
+        };
+        let measured = |lower, upper| PropertyValue::Measured {
+            lower,
+            upper,
+            dimension: Some(axioval_ir::QuantityDimension::Length),
+        };
+        // The third may be of the first two's group, which disagree surely.
+        let evaluation = keyed(
+            &[metres(3.0), metres(3.0), measured(2.9, 3.1)],
+            &[0.2, 0.3, 0.2],
+        );
+        assert_eq!(flagged(&evaluation), ["w1", "w2"]);
+        assert_eq!(
+            unevaluated(&evaluation),
+            [("w3".to_owned(), NotEvaluatedReason::IncompleteEvidence)]
+        );
+        // Alike, the two are no sure group either.
+        let evaluation = keyed(&[measured(2.9, 3.1), measured(2.9, 3.1)], &[0.2, 0.3]);
+        assert!(evaluation.findings().is_empty(), "{evaluation:?}");
+        assert_eq!(evaluation.not_evaluated_outcomes().len(), 2);
+        assert_eq!(
+            evaluation.not_evaluated_outcomes()[0].message(),
+            "consistent-value: Pset.Type is 2.9 to 3.1 m (measured), which may or may not be \
+             the key of other objects"
+        );
+        // Apart from every other key it is a group of its own.
+        let evaluation = keyed(&[metres(3.0), measured(3.5, 3.6)], &[0.2, 0.3]);
         assert!(evaluation.findings().is_empty());
         assert!(evaluation.not_evaluated_outcomes().is_empty());
     }

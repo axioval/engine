@@ -125,6 +125,7 @@ pub mod templates;
 mod triangle_count;
 mod unclassified;
 mod unique_value;
+mod value_classes;
 mod wall_sides;
 mod wall_spacing;
 mod xsd_pattern;

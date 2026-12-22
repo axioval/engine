@@ -45,6 +45,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
+use axioval_engine::expression::from_geometry;
 use axioval_engine::template::Template;
 use axioval_engine::{
     CapabilityEvaluation, CompiledRule, NotEvaluatedReason, ParameterDescriptor, PropertyRequest,
@@ -61,6 +62,7 @@ use crate::support::{
     Parameters, PropertyRef, Traversal, Unavailable, display, invalid, resolve, undefined,
     value_key,
 };
+use crate::value_classes::same;
 
 pub(crate) mod measured;
 #[cfg(feature = "parity-reference")]
@@ -386,12 +388,12 @@ pub(crate) struct Exclusions<'r> {
     everything: Vec<&'r Object>,
     reached: BTreeMap<(usize, ObjectId), Reached>,
     layers: BTreeMap<ObjectId, Result<BTreeSet<String>, Unavailable>>,
-    /// A target's value of `target_property`: its key and how it reads,
-    /// `None` when it states none.
+    /// A target's value of `target_property` and its key, `None` when it
+    /// states none.
     labels: BTreeMap<ObjectId, Label>,
 }
 
-type Label = Result<Option<(String, String)>, Unavailable>;
+type Label = Result<Option<(String, PropertyValue)>, Unavailable>;
 
 /// Whether two sets of reached targets meet by a stated value.
 enum Labelled {
@@ -441,7 +443,7 @@ impl<'r> Exclusions<'r> {
             let resolved = resolve(context, object, property)?;
             Ok(match resolved.value() {
                 Some(value) if !undefined(Some(value)) => {
-                    Some((value_key(value, false, true), display(Some(value))))
+                    Some((value_key(value, false, true), value.clone()))
                 }
                 _ => None,
             })
@@ -464,8 +466,8 @@ impl<'r> Exclusions<'r> {
             for target in reached.iter().filter(|target| *target != member) {
                 any = true;
                 match self.label(property, target) {
-                    Ok(Some((key, shown))) => {
-                        known.insert(key.clone(), shown.clone());
+                    Ok(Some((key, value))) => {
+                        known.insert(key.clone(), value.clone());
                     }
                     Ok(None) => {}
                     Err(why) => {
@@ -477,8 +479,30 @@ impl<'r> Exclusions<'r> {
         };
         let (known_a, unknown_a, any_a) = side(a, from_a);
         let (known_b, unknown_b, any_b) = side(b, from_b);
-        if let Some((_, shown)) = known_a.iter().find(|(key, _)| known_b.contains_key(*key)) {
-            return Labelled::Same(shown.clone());
+        // A value known only within bounds may be another's though it reads
+        // otherwise, and another though it reads alike (#551).
+        let geometry = from_geometry(property.set, property.name);
+        let mut open = None;
+        for (key, value) in &known_a {
+            for (other, held) in &known_b {
+                match same([Some(value), Some(held)], key == other, geometry) {
+                    Some(true) => return Labelled::Same(display(Some(value))),
+                    Some(false) => {}
+                    None => open = open.or(Some((value, held))),
+                }
+            }
+        }
+        if let Some((value, held)) = open {
+            return Labelled::Undecided((
+                NotEvaluatedReason::IncompleteEvidence,
+                message!(
+                    "whether two reached targets state one {property}, {value} and {other}, is \
+                     not known",
+                    property,
+                    value = display(Some(value)),
+                    other = display(Some(held))
+                ),
+            ));
         }
         // An unread value matters only with a target on the other side.
         match (unknown_a, unknown_b) {

@@ -1,11 +1,12 @@
 //! How an object's body is modelled, read as properties in [`BODY_SET`](axioval_ir::BODY_SET).
 //!
 //! The body is the product's `Body` representation (`ifc-geometry`'s
-//! `select_shape_representation`), described by `ifc-geometry`'s
+//! `select_shape_representation`), or for an `IfcOpeningElement` without one
+//! the void its `Reference` representation states (#473), described by `ifc-geometry`'s
 //! `body_description` (openbimrs/ifc#147): one entry per geometric item,
 //! mapped items resolved, each with its kind and, for a swept-area solid,
 //! its profile parameters, placement and path in world coordinates. Nothing
-//! here re-reads representation or profile slots; the description is the
+//! here re-reads item or profile slots; the description is the
 //! one the geometry lowering itself is built from, so the facts and the
 //! meshed body cannot disagree.
 //!
@@ -24,8 +25,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 use axioval_engine::PropertyResolutionError;
 use axioval_ir::{PropertyValue, QuantityDimension};
 use ifc_geometry::{
-    BodyDescription, BodyItem, BodyKind, GeometryError, ProfileDescription, ProfileParameters,
-    SweepPath, SweptSolid, Transform, UnitScale, body_description, profile_outline,
+    BodyDescription, BodyItem, BodyKind, GeometryError, ProductShape, ProfileDescription,
+    ProfileParameters, Representation, RepresentationPurpose, Slots, SweepPath, SweptSolid,
+    Transform, UnitScale, body_description, body_description_for, profile_outline,
 };
 use ifc_model::{EntityId, Model};
 use ifc_properties::exact_unit;
@@ -129,10 +131,22 @@ impl Bodies {
             .get_or_init(|| units(model))
             .clone()
             .map_err(PropertyResolutionError::Incomplete)?;
-        let Some(body) = body_description(model, &units.scale, object)
-            .map_err(|error| geometry_error(error, units.angle.as_deref()))?
-        else {
-            return Ok(None);
+        let refused = |error| geometry_error(error, units.angle.as_deref());
+        let body = match body_description(model, &units.scale, object).map_err(refused)? {
+            Some(body) => body,
+            None if self.references_its_void(model, object, &entity.type_name) => {
+                let void = body_description_for(
+                    model,
+                    &units.scale,
+                    object,
+                    RepresentationPurpose::Reference,
+                );
+                match void.map_err(refused)? {
+                    Some(void) => void,
+                    None => return Ok(None),
+                }
+            }
+            None => return Ok(None),
         };
         // `ifc-geometry` 0.34 describes a swept solid that a mapping scales
         // or mirrors with no `swept` (its profile parameters would not be the
@@ -152,6 +166,37 @@ impl Bodies {
         }
         Ok(Some(Facts::of(model, object, &body, &units)))
     }
+
+    /// Whether `object`, which has no `Body`, is an opening whose one
+    /// `Reference` representation is its void, as a Reference View authors
+    /// it (#473). Any other product's `Reference` stands beside a body, and
+    /// of several none is the whole void, so neither is described as one.
+    fn references_its_void(&self, model: &Model, object: EntityId, type_name: &str) -> bool {
+        self.release.schema.is_a(type_name, "IFCOPENINGELEMENT")
+            && references(model, object) == Some(1)
+    }
+}
+
+/// `IfcProduct.Representation`.
+const PRODUCT_REPRESENTATION: usize = 6;
+
+/// The number of `product`'s representations identified `Reference`.
+fn references(model: &Model, product: EntityId) -> Option<usize> {
+    let shape = Slots::new(product, model.get(product)?).opt_ref(PRODUCT_REPRESENTATION)?;
+    let representations = ProductShape::new(shape, model.get(shape)?)
+        .representations()
+        .ok()?;
+    Some(
+        representations
+            .into_iter()
+            .filter(|id| {
+                model.get(*id).is_some_and(|entity| {
+                    Representation::new(*id, entity).identifier().as_deref()
+                        == RepresentationPurpose::Reference.identifier()
+                })
+            })
+            .count(),
+    )
 }
 
 /// The project length unit, which must resolve, and the plane-angle unit,

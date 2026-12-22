@@ -162,8 +162,7 @@ fn checks() -> Vec<ItemCheck> {
         Vec::new(),
         ROUNDED,
         "opening {edge_words} of its host {host}; {required} clear required",
-        "its distance from an edge of its host {host}'s outline may be under {required}: \
-         where it lies in the host's section is known only within bounds",
+        "its distance from an edge of its host {host}'s outline may be under {required}: {bounds}",
     );
     edges.applies.condition = Some(EDGES_JUDGED);
     let mut ends = range(
@@ -176,8 +175,7 @@ fn checks() -> Vec<ItemCheck> {
         ROUNDED,
         "opening is {end_shown} from an end of its host {host}; {end_distance:length} required",
         "its distance from an end of its host {host}'s outline may be under \
-         {end_distance:length}: where it lies in the host's section is known only within \
-         bounds",
+         {end_distance:length}: {bounds}",
     );
     ends.applies.when = &["end_distance"];
     let mut far_open = truth("far_open", true, "");
@@ -190,7 +188,7 @@ fn checks() -> Vec<ItemCheck> {
         ),
         Vec::new(),
         ROUNDED,
-        "opening is {spacing} clear of another opening in its host {host}; \
+        "opening is {words} clear of another opening in its host {host}; \
          {opening_spacing:length} required",
         "",
     );

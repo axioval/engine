@@ -14,7 +14,7 @@ use axioval_ir::contract::{ParameterValue, Selector, Severity};
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
 use axioval_ir::{Object, ObjectId, QuantityDimension, RuleId};
 
-use super::{Clearance, Config, Host, Judge, Placed, Span, dimensions};
+use super::{Config, Host, Judge, Placed, Span, dimensions};
 use crate::counts::Population;
 use crate::measured_kinds::{objects_of_kinds, resolution_error};
 use crate::support::{Unavailable, invalid};
@@ -88,16 +88,16 @@ fn declaration(
     })
 }
 
-/// A distance exact or known only from below: a lower bound stands for
-/// every distance from it up to `span`, the host's whole extent, which no
-/// clear distance within the host exceeds.
-fn distance(clear: f64, exact: bool, span: Span, locator: &str) -> MemberValue {
+/// A distance, least and most; one known only from below stands for every
+/// distance from it up to `span`, the host's whole extent, which no clear
+/// distance within the host exceeds.
+fn distance((lower, upper): Span, span: Span, locator: &str) -> MemberValue {
     MemberValue::Measured(Measurement::Value {
-        lower: clear,
-        upper: if exact {
-            clear
+        lower,
+        upper: if upper.is_finite() {
+            upper
         } else {
-            clear.max(span.1 - span.0)
+            lower.max(span.1 - span.0)
         },
         dimension: LENGTH,
         locator: locator.to_owned(),
@@ -142,7 +142,7 @@ impl Judge<'_, '_> {
         }
         let locator = format!("{OPENING_PLACEMENTS}:{}", placed.host);
         let axes = self.config.axes;
-        let rect = placed.section_rect(host, axes);
+        let section = placed.section(host, axes);
         let (outside_length, outside_height) = Self::beyond(placed);
         let flush = self.flush_undecided(host, placed);
         let inside = if outside_length || outside_height {
@@ -150,7 +150,7 @@ impl Judge<'_, '_> {
         } else if flush.is_some() {
             None
         } else {
-            Self::crossing(host, placed, rect).map(|crosses| !crosses)
+            Self::crossing(host, section).map(|crosses| !crosses)
         };
         let (_, length_span) = host.axis(axes.length);
         let (_, height_span) = host.axis(axes.height);
@@ -171,30 +171,23 @@ impl Judge<'_, '_> {
         );
         fields.insert(
             "end_distance",
-            self.end_clearance(host, placed, rect).map_or_else(
+            self.end_clearance(host, placed, section).map_or_else(
                 || absent(&locator),
-                |(clear, exact)| distance(clear, exact, length_span, &locator),
+                |clear| distance(clear, length_span, &locator),
             ),
         );
         fields.insert(
             "edge_distance",
-            match self.edge_clearance(host, placed, rect) {
-                Ok(Some(Clearance { clear, exact, .. })) => {
-                    distance(clear, exact, height_span, &locator)
-                }
+            match self.edge_clearance(host, placed, section) {
+                Ok(Some(edge)) => distance(edge.clear, height_span, &locator),
                 Ok(None) => absent(&locator),
                 Err((_, why)) => MemberValue::Undecided { why },
             },
         );
-        let far = self.far_clearance(host, placed, rect);
-        for (field, low) in [("bottom_distance", true), ("top_distance", false)] {
+        let far = self.far_clearance(host, placed, section);
+        for (index, field) in ["bottom_distance", "top_distance"].into_iter().enumerate() {
             let value = match &far {
-                Ok(Some(((bottom, top), exact))) => distance(
-                    if low { *bottom } else { *top },
-                    *exact,
-                    height_span,
-                    &locator,
-                ),
+                Ok(Some(edges)) => distance(edges[index], height_span, &locator),
                 Ok(None) => absent(&locator),
                 Err((_, why)) => MemberValue::Undecided { why: why.clone() },
             };

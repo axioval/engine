@@ -8,8 +8,8 @@ use axioval_engine::{ColumnKind, NotEvaluatedReason, RuleContext, TableColumn};
 use axioval_ir::contract::Selector;
 use axioval_ir::{Object, ObjectId, QuantityDimension};
 
-use super::face::{FaceAxes, Host, ROUNDING, Span, gap};
-use super::{Judge, Placed, list};
+use super::face::{Extent, FaceAxes, Host, ROUNDING, Span, gap};
+use super::{Judge, Placed, Section, least, list, stated, stated_clear};
 use crate::counts::Population;
 use crate::level_spacing::metres;
 use crate::support::table::Row;
@@ -300,14 +300,12 @@ impl Bound {
     }
 }
 
-/// How far an opening is from its host's `edge`, as an interval: exact,
-/// or from below where the host's free outline is known only within the
-/// box the opening may lie in. `None` where the outline passes through the
-/// opening, which is found apart.
+/// How far an opening is from its host's `edge`, least and most. `None`
+/// where the outline passes through the opening, which is found apart.
 fn edge_distance(
     host: &Host,
     placed: &Placed,
-    rect: [Span; 2],
+    section: Section,
     edge: Edge,
     axes: FaceAxes,
 ) -> Option<Span> {
@@ -315,14 +313,12 @@ fn edge_distance(
         Edge::Top | Edge::Bottom => (axes.height, placed.height),
         Edge::Side => (axes.length, placed.length),
     };
-    let (low, high) = host.clearance(measured, extent, rect)?;
-    let value = match edge {
+    let [low, high] = Judge::clearance(host, measured, extent, section)?;
+    Some(match edge {
         Edge::Top => high,
         Edge::Bottom => low,
-        Edge::Side => low.min(high),
-    };
-    let exact = placed.section_exact || !host.outlined(measured);
-    Some((value, if exact { value } else { f64::INFINITY }))
+        Edge::Side => least(low, high),
+    })
 }
 
 /// A row's distance as measured: an interval sure to hold it, how a
@@ -353,7 +349,7 @@ impl Judge<'_, '_> {
         opening: &Object,
         placed: &Placed,
         host: &Host,
-        rect: [Span; 2],
+        section: Section,
     ) -> Vec<Applied<'p>> {
         let mut applied = Vec::new();
         for (index, (dimension, (sources, targets))) in self
@@ -377,7 +373,7 @@ impl Judge<'_, '_> {
                 (To::Edge(edge), _) => Ok(Self::edge_measure(
                     placed,
                     host,
-                    rect,
+                    section,
                     dimension,
                     *edge,
                     self.config.axes,
@@ -401,30 +397,30 @@ impl Judge<'_, '_> {
     fn edge_measure<'p>(
         placed: &Placed,
         host: &Host,
-        rect: [Span; 2],
+        section: Section,
         dimension: &Dimension<'_>,
         edge: Edge,
         axes: FaceAxes,
     ) -> Option<Measure<'p>> {
-        let distance = edge_distance(host, placed, rect, edge, axes)?;
+        let distance = edge_distance(host, placed, section, edge, axes)?;
         let exact = distance.1.is_finite();
         Some(Measure {
             distance,
             words: format!(
                 "opening is {}{} from the {} of its host {} along its {}",
                 if exact { "" } else { "at least " },
-                metres(distance.0.max(0.0)),
+                stated_clear(distance),
                 edge.name(),
                 placed.host.local_id,
                 dimension.along.name(),
             ),
             target: None,
             open: format!(
-                "its distance from the {} of its host {} may miss {}: where it lies in the \
-                 host's section is known only within bounds",
+                "its distance from the {} of its host {} may miss {}: {}",
                 edge.name(),
                 placed.host.local_id,
-                dimension.label
+                dimension.label,
+                placed.bounds()
             ),
         })
     }
@@ -432,7 +428,9 @@ impl Judge<'_, '_> {
     /// The distance to the nearest target opening of the host. The nearest
     /// sure target bounds it from above, and every undecided one below it;
     /// an opening whose place is unknown may be nearer still. A host with
-    /// no target measures none; one with no sure target is undecided.
+    /// no target measures none; one with no sure target is undecided. The
+    /// openings' extents are attained, so the gap between two is theirs, as
+    /// near as each is known.
     fn target_measure<'p>(
         &'p self,
         opening: &Object,
@@ -442,7 +440,7 @@ impl Judge<'_, '_> {
         targets: &Population,
     ) -> Result<Option<Measure<'p>>, Unavailable> {
         let (own, own_across) = split(placed, dimension.along);
-        let mut sure: Vec<(f64, &ObjectId, &Placed)> = Vec::new();
+        let mut sure: Vec<(Span, &ObjectId, &Placed)> = Vec::new();
         let mut possible: Vec<(f64, &ObjectId)> = Vec::new();
         let mut unknown: Vec<ObjectId> = Vec::new();
         for (other, neighbour) in self.neighbours(opening, placed) {
@@ -454,17 +452,20 @@ impl Judge<'_, '_> {
                 continue;
             };
             let (theirs, their_across) = split(neighbour, dimension.along);
-            if overlap && overlap_of(own_across, their_across) <= ROUNDING {
+            if overlap && overlap_of(own_across.outer, their_across.outer) <= ROUNDING {
                 continue;
             }
-            let distance = gap(own, theirs);
-            if targets.matched.contains(other) {
+            // One that may lie beside it may not count.
+            let counts = !overlap || overlap_of(own_across.inner, their_across.inner) > ROUNDING;
+            let nearest = gap(own.outer, theirs.outer);
+            if counts && targets.matched.contains(other) {
+                let distance = (nearest, gap(own.inner, theirs.inner).max(nearest));
                 sure.push((distance, other, neighbour));
             } else {
-                possible.push((distance, other));
+                possible.push((nearest, other));
             }
         }
-        sure.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(b.1)));
+        sure.sort_by(|a, b| a.0.1.total_cmp(&b.0.1).then_with(|| a.1.cmp(b.1)));
         let Some(&(nearest, target, neighbour)) = sure.first() else {
             if possible.is_empty() && unknown.is_empty() {
                 return Ok(None);
@@ -473,36 +474,44 @@ impl Judge<'_, '_> {
             return Err(undecided(dimension, &unknown));
         };
         let lower = if unknown.is_empty() {
-            possible
-                .iter()
-                .map(|(distance, _)| *distance)
-                .fold(nearest, f64::min)
+            sure.iter()
+                .map(|(distance, _, _)| distance.0)
+                .chain(possible.iter().map(|(distance, _)| *distance))
+                .fold(nearest.0, f64::min)
         } else {
             0.0
         };
         unknown.extend(
             possible
                 .into_iter()
-                .filter(|(distance, _)| *distance < nearest)
+                .filter(|(distance, _)| *distance < nearest.1)
                 .map(|(_, other)| other.clone()),
         );
         Ok(Some(Measure {
-            distance: (lower, nearest),
+            distance: (lower, nearest.1),
             words: format!(
                 "opening is {} from opening {} along the {} of its host {}",
-                metres(nearest),
+                stated(nearest),
                 target.local_id,
                 dimension.along.name(),
                 placed.host.local_id,
             ),
             target: Some((target, neighbour)),
-            open: undecided(dimension, &unknown).1,
+            open: if unknown.is_empty() {
+                format!(
+                    "its distance from opening {} may miss {}: the openings' extents are known \
+                     only within bounds",
+                    target.local_id, dimension.label
+                )
+            } else {
+                undecided(dimension, &unknown).1
+            },
         }))
     }
 }
 
 /// An opening's extent along the row's direction and across it.
-fn split(placed: &Placed, along: Along) -> (Span, Span) {
+fn split(placed: &Placed, along: Along) -> (Extent, Extent) {
     match along {
         Along::Length => (placed.length, placed.height),
         Along::Height => (placed.height, placed.length),

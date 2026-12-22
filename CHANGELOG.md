@@ -130,6 +130,18 @@ All notable changes are documented here. This project follows Semantic Versionin
   reach that band is decided as before, and one that may reach it stays not
   evaluated, naming that another storey shares its elevation
   ([#513](https://github.com/axioval/engine/issues/513)).
+- `opening-zone` and `opening_placements` decide the openings of a Reference
+  View export, authored as a closed `Reference` face set with no `Body`,
+  instead of answering "the opening has no body". The body set describes such
+  an `IfcOpeningElement` by its one `Reference` representation (every other
+  product keeps its facts), and an opening that is not one straight extrusion
+  is placed from its measured void, projected onto the host's own axes. Its
+  extents decide distances from ends and edges both ways; what depends on the
+  box around it (spacing, a mitred outline, supports) can only pass, unless
+  the void is shown to be that box. This holds for a `Body` face set or B-rep
+  too, needs geometry, and a host authored as a face set stays not evaluated.
+  `opening-area` and `empty-host` still need a stated section
+  ([#473](https://github.com/axioval/engine/issues/473)).
 - `rectangle_side` (length and width) reads a plain rectangular space in a
   building turned against the project's axes. The turned placement rounds the
   rectangle's corners, so the orientations along two neighbouring edges tied

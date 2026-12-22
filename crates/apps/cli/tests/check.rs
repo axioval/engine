@@ -18201,6 +18201,210 @@ fn openings_near_a_mitred_wall_end_are_checked_against_its_plan_outline() {
     assert_eq!(result["report"]["not_evaluated"], json!([]), "{result:#}");
 }
 
+/// Metres. The wall #10 of [`mitred_wall_with_openings`], placed under a site
+/// at `site` turned by the unit vector `turn`, with four openings 1 m wide
+/// placed relative to it: #100 at x 0.1 to 1.1, #200 at 1.3 to 2.3 (both z 1
+/// to 2.2), a door #300 at 3.9 to 4.9 on the wall's foot, and #400 at 4.5 to
+/// 5.5 (z 2.2 to 2.9), through the mitre. With `reference` each is authored
+/// as a Reference View does (#473), a `Reference` face set and no `Body`;
+/// otherwise as an extrusion through the wall.
+fn turned_wall_with_openings(site: [f64; 2], turn: [f64; 2], reference: bool) -> String {
+    let opening = |id: u32, x: f64, low: f64, high: f64| {
+        let (item, name) = if reference {
+            let corners = [-0.1, 0.3]
+                .into_iter()
+                .flat_map(|y| {
+                    [(x, low), (x + 1.0, low), (x + 1.0, high), (x, high)].map(|(x, z)| (x, y, z))
+                })
+                .map(|(x, y, z)| format!("({x:?},{y:?},{z:?})"))
+                .collect::<Vec<_>>()
+                .join(",");
+            let faces = [
+                "1,2,3,4", "5,8,7,6", "1,5,6,2", "2,6,7,3", "3,7,8,4", "4,8,5,1",
+            ];
+            let sides = faces
+                .iter()
+                .zip(id + 10..)
+                .map(|(face, id)| format!("#{id}=IFCINDEXEDPOLYGONALFACE(({face}));\n"))
+                .collect::<Vec<_>>()
+                .concat();
+            let item = format!(
+                "#{points}=IFCCARTESIANPOINTLIST3D(({corners}));\n{sides}\
+                 #{set}=IFCPOLYGONALFACESET(#{points},.T.,({}),$);\n",
+                (id + 10..id + 16)
+                    .map(|face| format!("#{face}"))
+                    .collect::<Vec<_>>()
+                    .join(","),
+                points = id + 1,
+                set = id + 4,
+            );
+            (item, "Reference")
+        } else {
+            (
+                format!(
+                    "#{a}=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,1.,{:?});\n\
+                     #{b}=IFCCARTESIANPOINT(({:?},0.3,{:?}));\n\
+                     #{c}=IFCAXIS2PLACEMENT3D(#{b},#6,#7);\n\
+                     #{d}=IFCEXTRUDEDAREASOLID(#{a},#{c},#4,0.4);\n",
+                    high - low,
+                    x + 0.5,
+                    f64::midpoint(low, high),
+                    a = id + 1,
+                    b = id + 2,
+                    c = id + 3,
+                    d = id + 4,
+                ),
+                "Body",
+            )
+        };
+        format!(
+            "{item}#{e}=IFCSHAPEREPRESENTATION(#5,'{name}','X',(#{d}));\n\
+             #{f}=IFCPRODUCTDEFINITIONSHAPE($,$,(#{e}));\n\
+             #{h}=IFCLOCALPLACEMENT(#3,#2);\n\
+             #{id}=IFCOPENINGELEMENT('{id:022}',$,$,$,$,#{h},#{f},$,.OPENING.);\n\
+             #{g}=IFCRELVOIDSELEMENT('{g:022}',$,$,$,#10,#{id});\n",
+            d = id + 4,
+            e = id + 5,
+            f = id + 6,
+            g = id + 7,
+            h = id + 8,
+        )
+    };
+    let model = mitred_wall_with_openings();
+    let model = &model[..model.find("#101=").unwrap()];
+    let model = model.replace(
+        "#3=IFCLOCALPLACEMENT($,#2);",
+        &format!(
+            "#50=IFCCARTESIANPOINT(({:?},{:?},204.15));\n\
+             #51=IFCDIRECTION(({:?},{:?},0.));\n\
+             #52=IFCAXIS2PLACEMENT3D(#50,#4,#51);\n\
+             #53=IFCLOCALPLACEMENT($,#52);\n\
+             #54=IFCSITE('0000000000000000000054',$,$,$,$,#53,$,$,.ELEMENT.,$,$,$,$,$);\n\
+             #55=IFCCARTESIANPOINT((13.475,-15.95,4.3));\n\
+             #56=IFCAXIS2PLACEMENT3D(#55,$,$);\n\
+             #3=IFCLOCALPLACEMENT(#53,#56);",
+            site[0], site[1], turn[0], turn[1]
+        ),
+    );
+    format!(
+        "{model}{}{}{}{}ENDSEC;\nEND-ISO-10303-21;\n",
+        opening(100, 0.1, 1.0, 2.2),
+        opening(200, 1.3, 1.0, 2.2),
+        opening(300, 3.9, 0.0, 2.1),
+        opening(400, 4.5, 2.2, 2.9),
+    )
+}
+
+/// #473: `opening-zone` decides the openings of a Reference View export from
+/// their measured voids as it decides the same openings authored as
+/// extrusions, wherever and however turned the wall stands.
+#[test]
+fn reference_view_openings_are_placed_as_their_extrusions_in_turned_walls() {
+    let metres = |value: f64| json!({"type": "quantity", "value": value, "unit": "m"});
+    let (sin, cos) = 30.0_f64.to_radians().sin_cos();
+    let far = [643_692.128_713, 5_649_156.756_632];
+    for (index, (site, turn)) in [
+        ([0.0, 0.0], [1.0, 0.0]),
+        ([0.0, 0.0], [cos, sin]),
+        ([812.37, -1433.91], [0.6, 0.8]),
+        (far, [1.0, 0.0]),
+        (far, [cos, sin]),
+        (far, [-0.6, 0.8]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let judged = |reference: bool| {
+            let case = Case::new(&format!("opening-zone-reference-{index}-{reference}"));
+            let (output, result) = case.geometry_rule(
+                &turned_wall_with_openings(site, turn, reference),
+                &[("opening", "IfcOpeningElement"), ("wall", "IfcWall")],
+                "axioval:capability.opening-zone",
+                &registry_signature("axioval:capability.opening-zone"),
+                entity("opening"),
+                json!({
+                    "host_path": {"type": "stringList", "value": ["IfcRelVoidsElement:backward"]},
+                    "host_selector": {"type": "selector", "value": entity("wall")},
+                    "length_axis": {"type": "string", "value": "profile-x"},
+                    "height_axis": {"type": "string", "value": "extrusion"},
+                    "end_distance": metres(0.3),
+                    "opening_spacing": metres(0.3),
+                }),
+            );
+            assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
+            assert_eq!(
+                result["report"]["not_evaluated"],
+                json!([]),
+                "{site:?} {turn:?}: {result:#}"
+            );
+            finding_messages(&result)
+        };
+        let message = |object: &str, message: &str| (object.to_owned(), message.to_owned());
+        let expected = [
+            message(
+                "#100",
+                "opening is 0.1 m from an end of its host #10; 0.3 m required",
+            ),
+            message(
+                "#100",
+                "opening is 0.2 m clear of another opening in its host #10; 0.3 m required",
+            ),
+            message(
+                "#200",
+                "opening is 0.2 m clear of another opening in its host #10; 0.3 m required",
+            ),
+            message(
+                "#300",
+                "opening is 0.1 m clear of another opening in its host #10; 0.3 m required",
+            ),
+            message(
+                "#300",
+                "opening is 0.1 m from an end of its host #10; 0.3 m required",
+            ),
+            message(
+                "#400",
+                "opening is 0.1 m clear of another opening in its host #10; 0.3 m required",
+            ),
+            message(
+                "#400",
+                "opening lies partly outside its host #10: along its length it spans 4.5 m to \
+                 5.5 m, the host 0 m to 5.2 m",
+            ),
+        ];
+        assert_eq!(judged(false), expected, "{site:?} {turn:?}");
+        assert_eq!(judged(true), expected, "{site:?} {turn:?}");
+    }
+}
+
+/// An opening whose `Reference` is no closed solid has no void to place it
+/// by (#473): not evaluated, naming the open surface.
+#[test]
+fn an_openings_open_reference_leaves_its_place_not_evaluated() {
+    let model = turned_wall_with_openings([0.0, 0.0], [1.0, 0.0], true).replacen(",#115)", ")", 1);
+    let (_, result) = Case::new("opening-zone-open-reference").geometry_rule(
+        &model,
+        &[("opening", "IfcOpeningElement"), ("wall", "IfcWall")],
+        "axioval:capability.opening-zone",
+        &registry_signature("axioval:capability.opening-zone"),
+        entity("opening"),
+        json!({
+            "host_path": {"type": "stringList", "value": ["IfcRelVoidsElement:backward"]},
+            "length_axis": {"type": "string", "value": "profile-x"},
+            "height_axis": {"type": "string", "value": "extrusion"},
+        }),
+    );
+    let open = result["report"]["not_evaluated"].as_array().unwrap();
+    assert_eq!(open.len(), 1, "{result:#}");
+    assert_eq!(open[0]["object_id"]["local_id"], "#100", "{result:#}");
+    assert!(
+        open[0]["message"].as_str().unwrap().contains(
+            "the opening's body is a `tessellation`, not a straight extrusion, and its void \
+             cannot be measured"
+        ),
+        "{result:#}"
+    );
+}
+
 /// Metres. Wall #10, 3.65 m long, 0.25 m thick and 3.67 m high, placed
 /// turned a quarter under a storey (#62) under a site placed at `site`
 /// and turned by `turn` radians, as georeferenced models place it. Door

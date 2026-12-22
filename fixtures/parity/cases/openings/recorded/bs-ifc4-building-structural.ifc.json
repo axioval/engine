@@ -1176,7 +1176,7 @@
       }
     },
     {
-      "message": "the opening's body is a `tessellation`, not a straight extrusion",
+      "message": "host ifc-step:bs-ifc4-building-structural.ifc/#112: the host's body is a `tessellation`, not a straight extrusion",
       "object_id": {
         "local_id": "#175",
         "source": {
@@ -1188,7 +1188,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "the opening's body is a `tessellation`, not a straight extrusion",
+      "message": "host ifc-step:bs-ifc4-building-structural.ifc/#147: the host's body is a `tessellation`, not a straight extrusion",
       "object_id": {
         "local_id": "#197",
         "source": {
@@ -1200,7 +1200,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "the opening's body is a `tessellation`, not a straight extrusion",
+      "message": "host ifc-step:bs-ifc4-building-structural.ifc/#69: the host's body is a `tessellation`, not a straight extrusion",
       "object_id": {
         "local_id": "#197",
         "source": {
@@ -1212,7 +1212,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "the opening's body is a `tessellation`, not a straight extrusion",
+      "message": "host ifc-step:bs-ifc4-building-structural.ifc/#93: the host's body is a `tessellation`, not a straight extrusion",
       "object_id": {
         "local_id": "#197",
         "source": {
@@ -1224,7 +1224,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "the opening's body is a `tessellation`, not a straight extrusion",
+      "message": "host ifc-step:bs-ifc4-building-structural.ifc/#69: the host's body is a `tessellation`, not a straight extrusion",
       "object_id": {
         "local_id": "#213",
         "source": {
@@ -1236,7 +1236,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "the opening's body is a `tessellation`, not a straight extrusion",
+      "message": "host ifc-step:bs-ifc4-building-structural.ifc/#147: the host's body is a `tessellation`, not a straight extrusion",
       "object_id": {
         "local_id": "#229",
         "source": {
@@ -1248,7 +1248,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "the opening's body is a `tessellation`, not a straight extrusion",
+      "message": "host ifc-step:bs-ifc4-building-structural.ifc/#69: the host's body is a `tessellation`, not a straight extrusion",
       "object_id": {
         "local_id": "#229",
         "source": {
@@ -1272,7 +1272,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "the opening's body is a `tessellation`, not a straight extrusion",
+      "message": "host ifc-step:bs-ifc4-building-structural.ifc/#147: the host's body is a `tessellation`, not a straight extrusion",
       "object_id": {
         "local_id": "#261",
         "source": {
@@ -1284,7 +1284,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "the opening's body is a `tessellation`, not a straight extrusion",
+      "message": "host ifc-step:bs-ifc4-building-structural.ifc/#69: the host's body is a `tessellation`, not a straight extrusion",
       "object_id": {
         "local_id": "#261",
         "source": {
@@ -1296,7 +1296,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "the opening's body is a `tessellation`, not a straight extrusion",
+      "message": "host ifc-step:bs-ifc4-building-structural.ifc/#93: the host's body is a `tessellation`, not a straight extrusion",
       "object_id": {
         "local_id": "#261",
         "source": {

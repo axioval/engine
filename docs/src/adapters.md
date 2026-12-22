@@ -550,6 +550,12 @@ fact the profile entity (`body:#10:#19:#18:profile:#14`).
 
 - An object that is no `IfcProduct`, or has no body representation, has
   no body: every name is absent.
+- An `IfcOpeningElement` without a body representation is described by its
+  `Reference` representation, the void a Reference View authors it as
+  ([#473](https://github.com/axioval/engine/issues/473),
+  `body_description_for`), when it has exactly one: an extrusion with its
+  profile and placement, a face set as a `tessellation`. Every other
+  product with a `Reference` alone has no body.
 - An item family or profile family the reader does not describe, an open
   profile swept as a solid, a dangling reference, a mapping that scales or
   mirrors a swept solid, and a placement it cannot compose refuse the whole

@@ -31652,7 +31652,7 @@
                         "unmeasured": "{why}"
                       },
                       "fail": "opening is {end_shown} from an end of its host {host}; {end_distance:length} required",
-                      "undecided": "its distance from an end of its host {host}'s outline may be under {end_distance:length}: where it lies in the host's section is known only within bounds",
+                      "undecided": "its distance from an end of its host {host}'s outline may be under {end_distance:length}: {bounds}",
                       "related": "related"
                     },
                     {
@@ -31720,7 +31720,7 @@
                         "unmeasured": "{why}"
                       },
                       "fail": "opening {edge_words} of its host {host}; {required} clear required",
-                      "undecided": "its distance from an edge of its host {host}'s outline may be under {required}: where it lies in the host's section is known only within bounds",
+                      "undecided": "its distance from an edge of its host {host}'s outline may be under {required}: {bounds}",
                       "related": "related"
                     },
                     {
@@ -31984,7 +31984,7 @@
                         },
                         "unmeasured": "{why}"
                       },
-                      "fail": "opening is {spacing} clear of another opening in its host {host}; {opening_spacing:length} required",
+                      "fail": "opening is {words} clear of another opening in its host {host}; {opening_spacing:length} required",
                       "undecided": "",
                       "related": "related"
                     }
@@ -109334,12 +109334,15 @@
       ],
       "services": [
         "relationship-selection",
-        "body-facts"
+        "body-facts",
+        "proximity",
+        "object-frame"
       ],
       "exactness": "measured",
       "notEvaluated": [
         "whether a reached object is a host is undecided",
-        "the opening or its host is no straight extrusion the body set bounds"
+        "the host is no straight extrusion the body set bounds",
+        "the opening is neither such an extrusion nor a void that can be measured"
       ],
       "label": [
         {
@@ -117773,12 +117776,14 @@
       "services": [
         "relationship-selection",
         "body-facts",
-        "proximity"
+        "proximity",
+        "object-frame"
       ],
       "exactness": "measured",
       "notEvaluated": [
         "whether a reached object is a host is undecided",
-        "the opening or its host is no straight extrusion the body set bounds",
+        "the host is no straight extrusion the body set bounds",
+        "the opening is neither such an extrusion nor a void that can be measured",
         "its area may be below the minimum",
         "it may lie in a zone, or a dimension or support may be missed"
       ],
@@ -117983,6 +117988,32 @@
             {
               "language": "de",
               "text": "Der Endabstand, wie ein Befund ihn zeigt."
+            }
+          ]
+        },
+        {
+          "name": "bounds",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Known within"
+            },
+            {
+              "language": "de",
+              "text": "Bekannt innerhalb"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Why its distances are known only within bounds, where they are."
+            },
+            {
+              "language": "de",
+              "text": "Warum ihre Abstände nur innerhalb von Schranken bekannt sind, wo sie es sind."
             }
           ]
         },

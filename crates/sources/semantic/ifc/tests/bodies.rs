@@ -788,3 +788,69 @@ fn an_ifc4x3_sectioned_solid_is_a_sectioned_spine() {
     // Its sections are no swept-area profile.
     assert_eq!(value_in("IFC4X3_ADD2", data, "#30", "Profile.Type"), None);
 }
+
+/// Opening #60 of [`DATA`] with its one representation `identifier`d
+/// otherwise, its item the face set of `#200` or the extrusion as it was.
+fn opening_authored_as(identifier: &str, face_set: bool) -> String {
+    let item = if face_set { "#206" } else { "#67" };
+    format!(
+        "{}\
+#200=IFCCARTESIANPOINTLIST3D(((0.,0.,0.),(1000.,0.,0.),(0.,200.,0.),(0.,0.,1200.)));
+#201=IFCINDEXEDPOLYGONALFACE((1,3,2));
+#202=IFCINDEXEDPOLYGONALFACE((1,2,4));
+#203=IFCINDEXEDPOLYGONALFACE((1,4,3));
+#204=IFCINDEXEDPOLYGONALFACE((2,3,4));
+#206=IFCPOLYGONALFACESET(#200,.T.,(#201,#202,#203,#204),$);
+",
+        DATA.replace(
+            "#68=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#67));",
+            &format!("#68=IFCSHAPEREPRESENTATION(#5,'{identifier}','X',({item}));")
+        )
+    )
+}
+
+/// An opening with no `Body` is described by the void its `Reference`
+/// states (#473), an extrusion by its profile, a face set by its kind.
+#[test]
+fn an_opening_without_a_body_is_described_by_its_reference() {
+    let extrusion = opening_authored_as("Reference", false);
+    for name in ["Kind", "Profile.Type", "Profile.XDim", "Placement.OriginZ"] {
+        assert_eq!(
+            value_in("IFC4", &extrusion, "#60", name),
+            value("#60", name),
+            "{name}"
+        );
+    }
+    let face_set = opening_authored_as("Reference", true);
+    assert_eq!(
+        value_in("IFC4", &face_set, "#60", "Kind"),
+        Some(PropertyValue::String("tessellation".into()))
+    );
+    assert_eq!(value_in("IFC4", &face_set, "#60", "Profile.Type"), None);
+    // Another representation is no void.
+    let boxed = opening_authored_as("Box", false);
+    assert_eq!(value_in("IFC4", &boxed, "#60", "Count"), None);
+    // Of two `Reference` representations neither is the whole void.
+    let twice = extrusion
+        .replace("(#68));\n#60=", "(#68,#68));\n#60=")
+        .replace("$,$,(#68)", "$,$,(#68,#68)");
+    assert_eq!(value_in("IFC4", &twice, "#60", "Count"), None);
+}
+
+/// A `Reference` beside a `Body` changes nothing, and any product but an
+/// opening with a `Reference` alone still has no body (#473).
+#[test]
+fn a_reference_describes_no_product_but_a_bodiless_opening() {
+    let beside = opening_authored_as("Body", false).replace("$,$,(#68)", "$,$,(#69999,#68)")
+        + "#69999=IFCSHAPEREPRESENTATION(#5,'Reference','X',(#206));\n";
+    assert_eq!(
+        value_in("IFC4", &beside, "#60", "Kind"),
+        Some(PropertyValue::String("extrusion".into()))
+    );
+    let wall = DATA.replace(
+        "#55=IFCSHAPEREPRESENTATION(#5,'Body'",
+        "#55=IFCSHAPEREPRESENTATION(#5,'Reference'",
+    );
+    assert_ne!(wall, DATA);
+    assert_eq!(value_in("IFC4", &wall, "#50", "Count"), None);
+}

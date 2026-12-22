@@ -293,7 +293,12 @@ pub(super) const GUARD: [MeasuredParameter; 13] = [
 ];
 
 /// The services `opening-zone`'s lists read.
-const ZONE_SERVICES: &[&str] = &["relationship-selection", "body-facts", "proximity"];
+const ZONE_SERVICES: &[&str] = &[
+    "relationship-selection",
+    "body-facts",
+    "proximity",
+    "object-frame",
+];
 
 /// The arguments of `opening-zone`'s lists: the rule's declaration by the
 /// parameters' own names, and the openings it selects.
@@ -4280,12 +4285,18 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                 OPENINGS_MINIMUM,
             ],
             dimension: None,
-            services: &["relationship-selection", "body-facts"],
+            services: &[
+                "relationship-selection",
+                "body-facts",
+                "proximity",
+                "object-frame",
+            ],
             exactness: MeasuredExactness::Measured,
             subject: MeasuredSubject::Object,
             not_evaluated: &[
                 "whether a reached object is a host is undecided",
-                "the opening or its host is no straight extrusion the body set bounds",
+                "the host is no straight extrusion the body set bounds",
+                "the opening is neither such an extrusion nor a void that can be measured",
             ],
             label: &en_de("Opening placements", "Lagen einer Öffnung"),
             help: &en_de(
@@ -6292,7 +6303,8 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             subject: MeasuredSubject::Object,
             not_evaluated: &[
                 "whether a reached object is a host is undecided",
-                "the opening or its host is no straight extrusion the body set bounds",
+                "the host is no straight extrusion the body set bounds",
+                "the opening is neither such an extrusion nor a void that can be measured",
                 "its area may be below the minimum",
                 "it may lie in a zone, or a dimension or support may be missed",
             ],
@@ -6361,6 +6373,16 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                 &en_de(
                     "The end distance as a finding shows it.",
                     "Der Endabstand, wie ein Befund ihn zeigt.",
+                ),
+            ),
+            field(
+                "bounds",
+                MemberFieldKind::Text,
+                &en_de("Known within", "Bekannt innerhalb"),
+                &en_de(
+                    "Why its distances are known only within bounds, where they are.",
+                    "Warum ihre Abstände nur innerhalb von Schranken bekannt sind, wo sie es \
+                     sind.",
                 ),
             ),
             field(

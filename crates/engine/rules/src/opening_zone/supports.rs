@@ -234,9 +234,9 @@ impl Footprint {
 /// An opening in a host's face.
 pub(super) struct Opening<'p> {
     pub(super) host: &'p ObjectId,
-    pub(super) length: Span,
-    pub(super) height: Span,
-    /// Whether its projection is exactly its extents' rectangle.
+    pub(super) length: Extent,
+    pub(super) height: Extent,
+    /// Whether its projection holds its inner extents' rectangle.
     pub(super) exact: bool,
 }
 
@@ -420,12 +420,12 @@ impl<'r, 'c> Supports<'r, 'c> {
                     "the shapes are known only within bounds"
                 },
                 near: &|footprint| {
-                    let near = gap(opening.length, footprint.length.inner);
+                    let near = gap(opening.length.inner, footprint.length.inner);
                     (near < low).then_some(near)
                 },
-                clear: &|footprint| gap(opening.length, footprint.length.outer) >= high,
+                clear: &|footprint| gap(opening.length.outer, footprint.length.outer) >= high,
                 message: &|member, near, footprint| {
-                    let bound = if footprint.length.is_exact() {
+                    let bound = if footprint.length.is_exact() && opening.length.is_exact() {
                         ""
                     } else {
                         "at most "
@@ -442,17 +442,22 @@ impl<'r, 'c> Supports<'r, 'c> {
         }
         if let Some(required) = self.config.clearance {
             let limit = required - ROUNDING;
-            let face = [opening.length, opening.height];
+            let (inner, outer) = (
+                [opening.length.inner, opening.height.inner],
+                [opening.length.outer, opening.height.outer],
+            );
+            let opening_exact = opening.length.is_exact() && opening.height.is_exact();
             check(Check {
                 required: metres(required),
                 bounds: "the shapes are known only within bounds",
                 near: &|footprint| {
-                    let near = separation(face, footprint.inner?);
+                    let near = separation(inner, footprint.inner?);
                     (opening.exact && near < limit).then_some(near)
                 },
-                clear: &|footprint| separation(face, footprint.outer()) >= limit,
+                clear: &|footprint| separation(outer, footprint.outer()) >= limit,
                 message: &|member, near, footprint| {
-                    let exact = footprint.length.is_exact() && footprint.height.is_exact();
+                    let exact =
+                        opening_exact && footprint.length.is_exact() && footprint.height.is_exact();
                     if near < 0.0 {
                         format!(
                             "opening overlaps connecting member {} by {}{} in the face of its \

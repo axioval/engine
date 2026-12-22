@@ -5,8 +5,8 @@
 use axioval_engine::{ColumnKind, Deviation, NotEvaluatedReason, TableColumn};
 use axioval_ir::QuantityDimension;
 
-use super::face::{Host, ROUNDING, Span};
-use super::{Judge, Placed};
+use super::face::{Host, Span};
+use super::{Judge, Placed, Section, misses, reaches, stated};
 use crate::level_spacing::metres;
 use crate::support::table::Row;
 use crate::support::{Parameters, Unavailable, invalid, si_quantity};
@@ -134,18 +134,16 @@ fn inset(
     })
 }
 
-/// A side's clear distance from an opening: the distance (negative when
-/// the opening reaches into a flange), whether it is exact or only a lower
-/// bound, and the side's name.
+/// A side's clear distance from an opening, least and most (negative when
+/// the opening reaches into a flange), and the side's name.
 struct Side {
-    clear: f64,
-    exact: bool,
+    clear: Span,
     name: &'static str,
 }
 
 /// A side an opening is too near: its index in the sides, the clear
 /// distance and the inset needed.
-type Miss = (usize, f64, f64);
+type Miss = (usize, Span, f64);
 
 /// How one zone holds an opening.
 enum Held {
@@ -161,36 +159,36 @@ impl Zone {
     /// Where the opening lies against this zone.
     fn holds(&self, sides: &[Side; 4], span: f64, depth: f64) -> Held {
         let insets = [self.end, self.end, self.bottom, self.top];
-        let mut misses = Vec::new();
+        let mut missed = Vec::new();
         let mut open = false;
         for (index, (side, inset)) in sides.iter().zip(insets).enumerate() {
             let needed = inset.length(span, depth);
-            if side.clear >= needed - ROUNDING {
+            if reaches(side.clear, needed) {
                 continue;
             }
-            if side.exact {
-                misses.push((index, side.clear, needed));
+            if misses(side.clear, needed) {
+                missed.push((index, side.clear, needed));
             } else {
                 open = true;
             }
         }
-        let deviation = misses
+        let deviation = missed
             .iter()
-            .map(|(_, clear, needed)| Deviation::below(*needed, *clear, *clear))
+            .map(|(_, clear, needed)| Deviation::below(*needed, clear.0, clear.1))
             .reduce(Deviation::worst);
         match deviation {
-            Some(deviation) => Held::Outside(misses, deviation),
+            Some(deviation) => Held::Outside(missed, deviation),
             None if open => Held::Undecided,
             None => Held::Inside,
         }
     }
 }
 
-fn describe(clear: f64, side: &str) -> String {
-    if clear < 0.0 {
-        format!("reaches {} into {side}", metres(-clear))
+fn describe(clear: Span, side: &str) -> String {
+    if clear.1 < 0.0 {
+        format!("reaches {} into {side}", stated((-clear.1, -clear.0)))
     } else {
-        format!("is {} from {side}", metres(clear))
+        format!("is {} from {side}", stated(clear))
     }
 }
 
@@ -202,44 +200,26 @@ impl Judge<'_, '_> {
         &self,
         host: &Host,
         placed: &Placed,
-        rect: [Span; 2],
+        section: Section,
     ) -> Result<Option<[Side; 4]>, Unavailable> {
-        let axes = self.config.axes;
-        let Some(ends) = host.clearance(axes.length, placed.length, rect) else {
+        let Some(ends) = Self::clearance(host, self.config.axes.length, placed.length, section)
+        else {
             return Ok(None);
         };
-        let ends_exact = placed.section_exact || !host.outlined(axes.length);
-        let (edges, edges_exact, names) = if self.config.web {
-            let web = host.web.ok_or_else(|| {
-                (
-                    NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "its host {}'s `{}` profile has no web between flanges",
-                        placed.host.local_id, host.family
-                    ),
-                )
-            })?;
-            (
-                (placed.height.0 - web.0, web.1 - placed.height.1),
-                true,
-                ["the lower flange", "the upper flange"],
-            )
-        } else {
-            let Some(edges) = host.clearance(axes.height, placed.height, rect) else {
-                return Ok(None);
-            };
-            (
-                edges,
-                placed.section_exact || !host.outlined(axes.height),
-                ["the bottom edge", "the top edge"],
-            )
+        let Some(edges) = self.far_clearance(host, placed, section)? else {
+            return Ok(None);
         };
-        let side = |clear, exact, name| Side { clear, exact, name };
+        let names = if self.config.web {
+            ["the lower flange", "the upper flange"]
+        } else {
+            ["the bottom edge", "the top edge"]
+        };
+        let side = |clear, name| Side { clear, name };
         Ok(Some([
-            side(ends.0, ends_exact, "an end"),
-            side(ends.1, ends_exact, "an end"),
-            side(edges.0, edges_exact, names[0]),
-            side(edges.1, edges_exact, names[1]),
+            side(ends[0], "an end"),
+            side(ends[1], "an end"),
+            side(edges[0], names[0]),
+            side(edges[1], names[1]),
         ]))
     }
 
@@ -250,13 +230,13 @@ impl Judge<'_, '_> {
         &self,
         host: &Host,
         placed: &Placed,
-        rect: [Span; 2],
+        section: Section,
     ) -> Result<Option<ZoneMiss>, Unavailable> {
         let zones = &self.config.zones;
         if zones.is_empty() {
             return Ok(None);
         }
-        let Some(sides) = self.sides(host, placed, rect)? else {
+        let Some(sides) = self.sides(host, placed, section)? else {
             return Ok(None);
         };
         let (_, length_bounds) = host.axis(self.config.axes.length);
@@ -286,10 +266,10 @@ impl Judge<'_, '_> {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
                 format!(
-                    "it may lie in {} of its host {}: where it lies in the host's section is \
-                     known only within bounds",
+                    "it may lie in {} of its host {}: {}",
                     undecided.join(" or "),
-                    placed.host.local_id
+                    placed.host.local_id,
+                    placed.bounds()
                 ),
             ));
         }
@@ -300,7 +280,8 @@ impl Judge<'_, '_> {
         #[cfg(not(feature = "parity-reference"))]
         let _ = deviation;
         // The side it misses most decides how far it misses the zone.
-        let below = |(clear, needed): (f64, f64)| Deviation::below(needed, clear, clear).lower();
+        let below =
+            |(clear, needed): (Span, f64)| Deviation::below(needed, clear.0, clear.1).lower();
         let (clear, needed) = misses
             .iter()
             .map(|(_, clear, needed)| (*clear, *needed))
@@ -350,7 +331,7 @@ impl Judge<'_, '_> {
 /// misses least, and how far it misses that zone.
 pub(super) struct ZoneMiss {
     pub(super) message: String,
-    pub(super) clear: f64,
+    pub(super) clear: Span,
     pub(super) needed: f64,
     #[cfg(feature = "parity-reference")]
     pub(super) deviation: Deviation,

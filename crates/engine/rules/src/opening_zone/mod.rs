@@ -13,8 +13,9 @@ use axioval_engine::{
 use axioval_ir::contract::{ParameterValue, Selector};
 use axioval_ir::{Evidence, Object, ObjectId, QuantityDimension};
 
+use crate::body_facts::BodyFacts;
 use crate::counts::Population;
-use crate::level_spacing::metres;
+use crate::level_spacing::{metres, shown};
 use crate::support::{Parameters, Traversal, Unavailable, invalid};
 
 mod dimensions;
@@ -26,10 +27,12 @@ mod outline;
 pub(crate) mod reference;
 mod supports;
 mod template;
+mod void;
 mod zones;
 
-use face::{Axis, FLUSH, FaceAxes, Host, ROUNDING, Solid, Span, gap, read_host};
+use face::{Axis, Extent, FLUSH, FaceAxes, Host, ROUNDING, Solid, Span, Vector, gap, read_host};
 use supports::{SupportConfig, Supports};
+use void::Void;
 
 pub(crate) use lists::ZoneMeasures;
 pub(crate) use measured::PlacementMeasures;
@@ -67,13 +70,15 @@ static PLANS: crate::templates::Plans = crate::templates::Plans::new();
 /// `axioval:derived.intersects`, a duct or pipe with no void modelled is
 /// judged in every beam or wall it passes through.
 ///
-/// Both bodies are read from the reserved body set (`axioval:body`), never
-/// from a mesh: the host must be one straight extrusion perpendicular to its
+/// Both bodies are read from the reserved body set (`axioval:body`), save an
+/// opening that is not one straight extrusion, which is placed from its
+/// measured void (`void.rs`, #473), every distance an interval judged as a
+/// whole: the host must be one straight extrusion perpendicular to its
 /// profile, of a profile family whose outline the set bounds (rectangles,
 /// circles, ellipses and the I, T, U, C, Z and L sections, centred on their
 /// position, and free outlines of straight edges, with or without voids);
-/// the opening one straight extrusion of a rectangle, rounded rectangle,
-/// circle, ellipse or free outline. The host's axes are named by the rule:
+/// a stated opening is of a rectangle, rounded rectangle, circle, ellipse or
+/// free outline. The host's axes are named by the rule:
 /// `length_axis` and `height_axis` are two of `extrusion`, `profile-x` and
 /// `profile-y` (a beam: `extrusion` and `profile-y`; a wall extruded up
 /// from its plan outline: `profile-x` and `extrusion`), and the third runs
@@ -257,14 +262,15 @@ pub(crate) fn check_arguments(
 }
 
 impl RuleCapability for OpeningZone {
-    /// Nothing unless a rule states `support_gap` (#448): the zones are read
-    /// from the source's body set. Contact with supports is measured through
-    /// the proximity service on the hosts and supports their selectors pick,
-    /// and either defaults to every object, so a rule stating `support_gap`
-    /// without both may ask anything.
+    /// The openings the rule selects, through the proximity service: one the
+    /// body set does not place is placed from its measured void (#473),
+    /// while hosts and supports are read from the body set. With
+    /// `support_gap` (#448) contact with supports is measured on the hosts
+    /// and supports their selectors pick too, and either defaults to every
+    /// object, so a rule stating it without both may ask anything.
     fn geometry_reach(&self, rule: &axioval_engine::CompiledRule) -> axioval_engine::GeometryReach {
         if !crate::reach::states(rule, "support_gap") {
-            return axioval_engine::GeometryReach::None;
+            return crate::reach::selected(rule, &[], crate::reach::of![ProximityServiceHandle]);
         }
         if !crate::reach::selects(rule, "host_selector")
             || !crate::reach::selects(rule, "support_selector")
@@ -299,27 +305,101 @@ impl RuleCapability for OpeningZone {
     }
 }
 
+/// An opening laid against a host's axes, from its host's section origin.
+struct Laid {
+    length: Extent,
+    height: Extent,
+    through: Extent,
+    /// Whether it holds the rectangle its inner extents span in the face.
+    exact: bool,
+    /// Whether it holds the rectangle [`Host::section_rect`] builds of its
+    /// inner extents in the host's section plane, at every depth.
+    section_exact: bool,
+    /// Its area in the face, least and most, where known.
+    area: Option<Span>,
+    /// What an opening placed from its measured void is known by; `None`
+    /// for one straight extrusion.
+    meshed: Option<String>,
+}
+
+/// An opening's body as read: one straight extrusion the body set states,
+/// or the measured void of any other body.
+enum Body {
+    Swept(Solid),
+    Measured(Void),
+}
+
+impl Body {
+    fn read(context: &RuleContext<'_>, opening: &Object) -> Result<Self, Unavailable> {
+        let mut facts = BodyFacts::of(context, opening)?;
+        match face::unswept(&mut facts, "opening")? {
+            None => Solid::opening(context, opening).map(Self::Swept),
+            Some(why) => {
+                Void::read(context, opening, &why, facts.into_evidence()).map(Self::Measured)
+            }
+        }
+    }
+
+    fn evidence(&self) -> &[Evidence] {
+        match self {
+            Self::Swept(solid) => &solid.evidence,
+            Self::Measured(void) => void.evidence(),
+        }
+    }
+
+    /// Lays the opening against `host`'s `axes`: its length, its height and
+    /// through it.
+    fn lay(&self, host: Vector, axes: [Vector; 3], faces: FaceAxes) -> Laid {
+        let solid = match self {
+            Self::Measured(void) => return void.lay(host, axes),
+            Self::Swept(solid) => solid,
+        };
+        let [length, height, through] = axes;
+        let exact = solid.aligned_rectangle(length, height) && solid.direction_along(through);
+        Laid {
+            length: solid.extent(host, length),
+            height: solid.extent(host, height),
+            through: solid.extent(host, through),
+            exact,
+            // Across a host extruded in its face, an opening extruded through
+            // it keeps one extent along the face's profile axis at every depth.
+            section_exact: exact
+                || (faces.through() != Axis::Extrusion && solid.direction_along(through)),
+            // Its section's area when extruded through the host.
+            area: solid
+                .section_area()
+                .filter(|_| solid.extruded_along(through))
+                .map(|area| (area, area)),
+            meshed: None,
+        }
+    }
+}
+
 /// An opening placed in one of its hosts' faces.
 #[derive(Clone)]
 struct Placed {
     host: ObjectId,
     /// Extents along the length and height axes, from the host's section
-    /// origin.
-    length: Span,
-    height: Span,
+    /// origin: both intervals one for a straight extrusion.
+    length: Extent,
+    height: Extent,
     /// Its extent across the host, from the host's section origin.
-    through: Span,
-    /// Whether the face projection is exactly the extents' rectangle.
+    through: Extent,
+    /// Whether the face projection holds the inner extents' rectangle; it
+    /// lies in the outer extents' always.
     exact: bool,
-    /// Whether the rectangle [`Host::section_rect`] builds is exactly
-    /// where the opening lies in the host's section plane: it is extruded
-    /// through a host whose face holds the extrusion, or it is `exact`.
+    /// Whether the opening holds, in the host's section plane, the
+    /// rectangle [`Host::section_rect`] builds of its inner extents: it is
+    /// extruded through a host whose face holds the extrusion, or it is
+    /// `exact`.
     section_exact: bool,
     /// Whether its area may be under `minimum_opening_area` or not.
     may_be_small: bool,
     /// How it lies against its host's box along the length and the height
     /// axis.
     fit: [Fit; 2],
+    /// What it is known by where it is placed from its measured void.
+    meshed: Option<String>,
     evidence: Vec<Evidence>,
 }
 
@@ -331,29 +411,34 @@ enum Fit {
     Within,
     /// Surely past them by more than [`FLUSH`].
     Beyond,
-    /// Past them by [`FLUSH`] within the rounding: whether it lies flush
-    /// or reaches past cannot be told.
+    /// Past them by [`FLUSH`] within the rounding, or within the doubt of a
+    /// measured extent: whether it lies flush or reaches past cannot be
+    /// told.
     Open,
 }
 
 /// How `extent` lies against `bounds`, and the extent with each end
-/// within [`FLUSH`] past its bound taken to end on it.
-fn fit(mut extent: Span, bounds: Span) -> (Span, Fit) {
-    let fit = |past: f64| {
-        if past <= FLUSH - ROUNDING {
+/// surely within [`FLUSH`] past its bound taken to end on it.
+fn fit(mut extent: Extent, bounds: Span) -> (Extent, Fit) {
+    // How far an end lies past its bound, at least and at most.
+    let fit = |least: f64, most: f64| {
+        if most <= FLUSH - ROUNDING {
             Fit::Within
-        } else if past > FLUSH + ROUNDING {
+        } else if least > FLUSH + ROUNDING {
             Fit::Beyond
         } else {
             Fit::Open
         }
     };
-    let (low, high) = (fit(bounds.0 - extent.0), fit(extent.1 - bounds.1));
-    if low == Fit::Within && extent.0 < bounds.0 {
-        extent.0 = bounds.0;
+    let low = fit(bounds.0 - extent.inner.0, bounds.0 - extent.outer.0);
+    let high = fit(extent.inner.1 - bounds.1, extent.outer.1 - bounds.1);
+    if low == Fit::Within {
+        extent.outer.0 = extent.outer.0.max(bounds.0);
+        extent.inner.0 = extent.inner.0.max(bounds.0);
     }
-    if high == Fit::Within && extent.1 > bounds.1 {
-        extent.1 = bounds.1;
+    if high == Fit::Within {
+        extent.outer.1 = extent.outer.1.min(bounds.1);
+        extent.inner.1 = extent.inner.1.min(bounds.1);
     }
     let both = if low == Fit::Beyond || high == Fit::Beyond {
         Fit::Beyond
@@ -365,22 +450,160 @@ fn fit(mut extent: Span, bounds: Span) -> (Span, Fit) {
     (extent, both)
 }
 
+/// The rectangle an opening occupies in its host's section plane.
+#[derive(Clone, Copy)]
+struct Section {
+    /// Holds it at every depth within the host.
+    outer: [Span; 2],
+    /// Lies within it at every depth, where one is known.
+    inner: Option<[Span; 2]>,
+    /// Whether a measured void the host's outline may pass beside or through
+    /// is left open there, rather than found apart: nothing along the
+    /// outline surely reaches past the host.
+    open: bool,
+}
+
 impl Placed {
-    fn section_rect(&self, host: &Host, axes: FaceAxes) -> [Span; 2] {
-        host.section_rect(axes, self.length, self.height, self.through)
+    fn section(&self, host: &Host, axes: FaceAxes) -> Section {
+        let across =
+            |through| host.section_rect(axes, self.length.outer, self.height.outer, through);
+        let outer = across(self.through.outer);
+        let open = self.meshed.is_some()
+            && ![axes.length, axes.height]
+                .into_iter()
+                .zip(self.fit)
+                .any(|(axis, fit)| fit == Fit::Beyond && host.outlined(axis));
+        // The part of the host it passes through hangs on whether it meets
+        // the host, or an L's web, at all. Where its bounds disagree, the
+        // host's whole width holds either.
+        let within = across(self.through.inner)
+            .iter()
+            .zip(outer)
+            .all(|(inner, outer)| outer.0 <= inner.0 && inner.1 <= outer.1);
+        if !within {
+            return Section {
+                outer: across((f64::INFINITY, f64::INFINITY)),
+                inner: None,
+                open,
+            };
+        }
+        Section {
+            outer,
+            open,
+            inner: self.section_exact.then(|| {
+                host.section_rect(
+                    axes,
+                    self.length.inner,
+                    self.height.inner,
+                    self.through.inner,
+                )
+            }),
+        }
     }
+
+    /// Why a distance to its host's outline is known only within bounds.
+    fn bounds(&self) -> String {
+        const BOUNDS: &str = "where it lies in the host's section is known only within bounds";
+        match &self.meshed {
+            Some(meshed) => format!("{meshed}, so {BOUNDS}"),
+            None => BOUNDS.to_owned(),
+        }
+    }
+
+    /// Why it may cross its host's outline.
+    fn may_cross(&self) -> String {
+        format!(
+            "it may cross the edge of its host {}'s outline: {}",
+            self.host.local_id,
+            match self.meshed {
+                Some(_) => self.bounds(),
+                None => format!(
+                    "it is not extruded straight through the host, so {}",
+                    self.bounds()
+                ),
+            }
+        )
+    }
+
+    /// Why its area in the face may be below the minimum.
+    fn small_undecided(&self) -> String {
+        format!(
+            "whether its area in its host {} is below `minimum_opening_area` is undecided: {}",
+            self.host.local_id,
+            self.meshed
+                .as_deref()
+                .unwrap_or("it is not extruded through the host")
+        )
+    }
+
+    /// Its extent along an axis as a finding words it.
+    fn spans(extent: Extent) -> String {
+        format!(
+            "{} to {}",
+            stated((extent.outer.0, extent.inner.0)),
+            stated((extent.inner.1, extent.outer.1))
+        )
+    }
+}
+
+/// A distance as a finding words it: by its middle where it is known within
+/// the micrometre lengths are shown to, by its lower bound where nothing
+/// bounds it from above.
+fn stated((lower, upper): Span) -> String {
+    // A length rounding to nothing reads `0 m`, never `-0 m`.
+    let clean = |value: f64| if value.abs() < 5e-7 { 0.0 } else { value };
+    if !upper.is_finite() {
+        metres(clean(lower))
+    } else if upper - lower <= 1e-6 {
+        metres(clean(f64::midpoint(lower, upper)))
+    } else {
+        shown(clean(lower), clean(upper))
+    }
+}
+
+/// A distance no less than zero as a finding words it.
+fn stated_clear((lower, upper): Span) -> String {
+    stated((lower.max(0.0), upper.max(0.0)))
+}
+
+/// Whether a distance surely reaches `required`, within the rounding.
+fn reaches(distance: Span, required: f64) -> bool {
+    distance.0 >= required - ROUNDING
+}
+
+/// Whether a distance surely falls short of `required`.
+fn misses(distance: Span, required: f64) -> bool {
+    distance.1 < required - ROUNDING
+}
+
+/// The lesser of two distances.
+fn least(a: Span, b: Span) -> Span {
+    (a.0.min(b.0), a.1.min(b.1))
 }
 
 /// An opening's clear distance from its host's edges or flanges.
 struct Clearance {
-    /// The distance, negative where the opening reaches into a flange.
-    clear: f64,
-    /// Whether it is exact rather than a lower bound.
-    exact: bool,
+    /// The distance, least and most, negative where the opening reaches
+    /// into a flange; most is infinite where only a lower bound is known.
+    clear: Span,
     /// Whether it is measured to a free outline.
     outline: bool,
     /// How a finding names what it is measured to.
     what: &'static str,
+}
+
+impl Clearance {
+    /// The distance and what it is from, as a finding words them.
+    fn words(&self) -> String {
+        let Self { clear, what, .. } = *self;
+        if self.outline {
+            format!("is {} from {what}", stated_clear(clear))
+        } else if clear.1 < 0.0 {
+            format!("reaches {} into {what}", stated((-clear.1, -clear.0)))
+        } else {
+            format!("is {} from {what}", stated(clear))
+        }
+    }
 }
 
 /// Where an opening is: in each checked host it reaches (none when it
@@ -415,9 +638,9 @@ struct Judge<'r, 'c> {
 #[derive(Hash, PartialEq, Eq)]
 struct HostRead(ObjectId);
 
-/// An opening's solid as read, kept for a run.
+/// An opening's body as read, kept for a run.
 #[derive(Hash, PartialEq, Eq)]
-struct SolidRead(ObjectId);
+struct BodyRead(ObjectId);
 
 /// The hosts `traversal` reaches from `object` among `hosts`, none when it
 /// reaches none.
@@ -464,11 +687,11 @@ impl Judge<'_, '_> {
         read
     }
 
-    /// The opening's solid, read once per run where bodies are.
-    fn solid(&self, opening: &Object) -> Result<Arc<Solid>, Unavailable> {
-        let read = || Solid::opening(self.context, opening).map(Arc::new);
+    /// The opening's body, read once per run where the hosts' are.
+    fn body(&self, opening: &Object) -> Result<Arc<Body>, Unavailable> {
+        let read = || Body::read(self.context, opening).map(Arc::new);
         if self.once_per_run {
-            MeasuredMemo::of(self.context.services, SolidRead(opening.id.clone()), read)
+            MeasuredMemo::of(self.context.services, BodyRead(opening.id.clone()), read)
         } else {
             read()
         }
@@ -479,12 +702,12 @@ impl Judge<'_, '_> {
         if hosts.is_empty() {
             return Ok(Vec::new());
         }
-        let solid = self.solid(opening);
+        let body = self.body(opening);
         Ok(hosts
             .into_iter()
             .map(|host| {
-                let solid = solid.clone()?;
-                self.place_in(host, &solid, evidence.clone())
+                let body = body.clone()?;
+                self.place_in(host, &body, evidence.clone())
             })
             // An opening surely below the minimum area is left out.
             .filter_map(|placed| match placed {
@@ -495,59 +718,54 @@ impl Judge<'_, '_> {
             .collect())
     }
 
-    /// Places an opening's solid in one host's face; `None` when its area
+    /// Places an opening's body in one host's face; `None` when its area
     /// there is surely below the minimum.
     fn place_in(
         &mut self,
         host: ObjectId,
-        solid: &Solid,
+        body: &Body,
         mut evidence: Vec<Evidence>,
     ) -> Result<Option<Placed>, Unavailable> {
         let face = self.host_body(&host)?;
-        let (length_axis, _) = face.axis(self.config.axes.length);
-        let (height_axis, _) = face.axis(self.config.axes.height);
-        let (through, _) = face.axis(self.config.axes.through());
-        let exact =
-            solid.aligned_rectangle(length_axis, height_axis) && solid.direction_along(through);
-        let (length, length_fit) = fit(
-            solid.extent(face.origin, length_axis).outer,
-            face.axis(self.config.axes.length).1,
-        );
-        let (height, height_fit) = fit(
-            solid.extent(face.origin, height_axis).outer,
-            face.axis(self.config.axes.height).1,
-        );
-        let across = solid.extent(face.origin, through).outer;
-        // Across a host extruded in its face, an opening extruded through
-        // it keeps one extent along the face's profile axis at every depth.
-        let section_exact = exact
-            || (self.config.axes.through() != Axis::Extrusion && solid.direction_along(through));
+        if let Body::Measured(_) = body {
+            void::stated_as_measured(self.context, &host).map_err(|(reason, why)| {
+                (
+                    reason,
+                    format!("its measured void cannot be placed in its host {host}: {why}"),
+                )
+            })?;
+        }
+        let axes = self.config.axes;
+        let (length_axis, length_bounds) = face.axis(axes.length);
+        let (height_axis, height_bounds) = face.axis(axes.height);
+        let (through, _) = face.axis(axes.through());
+        let laid = body.lay(face.origin, [length_axis, height_axis, through], axes);
+        let (length, length_fit) = fit(laid.length, length_bounds);
+        let (height, height_fit) = fit(laid.height, height_bounds);
         let mut may_be_small = false;
         if let Some(minimum) = self.config.minimum_area {
             let below = |area: f64| area < minimum - ROUNDING;
-            // Its area in the face: its section's when extruded through the
-            // host, otherwise at most the box its extents span.
-            let area = solid
-                .section_area()
-                .filter(|_| solid.extruded_along(through));
-            match area {
-                Some(area) if below(area) => return Ok(None),
-                Some(_) => {}
-                None if below((length.1 - length.0) * (height.1 - height.0)) => return Ok(None),
-                None => may_be_small = true,
+            // Its area in the face where known, otherwise at most the box
+            // its extents span.
+            let side = |extent: Extent| extent.outer.1 - extent.outer.0;
+            let (least, most) = laid.area.unwrap_or((0.0, side(length) * side(height)));
+            if below(most) {
+                return Ok(None);
             }
+            may_be_small = laid.area.is_none() || below(least);
         }
-        evidence.extend(solid.evidence.iter().cloned());
+        evidence.extend(body.evidence().iter().cloned());
         evidence.extend(face.evidence.iter().cloned());
         Ok(Some(Placed {
             host,
             length,
             height,
-            through: across,
-            exact,
-            section_exact,
+            through: laid.through,
+            exact: laid.exact,
+            section_exact: laid.section_exact,
             may_be_small,
             fit: [length_fit, height_fit],
+            meshed: laid.meshed,
             evidence,
         }))
     }
@@ -577,9 +795,8 @@ impl Judge<'_, '_> {
             .map(|((name, extent, axis), _)| {
                 let bounds = host.axis(axis).1;
                 format!(
-                    "along its {name} it spans {} to {}, the host {} to {}",
-                    metres(extent.0),
-                    metres(extent.1),
+                    "along its {name} it spans {}, the host {} to {}",
+                    Placed::spans(extent),
                     metres(bounds.0),
                     metres(bounds.1)
                 )
@@ -588,10 +805,15 @@ impl Judge<'_, '_> {
         (!open.is_empty()).then(|| {
             format!(
                 "whether it lies partly outside its host {} is undecided: {}, past it by \
-                 {} within the rounding, the depth it may lie flush within",
+                 {} within {}, the depth it may lie flush within",
                 placed.host.local_id,
                 open.join("; "),
-                metres(FLUSH)
+                metres(FLUSH),
+                if placed.meshed.is_some() {
+                    "the doubt of its measured void"
+                } else {
+                    "the rounding"
+                }
             )
         })
     }
@@ -599,60 +821,74 @@ impl Judge<'_, '_> {
     /// Within the box that holds a free outline, whether the opening
     /// crosses the outline itself: `None` when it may, its place in the
     /// host's section known only within bounds.
-    fn crossing(host: &Host, placed: &Placed, rect: [Span; 2]) -> Option<bool> {
+    fn crossing(host: &Host, section: Section) -> Option<bool> {
+        let clear = |outline: &outline::Polygon, rect| outline.clearance(rect, 0).is_some();
         match &host.outline {
             None => Some(false),
-            Some(outline) if outline.clearance(rect, 0).is_some() => Some(false),
-            Some(_) => placed.section_exact.then_some(true),
+            Some(outline) if clear(outline, section.outer) => Some(false),
+            // The outline passes through a part surely the opening's.
+            Some(outline) => section
+                .inner
+                .is_some_and(|inner| !clear(outline, inner))
+                .then_some(true),
         }
     }
 
-    /// The opening's clear distance from the nearer end of its host, and
-    /// whether it is exact rather than a lower bound; none where the host
-    /// has no ends along its length.
-    fn end_clearance(&self, host: &Host, placed: &Placed, rect: [Span; 2]) -> Option<(f64, bool)> {
-        let length = self.config.axes.length;
-        let (low, high) = host.clearance(length, placed.length, rect)?;
-        Some((
-            low.min(high),
-            placed.section_exact || !host.outlined(length),
-        ))
+    /// The opening's clear distances along `axis` from its `extent` to the
+    /// host's boundary, towards lower and towards higher coordinates, each
+    /// least and most. The box the opening lies in is no farther from the
+    /// boundary than the opening, and what surely is the opening's no
+    /// nearer. To a face across the axis the extent's ends are the
+    /// opening's own; to a free outline the most is known only of a
+    /// rectangle the opening holds, and infinite without one. `None` when
+    /// the outline passes through the outer rectangle, which is found apart;
+    /// where that is open ([`Section::open`]) the least is nothing.
+    fn clearance(host: &Host, axis: Axis, extent: Extent, section: Section) -> Option<[Span; 2]> {
+        let (low, high) = match host.clearance(axis, extent.outer, section.outer) {
+            Some(clear) => clear,
+            None if section.open && Self::crossing(host, section).is_none() => (0.0, 0.0),
+            None => return None,
+        };
+        let most = if host.outlined(axis) {
+            section
+                .inner
+                .and_then(|inner| host.clearance(axis, extent.inner, inner))
+        } else {
+            host.clearance(axis, extent.inner, section.outer)
+        };
+        let (most_low, most_high) = most.unwrap_or((f64::INFINITY, f64::INFINITY));
+        Some([(low, most_low.max(low)), (high, most_high.max(high))])
+    }
+
+    /// The opening's clear distance from the nearer end of its host; none
+    /// where the host has no ends along its length.
+    fn end_clearance(&self, host: &Host, placed: &Placed, section: Section) -> Option<Span> {
+        let [low, high] = Self::clearance(host, self.config.axes.length, placed.length, section)?;
+        Some(least(low, high))
     }
 
     /// The opening's clear distance from its host's nearer edge (or, with
-    /// `zone` `web`, flange), negative where it reaches into a flange;
-    /// whether it is exact rather than a lower bound; and whether it is
-    /// measured to a free outline. None where the outline bounds no edge
-    /// across it.
+    /// `zone` `web`, flange), negative where it reaches into a flange, and
+    /// whether it is measured to a free outline. None where the outline
+    /// bounds no edge across it.
     fn edge_clearance(
         &self,
         host: &Host,
         placed: &Placed,
-        rect: [Span; 2],
+        section: Section,
     ) -> Result<Option<Clearance>, Unavailable> {
-        let height = self.config.axes.height;
-        if !self.config.web && host.outlined(height) {
-            // Across a free outline, the edges are where the outline is.
-            return Ok(host
-                .clearance(height, placed.height, rect)
-                .map(|(low, high)| Clearance {
-                    clear: low.min(high),
-                    exact: placed.section_exact,
-                    outline: true,
-                    what: "an edge",
-                }));
-        }
-        let (zone, what) = if self.config.web {
-            (Self::web(host, placed)?, "the flanges")
-        } else {
-            (host.axis(height).1, "an edge")
-        };
-        Ok(Some(Clearance {
-            clear: (placed.height.0 - zone.0).min(zone.1 - placed.height.1),
-            exact: true,
-            outline: false,
-            what,
-        }))
+        Ok(self
+            .far_clearance(host, placed, section)?
+            .map(|[low, high]| Clearance {
+                clear: least(low, high),
+                // Across a free outline, the edges are where the outline is.
+                outline: !self.config.web && host.outlined(self.config.axes.height),
+                what: if self.config.web {
+                    "the flanges"
+                } else {
+                    "an edge"
+                },
+            }))
     }
 
     /// The web zone of the host, refused for a profile without one.
@@ -669,25 +905,28 @@ impl Judge<'_, '_> {
     }
 
     /// The opening's distances from its host's low and high edges (or, with
-    /// `zone` `web`, flanges), and whether they are exact rather than lower
-    /// bounds; none where the outline bounds no edge across it.
+    /// `zone` `web`, flanges), each least and most; none where the outline
+    /// bounds no edge across it.
     fn far_clearance(
         &self,
         host: &Host,
         placed: &Placed,
-        rect: [Span; 2],
-    ) -> Result<Option<(Span, bool)>, Unavailable> {
+        section: Section,
+    ) -> Result<Option<[Span; 2]>, Unavailable> {
         if self.config.web {
             let web = Self::web(host, placed)?;
-            return Ok(Some((
-                (placed.height.0 - web.0, web.1 - placed.height.1),
-                true,
-            )));
+            let Extent { inner, outer } = placed.height;
+            return Ok(Some([
+                (outer.0 - web.0, inner.0 - web.0),
+                (web.1 - outer.1, web.1 - inner.1),
+            ]));
         }
-        let height = self.config.axes.height;
-        Ok(host
-            .clearance(height, placed.height, rect)
-            .map(|clear| (clear, placed.section_exact || !host.outlined(height))))
+        Ok(Self::clearance(
+            host,
+            self.config.axes.height,
+            placed.height,
+            section,
+        ))
     }
 
     /// The other openings that are or may be placed in `placed`'s host:
@@ -739,12 +978,22 @@ impl Judge<'_, '_> {
                 spacing.unknown.push(other.clone());
                 continue;
             };
-            let clear =
-                gap(placed.length, neighbour.length).hypot(gap(placed.height, neighbour.height));
-            if clear >= required - ROUNDING {
+            // The boxes they lie in are no farther apart than they are, the
+            // rectangles they hold no nearer.
+            let apart = |pick: fn(&Extent) -> Span| {
+                gap(pick(&placed.length), pick(&neighbour.length))
+                    .hypot(gap(pick(&placed.height), pick(&neighbour.height)))
+            };
+            let least = apart(|extent| extent.outer);
+            if reaches((least, least), required) {
                 continue;
             }
-            if placed.exact && neighbour.exact && openings.matched.contains(other) {
+            let clear = (least, apart(|extent| extent.inner).max(least));
+            if placed.exact
+                && neighbour.exact
+                && misses(clear, required)
+                && openings.matched.contains(other)
+            {
                 spacing.sure.push((other.clone(), clear, neighbour));
             } else {
                 spacing.unknown.push(other.clone());
@@ -757,16 +1006,16 @@ impl Judge<'_, '_> {
 /// The openings of a host closer to one than the spacing allows: those
 /// surely so, with their clear distance, and those that may be.
 struct Spacing<'p> {
-    sure: Vec<(ObjectId, f64, &'p Placed)>,
+    sure: Vec<(ObjectId, Span, &'p Placed)>,
     unknown: Vec<ObjectId>,
 }
 
 impl Spacing<'_> {
     /// The least clear distance of those surely too close.
-    fn nearest(&self) -> f64 {
+    fn nearest(&self) -> Span {
         self.sure
             .iter()
             .map(|(_, clear, _)| *clear)
-            .fold(f64::INFINITY, f64::min)
+            .fold((f64::INFINITY, f64::INFINITY), least)
     }
 }

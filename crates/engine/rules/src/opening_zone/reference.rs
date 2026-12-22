@@ -11,9 +11,11 @@ use axioval_engine::{
 use axioval_ir::{Evidence, Finding, Object, ObjectId};
 
 use super::dimensions::{Applied, Verdict};
-use super::face::{Host, ROUNDING, Span};
+use super::face::{Host, ROUNDING};
 use super::supports::{Decided, Opening, Supports, SupportsRead};
-use super::{Clearance, Config, Judge, Placed, list};
+use super::{
+    Clearance, Config, Judge, Placed, Section, list, misses, reaches, stated, stated_clear,
+};
 use crate::counts::Population;
 use crate::level_spacing::metres;
 use crate::selection::select_objects;
@@ -122,11 +124,7 @@ impl Judge<'_, '_> {
                 Ok(placed) if placed.may_be_small => evaluation.push_object_not_evaluated(
                     opening.id.clone(),
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "whether its area in its host {} is below `minimum_opening_area` is \
-                         undecided: it is not extruded through the host",
-                        placed.host.local_id
-                    ),
+                    placed.small_undecided(),
                 ),
                 Ok(placed) => self.judge_in(opening, placed, openings, evaluation),
                 Err((reason, message)) => evaluation.push_object_not_evaluated(
@@ -162,19 +160,18 @@ impl Judge<'_, '_> {
         .filter(|(_, out, _, _)| *out)
         .map(|(name, _, extent, bounds)| {
             format!(
-                "along its {name} it spans {} to {}, the host {} to {}",
-                metres(extent.0),
-                metres(extent.1),
+                "along its {name} it spans {}, the host {} to {}",
+                Placed::spans(extent),
                 metres(bounds.0),
                 metres(bounds.1)
             )
         })
         .collect();
-        let rect = placed.section_rect(&host, self.config.axes);
+        let section = placed.section(&host, self.config.axes);
         let mut crosses_outline = false;
         if outside.is_empty() {
             crosses_outline = self
-                .crosses_outline(&host, placed, rect, &mut findings)
+                .crosses_outline(&host, placed, section, &mut findings)
                 .unwrap_or_else(|(reason, message)| {
                     evaluation.push_object_not_evaluated(opening.id.clone(), reason, message);
                     true
@@ -191,24 +188,24 @@ impl Judge<'_, '_> {
         }
         if !outside_length
             && !crosses_outline
-            && let Err((reason, message)) = self.ends(&host, placed, rect, &mut findings)
+            && let Err((reason, message)) = self.ends(&host, placed, section, &mut findings)
         {
             evaluation.push_object_not_evaluated(opening.id.clone(), reason, message);
         }
         if !outside_height
             && !crosses_outline
-            && let Err((reason, message)) = self.edges(&host, placed, rect, &mut findings)
+            && let Err((reason, message)) = self.edges(&host, placed, section, &mut findings)
         {
             evaluation.push_object_not_evaluated(opening.id.clone(), reason, message);
         }
         if !outside_height
             && !crosses_outline
-            && let Err((reason, message)) = self.far_edges(&host, placed, rect, &mut findings)
+            && let Err((reason, message)) = self.far_edges(&host, placed, section, &mut findings)
         {
             evaluation.push_object_not_evaluated(opening.id.clone(), reason, message);
         }
         if !outside_length && !outside_height && !crosses_outline {
-            match self.zone_miss(&host, placed, rect) {
+            match self.zone_miss(&host, placed, section) {
                 Ok(None) => {}
                 Ok(Some(miss)) => findings.push((miss.message, Some(miss.deviation))),
                 Err((reason, message)) => {
@@ -217,7 +214,7 @@ impl Judge<'_, '_> {
             }
         }
         if !outside_length && !outside_height && !crosses_outline {
-            self.dimensions(opening, placed, &host, rect, evaluation);
+            self.dimensions(opening, placed, &host, section, evaluation);
         }
         if let Some(supports) = &self.supports {
             let face = Opening {
@@ -256,22 +253,14 @@ impl Judge<'_, '_> {
         &self,
         host: &Host,
         placed: &Placed,
-        rect: [Span; 2],
+        section: Section,
         findings: &mut Vec<Found>,
     ) -> Result<bool, Unavailable> {
         if let Some(why) = self.flush_undecided(host, placed) {
             return Err((NotEvaluatedReason::IncompleteEvidence, why));
         }
-        let Some(crosses) = Self::crossing(host, placed, rect) else {
-            return Err((
-                NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "it may cross the edge of its host {}'s outline: it is not extruded \
-                     straight through the host, so where it lies in the host's section is \
-                     known only within bounds",
-                    placed.host.local_id
-                ),
-            ));
+        let Some(crosses) = Self::crossing(host, section) else {
+            return Err((NotEvaluatedReason::IncompleteEvidence, placed.may_cross()));
         };
         if !crosses {
             return Ok(false);
@@ -292,37 +281,37 @@ impl Judge<'_, '_> {
         &self,
         host: &Host,
         placed: &Placed,
-        rect: [Span; 2],
+        section: Section,
         findings: &mut Vec<Found>,
     ) -> Result<(), Unavailable> {
         let Some(required) = self.config.end_distance else {
             return Ok(());
         };
-        let Some((clear, exact)) = self.end_clearance(host, placed, rect) else {
+        let Some(clear) = self.end_clearance(host, placed, section) else {
             return Ok(());
         };
-        if clear >= required - ROUNDING {
+        if reaches(clear, required) {
             return Ok(());
         }
-        if !exact {
+        if !misses(clear, required) {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
                 format!(
-                    "its distance from an end of its host {}'s outline may be under {}: where \
-                     it lies in the host's section is known only within bounds",
+                    "its distance from an end of its host {}'s outline may be under {}: {}",
                     placed.host.local_id,
-                    metres(required)
+                    metres(required),
+                    placed.bounds()
                 ),
             ));
         }
         findings.push((
             format!(
                 "opening is {} from an end of its host {}; {} required",
-                metres(clear.max(0.0)),
+                stated_clear(clear),
                 placed.host.local_id,
                 metres(required)
             ),
-            Some(Deviation::below(required, clear, clear)),
+            Some(Deviation::below(required, clear.0, clear.1)),
         ));
         Ok(())
     }
@@ -332,60 +321,39 @@ impl Judge<'_, '_> {
         &self,
         host: &Host,
         placed: &Placed,
-        rect: [Span; 2],
+        section: Section,
         findings: &mut Vec<Found>,
     ) -> Result<(), Unavailable> {
         if self.config.edge_distance.is_none() && !self.config.web {
             return Ok(());
         }
         let required = self.config.edge_distance.unwrap_or(0.0);
-        let Some(Clearance {
-            clear,
-            exact,
-            outline,
-            what,
-        }) = self.edge_clearance(host, placed, rect)?
-        else {
+        let Some(edge) = self.edge_clearance(host, placed, section)? else {
             return Ok(());
         };
-        if clear >= required - ROUNDING {
+        let Clearance { clear, .. } = edge;
+        if reaches(clear, required) {
             return Ok(());
         }
-        if outline {
-            if !exact {
-                return Err((
-                    NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "its distance from an edge of its host {}'s outline may be under {}: \
-                         where it lies in the host's section is known only within bounds",
-                        placed.host.local_id,
-                        metres(required)
-                    ),
-                ));
-            }
-            findings.push((
+        if !misses(clear, required) {
+            return Err((
+                NotEvaluatedReason::IncompleteEvidence,
                 format!(
-                    "opening is {} from an edge of its host {}; {} clear required",
-                    metres(clear.max(0.0)),
+                    "its distance from an edge of its host {}'s outline may be under {}: {}",
                     placed.host.local_id,
-                    metres(required)
+                    metres(required),
+                    placed.bounds()
                 ),
-                Some(Deviation::below(required, clear, clear)),
             ));
-            return Ok(());
         }
-        let distance = if clear < 0.0 {
-            format!("reaches {} into", metres(-clear))
-        } else {
-            format!("is {} from", metres(clear))
-        };
         findings.push((
             format!(
-                "opening {distance} {what} of its host {}; {} clear required",
+                "opening {} of its host {}; {} clear required",
+                edge.words(),
                 placed.host.local_id,
                 metres(required)
             ),
-            Some(Deviation::below(required, clear, clear)),
+            Some(Deviation::below(required, clear.0, clear.1)),
         ));
         Ok(())
     }
@@ -398,13 +366,13 @@ impl Judge<'_, '_> {
         &self,
         host: &Host,
         placed: &Placed,
-        rect: [Span; 2],
+        section: Section,
         findings: &mut Vec<Found>,
     ) -> Result<(), Unavailable> {
         let Some((maximum, low, high)) = self.config.edge_maximum else {
             return Ok(());
         };
-        let Some((clear, exact)) = self.far_clearance(host, placed, rect)? else {
+        let Some(clear) = self.far_clearance(host, placed, section)? else {
             return Ok(());
         };
         let what = if self.config.web {
@@ -413,24 +381,22 @@ impl Judge<'_, '_> {
             ["the bottom edge", "the top edge"]
         };
         let mut open = Vec::new();
-        for (checked, distance, edge) in [(low, clear.0, what[0]), (high, clear.1, what[1])] {
+        for (checked, distance, edge) in [(low, clear[0], what[0]), (high, clear[1], what[1])] {
             if !checked {
                 continue;
             }
-            // The distance is exact, or a lower bound of the true one.
-            if distance > maximum + ROUNDING {
-                // A lower bound over the maximum may be farther still.
-                let upper = if exact { distance } else { f64::INFINITY };
+            // A lower bound over the maximum may be farther still.
+            if distance.0 > maximum + ROUNDING {
                 findings.push((
                     format!(
                         "opening is {} from {edge} of its host {}; at most {} allowed",
-                        metres(distance),
+                        stated(distance),
                         placed.host.local_id,
                         metres(maximum)
                     ),
-                    Some(Deviation::above(maximum, distance, upper)),
+                    Some(Deviation::above(maximum, distance.0, distance.1)),
                 ));
-            } else if !exact {
+            } else if distance.1 > maximum + ROUNDING {
                 open.push(edge);
             }
         }
@@ -440,11 +406,11 @@ impl Judge<'_, '_> {
         Err((
             NotEvaluatedReason::IncompleteEvidence,
             format!(
-                "its distance from {} of its host {}'s outline may exceed {}: where it lies \
-                 in the host's section is known only within bounds",
+                "its distance from {} of its host {}'s outline may exceed {}: {}",
                 open.join(" and "),
                 placed.host.local_id,
-                metres(maximum)
+                metres(maximum),
+                placed.bounds()
             ),
         ))
     }
@@ -456,10 +422,10 @@ impl Judge<'_, '_> {
         opening: &Object,
         placed: &Placed,
         host: &Host,
-        rect: [Span; 2],
+        section: Section,
         evaluation: &mut CapabilityEvaluation,
     ) {
-        for applied in self.applied(opening, placed, host, rect) {
+        for applied in self.applied(opening, placed, host, section) {
             let (index, measure) = match applied {
                 Applied::Undecided(message) => {
                     evaluation.push_object_not_evaluated(
@@ -537,11 +503,11 @@ impl Judge<'_, '_> {
                 findings.push((
                     format!(
                         "opening is {} clear of another opening in its host {}; {} required",
-                        metres(nearest),
+                        stated(nearest),
                         placed.host.local_id,
                         metres(required)
                     ),
-                    Some(Deviation::below(required, nearest, nearest)),
+                    Some(Deviation::below(required, nearest.0, nearest.1)),
                 ));
                 for (other, _, neighbour) in spacing.sure {
                     evidence.extend(neighbour.evidence.iter().cloned());

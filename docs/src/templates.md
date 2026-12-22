@@ -1846,20 +1846,21 @@ and what the openings share (the hosts' bodies, the placements, the
 table's selections, the supports read) is kept for the rule; each
 opening's items are measured from it when its list is read, so only one
 opening's items are held at a time. Each host's body and each opening's
-solid are read once per run, shared by the rules (and by
+body, or its measured void, are read once per run, shared by the rules (and by
 `opening_placements`).
 
 | Item | Fields | Judgement |
 | --- | --- | --- |
-| `placement` | `placed`, `inside` (`outside`), `end`, `edge` (`edge_words`), `bottom`, `top`, `far_open` | `placed` undecided is open for the item's `reason` (a host or body that cannot be read, an area that may be below the minimum); `inside` false a finding (`opening lies partly outside its host {host}: {outside}`), undecided open; `end` at least `end_distance`, `edge` at least `edge_distance` (0 m with `zone` `web`) and `bottom`, `top` at most `edge_distance_maximum`, each within a nanometre and graded |
+| `placement` | `placed`, `inside` (`outside`), `end`, `edge` (`edge_words`), `bottom`, `top`, `far_open`, `bounds` | `placed` undecided is open for the item's `reason` (a host or body that cannot be read, an area that may be below the minimum); `inside` false a finding (`opening lies partly outside its host {host}: {outside}`), undecided open; `end` at least `end_distance`, `edge` at least `edge_distance` (0 m with `zone` `web`) and `bottom`, `top` at most `edge_distance_maximum`, each within a nanometre and graded |
 | `zones` | `zone`, `needed`, `words` | the side the opening misses most of the zone it misses least at least its inset, graded; `null` where it lies in a zone, undecided where it may |
 | `dimension` | `distance`, `minimum`, `maximum`, `slack` | the row's range within its tolerance, graded (`{words}; {required} ({label})`), its doubt `{open}` |
 | `support` | `fails`, `message` | a support surely missing the requirement a finding, one that may open, the supports that cannot be found open for the item's `reason` |
 | `spacing` | `spacing` | the least clear distance to an opening surely too close at least `opening_spacing`, graded |
 
 A distance measured to a free outline from the box the opening may lie in
-is known only from below, up to infinity: it can find an opening but never
-pass one. Both far edges known only from below are left open in one
+is known only from below, up to infinity: it can find an opening too far
+but never pass one. An opening placed from its measured void states every
+distance as an interval, judged as a whole, and `bounds` words why. Both far edges known only from below are left open in one
 outcome (`far_open`), as the capability reported them. Items come in the
 capability's order, so an opening left open for several reasons is open for
 the first as it was. Every finding of a placement relates its host and,
@@ -2707,7 +2708,9 @@ the truth itself, on the fixtures.
 `tests/opening_zone.rs` under `Parity::contract()`, its messages asserted
 literally (beams, webs and flanges, L sections, mitred and notched
 outlines, zones, the dimensioning table, supports by path and by contact,
-the minimum area, ducts through several beams); by generated beams holding
+the minimum area, ducts through several beams); on openings placed from their
+measured voids in walls turned, tilted and far out
+(`tests/opening_zone_void.rs`); by generated beams holding
 up to four holes of random place, outline and kind, hosted, unhosted or
 with a body the set cannot bound, beside random columns, under random end,
 edge and far-edge distances, spacing, zones, dimension rows, minimum areas

@@ -374,6 +374,9 @@ pub(crate) struct Swept {
 
 /// An extent along a face axis: an interval sure to lie within the true
 /// extent, and one sure to hold it. Both are the same when it is exact.
+///
+/// Its low end lies in `[outer.0, inner.0]` and its high end in `[inner.1,
+/// outer.1]`; an extent shorter than its doubt has `inner` reversed.
 #[derive(Clone, Copy)]
 pub(crate) struct Extent {
     pub(crate) inner: Span,
@@ -498,23 +501,33 @@ impl Solid {
     }
 }
 
-/// Reads a straight extrusion of one item and its section frame.
-fn swept(body: &mut BodyFacts<'_>, role: &str) -> Result<Swept, Unavailable> {
-    let incomplete = |message: String| (NotEvaluatedReason::IncompleteEvidence, message);
+/// Why the `role`'s body is not the one straight extrusion the body set
+/// places exactly: several items, or one of another kind. `None` where it
+/// is one; an error where it has no body.
+pub(super) fn unswept(body: &mut BodyFacts<'_>, role: &str) -> Result<Option<String>, Unavailable> {
     match body.integer("Count")? {
-        None => return Err(incomplete(format!("the {role} has no body"))),
+        None => {
+            return Err((
+                NotEvaluatedReason::IncompleteEvidence,
+                format!("the {role} has no body"),
+            ));
+        }
         Some(1) => {}
         Some(count) => {
-            return Err(incomplete(format!(
+            return Ok(Some(format!(
                 "the {role}'s body has {count} items; one straight extrusion is needed"
             )));
         }
     }
     let kind = body.text("Kind")?.unwrap_or_else(|| "unstated".to_owned());
-    if kind != "extrusion" {
-        return Err(incomplete(format!(
-            "the {role}'s body is a `{kind}`, not a straight extrusion"
-        )));
+    Ok((kind != "extrusion")
+        .then(|| format!("the {role}'s body is a `{kind}`, not a straight extrusion")))
+}
+
+/// Reads a straight extrusion of one item and its section frame.
+fn swept(body: &mut BodyFacts<'_>, role: &str) -> Result<Swept, Unavailable> {
+    if let Some(why) = unswept(body, role)? {
+        return Err((NotEvaluatedReason::IncompleteEvidence, why));
     }
     let origin = body.point("Placement.Origin")?;
     let x = body.vector("Placement.XAxis")?;

@@ -285,7 +285,8 @@ const COVERED: &[(&str, &str, &str)] = &[
         "a_departure_is_exact_only_as_stated_and_rounded_outward",
     ),
     // Measured from stated facts only (body facts, storey elevations, an
-    // opening's stated light area and size), which reach a provider only
+    // opening's stated light area and size; `opening_placements` below also
+    // from a measured void, cited approximate), which reach a provider only
     // exactly: the property service refuses a stated value cited
     // approximate.
     (
@@ -300,15 +301,16 @@ const COVERED: &[(&str, &str, &str)] = &[
     ),
     (
         "opening_placements",
-        "tests/measured_exactness.rs",
-        "a_stated_value_cited_approximate_is_refused",
+        "tests/opening_zone_void.rs",
+        "a_placement_read_from_a_measured_void_is_inexact",
     ),
-    // Placed from the same stated bodies; a support's contact cites the
-    // proximity service's evidence on the item as it states it.
+    // Placed from the same stated bodies and measured voids; a support's
+    // contact cites the proximity service's evidence on the item as it
+    // states it.
     (
         "zone_checks",
-        "tests/measured_exactness.rs",
-        "a_stated_value_cited_approximate_is_refused",
+        "tests/opening_zone_void.rs",
+        "an_opening_placed_from_its_measured_void_is_inexact",
     ),
     (
         "levels_above",

@@ -42,7 +42,9 @@ use axioval_ir::{Evidence, Object, ObjectId, QuantityDimension};
 
 use super::dimensions::{Applied, Selections};
 use super::supports::{Decided, Opening, Supports, SupportsRead};
-use super::{Bodies, Clearance, Config, Host, Judge, Placed, Placement, ROUNDING, Span, list};
+use super::{
+    Bodies, Config, Host, Judge, Placed, Placement, ROUNDING, Section, list, stated, stated_clear,
+};
 use crate::counts::Population;
 use crate::level_spacing::metres;
 use crate::measured_kinds::{population, resolution_error, stated_rule};
@@ -183,11 +185,6 @@ fn length((lower, upper): (f64, f64), locator: &str) -> MemberValue {
     })
 }
 
-/// A distance exact, or known only from below.
-fn distance(clear: f64, exact: bool, locator: &str) -> MemberValue {
-    length((clear, if exact { clear } else { f64::INFINITY }), locator)
-}
-
 /// A reason as a report writes it.
 fn reason(reason: &NotEvaluatedReason) -> MemberValue {
     text(match serde_json::to_value(reason) {
@@ -216,6 +213,7 @@ const FIELDS: &[(&str, Kind)] = &[
     ("outside", Kind::Text),
     ("end", Kind::Number),
     ("end_shown", Kind::Text),
+    ("bounds", Kind::Text),
     ("edge", Kind::Number),
     ("edge_words", Kind::Text),
     ("bottom", Kind::Number),
@@ -309,14 +307,7 @@ impl Judge<'_, '_> {
                 )),
                 Ok(placed) if placed.may_be_small => checks.push(item(
                     "placement",
-                    BTreeMap::from([(
-                        "placed",
-                        undecided(format!(
-                            "whether its area in its host {} is below `minimum_opening_area` \
-                             is undecided: it is not extruded through the host",
-                            placed.host.local_id
-                        )),
-                    )]),
+                    BTreeMap::from([("placed", undecided(placed.small_undecided()))]),
                     Vec::new(),
                 )),
                 Ok(placed) => self.check_in(opening, placed, openings, &mut checks),
@@ -338,20 +329,20 @@ impl Judge<'_, '_> {
             return;
         };
         let locator = format!("{ZONE_CHECKS}:{}:{}", opening.id, placed.host);
-        let rect = placed.section_rect(&host, self.config.axes);
+        let section = placed.section(&host, self.config.axes);
         let (outside_length, outside_height) = Self::beyond(placed);
         // The openings it is surely too close to, which every finding of the
         // placement relates.
         let (spacing, cited) = self.spacing_check(opening, placed, openings, &locator);
-        let (fields, crosses) = self.placement_check(placed, &host, rect, &locator);
+        let (fields, crosses) = self.placement_check(placed, &host, section, &locator);
         let mut placement = fields;
         placement.insert("related", related(cited.related.clone()));
         checks.push(item("placement", placement, cited.evidence.clone()));
         if !outside_length && !outside_height && !crosses {
-            if let Some(zones) = self.zone_check(placed, &host, rect, &cited, &locator) {
+            if let Some(zones) = self.zone_check(placed, &host, section, &cited, &locator) {
                 checks.push(zones);
             }
-            self.dimension_checks(opening, placed, &host, rect, &locator, checks);
+            self.dimension_checks(opening, placed, &host, section, &locator, checks);
         }
         self.support_checks(placed, &host, &locator, checks);
         if let Some(mut spacing) = spacing {
@@ -367,7 +358,7 @@ impl Judge<'_, '_> {
         &self,
         placed: &Placed,
         host: &Host,
-        rect: [Span; 2],
+        section: Section,
         locator: &str,
     ) -> (BTreeMap<&'static str, MemberValue>, bool) {
         let axes = self.config.axes;
@@ -382,20 +373,22 @@ impl Judge<'_, '_> {
         .filter(|(_, out, _, _)| *out)
         .map(|(name, _, extent, bounds)| {
             format!(
-                "along its {name} it spans {} to {}, the host {} to {}",
-                metres(extent.0),
-                metres(extent.1),
+                "along its {name} it spans {}, the host {} to {}",
+                Placed::spans(extent),
                 metres(bounds.0),
                 metres(bounds.1)
             )
         })
         .collect();
         let host_name = placed.host.local_id.as_str();
-        let mut fields =
-            BTreeMap::from([("placed", truth(true, locator)), ("host", text(host_name))]);
+        let mut fields = BTreeMap::from([
+            ("placed", truth(true, locator)),
+            ("host", text(host_name)),
+            ("bounds", text(placed.bounds())),
+        ]);
         let flush = self.flush_undecided(host, placed);
         let crossing = if outside.is_empty() && flush.is_none() {
-            Self::crossing(host, placed, rect)
+            Self::crossing(host, section)
         } else {
             Some(false)
         };
@@ -411,11 +404,7 @@ impl Judge<'_, '_> {
                     fields.insert("outside", text("it crosses the edge of the host's outline"));
                     truth(false, locator)
                 }
-                None => undecided(format!(
-                    "it may cross the edge of its host {host_name}'s outline: it is not \
-                     extruded straight through the host, so where it lies in the host's \
-                     section is known only within bounds"
-                )),
+                None => undecided(placed.may_cross()),
             }
         } else {
             fields.insert("outside", text(outside.join("; ")));
@@ -424,35 +413,23 @@ impl Judge<'_, '_> {
         fields.insert("inside", inside);
         if !outside_length
             && !crosses
-            && let Some((clear, exact)) = self.end_clearance(host, placed, rect)
+            && let Some(clear) = self.end_clearance(host, placed, section)
         {
-            fields.insert("end", distance(clear, exact, locator));
-            fields.insert("end_shown", text(metres(clear.max(0.0))));
+            fields.insert("end", length(clear, locator));
+            fields.insert("end_shown", text(stated_clear(clear)));
         }
         if !outside_height && !crosses {
-            match self.edge_clearance(host, placed, rect) {
-                Ok(Some(Clearance {
-                    clear,
-                    exact,
-                    outline,
-                    what,
-                })) => {
-                    fields.insert("edge", distance(clear, exact, locator));
-                    let words = if outline {
-                        format!("is {} from an edge", metres(clear.max(0.0)))
-                    } else if clear < 0.0 {
-                        format!("reaches {} into {what}", metres(-clear))
-                    } else {
-                        format!("is {} from {what}", metres(clear))
-                    };
-                    fields.insert("edge_words", text(words));
+            match self.edge_clearance(host, placed, section) {
+                Ok(Some(edge)) => {
+                    fields.insert("edge", length(edge.clear, locator));
+                    fields.insert("edge_words", text(edge.words()));
                 }
                 Ok(None) => {}
                 Err((_, why)) => {
                     fields.insert("edge", undecided(why));
                 }
             }
-            self.far(placed, host, rect, locator, &mut fields);
+            self.far(placed, host, section, locator, &mut fields);
         }
         (fields, crosses)
     }
@@ -464,7 +441,7 @@ impl Judge<'_, '_> {
         &self,
         placed: &Placed,
         host: &Host,
-        rect: [Span; 2],
+        section: Section,
         locator: &str,
         fields: &mut BTreeMap<&'static str, MemberValue>,
     ) {
@@ -472,7 +449,7 @@ impl Judge<'_, '_> {
             return;
         };
         fields.insert("far_open", truth(false, locator));
-        let ((bottom, top), exact) = match self.far_clearance(host, placed, rect) {
+        let [bottom, top] = match self.far_clearance(host, placed, section) {
             Ok(Some(far)) => far,
             Ok(None) => return,
             Err((_, why)) => {
@@ -498,10 +475,10 @@ impl Judge<'_, '_> {
             if !checked {
                 continue;
             }
-            fields.insert(value, distance(clear, exact, locator));
-            fields.insert(shown, text(metres(clear)));
+            fields.insert(value, length(clear, locator));
+            fields.insert(shown, text(stated(clear)));
             fields.insert(named, text(name));
-            if !exact && clear <= maximum + ROUNDING {
+            if clear.0 <= maximum + ROUNDING && clear.1 > maximum + ROUNDING {
                 open.push(name);
             }
         }
@@ -509,11 +486,11 @@ impl Judge<'_, '_> {
             fields.insert(
                 "far_open",
                 undecided(format!(
-                    "its distance from {} of its host {}'s outline may exceed {}: where it lies \
-                     in the host's section is known only within bounds",
+                    "its distance from {} of its host {}'s outline may exceed {}: {}",
                     open.join(" and "),
                     placed.host.local_id,
-                    metres(maximum)
+                    metres(maximum),
+                    placed.bounds()
                 )),
             );
         }
@@ -541,7 +518,8 @@ impl Judge<'_, '_> {
                 let nearest = spacing.nearest();
                 fields = Some(BTreeMap::from([
                     host,
-                    ("spacing", length((nearest, nearest), locator)),
+                    ("spacing", length(nearest, locator)),
+                    ("words", text(stated(nearest))),
                 ]));
                 for (other, _, neighbour) in spacing.sure {
                     cited.evidence.extend(neighbour.evidence.iter().cloned());
@@ -571,7 +549,7 @@ impl Judge<'_, '_> {
         &self,
         placed: &Placed,
         host: &Host,
-        rect: [Span; 2],
+        section: Section,
         cited: &Cited,
         locator: &str,
     ) -> Option<MeasuredMember> {
@@ -579,10 +557,10 @@ impl Judge<'_, '_> {
             return None;
         }
         let mut fields = BTreeMap::from([("related", related(cited.related.clone()))]);
-        match self.zone_miss(host, placed, rect) {
+        match self.zone_miss(host, placed, section) {
             Ok(None) => {}
             Ok(Some(miss)) => {
-                fields.insert("zone", length((miss.clear, miss.clear), locator));
+                fields.insert("zone", length(miss.clear, locator));
                 fields.insert("needed", length((miss.needed, miss.needed), locator));
                 fields.insert("words", text(miss.message));
             }
@@ -599,11 +577,11 @@ impl Judge<'_, '_> {
         opening: &Object,
         placed: &Placed,
         host: &Host,
-        rect: [Span; 2],
+        section: Section,
         locator: &str,
         checks: &mut Vec<MeasuredMember>,
     ) {
-        for applied in self.applied(opening, placed, host, rect) {
+        for applied in self.applied(opening, placed, host, section) {
             let mut objects = Vec::new();
             let mut evidence = placed.evidence.clone();
             let mut fields = BTreeMap::new();

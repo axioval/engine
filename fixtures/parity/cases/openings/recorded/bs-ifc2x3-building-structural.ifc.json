@@ -1216,7 +1216,7 @@
       }
     },
     {
-      "message": "the opening's body is a `brep`, not a straight extrusion",
+      "message": "host ifc-step:bs-ifc2x3-building-structural.ifc/#153: the host's body is a `brep`, not a straight extrusion",
       "object_id": {
         "local_id": "#1054",
         "source": {
@@ -1228,7 +1228,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "the opening's body is a `brep`, not a straight extrusion",
+      "message": "host ifc-step:bs-ifc2x3-building-structural.ifc/#309: the host's body is a `brep`, not a straight extrusion",
       "object_id": {
         "local_id": "#1054",
         "source": {
@@ -1240,7 +1240,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "the opening's body is a `brep`, not a straight extrusion",
+      "message": "host ifc-step:bs-ifc2x3-building-structural.ifc/#685: the host's body is a `brep`, not a straight extrusion",
       "object_id": {
         "local_id": "#1054",
         "source": {
@@ -1252,7 +1252,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "the opening's body is a `brep`, not a straight extrusion",
+      "message": "host ifc-step:bs-ifc2x3-building-structural.ifc/#463: the host's body is a `brep`, not a straight extrusion",
       "object_id": {
         "local_id": "#837",
         "source": {
@@ -1264,7 +1264,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "the opening's body is a `brep`, not a straight extrusion",
+      "message": "host ifc-step:bs-ifc2x3-building-structural.ifc/#153: the host's body is a `brep`, not a straight extrusion",
       "object_id": {
         "local_id": "#886",
         "source": {
@@ -1276,7 +1276,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "the opening's body is a `brep`, not a straight extrusion",
+      "message": "host ifc-step:bs-ifc2x3-building-structural.ifc/#309: the host's body is a `brep`, not a straight extrusion",
       "object_id": {
         "local_id": "#886",
         "source": {
@@ -1288,7 +1288,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "the opening's body is a `brep`, not a straight extrusion",
+      "message": "host ifc-step:bs-ifc2x3-building-structural.ifc/#685: the host's body is a `brep`, not a straight extrusion",
       "object_id": {
         "local_id": "#886",
         "source": {
@@ -1300,7 +1300,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "the opening's body is a `brep`, not a straight extrusion",
+      "message": "host ifc-step:bs-ifc2x3-building-structural.ifc/#153: the host's body is a `brep`, not a straight extrusion",
       "object_id": {
         "local_id": "#928",
         "source": {
@@ -1312,7 +1312,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "the opening's body is a `brep`, not a straight extrusion",
+      "message": "host ifc-step:bs-ifc2x3-building-structural.ifc/#153: the host's body is a `brep`, not a straight extrusion",
       "object_id": {
         "local_id": "#970",
         "source": {
@@ -1324,7 +1324,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "the opening's body is a `brep`, not a straight extrusion",
+      "message": "host ifc-step:bs-ifc2x3-building-structural.ifc/#685: the host's body is a `brep`, not a straight extrusion",
       "object_id": {
         "local_id": "#970",
         "source": {

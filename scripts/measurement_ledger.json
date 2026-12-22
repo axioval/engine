@@ -544,6 +544,17 @@
       "searchOnly": "candidate-filter",
       "reason": "the bounding boxes only propose the objects near enough to measure"
     },
+    "opening_zone::void::read::body_surface": {
+      "count": 1,
+      "providedBy": [
+        "opening_placements"
+      ]
+    },
+    "opening_zone::void::stated_as_measured::object_frame": {
+      "count": 1,
+      "searchOnly": "classification",
+      "reason": "asks only whether the source places the object by plain local placements, never the frame's values"
+    },
     "orientation::along::measure_directional_extent": {
       "count": 1,
       "providedBy": [

@@ -148,6 +148,12 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- `axioval:derived.intersects` decides products measured through their parts
+  that only touch: layered walls standing on one another or meeting end to
+  end share no volume. Each pair of parts decides as two single products
+  would, and two bodies reaching into one another by no more than the
+  rounding of their coordinates touch
+  ([#518](https://github.com/axioval/engine/issues/518)).
 - `area`, `plan_area`, `perimeter`, a plan overlap and a zone's area are
   measured for bodies whose corners rounded by nanometres, whose footprint
   the plan overlay refused: as intervals holding the value meant, also where

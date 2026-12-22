@@ -628,7 +628,10 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   alone. Sharing volume needs containment, a witness deeper than the
   combined chord deviation or a certified shared volume above
   `TOUCHING_VOLUME`; touching bodies share nothing, and anything else
-  refuses. An unmeasured body with certified boxes shares nothing with one
+  refuses. Products measured through their parts are decided by their pairs
+  of pieces, and two rounded bodies parted by a plane but for their
+  coordinates' rounding only touch (`parted_within_rounding`, #518, whose
+  comment states the bound); never widen that bound to a tolerance. An unmeasured body with certified boxes shares nothing with one
   whose boxes lie beyond `ON_SURFACE` from every one of them
   (`bounded_apart`, #507); nearer it refuses, never relates.
 - `src/vertical_extent.rs` implements `VerticalExtentService`: bottom and top elevations of a mesh's used positions. A tessellation widens each by its chord deviation and is never exact, even at zero deviation. Directional extents project the same positions; only a coordinate axis projects exactly, any other direction widens by the dot product's rounding bound and is approximate. Face pieces (`face_normals::measure_pieces`) group the face's triangles by shared edges (exact coordinates) whose normals agree within `COPLANAR` plus both triangles' leans, so a stated crease always parts two pieces; the area widens like `facade_area`'s for a tessellation, and only a planar mesh gives exact pieces. The whole boundary is refused for an open mesh. Face edges (`face_normals::measure_edges`, `tests/face_edges.rs`) are the triangle edges between two such pieces and an open mesh's border, merged into straight lines only where segments between the same pieces run straight on without rounding (`continues`); a side's normal is kept where the segments' agree exactly, else their scaled hull (`merged`), and which side its face lies on comes from the winding, never from a rounded sign. An open mesh's triangles are turned to look up and a vertical one refuses; a closed mesh's edge not shared by exactly two triangles refuses. Never classify a line here.

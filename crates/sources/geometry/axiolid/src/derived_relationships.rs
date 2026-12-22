@@ -34,6 +34,7 @@ use crate::adjacent_across;
 use crate::geometry::{AxiolidGeometry, Extent, Triangle, extent_gap, mesh_extent, triangles};
 use crate::planar::{footprint_measure, plan_overlap_area};
 use crate::proximity::AxiolidProximityService;
+use crate::walking_surface::coordinate_rounding;
 
 /// Distance below which a point is taken to lie on a surface, and the
 /// tolerance handed to the kernel's predicates.
@@ -49,6 +50,10 @@ const INSIDE_WINDING: f64 = 0.5;
 /// A shared volume no larger than this, in cubic metres, is the rounding of
 /// two bodies that only touch.
 const TOUCHING_VOLUME: f64 = 1e-12;
+
+/// The largest faces of two bodies whose planes are tried as the one they
+/// touch along.
+const MOST_NORMALS: usize = 256;
 
 /// One derived edge from a subject to a space, and how it was found.
 #[derive(Clone, Debug)]
@@ -890,7 +895,8 @@ impl Declared {
     /// pair from the proximity measurement: one inside the other, a witness
     /// point deeper inside than the chord deviations allow, or a certified
     /// shared volume above rounding. Bodies apart at the surface, or sharing
-    /// no more than rounding, only touch. A bodiless object shares nothing;
+    /// no more than rounding, only touch; products measured through their
+    /// parts are decided part by part. A bodiless object shares nothing;
     /// an unmeasured one whose certified bound may reach the other, two open
     /// surfaces, or a volume that may be either is undecided.
     fn intersects(self: &Arc<Self>, a: &ObjectId, b: &ObjectId) -> Pair {
@@ -904,7 +910,122 @@ impl Declared {
             .clone()
     }
 
+    /// [`Self::intersects`], measured: the pair as its coordinates are
+    /// ([`Self::pair_as_written`]), then as they may have rounded.
+    ///
+    /// Products measured through their parts (#211) meet where their parts
+    /// do: the union of the one's parts shares volume with that of the
+    /// other's exactly where some part of the one does with some part of the
+    /// other. So unless the whole pair shares nothing, every pair of parts
+    /// decides on its own as two single products would (#518): one sharing
+    /// volume decides for the products, and they are undecided only where a
+    /// pair of parts is and none shares any.
+    ///
+    /// Two single bodies that share volume, or may, only touch where they
+    /// lie on two sides of a plane but for the rounding of their coordinates
+    /// ([`Self::parted_within_rounding`]).
     fn measure_intersection(&self, a: &ObjectId, b: &ObjectId) -> Pair {
+        let whole = self.pair_as_written(a, b);
+        if matches!(whole, Ok(None)) || self.geometry.shares_body(a, b) {
+            return whole;
+        }
+        let (ones, others) = (self.geometry.pieces(a), self.geometry.pieces(b));
+        if ones.len() * others.len() == 1 {
+            return match whole {
+                Ok(Some(_)) | Err(_) if self.parted_within_rounding(a, b) => Ok(None),
+                whole => whole,
+            };
+        }
+        let mut undecided = None;
+        for one in &ones {
+            for other in &others {
+                match self.measure_intersection(one, other) {
+                    Ok(None) => {}
+                    // The whole pair's own measurement is the one to cite.
+                    Ok(Some(note)) => {
+                        return match whole {
+                            Ok(Some(whole)) => Ok(Some(whole)),
+                            _ => Ok(Some(format!("parts={one}|{other}:{note}"))),
+                        };
+                    }
+                    Err(reason) => {
+                        undecided.get_or_insert(reason);
+                    }
+                }
+            }
+        }
+        match (undecided, whole) {
+            (None, _) => Ok(None),
+            (Some(_), Ok(Some(whole))) => Ok(Some(whole)),
+            (Some(reason), _) => Err(reason),
+        }
+    }
+
+    /// Whether `a` and `b` only touch, for all their coordinates tell: some
+    /// direction has all of `a` before all of `b`, but for a slab no thicker
+    /// than their coordinates may have rounded.
+    ///
+    /// Let every corner lie within `r_a` and `r_b` (`coordinate_rounding`
+    /// and the declared deviation) of where it was meant. Bodies meant to
+    /// touch along a plane then reach past it by at most those, so into one
+    /// another by `r_a + r_b` along its normal. Conversely, whatever two
+    /// bodies share lies in both their ranges along any direction, so where
+    /// those overlap by no more than `r_a + r_b`, the volume shared is a
+    /// slab that thin, which the rounding alone may have made; an overlap
+    /// any deeper everywhere is never taken for one. A direction is tried
+    /// for each of the [`MOST_NORMALS`] largest faces, the plane two bodies
+    /// touch along being a face of one; bodies touching otherwise (a step in
+    /// a step) stay as written. The slab must be thin beside both bodies:
+    /// one thinner than four times it is no wall whose side it could be. A
+    /// chord approximation is no rounded body and stays as measured.
+    fn parted_within_rounding(&self, a: &ObjectId, b: &ObjectId) -> bool {
+        if !self.geometry.is_rounded(a) || !self.geometry.is_rounded(b) {
+            return false;
+        }
+        let (Some(first), Some(second)) = (self.geometry.mesh(a), self.geometry.mesh(b)) else {
+            return false;
+        };
+        let rounding = |object: &ObjectId, mesh: &TriMesh| {
+            coordinate_rounding(mesh.positions.iter())
+                + self
+                    .geometry
+                    .fidelity(object)
+                    .map_or(0.0, |fidelity| fidelity.deviation_metres())
+        };
+        let within = rounding(a, first) + rounding(b, second);
+        let mut normals: Vec<(f64, Vec3)> = triangles(first)
+            .into_iter()
+            .chain(triangles(second))
+            .filter_map(|[a, b, c]| {
+                let normal = (b - a).cross(c - a);
+                let length = normal.length();
+                (length > 0.0 && length.is_finite()).then(|| (length, normal / length))
+            })
+            .collect();
+        normals.sort_by(|a, b| b.0.total_cmp(&a.0));
+        // Measured about a corner of the first, so that a projection rounds
+        // with the bodies' size and not with where they lie.
+        let Some(origin) = first.positions.first().copied() else {
+            return false;
+        };
+        let range = |mesh: &TriMesh, normal: Vec3| {
+            mesh.positions
+                .iter()
+                .map(|point| (*point - origin).dot(normal))
+                .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), at| {
+                    (low.min(at), high.max(at))
+                })
+        };
+        normals.into_iter().take(MOST_NORMALS).any(|(_, normal)| {
+            let (one, other) = (range(first, normal), range(second, normal));
+            let shared = (one.1 - other.0).min(other.1 - one.0);
+            let thinnest = (one.1 - one.0).min(other.1 - other.0);
+            shared <= within && thinnest > 4.0 * within
+        })
+    }
+
+    /// Whether `a` and `b` share volume with their coordinates as written.
+    fn pair_as_written(&self, a: &ObjectId, b: &ObjectId) -> Pair {
         if let Some(apart) = self.bounded_apart(a, b) {
             return apart;
         }

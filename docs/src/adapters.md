@@ -1389,7 +1389,12 @@ has no extent, so it refuses every read that probes spaces.
   body inside the other, a witness point deeper inside the other than the
   combined chord deviation, or a certified shared volume above 1e-12 m³
   shares volume; bodies apart at the surface beyond rounding, or sharing
-  no more than that volume, only touch. A bodiless object shares nothing.
+  no more than that volume, only touch. So do two bodies a plane parts but
+  for the rounding of their coordinates to single precision, about a
+  micrometre: whatever they share is a slab that thin. Products measured
+  through their parts are decided by every pair of parts, and are undecided
+  only where such a pair is and none shares volume (#518). A bodiless object
+  shares nothing.
   An unmeasured body the host bounds shares nothing with a body whose
   extent (or bound, where it is unmeasured too) lies beyond rounding from
   every box of the bound (#507); a nearer one, or one without a bound,

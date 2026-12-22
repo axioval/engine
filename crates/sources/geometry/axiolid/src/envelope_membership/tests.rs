@@ -947,6 +947,8 @@ struct Walled {
     cells: Vec<Vec<Option<bool>>>,
     storeys: i32,
     pitch: (i32, i32),
+    /// How far the roof overhangs.
+    eaves: i32,
 }
 
 /// What the grid says of an object.
@@ -962,6 +964,8 @@ enum Role {
     Furniture,
     /// The slab under all rooms and walls.
     Slab,
+    /// A roof over all of it, overhanging the walls.
+    Roof,
 }
 
 /// A slab `off` units before a wall's face, on its lower side where `low`:
@@ -995,6 +999,7 @@ impl Walled {
         Self {
             cells,
             storeys: random.within(1, 3),
+            eaves: [1, 2, 5, 12][usize::try_from(random.within(0, 4)).unwrap()],
             // Cells wider than the reach across a wall, so a court is none.
             pitch: (random.within(12, 20), random.within(12, 20)),
         }
@@ -1082,6 +1087,8 @@ impl Walled {
         }
         let (nx, ny) = self.size();
         objects.push(([-1, nx * w + 1, -1, ny * d + 1], Role::Slab));
+        let e = 1 + self.eaves;
+        objects.push(([-e, nx * w + e, -e, ny * d + e], Role::Roof));
         objects
     }
 
@@ -1108,14 +1115,17 @@ impl Walled {
             }
             for (n, (tile, role)) in self.objects().into_iter().enumerate() {
                 let object = id(&format!("object-{storey}-{n:03}"));
-                let mesh = if role == Role::Slab {
-                    placed.solid(
+                let mesh = match role {
+                    Role::Slab | Role::Roof => placed.solid(
                         lattice((tile[0], tile[1])),
                         lattice((tile[2], tile[3])),
-                        (z - 0.2, z),
-                    )
-                } else {
-                    body(placed, &[tile], z)
+                        if role == Role::Slab {
+                            (z - 0.2, z)
+                        } else {
+                            (z + 2.8, z + 3.0)
+                        },
+                    ),
+                    _ => body(placed, &[tile], z),
                 };
                 geometry = geometry.with_mesh(object.clone(), mesh);
                 objects.push((object, role));
@@ -1123,7 +1133,7 @@ impl Walled {
         }
         let service = objects
             .iter()
-            .filter(|(_, role)| matches!(role, Role::Outer | Role::Inner | Role::Slab))
+            .filter(|(_, role)| matches!(role, Role::Outer | Role::Inner | Role::Slab | Role::Roof))
             .fold(
                 AxiolidEnvelopeMembershipService::new(geometry, source()),
                 |service, (object, _)| service.with_separating_element(object.clone()),
@@ -1159,7 +1169,7 @@ impl Walled {
             slabs.push(slab);
         }
         for (n, (tile, role)) in self.objects().into_iter().enumerate() {
-            if role != Role::Slab {
+            if !matches!(role, Role::Slab | Role::Roof) {
                 let object = id(&format!("object-{n:03}"));
                 geometry = geometry.with_mesh(object.clone(), body(PLAIN, &[tile], 0.0));
                 objects.push((object, role));
@@ -1176,6 +1186,16 @@ impl Walled {
             );
         (service, [rooms, slabs], objects)
     }
+}
+
+/// The derivation around `bounding`, which of them are spaces not stated: the
+/// definition alone.
+fn by_definition(
+    service: &AxiolidEnvelopeMembershipService,
+    bounding: &[ObjectId],
+) -> EnvelopeMembershipEvidence {
+    let request = EnvelopeMembershipRequest::new(EnvelopeDerivation::AllSpaces, bounding.to_vec());
+    service.measure_envelope_membership(&request).unwrap()
 }
 
 /// The derivation around `bounding`, the `spaces` among them stated.
@@ -1215,11 +1235,12 @@ fn walls_are_never_placed_wrongly(cases: u64) {
                 Role::Outer | Role::Slab => answer == Ok(false),
                 Role::Inner | Role::Outside => answer == Ok(true),
                 Role::Furniture => answer != Ok(false),
+                Role::Roof => false,
             };
             assert!(!wrong, "case {case}: {role:?} {object} reads {answer:?}");
         }
         if gross == Some(true) {
-            let plain = derived_around(&service, &rooms, &[]);
+            let plain = by_definition(&service, &rooms);
             assert_eq!(measured.undecided(), &[], "case {case}");
             assert_eq!(measured.on_envelope(), plain.on_envelope(), "case {case}");
         }
@@ -1251,15 +1272,23 @@ fn walls_are_never_placed_wrongly(cases: u64) {
         let whole = building.cells.iter().flatten().all(Option::is_some);
         let bounding = [slabs, rooms.clone()].concat();
         let measured = derived_around(&service, &bounding, &rooms);
-        let plain = derived_around(&service, &bounding, &[]);
+        // Rooms drawn either way leave stretches of the gross ones facing the
+        // walls beside the net ones.
         assert!(
-            !whole || measured.undecided().is_empty(),
+            !whole || gross.is_none() || measured.undecided().is_empty(),
             "case {case}, slabs"
         );
-        for (object, _) in &objects {
-            if let Ok(on) = answer(&measured, &object.local_id) {
-                assert_eq!(Ok(on), answer(&plain, &object.local_id), "case {case}");
-            }
+        for (object, role) in &objects {
+            let answer = answer(&measured, &object.local_id);
+            let wrong = match role {
+                Role::Outer | Role::Slab => answer == Ok(false),
+                Role::Inner | Role::Outside | Role::Furniture => answer == Ok(true),
+                Role::Roof => false,
+            };
+            assert!(
+                !wrong,
+                "case {case}, slabs: {role:?} {object} reads {answer:?}"
+            );
         }
     }
     eprintln!("{on} on, {off} off, {open} open");
@@ -1393,8 +1422,7 @@ fn a_gap_between_two_rooms_is_no_outline_of_the_building() {
 
     let measured = around(left, right, true);
     for name in ["west", "east", "south", "north"] {
-        let why = answer(&measured, name).unwrap_err();
-        assert!(why.contains("roof"), "{name}: {why}");
+        assert!(answer(&measured, name).is_err(), "{name}");
     }
     assert_ne!(answer(&measured, "between"), Ok(true));
 }
@@ -1437,4 +1465,149 @@ fn a_court_within_one_space_is_lined_from_its_own_side() {
     let service = AxiolidEnvelopeMembershipService::new(geometry, source());
     let measured = derived_around(&service, &[id("space")], &[id("space")]);
     assert!(answer(&measured, "planting").is_err());
+}
+
+/// Any elements of invented buildings as bounding objects, some left out,
+/// alone or beside the rooms: no outer wall is off the envelope, and neither
+/// an inner wall nor anything outside on it.
+fn elements_place_nothing_wrongly(cases: u64) {
+    let mut placements = placements().cycle();
+    let mut answers = [[0_usize; 3]; 2];
+    for case in 0..cases {
+        let mut random = Random(case ^ 0x0539);
+        let gross = [Some(true), Some(false), None][usize::try_from(case % 3).unwrap()];
+        let building = Walled::invented(&mut random, gross);
+        let (service, rooms, objects) = building.scene(placements.next().unwrap());
+        for _ in 0..4 {
+            let kinds: Vec<Role> = [
+                Role::Outer,
+                Role::Inner,
+                Role::Outside,
+                Role::Furniture,
+                Role::Slab,
+                Role::Roof,
+            ]
+            .into_iter()
+            .filter(|_| random.one_in(2))
+            .collect();
+            let every = random.one_in(2);
+            let mut bounding: Vec<ObjectId> = objects
+                .iter()
+                .filter(|(_, role)| kinds.contains(role) && (every || !random.one_in(6)))
+                .map(|(object, _)| object.clone())
+                .collect();
+            if bounding.is_empty() {
+                continue;
+            }
+            for spaces in [&[][..], &rooms] {
+                bounding.extend(spaces.iter().cloned());
+                let measured = derived_around(&service, &bounding, spaces);
+                for (object, role) in &objects {
+                    let answer = answer(&measured, &object.local_id);
+                    let beside = usize::from(!spaces.is_empty());
+                    answers[beside][match answer {
+                        Ok(true) => 0,
+                        Ok(false) => 1,
+                        Err(_) => 2,
+                    }] += 1;
+                    let wrong = match role {
+                        Role::Outer => answer == Ok(false),
+                        Role::Inner | Role::Outside => answer == Ok(true),
+                        _ => false,
+                    };
+                    if wrong {
+                        eprintln!(
+                            "ALONE {:?} {:?} {:?} e{}",
+                            derived_around(&service, &rooms, &rooms).undecided_membership(object),
+                            building.cells,
+                            building.pitch,
+                            building.eaves
+                        );
+                    }
+                    assert!(
+                        !wrong,
+                        "case {case}, {kinds:?}, {} spaces: {role:?} {object} reads {answer:?}",
+                        spaces.len()
+                    );
+                }
+            }
+        }
+    }
+    eprintln!(
+        "on, off, open: {:?} alone, {:?} beside rooms",
+        answers[0], answers[1]
+    );
+    assert!(answers[1].iter().all(|count| *count > 0));
+    assert!(answers[0][1] > 0 && answers[0][2] > 0);
+}
+
+#[test]
+fn elements_as_bounding_objects_place_nothing_wrongly() {
+    elements_place_nothing_wrongly(36);
+}
+
+#[test]
+#[ignore = "the long sweep"]
+fn elements_of_many_buildings_place_nothing_wrongly() {
+    elements_place_nothing_wrongly(1000);
+}
+
+/// Under a roof 3 m beyond the walls: neither the roof covering a wall nor a
+/// room beside a part of it puts the wall off the envelope, a panel that
+/// bounds is open as a wall is, and a wall with a bounding body before its
+/// faces is not on it for them.
+#[test]
+fn elements_beside_rooms_decide_only_what_they_show() {
+    let solid = |x, y| PLAIN.solid(x, y, (0.0, 3.0));
+    // An L: a long room west, a short one east of it, both net.
+    let geometry = AxiolidGeometry::new()
+        .with_mesh(id("long"), solid((0.0, 5.0), (0.0, 10.0)))
+        .with_mesh(id("short"), solid((5.3, 10.3), (0.0, 4.0)))
+        // Between the two for 4 m, and an outer wall for the rest.
+        .with_mesh(id("along"), solid((5.0, 5.3), (0.0, 10.0)))
+        // Off the short room's corner, before none of its edges.
+        .with_mesh(id("corner"), solid((10.35, 10.65), (4.05, 4.35)))
+        .with_mesh(id("panel"), solid((-0.1, 0.0), (0.0, 10.0)))
+        .with_mesh(
+            id("roof"),
+            PLAIN.solid((-3.3, 13.6), (-3.3, 13.3), (3.0, 3.2)),
+        );
+    let service = AxiolidEnvelopeMembershipService::new(geometry, source())
+        .with_separating_element(id("along"))
+        .with_separating_element(id("corner"))
+        .with_separating_element(id("roof"));
+    let rooms = [id("long"), id("short")];
+    let bounding = [&rooms[..], &[id("roof"), id("panel")]].concat();
+    let measured = derived_around(&service, &bounding, &rooms);
+    for name in ["along", "corner", "panel"] {
+        assert!(answer(&measured, name).is_err(), "{name}");
+    }
+    // Around the elements alone too, and nothing else decided there is on.
+    let measured = derived_around(&service, &[id("roof"), id("panel")], &[]);
+    for name in ["along", "corner", "panel", "roof"] {
+        let why = answer(&measured, name).unwrap_err();
+        assert!(why.contains("building elements alone"), "{why}");
+    }
+    assert_eq!(measured.on_envelope(), &[]);
+
+    let before = |x: f64| {
+        // A screen around three sides of the wall, `x` off it.
+        let screen = joined(
+            &solid((5.3 + x, 5.4 + x), (-x, 4.0 + x)),
+            &joined(
+                &solid((5.0, 5.3 + x), (-x - 0.1, -x)),
+                &solid((5.0, 5.3 + x), (4.0 + x, 4.1 + x)),
+            ),
+        );
+        let geometry = AxiolidGeometry::new()
+            .with_mesh(id("room"), solid((0.0, 5.0), (0.0, 4.0)))
+            .with_mesh(id("wall"), solid((5.0, 5.3), (0.0, 4.0)))
+            .with_mesh(id("screen"), screen);
+        let service = AxiolidEnvelopeMembershipService::new(geometry, source())
+            .with_separating_element(id("wall"));
+        let bounding = [id("room"), id("wall"), id("screen")];
+        answer(&derived_around(&service, &bounding, &bounding[..1]), "wall")
+    };
+    assert_eq!(before(2.5), Ok(true));
+    assert!(before(0.5).is_err());
 }

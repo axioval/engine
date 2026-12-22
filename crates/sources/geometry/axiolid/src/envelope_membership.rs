@@ -75,8 +75,27 @@
 //! envelope for covering none of `R` nor on it for reaching that stretch;
 //! the `lining` module says how that is read and how far such a stretch
 //! reaches. Which bounding objects are spaces the request says, which
-//! elements separate the host. Without a space among them the outline is the
-//! one the rule chose.
+//! elements separate the host.
+//!
+//! # Building elements as bounding objects (#539)
+//!
+//! Building elements do not say on which side of them the building ends: a
+//! roof overhangs the walls, a floor ends at either face of them, rooms are
+//! holes of a region of walls. So around elements alone no separating or
+//! bounding element is decided, wherever it stands, and no outline is firm.
+//! Even a wall on the outermost face of the whole model, with a floor behind
+//! it, may screen a balcony.
+//!
+//! Beside spaces, an object is judged by the spaces alone first, as if no
+//! element bounded. Only where they leave it open are the elements read, and
+//! only for what they can show. It is on the envelope where it reaches a
+//! firm stretch of an element and touches a space: a garden wall draws an outline of its
+//! own, and cladding meets the wall's. It is off it where it lies inside
+//! the region and stands between spaces only; a floor or a roof covering a
+//! wall says nothing of either side. What neither separates nor bounds is
+//! also off it where the elements' outline puts it, clear of loose
+//! stretches. A request that does not state which of its objects are spaces
+//! is answered by the definition alone.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -99,7 +118,7 @@ use crate::planar::{
 mod lining;
 mod region;
 
-use lining::{Body, Outlined, Outlines};
+use lining::{BESIDE, Before, Body, Outlined, Outlines};
 use region::{
     Open, Place, Plan, Region, edges, grown, meet, plan_box, segment_distance, shape_distance,
 };
@@ -823,6 +842,12 @@ fn reaches_outline(plan: &Plan, shape: &[Point2], open: &[&Open]) -> bool {
         })
 }
 
+/// Why a separating or bounding element is open around building elements
+/// alone.
+const UNSIDED: &str = "the envelope is drawn around building elements alone, which do not say on \
+     which side of them the building ends, so whether this element closes it off is not known; \
+     bound the envelope by spaces drawn to the walls' outer faces, such as gross-area spaces";
+
 /// Why an object `standing` as it does is open beside `space`.
 fn unenclosed(space: &ObjectId, standing: Standing) -> String {
     let stands = match standing {
@@ -875,32 +900,118 @@ fn standing_shapes(geometry: &AxiolidGeometry, object: &ObjectId) -> (Vec<Vec<Po
     }
 }
 
+/// The spaces of a request read without its building elements.
+struct Spaces<'a> {
+    names: &'a [ObjectId],
+    derivation: Derivation<'a>,
+    outlines: Outlines,
+    before: Before,
+}
+
 impl AxiolidEnvelopeMembershipService {
-    /// The outlines of the request's bounding objects, where some of them
-    /// are spaces: without one the region's outline is the building's.
-    fn outlines(
+    /// What each of `objects` covers. One nothing bounds (bodiless,
+    /// unmeasured or never described) might cover any part of the plan, so
+    /// it refuses the derivation.
+    fn known(
         &self,
-        request: &EnvelopeMembershipRequest,
-        bounding: &[Bounding],
-    ) -> Option<Outlines> {
-        if request.spaces().is_empty() {
-            return None;
-        }
-        let deviation = |object: &ObjectId| self.geometry.deviation(object).unwrap_or_default();
-        let body = |object: &ObjectId, read: bool| Body {
+        objects: &[ObjectId],
+        tolerance: Tolerance,
+    ) -> Result<Vec<Bounding>, EnvelopeMembershipError> {
+        objects
+            .iter()
+            .map(|object| Bounding::of(&self.geometry, object, tolerance))
+            .collect::<Result<_, _>>()
+            .map_err(EnvelopeMembershipError::Unbounded)
+    }
+
+    /// An object's triangles, where they are to be `read` and it has some.
+    fn body(&self, object: &ObjectId, read: bool) -> Body {
+        let deviation = self.geometry.deviation(object);
+        Body {
             triangles: self
                 .geometry
                 .mesh(object)
-                .filter(|_| read && self.geometry.deviation(object).is_some())
+                .filter(|_| read && deviation.is_some())
                 .map(triangles)
                 .unwrap_or_default(),
-            deviation: deviation(object),
+            deviation: deviation.unwrap_or_default(),
+        }
+    }
+
+    /// The spaces `names`, whose `bounding` is known, on their own.
+    fn spaces_alone<'a>(
+        &self,
+        names: &'a [ObjectId],
+        bounding: &'a [Bounding],
+        tolerance: Tolerance,
+    ) -> Spaces<'a> {
+        let bodies: Vec<Body> = names
+            .iter()
+            .zip(bounding)
+            .map(|(object, known)| self.body(object, known.exact && !known.shown.is_empty()))
+            .collect();
+        Spaces {
+            names,
+            derivation: Derivation::new(bounding, tolerance),
+            outlines: self.outlines(names, names, bounding),
+            before: Before::of(bounding, &bodies),
+        }
+    }
+
+    /// Where `object` stands beside `spaces` and the elements that bound with
+    /// them, whose region and outlines are `whole`; `closes` where it is a
+    /// separating or bounding element itself.
+    fn beside_elements(
+        &self,
+        spaces: &mut Spaces<'_>,
+        whole: (&mut Derivation<'_>, &Outlines),
+        object: &ObjectId,
+        closes: bool,
+    ) -> Result<Standing, Refusal> {
+        let alone = spaces.derivation.membership(&self.geometry, object)?;
+        let Some(space) = self.beside_loose(&spaces.outlines, object, alone) else {
+            return Ok(alone);
         };
-        let outlined: Vec<Outlined> = request
-            .bounding()
+        let (shapes, deviation) = standing_shapes(&self.geometry, object);
+        // Cladding touches a space drawn to the wall's outer face, and that
+        // wall lines it; what closes a space off covers part of it, or
+        // touches it where nothing lines it.
+        let closing = || {
+            alone == Standing::On
+                || spaces
+                    .outlines
+                    .loose_beside(&shapes, BESIDE + deviation)
+                    .is_some()
+        };
+        let (derivation, outlines) = whole;
+        let standing = derivation.membership(&self.geometry, object)?;
+        // What closes nothing off is where the elements' outline has it.
+        let read = || !closes && self.beside_loose(outlines, object, standing).is_none();
+        let shown = match standing {
+            // A space's own stretch would have decided it alone; elements
+            // covering the rest of its edge make that no firmer.
+            Standing::On => outlines.drawn_beside(&shapes, HULL_TOLERANCE_METRES) && closing(),
+            Standing::Within => spaces.before.between_spaces(&shapes) || read(),
+            Standing::Apart => read(),
+        };
+        if shown {
+            Ok(standing)
+        } else {
+            Err((
+                EnvelopeUndecidedCause::Unenclosed,
+                unenclosed(&spaces.names[space], alone),
+            ))
+        }
+    }
+
+    /// The outlines of the bounding objects `names`, whose `bounding` is
+    /// known, the `spaces` among them as such.
+    fn outlines(&self, names: &[ObjectId], spaces: &[ObjectId], bounding: &[Bounding]) -> Outlines {
+        let deviation = |object: &ObjectId| self.geometry.deviation(object).unwrap_or_default();
+        let outlined: Vec<Outlined> = names
             .iter()
             .map(|object| Outlined {
-                space: request.spaces().binary_search(object).is_ok(),
+                space: spaces.binary_search(object).is_ok(),
                 height: self
                     .geometry
                     .mesh(object)
@@ -909,18 +1020,17 @@ impl AxiolidEnvelopeMembershipService {
                 deviation: deviation(object),
             })
             .collect();
-        let bodies: Vec<Body> = request
-            .bounding()
+        let bodies: Vec<Body> = names
             .iter()
             .zip(bounding)
-            .map(|(object, known)| body(object, known.exact && !known.shown.is_empty()))
+            .map(|(object, known)| self.body(object, known.exact && !known.shown.is_empty()))
             .collect();
         let separating: Vec<Body> = self
             .separating
             .iter()
-            .map(|object| body(object, true))
+            .map(|object| self.body(object, true))
             .collect();
-        Some(Outlines::of(bounding, &outlined, &bodies, &separating))
+        Outlines::of(bounding, &outlined, &bodies, &separating)
     }
 
     /// The bounding object whose outline leaves open where `object`,
@@ -962,24 +1072,46 @@ impl EnvelopeMembershipService for AxiolidEnvelopeMembershipService {
         if request.bounding().is_empty() {
             return Err(EnvelopeMembershipError::Unavailable);
         }
-        // One nothing bounds (bodiless, unmeasured or never described) might
-        // cover any part of the plan.
-        let bounding = request
-            .bounding()
-            .iter()
-            .map(|object| Bounding::of(&self.geometry, object, tolerance))
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(EnvelopeMembershipError::Unbounded)?;
+        let bounding = self.known(request.bounding(), tolerance)?;
         let mut derivation = Derivation::new(&bounding, tolerance);
-        let outlines = self.outlines(request, &bounding);
+        // Where the request does not say what its objects are, the region's
+        // outline is taken as the building's.
+        let stated = !request.spaces().is_empty() || !request.elements().is_empty();
+        let outlines =
+            stated.then(|| self.outlines(request.bounding(), request.spaces(), &bounding));
+        let known = if request.elements().is_empty() {
+            Vec::new()
+        } else {
+            self.known(request.spaces(), tolerance)?
+        };
+        // What bounds beside spaces, or alone, where the request says so.
+        let mut spaces = (!request.elements().is_empty())
+            .then(|| self.spaces_alone(request.spaces(), &known, tolerance));
 
-        let inner = |object: &ObjectId| request.bounding().binary_search(object).is_ok();
+        let element = |object: &ObjectId| request.elements().binary_search(object).is_ok();
+        // A bounding space is the envelope's inside, never on it; an element
+        // that bounds it may close it off itself.
+        let inner = |object: &ObjectId| {
+            request.bounding().binary_search(object).is_ok() && !element(object)
+        };
         let (mut derived, mut undecided) = (Vec::new(), Vec::new());
         // What the model declares of an object whose body could not be
         // measured is not compared, whatever geometry's bound says of it.
         let mut undeclared: Vec<ObjectId> = Vec::new();
         let mut evaluated = 0usize;
         let mut place = |object: &ObjectId| {
+            if let (Some(spaces), Some(outlines)) = (&mut spaces, &outlines) {
+                let closes = element(object) || self.separating.contains(object);
+                if !spaces.names.is_empty() {
+                    let whole = (&mut derivation, outlines);
+                    return self.beside_elements(spaces, whole, object, closes);
+                }
+                if closes {
+                    // Its own body comes first, where that is not known.
+                    derivation.membership(&self.geometry, object)?;
+                    return Err((EnvelopeUndecidedCause::Unenclosed, UNSIDED.to_owned()));
+                }
+            }
             let standing = derivation.membership(&self.geometry, object)?;
             let space = outlines
                 .as_ref()
@@ -1020,8 +1152,7 @@ impl EnvelopeMembershipService for AxiolidEnvelopeMembershipService {
             read(object);
         }
 
-        // A bounding object is the envelope's inside, never on it, whatever
-        // it declares.
+        // A bounding space is compared with nothing, whatever it declares.
         EnvelopeMembershipEvidence::try_new(
             request.clone(),
             self.declared_external

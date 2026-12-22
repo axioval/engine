@@ -82,6 +82,7 @@ pub struct EnvelopeMembershipRequest {
     derivation: EnvelopeDerivation,
     bounding: Vec<ObjectId>,
     spaces: Vec<ObjectId>,
+    elements: Vec<ObjectId>,
 }
 
 impl EnvelopeMembershipRequest {
@@ -95,6 +96,7 @@ impl EnvelopeMembershipRequest {
             derivation,
             bounding,
             spaces: Vec::new(),
+            elements: Vec::new(),
         }
     }
 
@@ -106,12 +108,19 @@ impl EnvelopeMembershipRequest {
     /// A service answering for a wall beside such an outline as if it were
     /// the building's would place the outer walls of rooms drawn to their
     /// inner faces off the envelope; it must leave them undecided.
+    ///
+    /// Every other bounding object is thereby stated to be a building
+    /// element ([`Self::elements`]). Elements do not say on which side of
+    /// them the building ends, and one may close it off itself, so a service
+    /// must not call one off the envelope for bounding it (#539). A request
+    /// that states nothing is answered by the region's outline alone.
     #[must_use]
     pub fn with_spaces(mut self, mut spaces: Vec<ObjectId>) -> Self {
         spaces.sort();
         spaces.dedup();
         spaces.retain(|space| self.bounding.binary_search(space).is_ok());
         self.spaces = spaces;
+        self.elements = difference(&self.bounding, &self.spaces);
         self
     }
     pub fn derivation(&self) -> EnvelopeDerivation {
@@ -124,6 +133,11 @@ impl EnvelopeMembershipRequest {
     /// The bounding objects that are, or may be, spaces.
     pub fn spaces(&self) -> &[ObjectId] {
         &self.spaces
+    }
+    /// The bounding objects stated to be building elements; none before
+    /// [`Self::with_spaces`] states which are not.
+    pub fn elements(&self) -> &[ObjectId] {
+        &self.elements
     }
 }
 
@@ -446,8 +460,10 @@ mod tests {
             vec![oid("s2"), oid("slab"), oid("s1")],
         );
         assert_eq!(request.spaces(), &[]);
+        assert_eq!(request.elements(), &[]);
         let request = request.with_spaces(vec![oid("s2"), oid("s1"), oid("other")]);
         assert_eq!(request.spaces(), &[oid("s1"), oid("s2")]);
+        assert_eq!(request.elements(), &[oid("slab")]);
     }
 
     /// Bounding sets compare by content, never by the order a rule found them.

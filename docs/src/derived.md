@@ -2295,11 +2295,21 @@ space: an outer wall, and an inner one just as well. Cladding before a wall
 that lines a gross space is off the envelope, as before. The remedy is to
 select spaces drawn to the outer faces.
 
-Building elements selected as `bounding` bound by their own outline, whatever
-it is. A roof slab overhanging the walls puts them inside the region, and a
-floor slab between the walls leaves them outside, so both read 0; and a
-bounding object itself is never on the envelope. Beside selected spaces such
-an outline is read as a space's is; without any it is taken as it stands.
+Building elements selected as `bounding` do not say on which side of them the
+building ends: a roof overhangs the walls, a floor ends at either face of
+them, and the rooms are holes of a region of walls. So around elements alone
+every bounding element, and every separating one wherever it stands, is not
+evaluated and says to select spaces drawn to the outer faces; other objects,
+such as furniture, are off the envelope only farther than 2 m from the
+elements' outline.
+
+Beside selected spaces an object is judged by the spaces alone first. Where
+they leave it open, elements that bound with them can still decide it: it is
+on the envelope where it closes off a space and reaches an element's face
+that a wall of full height ends at and nothing stands before, and off it
+where it stands between spaces only. A bounding *space* is never on the
+envelope; a bounding element is judged as any other object.
+
 Whether one object is on the envelope depends only on the bounding objects
 that come within two micrometres of it in plan, so what is not known about
 one body leaves open only the objects it reaches:

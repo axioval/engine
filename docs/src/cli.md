@@ -2296,7 +2296,9 @@ may run both; see [Capability model](./capabilities.md).
   do. An object is on the envelope when its plan footprint overlaps them and
   reaches their outline, so a wall wholly inside is internal. Beside spaces
   that stop at the walls' inner faces, objects are not evaluated, naming the
-  space, never "off the envelope".
+  space, never "off the envelope". Building elements as the only bounding
+  objects say nothing of where the building ends, so walls, windows, doors,
+  slabs and roofs are not evaluated around them.
 - An object's declaration is its `IsExternal`, from whichever property set
   states it: `true` is external, `false` internal. An object with no
   `IsExternal`, or with conflicting ones, is undeclared: its rule reports not

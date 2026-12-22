@@ -25,7 +25,9 @@
 //! A building element that bounds beside spaces, such as a floor slab, is
 //! read in the same way, by the heights of the spaces within reach of its
 //! edge: it may stop at the inner faces as a room does. A bounding wall
-//! lines its own outline. Away from every space its outline is firm. Such an
+//! lines its own outline, but only to a face with no other bounding object
+//! or separating element before it. Away from every space its outline is loose: elements alone do
+//! not say on which side of them the building ends (#539). Such an
 //! element may also overhang the walls, as a roof does at its eaves, so an
 //! object inside the region beside a loose edge of one is undecided too; a
 //! room never holds an outer wall clear of its own outline.
@@ -55,7 +57,7 @@ use crate::planar::{ring_area, ring_segments};
 /// How far to either side of an outline what lies beside it is read, in
 /// metres: above what models drawn face to face overlap by rounding, below
 /// any wall.
-const BESIDE: f64 = 1.0e-3;
+pub(super) const BESIDE: f64 = 1.0e-3;
 
 /// How much height a lining may miss by rounding, in metres.
 const HEIGHT_SLACK: f64 = 1.0e-5;
@@ -136,13 +138,29 @@ impl<'b> Bodies<'b> {
             .collect()
     }
 
-    /// Whether a body reaches the closed convex `shape`.
-    fn meets(&self, shape: &[Point2]) -> bool {
+    /// Whether a body reaches the closed convex `shape` in plan, at one of
+    /// `heights` where some are given.
+    fn meets(&self, shape: &[Point2], heights: Option<&[(f64, f64)]>) -> bool {
         plan_box(shape.iter().copied()).is_some_and(|bounds| {
             hits(&self.index, bounds, 0.0).any(|(body, item)| {
                 shape_distance(shape, &shadow(&self.of[body].triangles[item])) <= 0.0
+                    && heights.is_none_or(|heights| self.of[body].stands_at(heights))
             })
         })
+    }
+}
+
+impl Body {
+    /// Whether its elevations overlap one of `heights` by more than rounding.
+    fn stands_at(&self, heights: &[(f64, f64)]) -> bool {
+        let levels = || self.triangles.iter().flatten().map(|point| point.z);
+        let (low, high) = (
+            levels().fold(f64::INFINITY, f64::min) - self.deviation,
+            levels().fold(f64::NEG_INFINITY, f64::max) + self.deviation,
+        );
+        heights
+            .iter()
+            .any(|(from, to)| low + HEIGHT_SLACK < *to && *from + HEIGHT_SLACK < high)
     }
 }
 
@@ -198,12 +216,16 @@ impl Line {
         let Some(bounds) = plan_box([self.start, self.start + self.along * self.length]) else {
             return Vec::new();
         };
-        bounding
+        let mut heights: Vec<(f64, f64)> = bounding
             .iter()
             .zip(outlined)
             .filter(|(known, of)| of.space && known.near(&bounds, BOUNDING_REACH_METRES))
             .map(|(_, of)| of.height.unwrap_or((f64::NEG_INFINITY, f64::INFINITY)))
-            .collect()
+            .collect();
+        // Each height is filled or not, however many spaces stand at it.
+        heights.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        heights.dedup();
+        heights
     }
 }
 
@@ -254,8 +276,8 @@ enum Lining {
 type Stretch = (f64, f64, Lining);
 
 /// The stretches of `line` that are outline, of a bounding object known
-/// within `deviation`, lined where each of `heights` is filled: all of them,
-/// where there is none to fill.
+/// within `deviation`, lined where each of `heights` is filled, and nowhere
+/// without a height to fill.
 fn stretches_of(
     line: &Line,
     heights: &[(f64, f64)],
@@ -264,7 +286,18 @@ fn stretches_of(
     separating: &Bodies<'_>,
 ) -> Vec<Stretch> {
     let aside = BESIDE + deviation;
-    let covered = beyond.over(line, -aside);
+    let mut covered = beyond.over(line, -aside);
+    covered.sort_by(|a, b| a.from.total_cmp(&b.from));
+    let end = covered.iter().fold(0.0_f64, |end, over| {
+        if over.from <= end {
+            end.max(over.to)
+        } else {
+            end
+        }
+    });
+    if end >= line.length {
+        return Vec::new();
+    }
     let (inside, outside) = if heights.is_empty() {
         (Vec::new(), Vec::new())
     } else {
@@ -321,7 +354,9 @@ fn stretches_of(
                 .iter()
                 .all(|height| fills(filling.clone(), *height, HEIGHT_SLACK + 2.0 * known))
         };
-        let lining = if filled(true) {
+        let lining = if heights.is_empty() {
+            Lining::None
+        } else if filled(true) {
             Lining::Flush
         } else if filled(false) {
             Lining::Through
@@ -390,6 +425,109 @@ impl Stretches {
     }
 }
 
+/// The triangles of `bodies` in the strip outside `line`, out to the reach,
+/// as the stretches of the line they stand before.
+fn faced(line: &Line, bodies: &Bodies<'_>) -> Vec<(f64, f64)> {
+    let strip = before(
+        line,
+        (0.0, line.length, Lining::None),
+        BESIDE,
+        BOUNDING_REACH_METRES,
+    );
+    let Some(bounds) = plan_box(strip) else {
+        return Vec::new();
+    };
+    let mut stretches: Vec<(f64, f64)> = hits(&bodies.index, bounds, 0.0)
+        .filter_map(|(body, item)| {
+            // In the line's own frame: along it, and outwards.
+            let mut kept: Vec<(f64, f64)> = shadow(&bodies.of[body].triangles[item])
+                .map(|p| {
+                    let p = p - line.start;
+                    (p.dot(line.along), -p.dot(line.inward))
+                })
+                .to_vec();
+            for (limit, sign) in [(BESIDE, 1.0), (BOUNDING_REACH_METRES, -1.0)] {
+                let side = |(_, out): (f64, f64)| sign * (out - limit);
+                kept = (0..kept.len())
+                    .flat_map(|i| {
+                        let (p, q) = (kept[i], kept[(i + 1) % kept.len()]);
+                        let (at_p, at_q) = (side(p), side(q));
+                        let crossing = (at_p * at_q < 0.0).then(|| {
+                            let share = at_p / (at_p - at_q);
+                            (p.0 + (q.0 - p.0) * share, p.1 + (q.1 - p.1) * share)
+                        });
+                        (at_p >= 0.0).then_some(p).into_iter().chain(crossing)
+                    })
+                    .collect();
+            }
+            let from = kept.iter().map(|p| p.0).fold(f64::INFINITY, f64::min);
+            let to = kept.iter().map(|p| p.0).fold(f64::NEG_INFINITY, f64::max);
+            (from.max(0.0) < to.min(line.length)).then_some((from.max(0.0), to.min(line.length)))
+        })
+        .collect();
+    stretches.sort_by(|a, b| a.0.total_cmp(&b.0));
+    stretches
+}
+
+/// What stands before the outlines of some bounding spaces, read without
+/// the building elements that bound beside them: another space within reach,
+/// or none.
+pub(super) struct Before {
+    facing: Stretches,
+    open: Stretches,
+}
+
+impl Before {
+    /// The strips before the outlines of `spaces`, whose exactly measured
+    /// bodies are `bodies`, each by its place.
+    pub(super) fn of(spaces: &[Bounding], bodies: &[Body]) -> Self {
+        let read = Bodies::new(bodies);
+        let (mut facing, mut open) = (Vec::new(), Vec::new());
+        for (by, known) in spaces.iter().enumerate() {
+            if known.shown.is_empty() {
+                open.extend(known.within.iter().map(|held| Open {
+                    shape: corners(held),
+                    radius: BOUNDING_REACH_METRES,
+                    by,
+                }));
+            }
+            for polygon in &known.shown {
+                let holes = polygon.holes.iter().flat_map(|hole| lines(hole, -1.0));
+                for line in lines(&polygon.outer, 1.0).chain(holes) {
+                    let push = |into: &mut Vec<Open>, from: f64, to: f64| {
+                        if to - from > 4.0 * BESIDE || 2.0 * (to - from) > line.length {
+                            let stretch = (from, to, Lining::None);
+                            into.push(Open {
+                                shape: before(&line, stretch, BESIDE, BOUNDING_REACH_METRES),
+                                radius: 0.0,
+                                by,
+                            });
+                        }
+                    };
+                    let mut end = 0.0_f64;
+                    for (from, to) in faced(&line, &read) {
+                        push(&mut open, end, from);
+                        push(&mut facing, from, to);
+                        end = end.max(to);
+                    }
+                    push(&mut open, end, line.length);
+                }
+            }
+        }
+        Self {
+            facing: Stretches::new(facing),
+            open: Stretches::new(open),
+        }
+    }
+
+    /// Whether a body of `shapes` stands between spaces only: before some
+    /// outline stretch that faces another space, and before none that does
+    /// not.
+    pub(super) fn between_spaces(&self, shapes: &[Vec<Point2>]) -> bool {
+        self.facing.beside(shapes, 0.0).is_some() && self.open.beside(shapes, 0.0).is_none()
+    }
+}
+
 /// What is known of a bounding object's outline: its elevations, where it
 /// is a space standing at known ones; whether it is a space; and the
 /// deviation of its mesh.
@@ -406,6 +544,8 @@ pub(super) struct Outlines {
     /// The loose ones of building elements.
     overhanging: Stretches,
     firm: Stretches,
+    /// The firm ones of building elements.
+    drawn: Stretches,
 }
 
 impl Outlines {
@@ -456,7 +596,8 @@ impl Outlines {
                         } else {
                             let strip =
                                 before(&line, stretch, BESIDE + deviation, BOUNDING_REACH_METRES);
-                            lined.push((open, lining, strip, !heights.is_empty(), line_count));
+                            let heights = (!of.space).then_some(heights.clone());
+                            lined.push((open, lining, strip, heights, line_count));
                         }
                     }
                 }
@@ -464,10 +605,15 @@ impl Outlines {
         }
         let unlined = Stretches::new(loose.clone());
         let mut kept = Vec::new();
-        for (open, lining, strip, beside, line) in lined {
-            let faces_a_gap = beside
-                && ((lining == Lining::Through && beyond.meets(&strip))
-                    || unlined.beside(std::slice::from_ref(&strip), 0.0).is_some());
+        for (open, lining, strip, heights, line) in lined {
+            // An element ends at joints and at walls that do not bound too,
+            // so before its outline nothing at all may stand.
+            let faces_a_gap = match &heights {
+                None => lining == Lining::Through && beyond.meets(&strip, None),
+                Some(heights) => {
+                    beyond.meets(&strip, None) || separating.meets(&strip, Some(heights))
+                }
+            } || unlined.beside(std::slice::from_ref(&strip), 0.0).is_some();
             if faces_a_gap {
                 gaps.insert(line);
                 loose.push(open);
@@ -487,13 +633,18 @@ impl Outlines {
                 firm.push(open);
             }
         }
-        let overhanging = loose
-            .iter()
-            .filter(|stretch| !outlined[stretch.by].space)
-            .cloned()
-            .collect();
+        let of_elements = |stretches: &[Open]| {
+            Stretches::new(
+                stretches
+                    .iter()
+                    .filter(|stretch| !outlined[stretch.by].space)
+                    .cloned()
+                    .collect(),
+            )
+        };
         Self {
-            overhanging: Stretches::new(overhanging),
+            overhanging: of_elements(&loose),
+            drawn: of_elements(&firm),
             loose: Stretches::new(loose),
             firm: Stretches::new(firm),
         }
@@ -515,5 +666,9 @@ impl Outlines {
     /// firm stretch.
     pub(super) fn firm_beside(&self, shapes: &[Vec<Point2>], reach: f64) -> bool {
         self.firm.beside(shapes, reach).is_some()
+    }
+    /// As [`Self::firm_beside`], a stretch of a building element.
+    pub(super) fn drawn_beside(&self, shapes: &[Vec<Point2>], reach: f64) -> bool {
+        self.drawn.beside(shapes, reach).is_some()
     }
 }

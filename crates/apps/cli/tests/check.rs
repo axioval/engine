@@ -22369,6 +22369,40 @@ fn walls_around_a_net_room_are_open_never_off_the_envelope() {
     );
 }
 
+/// engine#539: walls as the bounding objects of the envelope model. None is
+/// off the envelope for bounding it: each is open, told what to select, or
+/// for its own unstated declaration, and what the model declares of them is
+/// still read, so it is not said to declare no envelope.
+#[test]
+fn bounding_walls_are_open_never_off_the_envelope() {
+    let case = Case::new("envelope-bounding-walls");
+    let (output, result) = case.envelope_check(json!({
+        "derivations": {"type": "stringList", "value": ["all-spaces"]},
+        "bounding_selector": {"type": "selector", "value": entity("wall")},
+    }));
+    assert_eq!(output.status.code(), Some(4), "{}", stderr(&output));
+    assert!(finding_ids(&result).is_empty(), "{result:#}");
+    let open: Vec<(&str, bool)> = result["report"]["not_evaluated"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|outcome| {
+            (
+                outcome["object_id"]["local_id"].as_str().unwrap_or("-"),
+                outcome["message"]
+                    .as_str()
+                    .unwrap()
+                    .contains("spaces drawn to the walls' outer faces"),
+            )
+        })
+        .collect();
+    assert_eq!(
+        open,
+        [("#26", true), ("#36", true), ("#46", true), ("#56", false)],
+        "{result:#}"
+    );
+}
+
 /// Every wall of the envelope model declared internal, #56 included.
 fn envelope_model_all_internal() -> String {
     envelope_model()

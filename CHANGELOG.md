@@ -116,8 +116,8 @@ All notable changes are documented here. This project follows Semantic Versionin
   `undecided_membership` carry the objects geometry leaves open, each with
   its cause (`UndecidedMembership`, `EnvelopeUndecidedCause`)
   ([#509](https://github.com/axioval/engine/issues/509)).
-- `EnvelopeMembershipRequest::with_spaces` and `spaces` state which bounding
-  objects are, or may be, spaces, and
+- `EnvelopeMembershipRequest::with_spaces`, `spaces` and `elements` state
+  which bounding objects are, or may be, spaces and which are elements, and
   `AxiolidEnvelopeMembershipService::with_separating_element` which elements
   close spaces off ([#535](https://github.com/axioval/engine/issues/535)).
 - The catalogue (1.10.0) states which parameters of a measured value are
@@ -142,8 +142,7 @@ All notable changes are documented here. This project follows Semantic Versionin
   the envelope around spaces that stop at the walls' inner faces. Beside such
   a space an object is not evaluated, naming the space, whether it covers
   none of the region or reaches an outline that is no wall's outer face.
-  Around spaces drawn to the outer faces, and around building elements
-  without spaces, every answer stays
+  Around spaces drawn to the outer faces every answer stays
   ([#535](https://github.com/axioval/engine/issues/535)).
 - The HTML report of a check that left an IDS specification out (exit
   status 4) no longer says `Passed`: it reads `Incomplete` and lists the
@@ -164,6 +163,15 @@ All notable changes are documented here. This project follows Semantic Versionin
   ([#538](https://github.com/axioval/engine/issues/538)). The IFC
   adapter states the items of such a wall's parts as `axioval:body.Parts.`
   facts ([#508](https://github.com/axioval/engine/issues/508)).
+- Around building elements as `bounding`, `on_envelope` and
+  `external-wall-validation` no longer call outer walls off the envelope for
+  being among them or for standing under eaves, nor an inner wall on it for a
+  hole in the region. Elements alone leave every bounding and separating
+  element not evaluated, saying what to select; beside spaces they decide
+  only what the spaces leave open. What the model declares of a bounding
+  element is read, so a model whose walls bound the envelope is no longer
+  said to declare none
+  ([#539](https://github.com/axioval/engine/issues/539)).
 - Envelope membership (`on_envelope`, `envelope_size`,
   `external-wall-validation`) is derived per object: a curved or unmeasured
   body, a footprint that cannot be computed or the overlay budget leaves

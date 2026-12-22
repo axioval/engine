@@ -185,6 +185,9 @@ fn a_finding_is_written_as_an_html_report_from_a_template() {
         html.find("id=\"summary\"").unwrap() < html.find("id=\"tables\"").unwrap(),
         "{html}"
     );
+    // The ruleset and the finding's evidence.
+    assert!(html.contains("<dt>Rulesets</dt>"), "{html}");
+    assert!(html.contains("Evidence:<br><code>"), "{html}");
     // Rendered again, the same bytes.
     case.check(
         &model,

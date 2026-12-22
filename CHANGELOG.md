@@ -41,6 +41,15 @@ All notable changes are documented here. This project follows Semantic Versionin
   `ConvexPlanRegion::distance_to`. A plan-area service not knowing the reach
   must refuse it. **Breaking** for code matching `EffectReach` exhaustively
   ([#482](https://github.com/axioval/engine/issues/482)).
+- The HTML report shows each finding's evidence locators with their
+  exactness, the superseded objects, and on its cover the rulesets with
+  their versions and the supplied files with their SHA-256. Its layout is
+  reworked for screen and print, with numbered pages.
+  `axioval_html::Options` gains `inputs` and `not_run`, **breaking** for
+  code building it without `Options::new`
+  ([#178](https://github.com/axioval/engine/issues/178)).
+- `--html-date` states the date an HTML report shows
+  ([#178](https://github.com/axioval/engine/issues/178)).
 - `ProximityService::enclosing_boxes`: boxes a body surely lies within,
   measured or not; the default answers a measured body's enclosing box
   ([#507](https://github.com/axioval/engine/issues/507)).
@@ -125,6 +134,11 @@ All notable changes are documented here. This project follows Semantic Versionin
   Around spaces drawn to the outer faces, and around building elements
   without spaces, every answer stays
   ([#535](https://github.com/axioval/engine/issues/535)).
+- The HTML report of a check that left an IDS specification out (exit
+  status 4) no longer says `Passed`: it reads `Incomplete` and lists the
+  specification with its reasons. A failed run's status line counts the
+  outcomes not evaluated beside its findings
+  ([#178](https://github.com/axioval/engine/issues/178)).
 - Envelope membership (`on_envelope`, `envelope_size`,
   `external-wall-validation`) is derived per object: a curved or unmeasured
   body, a footprint that cannot be computed or the overlay budget leaves
@@ -354,6 +368,9 @@ All notable changes are documented here. This project follows Semantic Versionin
   optional; its rules must then state it. It was refused, so a capability
   making a parameter optional broke every package that declared it
   ([#486](https://github.com/axioval/engine/issues/486)).
+- The HTML report no longer reads the clock: without `--html-date` or
+  `SOURCE_DATE_EPOCH` it shows no date, so the same inputs write the same
+  bytes ([#178](https://github.com/axioval/engine/issues/178)).
 - **Breaking:** `EnvelopeMembershipError` has a new variant, `Unbounded`,
   naming the object nothing bounds, and is no longer `Copy`
   ([#509](https://github.com/axioval/engine/issues/509)).

@@ -69,7 +69,10 @@ CLI output and exit codes are public automation contracts. Parse packages fail c
   (`epoch_seconds`). It is built with every other output before anything
   is written; `tests/check.rs` reads two takeoff sheets back.
 - `--html` (shared through `OutputArgs`) renders `axioval-html`'s report,
-  dated as BCF topics are (`timestamp`). `--html-template` is read and
+  dated by `--html-date` or `SOURCE_DATE_EPOCH` and otherwise undated: it
+  never reads the clock. `Ran` and `html_inputs` name the rulesets and
+  supplied files on its cover, `html_not_run` every specification with a
+  gap, so a check exiting 4 never shows a passed cover. `--html-template` is read and
   parsed by `OutputArgs::prepare` at the start of `check` and `compare`,
   so a missing or refused template fails (status 1) before any work.
   Never run anything from a template; never print a PDF here.

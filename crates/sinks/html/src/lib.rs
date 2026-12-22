@@ -8,8 +8,8 @@
 //! a summary, the rules, the findings' categories, the findings with their
 //! locations and decisions, the not-evaluated outcomes, stale decisions and
 //! the report tables. The result is one HTML file with its style inline and
-//! no external resource, laid out for screen and print (A4 pages, one
-//! section per page, table headers repeated), so a browser prints it as a
+//! no external resource, laid out for screen and print (numbered A4
+//! pages, table headers repeated), so a browser prints it as a
 //! PDF.
 //!
 //! # Templates are data
@@ -29,8 +29,8 @@
 //!
 //! # Determinism
 //!
-//! The caller supplies the date ([`Options::date`]); nothing reads the
-//! clock. Sections follow report order, rules and categories are sorted,
+//! The caller supplies the date ([`Options::date`]) or leaves it out;
+//! nothing reads the clock. Sections follow report order, rules and categories are sorted,
 //! and every number is written with its shortest exact representation, so
 //! identical input renders identical bytes.
 
@@ -38,11 +38,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use axioval_ir::{
-    DecisionStatus, EvidenceCheck, Finding, FindingDecision, Location, NotEvaluatedReason,
+    DecisionStatus, Evidence, EvidenceCheck, Finding, FindingDecision, Location, NotEvaluated,
     ObjectId, Project, Report, ReportColumnKind, ReportTable, ReportValue, RuleStatus, Scope,
-    Severity,
+    Severity, SourceId,
 };
 use thiserror::Error;
+
+mod labels;
 
 /// The built-in template: every section, in the order of [`Slot::SECTIONS`].
 pub const DEFAULT_TEMPLATE: &str = include_str!("templates/report.html");
@@ -55,11 +57,12 @@ pub const DEFAULT_STYLE: &str = include_str!("templates/report.css");
 pub enum Slot {
     /// `{{title}}`: [`Options::title`], escaped.
     Title,
-    /// `{{date}}`: [`Options::date`], escaped.
+    /// `{{date}}`: [`Options::date`], escaped; nothing when it is empty.
     Date,
     /// `{{style}}`: [`DEFAULT_STYLE`], for inside a `<style>` element.
     Style,
-    /// `{{cover}}`: title, date, overall status and the sources checked.
+    /// `{{cover}}`: title, date, overall status with its counts, the
+    /// sources checked and the inputs the host states.
     Cover,
     /// `{{summary}}`: counts of findings by severity, not-evaluated
     /// outcomes, tables and decisions.
@@ -68,10 +71,12 @@ pub enum Slot {
     Rules,
     /// `{{categories}}`: findings counted per rule and category.
     Categories,
-    /// `{{findings}}`: every finding per rule, with its object, location
-    /// and decision.
+    /// `{{findings}}`: every finding per rule, with its object, evidence,
+    /// location and decision.
     Findings,
-    /// `{{not-evaluated}}`: every not-evaluated outcome and why.
+    /// `{{not-evaluated}}`: every not-evaluated outcome per rule and why,
+    /// the parts of the check that did not run ([`Options::not_run`]) and
+    /// the superseded objects.
     NotEvaluated,
     /// `{{stale-decisions}}`: decisions naming no finding of this run.
     StaleDecisions,
@@ -244,34 +249,84 @@ impl Template {
     }
 }
 
+/// What an [`Input`] is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
+pub enum InputRole {
+    /// A ruleset package.
+    Ruleset,
+    /// A document of requirements translated into rules.
+    Requirements,
+    /// Entries supplied to a catalogue.
+    Catalogue,
+    /// Pairs supplied to a relation.
+    Relation,
+    /// Context zones beside the model.
+    Zones,
+    /// A terrain surface beside the model.
+    Terrain,
+}
+
+/// A file or package the run was given beside the models.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Input {
+    /// What it is; inputs of one role are listed together, in the order of
+    /// [`InputRole`].
+    pub role: InputRole,
+    /// Its name or id.
+    pub name: String,
+    /// Its version, when it states one.
+    pub version: Option<String>,
+    /// The digest of its bytes (`sha256:<hex>`, say), when the host
+    /// recorded one. Never computed here.
+    pub digest: Option<String>,
+}
+
+/// A part of the check that did not run, so no outcome speaks for it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NotRun {
+    /// The part, such as a specification's name.
+    pub name: String,
+    /// Why it did not run, one line each.
+    pub reasons: Vec<String>,
+}
+
 /// What a report says about the run beyond its outcomes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Options {
     /// The report's title.
     pub title: String,
     /// When the report was made, as the host states it (an ISO 8601
-    /// date-time, say). Written as given.
+    /// date-time, say). Written as given; empty leaves the date out.
     pub date: String,
     /// An external identity scheme (such as the IFC GlobalId scheme the
     /// source adapter attaches): when set, every object is shown with its
     /// alias in it.
     pub external_id_scheme: Option<String>,
+    /// The rulesets and supplied files of the run, listed on the cover.
+    pub inputs: Vec<Input>,
+    /// The parts of the check that did not run. With any, the report never
+    /// reads as passed.
+    pub not_run: Vec<NotRun>,
 }
 
 impl Options {
     /// Options titled `Check report`, dated `date`, without an external
-    /// identity.
+    /// identity, inputs or parts left out.
     #[must_use]
     pub fn new(date: impl Into<String>) -> Self {
         Self {
             title: "Check report".to_owned(),
             date: date.into(),
             external_id_scheme: None,
+            inputs: Vec::new(),
+            not_run: Vec::new(),
         }
     }
 }
 
-/// Renders `report` through `template` as one HTML document.
+/// Renders `report` through `template` as one HTML document, in time and
+/// size linear in the report (up to the lookup of each object).
 #[must_use]
 pub fn render(
     report: &Report,
@@ -288,13 +343,14 @@ pub fn render(
     for part in &template.parts {
         match part {
             Part::Text(text) => html.push_str(text),
-            Part::Slot(slot) => html.push_str(&view.slot(*slot)),
+            Part::Slot(slot) => view.slot(*slot, &mut html),
         }
     }
     html
 }
 
-/// Escapes text for an HTML element or a quoted attribute.
+/// Escapes text for an HTML element or a quoted attribute. A control
+/// character, which HTML cannot hold, becomes U+FFFD, so it stays visible.
 #[must_use]
 pub fn escape(text: &str) -> String {
     let mut escaped = String::with_capacity(text.len());
@@ -305,6 +361,8 @@ pub fn escape(text: &str) -> String {
             '>' => escaped.push_str("&gt;"),
             '"' => escaped.push_str("&quot;"),
             '\'' => escaped.push_str("&#39;"),
+            '\t' | '\n' => escaped.push(c),
+            c if c.is_control() => escaped.push(char::REPLACEMENT_CHARACTER),
             c => escaped.push(c),
         }
     }
@@ -317,44 +375,73 @@ fn number(value: f64) -> String {
     format!("{value}")
 }
 
-fn severity(severity: &Severity) -> &'static str {
-    match severity {
-        Severity::Error => "error",
-        Severity::Warning => "warning",
-        Severity::Info => "info",
+/// An HTML fragment id from a prefix and the ids it names. Injective: every
+/// character but ASCII letters, digits, `-` and `.` is written as its code
+/// point between underscores, so two rules never share an anchor.
+fn anchor(prefix: &str, ids: &[&str]) -> String {
+    let mut anchor = prefix.to_owned();
+    for id in ids {
+        anchor.push(':');
+        for c in id.chars() {
+            if c.is_ascii_alphanumeric() || matches!(c, '-' | '.') {
+                anchor.push(c);
+            } else {
+                let _ = write!(anchor, "_{:x}_", u32::from(c));
+            }
+        }
     }
+    anchor
 }
 
-fn reason(reason: &NotEvaluatedReason) -> &'static str {
-    match reason {
-        NotEvaluatedReason::MissingService => "missing service",
-        NotEvaluatedReason::BackendUnavailable => "backend unavailable",
-        NotEvaluatedReason::IncompleteEvidence => "incomplete evidence",
-        NotEvaluatedReason::InvalidEvidence => "invalid evidence",
-        NotEvaluatedReason::InvalidDeclaration => "invalid declaration",
-        NotEvaluatedReason::ResourceLimit => "resource limit",
-        NotEvaluatedReason::UnboundConcept => "unbound concept",
-        NotEvaluatedReason::NotRecorded => "not recorded",
+/// A header row: each column's label and class.
+fn header(html: &mut String, columns: &[(&str, &str)]) {
+    html.push_str("<thead><tr>");
+    for (label, class) in columns {
+        if class.is_empty() {
+            let _ = write!(html, "<th scope=\"col\">{label}</th>");
+        } else {
+            let _ = write!(html, "<th scope=\"col\" class=\"{class}\">{label}</th>");
+        }
     }
+    html.push_str("</tr></thead>\n<tbody>\n");
 }
 
-fn rule_status(status: RuleStatus) -> &'static str {
-    match status {
-        RuleStatus::Passed => "passed",
-        RuleStatus::Failed => "failed",
-        RuleStatus::NotEvaluated => "not evaluated",
-        RuleStatus::NothingSelected => "nothing selected",
-        RuleStatus::Skipped => "skipped",
-    }
+fn open_section(html: &mut String, slot: Slot, title: &str) {
+    let _ = write!(html, "<section id=\"{}\">\n<h2>{title}</h2>\n", slot.name());
 }
 
-/// An HTML fragment id from a rule id.
-fn anchor(prefix: &str, rule: &str) -> String {
-    let id: String = rule
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
-        .collect();
-    format!("{prefix}-{id}")
+const END_TABLE: &str = "</tbody>\n</table>\n";
+const END_SECTION: &str = "</section>\n";
+
+fn empty(html: &mut String, text: &str) {
+    let _ = writeln!(html, "<p class=\"empty\">{text}</p>");
+}
+
+fn legend(html: &mut String, text: &str) {
+    let _ = writeln!(html, "<p class=\"legend\">{text}</p>");
+}
+
+/// A rule's heading, the target of the rules table's links.
+fn rule_heading(html: &mut String, slot: Slot, rule: &str) {
+    let _ = writeln!(
+        html,
+        "<h3 id=\"{}\">{} <code>{}</code></h3>",
+        anchor(slot.name(), &[rule]),
+        labels::RULE,
+        escape(rule)
+    );
+}
+
+/// Entries by rule, in report order within each.
+fn by_rule<T>(entries: &[T], rule: impl Fn(&T) -> String) -> BTreeMap<String, Vec<(usize, &T)>> {
+    let mut grouped: BTreeMap<String, Vec<(usize, &T)>> = BTreeMap::new();
+    for (index, entry) in entries.iter().enumerate() {
+        grouped
+            .entry(rule(entry))
+            .or_default()
+            .push((index + 1, entry));
+    }
+    grouped
 }
 
 /// Per-rule counts.
@@ -372,84 +459,126 @@ struct View<'a> {
 }
 
 impl View<'_> {
-    fn slot(&self, slot: Slot) -> String {
+    fn slot(&self, slot: Slot, html: &mut String) {
         match slot {
-            Slot::Title => escape(&self.options.title),
-            Slot::Date => escape(&self.options.date),
-            Slot::Style => DEFAULT_STYLE.to_owned(),
-            Slot::Cover => self.cover(),
-            Slot::Summary => self.summary(),
-            Slot::Rules => self.rules(),
-            Slot::Categories => self.categories(),
-            Slot::Findings => self.findings(),
-            Slot::NotEvaluated => self.not_evaluated(),
-            Slot::StaleDecisions => self.stale_decisions(),
-            Slot::Tables => self.tables(),
+            Slot::Title => html.push_str(&escape(&self.options.title)),
+            Slot::Date => html.push_str(&escape(&self.options.date)),
+            Slot::Style => html.push_str(DEFAULT_STYLE),
+            Slot::Cover => self.cover(html),
+            Slot::Summary => self.summary(html),
+            Slot::Rules => self.rules(html),
+            Slot::Categories => self.categories(html),
+            Slot::Findings => self.findings(html),
+            Slot::NotEvaluated => self.not_evaluated(html),
+            Slot::StaleDecisions => self.stale_decisions(html),
+            Slot::Tables => self.tables(html),
         }
     }
 
     /// The overall status as the CLI's exit status states it: findings
-    /// fail the run, anything not evaluated leaves it incomplete.
-    fn status(&self) -> (&'static str, String) {
+    /// fail the run, anything not evaluated or not run leaves it
+    /// incomplete. What was left open is counted beside findings too, and
+    /// rules that checked nothing are named under it.
+    fn status(&self, html: &mut String) {
         let findings = self.report.findings().len();
         let open = self.report.not_evaluated().len();
-        if findings > 0 {
-            ("failed", format!("Not passed: {findings} finding(s)"))
-        } else if open > 0 {
-            (
-                "incomplete",
-                format!("Incomplete: nothing found, but {open} outcome(s) were not evaluated"),
-            )
+        let not_run = self.options.not_run.len();
+        let class = if findings > 0 {
+            "failed"
+        } else if open + not_run > 0 {
+            "incomplete"
         } else {
-            (
-                "passed",
-                "Passed: everything was evaluated and nothing was found".to_owned(),
-            )
+            "passed"
+        };
+        let _ = writeln!(
+            html,
+            "<p class=\"status status-{class}\">{}</p>",
+            labels::status(findings, open, not_run)
+        );
+        let having = |status: RuleStatus| {
+            self.report
+                .rules()
+                .iter()
+                .filter(|rule| rule.status == status)
+                .count()
+        };
+        if let Some(note) = labels::vacuous(
+            having(RuleStatus::Skipped),
+            having(RuleStatus::NothingSelected),
+        ) {
+            let _ = writeln!(html, "<p>{note}</p>");
         }
     }
 
-    fn cover(&self) -> String {
-        let (class, status) = self.status();
-        let sources: BTreeSet<String> = self
-            .project
+    fn sources(&self) -> BTreeSet<&SourceId> {
+        self.project
             .objects()
-            .map(|object| object.id.source.to_string())
+            .map(|object| &object.id.source)
             .chain(
                 self.report
                     .findings()
                     .iter()
-                    .filter_map(|finding| finding.scope.source())
-                    .chain(
-                        self.report
-                            .not_evaluated()
-                            .iter()
-                            .filter_map(|outcome| outcome.scope.source()),
-                    )
-                    .map(ToString::to_string),
+                    .filter_map(|finding| finding.scope.source()),
             )
-            .collect();
-        let mut html = format!(
-            "<header class=\"cover\" id=\"cover\">\n<h1>{}</h1>\n<p class=\"date\">{}</p>\n<p class=\"status status-{class}\">{}</p>\n<dl>\n<dt>Sources</dt>\n<dd>",
-            escape(&self.options.title),
-            escape(&self.options.date),
-            escape(&status),
-        );
-        if sources.is_empty() {
-            html.push_str("none");
-        } else {
-            html.push_str(
-                &sources
+            .chain(
+                self.report
+                    .not_evaluated()
                     .iter()
-                    .map(|source| format!("<code>{}</code>", escape(source)))
-                    .collect::<Vec<_>>()
-                    .join("<br>"),
-            );
-        }
-        html.push_str("</dd>\n</dl>\n</header>\n");
-        html
+                    .filter_map(|outcome| outcome.scope.source()),
+            )
+            .collect()
     }
 
-    fn summary(&self) -> String {
+    fn cover(&self, html: &mut String) {
+        let _ = writeln!(
+            html,
+            "<header class=\"cover\" id=\"cover\">\n<h1>{}</h1>",
+            escape(&self.options.title)
+        );
+        if !self.options.date.is_empty() {
+            let _ = writeln!(html, "<p class=\"date\">{}</p>", escape(&self.options.date));
+        }
+        self.status(html);
+        let _ = write!(html, "<dl>\n<dt>{}</dt>\n<dd>", labels::SOURCES);
+        let sources = self.sources();
+        if sources.is_empty() {
+            html.push_str(labels::NONE);
+        }
+        for source in sources {
+            let _ = write!(html, "<p><code>{}</code></p>", escape(&source.to_string()));
+        }
+        html.push_str("</dd>\n");
+        let roles: BTreeSet<InputRole> =
+            self.options.inputs.iter().map(|input| input.role).collect();
+        for role in roles {
+            let _ = write!(html, "<dt>{}</dt>\n<dd>", labels::input_role(role));
+            for input in self
+                .options
+                .inputs
+                .iter()
+                .filter(|input| input.role == role)
+            {
+                let _ = write!(html, "<p><code>{}</code>", escape(&input.name));
+                if let Some(version) = &input.version {
+                    let _ = write!(html, " {} {}", labels::VERSION, escape(version));
+                }
+                if let Some(digest) = &input.digest {
+                    let _ = write!(html, "<br><code class=\"muted\">{}</code>", escape(digest));
+                }
+                html.push_str("</p>");
+            }
+            html.push_str("</dd>\n");
+        }
+        for (label, count) in [
+            (labels::FINDINGS, self.report.findings().len()),
+            (labels::NOT_EVALUATED, self.report.not_evaluated().len()),
+        ] {
+            let _ = write!(html, "<dt>{label}</dt>\n<dd>{count}</dd>\n");
+        }
+        html.push_str("</dl>\n</header>\n");
+    }
+
+    fn summary(&self, html: &mut String) {
         let findings = self.report.findings();
         let by = |wanted: Severity| {
             findings
@@ -463,35 +592,54 @@ impl View<'_> {
                 .filter(|finding| finding.decision.as_ref().map(|d| d.status) == wanted)
                 .count()
         };
-        let rows: [(&str, usize); 11] = [
-            ("Findings", findings.len()),
-            ("Errors", by(Severity::Error)),
-            ("Warnings", by(Severity::Warning)),
-            ("Information", by(Severity::Info)),
-            ("Not evaluated", self.report.not_evaluated().len()),
-            ("Rules with outcomes or tables", self.rule_counts().len()),
-            ("Report tables", self.report.tables().len()),
-            ("Findings accepted", decided(Some(DecisionStatus::Accepted))),
-            ("Findings rejected", decided(Some(DecisionStatus::Rejected))),
+        // The two counts that decide the status carry the same weight.
+        let rows: [(&str, usize, bool); 13] = [
+            (labels::FINDINGS, findings.len(), true),
+            (labels::ERRORS, by(Severity::Error), false),
+            (labels::WARNINGS, by(Severity::Warning), false),
+            (labels::INFORMATION, by(Severity::Info), false),
             (
-                "Findings open or undecided",
-                decided(Some(DecisionStatus::Open)) + decided(None),
+                labels::NOT_EVALUATED,
+                self.report.not_evaluated().len(),
+                true,
             ),
-            ("Stale decisions", self.report.stale_decisions().len()),
+            (labels::NOT_RUN, self.options.not_run.len(), true),
+            (labels::RULES_LISTED, self.rule_counts().len(), false),
+            (labels::REPORT_TABLES, self.report.tables().len(), false),
+            (
+                labels::ACCEPTED,
+                decided(Some(DecisionStatus::Accepted)),
+                false,
+            ),
+            (
+                labels::REJECTED,
+                decided(Some(DecisionStatus::Rejected)),
+                false,
+            ),
+            (
+                labels::UNDECIDED_FINDINGS,
+                decided(Some(DecisionStatus::Open)) + decided(None),
+                false,
+            ),
+            (
+                labels::STALE_DECISIONS,
+                self.report.stale_decisions().len(),
+                false,
+            ),
+            (labels::SUPERSEDED, self.report.superseded().len(), false),
         ];
-        let (class, status) = self.status();
-        let mut html = format!(
-            "<section id=\"summary\">\n<h2>Summary</h2>\n<p class=\"status status-{class}\">{}</p>\n<table class=\"counts\">\n<tbody>\n",
-            escape(&status)
-        );
-        for (label, count) in rows {
+        open_section(html, Slot::Summary, labels::SUMMARY);
+        self.status(html);
+        html.push_str("<table class=\"counts\">\n<tbody>\n");
+        for (label, count, main) in rows {
+            let class = if main { " class=\"main\"" } else { "" };
             let _ = writeln!(
                 html,
-                "<tr><th>{label}</th><td class=\"number\">{count}</td></tr>"
+                "<tr{class}><th scope=\"row\">{label}</th><td class=\"number\">{count}</td></tr>"
             );
         }
-        html.push_str("</tbody>\n</table>\n</section>\n");
-        html
+        html.push_str(END_TABLE);
+        html.push_str(END_SECTION);
     }
 
     fn rule_counts(&self) -> BTreeMap<String, RuleCounts> {
@@ -517,7 +665,7 @@ impl View<'_> {
         rules
     }
 
-    fn rules(&self) -> String {
+    fn rules(&self, html: &mut String) {
         let summaries: BTreeMap<String, _> = self
             .report
             .rules()
@@ -525,52 +673,86 @@ impl View<'_> {
             .map(|summary| (summary.rule_id.to_string(), summary))
             .collect();
         let counts = self.rule_counts();
-        let mut html = String::from("<section id=\"rules\">\n<h2>Rules</h2>\n");
-        if counts.is_empty() {
-            html.push_str(
-                "<p class=\"empty\">No rule reported an outcome or a table.</p>\n</section>\n",
-            );
-            return html;
+        open_section(html, Slot::Rules, labels::RULES);
+        if self.report.rules().is_empty() {
+            legend(html, labels::RULES_LEGEND);
         }
-        html.push_str("<table>\n<thead><tr><th>Rule</th><th>Status</th><th class=\"number\">Checked</th><th class=\"number\">Findings</th><th class=\"number\">Not evaluated</th><th class=\"number\">Tables</th></tr></thead>\n<tbody>\n");
+        if counts.is_empty() {
+            empty(html, labels::NO_RULE);
+            html.push_str(END_SECTION);
+            return;
+        }
+        html.push_str("<table>\n");
+        header(
+            html,
+            &[
+                (labels::RULE, ""),
+                (labels::STATUS, ""),
+                (labels::CHECKED, "number"),
+                (labels::FINDINGS, "number"),
+                (labels::NOT_EVALUATED, "number"),
+                (labels::TABLES, "number"),
+            ],
+        );
         for (rule, count) in &counts {
             let summary = summaries.get(rule);
             let status = match summary {
-                Some(summary) => rule_status(summary.status),
-                None if count.findings > 0 => "failed",
-                None if count.not_evaluated > 0 => "not evaluated",
-                None => "reported a table",
+                Some(summary) => Some(summary.status),
+                None if count.findings > 0 => Some(RuleStatus::Failed),
+                None if count.not_evaluated > 0 => Some(RuleStatus::NotEvaluated),
+                None => None,
             };
+            let class = match status {
+                Some(RuleStatus::Failed) => "state-failed",
+                Some(RuleStatus::NotEvaluated) => "state-open",
+                Some(RuleStatus::Passed) => "state-passed",
+                Some(RuleStatus::NothingSelected | RuleStatus::Skipped) | None => "muted",
+            };
+            let status = status.map_or(labels::REPORTED_TABLE, labels::rule_status);
             let checked =
                 summary.map_or_else(|| "–".to_owned(), |summary| summary.checked.to_string());
+            let open = if count.not_evaluated > 0 {
+                "number state-open"
+            } else {
+                "number"
+            };
             let _ = writeln!(
                 html,
-                "<tr><td><code>{}</code></td><td>{status}</td><td class=\"number\">{checked}</td><td class=\"number\">{}</td><td class=\"number\">{}</td><td class=\"number\">{}</td></tr>",
+                "<tr><td><code>{}</code></td><td class=\"{class}\">{status}</td><td class=\"number\">{checked}</td><td class=\"number\">{}</td><td class=\"{open}\">{}</td><td class=\"number\">{}</td></tr>",
                 escape(rule),
                 count.findings,
                 count.not_evaluated,
                 count.tables,
             );
         }
-        html.push_str("</tbody>\n</table>\n</section>\n");
-        html
+        html.push_str(END_TABLE);
+        html.push_str(END_SECTION);
     }
 
-    fn categories(&self) -> String {
-        let mut counts: BTreeMap<(String, Vec<String>), usize> = BTreeMap::new();
+    fn categories(&self, html: &mut String) {
+        let mut counts: BTreeMap<(String, &[String]), usize> = BTreeMap::new();
         for finding in self.report.findings() {
             if !finding.categories.is_empty() {
                 *counts
-                    .entry((finding.rule_id.to_string(), finding.categories.clone()))
+                    .entry((finding.rule_id.to_string(), &finding.categories))
                     .or_default() += 1;
             }
         }
-        let mut html = String::from("<section id=\"categories\">\n<h2>Categories</h2>\n");
+        open_section(html, Slot::Categories, labels::CATEGORIES);
         if counts.is_empty() {
-            html.push_str("<p class=\"empty\">No finding is categorised.</p>\n</section>\n");
-            return html;
+            empty(html, labels::NO_CATEGORY);
+            html.push_str(END_SECTION);
+            return;
         }
-        html.push_str("<table>\n<thead><tr><th>Rule</th><th>Category</th><th class=\"number\">Findings</th></tr></thead>\n<tbody>\n");
+        html.push_str("<table>\n");
+        header(
+            html,
+            &[
+                (labels::RULE, ""),
+                (labels::CATEGORY, ""),
+                (labels::FINDINGS, "number"),
+            ],
+        );
         for ((rule, categories), count) in &counts {
             let _ = writeln!(
                 html,
@@ -579,127 +761,230 @@ impl View<'_> {
                 escape(&categories.join(" / ")),
             );
         }
-        html.push_str("</tbody>\n</table>\n</section>\n");
-        html
+        html.push_str(END_TABLE);
+        html.push_str(END_SECTION);
     }
 
-    /// The scope, with the kind and alias of its object when it names one.
+    /// The scope, headed by the kind and alias of its object when it names
+    /// one.
     fn subject(&self, scope: &Scope) -> String {
-        let mut html = format!("<code>{}</code>", escape(&scope.to_string()));
-        if let Some(object) = scope
+        let id = escape(&scope.to_string());
+        let Some(object) = scope
             .object()
             .and_then(|id| self.report.object(self.project, id))
+        else {
+            return format!("<code>{id}</code>");
+        };
+        let mut html = format!("<span class=\"kind\">{}</span>", escape(&object.kind));
+        if let Some(alias) = self
+            .options
+            .external_id_scheme
+            .as_deref()
+            .and_then(|scheme| object.external_id(scheme))
         {
-            let _ = write!(
-                html,
-                "<br><span class=\"kind\">{}</span>",
-                escape(&object.kind)
-            );
-            if let Some(alias) = self
-                .options
-                .external_id_scheme
-                .as_deref()
-                .and_then(|scheme| object.external_id(scheme))
-            {
-                let _ = write!(html, " <code>{}</code>", escape(alias));
-            }
+            let _ = write!(html, " <code>{}</code>", escape(alias));
         }
+        let _ = write!(html, "<br><code class=\"muted\">{id}</code>");
         html
     }
 
-    fn objects(&self, ids: &[ObjectId]) -> String {
-        ids.iter()
-            .map(|id| self.subject(&Scope::Object(id.clone())))
-            .collect::<Vec<_>>()
-            .join("<br>")
+    fn object(&self, id: &ObjectId) -> String {
+        self.subject(&Scope::Object(id.clone()))
     }
 
-    fn findings(&self) -> String {
-        let mut html = String::from("<section id=\"findings\">\n<h2>Findings</h2>\n");
-        if self.report.findings().is_empty() {
-            html.push_str("<p class=\"empty\">No finding.</p>\n</section>\n");
-            return html;
+    fn findings(&self, html: &mut String) {
+        let findings = self.report.findings();
+        open_section(html, Slot::Findings, labels::FINDINGS);
+        if findings.is_empty() {
+            empty(html, labels::NO_FINDING);
         }
-        let mut by_rule: BTreeMap<String, Vec<(usize, &Finding)>> = BTreeMap::new();
-        for (index, finding) in self.report.findings().iter().enumerate() {
-            by_rule
-                .entry(finding.rule_id.to_string())
-                .or_default()
-                .push((index + 1, finding));
+        // A column no finding fills is left out, so the others get its room.
+        let located = findings.iter().any(|finding| finding.location.is_some());
+        let decided = findings.iter().any(|finding| finding.decision.is_some());
+        let mut columns = vec![
+            (labels::NUMBER, "col-number"),
+            (labels::SEVERITY, "col-severity"),
+            (labels::OBJECT, "col-object"),
+            (labels::FINDING, ""),
+        ];
+        if located {
+            columns.push((labels::LOCATION, "col-location"));
         }
-        for (rule, findings) in &by_rule {
-            let _ = writeln!(
-                html,
-                "<h3 id=\"{}\">Rule <code>{}</code></h3>",
-                anchor("findings", rule),
-                escape(rule)
-            );
-            html.push_str("<table>\n<thead><tr><th>#</th><th>Severity</th><th>Object</th><th>Message</th><th>Related</th><th>Location</th><th>Decision</th></tr></thead>\n<tbody>\n");
+        if decided {
+            columns.push((labels::DECISION, "col-decision"));
+        }
+        for (rule, findings) in by_rule(findings, |finding| finding.rule_id.to_string()) {
+            rule_heading(html, Slot::Findings, &rule);
+            html.push_str("<table class=\"fixed\">\n");
+            header(html, &columns);
             for (number, finding) in findings {
-                let mut message = String::new();
-                if !finding.categories.is_empty() {
+                let severity = labels::severity(&finding.severity);
+                let _ = write!(
+                    html,
+                    "<tr><td>{number}</td><td class=\"severity-{severity}\">{severity}</td><td>{}</td><td>",
+                    self.subject(&finding.scope),
+                );
+                self.finding(html, finding);
+                html.push_str("</td>");
+                if located {
+                    let _ = write!(html, "<td>{}</td>", location(finding.location.as_ref()));
+                }
+                if decided {
                     let _ = write!(
-                        message,
-                        "<span class=\"muted\">{}</span><br>",
-                        escape(&finding.categories.join(" / "))
+                        html,
+                        "<td class=\"decision\">{}</td>",
+                        decision(finding.decision.as_ref())
                     );
                 }
-                message.push_str(&escape(&finding.message));
-                message.push_str(&explanation(finding.explanation.as_ref()));
-                let id = finding
-                    .id
-                    .map(|id| format!("<br><code class=\"muted\">{id}</code>"))
-                    .unwrap_or_default();
-                let severity = severity(&finding.severity);
+                html.push_str("</tr>\n");
+            }
+            html.push_str(END_TABLE);
+        }
+        html.push_str(END_SECTION);
+    }
+
+    /// What a finding says: its categories, message and deciding path, then
+    /// the related objects, the evidence and its id.
+    fn finding(&self, html: &mut String, finding: &Finding) {
+        if !finding.categories.is_empty() {
+            let _ = write!(
+                html,
+                "<span class=\"muted\">{}</span><br>",
+                escape(&finding.categories.join(" / "))
+            );
+        }
+        html.push_str(&escape(&finding.message));
+        html.push_str(&explanation(finding.explanation.as_ref()));
+        if !finding.related.is_empty() {
+            let _ = write!(html, "<p class=\"note\">{}:", labels::RELATED);
+            for id in &finding.related {
+                let _ = write!(html, "<br>{}", self.object(id));
+            }
+            html.push_str("</p>");
+        }
+        evidence(html, &finding.evidence, finding.scope.source());
+        if let Some(id) = &finding.id {
+            let _ = write!(
+                html,
+                "<p class=\"note\">{}: <code>{id}</code></p>",
+                labels::FINDING_ID
+            );
+        }
+    }
+
+    fn not_evaluated(&self, html: &mut String) {
+        let outcomes = self.report.not_evaluated();
+        let not_run = &self.options.not_run;
+        open_section(html, Slot::NotEvaluated, labels::NOT_EVALUATED);
+        if !not_run.is_empty() {
+            let _ = writeln!(html, "<h3>{}</h3>", labels::NOT_RUN);
+            legend(html, labels::NOT_RUN_LEGEND);
+            html.push_str("<table>\n");
+            header(html, &[(labels::PART, ""), (labels::REASON, "")]);
+            for part in not_run {
+                let reasons: Vec<String> =
+                    part.reasons.iter().map(|reason| escape(reason)).collect();
                 let _ = writeln!(
                     html,
-                    "<tr><td>{number}{id}</td><td class=\"severity-{severity}\">{severity}</td><td>{}</td><td>{message}</td><td>{}</td><td>{}</td><td class=\"decision\">{}</td></tr>",
-                    self.subject(&finding.scope),
-                    self.objects(&finding.related),
-                    location(finding.location.as_ref()),
-                    decision(finding.decision.as_ref()),
+                    "<tr><td>{}</td><td>{}</td></tr>",
+                    escape(&part.name),
+                    reasons.join("<br>")
                 );
             }
-            html.push_str("</tbody>\n</table>\n");
+            html.push_str(END_TABLE);
         }
-        html.push_str("</section>\n");
-        html
+        if outcomes.is_empty() {
+            // Said only when it is true of the whole check.
+            if not_run.is_empty() {
+                empty(html, labels::ALL_EVALUATED);
+            }
+        } else {
+            legend(html, labels::NOT_EVALUATED_LEGEND);
+        }
+        let located = outcomes.iter().any(|outcome| outcome.location.is_some());
+        let mut columns = vec![
+            (labels::NUMBER, "col-number"),
+            (labels::REASON, "col-reason"),
+            (labels::OBJECT, "col-object"),
+            (labels::MESSAGE, ""),
+        ];
+        if located {
+            columns.push((labels::LOCATION, "col-location"));
+        }
+        for (rule, outcomes) in by_rule(outcomes, |outcome: &NotEvaluated| {
+            outcome.rule_id.to_string()
+        }) {
+            rule_heading(html, Slot::NotEvaluated, &rule);
+            html.push_str("<table class=\"fixed\">\n");
+            header(html, &columns);
+            for (number, outcome) in outcomes {
+                let _ = write!(
+                    html,
+                    "<tr><td>{number}</td><td class=\"reason\">{}</td><td>{}</td><td>{}{}</td>",
+                    labels::reason(&outcome.reason),
+                    self.subject(&outcome.scope),
+                    escape(&outcome.message),
+                    explanation(outcome.explanation.as_ref()),
+                );
+                if located {
+                    let _ = write!(html, "<td>{}</td>", location(outcome.location.as_ref()));
+                }
+                html.push_str("</tr>\n");
+            }
+            html.push_str(END_TABLE);
+        }
+        self.superseded(html);
+        html.push_str(END_SECTION);
     }
 
-    fn not_evaluated(&self) -> String {
-        let mut html = String::from("<section id=\"not-evaluated\">\n<h2>Not evaluated</h2>\n");
-        if self.report.not_evaluated().is_empty() {
-            html.push_str("<p class=\"empty\">Every outcome was evaluated.</p>\n</section>\n");
-            return html;
+    /// The objects not evaluated on their own, with the one evaluated in
+    /// each one's place.
+    fn superseded(&self, html: &mut String) {
+        let superseded = self.report.superseded();
+        if superseded.is_empty() {
+            return;
         }
-        html.push_str("<p class=\"legend\">These were neither passed nor found: the run did not decide them, and the model has not passed them.</p>\n");
-        html.push_str("<table>\n<thead><tr><th>Rule</th><th>Object</th><th>Reason</th><th>Message</th><th>Location</th></tr></thead>\n<tbody>\n");
-        for outcome in self.report.not_evaluated() {
+        let _ = writeln!(html, "<h3>{}</h3>", labels::SUPERSEDED);
+        legend(html, labels::SUPERSEDED_LEGEND);
+        html.push_str("<table class=\"fixed\">\n");
+        header(
+            html,
+            &[
+                (labels::OBJECT, ""),
+                (labels::SUPERSEDED_BY, ""),
+                (labels::REASON, ""),
+            ],
+        );
+        for entry in superseded {
             let _ = writeln!(
                 html,
-                "<tr><td><code>{}</code></td><td>{}</td><td>{}</td><td>{}{}</td><td>{}</td></tr>",
-                escape(&outcome.rule_id.to_string()),
-                self.subject(&outcome.scope),
-                reason(&outcome.reason),
-                escape(&outcome.message),
-                explanation(outcome.explanation.as_ref()),
-                location(outcome.location.as_ref()),
+                "<tr><td>{}</td><td>{}</td><td>{}</td></tr>",
+                self.object(&entry.object),
+                self.object(&entry.by),
+                escape(&entry.reason.text),
             );
         }
-        html.push_str("</tbody>\n</table>\n</section>\n");
-        html
+        html.push_str(END_TABLE);
     }
 
-    fn stale_decisions(&self) -> String {
-        let mut html = String::from("<section id=\"stale-decisions\">\n<h2>Stale decisions</h2>\n");
+    fn stale_decisions(&self, html: &mut String) {
+        open_section(html, Slot::StaleDecisions, labels::STALE_DECISIONS);
         let stale = self.report.stale_decisions();
         if stale.is_empty() {
-            html.push_str(
-                "<p class=\"empty\">Every decision carried over names a finding of this run.</p>\n</section>\n",
-            );
-            return html;
+            empty(html, labels::NO_STALE);
+            html.push_str(END_SECTION);
+            return;
         }
-        html.push_str("<table>\n<thead><tr><th>Finding</th><th>Decision</th><th>By</th><th>At</th></tr></thead>\n<tbody>\n");
+        html.push_str("<table>\n");
+        header(
+            html,
+            &[
+                (labels::FINDING, ""),
+                (labels::DECISION, ""),
+                (labels::DECIDED_BY, ""),
+                (labels::DECIDED_AT, ""),
+            ],
+        );
         for decision in stale {
             let _ = writeln!(
                 html,
@@ -710,37 +995,39 @@ impl View<'_> {
                 decision.date,
             );
         }
-        html.push_str("</tbody>\n</table>\n</section>\n");
-        html
+        html.push_str(END_TABLE);
+        html.push_str(END_SECTION);
     }
 
-    fn tables(&self) -> String {
-        let mut html = String::from("<section id=\"tables\">\n<h2>Tables</h2>\n");
+    fn tables(&self, html: &mut String) {
+        open_section(html, Slot::Tables, labels::TABLES);
         if self.report.tables().is_empty() {
-            html.push_str("<p class=\"empty\">No rule reported a table.</p>\n</section>\n");
-            return html;
+            empty(html, labels::NO_TABLE);
+        } else {
+            legend(html, labels::TABLES_LEGEND);
         }
-        html.push_str("<p class=\"legend\">A shaded value <em>a – b</em> is known only to lie between its bounds; <em>not evaluated</em> was not measured, and the rule's not-evaluated outcomes say why.</p>\n");
         for table in self.report.tables() {
-            self.table(&mut html, table);
+            self.table(html, table);
         }
-        html.push_str("</section>\n");
-        html
+        html.push_str(END_SECTION);
     }
 
     fn table(&self, html: &mut String, table: &ReportTable) {
         let rule = table.rule_id().to_string();
         let _ = writeln!(
             html,
-            "<h3 id=\"{}-{}\"><code>{}</code> · {}</h3>",
-            anchor("table", &rule),
-            escape(table.name()),
+            "<h3 id=\"{}\"><code>{}</code> · {}</h3>",
+            anchor("table", &[&rule, table.name()]),
             escape(&rule),
             escape(table.name()),
         );
-        html.push_str("<table>\n<thead><tr><th>Scope</th>");
+        let _ = write!(
+            html,
+            "<div class=\"wide\">\n<table>\n<thead><tr><th scope=\"col\">{}</th>",
+            labels::SCOPE
+        );
         for group in table.group_by() {
-            let _ = write!(html, "<th>{}</th>", escape(group));
+            let _ = write!(html, "<th scope=\"col\">{}</th>", escape(group));
         }
         for column in table.columns() {
             let unit = column
@@ -752,7 +1039,11 @@ impl View<'_> {
             } else {
                 " class=\"number\""
             };
-            let _ = write!(html, "<th{class}>{}{unit}</th>", escape(&column.id));
+            let _ = write!(
+                html,
+                "<th scope=\"col\"{class}>{}{unit}</th>",
+                escape(&column.id)
+            );
         }
         html.push_str("</tr></thead>\n<tbody>\n");
         for row in table.rows() {
@@ -765,8 +1056,35 @@ impl View<'_> {
             }
             html.push_str("</tr>\n");
         }
-        html.push_str("</tbody>\n</table>\n");
+        html.push_str(END_TABLE);
+        html.push_str("</div>\n");
     }
+}
+
+/// Where the evidence lies and whether it is exact; its source is named
+/// when it is not the subject's own.
+fn evidence(html: &mut String, evidence: &[Evidence], subject: Option<&SourceId>) {
+    if evidence.is_empty() {
+        return;
+    }
+    let _ = write!(html, "<p class=\"note\">{}:", labels::EVIDENCE);
+    for entry in evidence {
+        html.push_str("<br>");
+        if subject != Some(&entry.source) {
+            let _ = write!(html, "<code>{}</code> ", escape(&entry.source.to_string()));
+        }
+        let exactness = if entry.exact {
+            labels::EXACT
+        } else {
+            labels::INEXACT
+        };
+        let _ = write!(
+            html,
+            "<code>{}</code> ({exactness})",
+            escape(&entry.locator)
+        );
+    }
+    html.push_str("</p>");
 }
 
 /// One table cell: an exact number, an interval as both its bounds, text,
@@ -782,7 +1100,7 @@ fn cell(value: &ReportValue) -> String {
             number(*upper)
         ),
         ReportValue::Text { value } => format!("<td>{}</td>", escape(value)),
-        ReportValue::Unknown => "<td class=\"unknown\">not evaluated</td>".to_owned(),
+        ReportValue::Unknown => format!("<td class=\"unknown\">{}</td>", labels::UNKNOWN),
     }
 }
 
@@ -793,7 +1111,10 @@ fn location(location: Option<&Location>) -> String {
         return String::new();
     };
     let mut lines = Vec::new();
-    for (label, places) in [("Storey", &location.storeys), ("Space", &location.spaces)] {
+    for (label, places) in [
+        (labels::STOREY, &location.storeys),
+        (labels::SPACE, &location.spaces),
+    ] {
         for place in places {
             let name = place.name.clone().unwrap_or_else(|| place.id.to_string());
             lines.push(format!("{label}: {}", escape(&name)));
@@ -801,7 +1122,8 @@ fn location(location: Option<&Location>) -> String {
     }
     if let Some(unresolved) = &location.unresolved {
         lines.push(format!(
-            "<span class=\"muted\">unresolved: {}</span>",
+            "<span class=\"muted\">{}: {}</span>",
+            labels::UNRESOLVED,
             escape(unresolved)
         ));
     }
@@ -812,29 +1134,31 @@ fn location(location: Option<&Location>) -> String {
 /// thread.
 fn decision(decision: Option<&FindingDecision>) -> String {
     let Some(decision) = decision else {
-        return "<span class=\"muted\">undecided</span>".to_owned();
+        return format!("<span class=\"muted\">{}</span>", labels::UNDECIDED);
     };
     let mut html = format!(
-        "<p><strong>{}</strong> by {}, {}</p>",
-        decision.status.as_str(),
-        escape(&decision.author),
-        decision.date
+        "<p>{}</p>",
+        labels::decided(
+            decision.status.as_str(),
+            &escape(&decision.author),
+            &decision.date.to_string()
+        )
     );
     if decision.evidence == EvidenceCheck::Changed {
-        html.push_str("<p class=\"changed\">changed since the decision</p>");
+        let _ = write!(html, "<p class=\"changed\">{}</p>", labels::CHANGED);
     }
     let mut facts = Vec::new();
     if let Some(assignee) = &decision.assigned_to {
-        facts.push(format!("assigned to {}", escape(assignee)));
+        facts.push(labels::assigned_to(&escape(assignee)));
     }
     if let Some(due) = &decision.due_date {
-        facts.push(format!("due {due}"));
+        facts.push(labels::due(&due.to_string()));
     }
     if let Some(priority) = &decision.priority {
-        facts.push(format!("priority {}", escape(priority)));
+        facts.push(labels::priority(&escape(priority)));
     }
     if !decision.labels.is_empty() {
-        facts.push(format!("labels {}", escape(&decision.labels.join(", "))));
+        facts.push(labels::labelled(&escape(&decision.labels.join(", "))));
     }
     if !facts.is_empty() {
         let _ = write!(html, "<p class=\"muted\">{}</p>", facts.join("; "));

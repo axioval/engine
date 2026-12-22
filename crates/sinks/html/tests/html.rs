@@ -1,11 +1,20 @@
 //! A report rendered through the default template and through custom ones.
+//!
+//! `tests/golden/report.html` is the whole default page of one report:
+//! rewrite it with `AXIOVAL_BLESS=1 cargo test -p axioval-html`, for a
+//! change meant to alter the page, and look at it in a browser.
 #![allow(missing_docs)]
 
-use axioval_html::{DEFAULT_TEMPLATE, Options, Slot, Template, TemplateError, render};
+use std::path::Path;
+
+use axioval_html::{
+    DEFAULT_TEMPLATE, Input, InputRole, NotRun, Options, Slot, Template, TemplateError, render,
+};
 use axioval_ir::{
-    DateTime, ExternalId, Finding, Location, NotEvaluated, NotEvaluatedReason, Object, ObjectId,
-    Place, Project, QuantityDimension, Report, ReportColumn, ReportTable, ReportValue, RuleId,
-    Scope, Severity, SourceId,
+    DateTime, Evidence, ExternalId, Finding, Location, NotEvaluated, NotEvaluatedReason, Object,
+    ObjectId, Place, Project, QuantityDimension, Report, ReportColumn, ReportTable, ReportValue,
+    RuleId, RuleStatus, RuleSummary, Scope, Severity, SourceId, Superseded, SupersessionKind,
+    SupersessionReason,
 };
 
 fn wall(n: u32) -> ObjectId {
@@ -284,4 +293,363 @@ fn an_expression_rules_finding_shows_its_deciding_path() {
         !html.contains("isDefined"),
         "only the deciding path is shown"
     );
+}
+
+/// A report with something in every section: evidence of two sources, a
+/// decision, a stale one, a superseded object and rule statuses, over the
+/// inputs a host states.
+fn full() -> (Report, Options) {
+    let mut report = report();
+    let other = SourceId::new("ifc", "structure.ifc").unwrap();
+    let finding = &mut report.findings[0];
+    finding.evidence = vec![
+        Evidence::exact(wall(1).source, "#1.Width"),
+        Evidence::new(other.clone(), "#77/body", false),
+    ];
+    finding.decision = Some(decided());
+    report.findings.push(Finding::new(
+        RuleId::new("cover").unwrap(),
+        Scope::Source(other.clone()),
+        Severity::Warning,
+        "states no exposure class",
+    ));
+    let summary = |rule: &str, checked, failed, not_evaluated, status| RuleSummary {
+        rule_id: RuleId::new(rule).unwrap(),
+        checked,
+        failed,
+        not_evaluated,
+        status,
+        timing: None,
+    };
+    report.rules = vec![
+        summary("cover", 4, 0, 0, RuleStatus::Failed),
+        summary("doors", 1, 0, 1, RuleStatus::NotEvaluated),
+        summary("slabs", 12, 0, 0, RuleStatus::Passed),
+        summary("stairs", 0, 0, 0, RuleStatus::NothingSelected),
+        summary("walls", 2, 1, 0, RuleStatus::Failed),
+    ];
+    report.superseded = vec![Superseded {
+        object: ObjectId::new(other, "#5").unwrap(),
+        by: wall(1),
+        reason: SupersessionReason::new(SupersessionKind::ById, "same id and body"),
+    }];
+    let options = Options {
+        title: "Ground floor".to_owned(),
+        inputs: vec![
+            Input {
+                role: InputRole::Ruleset,
+                name: "example.walls".to_owned(),
+                version: Some("1.2.0".to_owned()),
+                digest: None,
+            },
+            Input {
+                role: InputRole::Terrain,
+                name: "site.xml".to_owned(),
+                version: None,
+                digest: Some(format!("sha256:{}", "0a".repeat(32))),
+            },
+        ],
+        not_run: vec![NotRun {
+            name: "3. Long names".to_owned(),
+            reasons: vec!["applicability: not supported".to_owned()],
+        }],
+        ..options()
+    };
+    (report, options)
+}
+
+fn decided() -> axioval_ir::FindingDecision {
+    axioval_ir::FindingDecision {
+        status: axioval_ir::DecisionStatus::Rejected,
+        author: "reviewer".to_owned(),
+        date: "2026-09-27T08:00:00Z".parse::<DateTime>().unwrap(),
+        comments: Vec::new(),
+        assigned_to: Some("structure".to_owned()),
+        due_date: None,
+        priority: None,
+        labels: Vec::new(),
+        evidence: axioval_ir::EvidenceCheck::Unchanged,
+        changes: Vec::new(),
+    }
+}
+
+#[test]
+fn the_default_template_renders_the_golden_page() {
+    let (report, options) = full();
+    let html = render(&report, &project(), &Template::default(), &options);
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/report.html");
+    if std::env::var_os("AXIOVAL_BLESS").is_some_and(|value| value == "1") {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, &html).unwrap();
+    }
+    let golden = std::fs::read_to_string(&path).unwrap();
+    assert!(
+        html == golden,
+        "the page differs from tests/golden/report.html; see the file's header: {html}"
+    );
+}
+
+#[test]
+fn a_finding_shows_its_evidence_and_a_superseded_object_its_replacement() {
+    let (report, options) = full();
+    let html = render(&report, &project(), &Template::default(), &options);
+    // The subject's own source is not repeated; another one is named.
+    at(
+        &html,
+        "Evidence:<br><code>#1.Width</code> (exact)<br><code>ifc:structure.ifc</code> <code>#77/body</code> (not exact)",
+    );
+    at(&html, "Superseded objects");
+    at(&html, "same id and body");
+    // The inputs, with the digest the host states.
+    at(&html, "<code>example.walls</code> version 1.2.0");
+    at(&html, &format!("sha256:{}", "0a".repeat(32)));
+}
+
+#[test]
+fn what_was_not_evaluated_is_counted_wherever_the_status_is() {
+    // Beside findings, on the cover and in the summary.
+    let html = render(&report(), &project(), &Template::default(), &options());
+    let status = "Not passed: 1 finding(s), and 1 outcome(s) not evaluated";
+    assert_eq!(html.matches(status).count(), 2, "{html}");
+
+    // A part of the check that did not run: never a pass, though the
+    // report itself is clean.
+    let options = Options {
+        not_run: full().1.not_run,
+        ..options()
+    };
+    let html = render(
+        &Report::default(),
+        &project(),
+        &Template::default(),
+        &options,
+    );
+    at(
+        &html,
+        "Incomplete: nothing found, but 1 part(s) of the check not run",
+    );
+    at(
+        &html,
+        "<td>3. Long names</td><td>applicability: not supported</td>",
+    );
+    assert!(!html.contains("Passed:"), "{html}");
+    assert!(!html.contains("Every outcome was evaluated"), "{html}");
+
+    // Rules that checked nothing are named under a pass.
+    let mut vacuous = full().0;
+    vacuous.findings.clear();
+    vacuous.not_evaluated.clear();
+    let html = render(
+        &vacuous,
+        &project(),
+        &Template::default(),
+        &Options::new(""),
+    );
+    at(&html, "Passed:");
+    at(&html, "1 rule(s) selected no object.");
+    // Without recorded statuses, the page says what it cannot say.
+    let html = render(
+        &Report::default(),
+        &project(),
+        &Template::default(),
+        &Options::new(""),
+    );
+    at(&html, "This run recorded no rule statuses");
+}
+
+/// Every text a model, package, reviewer or host states, hostile.
+#[test]
+#[allow(clippy::too_many_lines)] // One field after another.
+fn hostile_text_stays_text_everywhere() {
+    const EVIL: &str =
+        "\"'><script>alert(1)</script></style><img src=x onerror=y>{{tables}}\u{0}\u{202e}&amp;";
+    let evil = || EVIL.to_owned();
+    let source = || SourceId::new("ifc", EVIL).unwrap();
+    let id = || ObjectId::new(source(), EVIL).unwrap();
+    let rule = RuleId::new("evil").unwrap();
+    let project = Project::new(vec![
+        Object::new(id(), EVIL).with_external_id(ExternalId::new("ifc-globalid", EVIL).unwrap()),
+    ])
+    .unwrap();
+    let place = || Place {
+        id: id(),
+        name: Some(evil()),
+    };
+    let location = Location {
+        storeys: vec![place()],
+        spaces: vec![Place {
+            id: id(),
+            name: None,
+        }],
+        unresolved: Some(evil()),
+    };
+    let mut decision = decided();
+    decision.author = evil();
+    decision.assigned_to = Some(evil());
+    decision.priority = Some(evil());
+    decision.labels = vec![evil()];
+    let mut finding = Finding::new(rule.clone(), id(), Severity::Error, EVIL).with_related([id()]);
+    finding.categories = vec![evil()];
+    finding.evidence = vec![Evidence::exact(wall(1).source, EVIL)];
+    finding.location = Some(location.clone());
+    finding.decision = Some(decision);
+    let explanation = axioval_ir::Explanation {
+        entries: vec![axioval_ir::ExplanationEntry {
+            path: evil(),
+            kind: evil(),
+            label: Some(evil()),
+            value: Some(evil()),
+            not_evaluated: None,
+            deciding: true,
+        }],
+        truncated: false,
+    };
+    finding.explanation = Some(explanation.clone());
+    // The contract refuses such names of a table and its columns.
+    let mut table = ReportTable::grouped(
+        rule.clone(),
+        "takeoff",
+        vec!["group".to_owned()],
+        vec![ReportColumn::text("text")],
+    )
+    .unwrap();
+    table
+        .push_group_row(
+            Scope::Project,
+            vec![evil()],
+            vec![ReportValue::Text { value: evil() }],
+        )
+        .unwrap();
+    let report = Report {
+        findings: vec![finding],
+        not_evaluated: vec![NotEvaluated {
+            rule_id: rule,
+            scope: id().into(),
+            reason: NotEvaluatedReason::InvalidEvidence,
+            message: evil(),
+            location: Some(location),
+            explanation: Some(explanation),
+        }],
+        tables: vec![table],
+        superseded: vec![Superseded {
+            object: id(),
+            by: id(),
+            reason: SupersessionReason::new(SupersessionKind::Declared, EVIL),
+        }],
+        ..Report::default()
+    };
+    let options = Options {
+        title: evil(),
+        date: evil(),
+        external_id_scheme: Some("ifc-globalid".to_owned()),
+        inputs: vec![Input {
+            role: InputRole::Zones,
+            name: evil(),
+            version: Some(evil()),
+            digest: Some(evil()),
+        }],
+        not_run: vec![NotRun {
+            name: evil(),
+            reasons: vec![evil()],
+        }],
+    };
+    let html = render(&report, &project, &Template::default(), &options);
+    for live in ["<script", "<img", "\"'>", "\u{0}", "&amp;lt;"] {
+        assert!(!html.contains(live), "{live:?}: {html}");
+    }
+    // One style element, closed once; a placeholder in a text is a text.
+    assert_eq!(html.matches("</style>").count(), 1);
+    assert_eq!(html.matches("id=\"tables\"").count(), 1);
+    at(&html, "{{tables}}\u{fffd}");
+    // Every tag is one the sink or the template writes.
+    let known = [
+        "!DOCTYPE", "a", "body", "br", "code", "dd", "div", "dl", "dt", "em", "h1", "h2", "h3",
+        "head", "header", "html", "li", "main", "meta", "ol", "p", "section", "span", "strong",
+        "style", "table", "tbody", "td", "th", "thead", "title", "tr",
+    ];
+    for tag in html.split('<').skip(1) {
+        let name: String = tag
+            .trim_start_matches('/')
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '!')
+            .collect();
+        assert!(known.contains(&name.as_str()), "<{name}: {html}");
+    }
+}
+
+#[test]
+fn rules_whose_ids_differ_only_in_punctuation_keep_their_own_anchors() {
+    let mut report = Report::default();
+    for rule in ["pack/a.b", "pack/a-b", "pack/a_b"] {
+        report.findings.push(Finding::new(
+            RuleId::new(rule).unwrap(),
+            wall(1),
+            Severity::Info,
+            "x",
+        ));
+    }
+    let html = render(&report, &project(), &Template::default(), &options());
+    let ids: Vec<&str> = html
+        .split("id=\"")
+        .skip(1)
+        .filter_map(|rest| rest.split('"').next())
+        .collect();
+    let unique: std::collections::BTreeSet<&&str> = ids.iter().collect();
+    assert_eq!(unique.len(), ids.len(), "{ids:?}");
+}
+
+/// A template states its own title and logo as literal markup.
+#[test]
+fn a_template_states_its_own_title_and_logo() {
+    let template = Template::parse(
+        "<title>Office</title><style>{{style}}</style>\n\
+         <p class=\"logo\">Example Office</p>\n{{cover}}{{not-evaluated}}{{summary}}",
+    )
+    .unwrap();
+    let html = render(&report(), &project(), &template, &options());
+    assert!(at(&html, "Example Office") < at(&html, "id=\"cover\""));
+}
+
+/// 30,000 outcomes: the page grows with the report and no faster.
+#[test]
+fn a_large_report_renders_in_linear_size() {
+    let render_of = |count: u32| {
+        let mut large = Report::default();
+        for n in 0..count / 2 {
+            let rule = RuleId::new(format!("rule-{}", n % 40)).unwrap();
+            let mut finding = Finding::new(
+                rule.clone(),
+                wall(1_000_000 + n),
+                Severity::Warning,
+                "the clear width is less than 0.9 m",
+            );
+            finding.evidence = vec![Evidence::exact(wall(1).source, format!("#{n}"))];
+            large.findings.push(finding);
+            large.not_evaluated.push(NotEvaluated {
+                rule_id: rule,
+                scope: wall(1_000_000 + n).into(),
+                reason: NotEvaluatedReason::IncompleteEvidence,
+                message: "the source states no width".to_owned(),
+                location: None,
+                explanation: None,
+            });
+        }
+        let project = Project::new(
+            (0..count / 2)
+                .map(|n| Object::new(wall(1_000_000 + n), "IfcDoor"))
+                .collect(),
+        )
+        .unwrap();
+        let start = std::time::Instant::now();
+        let html = render(&large, &project, &Template::default(), &options());
+        println!(
+            "{count} outcomes: {} bytes, {:?}",
+            html.len(),
+            start.elapsed()
+        );
+        assert_eq!(html.matches("<tr><td>").count(), count as usize + 40);
+        html.len()
+    };
+    let (small, large) = (render_of(3_000), render_of(30_000));
+    assert!(large < small * 11, "{small} then {large}");
 }

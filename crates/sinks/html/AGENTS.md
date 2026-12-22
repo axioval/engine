@@ -17,9 +17,20 @@ Self-contained HTML reports of a check run, rendered from a template.
   unknown table value reads `not evaluated`, and an interval shows both
   bounds with full precision; never round a bound or collapse an
   interval into one number.
+- The status line counts what was not evaluated and not run beside the
+  findings, on the cover too: `Options::not_run` (a part of the check the
+  report knows nothing of) keeps a clean report from reading as passed.
+  Superseded objects are listed under the not-evaluated outcomes.
+- Every word the sink writes is in `src/labels.rs`, so a translation
+  touches nothing else. Never inline a label in the rendering code.
+- Inputs and digests are the host's words (`Options::inputs`); never
+  compute a digest here.
 - Deterministic: the caller supplies the date; never read the clock.
   Sections follow report order; rules and categories are sorted.
 - PDF is the host's step: printing this HTML through a browser. Never add
   a browser or a PDF writer here.
 - Run `cargo test -p axioval-html`; `tests/html.rs` renders the default
-  and custom templates.
+  and custom templates and hostile text in every field.
+  `tests/golden/report.html` is the default page: rewrite it with
+  `AXIOVAL_BLESS=1` only for a change meant to alter it, and look at the
+  page in a browser, on screen and printed.

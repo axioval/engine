@@ -434,14 +434,14 @@ and the sink executes no code from a template or a rule package.
 
 | Placeholder | Content |
 |---|---|
-| `{{title}}`, `{{date}}` | `Options::title` and `Options::date`, escaped; may repeat |
+| `{{title}}`, `{{date}}` | `Options::title` and `Options::date`, escaped; may repeat; an empty date writes nothing |
 | `{{style}}` | the built-in style sheet (`DEFAULT_STYLE`), for inside `<style>`; may repeat |
-| `{{cover}}` | title, date, overall status (not passed, incomplete or passed, as the CLI's exit status) and the sources |
+| `{{cover}}` | title, date, overall status (not passed, incomplete or passed, as the CLI's exit status) with the findings and everything left open counted together, the sources, and the inputs the host states (`Options::inputs`: rulesets with their versions, supplied files with their digests) |
 | `{{summary}}` | findings by severity, not-evaluated outcomes, rules, tables, decisions and stale decisions, counted |
 | `{{rules}}` | per rule: status (from `Report::rules` when recorded), objects checked, findings, not-evaluated outcomes, tables |
 | `{{categories}}` | findings counted per rule and category path |
-| `{{findings}}` | per rule, every finding: severity, object (scope, kind, alias), categories and message, related objects, storeys and spaces, decision with its thread |
-| `{{not-evaluated}}` | every not-evaluated outcome: rule, object, reason, message, location |
+| `{{findings}}` | per rule, every finding: severity, object (kind, alias, scope), categories and message, related objects, each evidence locator with its exactness, finding id, storeys and spaces, decision with its thread; the location and decision columns only when some finding has one |
+| `{{not-evaluated}}` | the parts of the check that did not run (`Options::not_run`) and why; per rule, every not-evaluated outcome: reason, object, message, location; the superseded objects |
 | `{{stale-decisions}}` | decisions naming no finding of this run |
 | `{{tables}}` | every report table: units in the header, an exact value, an interval as both bounds (`2.999999 – 3.000001`), an unknown one as `not evaluated` |
 
@@ -450,21 +450,53 @@ refuses an unknown placeholder, a section placed twice, an unclosed `{{`,
 and a template without `{{summary}}` or `{{not-evaluated}}`
 (`TemplateError`), so no report hides that its run was incomplete.
 
+A template states its own title and logo as literal HTML, and may use
+`{{title}}` or its own text. This one puts an office's name first, leaves
+out the rules and categories, and shows the takeoff before the findings:
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Example Office: {{title}}</title>
+<style>{{style}} .logo { font-weight: 700; letter-spacing: 0.08em; }</style></head>
+<body><p class="logo">EXAMPLE OFFICE</p>
+{{cover}}<main>{{summary}}{{tables}}{{findings}}{{not-evaluated}}</main></body>
+</html>
+```
+
+A logo as an image is inline SVG or a `data:` URI. The sink copies a
+template's literal text unchanged, so what else that text references or
+runs is its author's responsibility; the built-in template also carries a
+content security policy that lets a browser load nothing and run nothing.
+
+**Never a pass by omission.** The status line counts not-evaluated
+outcomes and parts not run beside the findings. A host that left something
+out of the check states it in `Options::not_run`, and the report reads
+`Incomplete` even when its outcomes are clean. Skipped rules and rules that
+selected no object are counted under the status, and a report without rule
+statuses says that rules reporting nothing are not listed.
+
 **Self-contained and print-ready.** The style is inline, and nothing
 outside the file is referenced: no script, stylesheet, font or image. Every
-text from the report or project is escaped. The built-in style lays the
-report out on A4 pages for print: the cover on its own page, each section
-starting a page, table headers repeated and rows kept whole.
+text from the report or project is escaped, and a control character shows
+as U+FFFD. The built-in style lays the
+report out on numbered A4 pages for print: the cover on its own page, the
+findings, not-evaluated outcomes and tables each starting a page, table
+headers repeated and rows kept whole. The page is written in time and size
+linear in the report: 30,000 outcomes make about 7 MB.
+
+**Language.** The sink's own words are English, all in one module
+(`labels.rs`); a report's texts are copied as stated.
 
 **Numbers are never rounded.** Each is written with its shortest exact
 representation, so an interval's two bounds never print as one value.
 
-**Deterministic.** The caller supplies the date; nothing reads the clock.
-Findings follow report order within each rule, rules and categories are
+**Deterministic.** The caller supplies the date or leaves it out; nothing
+reads the clock. Findings follow report order within each rule, rules and categories are
 sorted, so identical input renders identical bytes.
 
 **PDF** is printing this HTML, outside the engine: a browser's print
-dialog, or a headless browser (`chromium --headless --print-to-pdf=report.pdf
-report.html`). The sink writes no PDF and depends on no browser.
+dialog, or a headless browser (`chromium --headless --no-pdf-header-footer
+--print-to-pdf=report.pdf report.html`). The sink writes no PDF and depends on no browser.
 
 An expression rule's finding or not-evaluated outcome shows its deciding path under the message (`<ol class="why">`), one line per step, `cover (requirement.compare.left) = 0.035 m`; see [Explanations](./ir.md#explanations). A BCF topic of one lists the same lines after `Why:` in its description.

@@ -82,6 +82,7 @@ impl Case {
     fn run(&self, args: &[&str]) -> Output {
         Command::new(env!("CARGO_BIN_EXE_axioval"))
             .current_dir(&self.dir)
+            .env_remove("SOURCE_DATE_EPOCH")
             .args(args)
             .output()
             .unwrap()
@@ -174,13 +175,21 @@ fn an_untranslatable_specification_is_listed_and_the_rest_still_run() {
     assert_eq!(specifications[0]["gaps"].as_array().unwrap().len(), 1);
     assert!(specifications[1].get("gaps").is_none());
 
-    // Nothing found, but a specification did not run: never a pass.
+    // Nothing found, but a specification did not run: never a pass, on the
+    // HTML report's cover neither.
+    let page = case.dir.join("report.html");
     let output = case.check(
         &ids(&[UNTRANSLATABLE, FIRE_RATING]),
         &model(&[1, 2, 3, 4]),
-        &[],
+        &["--html", page.to_str().unwrap()],
     );
     assert_eq!(output.status.code(), Some(4), "{}", stderr(&output));
+    let html = std::fs::read_to_string(&page).unwrap();
+    assert!(!html.contains("Passed:"), "{html}");
+    assert!(html.contains("1 part(s) of the check not run"), "{html}");
+    assert!(html.contains("<td>1. Long names</td>"), "{html}");
+    // Nobody stated a date, so the page shows none and reads no clock.
+    assert!(!html.contains("class=\"date\""), "{html}");
 }
 
 #[test]

@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<title>Ground floor</title>
+<style>
+:root {
+  --ink: #1b1f24;
+  --muted: #56606c;
+  --line: #d4d9e0;
+  --head: #eef1f5;
+  --failed: #b42318;
+  --incomplete: #8a5000;
+  --passed: #1f6f36;
+  --unknown: #e9e9e9;
+  --bounded: #f1f5fb;
+}
+* { box-sizing: border-box; }
+html { color: var(--ink); background: #fff; }
+body {
+  margin: 0 auto;
+  max-width: 76rem;
+  padding: 2rem 1.5rem 4rem;
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+h1 { font-size: 2.1rem; line-height: 1.2; font-weight: 650; margin: 0 0 0.4rem; overflow-wrap: anywhere; }
+h2 { font-size: 1.4rem; font-weight: 650; margin: 3rem 0 0.75rem; border-bottom: 2px solid var(--ink); padding-bottom: 0.25rem; }
+h3 { font-size: 1.05rem; font-weight: 650; margin: 1.75rem 0 0.5rem; overflow-wrap: anywhere; }
+p { margin: 0 0 0.5rem; }
+a { color: inherit; text-decoration-color: var(--muted); text-underline-offset: 0.15em; }
+code { font: 0.88em/1.4 ui-monospace, "SFMono-Regular", Menlo, Consolas, "DejaVu Sans Mono", monospace; overflow-wrap: anywhere; }
+h1, code, .kind, dd, td, li { unicode-bidi: isolate; }
+.muted, .empty, .legend, .date { color: var(--muted); }
+.legend { max-width: 60rem; }
+.cover { padding: 3rem 0 1.5rem; }
+.status { display: inline-block; margin: 1rem 0; padding: 0.45rem 0.85rem; border-radius: 3px; font-weight: 600; color: #fff; }
+.status-failed { background: var(--failed); }
+.status-incomplete { background: var(--incomplete); }
+.status-passed { background: var(--passed); }
+.cover dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.5rem 1.5rem; margin: 1rem 0 0; }
+.cover dt { color: var(--muted); }
+.cover dd { margin: 0; overflow-wrap: anywhere; }
+.cover dd p { margin: 0 0 0.25rem; }
+.wide { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; margin: 0.5rem 0 1rem; }
+th, td { text-align: left; vertical-align: top; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--line); }
+thead th { background: var(--head); font-weight: 600; vertical-align: bottom; }
+.fixed { table-layout: fixed; }
+.fixed th, .fixed td { overflow-wrap: anywhere; }
+.col-number { width: 4em; }
+.col-severity { width: 6.5em; }
+.col-reason { width: 8.5em; }
+.col-object { width: 28%; }
+.col-location { width: 15%; }
+.col-decision { width: 20%; }
+td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
+td.number { white-space: nowrap; }
+td.unknown { background: var(--unknown); font-style: italic; color: var(--muted); }
+td.bounded { background: var(--bounded); }
+.counts { width: auto; min-width: 24rem; }
+.counts th { font-weight: 400; }
+.counts .main th, .counts .main td { font-weight: 650; }
+.severity-error, .state-failed { color: var(--failed); font-weight: 600; }
+.severity-warning, .state-open, .reason { color: var(--incomplete); font-weight: 600; }
+.state-passed { color: var(--passed); font-weight: 600; }
+.kind { font-weight: 600; }
+.note { margin: 0.35rem 0 0; font-size: 0.9em; color: var(--muted); }
+.decision p { margin: 0 0 0.2rem; }
+.changed { color: var(--failed); font-weight: 600; }
+ol.why { margin: 0.35rem 0 0; padding-left: 1.4em; font-size: 0.9em; color: var(--muted); }
+@page {
+  size: A4;
+  margin: 16mm 14mm 18mm;
+  @bottom-right { content: counter(page) " / " counter(pages); font: 8pt sans-serif; color: #56606c; }
+}
+@media print {
+  body { max-width: none; padding: 0; font-size: 9pt; }
+  .cover { padding-top: 30mm; break-after: page; }
+  #findings, #not-evaluated, #tables { break-before: page; }
+  h2, h3, .legend { break-after: avoid; }
+  .wide { overflow: visible; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  .status, td.unknown, td.bounded, thead th { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+
+</style>
+</head>
+<body>
+<header class="cover" id="cover">
+<h1>Ground floor</h1>
+<p class="date">2026-09-26T10:00:00Z</p>
+<p class="status status-failed">Not passed: 2 finding(s), and 1 outcome(s) not evaluated and 1 part(s) of the check not run</p>
+<p>1 rule(s) selected no object.</p>
+<dl>
+<dt>Sources</dt>
+<dd><p><code>ifc:model.ifc</code></p><p><code>ifc:structure.ifc</code></p></dd>
+<dt>Rulesets</dt>
+<dd><p><code>example.walls</code> version 1.2.0</p></dd>
+<dt>Terrain</dt>
+<dd><p><code>site.xml</code><br><code class="muted">sha256:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a</code></p></dd>
+<dt>Findings</dt>
+<dd>2</dd>
+<dt>Not evaluated</dt>
+<dd>1</dd>
+</dl>
+</header>
+
+<main>
+<section id="summary">
+<h2>Summary</h2>
+<p class="status status-failed">Not passed: 2 finding(s), and 1 outcome(s) not evaluated and 1 part(s) of the check not run</p>
+<p>1 rule(s) selected no object.</p>
+<table class="counts">
+<tbody>
+<tr class="main"><th scope="row">Findings</th><td class="number">2</td></tr>
+<tr><th scope="row">Errors</th><td class="number">1</td></tr>
+<tr><th scope="row">Warnings</th><td class="number">1</td></tr>
+<tr><th scope="row">Information</th><td class="number">0</td></tr>
+<tr class="main"><th scope="row">Not evaluated</th><td class="number">1</td></tr>
+<tr class="main"><th scope="row">Not run</th><td class="number">1</td></tr>
+<tr><th scope="row">Rules with outcomes or tables</th><td class="number">5</td></tr>
+<tr><th scope="row">Report tables</th><td class="number">1</td></tr>
+<tr><th scope="row">Findings accepted</th><td class="number">0</td></tr>
+<tr><th scope="row">Findings rejected</th><td class="number">1</td></tr>
+<tr><th scope="row">Findings open or undecided</th><td class="number">1</td></tr>
+<tr><th scope="row">Stale decisions</th><td class="number">0</td></tr>
+<tr><th scope="row">Superseded objects</th><td class="number">1</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="rules">
+<h2>Rules</h2>
+<table>
+<thead><tr><th scope="col">Rule</th><th scope="col">Status</th><th scope="col" class="number">Checked</th><th scope="col" class="number">Findings</th><th scope="col" class="number">Not evaluated</th><th scope="col" class="number">Tables</th></tr></thead>
+<tbody>
+<tr><td><code>cover</code></td><td class="state-failed">failed</td><td class="number">4</td><td class="number">1</td><td class="number">0</td><td class="number">0</td></tr>
+<tr><td><code>doors</code></td><td class="state-open">not evaluated</td><td class="number">1</td><td class="number">0</td><td class="number state-open">1</td><td class="number">0</td></tr>
+<tr><td><code>slabs</code></td><td class="state-passed">passed</td><td class="number">12</td><td class="number">0</td><td class="number">0</td><td class="number">0</td></tr>
+<tr><td><code>stairs</code></td><td class="muted">nothing selected</td><td class="number">0</td><td class="number">0</td><td class="number">0</td><td class="number">0</td></tr>
+<tr><td><code>walls</code></td><td class="state-failed">failed</td><td class="number">2</td><td class="number">1</td><td class="number">0</td><td class="number">1</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="categories">
+<h2>Categories</h2>
+<table>
+<thead><tr><th scope="col">Rule</th><th scope="col">Category</th><th scope="col" class="number">Findings</th></tr></thead>
+<tbody>
+<tr><td><code>walls</code></td><td>external / load-bearing</td><td class="number">1</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="findings">
+<h2>Findings</h2>
+<h3 id="findings:cover">Rule <code>cover</code></h3>
+<table class="fixed">
+<thead><tr><th scope="col" class="col-number">No.</th><th scope="col" class="col-severity">Severity</th><th scope="col" class="col-object">Object</th><th scope="col">Finding</th><th scope="col" class="col-location">Location</th><th scope="col" class="col-decision">Decision</th></tr></thead>
+<tbody>
+<tr><td>2</td><td class="severity-warning">warning</td><td><code>source ifc:structure.ifc</code></td><td>states no exposure class</td><td></td><td class="decision"><span class="muted">undecided</span></td></tr>
+</tbody>
+</table>
+<h3 id="findings:walls">Rule <code>walls</code></h3>
+<table class="fixed">
+<thead><tr><th scope="col" class="col-number">No.</th><th scope="col" class="col-severity">Severity</th><th scope="col" class="col-object">Object</th><th scope="col">Finding</th><th scope="col" class="col-location">Location</th><th scope="col" class="col-decision">Decision</th></tr></thead>
+<tbody>
+<tr><td>1</td><td class="severity-error">error</td><td><span class="kind">IfcWall</span> <code>0000000000000000000001</code><br><code class="muted">ifc:model.ifc/#1</code></td><td><span class="muted">external / load-bearing</span><br>thinner than &lt;script&gt;alert(1)&lt;/script&gt; &amp; 0.2 m<p class="note">Related:<br><span class="kind">IfcWall</span><br><code class="muted">ifc:model.ifc/#2</code></p><p class="note">Evidence:<br><code>#1.Width</code> (exact)<br><code>ifc:structure.ifc</code> <code>#77/body</code> (not exact)</p></td><td>Storey: EG</td><td class="decision"><p><strong>rejected</strong> by reviewer, 2026-09-27T08:00:00Z</p><p class="muted">assigned to structure</p></td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="not-evaluated">
+<h2>Not evaluated</h2>
+<h3>Not run</h3>
+<p class="legend">These parts of the check did not run at all, so nothing in this report speaks for them.</p>
+<table>
+<thead><tr><th scope="col">Part of the check</th><th scope="col">Reason</th></tr></thead>
+<tbody>
+<tr><td>3. Long names</td><td>applicability: not supported</td></tr>
+</tbody>
+</table>
+<p class="legend">These were neither passed nor found: the run did not decide them, and the model has not passed them.</p>
+<h3 id="not-evaluated:doors">Rule <code>doors</code></h3>
+<table class="fixed">
+<thead><tr><th scope="col" class="col-number">No.</th><th scope="col" class="col-reason">Reason</th><th scope="col" class="col-object">Object</th><th scope="col">Message</th></tr></thead>
+<tbody>
+<tr><td>1</td><td class="reason">missing service</td><td><span class="kind">IfcWall</span><br><code class="muted">ifc:model.ifc/#2</code></td><td>no geometry</td></tr>
+</tbody>
+</table>
+<h3>Superseded objects</h3>
+<p class="legend">These objects were not evaluated on their own: each was declared superseded by the object evaluated in its place.</p>
+<table class="fixed">
+<thead><tr><th scope="col">Object</th><th scope="col">Evaluated in its place</th><th scope="col">Reason</th></tr></thead>
+<tbody>
+<tr><td><code>ifc:structure.ifc/#5</code></td><td><span class="kind">IfcWall</span> <code>0000000000000000000001</code><br><code class="muted">ifc:model.ifc/#1</code></td><td>same id and body</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="stale-decisions">
+<h2>Stale decisions</h2>
+<p class="empty">Every decision carried over names a finding of this run.</p>
+</section>
+
+<section id="tables">
+<h2>Tables</h2>
+<p class="legend">A shaded value <em>a – b</em> is known only to lie between its bounds; <em>not evaluated</em> was not measured, and the rule's not-evaluated outcomes say why.</p>
+<h3 id="table:walls:takeoff"><code>walls</code> · takeoff</h3>
+<div class="wide">
+<table>
+<thead><tr><th scope="col">Scope</th><th scope="col">storey</th><th scope="col" class="number">count</th><th scope="col" class="number">sum_area [m²]</th></tr></thead>
+<tbody>
+<tr><td><code>project</code></td><td>EG</td><td class="number exact">2</td><td class="number bounded">2.999999 – 3.000001</td></tr>
+<tr><td><code>project</code></td><td>OG</td><td class="number exact">1</td><td class="unknown">not evaluated</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+</main>
+</body>
+</html>

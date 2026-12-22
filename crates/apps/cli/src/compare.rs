@@ -241,7 +241,7 @@ pub fn compare(mut args: CompareArgs) -> Result<Outcome, Box<dyn Error>> {
         &output,
         &project,
         (bounds, bodies),
-        BTreeMap::new(),
+        crate::Ran::default(),
         args.output,
     )?;
     Ok(Outcome::of(&output.report))

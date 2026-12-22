@@ -556,8 +556,9 @@ struct OutputArgs {
     /// Also write the report as one self-contained HTML file: a cover, the
     /// summary, rules, categories, findings with their locations and
     /// decisions, not-evaluated outcomes and report tables, laid out to
-    /// print (a browser prints it as a PDF). Dated `SOURCE_DATE_EPOCH`
-    /// when set, else now.
+    /// print (a browser prints it as a PDF). Undated, so the same inputs
+    /// write the same bytes, unless `--html-date` or `SOURCE_DATE_EPOCH`
+    /// states a date.
     #[arg(long, value_name = "FILE")]
     html: Option<PathBuf>,
     /// The HTML report's template instead of the built-in one: HTML with
@@ -573,6 +574,10 @@ struct OutputArgs {
         requires = "html"
     )]
     html_title: String,
+    /// The date the HTML report shows, written as given. Defaults to
+    /// `SOURCE_DATE_EPOCH` when set, else the report shows none.
+    #[arg(long, value_name = "TEXT", requires = "html")]
+    html_date: Option<String>,
     /// `--html-template`, parsed before the run by [`OutputArgs::prepare`].
     #[arg(skip)]
     template: Option<html::Template>,
@@ -1299,7 +1304,7 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
     if args.locate == Locate::Geometry && !args.geometry {
         return Err("`--locate geometry` needs `--geometry` to derive spaces from bodies".into());
     }
-    let labels = rule_labels(&rulesets);
+    let ran = Ran::new(&rulesets, translated.is_some());
     let decisions: Option<Decisions> = args.decisions.as_deref().map(load).transpose()?;
     let reviewed: Option<Vec<u8>> = args
         .decisions_from
@@ -1337,7 +1342,7 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
     }
     let mut unmatched = Vec::new();
     if let (Some(bytes), Some(path)) = (&reviewed, &args.decisions_from) {
-        let imported = bcf::import(bytes, &result, session.project(), &labels)
+        let imported = bcf::import(bytes, &result, session.project(), &ran.labels)
             .map_err(|error| format!("{}: {error}", path.display()))?;
         result.apply_decisions(&imported.decisions)?;
         unmatched = imported.unmatched.into_iter().map(Into::into).collect();
@@ -1377,7 +1382,7 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
         &output,
         session.project(),
         (bounds, bodies),
-        labels,
+        ran,
         args.output,
     )?;
     clock.finish("outputs");
@@ -1969,6 +1974,101 @@ fn rule_labels(rulesets: &[RuleSetPackage]) -> BTreeMap<String, Vec<String>> {
     labels
 }
 
+/// What the outputs say of the rulesets a run took.
+#[derive(Default)]
+pub(crate) struct Ran {
+    /// The BCF labels of every rule (see [`rule_labels`]).
+    labels: BTreeMap<String, Vec<String>>,
+    /// The rulesets the HTML cover lists.
+    rulesets: Vec<html::Input>,
+}
+
+impl Ran {
+    /// Of `rulesets`; `translated` ones stand for the document the result's
+    /// `ids` record names, so they are not listed as rulesets.
+    fn new(rulesets: &[RuleSetPackage], translated: bool) -> Self {
+        Self {
+            labels: rule_labels(rulesets),
+            rulesets: rulesets
+                .iter()
+                .filter(|_| !translated)
+                .map(|ruleset| html::Input {
+                    role: html::InputRole::Ruleset,
+                    name: ruleset.package.id.clone(),
+                    version: Some(ruleset.package.version.clone()),
+                    digest: None,
+                })
+                .collect(),
+        }
+    }
+}
+
+/// The inputs the HTML cover lists: `rulesets`, then every file `output`
+/// records, with the digest it records.
+fn html_inputs(output: &CheckOutput, rulesets: Vec<html::Input>) -> Vec<html::Input> {
+    let file = |role, name: String, version: Option<&String>, sha256: &str| html::Input {
+        role,
+        name,
+        version: version.cloned(),
+        digest: Some(format!("sha256:{sha256}")),
+    };
+    let mut inputs = rulesets;
+    inputs.extend(output.ids.iter().map(|record| html::Input {
+        role: html::InputRole::Requirements,
+        name: record.document.clone(),
+        version: None,
+        digest: None,
+    }));
+    inputs.extend(output.catalogue_files.iter().map(|record| {
+        file(
+            html::InputRole::Catalogue,
+            format!("{}: {}", record.catalogue, record.file),
+            record.version.as_ref(),
+            &record.sha256,
+        )
+    }));
+    inputs.extend(output.relation_files.iter().map(|record| {
+        file(
+            html::InputRole::Relation,
+            format!("{}: {}", record.relation, record.file),
+            None,
+            &record.sha256,
+        )
+    }));
+    inputs.extend(output.zone_files.iter().map(|record| {
+        file(
+            html::InputRole::Zones,
+            record.file.clone(),
+            None,
+            &record.sha256,
+        )
+    }));
+    inputs.extend(output.terrain_files.iter().map(|record| {
+        file(
+            html::InputRole::Terrain,
+            format!("{}: {}, {}", record.terrain, record.file, record.surface),
+            None,
+            &record.sha256,
+        )
+    }));
+    inputs
+}
+
+/// The specifications that ran none of their rules: a report of the rest
+/// must not read as passed.
+fn html_not_run(output: &CheckOutput) -> Vec<html::NotRun> {
+    output
+        .ids
+        .iter()
+        .flat_map(|record| &record.specifications)
+        .filter(|specification| !specification.gaps.is_empty())
+        .map(|specification| html::NotRun {
+            name: format!("{}. {}", specification.number, specification.name),
+            reasons: specification.gaps.clone(),
+        })
+        .collect()
+}
+
 /// Each meshed object's triangles, to draw BCF snapshots from.
 pub(crate) type Meshes = BTreeMap<ObjectId, bcf_snapshot::Mesh>;
 
@@ -1985,7 +2085,7 @@ pub(crate) fn snapshot_meshes(kept: BTreeMap<ObjectId, geometry::KeptMesh>) -> M
 /// Writes a result as `args` asks: JSON to stdout or `--report`, a summary,
 /// a BCF archive, and diagnostics to stderr. `bounds` are the measured
 /// objects' extents with `--geometry`, which fit the BCF cameras;
-/// `rule_labels` label each rule's topics (see [`rule_labels`]).
+/// `ran` labels each rule's topics and names the rulesets.
 ///
 /// Everything is built before anything is written, so a run that fails
 /// leaves no partial output behind.
@@ -1993,11 +2093,11 @@ pub(crate) fn emit(
     output: &CheckOutput,
     project: &Project,
     (bounds, meshes): (Option<BTreeMap<ObjectId, bcf::Bounds>>, Option<Meshes>),
-    rule_labels: BTreeMap<String, Vec<String>>,
+    ran: Ran,
     args: OutputArgs,
 ) -> Result<(), Box<dyn Error>> {
     let json = serde_json::to_string_pretty(output)? + "\n";
-    let documents = documents(output, project, &args)?;
+    let documents = documents(output, project, ran.rulesets, &args)?;
     let archive = match &args.bcf {
         Some(path) => {
             let date = match args.bcf_date {
@@ -2022,7 +2122,7 @@ pub(crate) fn emit(
                 section_box: args.bcf_view.section_box,
                 frame_witness: args.bcf_view.frame_witness,
                 bounds,
-                rule_labels,
+                rule_labels: ran.labels,
                 ..bcf::Options::new(args.bcf_author, date)
             };
             let export = if args.bcf_view.snapshots {
@@ -2089,6 +2189,7 @@ type Document = (PathBuf, Vec<u8>);
 fn documents(
     output: &CheckOutput,
     project: &Project,
+    rulesets: Vec<html::Input>,
     args: &OutputArgs,
 ) -> Result<Vec<Document>, Box<dyn Error>> {
     let mut documents = Vec::new();
@@ -2102,10 +2203,18 @@ fn documents(
         documents.push((path.clone(), bytes));
     }
     if let Some(path) = &args.html {
+        // Never the clock: a report nobody dated shows no date.
+        let date = match (&args.html_date, std::env::var_os("SOURCE_DATE_EPOCH")) {
+            (Some(date), _) => date.clone(),
+            (None, Some(_)) => timestamp()?,
+            (None, None) => String::new(),
+        };
         let options = html::Options {
             title: args.html_title.clone(),
             external_id_scheme: Some(bcf::IFC_GLOBAL_ID_SCHEME.to_owned()),
-            ..html::Options::new(timestamp()?)
+            inputs: html_inputs(output, rulesets),
+            not_run: html_not_run(output),
+            ..html::Options::new(date)
         };
         let template = args.template.clone().unwrap_or_default();
         let text = html::render(&output.report, project, &template, &options);

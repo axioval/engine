@@ -152,7 +152,7 @@
         "clearance_checks"
       ]
     },
-    "component_visibility::of::assess_sight": {
+    "component_visibility::of::survey_sights": {
       "count": 1,
       "searchOnly": "obstruction-search",
       "reason": "searches the sight lines from a component's centre for obstructing objects"

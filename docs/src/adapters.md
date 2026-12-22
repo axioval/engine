@@ -1525,8 +1525,10 @@ elsewhere blocks nothing.
 Answers are cached per derivation and subject, so counting per space measures
 each component once.
 
-`AxiolidSightService` answers lines of sight with the kernel's certified
-`line_of_sight` (axiolid-inspect 0.3.1). A visible answer is one ray, checked
+`AxiolidSightService` answers lines of sight with the two arguments of the
+kernel's certified `line_of_sight` (axiolid-inspect 0.3.1), searched by the
+adapter itself (`sight::view`) with less work and a stricter test of what
+stands behind a convex blocker (see [Lines of sight](./performance.md#lines-of-sight-and-exit-separations)). A visible answer is one ray, checked
 with exact predicates, that crosses a target triangle before any blocker
 triangle. A hidden answer covers every ray to the target by single blocker
 pieces: a triangle, two coplanar triangles of one mesh forming a convex

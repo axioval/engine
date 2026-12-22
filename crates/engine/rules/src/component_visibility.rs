@@ -2,7 +2,7 @@
 //! that must see the entrance doors, or a device that must be seen from
 //! nowhere.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
 use axioval_engine::template::Template;
@@ -10,7 +10,7 @@ use axioval_engine::template::Template;
 use axioval_engine::{
     CapabilityEvaluation, CompiledRule, NotEvaluatedReason, ParameterDescriptor,
     PlanSpanServiceHandle, RuleCapability, RuleContext, SightError, SightEvidence, SightOutcome,
-    SightRequest, SightServiceHandle, VerticalExtentServiceHandle,
+    SightServiceHandle, SightSurvey, VerticalExtentServiceHandle,
 };
 use axioval_ir::{Evidence, Object, ObjectId};
 
@@ -217,23 +217,45 @@ impl View {
             hidden: Vec::new(),
             evidence: vec![centre.evidence().clone(), extent.evidence().clone()],
         };
-        let all_blockers: Vec<ObjectId> = blockers.all().cloned().collect();
-        let sure_blockers: Vec<ObjectId> = blockers.matched.iter().cloned().collect();
-        for target in targets.all().filter(|target| *target != own) {
+        // Looked at together, so the service reads each blocker once.
+        let except_own = |list: &mut dyn Iterator<Item = &ObjectId>| -> Vec<ObjectId> {
+            list.filter(|object| *object != own).cloned().collect()
+        };
+        let looked_at = except_own(&mut targets.all());
+        let ask = |targets: &[ObjectId], past: Vec<ObjectId>| match SightSurvey::try_new(
+            eye,
+            targets.to_vec(),
+            past,
+            Some(radius),
+        ) {
+            Ok(survey) => services.sight.survey_sights(&survey),
+            Err(error) => vec![Err(error); targets.len()],
+        };
+        let answers = ask(&looked_at, except_own(&mut blockers.all()));
+        // Targets hidden by blockers whose selection is undecided are looked
+        // at again past the others alone.
+        let doubtful: Vec<ObjectId> = looked_at
+            .iter()
+            .zip(&answers)
+            .filter(|(_, answer)| {
+                answer
+                    .as_ref()
+                    .is_ok_and(|answer| hidden_in_doubt(answer, blockers, radius))
+            })
+            .map(|(target, _)| target.clone())
+            .collect();
+        let mut again: BTreeMap<ObjectId, Result<SightEvidence, SightError>> =
+            if doubtful.is_empty() {
+                BTreeMap::new()
+            } else {
+                let answers = ask(&doubtful, except_own(&mut blockers.matched.iter()));
+                doubtful.into_iter().zip(answers).collect()
+            };
+        for (target, answer) in looked_at.iter().zip(answers) {
             let selected = targets.matched.contains(target);
-            let except = |list: &[ObjectId]| -> Vec<ObjectId> {
-                list.iter()
-                    .filter(|blocker| *blocker != target && *blocker != own)
-                    .cloned()
-                    .collect()
-            };
-            let ask = |list: &[ObjectId]| {
-                SightRequest::try_new(eye, target.clone(), except(list), Some(radius))
-                    .and_then(|request| services.sight.assess_sight(&request))
-            };
-            let (seen, why) = match ask(&all_blockers) {
+            let (seen, why) = match answer {
                 Err(error) => (Seen::Maybe, describe(&error)),
-                Ok(answer) => view.classify(&answer, blockers, radius, || ask(&sure_blockers)),
+                Ok(answer) => view.classify(&answer, radius, again.remove(target)),
             };
             match (seen, selected) {
                 (Seen::No, _) => {
@@ -254,12 +276,13 @@ impl View {
 
     /// What one answer shows, with a reason when the target is undecided
     /// or, for a target known not in view, `hidden` when it is in range.
+    /// `without_undecided` is the answer past the surely selected blockers
+    /// alone, for a target others may hide ([`hidden_in_doubt`]).
     fn classify(
         &mut self,
         answer: &SightEvidence,
-        blockers: &Picked,
         radius: f64,
-        without_undecided: impl Fn() -> Result<SightEvidence, SightError>,
+        without_undecided: Option<Result<SightEvidence, SightError>>,
     ) -> (Seen, String) {
         let (near, far) = answer.distance_metres();
         let Some(outcome) = answer.outcome() else {
@@ -288,24 +311,20 @@ impl View {
                     )
                 }
             }
-            SightOutcome::Hidden { occluders }
-                if occluders
-                    .iter()
-                    .all(|occluder| blockers.matched.contains(occluder)) =>
-            {
-                self.evidence.push(answer.evidence().clone());
-                (Seen::No, "hidden".into())
-            }
-            SightOutcome::Hidden { .. } => match without_undecided() {
-                Ok(again) if matches!(again.outcome(), Some(SightOutcome::Hidden { .. })) => {
+            SightOutcome::Hidden { .. } => match without_undecided {
+                None => {
+                    self.evidence.push(answer.evidence().clone());
+                    (Seen::No, "hidden".into())
+                }
+                Some(Ok(again)) if matches!(again.outcome(), Some(SightOutcome::Hidden { .. })) => {
                     self.evidence.push(again.evidence().clone());
                     (Seen::No, "hidden".into())
                 }
-                Ok(_) => (
+                Some(Ok(_)) => (
                     Seen::Maybe,
                     "is hidden only by blockers whose selection is undecided".into(),
                 ),
-                Err(error) => (Seen::Maybe, describe(&error)),
+                Some(Err(error)) => (Seen::Maybe, describe(&error)),
             },
             SightOutcome::Undecided => (
                 Seen::Maybe,
@@ -315,6 +334,17 @@ impl View {
             ),
         }
     }
+}
+
+/// Whether a target in range is hidden by a blocker whose selection is
+/// undecided.
+fn hidden_in_doubt(answer: &SightEvidence, blockers: &Picked, radius: f64) -> bool {
+    answer.distance_metres().0 <= radius
+        && matches!(
+            answer.outcome(),
+            Some(SightOutcome::Hidden { occluders })
+                if !occluders.iter().all(|occluder| blockers.matched.contains(occluder))
+        )
 }
 
 fn describe(error: &SightError) -> String {

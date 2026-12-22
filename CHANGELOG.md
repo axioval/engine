@@ -230,6 +230,12 @@ All notable changes are documented here. This project follows Semantic Versionin
   one-sided bound until the kernel certifies the other way. Moves to
   axiolid-mesh-compile 0.3.51
   ([#413](https://github.com/axioval/engine/issues/413)).
+- `component-visibility` no longer takes a target as hidden by a convex
+  blocker standing behind it: the kernel's `line_of_sight` counts a target
+  past the plane of any one visible face of a box as behind the box, which
+  showed where all but a sliver of the target was hidden before it. It is
+  now undecided there
+  ([#515](https://github.com/axioval/engine/issues/515)).
 - The JSON contracts read every double back bit for bit in any host. That
   hung on another crate turning on `serde_json`'s `float_roundtrip`: a host
   using `axioval-ir` without the geometry kernel read some values one step
@@ -626,6 +632,18 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Changed
 
+- `component-visibility` and `exit-separation` no longer run without end on
+  ordinary residential models, with the same outcomes. A target's cover is
+  searched by the adapter with the kernel's exact arguments, stopping at a
+  point no blocker covers instead of cutting around it 50,000 times, and
+  each blocker is read once for all targets of one eye. A footprint is
+  united and indexed once per check, a pair of exits measured once per rule,
+  and a plan distance starts from triangles near each other. 60 walls and 40
+  pieces of furniture take 16 s on one thread, where 30 minutes did not do;
+  7 finely faceted doors take 0.4 s in place of 27 s. New:
+  `SightSurvey` and `SightService::survey_sights`, which defaults to one
+  `assess_sight` per target
+  ([#515](https://github.com/axioval/engine/issues/515)).
 - A definition may declare a parameter required that its capability leaves
   optional; its rules must then state it. It was refused, so a capability
   making a parameter optional broke every package that declared it

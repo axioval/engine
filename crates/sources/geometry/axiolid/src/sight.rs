@@ -28,20 +28,23 @@
 //! only when it lies surely beyond the requested range.
 
 use axiolid_core::{Point3, Vec3};
-use axiolid_inspect::{Sight, contains, line_of_sight};
+use axiolid_inspect::{Sight, contains};
 use axiolid_measure::{
     closest_point_on_triangle, closest_points_on_segments, closest_points_on_triangles,
 };
 use axiolid_mesh::TriMesh;
 use axioval_engine::{
-    SightError, SightEvidence, SightOutcome, SightRequest, SightService, SkyObstruction,
-    SkyObstructionRequest,
+    SightError, SightEvidence, SightOutcome, SightRequest, SightService, SightSurvey,
+    SkyObstruction, SkyObstructionRequest,
 };
 use axioval_ir::{Evidence, ObjectId};
 use std::f64::consts::FRAC_PI_2;
+use std::rc::Rc;
 
 use crate::free_space::within_bounds;
 use crate::geometry::{AxiolidGeometry, Extent, Triangle, mesh_extent, triangles};
+
+mod view;
 
 /// Relative rounding bound on a measured distance, and its absolute floor.
 const DISTANCE_SLACK: f64 = 1e-9;
@@ -89,106 +92,17 @@ impl AxiolidSightService {
 
 impl SightService for AxiolidSightService {
     fn assess_sight(&self, request: &SightRequest) -> Result<SightEvidence, SightError> {
-        let target = request.target();
-        if self.geometry.has_no_body(target) {
-            return Err(SightError::Unavailable(message!(
-                "target {target} has no body to be seen",
-                target
-            )));
-        }
-        let mesh = self.mesh(target, "target")?;
-        let [x, y, z] = request.eye();
-        let eye = Point3::new(x, y, z);
-        let distance = nearest(eye, mesh).ok_or_else(|| {
-            SightError::Unavailable(message!(
-                "target {target} has no triangles to be seen",
-                target
-            ))
-        })?;
-        // A tessellation lies within its chord deviation of the true surface.
-        let deviation = self
-            .geometry
-            .fidelity(target)
-            .map_err(|error| {
-                SightError::Unavailable(message!("target {target}: {error}", target, error))
-            })?
-            .deviation_metres();
-        let slack = DISTANCE_SLACK * (1.0 + distance) + deviation;
-        let bounds = ((distance - slack).max(0.0), distance + slack);
-        // The eye in model coordinates (#372).
-        let [x, y, z] = self
-            .geometry
-            .local_origin(&target.source)
-            .point_to_model(request.eye());
-        let locator = |what: &str| format!("line-of-sight:({x},{y},{z}):{target}:{what}");
-        let evidence = |what: &str| Evidence {
-            source: target.source.clone(),
-            locator: locator(what),
-            exact: deviation <= 0.0,
-            witness: None,
-        };
-        if request
-            .within_metres()
-            .is_some_and(|range| bounds.0 > range)
-        {
-            return SightEvidence::try_new(target.clone(), bounds, None, evidence("beyond-range"));
-        }
-        self.exact(target, "target")?;
-        let reach = mesh_extent(mesh)
-            .map(|(min, max)| {
-                (
-                    [min[0].min(x), min[1].min(y), min[2].min(z)],
-                    [max[0].max(x), max[1].max(y), max[2].max(z)],
-                )
-            })
-            .ok_or_else(|| {
-                SightError::Unavailable(message!("target {target} has no positions", target))
-            })?;
-        let mut blockers: Vec<(&ObjectId, &TriMesh)> = Vec::new();
-        for blocker in request.blockers() {
-            if self.geometry.has_no_body(blocker) {
-                continue;
-            }
-            let blocking = self.mesh(blocker, "blocker")?;
-            if mesh_extent(blocking).is_some_and(|extent| !boxes_meet(&extent, &reach)) {
-                continue;
-            }
-            self.exact(blocker, "blocker")?;
-            blockers.push((blocker, blocking));
-        }
-        let meshes: Vec<&TriMesh> = blockers.iter().map(|(_, mesh)| *mesh).collect();
-        let sight = line_of_sight(eye, mesh, &meshes).map_err(|error| {
-            SightError::Unavailable(message!(
-                "the view of {target} cannot be assessed: {error}",
-                target,
-                error = format!("{:?}", error)
-            ))
-        })?;
-        let (outcome, what) = match sight {
-            Sight::Visible { through, .. } => (
-                SightOutcome::Visible {
-                    through: [through.x, through.y, through.z],
-                },
-                "visible".to_owned(),
-            ),
-            Sight::Hidden { occluders } => {
-                let occluders: Vec<ObjectId> = occluders
-                    .iter()
-                    .filter_map(|index| blockers.get(*index).map(|(id, _)| (*id).clone()))
-                    .collect();
-                let named = occluders
-                    .iter()
-                    .map(ToString::to_string)
-                    .collect::<Vec<_>>()
-                    .join(",");
-                (
-                    SightOutcome::Hidden { occluders },
-                    format!("hidden-by:{named}"),
-                )
-            }
-            _ => (SightOutcome::Undecided, "undecided".to_owned()),
-        };
-        SightEvidence::try_new(target.clone(), bounds, Some(outcome), evidence(&what))
+        let mut lookout = Lookout::new(self, request.eye(), request.blockers());
+        lookout.look_at(request.target(), request.within_metres())
+    }
+
+    fn survey_sights(&self, survey: &SightSurvey) -> Vec<Result<SightEvidence, SightError>> {
+        let mut lookout = Lookout::new(self, survey.eye(), survey.blockers());
+        survey
+            .targets()
+            .iter()
+            .map(|target| lookout.look_at(target, survey.within_metres()))
+            .collect()
     }
 
     fn measure_sky_obstruction(
@@ -293,6 +207,200 @@ impl SightService for AxiolidSightService {
         };
         SkyObstruction::try_new(angle, highest, evidence)
     }
+}
+
+/// What a requested blocker is to every target seen from one eye.
+enum Standing<'g> {
+    /// Its body, the box it fills, and why it may not decide a view it could
+    /// touch, when it may not.
+    Body {
+        mesh: &'g TriMesh,
+        extent: Option<Extent>,
+        inexact: Option<SightError>,
+        /// What the eye sees of it, read when first needed.
+        seen: Option<Rc<view::Blocker>>,
+    },
+    /// It refuses every view it is asked for.
+    Refused(SightError),
+}
+
+/// The views from one eye past one set of blockers: each blocker is read
+/// once for all targets.
+struct Lookout<'g> {
+    service: &'g AxiolidSightService,
+    eye: [f64; 3],
+    /// The blockers with a body, in the order asked.
+    blockers: Vec<(&'g ObjectId, Standing<'g>)>,
+    steps: view::Steps,
+}
+
+impl<'g> Lookout<'g> {
+    fn new(service: &'g AxiolidSightService, eye: [f64; 3], blockers: &'g [ObjectId]) -> Self {
+        let blockers = blockers
+            .iter()
+            .filter(|blocker| !service.geometry.has_no_body(blocker))
+            .map(|blocker| {
+                let standing = match service.mesh(blocker, "blocker") {
+                    Err(refused) => Standing::Refused(refused),
+                    Ok(mesh) => Standing::Body {
+                        mesh,
+                        extent: mesh_extent(mesh),
+                        inexact: service.exact(blocker, "blocker").err(),
+                        seen: None,
+                    },
+                };
+                (blocker, standing)
+            })
+            .collect();
+        Self {
+            service,
+            eye,
+            blockers,
+            steps: view::Steps::default(),
+        }
+    }
+
+    fn look_at(
+        &mut self,
+        target: &ObjectId,
+        within: Option<f64>,
+    ) -> Result<SightEvidence, SightError> {
+        let geometry = &self.service.geometry;
+        if geometry.has_no_body(target) {
+            return Err(SightError::Unavailable(message!(
+                "target {target} has no body to be seen",
+                target
+            )));
+        }
+        let mesh = self.service.mesh(target, "target")?;
+        let [x, y, z] = self.eye;
+        let eye = Point3::new(x, y, z);
+        let distance = nearest(eye, mesh).ok_or_else(|| {
+            SightError::Unavailable(message!(
+                "target {target} has no triangles to be seen",
+                target
+            ))
+        })?;
+        // A tessellation lies within its chord deviation of the true surface.
+        let deviation = geometry
+            .fidelity(target)
+            .map_err(|error| {
+                SightError::Unavailable(message!("target {target}: {error}", target, error))
+            })?
+            .deviation_metres();
+        let slack = DISTANCE_SLACK * (1.0 + distance) + deviation;
+        let bounds = ((distance - slack).max(0.0), distance + slack);
+        // The eye in model coordinates (#372).
+        let [x, y, z] = geometry
+            .local_origin(&target.source)
+            .point_to_model(self.eye);
+        let locator = |what: &str| format!("line-of-sight:({x},{y},{z}):{target}:{what}");
+        let evidence = |what: &str| Evidence {
+            source: target.source.clone(),
+            locator: locator(what),
+            exact: deviation <= 0.0,
+            witness: None,
+        };
+        if within.is_some_and(|range| bounds.0 > range) {
+            return SightEvidence::try_new(target.clone(), bounds, None, evidence("beyond-range"));
+        }
+        self.service.exact(target, "target")?;
+        let [x, y, z] = self.eye;
+        let reach = mesh_extent(mesh)
+            .map(|(min, max)| {
+                (
+                    [min[0].min(x), min[1].min(y), min[2].min(z)],
+                    [max[0].max(x), max[1].max(y), max[2].max(z)],
+                )
+            })
+            .ok_or_else(|| {
+                SightError::Unavailable(message!("target {target} has no positions", target))
+            })?;
+        let near = self.near(target, &reach)?;
+        let blockers: Vec<Rc<view::Blocker>> =
+            near.iter().map(|(_, seen)| Rc::clone(seen)).collect();
+        let sight = view::line_of_sight(eye, mesh, &blockers, &self.steps)
+            .map_err(|refusal| refused(target, refusal))?;
+        let (outcome, what) = match sight {
+            Sight::Visible { through, .. } => (
+                SightOutcome::Visible {
+                    through: [through.x, through.y, through.z],
+                },
+                "visible".to_owned(),
+            ),
+            Sight::Hidden { occluders } => {
+                let occluders: Vec<ObjectId> = occluders
+                    .iter()
+                    .filter_map(|index| near.get(*index).map(|(id, _)| (*id).clone()))
+                    .collect();
+                let named = occluders
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>()
+                    .join(",");
+                (
+                    SightOutcome::Hidden { occluders },
+                    format!("hidden-by:{named}"),
+                )
+            }
+            _ => (SightOutcome::Undecided, "undecided".to_owned()),
+        };
+        SightEvidence::try_new(target.clone(), bounds, Some(outcome), evidence(&what))
+    }
+
+    /// The blockers whose box meets `reach`, the box holding the eye and
+    /// the target, as seen from the eye.
+    fn near(
+        &mut self,
+        target: &ObjectId,
+        reach: &Extent,
+    ) -> Result<Vec<(&'g ObjectId, Rc<view::Blocker>)>, SightError> {
+        let [x, y, z] = self.eye;
+        let mut near = Vec::new();
+        for index in 0..self.blockers.len() {
+            let (blocker, standing) = &self.blockers[index];
+            let blocker = *blocker;
+            if blocker == target {
+                continue;
+            }
+            let (mesh, seen) = match standing {
+                Standing::Body { extent, .. }
+                    if extent
+                        .as_ref()
+                        .is_some_and(|extent| !boxes_meet(extent, reach)) =>
+                {
+                    continue;
+                }
+                Standing::Refused(refusal)
+                | Standing::Body {
+                    inexact: Some(refusal),
+                    ..
+                } => return Err(refusal.clone()),
+                Standing::Body { mesh, seen, .. } => (*mesh, seen.clone()),
+            };
+            let seen = if let Some(seen) = seen {
+                seen
+            } else {
+                let read = view::Blocker::new(Point3::new(x, y, z), mesh, &self.steps)
+                    .map_err(|refusal| refused(target, refusal))?;
+                let read = Rc::new(read);
+                if let Standing::Body { seen, .. } = &mut self.blockers[index].1 {
+                    *seen = Some(Rc::clone(&read));
+                }
+                read
+            };
+            near.push((blocker, seen));
+        }
+        Ok(near)
+    }
+}
+
+fn refused(target: &ObjectId, refusal: view::Refusal) -> SightError {
+    SightError::Unavailable(message!(
+        "the view of {target} cannot be assessed: {error}",
+        target,
+        error = format!("{:?}", refusal)
+    ))
 }
 
 /// Bodies a straight sight line between two points is tested against,
@@ -464,8 +572,13 @@ impl<'g> SightObstacles<'g> {
             })
             .collect();
         let spot = TriMesh::new(corners, vec![0, 1, 2]);
-        let meshes: Vec<&TriMesh> = candidates.iter().map(|obstacle| obstacle.mesh).collect();
-        match line_of_sight(from, &spot, &meshes) {
+        let steps = view::Steps::default();
+        let sight = candidates
+            .iter()
+            .map(|obstacle| view::Blocker::new(from, obstacle.mesh, &steps).map(Rc::new))
+            .collect::<Result<Vec<_>, _>>()
+            .and_then(|blockers| view::line_of_sight(from, &spot, &blockers, &steps));
+        match sight {
             Ok(Sight::Hidden { occluders }) => {
                 let mut named: Vec<ObjectId> = occluders
                     .iter()
@@ -761,4 +874,69 @@ fn nearest(point: Point3, mesh: &TriMesh) -> Option<f64> {
         }
     }
     best
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axioval_ir::SourceId;
+
+    fn id(local: &str) -> ObjectId {
+        ObjectId::new(SourceId::new("cad", "m").unwrap(), local).unwrap()
+    }
+
+    /// A closed box.
+    fn cuboid([x0, y0, z0]: [f64; 3], [x1, y1, z1]: [f64; 3]) -> TriMesh {
+        let corners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+        let positions = [z0, z1]
+            .iter()
+            .flat_map(|z| corners.map(|[x, y]| Point3::new(x, y, *z)))
+            .collect();
+        TriMesh::new(
+            positions,
+            vec![
+                0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 0, 4, 7, 0,
+                7, 3, 1, 2, 6, 1, 6, 5,
+            ],
+        )
+    }
+
+    /// Targets `t0` to `t5` in a row behind two walls, one of them short.
+    fn street() -> (AxiolidSightService, Vec<ObjectId>, Vec<ObjectId>) {
+        let mut geometry = AxiolidGeometry::new()
+            .with_mesh(id("long"), cuboid([2.0, -8.0, 0.0], [2.2, 1.0, 3.0]))
+            .with_mesh(id("short"), cuboid([3.0, 0.5, 0.0], [3.2, 2.0, 3.0]));
+        let mut targets = Vec::new();
+        for index in 0..6_u32 {
+            let (target, y) = (id(&format!("t{index}")), 1.5 * f64::from(index) - 3.0);
+            geometry =
+                geometry.with_mesh(target.clone(), cuboid([6.0, y, 0.0], [6.2, y + 1.0, 2.0]));
+            targets.push(target);
+        }
+        let blockers = vec![id("long"), id("short")];
+        (AxiolidSightService::new(geometry), targets, blockers)
+    }
+
+    const EYE: [f64; 3] = [0.0, 0.0, 1.5];
+
+    /// A survey answers each target as it is answered alone, and reads each
+    /// blocker once.
+    #[test]
+    fn a_survey_answers_each_target_as_alone_for_less_work() {
+        let (service, targets, blockers) = street();
+        let mut together = Lookout::new(&service, EYE, &blockers);
+        let (mut seen, mut apart) = ([0; 2], 0);
+        for target in &targets {
+            let mut alone = Lookout::new(&service, EYE, &blockers);
+            let answer = alone.look_at(target, None).unwrap();
+            assert_eq!(together.look_at(target, None).unwrap(), answer);
+            seen[usize::from(matches!(
+                answer.outcome(),
+                Some(SightOutcome::Hidden { .. })
+            ))] += 1;
+            apart += alone.steps.taken();
+        }
+        assert!(seen.iter().all(|count| *count > 0), "{seen:?}");
+        assert!(together.steps.taken() < apart);
+    }
 }

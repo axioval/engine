@@ -1433,7 +1433,7 @@ pub use side_distance::{
 };
 pub use sight::{
     SightError, SightEvidence, SightOutcome, SightRequest, SightService, SightServiceHandle,
-    SkyObstruction, SkyObstructionRequest,
+    SightSurvey, SkyObstruction, SkyObstructionRequest,
 };
 pub use sight_distance::{SightDistance, SightDistanceRequest, SightObstruction};
 pub use source_metadata::{SourceMetadata, SourceMetadataIndex};

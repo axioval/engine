@@ -30,7 +30,7 @@ use crate::geometry::AxiolidGeometry;
 /// The services a body's measurements are read through: the proximity
 /// service's pairs, and the relationships derived from geometry, which
 /// measure through it.
-fn readers() -> Vec<TypeId> {
+pub(crate) fn readers() -> Vec<TypeId> {
     vec![
         TypeId::of::<ProximityServiceHandle>(),
         TypeId::of::<DerivedRelationshipServiceHandle>(),

@@ -121,6 +121,8 @@
   "over the floors reached",
   "plan curvature",
   "plan footprint",
+  "plan index",
+  "plan shape",
   "plan_area;measure={measure}",
   "planar face",
   "profile hole ",

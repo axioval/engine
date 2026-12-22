@@ -30,9 +30,10 @@ use std::sync::LazyLock;
 
 use axioval_engine::template::Template;
 use axioval_engine::{
-    CapabilityEvaluation, ColumnKind, CompiledRule, NotEvaluatedReason, ParameterDescriptor,
-    ParameterType, PlanLength, PlanSpan, PlanSpanError, PlanSpanServiceHandle, ProximityProjection,
-    ProximityRequest, ProximityServiceHandle, RuleCapability, RuleContext, TableColumn,
+    CapabilityEvaluation, ColumnKind, CompiledRule, MeasuredMemo, NotEvaluatedReason,
+    ParameterDescriptor, ParameterType, PlanLength, PlanSpan, PlanSpanError, PlanSpanServiceHandle,
+    ProximityProjection, ProximityRequest, ProximityServiceHandle, RuleCapability, RuleContext,
+    TableColumn,
 };
 use axioval_ir::contract::{ParameterValue, Selector};
 use axioval_ir::{Evidence, Object, ObjectId, PropertyValue};
@@ -41,7 +42,8 @@ use crate::plan_area::shown;
 use crate::selection::{Selection, selector_matches};
 use crate::support::table::Row;
 use crate::support::{
-    Parameters, PropertyRef, Resolved, Traversal, Unavailable, display, invalid, resolve, undefined,
+    Parameters, PropertyRef, Resolved, Traversal, Unavailable, display, everything_universe,
+    invalid, refused, resolve, undefined,
 };
 
 mod measured;
@@ -596,6 +598,18 @@ pub(crate) fn span_unavailable(error: &PlanSpanError) -> Unavailable {
     )
 }
 
+/// A measured separation, kept for the rule: exits reached by several
+/// spaces are the same pair in each.
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct PairKey {
+    first: ObjectId,
+    second: ObjectId,
+    /// Between which points, by name.
+    between: &'static str,
+}
+
+type Kept = Result<(f64, f64, Evidence), String>;
+
 /// Every pair of `exits` with its measured separation.
 pub(crate) fn measure_pairs(
     context: &RuleContext<'_>,
@@ -617,33 +631,41 @@ pub(crate) fn measure_pairs(
         ),
         Separation::Span(_) => None,
     };
+    let measure = |first: &ObjectId, second: &ObjectId| -> Kept {
+        match (separation, proximity) {
+            (Separation::Closest, Some(proximity)) => ProximityRequest::projected(
+                first.clone(),
+                second.clone(),
+                ProximityProjection::Horizontal,
+            )
+            .and_then(|request| proximity.measure_distance(&request))
+            .map(|distance| {
+                let (lower, upper) = distance.interval_metres();
+                (lower, upper, distance.evidence().clone())
+            })
+            .map_err(|error| error.to_string()),
+            (Separation::Span(between), _) => spans
+                .measure_span(first, second, between)
+                .map(|length| {
+                    (
+                        length.lower_metres(),
+                        length.upper_metres(),
+                        length.evidence().clone(),
+                    )
+                })
+                .map_err(|error| error.to_string()),
+            (Separation::Closest, None) => unreachable!("the proximity service was required"),
+        }
+    };
     let mut pairs = Vec::new();
     for (index, first) in exits.iter().enumerate() {
         for second in &exits[index + 1..] {
-            let measured = match (separation, proximity) {
-                (Separation::Closest, Some(proximity)) => ProximityRequest::projected(
-                    first.clone(),
-                    second.clone(),
-                    ProximityProjection::Horizontal,
-                )
-                .and_then(|request| proximity.measure_distance(&request))
-                .map(|distance| {
-                    let (lower, upper) = distance.interval_metres();
-                    (lower, upper, distance.evidence().clone())
-                })
-                .map_err(|error| error.to_string()),
-                (Separation::Span(between), _) => spans
-                    .measure_span(first, second, between)
-                    .map(|length| {
-                        (
-                            length.lower_metres(),
-                            length.upper_metres(),
-                            length.evidence().clone(),
-                        )
-                    })
-                    .map_err(|error| error.to_string()),
-                (Separation::Closest, None) => unreachable!("the proximity service was required"),
+            let key = PairKey {
+                first: first.clone(),
+                second: second.clone(),
+                between: separation.describe(),
             };
+            let measured = MeasuredMemo::of_rule(context.services, key, || measure(first, second));
             pairs.push(Pair {
                 first: first.clone(),
                 second: second.clone(),
@@ -727,8 +749,10 @@ fn read_flag(
     let holders = match source.traversal() {
         None => vec![space.id.clone()],
         Some(path) => {
-            let everything: Vec<&Object> = context.project.objects().collect();
-            let (reached, cited) = match path.related(context, &space.id, &everything) {
+            let related = everything_universe(context)
+                .map_err(refused)
+                .and_then(|everything| path.related_within(context, &space.id, &everything));
+            let (reached, cited) = match related {
                 Ok(reached) => reached,
                 Err((_, why)) => return Ok(Stated::Unknown(why)),
             };

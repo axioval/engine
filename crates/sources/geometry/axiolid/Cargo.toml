@@ -23,7 +23,11 @@ axiolid-construct.workspace = true
 axiolid-contracts.workspace = true
 axiolid-core.workspace = true
 axiolid-curve.workspace = true
+# Lines of sight are searched here with the kernel's exact predicates
+# (`sight::view`, #515).
+axiolid-exact.workspace = true
 axiolid-exact-compile-contract.workspace = true
+axiolid-guarantees.workspace = true
 axiolid-mesh-compile.workspace = true
 axiolid-inspect.workspace = true
 axiolid-mesh.workspace = true

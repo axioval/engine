@@ -1338,3 +1338,53 @@ discs of 0.4, 1.0, 1.4, 1.49 and 1.6 m:
 
 Round a column whose teeth are 5 cm deep and 20 µm apart, 100,000 corners
 are refused by the search's pair budget in 1.7 s, after 48 s before.
+
+### Lines of sight and exit separations
+
+`component-visibility` did not end within 30 minutes on a small
+residential model, and two `exit-separation` rules not within 5 on one of
+157 spaces ([#515](https://github.com/axioval/engine/issues/515)). Both
+reproduced on invented buildings of that shape.
+
+**Visibility** spent its time proving targets hidden. The kernel's
+`line_of_sight` cuts a target into quarters until one blocker piece covers
+each, depth first. A wall's front face is seamed where its triangles meet
+and so is its back face; where a front seam crosses a back one as seen from
+the eye, no single piece covers the view, and the quarters holding that
+point are cut until 50,000 cells are spent, thousands of cuts deep, over
+corners of thousands of bits. One 0.5 m box behind two abutting walls takes
+0.1 s with 1,000 cells, 0.8 s with 8,000 and 6.6 s with 50,000. Layered
+walls have three to six such pairs of faces. Tessellated furniture was not
+needed: 3 box-shaped pieces of furniture among 12 walls took 10.7 s.
+
+The adapter now walks the same argument itself (`sight::view`): it stops at
+a point no piece covers, found exactly on the edges a cut draws or where two
+pieces' borders cross, visits cells breadth first, leaves out pieces that
+cannot lie between, and reads each blocker once for all targets of one eye
+(`SightService::survey_sights`). Over 20,000
+invented scenes it sees what the kernel sees, and no sampled ray reaches a
+target it finds hidden. In one thing it is stricter: the kernel
+(axiolid-inspect 0.3.10, axiolid/kernel#518) takes a target past the plane of
+any visible face of a convex blocker as behind it, so where it found no ray to
+the target a box behind it could hide it. Here it must be behind all of them.
+
+**Exit separation** measured every pair of a space's exits afresh in every
+space reaching them. Each pair united both footprints again for a span
+between centres or farthest points, and for the closest points indexed both
+projections again and closed in from an arbitrary first triangle. Footprint
+hulls, centres and indexes are now derivations of the check (`plan shape`,
+`plan index`), a pair is measured once per rule, and the search starts from
+two triangles near each other and leaves out those facing away.
+
+Release, one thread, the machine loaded by other builds:
+
+| Rule and model | Before | After |
+|---|---:|---:|
+| visibility, 12 walls, 3 pieces of furniture | 10.7 s | 0.3 s |
+| visibility, 60 walls (51 layered), 40 pieces of furniture | none after 30 min on four threads | 15.7 s |
+| exits by storey, 7 doors of 7,000 triangles, closest | 26.7 s | 0.35 s |
+| the same, centres | 30.5 s | 0.76 s |
+| the same, farthest | 14.9 s | 0.45 s |
+| exits by storey, 180 spaces, 294 doors with handles, closest | 259 s | 5.3 s |
+| the same, centres | none after 15 min | 1.2 s |
+| the same, farthest | none after 15 min | 1.1 s |

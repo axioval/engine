@@ -118,6 +118,11 @@ pub struct AxiolidPlanAreaService {
 }
 
 impl AxiolidPlanAreaService {
+    /// The geometry the footprints are gathered from.
+    pub(crate) fn geometry(&self) -> &AxiolidGeometry {
+        &self.geometry
+    }
+
     /// The origin of the local frame `source`'s meshes are stated in
     /// (#372), for reporting positions in model coordinates.
     pub(crate) fn local_origin(&self, source: &SourceId) -> axioval_engine::LocalOrigin {

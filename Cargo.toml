@@ -205,6 +205,10 @@ axiolid-evaluate = "0.3.17"
 # ways (`DeviationReport::two_sided`, #492, engine#413).
 axiolid-mesh-compile = "0.3.51"
 axiolid-exact-compile-contract = "0.3.1"
+# The kernel's filtered exact arithmetic, for the sight search the adapter
+# walks itself (#515).
+axiolid-exact = "0.1.4"
+axiolid-guarantees = "0.3.3"
 # 0.3.3 adds `MeshClosure::OpenSolid` (#265).
 axiolid-mesh-compile-contract = "0.3.4"
 # 0.3.4 declares its scratch as a true upper bound on a thread pool (#226).

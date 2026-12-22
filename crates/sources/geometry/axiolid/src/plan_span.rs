@@ -65,6 +65,8 @@
 //! Corridor ends come from the footprint's region skeleton; see
 //! `corridor_end.rs`.
 
+use std::sync::Arc;
+
 use axiolid_core::{Point2, Point3};
 use axiolid_overlay::{
     FillRule, OverlayInput, OverlayOperation, Polygon, RectangleError, Ring, minimum_area_rectangle,
@@ -76,6 +78,7 @@ use axioval_engine::{
 };
 use axioval_ir::{Evidence, ObjectId, SourceId};
 
+mod kept;
 mod recesses;
 mod section;
 
@@ -137,6 +140,12 @@ impl AxiolidPlanSpanService {
     /// Boxes the object surely lies within, `None` where nothing bounds it.
     pub(crate) fn plan_boxes(&self, object: &ObjectId) -> Option<Vec<Extent>> {
         self.footprints.boxes(object)
+    }
+
+    /// What spans read of `object`'s footprint, kept for every pair it is in
+    /// ([`kept::PlanShapes`]); its centre only with `centred`.
+    fn shape(&self, object: &ObjectId, centred: bool) -> Result<Arc<kept::Shape>, PlanSpanError> {
+        kept::shape(&self.footprints, object, centred)
     }
 
     /// The convex hull of `object`'s footprint, refused when it has no point.
@@ -940,11 +949,11 @@ fn farthest(first: &[Point], second: &[Point]) -> f64 {
 
 impl PlanSpanService for AxiolidPlanSpanService {
     fn measure_diameter(&self, object: &ObjectId) -> Result<PlanLength, PlanSpanError> {
-        let footprint = self.footprint(object)?;
-        let hull = Self::hull(object, &footprint)?;
+        let shape = self.shape(object, false)?;
+        let hull = shape.hull.as_ref().map_err(Clone::clone)?;
         self.length(
-            farthest(&hull, &hull),
-            2.0 * footprint.deviation,
+            farthest(hull, hull),
+            2.0 * shape.deviation,
             format!("plan-diameter:{object}"),
         )
     }
@@ -955,20 +964,21 @@ impl PlanSpanService for AxiolidPlanSpanService {
         second: &ObjectId,
         between: PlanSpan,
     ) -> Result<PlanLength, PlanSpanError> {
-        let one = self.footprint(first)?;
-        let other = self.footprint(second)?;
-        let one_hull = Self::hull(first, &one)?;
-        let other_hull = Self::hull(second, &other)?;
+        let centred = matches!(between, PlanSpan::Centres);
+        let one = self.shape(first, centred)?;
+        let other = self.shape(second, centred)?;
+        let one_hull = one.hull.as_ref().map_err(Clone::clone)?;
+        let other_hull = other.hull.as_ref().map_err(Clone::clone)?;
         let locator = format!("plan-span:{}:{first}:{second}", between.name());
         match between {
             PlanSpan::Farthest => self.length(
-                farthest(&one_hull, &other_hull),
+                farthest(one_hull, other_hull),
                 one.deviation + other.deviation,
                 locator,
             ),
             PlanSpan::Centres => {
-                let (a, a_slack) = Self::centre(first, &one, &one_hull)?;
-                let (b, b_slack) = Self::centre(second, &other, &other_hull)?;
+                let (a, a_slack) = one.centre()?;
+                let (b, b_slack) = other.centre()?;
                 self.length(distance(a, b), a_slack + b_slack, locator)
             }
         }

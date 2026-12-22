@@ -150,6 +150,7 @@ use crate::planar::{BoundedOverlap, bounded_plan_overlap, plan_overlap_area, pol
 mod bodies;
 mod enclosure;
 mod kept;
+pub(crate) mod plan;
 mod shells;
 mod zero_area;
 
@@ -539,10 +540,8 @@ impl AxiolidProximityService {
         let geometry = self.set(object);
         let key = bodies::BodyKey::new(geometry, object, self.voids);
         let mesh = key.mesh(geometry)?;
-        Ok(Body {
-            mesh,
-            indexed: bodies::indexed(&key)?,
-        })
+        let indexed = bodies::indexed(&key)?;
+        Ok(Body { mesh, key, indexed })
     }
 
     /// The bodies `object`, whose own is `body`, is the union of: its parts'
@@ -560,6 +559,7 @@ impl AxiolidProximityService {
         parts.flatten().unwrap_or_else(|| {
             vec![Body {
                 mesh: body.mesh,
+                key: body.key.clone(),
                 indexed: Arc::clone(&body.indexed),
             }]
         })
@@ -1044,6 +1044,7 @@ impl<T> Indexed<T> {
 /// triangles), which it reads through.
 pub(crate) struct Body<'a> {
     pub(crate) mesh: &'a TriMesh,
+    key: bodies::BodyKey,
     indexed: Arc<bodies::IndexedBody>,
 }
 
@@ -1225,7 +1226,7 @@ pub(crate) fn separation_with_witness(
 /// One projected triangle: a triangle in the plan, or a segment when the
 /// triangle stands edge-on (a wall face, an open vertical sheet).
 #[derive(Clone, Copy)]
-enum Flat {
+pub(crate) enum Flat {
     Triangle(Triangle),
     Segment([Point3; 2]),
 }
@@ -1294,11 +1295,10 @@ fn flat_distance(first: &Flat, second: &Flat) -> Result<f64, ProximityError> {
     }
 }
 
-/// A body's footprint as indexed projected triangles.
-fn footprint(body: &Body<'_>) -> Result<Indexed<Flat>, ProximityError> {
-    let flats: Vec<Flat> = body.soup.items.iter().map(flatten).collect();
-    let boxes = flats.iter().map(flat_box).collect();
-    Indexed::build(flats, boxes)
+/// A body's footprint as indexed projected triangles, kept for every pair
+/// the body is in ([`plan::PlanIndexes`]).
+fn footprint(body: &Body<'_>) -> Result<Arc<Indexed<Flat>>, ProximityError> {
+    plan::indexed(&body.key)
 }
 
 /// A convex plan region as a fan of flat triangles at z = 0.
@@ -1314,7 +1314,11 @@ fn region_flats(region: &ConvexPlanRegion) -> Result<Indexed<Flat>, ProximityErr
 
 /// Plan distance between two bodies' footprints; zero when they meet.
 fn plan_separation(first: &Body<'_>, second: &Body<'_>) -> Result<f64, ProximityError> {
-    nearest(&footprint(first)?, &footprint(second)?, flat_distance)
+    plan::nearest(
+        footprint(first)?.as_ref(),
+        footprint(second)?.as_ref(),
+        &plan::Meter::default(),
+    )
 }
 
 /// Gap between the two meshes' vertical extents in `direction`: from the
@@ -3013,10 +3017,10 @@ impl ProximityService for AxiolidProximityService {
         let counterpart = request.counterpart();
         let body = self.body(counterpart)?;
         let fidelity = self.fidelity(counterpart)?;
-        let distance = nearest(
+        let distance = plan::nearest(
             &region_flats(request.region())?,
-            &footprint(&body)?,
-            flat_distance,
+            footprint(&body)?.as_ref(),
+            &plan::Meter::default(),
         )?;
         let deviation = fidelity.deviation_metres();
         RegionDistanceEvidence::try_new(
@@ -3073,10 +3077,10 @@ impl ProximityService for AxiolidProximityService {
         let distance = if plan {
             let line = Flat::Segment([from, to]);
             let boxes = vec![flat_box(&line)];
-            nearest(
+            plan::nearest(
                 &Indexed::build(vec![line], boxes)?,
-                &footprint(&body)?,
-                flat_distance,
+                footprint(&body)?.as_ref(),
+                &plan::Meter::default(),
             )?
         } else {
             let line = [from, to, to];

@@ -172,6 +172,7 @@
   "and-lie-between-and-m-apart": "{a} und {b} liegen zwischen {lower} und {upper} m auseinander",
   "and-may-be-one-compartment": "{first} und {second} sind möglicherweise ein Abschnitt: {why}",
   "another-provider-measures-it": "ein anderer Anbieter misst ihn",
+  "answers-were-returned-for-targets": "{answers} {answers|Antwort wurde|Antworten wurden} für {targets} {targets|Ziel|Ziele} geliefert",
   "any": "beliebig",
   "area-2": "Fläche",
   "argmin-and-argmax-cannot-list-members-here": "`argmin` und `argmax` können hier keine Einträge auflisten",

@@ -67,16 +67,7 @@ impl SightRequest {
         mut blockers: Vec<ObjectId>,
         within: Option<f64>,
     ) -> Result<Self, SightError> {
-        if !eye.iter().all(|value| value.is_finite()) {
-            return Err(SightError::InvalidRequest(
-                "the eye is not a finite point".into(),
-            ));
-        }
-        if within.is_some_and(|range| !range.is_finite() || range < 0.0) {
-            return Err(SightError::InvalidRequest(
-                "the range is not a non-negative length".into(),
-            ));
-        }
+        check_eye(eye, within)?;
         blockers.sort();
         blockers.dedup();
         if blockers.binary_search(&target).is_ok() {
@@ -116,6 +107,99 @@ impl SightRequest {
     pub fn within_metres(&self) -> Option<f64> {
         self.within
     }
+}
+
+/// A question about many targets from one eye: is any part of each in view
+/// past the same blockers?
+///
+/// A target among the blockers does not block the view of itself.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SightSurvey {
+    eye: [f64; 3],
+    targets: Vec<ObjectId>,
+    blockers: Vec<ObjectId>,
+    within: Option<f64>,
+}
+
+impl SightSurvey {
+    /// The lines of sight from `eye` to each of `targets`, answered in that
+    /// order, past `blockers`, which are sorted and deduplicated; `within`
+    /// as in [`SightRequest::try_new`].
+    ///
+    /// # Errors
+    ///
+    /// [`SightError::InvalidRequest`] for a non-finite eye or a range that
+    /// is negative or not finite.
+    pub fn try_new(
+        eye: [f64; 3],
+        targets: Vec<ObjectId>,
+        mut blockers: Vec<ObjectId>,
+        within: Option<f64>,
+    ) -> Result<Self, SightError> {
+        check_eye(eye, within)?;
+        blockers.sort();
+        blockers.dedup();
+        Ok(Self {
+            eye,
+            targets,
+            blockers,
+            within,
+        })
+    }
+
+    /// The eye point, in canonical metres.
+    #[must_use]
+    pub fn eye(&self) -> [f64; 3] {
+        self.eye
+    }
+
+    /// The objects looked at, in the order they are answered.
+    #[must_use]
+    pub fn targets(&self) -> &[ObjectId] {
+        &self.targets
+    }
+
+    /// The objects that may block a view, sorted and unique.
+    #[must_use]
+    pub fn blockers(&self) -> &[ObjectId] {
+        &self.blockers
+    }
+
+    /// The range beyond which a target is not looked at.
+    #[must_use]
+    pub fn within_metres(&self) -> Option<f64> {
+        self.within
+    }
+
+    /// The question about one target alone.
+    #[must_use]
+    pub fn request(&self, target: &ObjectId) -> SightRequest {
+        SightRequest {
+            eye: self.eye,
+            target: target.clone(),
+            blockers: self
+                .blockers
+                .iter()
+                .filter(|blocker| *blocker != target)
+                .cloned()
+                .collect(),
+            within: self.within,
+        }
+    }
+}
+
+fn check_eye(eye: [f64; 3], within: Option<f64>) -> Result<(), SightError> {
+    if !eye.iter().all(|value| value.is_finite()) {
+        return Err(SightError::InvalidRequest(
+            "the eye is not a finite point".into(),
+        ));
+    }
+    if within.is_some_and(|range| !range.is_finite() || range < 0.0) {
+        return Err(SightError::InvalidRequest(
+            "the range is not a non-negative length".into(),
+        ));
+    }
+    Ok(())
 }
 
 /// What was proven about the view of one target.
@@ -402,6 +486,20 @@ pub trait SightService: Send + Sync + 'static {
     // gate: measures truth
     fn assess_sight(&self, request: &SightRequest) -> Result<SightEvidence, SightError>;
 
+    /// Whether any part of each of the survey's targets is in view from its
+    /// eye: one answer per target, in the survey's order.
+    ///
+    /// A service may read the blockers once for all targets. The default
+    /// asks [`Self::assess_sight`] for each.
+    // gate: measures truth
+    fn survey_sights(&self, survey: &SightSurvey) -> Vec<Result<SightEvidence, SightError>> {
+        survey
+            .targets()
+            .iter()
+            .map(|target| self.assess_sight(&survey.request(target)))
+            .collect()
+    }
+
     /// How high the request's obstacles rise in front of its eye.
     ///
     /// The default refuses with [`SightError::Unavailable`], so a service
@@ -436,34 +534,35 @@ impl SightServiceHandle {
     /// refused.
     pub fn assess_sight(&self, request: &SightRequest) -> Result<SightEvidence, SightError> {
         let answer = crate::timing::host("sight", || self.0.assess_sight(request))?;
-        if answer.target() != request.target() {
-            return Err(SightError::InvalidEvidence(message!(
-                "an answer about {target} was returned for {target_2}",
-                target = answer.target(),
-                target_2 = request.target()
-            )));
+        checked(
+            answer,
+            (request.target(), request.blockers()),
+            request.within_metres(),
+        )
+    }
+
+    /// The view of each of the survey's targets, in the survey's order.
+    ///
+    /// Each answer is held to what [`Self::assess_sight`] holds one to; an
+    /// answer too few or too many refuses them all.
+    #[must_use]
+    pub fn survey_sights(&self, survey: &SightSurvey) -> Vec<Result<SightEvidence, SightError>> {
+        let answers = crate::timing::host("sight", || self.0.survey_sights(survey));
+        if answers.len() != survey.targets().len() {
+            let refused = SightError::InvalidEvidence(message!(
+                "{answers} answers were returned for {targets} targets",
+                answers = answers.len(),
+                targets = survey.targets().len()
+            ));
+            return vec![Err(refused); survey.targets().len()];
         }
-        if let Some(SightOutcome::Hidden { occluders }) = answer.outcome()
-            && let Some(stranger) = occluders
-                .iter()
-                .find(|occluder| request.blockers().binary_search(occluder).is_err())
-        {
-            return Err(SightError::InvalidEvidence(message!(
-                "{stranger} was not among the requested blockers",
-                stranger
-            )));
-        }
-        if answer.outcome().is_none()
-            && !request
-                .within_metres()
-                .is_some_and(|range| answer.distance_metres().0 > range)
-        {
-            return Err(SightError::InvalidEvidence(message!(
-                "{target} may lie within range but was not looked at",
-                target = request.target()
-            )));
-        }
-        Ok(answer)
+        answers
+            .into_iter()
+            .zip(survey.targets())
+            .map(|(answer, target)| {
+                checked(answer?, (target, survey.blockers()), survey.within_metres())
+            })
+            .collect()
     }
 
     /// How high the request's obstacles rise in front of its eye. An
@@ -485,6 +584,40 @@ impl SightServiceHandle {
         }
         Ok(answer)
     }
+}
+
+/// `answer`, refused unless it is about `target`, names only occluders among
+/// `blockers` other than the target, and skips it only beyond the range.
+fn checked(
+    answer: SightEvidence,
+    (target, blockers): (&ObjectId, &[ObjectId]),
+    within: Option<f64>,
+) -> Result<SightEvidence, SightError> {
+    if answer.target() != target {
+        return Err(SightError::InvalidEvidence(message!(
+            "an answer about {target} was returned for {target_2}",
+            target = answer.target(),
+            target_2 = target
+        )));
+    }
+    if let Some(SightOutcome::Hidden { occluders }) = answer.outcome()
+        && let Some(stranger) = occluders
+            .iter()
+            .find(|occluder| *occluder == target || blockers.binary_search(occluder).is_err())
+    {
+        return Err(SightError::InvalidEvidence(message!(
+            "{stranger} was not among the requested blockers",
+            stranger
+        )));
+    }
+    if answer.outcome().is_none() && !within.is_some_and(|range| answer.distance_metres().0 > range)
+    {
+        return Err(SightError::InvalidEvidence(message!(
+            "{target} may lie within range but was not looked at",
+            target
+        )));
+    }
+    Ok(answer)
 }
 
 #[cfg(test)]
@@ -640,6 +773,54 @@ mod tests {
             handle(known, (1.0, 1.0), "t")
                 .assess_sight(&request)
                 .is_ok()
+        );
+    }
+
+    /// A survey asks each target past every blocker but itself, and holds
+    /// every answer to what a single one is held to.
+    #[test]
+    fn a_survey_asks_for_each_target_and_checks_each_answer() {
+        struct Each;
+        impl SightService for Each {
+            fn assess_sight(&self, request: &SightRequest) -> Result<SightEvidence, SightError> {
+                assert!(!request.blockers().contains(request.target()));
+                let outcome = Some(SightOutcome::Hidden {
+                    occluders: vec![id("a")],
+                });
+                SightEvidence::try_new(request.target().clone(), (1.0, 1.0), outcome, evidence())
+            }
+        }
+        struct Few;
+        impl SightService for Few {
+            fn assess_sight(&self, _: &SightRequest) -> Result<SightEvidence, SightError> {
+                unreachable!("only surveyed")
+            }
+            fn survey_sights(&self, _: &SightSurvey) -> Vec<Result<SightEvidence, SightError>> {
+                vec![Err(SightError::Unavailable("none".into()))]
+            }
+        }
+        assert!(SightSurvey::try_new([f64::NAN, 0.0, 0.0], vec![], vec![], None).is_err());
+        assert!(SightSurvey::try_new([0.0; 3], vec![], vec![], Some(-1.0)).is_err());
+        let survey = SightSurvey::try_new(
+            [0.0; 3],
+            vec![id("t"), id("a"), id("b")],
+            vec![id("b"), id("a"), id("b")],
+            Some(2.0),
+        )
+        .unwrap();
+        assert_eq!(survey.blockers(), [id("a"), id("b")]);
+        let answers = SightServiceHandle::new(Arc::new(Each)).survey_sights(&survey);
+        assert_eq!(answers.len(), 3);
+        assert_eq!(answers[0].as_ref().unwrap().target(), &id("t"));
+        // `a` cannot hide itself.
+        assert!(matches!(answers[1], Err(SightError::InvalidEvidence(_))));
+        assert!(answers[2].is_ok());
+        let answers = SightServiceHandle::new(Arc::new(Few)).survey_sights(&survey);
+        assert_eq!(answers.len(), 3);
+        assert!(
+            answers
+                .iter()
+                .all(|answer| matches!(answer, Err(SightError::InvalidEvidence(_))))
         );
     }
 }

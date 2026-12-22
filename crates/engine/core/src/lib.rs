@@ -1272,6 +1272,7 @@ pub use door_leaves::{
 pub use envelope_membership::{
     EnvelopeDerivation, EnvelopeMembershipError, EnvelopeMembershipEvidence,
     EnvelopeMembershipRequest, EnvelopeMembershipService, EnvelopeMembershipServiceHandle,
+    EnvelopeUndecidedCause, UndecidedMembership,
 };
 pub use facade_area::{
     EnclosedVolume, FacadeArea, FacadeAreaError, FacadeAreaService, FacadeAreaServiceHandle,

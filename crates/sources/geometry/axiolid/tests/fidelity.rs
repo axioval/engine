@@ -119,7 +119,8 @@ fn contact_refuses_a_curved_subject() {
     );
 }
 
-fn envelope(column_x: f64) -> Result<usize, EnvelopeMembershipError> {
+/// How many objects are on the envelope, and how many it leaves open.
+fn envelope(column_x: f64) -> Result<(usize, usize), EnvelopeMembershipError> {
     let geometry = AxiolidGeometry::new()
         .with_mesh(id("space"), cuboid([0.0, 10.0], [0.0, 10.0], [0.0, 3.0]))
         .with_mesh(id("wall"), cuboid([0.0, 10.0], [-0.2, 0.2], [0.0, 3.0]))
@@ -134,13 +135,17 @@ fn envelope(column_x: f64) -> Result<usize, EnvelopeMembershipError> {
             EnvelopeDerivation::AllSpaces,
             vec![id("space")],
         ))
-        .map(|evidence| evidence.derived().len())
+        .map(|evidence| (evidence.derived().len(), evidence.undecided().len()))
 }
 
+/// A curved part leaves its own membership open where it may reach the
+/// envelope's outline, and nothing else's anywhere (#509).
 #[test]
-fn envelope_refuses_a_curved_part_reaching_a_space() {
-    assert_eq!(envelope(5.0), Err(EnvelopeMembershipError::InexactEvidence));
-    assert_eq!(envelope(50.0), Ok(1));
+fn a_curved_part_is_open_only_where_it_may_reach_the_outline() {
+    assert_eq!(envelope(9.85), Ok((1, 1)));
+    assert_eq!(envelope(10.0), Ok((1, 1)));
+    assert_eq!(envelope(5.0), Ok((1, 0)));
+    assert_eq!(envelope(50.0), Ok((1, 0)));
 }
 
 fn frame() -> MetricFrame {

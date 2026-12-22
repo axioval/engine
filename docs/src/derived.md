@@ -556,7 +556,7 @@ ignoring ASCII case):
 | `fall_in_flow` | how far a run falls in flow direction per metre of plan length, from its inlet port to its outlet port (see [Distribution networks](#distribution-networks)) | built in, over `FlowGraphs` and `ObjectFrameService` |
 | `coordinate_shift;of=world\|site\|map`, `coordinate_turn;of=world\|site\|north\|map`, `map_scale_change`, `map_target_change`, `map_conversion[;of=own\|reference]` `[;reference=<discipline>]` | of a source: how its coordinate system departs from the reference source's | built in, over `CoordinateSystemService` |
 | `coordinate_reference[;reference=<discipline>]` | of the project: how many sources are compared with the reference source, which it cites | built in, over `SourceDisciplines` |
-| `envelope_size;derivation=all-spaces\|gross-area-groups[;bounding=<objects>][;groups=<objects>;group_path=<steps>]` | of the project: how many objects the derivation places on the building envelope | built in, over `EnvelopeMembershipService` |
+| `envelope_size;derivation=all-spaces\|gross-area-groups[;bounding=<objects>][;groups=<objects>;group_path=<steps>]` | of the project: how many objects the derivation places on the building envelope, up to those it leaves open | built in, over `EnvelopeMembershipService` |
 | `on_envelope`, `declared_external`, `bounds_envelope` `;derivation=…[;bounding=…][;groups=…;group_path=…]` | whether the derivation places the object on the envelope, whether the model declares it external, whether the envelope is derived around it | built in, over `EnvelopeMembershipService` |
 | `external_declarations;derivations=<derivations>[;bounding=…][;groups=…;group_path=…];objects=<objects>` | of a source: how many of its objects the model declares external in any derivation, up to those of unknown declaration | built in, over `EnvelopeMembershipService` |
 | `any_external;host_selector=<objects>;external_property=<set/name>`, `host_walls`, `undeclared_hosts`, `possible_hosts` (the same arguments) | of a source, as `opening-spaces` reads it: whether any of its walls declares itself external (1, 0, or between where a wall declaring nothing or an object that may be a wall could; read in identity order up to the first that does); how many walls it holds; how many declare nothing usable where none declares itself external; how many more objects may be walls. `any_external` cites the walls where none does | built in, over the property resolution |
@@ -2202,7 +2202,35 @@ read one derivation of the building envelope (`derivation`: `all-spaces`
 around the `bounding` objects, `gross-area-groups` around the members the
 `groups` reach along `group_path`), asked of the envelope-membership
 service once per run for its bounding objects (`EnvelopeMembershipRequest`).
-A bounding selection that leaves an object undecided or picks none, groups
+
+An object is on the envelope when its plan footprint covers part of the
+region the bounding objects cover and also leaves that region or reaches its
+outline. The region is read in plan, all storeys together: a front set back
+over a wider storey below lies inside it, and a court or light well is part
+of the outline as long as no bounding object covers it on any storey.
+Bounding spaces must therefore be drawn to the outer faces: around net rooms
+that stop at the inner faces of the walls, no wall is on the envelope.
+Whether one object is on the envelope depends only on the bounding objects
+that come within two micrometres of it in plan, so what is not known about
+one body leaves open only the objects it reaches:
+
+| Input | What the derivation needs of it |
+|---|---|
+| a bounding object | a measured body that is not tessellated. An unmeasured one within a certified bound leaves open the objects its bound reaches; one tessellated within `d`, those within `d` of its outline; one whose footprint cannot be computed, those its box reaches. One without a body and without a bound may lie anywhere: the derivation is refused, naming it |
+| the object judged | the same. A tessellated one, or an unmeasured one within a bound, is still off the envelope where all of it lies clear of the outline, inside or outside |
+| any other object | nothing: furniture, coverings or walls never change another object's answer, however they are modelled |
+
+An object lying wholly inside what the exactly measured bounding objects
+cover is off the envelope whatever the others are, and one that surely
+covers part of the region and surely leaves it, or reaches its outline clear
+of every unknown body, is on it. The region is united per connected part
+(bounding objects whose plan boxes meet). A part past the
+[overlay budget](./adapters.md) leaves the other parts decided, and each
+object beside it is read against the bounding objects beside itself.
+
+An open object's `on_envelope` is not evaluated and names the body and the
+cause; `envelope_size` runs from the objects surely on the envelope up to
+those and the open ones. A bounding selection that leaves an object undecided or picks none, groups
 reaching no member, and a service refusing the derivation leave each value
 not evaluated, as `external-wall-validation` words them.
 `envelope_size` (the project's) counts the objects placed on the
@@ -2210,7 +2238,8 @@ envelope; `on_envelope` is 1 where geometry places the object on it
 whatever the model declares, `declared_external` 1 where the model
 declares it external (not evaluated where it states neither external nor
 internal, or its body could not be measured) and `bounds_envelope` 1
-where the envelope is derived around it. `external_declarations` (a
+where the envelope is derived around it; both are read whether or not the
+object's own membership is open. `external_declarations` (a
 source's) counts the source's `objects` (those surely picked) declared
 external in any of `derivations` that can be derived: an interval up to
 those whose declaration is unknown in one.

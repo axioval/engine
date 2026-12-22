@@ -521,8 +521,60 @@
   ],
   "not_evaluated": [
     {
-      "message": "all-spaces envelope: envelope membership is unavailable for the requested derivation",
+      "message": "no selected object is declared external, but 4 state neither external nor internal or could not be measured",
       "object_id": null,
+      "reason": "incomplete_evidence",
+      "rule_id": "external-walls",
+      "source": {
+        "document": "bs-ifc4-building-architecture.ifc",
+        "system": "ifc-step"
+      }
+    },
+    {
+      "message": "not compared with the all-spaces envelope: the model states neither external nor internal, or its body could not be measured",
+      "object_id": {
+        "local_id": "#158",
+        "source": {
+          "document": "bs-ifc4-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "reason": "incomplete_evidence",
+      "rule_id": "external-walls"
+    },
+    {
+      "message": "not compared with the all-spaces envelope: the model states neither external nor internal, or its body could not be measured",
+      "object_id": {
+        "local_id": "#182",
+        "source": {
+          "document": "bs-ifc4-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "reason": "incomplete_evidence",
+      "rule_id": "external-walls"
+    },
+    {
+      "message": "not compared with the all-spaces envelope: the model states neither external nor internal, or its body could not be measured",
+      "object_id": {
+        "local_id": "#201",
+        "source": {
+          "document": "bs-ifc4-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "reason": "incomplete_evidence",
+      "rule_id": "external-walls"
+    },
+    {
+      "message": "not compared with the all-spaces envelope: the model states neither external nor internal, or its body could not be measured",
+      "object_id": {
+        "local_id": "#228",
+        "source": {
+          "document": "bs-ifc4-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
       "reason": "incomplete_evidence",
       "rule_id": "external-walls"
     },
@@ -627,7 +679,7 @@
     {
       "checked": 4,
       "failed": 0,
-      "not_evaluated": 0,
+      "not_evaluated": 4,
       "rule_id": "external-walls",
       "status": "not_evaluated"
     },

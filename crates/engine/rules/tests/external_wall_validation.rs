@@ -12,7 +12,8 @@ use std::sync::{Arc, Mutex};
 use axioval_engine::{
     CapabilityEvaluation, CompiledRule, EnvelopeDerivation, EnvelopeMembershipError,
     EnvelopeMembershipEvidence, EnvelopeMembershipRequest, EnvelopeMembershipService,
-    EnvelopeMembershipServiceHandle, NotEvaluatedReason,
+    EnvelopeMembershipServiceHandle, EnvelopeUndecidedCause, NotEvaluatedReason,
+    UndecidedMembership,
 };
 use axioval_ir::contract::{ComparisonOperator, ParameterValue, Selector};
 use axioval_ir::{Evidence, ObjectId};
@@ -26,6 +27,7 @@ const ID: &str = "axioval:capability.external-wall-validation";
 struct Stub {
     answer: Result<(Vec<ObjectId>, Vec<ObjectId>), EnvelopeMembershipError>,
     undeclared: Vec<ObjectId>,
+    undecided: Vec<UndecidedMembership>,
     /// The derived set of the gross-area-groups derivation, when it differs.
     groups_derived: Option<Vec<ObjectId>>,
     asked: Mutex<Vec<EnvelopeMembershipRequest>>,
@@ -36,6 +38,7 @@ impl Stub {
         Arc::new(Self {
             answer,
             undeclared: Vec::new(),
+            undecided: Vec::new(),
             groups_derived: None,
             asked: Mutex::new(Vec::new()),
         })
@@ -93,7 +96,8 @@ impl EnvelopeMembershipService for Stub {
                 format!("envelope:{}", request.derivation().as_str()),
             ),
         )?
-        .with_undeclared(self.undeclared.clone()))
+        .with_undeclared(self.undeclared.clone())
+        .with_undecided(self.undecided.clone()))
     }
 }
 
@@ -432,6 +436,7 @@ fn nothing_declared_external_with_an_undeclared_wall_is_not_evaluated() {
     let stub = Arc::new(Stub {
         answer: Ok((Vec::new(), vec![id("w1")])),
         undeclared: vec![id("w2")],
+        undecided: Vec::new(),
         groups_derived: None,
         asked: Mutex::new(Vec::new()),
     });
@@ -462,6 +467,7 @@ fn an_object_on_only_one_derived_envelope_is_a_disagreement() {
 
         // w2 is on the all-spaces envelope only; w3 (declaring nothing) on
         // the gross-area-groups envelope only.
+        undecided: Vec::new(),
         groups_derived: Some(vec![id("w1"), id("w3")]),
         asked: Mutex::new(Vec::new()),
     });
@@ -570,6 +576,7 @@ fn undeclared_walls_are_not_evaluated_and_unselected_objects_are_ignored() {
     let stub = Arc::new(Stub {
         answer: Ok((vec![id("w1")], vec![id("w1"), id("w2"), id("slab")])),
         undeclared: vec![id("w2")],
+        undecided: Vec::new(),
         groups_derived: None,
         asked: Mutex::new(Vec::new()),
     });
@@ -584,6 +591,96 @@ fn undeclared_walls_are_not_evaluated_and_unselected_objects_are_ignored() {
             .message()
             .contains("all-spaces")
     );
+}
+
+/// A wall geometry leaves open is not evaluated, by its own cause, whichever
+/// way the model declares it, and the others are judged as ever; a wall of
+/// unknown declaration is open for that alone (#509).
+#[test]
+fn undecided_walls_are_not_evaluated_by_their_own_cause() {
+    let open = |wall: &str, cause, reason: &str| UndecidedMembership {
+        object: id(wall),
+        cause,
+        reason: reason.to_owned(),
+    };
+    let undecided = vec![
+        open("w1", EnvelopeUndecidedCause::Unmeasured, "s2 is unmeasured"),
+        open("w2", EnvelopeUndecidedCause::OverBudget, "past the budget"),
+    ];
+    let stub = |undeclared: Vec<ObjectId>| {
+        Arc::new(Stub {
+            answer: Ok((vec![id("w1")], vec![id("w3")])),
+            undeclared,
+            undecided: undecided.clone(),
+            groups_derived: None,
+            asked: Mutex::new(Vec::new()),
+        })
+    };
+    let outcome = run(model(), &stub(Vec::new()), &all_spaces());
+    assert_eq!(
+        findings(&outcome),
+        [(
+            "w3".to_owned(),
+            "on the all-spaces envelope but not declared external".to_owned()
+        )]
+    );
+    let messages: Vec<&str> = outcome
+        .not_evaluated_outcomes()
+        .iter()
+        .map(axioval_engine::CapabilityNotEvaluated::message)
+        .collect();
+    assert_eq!(
+        unevaluated(&outcome),
+        [
+            ("w1".to_owned(), NotEvaluatedReason::IncompleteEvidence),
+            ("w2".to_owned(), NotEvaluatedReason::ResourceLimit),
+        ],
+        "{messages:?}"
+    );
+    assert!(messages[0].contains("s2 is unmeasured"), "{messages:?}");
+    assert!(messages[1].contains("past the budget"), "{messages:?}");
+    let outcome = run(model(), &stub(vec![id("w2")]), &all_spaces());
+    assert_eq!(
+        unevaluated(&outcome)[1],
+        ("w2".to_owned(), NotEvaluatedReason::IncompleteEvidence)
+    );
+}
+
+/// `on_envelope` of an open object is refused, never 0, and the envelope's
+/// size runs up to the open objects (#509).
+#[test]
+fn an_undecided_object_widens_the_envelope_size() {
+    let stub = Arc::new(Stub {
+        answer: Ok((vec![id("w1")], vec![id("w3")])),
+        undeclared: Vec::new(),
+        undecided: vec![UndecidedMembership {
+            object: id("w1"),
+            cause: EnvelopeUndecidedCause::Inexact,
+            reason: "s2 is curved".to_owned(),
+        }],
+        groups_derived: None,
+        asked: Mutex::new(Vec::new()),
+    });
+    let (project, mut services) = model().services();
+    services
+        .register(EnvelopeMembershipServiceHandle::new(stub))
+        .unwrap();
+    let read = |object: &str, name: &str| {
+        common::measured_cited(
+            &services,
+            &project,
+            &id(object),
+            &format!("{name};derivation=all-spaces;bounding=space"),
+        )
+    };
+    let why = read("w1", "on_envelope").unwrap_err();
+    assert!(why.contains("s2 is curved"), "{why}");
+    assert_eq!(
+        read("w1", "declared_external"),
+        Ok(Some(((1.0, 1.0), true)))
+    );
+    assert_eq!(read("w2", "on_envelope"), Ok(Some(((0.0, 0.0), true))));
+    assert_eq!(read("w3", "on_envelope"), Ok(Some(((1.0, 1.0), true))));
 }
 
 /// Nothing selected leaves nothing to say, whatever the declaration: the
@@ -629,6 +726,7 @@ fn messages_are_worded_as_the_capability_worded_them() {
     let stub = Arc::new(Stub {
         answer: Ok((vec![id("w1")], vec![id("w2")])),
         undeclared: vec![id("w3")],
+        undecided: Vec::new(),
         groups_derived: Some(vec![id("w1"), id("w3")]),
         asked: Mutex::new(Vec::new()),
     });
@@ -697,7 +795,8 @@ mod generated {
     use std::sync::{Arc, Mutex};
 
     use axioval_engine::{
-        EnvelopeMembershipError, EnvelopeMembershipServiceHandle, ServiceRegistry,
+        EnvelopeMembershipError, EnvelopeMembershipServiceHandle, EnvelopeUndecidedCause,
+        ServiceRegistry, UndecidedMembership,
     };
     use axioval_ir::contract::{ComparisonOperator, ParameterValue, Selector};
     use axioval_ir::{ObjectId, SourceId};
@@ -742,6 +841,7 @@ mod generated {
             groups in any::<bool>(),
             failure in 0u32..6,
             space_on_envelope in any::<bool>(),
+            open in vec(proptest::bool::weighted(0.2), 6),
         ) {
             let mut model = Model::default()
                 .object("s1", "space")
@@ -781,6 +881,17 @@ mod generated {
                 derived.push(space.clone());
                 gross.push(space);
             }
+            // Walls geometry leaves open, in both derivations.
+            let undecided = walls
+                .iter()
+                .enumerate()
+                .filter(|(index, _)| open[*index])
+                .map(|(index, (document, ..))| UndecidedMembership {
+                    object: wall_id(index, *document),
+                    cause: EnvelopeUndecidedCause::Unmeasured,
+                    reason: "s2 is unmeasured".to_owned(),
+                })
+                .collect();
             let stub = Arc::new(Stub {
                 answer: match failure {
                     0 => Err(EnvelopeMembershipError::Unavailable),
@@ -788,6 +899,7 @@ mod generated {
                     _ => Ok((declared, derived)),
                 },
                 undeclared,
+                undecided,
                 groups_derived: Some(gross),
                 asked: Mutex::new(Vec::new()),
             });

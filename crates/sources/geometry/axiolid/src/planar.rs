@@ -569,6 +569,39 @@ pub(crate) fn bounded_footprint(
     })
 }
 
+/// A triangle set's footprint as [`bounded_footprint`] measures it, with the
+/// shadows left out of it as rings instead of their area: the true footprint
+/// is the first united with the second.
+pub(crate) fn footprint_and_slivers(
+    triangles: &[Triangle],
+    tolerance: axiolid_core::Tolerance,
+) -> Result<(Vec<Polygon>, Vec<Polygon>), PlanarRefusal> {
+    let Shadows { kept, slivers } = Shadows::of(triangles, tolerance);
+    Ok((united(kept, tolerance)?, slivers))
+}
+
+/// The union of `polygons`, which may overlap one another, holes and all.
+pub(crate) fn united(
+    polygons: Vec<Polygon>,
+    tolerance: axiolid_core::Tolerance,
+) -> Result<Vec<Polygon>, PlanarRefusal> {
+    if polygons.is_empty() {
+        return Ok(polygons);
+    }
+    let input = OverlayInput {
+        frame: plan_frame(),
+        polygons,
+    };
+    Ok(plan_overlay(
+        &input,
+        &input,
+        OverlayOperation::Union,
+        FillRule::NonZero,
+        tolerance,
+    )?
+    .polygons)
+}
+
 /// How far, relative to the extent, the overlay's grid may move a point it
 /// snaps (axiolid/kernel#173 measures ~1.5e-8), with room to spare.
 pub(crate) const OVERLAY_SNAP: f64 = 1e-7;

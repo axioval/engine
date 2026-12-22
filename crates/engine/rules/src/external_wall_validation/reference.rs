@@ -109,6 +109,7 @@ impl RuleCapability for ExternalWallValidation {
                 Err(error) => evaluation.push_not_evaluated(
                     match error {
                         EnvelopeMembershipError::Unavailable
+                        | EnvelopeMembershipError::Unbounded(_)
                         | EnvelopeMembershipError::UnsupportedDerivation => {
                             NotEvaluatedReason::IncompleteEvidence
                         }
@@ -246,6 +247,15 @@ fn compare_declaration(
             );
         }
     }
+    // Added with #509: what geometry leaves open is compared with nothing.
+    for open in measured.undecided() {
+        if selected.contains(&open.object)
+            && measured.undeclared().binary_search(&open.object).is_err()
+        {
+            let (reason, message) = super::measured::undecided(measured, open);
+            evaluation.push_object_not_evaluated(open.object.clone(), reason, message);
+        }
+    }
     let declared_only = measured.declared_only().into_iter().map(|id| {
         (
             id,
@@ -300,7 +310,10 @@ fn compare_derivations(
         (&on_second - &on_first, second, first),
     ] {
         for object_id in only {
-            if !selected.contains(&object_id) || bounding.contains(&object_id) {
+            if !selected.contains(&object_id)
+                || bounding.contains(&object_id)
+                || off.undecided_membership(&object_id).is_some()
+            {
                 continue;
             }
             evaluation.push_finding(finding(

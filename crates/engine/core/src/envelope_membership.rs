@@ -23,8 +23,10 @@ use axioval_ir::{Evidence, ObjectId};
 
 use crate::services::reviewable_exact_evidence;
 
-/// Why envelope membership could not be measured.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+/// Why envelope membership could not be measured for any object: what leaves
+/// single objects open is in the evidence
+/// ([`EnvelopeMembershipEvidence::undecided`]).
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum EnvelopeMembershipError {
     /// The evidence backing the measurement was not exact and reviewable.
     #[error("envelope membership evidence must be exact and reviewable")]
@@ -32,6 +34,11 @@ pub enum EnvelopeMembershipError {
     /// The adapter cannot derive membership for the requested scope.
     #[error("envelope membership is unavailable for the requested derivation")]
     Unavailable,
+    /// A bounding object's body is not known and nothing says where it
+    /// lies, so it might bound the envelope anywhere (#509). Names the
+    /// object and the cause.
+    #[error("envelope membership was not derived: {0}")]
+    Unbounded(String),
     /// The requested derivation is not supported by this source.
     #[error("requested envelope derivation is not supported by this source")]
     UnsupportedDerivation,
@@ -97,6 +104,32 @@ impl EnvelopeMembershipRequest {
     }
 }
 
+/// What kind of evidence is missing where geometry leaves one object's
+/// membership open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
+pub enum EnvelopeUndecidedCause {
+    /// A body that takes part is known within a deviation only, and the
+    /// answer lies within it.
+    Inexact,
+    /// A body that takes part could not be measured.
+    Unmeasured,
+    /// A plan overlay the answer needs is past the adapter's overlay budget
+    /// or the check's memory budget.
+    OverBudget,
+}
+
+/// One object whose membership geometry leaves open, and why (#509).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UndecidedMembership {
+    /// The object that may or may not be on the envelope.
+    pub object: ObjectId,
+    /// What kind of evidence is missing.
+    pub cause: EnvelopeUndecidedCause,
+    /// The cause in words, naming the body that leaves it open.
+    pub reason: String,
+}
+
 /// Declared and derived envelope membership, with supporting evidence.
 #[derive(Clone, Debug, PartialEq)]
 pub struct EnvelopeMembershipEvidence {
@@ -105,6 +138,7 @@ pub struct EnvelopeMembershipEvidence {
     derived: Vec<ObjectId>,
     on_envelope: Vec<ObjectId>,
     undeclared: Vec<ObjectId>,
+    undecided: Vec<UndecidedMembership>,
     evaluated_objects: usize,
     evidence: Evidence,
 }
@@ -132,6 +166,7 @@ impl EnvelopeMembershipEvidence {
             on_envelope: derived.clone(),
             derived,
             undeclared: Vec::new(),
+            undecided: Vec::new(),
             evaluated_objects,
             evidence,
         })
@@ -153,6 +188,28 @@ impl EnvelopeMembershipEvidence {
         self
     }
 
+    /// Records objects whose membership geometry leaves open, each with its
+    /// cause. They are in neither [`Self::derived`] nor
+    /// [`Self::on_envelope`], and no difference is reported for them; what
+    /// the model declares about them stands in [`Self::declared`].
+    #[must_use]
+    pub fn with_undecided(mut self, mut undecided: Vec<UndecidedMembership>) -> Self {
+        undecided.sort_by(|a, b| a.object.cmp(&b.object));
+        undecided.dedup_by(|a, b| a.object == b.object);
+        self.undecided = undecided;
+        let open = self.undecided_objects();
+        self.derived = difference(&self.derived, &open);
+        self.on_envelope = difference(&self.on_envelope, &open);
+        self
+    }
+
+    fn undecided_objects(&self) -> Vec<ObjectId> {
+        self.undecided
+            .iter()
+            .map(|open| open.object.clone())
+            .collect()
+    }
+
     pub fn request(&self) -> &EnvelopeMembershipRequest {
         &self.request
     }
@@ -166,14 +223,26 @@ impl EnvelopeMembershipEvidence {
         &self.derived
     }
     /// Objects geometry places on the envelope, whatever the model declares
-    /// about them: what two derivations are compared by. An object whose body
-    /// could not be measured is never in it.
+    /// about them: what two derivations are compared by. An object absent
+    /// from it is off the envelope only where [`Self::undecided_membership`]
+    /// has nothing to say about it.
     pub fn on_envelope(&self) -> &[ObjectId] {
         &self.on_envelope
     }
     /// Objects that cannot be compared, excluded from both sets.
     pub fn undeclared(&self) -> &[ObjectId] {
         &self.undeclared
+    }
+    /// Objects geometry leaves open, in identity order, each with its cause.
+    pub fn undecided(&self) -> &[UndecidedMembership] {
+        &self.undecided
+    }
+    /// Why geometry leaves `object` open, or `None` where it is decided.
+    pub fn undecided_membership(&self, object: &ObjectId) -> Option<&UndecidedMembership> {
+        self.undecided
+            .binary_search_by(|open| open.object.cmp(object))
+            .ok()
+            .map(|index| &self.undecided[index])
     }
     /// How many objects the derivation considered.
     pub fn evaluated_objects(&self) -> usize {
@@ -183,14 +252,18 @@ impl EnvelopeMembershipEvidence {
         &self.evidence
     }
 
-    /// Whether the two sets hold exactly the same objects.
+    /// Whether the two sets hold exactly the same objects, among those
+    /// geometry decides.
     pub fn agrees(&self) -> bool {
-        self.declared == self.derived
+        self.declared_only().is_empty() && self.derived_only().is_empty()
     }
 
-    /// Declared on the envelope but not derived there.
+    /// Declared on the envelope but derived off it.
     pub fn declared_only(&self) -> Vec<ObjectId> {
-        difference(&self.declared, &self.derived)
+        difference(
+            &difference(&self.declared, &self.derived),
+            &self.undecided_objects(),
+        )
     }
 
     /// Derived on the envelope but not declared there.
@@ -314,6 +387,29 @@ mod tests {
         let measured = build(&["w3"], &[]).with_undeclared(vec![oid("w3")]);
         assert!(measured.agrees());
         assert!(measured.declared().is_empty());
+    }
+
+    /// An object geometry leaves open is on neither side of a difference,
+    /// and keeps what the model declares about it.
+    #[test]
+    fn undecided_objects_disagree_with_nothing_and_keep_their_declaration() {
+        let open = |local: &str| UndecidedMembership {
+            object: oid(local),
+            cause: EnvelopeUndecidedCause::Inexact,
+            reason: format!("{local} is curved"),
+        };
+        let measured =
+            build(&["w1", "w3"], &["w2", "w3"]).with_undecided(vec![open("w2"), open("w1")]);
+        assert!(measured.agrees());
+        assert_eq!(measured.on_envelope(), &[oid("w3")]);
+        assert_eq!(measured.declared(), &[oid("w1"), oid("w3")]);
+        let named = |local: &str| {
+            measured
+                .undecided_membership(&oid(local))
+                .map(|open| open.reason.as_str())
+        };
+        assert_eq!(named("w1"), Some("w1 is curved"));
+        assert_eq!(named("w3"), None);
     }
 
     /// Bounding sets compare by content, never by the order a rule found them.

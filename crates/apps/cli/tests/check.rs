@@ -6081,9 +6081,14 @@ fn with_geometry_an_envelope_rule_without_bounding_spaces_is_not_evaluated() {
         "derivations": {"type": "stringList", "value": ["all-spaces"]},
         "bounding_selector": {"type": "selector", "value": entity("zone")},
     }));
-    // The zone has no body, so its region is unknown.
+    // The zone has no body, so its region is unknown, and it is named.
     assert_eq!(output.status.code(), Some(4), "{}", stderr(&output));
     assert!(finding_ids(&result).is_empty(), "{result:#}");
+    let outcomes = result["report"]["not_evaluated"].to_string();
+    assert!(
+        outcomes.contains("#90 bounds it, but it has no body"),
+        "{outcomes}"
+    );
 
     let (output, result) = case.envelope_check(json!({
         "derivations": {"type": "stringList", "value": ["gross-area-groups"]},
@@ -21018,6 +21023,81 @@ fn with_geometry_space_validation_selects_its_bounding_elements() {
     let (output, result) = run("geometry-space-furniture", furniture);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert!(sorted_findings(&result).is_empty(), "{result:#}");
+}
+
+/// engine#509: beside the space of the envelope model stands #116, 20 m
+/// away, whose crossed profile cannot be meshed but bounds it. Only wall
+/// #126 beside it is open, naming the space; stating no shape at all, the
+/// space may be anywhere, and the derivation is refused, naming it.
+#[test]
+fn an_unmeasured_space_leaves_open_only_the_walls_its_bound_reaches() {
+    let types = [("space", "IfcSpace")];
+    for shaped in [true, false] {
+        let case = Case::new(if shaped {
+            "envelope-bounded"
+        } else {
+            "envelope-unbounded"
+        });
+        let shape = if shaped { "#111" } else { "$" };
+        let extra = format!(
+            "#101=IFCCARTESIANPOINT((30.,0.));\n\
+             #102=IFCCARTESIANPOINT((40.,10.));\n\
+             #103=IFCCARTESIANPOINT((40.,0.));\n\
+             #104=IFCCARTESIANPOINT((30.,10.));\n\
+             #105=IFCPOLYLINE((#101,#102,#103,#104,#101));\n\
+             #106=IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#105);\n\
+             #107=IFCEXTRUDEDAREASOLID(#106,#2,#4,3.);\n\
+             #108=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#107));\n\
+             #111=IFCPRODUCTDEFINITIONSHAPE($,$,(#108));\n\
+             #116=IFCSPACE('0000000000000000000116',$,$,$,$,#3,{shape},$,.ELEMENT.,$,$);\n\
+             #120=IFCCARTESIANPOINT((35.,0.15));\n\
+             #121=IFCAXIS2PLACEMENT2D(#120,$);\n\
+             #122=IFCRECTANGLEPROFILEDEF(.AREA.,$,#121,10.,0.3);\n\
+             #123=IFCEXTRUDEDAREASOLID(#122,#2,#4,3.);\n\
+             #124=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#123));\n\
+             #125=IFCPRODUCTDEFINITIONSHAPE($,$,(#124));\n\
+             #126=IFCWALL('0000000000000000000126',$,$,$,$,#3,#125,$,$);\n\
+             #127=IFCRELDEFINESBYPROPERTIES('0000000000000000000127',$,$,$,(#126),#81);\n\
+             ENDSEC;\nEND-ISO"
+        );
+        let (_, result) = case.geometry_rule(
+            &envelope_model().replace("ENDSEC;\nEND-ISO", &extra),
+            &types,
+            "axioval:capability.external-wall-validation",
+            &registry_signature("axioval:capability.external-wall-validation"),
+            entity("wall"),
+            json!({
+                "derivations": {"type": "stringList", "value": ["all-spaces"]},
+                "bounding_selector": {"type": "selector", "value": entity("space")},
+            }),
+        );
+        let open: Vec<(&str, &str)> = result["report"]["not_evaluated"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|outcome| {
+                (
+                    outcome["object_id"]["local_id"].as_str().unwrap_or("-"),
+                    outcome["message"].as_str().unwrap(),
+                )
+            })
+            .collect();
+        let named: Vec<&(&str, &str)> = open
+            .iter()
+            .filter(|(_, message)| message.contains("#116"))
+            .collect();
+        assert_eq!(named.len(), 1, "{open:#?}");
+        if shaped {
+            assert_eq!(named[0].0, "#126", "{open:#?}");
+            let judged: Vec<String> = sorted_findings(&result)
+                .into_iter()
+                .map(|(wall, _)| wall)
+                .collect();
+            assert_eq!(judged, ["#26", "#36"], "{result:#}");
+        } else {
+            assert!(finding_ids(&result).is_empty(), "{result:#}");
+        }
+    }
 }
 
 /// Every wall of the envelope model declared internal, #56 included.

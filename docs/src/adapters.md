@@ -853,9 +853,10 @@ range or a reach, a floor eroded by a body's radius) count the pairs of
 the disc's hulls along every edge, within the 16,000,000 a placement
 search's disc steps take. Each is admitted against the check's memory
 budget while it builds. Past either, the measurement is refused by name
-before anything is built: shelf lengths and envelope membership with
-their own `OverBudget` error, read as a resource limit, every other
-service in its message, which names the budget. A refusal is a function
+before anything is built: shelf lengths with their own `OverBudget`
+error, envelope membership per object it leaves open
+(`EnvelopeUndecidedCause::OverBudget`), both read as a resource limit,
+every other service in its message, which names the budget. A refusal is a function
 of the operands alone (and the check's memory budget), so it is the same
 whether a result was kept or built again. The placement searches and
 free-space scenes keep the bounds of their own (the search's step budget

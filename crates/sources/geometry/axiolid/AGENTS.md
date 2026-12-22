@@ -553,8 +553,20 @@ Geometry evidence for any source, measured with the Axiolid kernel.
 - `src/envelope_membership.rs` derives envelope membership: an object bounds
   the envelope when its plan footprint meets a bounding space. The bounding
   spaces are the request's (the rule's selection), never host-declared; a
-  bounding object without a mesh refuses the derivation. Declarations are
-  plain `ObjectId` data, so this stays a geometry adapter.
+  bounding object without a mesh and without certified boxes refuses the
+  derivation by name (`Unbounded`). Declarations are plain `ObjectId` data,
+  so this stays a geometry adapter. Each object is read against the region
+  within `CLEAR` of it only (#509; the module's notes hold the bound
+  argument): triangle by triangle against the indexed outline
+  (`envelope_membership/region.rs`), never through an overlay of the
+  object's own footprint, which took minutes for a grating, except where
+  slivers alone decide. The region is the whole plan's: never derive one
+  storey alone, which answers another question where outlines differ. A
+  bounding object not known exactly is an `Open` shape; an answer beside
+  one uses only what holds for every region from `Plan::certain` up. The
+  sweeps in `envelope_membership/tests.rs` hold it to a lattice count and to
+  the whole region's overlay; run the ignored long ones after changing a
+  bound.
 - `src/plan_area.rs` implements `PlanAreaService`: footprints and footprint overlaps from the plan overlay. A tessellated mesh widens the area by `2·P·d + π·d²`; never report it as a point. A declared group (`with_group`) measures the union of its members; a member without a body, an unmeasured member or undecided membership refuses, never zero. An uncovered area brackets the grown cover between an inscribed and a circumscribed 16-gon (growth by `r − d` and `r + d` for a tessellated cover), handed to the overlay as triangles (`clustered_fan`: a fan per corner's run of hull vertices and one over the runs' ends, so few edges are as long as the shadow): its ring check refuses a vertex on the line through a non-adjacent edge. Past the overlay budget (#419: the edge pairs, or the kernel's refusal past the overlay memory budget, #433) it is measured over the united footprints (`united_cover`: the cover's union grown edge by edge, `planar::grown_region`, by `δ = OVERLAY_SNAP` of the largest coordinate less for the sure part and more for the possible one, both moved by twice the subject's `snapping_area`, locator `;united`); past it there too it refuses with the budget's reason. Never fall back to anything unbounded. Never use the 0.3.0 overlay's `Region::dilate`, whose side of the true offset is unstated. `measure_footprint_outline` is the outer rings of the overlay's union of every requested object's plan triangles (groups through their members, holes left out), with the largest chord deviation; nothing to trace refuses, never a bounding box.
 - `src/elevation.rs` (internal) answers `measure_elevation_cover` for the plan-area service in the request's `(s, z, t)` frame: a cover body counts by its surface clipped to the subject's widened depth slab plus its cross-sections at both slab faces (the even-odd fill of the surface beyond each face, projected; never the clipped surface alone, which loses a body passing through the slab), grown exactly by the rectangle's Minkowski sum (edges swept over it); a frame covers by the convex hull of its members' projections. Tessellation and an axis off the coordinate axes (rounding) are bracketed: less growth and a narrower slab for the sure part, more and wider for the possible, the subject's band on both ends; a growth under the uncertainty drops to zero in that direction and the sure part loses its outline's band.
 - `src/plan_span.rs` also answers `measure_rectangle` with the overlay's exact calipers (`minimum_area_rectangle`, axiolid-overlay ≥ 0.3.2): a tessellated footprint is `Unproven`, several least-area orientations `Tied`; the kernel's `error` widens centre and half extents and turns the axes by `asin(e / (L − e))`, except along the coordinate axes, where the extremes are recomputed exactly. That computation is `least_area_rectangle`, the crate's one rectangle: sections and the shelf layout call it too, never `minimum_area_rectangle` directly. `src/plan_area.rs` measures `measure_outside_bands` as the overlay of the subject with band hulls clipped to their shared stretch, the clip moved by `CUT_MARGIN` inwards (sure) and outwards (possible); a tessellated band member refuses.

@@ -52,9 +52,24 @@ All notable changes are documented here. This project follows Semantic Versionin
   **Breaking** for code matching `MeasuredError` exhaustively: it has a new
   variant, `MissingOneOf`
   ([#528](https://github.com/axioval/engine/issues/528)).
+- `EnvelopeMembershipEvidence::with_undecided`, `undecided` and
+  `undecided_membership` carry the objects geometry leaves open, each with
+  its cause (`UndecidedMembership`, `EnvelopeUndecidedCause`)
+  ([#509](https://github.com/axioval/engine/issues/509)).
 
 ### Fixed
 
+- Envelope membership (`on_envelope`, `envelope_size`,
+  `external-wall-validation`) is derived per object: a curved or unmeasured
+  body, a footprint that cannot be computed or the overlay budget leaves
+  open only the objects it reaches in plan, each naming the body and the
+  cause. One such body left the whole building open. A bounding object
+  without a body or a certified bound still refuses the derivation, now by
+  name. No overlay is built of an object's own footprint any more, so a
+  five-storey building with gratings that took three minutes takes a second.
+  `on_envelope` of an object whose body could not be measured is not
+  evaluated; it read as 0
+  ([#509](https://github.com/axioval/engine/issues/509)).
 - `area`, `perimeter`, `uncovered_area` and `plan_overlap` of an object
   without a footprint, such as an opening, are not evaluated, as its
   `plan_area` is. They read as 0, so an upper limit passed every such object
@@ -198,6 +213,9 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Changed
 
+- **Breaking:** `EnvelopeMembershipError` has a new variant, `Unbounded`,
+  naming the object nothing bounds, and is no longer `Copy`
+  ([#509](https://github.com/axioval/engine/issues/509)).
 - A disc is searched on free floors of up to 200,000 corners, up from
   100,000, and the search's cost estimate no longer takes time growing with
   the square of a toothed wall's corners: a floor of 100,000 corners with

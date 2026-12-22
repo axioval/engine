@@ -5,7 +5,7 @@ use axiolid_mesh::TriMesh;
 use axioval_axiolid::{AxiolidEnvelopeMembershipService, AxiolidGeometry};
 use axioval_engine::{
     EnvelopeDerivation, EnvelopeMembershipError, EnvelopeMembershipRequest,
-    EnvelopeMembershipService,
+    EnvelopeMembershipService, EnvelopeUndecidedCause,
 };
 use axioval_ir::{ObjectId, SourceId};
 
@@ -158,14 +158,14 @@ fn a_bounding_object_without_geometry_is_unavailable() {
         .with_no_body(id("space-bodiless"));
     let service = AxiolidEnvelopeMembershipService::new(geometry, source());
     for missing in ["space-with-no-mesh", "space-bodiless"] {
-        assert_eq!(
-            service.measure_envelope_membership(&request(
-                EnvelopeDerivation::AllSpaces,
-                &["space", missing]
-            )),
-            Err(EnvelopeMembershipError::Unavailable),
-            "{missing}"
-        );
+        let refused = service.measure_envelope_membership(&request(
+            EnvelopeDerivation::AllSpaces,
+            &["space", missing],
+        ));
+        let Err(EnvelopeMembershipError::Unbounded(why)) = refused else {
+            panic!("{missing}: {refused:?}");
+        };
+        assert!(why.contains(missing), "{why}");
     }
 }
 
@@ -280,16 +280,23 @@ fn unmeasured_bodies_are_not_compared() {
         .unwrap();
     assert!(measured.agrees());
     assert_eq!(measured.undeclared(), &[id("wall")]);
+    let open = measured.undecided_membership(&id("wall")).unwrap();
+    assert_eq!(open.cause, EnvelopeUndecidedCause::Unmeasured);
+    assert!(open.reason.contains("no body representation"), "{open:?}");
 
     let service = AxiolidEnvelopeMembershipService::new(
         geometry.with_unmeasured(id("other-space"), "no body representation"),
         source(),
     );
-    assert_eq!(
-        service.measure_envelope_membership(&request(
-            EnvelopeDerivation::GrossAreaGroups,
-            &["space", "other-space"]
-        )),
-        Err(EnvelopeMembershipError::Unavailable)
+    let refused = service.measure_envelope_membership(&request(
+        EnvelopeDerivation::GrossAreaGroups,
+        &["space", "other-space"],
+    ));
+    let Err(EnvelopeMembershipError::Unbounded(why)) = refused else {
+        panic!("{refused:?}");
+    };
+    assert!(
+        why.contains("other-space") && why.contains("no body representation"),
+        "{why}"
     );
 }

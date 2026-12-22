@@ -2238,8 +2238,12 @@ may run both; see [Capability model](./capabilities.md).
   states it: `true` is external, `false` internal. An object with no
   `IsExternal`, or with conflicting ones, is undeclared: its rule reports not
   evaluated, never "internal". So is an object whose body could not be
-  meshed, since its membership is unknown. A bounding space without a body
-  makes that derivation's envelope unavailable.
+  meshed.
+- A bounding space whose body could not be meshed, or is curved, leaves open
+  only the objects it reaches in plan, each naming it; one without a body
+  and without a certified bound may lie anywhere, so that derivation is not
+  evaluated and names it. See
+  [Building envelopes](./derived.md#building-envelopes).
 - `--envelope-zone NAME` is gone. It named one zone whose spaces bounded both
   derivations; a rule now states the same with `gross_area_group_selector` and
   `gross_area_group_path`, or with a `related` bounding selector. Passing it is

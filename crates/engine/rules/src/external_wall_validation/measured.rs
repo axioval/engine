@@ -3,10 +3,11 @@
 //! says about the project, each object and each source.
 //!
 //! - `envelope_size` (of the project): how many objects the derivation
-//!   places on the envelope; its refusal says why the derivation cannot be
-//!   made.
+//!   places on the envelope, up to those it leaves undecided; its refusal
+//!   says why the derivation cannot be made.
 //! - `on_envelope`, `declared_external`, `bounds_envelope` (of each
-//!   object): whether geometry places it on the envelope, whether the model
+//!   object): whether geometry places it on the envelope (refused, by its
+//!   own cause, where geometry leaves it undecided, #509), whether the model
 //!   declares it external (refused where the model states neither, or its
 //!   body was not measured), and whether the derivation is derived around
 //!   it.
@@ -20,8 +21,8 @@ use std::sync::Arc;
 use axioval_engine::{
     ArgumentsKey, Citation, EnvelopeDerivation, EnvelopeMembershipError,
     EnvelopeMembershipEvidence, EnvelopeMembershipRequest, EnvelopeMembershipServiceHandle,
-    MeasuredMemo, MeasuredProvider, Measurement, NotEvaluatedReason, PropertyResolutionError,
-    RuleContext,
+    EnvelopeUndecidedCause, MeasuredMemo, MeasuredProvider, Measurement, NotEvaluatedReason,
+    PropertyResolutionError, RuleContext, UndecidedMembership,
 };
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall, MeasuredSelection};
 use axioval_ir::{Object, ObjectId, SourceId};
@@ -94,6 +95,7 @@ fn derive(
                     EnvelopeMembershipError::InexactEvidence => NotEvaluatedReason::InvalidEvidence,
                     EnvelopeMembershipError::OverBudget => NotEvaluatedReason::ResourceLimit,
                     EnvelopeMembershipError::Unavailable
+                    | EnvelopeMembershipError::Unbounded(_)
                     | EnvelopeMembershipError::UnsupportedDerivation => {
                         NotEvaluatedReason::IncompleteEvidence
                     }
@@ -173,6 +175,25 @@ fn bounding(
     Ok(members.into_iter().collect())
 }
 
+/// Why an object geometry leaves open has no membership.
+pub(super) fn undecided(
+    measured: &EnvelopeMembershipEvidence,
+    open: &UndecidedMembership,
+) -> Unavailable {
+    (
+        match open.cause {
+            EnvelopeUndecidedCause::Inexact => NotEvaluatedReason::InvalidEvidence,
+            EnvelopeUndecidedCause::OverBudget => NotEvaluatedReason::ResourceLimit,
+            _ => NotEvaluatedReason::IncompleteEvidence,
+        },
+        format!(
+            "undecided whether it is on the {} envelope: {}",
+            measured.request().derivation().as_str(),
+            open.reason
+        ),
+    )
+}
+
 /// `object` among the sorted `objects`.
 fn holds(objects: &[ObjectId], object: &ObjectId) -> bool {
     objects.binary_search(object).is_ok()
@@ -212,7 +233,12 @@ impl EnvelopeMeasures {
     ) -> Result<(Measurement, Citation), Unavailable> {
         let measured = Self::named(call, context)?;
         let truth = match call.name() {
-            ON_ENVELOPE => holds(measured.on_envelope(), object),
+            ON_ENVELOPE => {
+                if let Some(open) = measured.undecided_membership(object) {
+                    return Err(undecided(&measured, open));
+                }
+                holds(measured.on_envelope(), object)
+            }
             BOUNDS_ENVELOPE => measured.request().bounding().contains(object),
             _ => {
                 if holds(measured.undeclared(), object) {
@@ -236,15 +262,16 @@ impl EnvelopeMeasures {
         context: &RuleContext<'_>,
     ) -> Result<(Measurement, Citation), Unavailable> {
         let measured = Self::named(call, context)?;
+        let (sure, open) = (measured.on_envelope().len(), measured.undecided().len());
         #[allow(clippy::cast_precision_loss)]
-        let size = measured.on_envelope().len() as f64;
+        let (lower, upper) = (sure as f64, (sure + open) as f64);
         Ok((
             Measurement::Cited {
-                lower: size,
-                upper: size,
+                lower,
+                upper,
                 dimension: None,
                 locator: measured.evidence().locator.clone(),
-                exact: measured.evidence().exact,
+                exact: open == 0 && measured.evidence().exact,
             },
             cited(&measured),
         ))

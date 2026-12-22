@@ -1854,9 +1854,29 @@ certifies for it (`compile_mesh_with_deviation`, axiolid/kernel#232): the
 1 mm budget where its construction proves it (revolutions, spheres, tori,
 cylinders, cones, and disks swept along segments, arcs, composites of them
 and filleted polylines), the bound it computed for the mesh at hand
-otherwise (curved B-rep faces, disks swept along B-splines and ellipses,
-ellipse and spline profiles), larger or smaller than 1 mm, as returned. A
-boolean whose result is curved (a wall with a round window, an I-beam cut
+otherwise (curved B-rep faces, ellipse and spline profiles), larger or
+smaller than 1 mm, as returned.
+
+The deviation holds both ways (`DeviationReport::two_sided`,
+axiolid/kernel#492): no part of the body lies farther from the mesh, and no
+part of the mesh farther from the body. Every measurement is widened by it,
+which holds the true value only if the mesh has no material elsewhere
+(#413). A disk swept along an ellipse, a B-spline or an elevated or banked
+curve, and one whose corner is mitred beside an arc, are certified from the
+body to the mesh only. Such a body is unmeasured by that name (`… but not
+how far its mesh may lie from the surface (a tube along a curve: ellipse), so
+nothing is measured on it`), and lies within its mesh's box grown by the bound, so
+only what that box reaches is left open. None of the 52,513 bodies measured in
+25 models was one.
+
+**Known gap.** A boolean whose result is curved is still declared within the
+bound of the one direction: the compiler measures its mesh against the exact
+result one way only (axiolid/kernel#348), so material the mesh might have
+and the body lacks would not show. Refusing these would leave every wall with
+a round window unmeasured, so they stay measured until the kernel certifies
+the other way.
+
+A boolean whose result is curved (a wall with a round window, an I-beam cut
 by round holes, a roof-clipped wall with a round window) is certified by
 measuring its mesh against the kernel's exact result of the same boolean
 (axiolid/kernel#235); its bound reads close to the 1 mm asked. Where it
@@ -1929,6 +1949,11 @@ a triangulated face set written the same way, whose faces cannot show it, is
 read as its stated corners too. Values of such a body are those of its
 corners as stated and triangulated. In a face of a B-rep the corners'
 rounding is declared like any other warp.
+
+A surface model's planar face whose lobes' areas cancel (an end cap written
+as a strip of bowtie quads) is skipped by the compiler, which then certifies
+nothing: the mesh lacks what the face draws. The body is unmeasured by that
+name, within the box of its corners.
 
 **Face triangulation.** Planar faces, faceted B-rep faces and curved
 faces' parameter domains are triangulated by the kernel's certified ear
@@ -2072,9 +2097,9 @@ IFC4X3 geometry families are lowered by `ifc-geometry` (0.10) or refused by
 name: alignment curves, gradient curves, open cross profiles and
 `IfcTriangulatedIrregularNetwork` terrains are measured. `CUBIC` transitions
 and vertical circular arcs and clothoids lower exactly (openbimrs/ifc#90,
-#258), and a disk swept along a gradient curve is measured within the
-deviation the mesh compiler certifies against the exact tube
-(axiolid/kernel#252); a gradient whose grade breaks inside the sweep is
+#258). A disk swept along a gradient curve is certified against the exact
+tube one way only (axiolid/kernel#252), so it is unmeasured within the box of
+its mesh (#413) unless the curve is one straight line; a gradient whose grade breaks inside the sweep is
 unbounded by name and leaves its object unmeasured. Stations
 (`IfcPointByDistanceExpression`, `IfcAxis2PlacementLinear` with its `Axis`
 and `RefDirection`), `IfcOffsetCurveByDistances`,

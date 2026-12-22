@@ -201,8 +201,9 @@ axiolid-evaluate = "0.3.17"
 # torus exactly within the tolerance (#381, engine#469). 0.3.44 meshes a
 # profile corner next to collinear ones without a sliver cap, through
 # axiolid-construct 0.3.29 (#415, engine#477); 0.3.47 decides a fold of
-# stationed sections exactly (#406).
-axiolid-mesh-compile = "0.3.47"
+# stationed sections exactly (#406). 0.3.51 states each report's bound both
+# ways (`DeviationReport::two_sided`, #492, engine#413).
+axiolid-mesh-compile = "0.3.51"
 axiolid-exact-compile-contract = "0.3.1"
 # 0.3.3 adds `MeshClosure::OpenSolid` (#265).
 axiolid-mesh-compile-contract = "0.3.4"

@@ -707,7 +707,8 @@ certified either way. I sections of decimal (IPE, HEA) sizes are built at
 no tolerance since axiolid-construct 0.3.14 (axiolid/kernel#250). A disk
 swept along an elevated directrix (an `IfcGradientCurve`) is certified
 against the exact tube since axiolid-mesh-compile 0.3.14
-(axiolid/kernel#252); its exact boundary is built only where
+(axiolid/kernel#252), from the tube to its mesh only, so it is unmeasured
+([Command line](./cli.md#axioval-check), #413); its exact boundary is built only where
 `exact_directrix` reads the directrix as one segment or arc (a straight
 plan under a constant grade). A faceted face
 warped off its plane is declared within the width of the slab its corners

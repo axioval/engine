@@ -1308,7 +1308,8 @@ registry source, not the kernel checkout, before relying on an API.
   compiler (and so `exact_boundary`) still refuses directrices with
   corners.
 - Sweeps along an `IfcGradientCurve` (axiolid/kernel#252) are built and
-  certified by mesh-compile 0.3.14; a grade break inside the sweep is
+  certified by mesh-compile 0.3.14, from the tube to the mesh only, so the
+  host refuses them (#413); a grade break inside the sweep is
   unbounded by name. `exact_boundary` builds one only where
   `exact_directrix` reads a segment or an arc.
 - Warped authored faces (axiolid/kernel#254, #257, #261, engine#213):

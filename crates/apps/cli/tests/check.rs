@@ -3283,8 +3283,9 @@ const SECTIONED_DECK: &str = "\
 /// directrix lowers (ifc-geometry 0.9, openbimrs/ifc#307) and is measured
 /// within a certified deviation (axiolid-mesh-compile 0.3.24,
 /// axiolid/kernel#247), one whose station gives its
-/// distance as `IfcParameterValue` is refused by name, and a pipe swept along a gradient curve with a vertical arc
-/// is measured within a certified deviation; none is dropped.
+/// distance as `IfcParameterValue` is refused by name, and so is a pipe swept
+/// along a gradient curve with a vertical arc, certified one way only (#413);
+/// none is dropped.
 #[test]
 fn with_geometry_ifc4x3_families_are_measured_or_unmeasured_by_name() {
     let case = Case::new("geometry-ifc4x3");
@@ -3367,17 +3368,15 @@ fn with_geometry_ifc4x3_families_are_measured_or_unmeasured_by_name() {
     // The pipe's directrix is an `IfcGradientCurve` whose profile is a
     // vertical circular arc. Since ifc-geometry 0.8 that arc lowers exactly,
     // and since axiolid-mesh-compile 0.3.14 (axiolid/kernel#252) the disk
-    // swept along it is certified against the exact tube, so the pipe is
-    // measured as tessellated. The run is 15 m: the certificate's search
-    // grows with the tube's length, and 150 m took minutes in a debug
-    // build.
-    assert_eq!(geometry["tessellated"], 2, "{geometry:#}");
-    assert!(
-        !geometry["unmeasured"].to_string().contains("\"#83\""),
-        "{geometry:#}"
-    );
+    // swept along it is certified against the exact tube, one way only: how
+    // far its mesh lies from the tube is not known, so nothing is measured
+    // on it (#413). The run is 15 m: the certificate's search grows with the
+    // tube's length, and 150 m took minutes in a debug build.
+    assert_eq!(geometry["tessellated"], 1, "{geometry:#}");
+    let pipe = reason("#83");
+    assert!(pipe.contains("(a tube along a curve"), "{pipe}");
     assert_eq!(reason("#30"), "no shape representation");
-    assert_eq!(unmeasured.len(), 2, "{geometry:#}");
+    assert_eq!(unmeasured.len(), 3, "{geometry:#}");
 }
 
 /// Four 1 m cubes placed along the gradient curve (#79) by
@@ -14584,11 +14583,36 @@ fn washroom_with_unmeasured_product(at: Option<(f64, f64)>) -> String {
     model.replace("ENDSEC;\nEND-ISO", &format!("{product}ENDSEC;\nEND-ISO"))
 }
 
+/// The washroom with its walls and no chair, and furnishing element #79, a
+/// tube a metre up along an arc of an ellipse of 0.3 m by 0.2 m about
+/// `(x, y)`. The mesh compiler certifies how far the tube lies from its mesh,
+/// not how far the mesh from the tube (#413).
+fn washroom_with_elliptical_tube(x: f64, y: f64) -> String {
+    washroom_with_unmeasured_product(None)
+    .replace("IFCUNITASSIGNMENT((#6))", "IFCUNITASSIGNMENT((#6,#77))")
+    .replace(
+        "#79=IFCFURNISHINGELEMENT('0000000000000000000079',$,$,$,$,#3,$,$);\n",
+        &format!(
+            "#77=IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.);\n\
+             #70=IFCCARTESIANPOINT(({x:?},{y:?},1.));\n\
+             #71=IFCAXIS2PLACEMENT3D(#70,$,$);\n\
+             #72=IFCELLIPSE(#71,0.3,0.2);\n\
+             #73=IFCTRIMMEDCURVE(#72,(IFCPARAMETERVALUE(0.3)),(IFCPARAMETERVALUE(1.5)),.T.,.PARAMETER.);\n\
+             #74=IFCSWEPTDISKSOLID(#73,0.02,$,$,$);\n\
+             #75=IFCSHAPEREPRESENTATION(#5,'Body','AdvancedSweptSolid',(#74));\n\
+             #76=IFCPRODUCTDEFINITIONSHAPE($,$,(#75));\n\
+             #79=IFCFURNISHINGELEMENT('0000000000000000000079',$,$,$,$,#3,#76,$);\n"
+        ),
+    )
+}
+
 /// A product whose body is unmeasured (a face crossing itself) leaves a
 /// clearance volume far from it clear, and one near it not evaluated, naming
 /// the product and why (#423); one with no shape representation at all obstructs
-/// nothing and is named as skipped (#458).
+/// nothing and is named as skipped (#458). A tube certified one way only is
+/// unmeasured by that name, and leaves open only what its box reaches (#413).
 #[test]
+#[allow(clippy::too_many_lines)] // One table of products beside one volume.
 fn with_geometry_an_unmeasured_product_refuses_only_where_it_could_reach() {
     let case = Case::new("geometry-clearance-unmeasured-product");
     let run_for = |model: &str, subject: &str| {
@@ -14640,6 +14664,20 @@ fn with_geometry_an_unmeasured_product_refuses_only_where_it_could_reach() {
         not_evaluated.contains("mesh compilation refused"),
         "{result:#}"
     );
+
+    for ((x, y), open) in [((2.6, 2.6), false), ((1.1, 0.9), true)] {
+        let (_, result) = run(&washroom_with_elliptical_tube(x, y));
+        let reason = unmeasured_reasons(&result)
+            .remove("#79")
+            .unwrap_or_else(|| panic!("{result:#}"));
+        assert!(
+            reason.contains("(a tube along a curve: ellipse), so nothing is measured on it"),
+            "{reason}"
+        );
+        assert!(finding_messages(&result).is_empty(), "{result:#}");
+        let not_evaluated = result["report"]["not_evaluated"].to_string();
+        assert_eq!(not_evaluated.contains("#79"), open, "{result:#}");
+    }
 
     // A product with no shape representation and no parts states no body to
     // obstruct with (#458): the volume is decided.

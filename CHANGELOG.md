@@ -205,6 +205,17 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- A mesh is measured only where the compiler certifies its deviation both
+  ways, not just that the body lies near the mesh. A disk swept along an
+  ellipse, a B-spline or an elevated or banked curve, and one mitred beside
+  an arc, are certified one way and are now unmeasured by that name, within
+  the box of their mesh. A surface model's planar face whose lobes' areas
+  cancel, which the mesh lacks, no longer passes unnoticed; the body is
+  unmeasured too. A cut element with a warped face is also measured where the exact
+  compiler settled its boolean. Booleans with a curved result keep their
+  one-sided bound until the kernel certifies the other way. Moves to
+  axiolid-mesh-compile 0.3.51
+  ([#413](https://github.com/axioval/engine/issues/413)).
 - The JSON contracts read every double back bit for bit in any host. That
   hung on another crate turning on `serde_json`'s `float_roundtrip`: a host
   using `axioval-ir` without the geometry kernel read some values one step

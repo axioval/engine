@@ -8,7 +8,8 @@
 //! both:
 //!
 //! - an item that lowers and compiles is bounded by its mesh, grown by the
-//!   deviation certified for it;
+//!   deviation certified for it, one certified from the true surface to the
+//!   mesh only included (#413);
 //! - a boolean difference or intersection, and a clip by a half-space,
 //!   only removes material from its first operand, so the first operand's
 //!   bound holds for it; a union lies within both operands' bounds;
@@ -37,8 +38,8 @@ use ifc_geometry::{RepresentationPurpose, Transform};
 use ifc_model::{EntityId, Model};
 
 use super::{
-    CACHED_POSITIONS, Compiler, EVALUATOR, Extent, Fit, Linear, NODE_BUDGET, TOLERANCE, chain,
-    compile, mesh_box, planar, session,
+    CACHED_POSITIONS, Compiler, EVALUATOR, Extent, Linear, NODE_BUDGET, TOLERANCE, chain,
+    compile_near, mesh_box, planar, session,
 };
 
 /// Where an item's material can be: within the union of some boxes, none
@@ -359,11 +360,7 @@ fn compiled(
     id: NodeId,
     placement: f64,
 ) -> Option<Reach> {
-    let (mesh, fit) = compile(backend, graph, id, placement).ok()?;
+    let (mesh, grow) = compile_near(backend, graph, id, placement).ok()?;
     let (min, max) = mesh_box(&mesh)?;
-    let grow = match fit {
-        Fit::Exact => 0.0,
-        Fit::Within(deviation) => deviation,
-    };
     points([min.map(|value| value - grow), max.map(|value| value + grow)])
 }

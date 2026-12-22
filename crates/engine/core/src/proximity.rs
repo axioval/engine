@@ -144,8 +144,12 @@ impl Bounds3 {
 pub enum GeometryFidelity {
     /// The mesh is the shape: every face of the object is planar.
     Exact,
-    /// The mesh approximates curved faces; no point of the true surface lies
-    /// farther than `chord_deviation_metres` from the mesh.
+    /// The mesh approximates curved faces: no point of the true surface lies
+    /// farther than `chord_deviation_metres` from the mesh, and no point of
+    /// the mesh farther from the true surface. A host declares a mesh only
+    /// where both hold (#413), since every measurement is widened by the
+    /// deviation; the IFC bridge states the one gap it leaves, booleans with
+    /// a curved result.
     Tessellated { chord_deviation_metres: f64 },
 }
 
@@ -163,7 +167,7 @@ impl GeometryFidelity {
     pub fn is_exact(&self) -> bool {
         matches!(self, Self::Exact)
     }
-    /// How far the true surface may lie from the measured mesh.
+    /// How far the true surface and the measured mesh may lie from each other.
     pub fn deviation_metres(&self) -> f64 {
         match self {
             Self::Exact => 0.0,

@@ -150,12 +150,10 @@ use axiolid_core::{BooleanOperator, Tolerance, Transform3};
 use axiolid_curve::{Curve2, Curve3};
 use axiolid_evaluate::ReferenceCurveEvaluator;
 use axiolid_mesh_boolean_boolmesh::BoolmeshBoolean;
-use axiolid_mesh_compile::deviation::{
-    COINCIDENT_OPERANDS, MESH_TO_EXACT, REFEREED_DIFFERENCE, REFEREED_DIFFERENCE_EXACT,
-    REFEREED_INTERSECTION, REFEREED_INTERSECTION_EXACT, REFEREED_UNION, REFEREED_UNION_EXACT,
-    SNAPPED_OPERANDS,
+use axiolid_mesh_compile::deviation::{COINCIDENT_OPERANDS, MESH_TO_EXACT, SNAPPED_OPERANDS};
+use axiolid_mesh_compile::{
+    DeviationBound, DeviationContribution, DeviationPath, DeviationReport, ReferenceMeshCompiler,
 };
-use axiolid_mesh_compile::{DeviationBound, DeviationReport, ReferenceMeshCompiler};
 use axiolid_mesh_compile_contract::MeshCompiler;
 use axiolid_model::{GeometryGraph, GeometryNode, NodeId, SolidOperation, SurfaceRelation};
 use axiolid_primitive::Primitive;
@@ -4352,8 +4350,22 @@ enum Fit {
     /// Every face is planar: the mesh is the shape.
     Exact,
     /// Curved: every point of the true surface lies within this many
-    /// metres of the mesh, as the compiler certifies it.
+    /// metres of the mesh, and every point of the mesh within as many of the
+    /// true surface, as the compiler certifies it both ways. A boolean with
+    /// a curved result is certified the first way only ([`declared_width`]).
     Within(f64),
+}
+
+/// What the compiler certifies of a mesh.
+#[derive(Clone, Debug, PartialEq)]
+enum Certified {
+    /// How the mesh stands for the surface.
+    Fit(Fit),
+    /// Every point of the true surface lies within `within` metres of the
+    /// mesh, and nothing says how far the mesh may lie from the surface:
+    /// the body lies near the mesh, but nothing is measured on it. `why`
+    /// names the parts without the other direction.
+    OneWay { within: f64, why: String },
 }
 
 /// `root` compiled into a mesh, and how it stands for the surface.
@@ -4363,8 +4375,12 @@ enum Fit {
 /// declared with the deviation the compiler certifies (axiolid/kernel#232):
 /// the chord budget where its construction proves it (`Proven`), the bound
 /// it computed for this mesh where that is larger or smaller (`Certified`),
-/// as returned. A boolean is certified by measuring its mesh against the
-/// exact compiler's result (#235: a wall with a round window, a beam cut by
+/// as returned, and both ways (`DeviationReport::two_sided`, #413): a
+/// service widens what it reads of the mesh by the deviation, which holds
+/// the true value only where the mesh has no material farther off either. A
+/// mesh certified one way only is refused by name, but for a boolean with a
+/// curved result ([`declared_width`]). A boolean is certified by measuring
+/// its mesh against the exact compiler's result (#235: a wall with a round window, a beam cut by
 /// round holes, a wall clipped by its roof), which costs time per curved
 /// boolean. A mesh it cannot bound (`Unbounded`: a boolean the exact
 /// compiler refuses, a tapered extrusion, a sectioned spine, ...) is
@@ -4389,9 +4405,35 @@ fn compile(
     root: NodeId,
     reach: f64,
 ) -> Result<(axiolid_mesh::TriMesh, Fit), String> {
-    let (mesh, fit) = compile_unplaced(backend, graph, root)?;
-    let fit = placed(&mesh, fit, reach);
-    Ok((mesh, fit))
+    match compile_unplaced(backend, graph, root)? {
+        (mesh, Certified::Fit(fit)) => {
+            let fit = placed(&mesh, fit, reach);
+            Ok((mesh, fit))
+        }
+        (_, Certified::OneWay { why, .. }) => Err(why),
+    }
+}
+
+/// `root` compiled into a mesh the body lies near, and how near: every point
+/// of the true surface lies within that many metres of the mesh. Unlike
+/// [`compile`]'s, the mesh may have material nowhere near the body, so it
+/// bounds where the body can be and measures nothing.
+fn compile_near(
+    backend: &Compiler,
+    graph: &GeometryGraph,
+    root: NodeId,
+    reach: f64,
+) -> Result<(axiolid_mesh::TriMesh, f64), String> {
+    let (mesh, certified) = compile_unplaced(backend, graph, root)?;
+    let fit = match certified {
+        Certified::Fit(fit) => fit,
+        Certified::OneWay { within, .. } => Fit::Within(within),
+    };
+    let near = match placed(&mesh, fit, reach) {
+        Fit::Exact => 0.0,
+        Fit::Within(deviation) => deviation,
+    };
+    Ok((mesh, near))
 }
 
 /// Coordinates up to this many metres from the origin round by no more
@@ -4458,7 +4500,7 @@ fn compile_unplaced(
     backend: &Compiler,
     graph: &GeometryGraph,
     root: NodeId,
-) -> Result<(axiolid_mesh::TriMesh, Fit), String> {
+) -> Result<(axiolid_mesh::TriMesh, Certified), String> {
     let options = ExecutionOptions::new(TOLERANCE);
     let leaves = authored_leaves(graph, root)?;
     let mut warped = Vec::new();
@@ -4480,17 +4522,19 @@ fn compile_unplaced(
         }
     }
     if !warped.is_empty() {
-        return warped_boolean(backend, graph, root, &warped, widest).map_err(|why| {
-            if why == NO_TRIANGLES {
-                return why;
-            }
-            format!(
-                "an authored face warped off its plane (its corners span a slab {} wide) is \
-                 an operand of a boolean, and nothing bounds how far the boolean's result \
-                 lies from its mesh: {why}",
-                small_length(widest)
-            )
-        });
+        return warped_boolean(backend, graph, root, &warped, widest)
+            .map(|(mesh, fit)| (mesh, Certified::Fit(fit)))
+            .map_err(|why| {
+                if why == NO_TRIANGLES {
+                    return why;
+                }
+                format!(
+                    "an authored face warped off its plane (its corners span a slab {} wide) is \
+                     an operand of a boolean, and nothing bounds how far the boolean's result \
+                     lies from its mesh: {why}",
+                    small_length(widest)
+                )
+            });
     }
     if planar(graph, root, &mut NODE_BUDGET.clone()) {
         // A planar boolean is compiled without a report too: the compiler
@@ -4508,27 +4552,30 @@ fn compile_unplaced(
             if mesh.triangle_count() == 0 {
                 return Err(NO_TRIANGLES.into());
             }
-            return Ok((mesh, Fit::Exact));
+            return Ok((mesh, Certified::Fit(Fit::Exact)));
         }
         // Planar but for warped faces, which only the report finds, as it
         // finds operands the compiler snapped onto each other (#276). Its
         // booleans have planar operands, none of them warped (above), so
         // their meshes are exact but for those snaps, unless the report
         // measures one of them farther from the exact compiler's result
-        // than rounding (`planar_width`).
+        // than rounding (`planar_width`). A report without a bound names a
+        // face the mesh lacks (a surface model's face whose lobes' areas
+        // cancel): the mesh is not the body.
         let (outcome, report) = backend
             .compile_mesh_with_deviation(graph, root, &options)
             .map_err(|error| compilation_refused(&error))?;
         if outcome.mesh.triangle_count() == 0 {
             return Err(NO_TRIANGLES.into());
         }
+        declared_width(&report).map_err(|one_way| one_way.why)?;
         let width = planar_width(&report).unwrap_or(0.0).max(leaves.warp);
         let fit = if width > 0.0 {
             Fit::Within(width)
         } else {
             Fit::Exact
         };
-        return Ok((outcome.mesh, fit));
+        return Ok((outcome.mesh, Certified::Fit(fit)));
     }
     let (outcome, report) = backend
         .compile_mesh_with_deviation(graph, root, &options)
@@ -4537,12 +4584,107 @@ fn compile_unplaced(
     if mesh.triangle_count() == 0 {
         return Err(NO_TRIANGLES.into());
     }
-    match report.bound {
-        // Beside curved parts too, a polygon mesh counts by its own warp.
-        Some(bound) if bound.is_finite() && bound >= 0.0 => {
-            Ok((mesh, Fit::Within(bound.max(leaves.warp))))
-        }
-        _ => Err(uncertified(&report)),
+    // Beside curved parts too, a polygon mesh counts by its own warp.
+    let certified = match declared_width(&report) {
+        Ok(width) => Certified::Fit(Fit::Within(width.max(leaves.warp))),
+        Err(Undeclared { near: None, why }) => return Err(why),
+        Err(Undeclared {
+            near: Some(bound),
+            why,
+        }) => Certified::OneWay {
+            within: bound.max(leaves.warp),
+            why,
+        },
+    };
+    Ok((mesh, certified))
+}
+
+/// Why a report's body is not declared within a width.
+#[derive(Debug, PartialEq)]
+struct Undeclared {
+    /// How far the true surface may lie from the mesh, where that direction
+    /// is certified.
+    near: Option<f64>,
+    why: String,
+}
+
+/// The width a compiled body is declared within: how far the true surface
+/// and the mesh lie from each other, both ways
+/// (`DeviationReport::two_sided`, axiolid/kernel#492).
+///
+/// Every reader widens what it measures on the mesh by it, which holds the
+/// true value only if the mesh has no material farther from the body
+/// either (#413). Where the compiler certifies one direction only, the
+/// width is refused by the name of the part without the other: a tube along
+/// an ellipse, a B-spline or an elevated or banked curve, and a corner
+/// mitred beside an arc.
+///
+/// **Known gap:** a boolean whose exact result has a curved face (a round
+/// window, a beam's round hole, a curved wall's opening) is still declared
+/// within its one-sided bound ([`curved_boolean`]). Its mesh is measured
+/// against the exact result one way only until axiolid/kernel#348, and
+/// refusing it would leave many ordinary elements unmeasured.
+fn declared_width(report: &DeviationReport) -> Result<f64, Undeclared> {
+    let certified = |bound: Option<f64>| bound.filter(|bound| bound.is_finite() && *bound >= 0.0);
+    if let Some(width) = certified(report.two_sided) {
+        return Ok(width);
+    }
+    let Some(near) = certified(report.bound) else {
+        return Err(Undeclared {
+            near: None,
+            why: uncertified(report),
+        });
+    };
+    let one_way: Vec<_> = report
+        .contributions
+        .iter()
+        .filter(|contribution| contribution.mesh_to_exact.is_none())
+        .collect();
+    if one_way
+        .iter()
+        .all(|contribution| curved_boolean(contribution))
+    {
+        return Ok(near);
+    }
+    let parts: BTreeSet<String> = one_way
+        .into_iter()
+        .filter(|contribution| !curved_boolean(contribution))
+        .map(part_name)
+        .collect();
+    Err(Undeclared {
+        near: Some(near),
+        why: format!(
+            "the mesh compiler certifies how far the true surface lies from its mesh ({}), but \
+             not how far its mesh may lie from the surface ({}), so nothing is measured on it",
+            small_length(near),
+            parts.into_iter().collect::<Vec<_>>().join("; ")
+        ),
+    })
+}
+
+/// Whether a part certified one way only is a boolean whose exact result
+/// has a curved face, the known gap of [`declared_width`]: a boolean with an
+/// all-planar result is measured both ways, and one that is not measured
+/// has no bound at all. Once axiolid/kernel#348 certifies the other
+/// direction none is left, and this function goes.
+fn curved_boolean(contribution: &DeviationContribution) -> bool {
+    contribution.path == DeviationPath::Boolean
+}
+
+/// A part of a report as a reason names it.
+fn part_name(contribution: &DeviationContribution) -> String {
+    let path = match contribution.path {
+        DeviationPath::SweptDisk => "a tube along a curve",
+        DeviationPath::FixedReferenceSweep => "a profile swept with a fixed reference",
+        DeviationPath::SurfaceCurveSweep => "a profile swept along a surface",
+        DeviationPath::StationedSpine | DeviationPath::SectionedSpine => "sections along a curve",
+        DeviationPath::BRepFace => "a face of a boundary representation",
+        _ => "a curved part",
+    };
+    if contribution.detail.is_empty() {
+        path.to_owned()
+    } else {
+        format!("{path}: {}", contribution.detail)
     }
 }
 
@@ -4553,7 +4695,8 @@ fn compile_unplaced(
 ///
 /// The bound is the sum of two: how far the mesh lies from the exact boolean
 /// of the operands flattened to their triangles, which the compiler measures
-/// both ways where that result is planar ([`two_sided`]), and how far that
+/// both ways where that result is planar
+/// (`DeviationReport::two_sided`), and how far that
 /// boolean lies from the boolean of any other reading ([`warped::reach`]).
 /// The compiler stops measuring once within the chord error asked for, so
 /// one of the warp's own size is asked for: the shape is planar, and its
@@ -4584,48 +4727,19 @@ fn warped_boolean(
     if outcome.mesh.triangle_count() == 0 {
         return Err(NO_TRIANGLES.into());
     }
-    let measured = two_sided(&report)?;
+    // The shape is planar, so a boolean measured one way only has no other
+    // reading to fall back on.
+    let measured = report.two_sided.ok_or_else(|| {
+        report
+            .unbounded()
+            .next()
+            .and_then(|contribution| match contribution.bound {
+                DeviationBound::Unbounded(reason) => Some(reason),
+                _ => None,
+            })
+            .unwrap_or("the mesh compiler bounds the boolean one way only")
+    })?;
     Ok((outcome.mesh, Fit::Within((reach + measured).next_up())))
-}
-
-/// The bound of a report on a planar body with booleans, where it holds both
-/// ways: from the exact shape to the mesh and back.
-///
-/// A report's own bound is one-sided. Only for a boolean measured against
-/// an all-planar exact result does the compiler measure the other way too,
-/// and names that `deviation::MESH_TO_EXACT` (axiolid/kernel#329); its bound
-/// is then the larger of both. A boolean it settled by the exact compiler
-/// instead is reported one way, and is never taken for the other, not even
-/// beside a boolean reported both ways. Authored faces outside the booleans
-/// lie within their slab width both ways.
-fn two_sided(report: &DeviationReport) -> Result<f64, String> {
-    let one_way = [
-        REFEREED_UNION,
-        REFEREED_UNION_EXACT,
-        REFEREED_DIFFERENCE,
-        REFEREED_DIFFERENCE_EXACT,
-        REFEREED_INTERSECTION,
-        REFEREED_INTERSECTION_EXACT,
-    ];
-    if let Some(DeviationBound::Unbounded(reason)) = report
-        .unbounded()
-        .next()
-        .map(|contribution| contribution.bound)
-    {
-        return Err(reason.into());
-    }
-    let details = || report.contributions.iter().map(|c| c.detail);
-    match report.bound {
-        Some(bound)
-            if bound.is_finite()
-                && bound >= 0.0
-                && details().any(|detail| detail == MESH_TO_EXACT)
-                && !details().any(|detail| one_way.contains(&detail)) =>
-        {
-            Ok(bound)
-        }
-        _ => Err("the mesh compiler bounds the boolean one way only".into()),
-    }
 }
 
 /// A length well below a metre, in the unit that shows it to three digits:
@@ -4705,7 +4819,7 @@ fn warped_width(report: &DeviationReport) -> Option<f64> {
 /// compiler's result (`deviation::MESH_TO_EXACT`, #413) holds material that
 /// result lacks: a skin the exact boolean read away within the tolerance.
 /// Which of the two is the body is not known here, so it is declared within
-/// the report's whole bound, which then holds both ways. `None` when it
+/// the report's bound both ways. `None` when it
 /// reports none of these.
 fn planar_width(report: &DeviationReport) -> Option<f64> {
     let extra = report.contributions.iter().any(|contribution| {
@@ -4715,7 +4829,7 @@ fn planar_width(report: &DeviationReport) -> Option<f64> {
                 .value()
                 .is_some_and(|beyond| beyond > ON_SURFACE)
     });
-    if extra && let Some(bound) = report.bound {
+    if extra && let Some(bound) = report.two_sided {
         return Some(bound);
     }
     let snapped = report
@@ -4823,7 +4937,7 @@ fn authored_leaves(graph: &GeometryGraph, root: NodeId) -> Result<AuthoredLeaves
     Ok(leaves)
 }
 
-/// Why a curved mesh has no certified deviation: the paths the compiler
+/// Why a mesh has no certified deviation: the paths the compiler
 /// names unbounded, each with its reason.
 fn uncertified(report: &DeviationReport) -> String {
     let paths: Vec<String> = report
@@ -4835,7 +4949,7 @@ fn uncertified(report: &DeviationReport) -> String {
         })
         .collect();
     format!(
-        "the mesh compiler certifies no bound on how far the curved surface lies from its \
+        "the mesh compiler certifies no bound on how far the true surface lies from its \
          mesh ({}), so it is not declared within the {} m chord tolerance",
         if paths.is_empty() {
             "no path reported one".to_owned()
@@ -5209,7 +5323,7 @@ fn gross_has_triangles(
         return false;
     };
     let reach = chain::placement_reach(model, units, product);
-    compile(backend, &lowered.graph, lowered.root, reach)
+    compile_near(backend, &lowered.graph, lowered.root, reach)
         .is_ok_and(|(mesh, _)| mesh.triangle_count() > 0)
 }
 
@@ -5239,11 +5353,7 @@ fn gross_bound(
     }
     let lowered = session.finish(net.gross).ok()?;
     let reach = chain::placement_reach(model, units, product);
-    let (mesh, fit) = compile(backend, &lowered.graph, lowered.root, reach).ok()?;
-    let grown = match fit {
-        Fit::Exact => 0.0,
-        Fit::Within(deviation) => deviation,
-    };
+    let (mesh, grown) = compile_near(backend, &lowered.graph, lowered.root, reach).ok()?;
     let mut positions = mesh.positions.iter().copied();
     let first = positions.next()?;
     let (min, max) = positions.fold((first, first), |(min, max), p| (min.min(p), max.max(p)));
@@ -5384,7 +5494,8 @@ fn kept_corners(
                 right,
                 operator: BooleanOperator::Difference,
             })) => {
-                let Ok((tool, fit)) = compile_unplaced(backend, graph, *right) else {
+                let Ok((tool, Certified::Fit(fit))) = compile_unplaced(backend, graph, *right)
+                else {
                     return Vec::new();
                 };
                 if !planar(graph, *right, &mut budget)
@@ -6845,7 +6956,7 @@ mod tests {
         assert_eq!(super::planar_width(&report), Some(warp));
         assert_eq!(
             super::compile_unplaced(&backend, &graph, root).map(|(_, fit)| fit),
-            Ok(super::Fit::Within(warp))
+            Ok(super::Certified::Fit(super::Fit::Within(warp)))
         );
         let other_way = report
             .contributions
@@ -6853,18 +6964,133 @@ mod tests {
             .find(|contribution| contribution.detail == super::MESH_TO_EXACT)
             .unwrap();
         other_way.bound = super::DeviationBound::Certified(0.5);
-        report.bound = Some(0.5);
+        report.two_sided = Some(0.5);
         assert_eq!(super::planar_width(&report), Some(0.5));
     }
 
-    /// A report whose bound is read one way is never taken both ways
-    /// (#413): only a boolean measured against an all-planar result carries
-    /// the other direction, and none settled by the exact compiler does.
+    /// The graph of a tube of radius 0.1 m along `directrix`.
+    fn tube_graph(
+        directrix: axiolid_curve::Curve3,
+        parameter_range: Option<(f64, f64)>,
+    ) -> (axiolid_model::GeometryGraph, axiolid_model::NodeId) {
+        use axiolid_model::{GeometryGraphBuilder, GeometryNode, SolidOperation};
+        let mut builder = GeometryGraphBuilder::new();
+        let directrix = builder.push(GeometryNode::Curve3(directrix)).unwrap();
+        let root = builder
+            .push(GeometryNode::SolidOperation(SolidOperation::SweptDisk {
+                directrix,
+                radius: 0.1,
+                inner_radius: None,
+                parameter_range,
+                fillet_radius: None,
+            }))
+            .unwrap();
+        (builder.finish(vec![root]).unwrap(), root)
+    }
+
+    /// A plate of 1 m by 1 m by 0.2 m less a round hole of radius 0.25 m.
+    fn plate_with_a_round_hole() -> (axiolid_model::GeometryGraph, axiolid_model::NodeId) {
+        use axiolid_model::{GeometryGraphBuilder, GeometryNode, SolidOperation};
+        use axiolid_profile::{CircleProfile, Profile, RectangleProfile};
+        let mut builder = GeometryGraphBuilder::new();
+        let mut extruded = |profile, depth| {
+            let profile = builder.push(GeometryNode::Profile(profile)).unwrap();
+            builder
+                .push(GeometryNode::SolidOperation(SolidOperation::Extrusion {
+                    profile,
+                    direction: axiolid_core::Vec3::Z,
+                    depth,
+                }))
+                .unwrap()
+        };
+        let left = extruded(
+            Profile::Rectangle(RectangleProfile {
+                x: 1.0,
+                y: 1.0,
+                thickness: None,
+                outer_radius: None,
+                inner_radius: None,
+            }),
+            0.2,
+        );
+        let right = extruded(
+            Profile::Circle(CircleProfile {
+                radius: 0.25,
+                thickness: None,
+            }),
+            0.2,
+        );
+        let root = builder
+            .push(GeometryNode::SolidOperation(SolidOperation::Boolean {
+                left,
+                right,
+                operator: axiolid_core::BooleanOperator::Difference,
+            }))
+            .unwrap();
+        (builder.finish(vec![root]).unwrap(), root)
+    }
+
+    fn straight() -> axiolid_curve::Curve3 {
+        use axiolid_core::Point3;
+        axiolid_curve::Curve3::Polyline(axiolid_curve::Polyline3 {
+            points: vec![Point3::new(-1.0, 0.0, 0.0), Point3::new(1.0, 0.0, 0.0)],
+            closed: false,
+        })
+    }
+
+    fn elliptical() -> axiolid_curve::Curve3 {
+        use axiolid_core::{Point3, Vec3};
+        axiolid_curve::Curve3::Ellipse(axiolid_curve::Ellipse3 {
+            frame: axiolid_core::Frame3 {
+                origin: Point3::ZERO,
+                x: Vec3::X,
+                y: Vec3::Y,
+                z: Vec3::Z,
+            },
+            semi_axis_x: 1.0,
+            semi_axis_y: 0.6,
+        })
+    }
+
+    /// Only a width certified both ways is declared (#413). A tube along an
+    /// ellipse, whose mesh the compiler does not measure against the exact
+    /// tube, is refused by name and only bounds where the body is; a
+    /// straight one is declared.
     #[test]
-    fn only_a_boolean_measured_both_ways_bounds_a_warped_one() {
-        use super::{DeviationBound, two_sided};
+    fn a_mesh_certified_one_way_only_is_not_measured() {
         let backend = ifc_geometry::compile::default_backend();
-        let (graph, root) = warped_graph(axiolid_core::Transform3::IDENTITY, Some(true));
+        let (graph, root) = tube_graph(straight(), None);
+        assert!(matches!(
+            super::compile(&backend, &graph, root, 0.0),
+            Ok((_, super::Fit::Within(width))) if width <= 1.01 * super::TOLERANCE.linear()
+        ));
+        let (graph, root) = tube_graph(elliptical(), Some((0.3, 1.8)));
+        let refused = super::compile(&backend, &graph, root, 0.0).unwrap_err();
+        assert!(
+            refused.contains("not how far its mesh may lie from the surface")
+                && refused.contains("a tube along a curve"),
+            "{refused}"
+        );
+        // The tube is still within the bound of its mesh: the box around it
+        // holds the tube, here its end at the parameter 1.8.
+        let (mesh, near) = super::compile_near(&backend, &graph, root, 0.0).unwrap();
+        assert!(
+            near > 0.0 && near <= 2.0 * super::TOLERANCE.linear(),
+            "{near}"
+        );
+        let (min, max) = super::mesh_box(&mesh).unwrap();
+        let end = [1.8_f64.cos(), 0.6 * 1.8_f64.sin()];
+        assert!((0..2).all(|axis| min[axis] - near <= end[axis] && end[axis] <= max[axis] + near));
+    }
+
+    /// The known gap of #413: a boolean with a curved result is declared
+    /// within a bound certified one way until axiolid/kernel#348. When this
+    /// fails because the report certifies both ways, `curved_boolean` and
+    /// what the documentation says of it go.
+    #[test]
+    fn a_curved_boolean_is_declared_within_its_one_sided_bound() {
+        let backend = ifc_geometry::compile::default_backend();
+        let (graph, root) = plate_with_a_round_hole();
         let (_, report) = backend
             .compile_mesh_with_deviation(
                 &graph,
@@ -6872,22 +7098,51 @@ mod tests {
                 &super::ExecutionOptions::new(super::TOLERANCE),
             )
             .unwrap();
-        assert_eq!(two_sided(&report).ok(), report.bound);
-        let mut one_way = report.clone();
-        one_way
-            .contributions
-            .retain(|contribution| contribution.detail != super::MESH_TO_EXACT);
-        assert!(two_sided(&one_way).unwrap_err().contains("one way"));
-        // Beside a boolean measured both ways, one that was not.
-        let mut beside = report.clone();
-        let mut refereed = beside.contributions[0];
-        refereed.detail = super::REFEREED_DIFFERENCE;
-        beside.contributions.push(refereed);
-        assert!(two_sided(&beside).unwrap_err().contains("one way"));
-        let mut unbounded = report;
-        unbounded.contributions[0].bound = DeviationBound::Unbounded("no exact result");
-        unbounded.bound = None;
-        assert_eq!(two_sided(&unbounded).unwrap_err(), "no exact result");
+        assert_eq!(report.two_sided, None, "{report:?}");
+        assert_eq!(super::declared_width(&report).ok(), report.bound);
+        // Beside a part that is certified one way for another reason, the
+        // whole is refused, naming that part alone.
+        let mut beside = report;
+        let mut tube = beside.contributions[0];
+        tube.path = axiolid_mesh_compile::DeviationPath::SweptDisk;
+        tube.detail = "";
+        beside.contributions.push(tube);
+        let refused = super::declared_width(&beside).unwrap_err();
+        assert_eq!(refused.near, beside.bound);
+        assert!(
+            refused.why.contains("(a tube along a curve)"),
+            "{refused:?}"
+        );
+    }
+
+    /// A mesh with material farther from the body than the bound its report
+    /// states one way (#413): the width declared is the other direction's,
+    /// so what is measured holds the true value; without that direction
+    /// nothing is declared.
+    #[test]
+    fn material_beyond_a_one_sided_bound_is_never_measured_within_it() {
+        let backend = ifc_geometry::compile::default_backend();
+        let (graph, root) = tube_graph(straight(), None);
+        let (_, mut report) = backend
+            .compile_mesh_with_deviation(
+                &graph,
+                root,
+                &super::ExecutionOptions::new(super::TOLERANCE),
+            )
+            .unwrap();
+        report.contributions[0].mesh_to_exact = Some(0.4);
+        report.two_sided = Some(0.4);
+        assert!(report.bound < Some(0.01));
+        assert_eq!(super::declared_width(&report), Ok(0.4));
+        report.contributions[0].mesh_to_exact = None;
+        report.two_sided = None;
+        assert!(super::declared_width(&report).is_err());
+        // A part without any bound leaves nothing to say where the body is.
+        report.contributions[0].bound = super::DeviationBound::Unbounded("no exact result");
+        report.bound = None;
+        let refused = super::declared_width(&report).unwrap_err();
+        assert_eq!(refused.near, None);
+        assert!(refused.why.contains("no exact result"), "{refused:?}");
     }
 
     #[test]

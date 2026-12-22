@@ -1073,3 +1073,48 @@ fn a_slab_with_a_round_hole_is_bounded_by_its_construction() {
         }
     }
 }
+
+/// A round column's certified distance to a wall holds the true one, near
+/// the origin and at georeferenced coordinates, with no margin of the
+/// adapter's own for the witnesses' rounding (#479): the kernel's interval
+/// covers it (axiolid/kernel#439). Every coordinate and gap here is exactly
+/// representable, so the true distance is the gap itself.
+#[test]
+fn a_certified_distance_holds_the_gap_at_georeferenced_coordinates() {
+    for (x, y) in [
+        (0.0, 0.0),
+        (4_096.0, -512.0),
+        (450_000.0, 5_600_000.0),
+        (-643_692.0, 5_649_156.0),
+    ] {
+        for gap in [0.25, 0.5, 1.5, 12.75] {
+            for (along, height) in [(0.0, 2.5), (1.25, 3.0), (-1.5, 0.75)] {
+                let mut builder = GeometryGraphBuilder::new();
+                // The wall's face lies at `x + 0.25`, the column's nearest
+                // generator at `x + 0.25 + gap`.
+                let wall = extrusion(
+                    &mut builder,
+                    rectangle(0.5, 6.0),
+                    3.0,
+                    Transform3::from_translation(Vec3::new(x, y, 0.0)),
+                );
+                let column = extrusion(
+                    &mut builder,
+                    circle(0.5),
+                    height,
+                    Transform3::from_translation(Vec3::new(x + 0.75 + gap, y + along, 0.0)),
+                );
+                let graph = builder.finish(vec![wall, column]).unwrap();
+                let geometry = AxiolidGeometry::new()
+                    .with_mesh(id("wall"), mesh(&graph, wall))
+                    .with_tessellated_mesh(id("pipe"), mesh(&graph, column), DEVIATION)
+                    .with_exact_body(id("wall"), agreeing(&graph, wall).into_body())
+                    .with_exact_body(id("pipe"), agreeing(&graph, column).into_body());
+                let (lower, upper) = pipe_to_wall(geometry);
+                let at = format!("{lower}..{upper} for {gap} at ({x}, {y})");
+                assert!(lower <= gap && gap <= upper, "{at}");
+                assert!(upper - lower < 1.0e-5, "{at}");
+            }
+        }
+    }
+}

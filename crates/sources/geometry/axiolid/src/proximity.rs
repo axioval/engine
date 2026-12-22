@@ -1308,9 +1308,11 @@ fn rounding(magnitude: f64) -> f64 {
     16.0 * f64::EPSILON * magnitude
 }
 
-/// A kernel distance interval widened by a bound on the rounding of its
-/// witness points and by the bodies' `widening` (perturbation and
-/// rounding); `None` when the kernel's interval is not well-formed or the
+/// A kernel distance interval widened by the bodies' `widening`
+/// (perturbation and rounding). The interval itself holds as given: since
+/// axiolid-measure 0.3.15 its upper end covers the evaluation rounding of
+/// its witness points (axiolid/kernel#439, #479), so only the widening's own
+/// additions round, one step outward each. `None` when the kernel's interval is not well-formed or the
 /// widening unbounded.
 fn certified(bounds: &DistanceBounds, widening: f64) -> Option<(f64, f64)> {
     if !bounds.lower.is_finite()
@@ -1320,14 +1322,20 @@ fn certified(bounds: &DistanceBounds, widening: f64) -> Option<(f64, f64)> {
     {
         return None;
     }
-    // The upper bound is a floating-point distance between two evaluated
-    // boundary points; widen both ends by a bound on that rounding.
-    let magnitude = [bounds.point_a, bounds.point_b]
-        .iter()
-        .flat_map(Point3::to_array)
-        .fold(bounds.upper, |largest, value| largest.max(value.abs()));
-    let margin = rounding(magnitude) + widening;
-    Some(((bounds.lower - margin).max(0.0), bounds.upper + margin))
+    Some(outward(bounds.lower, bounds.upper, widening))
+}
+
+/// `lower..=upper` widened by `widening`, its lower end never negative.
+/// With nothing to widen by it is unchanged; else each end is rounded one
+/// step outward, past the rounding of the addition itself.
+fn outward(lower: f64, upper: f64, widening: f64) -> (f64, f64) {
+    if widening == 0.0 {
+        return (lower.max(0.0), upper);
+    }
+    (
+        (lower - widening).next_down().max(0.0),
+        (upper + widening).next_up(),
+    )
 }
 
 /// The chord-widened `measured` interval narrowed by a `certified` one.
@@ -2449,8 +2457,7 @@ fn directed(
 }
 
 /// One side of the kernel's certified boundary Hausdorff distance as
-/// evidence, its ends widened by a bound on the rounding of the evaluated
-/// boundary points and by the bodies' `widening` (their booleans'
+/// evidence, its ends widened by the bodies' `widening` (their booleans'
 /// rounding), as [`certified`] widens a boundary distance. `None` when the
 /// kernel's interval is not well-formed or the widening unbounded.
 fn certified_directed(
@@ -2464,14 +2471,10 @@ fn certified_directed(
     {
         return None;
     }
-    let magnitude = [bounds.point_from, bounds.point_to]
-        .iter()
-        .flat_map(Point3::to_array)
-        .fold(bounds.upper, |largest, value| largest.max(value.abs()));
-    let margin = rounding(magnitude) + widening;
+    let (lower, upper) = outward(bounds.lower, bounds.upper, widening);
     let point = |point: Point3| [point.x, point.y, point.z];
     axioval_engine::DirectedDistance::try_new(
-        LengthInterval::try_new((bounds.lower - margin).max(0.0), bounds.upper + margin).ok()?,
+        LengthInterval::try_new(lower, upper).ok()?,
         point(bounds.point_from),
         point(bounds.point_to),
     )

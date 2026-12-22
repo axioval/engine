@@ -40,6 +40,11 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Changed
 
+- Certified distances are the kernel's own interval widened by the bodies'
+  perturbation alone. `axiolid-measure` 0.3.15 covers the rounding of its
+  witness points, so the adapter's margin of 16 ulps of their coordinates,
+  about 2e-8 m at georeferenced coordinates, is gone
+  ([#479](https://github.com/axioval/engine/issues/479)).
 - **Raised `openbim-ifc` to 0.42, `ifc-geometry` to 0.34.1 and the
   `ifc-*` crates they require** (`ifc-model` 0.4.8, `ifc-step` 0.6.5,
   `ifc-schema` 0.3.7, `ifc-properties` 0.10.7, `ifc-georef` 0.8.3,

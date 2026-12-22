@@ -13647,7 +13647,8 @@ fn with_geometry_an_accessible_route_past_an_unmeasured_obstacle_is_left_open() 
 /// a recess no longer take the whole walkability snapshot down (#514). The
 /// landing reaches under the lobby's south side, the slab lies under the
 /// room off the lobby: both rooms are reached through the exact spaces and
-/// pass, while a route onto either slab stays not evaluated, naming why.
+/// pass. The slab's top is one flat floor, reached through the room on it
+/// (#530); a route onto the landing stays not evaluated, naming why.
 #[test]
 fn with_geometry_accessible_routes_past_undecided_slabs_are_decided() {
     let reference = |value: &str| {
@@ -13728,7 +13729,6 @@ fn with_geometry_accessible_routes_past_undecided_slabs_are_decided() {
     );
     assert_eq!(output.status.code(), Some(0), "{result:#}");
     assert!(finding_messages(&result).is_empty(), "{result:#}");
-    // A route to a slab itself could only be proven on it.
     let (_, result) = check(
         "geometry-accessible-route-undecided-slabs-slabs",
         &model,
@@ -13737,19 +13737,17 @@ fn with_geometry_accessible_routes_past_undecided_slabs_are_decided() {
     );
     assert!(finding_messages(&result).is_empty(), "{result:#}");
     let not_evaluated = result["report"]["not_evaluated"].as_array().unwrap();
-    assert_eq!(not_evaluated.len(), 2, "{result:#}");
-    for (entry, slab, why) in [
-        (&not_evaluated[0], "#428", "is a tessellation"),
-        (&not_evaluated[1], "#448", "is not one horizontal floor"),
-    ] {
-        assert_eq!(entry["object_id"]["local_id"], slab, "{result:#}");
-        let message = entry["message"].as_str().unwrap();
-        assert!(message.contains(why), "{message}");
-        assert!(
-            message.contains("a route may use or be obstructed by"),
-            "{message}"
-        );
-    }
+    assert_eq!(not_evaluated.len(), 1, "{result:#}");
+    assert_eq!(
+        not_evaluated[0]["object_id"]["local_id"], "#428",
+        "{result:#}"
+    );
+    let message = not_evaluated[0]["message"].as_str().unwrap();
+    assert!(message.contains("is a tessellation"), "{message}");
+    assert!(
+        message.contains("a route may use or be obstructed by"),
+        "{message}"
+    );
 }
 
 /// With passing spaces asked for, the metric route used to refuse whenever

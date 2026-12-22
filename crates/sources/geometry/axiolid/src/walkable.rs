@@ -7,9 +7,9 @@
 //! # What is walkable
 //!
 //! A walkable surface is a closed exact body whose underside is one
-//! horizontal plane (a space's floor). A mesh does not show whether a body
-//! is a volume walked in or a slab walked on, so a flat top over a stepped
-//! underside is never read as the floor: it may be a room's ceiling. Its **free region** is its plan
+//! horizontal plane (a space's floor, [`floor`]), or a solid whose top is
+//! one (a slab, [`deck`]). A mesh does not show which of the two a body is;
+//! the host declares the volumes. Its **free region** is its plan
 //! footprint minus the plan footprint of every obstacle's part inside the
 //! headroom band above that floor. A portal (a door or an opening) adds a
 //! **corridor**: its plan extent along the wall, extruded through its
@@ -741,13 +741,19 @@ pub(crate) fn solid_column(
     Ok((section.moved(origin), shadow.moved(origin)))
 }
 
-/// A walkable surface: a closed exact body standing on one horizontal floor.
+/// A walkable surface: a closed exact body with one horizontal floor.
 #[derive(Clone, Debug)]
 pub(crate) struct Floor {
     pub(crate) id: ObjectId,
-    /// Floor elevation.
+    /// Floor elevation: a volume's underside, a solid's top.
     pub(crate) z0: f64,
+    /// Up to where the surface joins what stands beside or on it: a
+    /// volume's top, the headroom's end above a solid.
     pub(crate) top: f64,
+    /// Whether the body is a solid walked on, not a volume walked in.
+    pub(crate) solid: bool,
+    /// The lowest elevation of the body.
+    pub(crate) base: f64,
     pub(crate) footprint: Plan,
     pub(crate) bounds: Bounds2,
 }
@@ -755,6 +761,31 @@ pub(crate) struct Floor {
 /// Reads a walkable surface, refusing anything that is not an exact closed
 /// body with one horizontal underside.
 pub(crate) fn floor(geometry: &AxiolidGeometry, id: &ObjectId) -> Result<Floor, String> {
+    level(geometry, id, None)
+}
+
+/// Reads a solid walked on (a slab, a landing), refusing anything that is
+/// not an exact closed body with one horizontal top over its whole plan.
+/// `height` is the headroom a body needs above it: a solid, unlike a room,
+/// has none of its own.
+pub(crate) fn deck(
+    geometry: &AxiolidGeometry,
+    id: &ObjectId,
+    height: Option<f64>,
+) -> Result<Floor, String> {
+    let deck = level(geometry, id, Some(height.unwrap_or(0.0)))?;
+    if height.is_none() {
+        return Err(format!(
+            "{id} is walked on and no clear height is stated, so the headroom needed above it \
+             is unknown"
+        ));
+    }
+    Ok(deck)
+}
+
+/// Reads a surface's one horizontal floor: a volume's underside, or, with
+/// the headroom `above` it, a solid's top.
+fn level(geometry: &AxiolidGeometry, id: &ObjectId, above: Option<f64>) -> Result<Floor, String> {
     let mesh = body(geometry, id, "walkable surface")?;
     if geometry.is_tessellated(id) {
         return Err(format!(
@@ -767,22 +798,26 @@ pub(crate) fn floor(geometry: &AxiolidGeometry, id: &ObjectId) -> Result<Floor, 
     let (min, max) = mesh_extent(mesh).ok_or_else(|| format!("{id} has an empty mesh"))?;
     let faces = triangles(mesh);
     let footprint = union(projected_polygons(&faces))?;
-    let underside: Vec<Triangle> = faces
+    let z0 = if above.is_some() { max[2] } else { min[2] };
+    let flat: Vec<Triangle> = faces
         .iter()
-        .filter(|face| face.iter().all(|p| (p.z - min[2]).abs() <= ON_SURFACE))
+        .filter(|face| face.iter().all(|p| (p.z - z0).abs() <= ON_SURFACE))
         .copied()
         .collect();
-    let floor_area = union(projected_polygons(&underside))?.area();
+    let floor_area = union(projected_polygons(&flat))?.area();
     let area = footprint.area();
     if area <= ON_SURFACE || (area - floor_area).abs() > 1e-9 * area.max(1.0) {
         return Err(format!(
-            "the underside of walkable surface {id} is not one horizontal floor"
+            "the {} of walkable surface {id} is not one horizontal floor",
+            if above.is_some() { "top" } else { "underside" }
         ));
     }
     Ok(Floor {
         id: id.clone(),
-        z0: min[2],
-        top: max[2],
+        z0,
+        top: above.map_or(max[2], |height| max[2] + height),
+        solid: above.is_some(),
+        base: min[2],
         footprint,
         bounds: ([min[0], min[1]], [max[0], max[1]]),
     })
@@ -1700,9 +1735,12 @@ pub(crate) fn entry(footprint: &Plan, origin: Point2, direction: Vec2, reach: f6
 
 /// The surfaces on each side of a portal (index 0 the `-` side, 1 the `+`).
 ///
-/// A surface qualifies when its height range overlaps the portal's. One
-/// holding both faces encloses the portal and is on neither side; two
-/// entered at the same distance leave the side undecided and refuse.
+/// A surface qualifies when its height range overlaps the portal's. A volume
+/// (a room) comes before a solid walked on, which only carries it. A volume
+/// holding both faces encloses the portal and is on neither side, and two
+/// entered at the same distance leave the side undecided and refuse; a slab
+/// may run through under a portal, and of two entered at the same distance
+/// the one nearest the sill is the side.
 pub(crate) fn sides(frame: &PortalFrame, floors: &[Floor]) -> Result<[Option<Side>; 2], String> {
     let mut found: [Option<Side>; 2] = [None, None];
     let faces = [-1.0, 1.0].map(|sign| (sign, frame.point(0.0, sign * frame.half)));
@@ -1713,11 +1751,23 @@ pub(crate) fn sides(frame: &PortalFrame, floors: &[Floor]) -> Result<[Option<Sid
     };
     for (slot, (sign, face)) in faces.iter().enumerate() {
         let mut best: Option<(f64, usize)> = None;
+        let mut deck: Option<(f64, f64, usize)> = None;
         for (index, floor) in floors.iter().enumerate() {
             if floor.z0 >= frame.z1 || floor.top <= frame.z0 {
                 continue;
             }
             if bounds_gap(&floor.bounds, &reach_bounds) > REACH {
+                continue;
+            }
+            if floor.solid {
+                if let Some(gap) = entry(&floor.footprint, *face, frame.normal * *sign, REACH) {
+                    let sill = (floor.z0 - frame.z0).abs();
+                    if deck.is_none_or(|(least, off, _)| {
+                        gap < least - ON_SURFACE || (gap <= least + ON_SURFACE && sill < off)
+                    }) {
+                        deck = Some((gap, sill, index));
+                    }
+                }
                 continue;
             }
             let entries = faces.map(|(s, f)| entry(&floor.footprint, f, frame.normal * s, REACH));
@@ -1738,6 +1788,7 @@ pub(crate) fn sides(frame: &PortalFrame, floors: &[Floor]) -> Result<[Option<Sid
                 _ => best = Some((gap, index)),
             }
         }
+        let best = best.or_else(|| deck.map(|(gap, _, index)| (gap, index)));
         found[slot] = best.map(|(gap, floor)| Side { floor, gap });
     }
     Ok(found)

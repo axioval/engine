@@ -92,12 +92,18 @@ bodiless opening and, optionally, a door's clear width. A clear width the
 request states counts as one the host states; where both do, the narrower
 counts, and a stated width bounds even an opening's void from above.
 
-- **Surfaces.** A surface is read as a volume a body walks in: an exact
-  closed body whose underside is one horizontal floor. Any other is an
-  undecided surface (below). A read surface's free region is its plan footprint
+- **Surfaces.** A surface the host declares a volume (a room;
+  `AxiolidWalkabilityService::with_volume`, every `IfcSpace` from IFC) is
+  walked in: its floor is its underside. Any other is a solid walked on (a
+  slab, a landing): its floor is its top (#530). Either must be one
+  horizontal plane of an exact closed body, else the surface is undecided
+  (below). A mesh does not show which of the two a body is: a room whose
+  floor steps under a flat ceiling has the shape of a slab thinning over a
+  recess. A read surface's free region is its plan footprint
   minus, for every obstacle, the plan projection of the part of the obstacle
   inside the headroom band: the request's band measured from the floor, or
-  the surface's own height without one. An obstacle touching the band only at
+  a room's own height without one. A slab has no height of its own, so
+  without a stated clear height it is undecided. An obstacle touching the band only at
   its ends does not obstruct, so a lintel at the band's top leaves the door
   open.
 - **Portals.** A portal's corridor is its plan extent along the wall,
@@ -105,6 +111,21 @@ counts, and a stated width bounds even an opening's void from above.
   side (within 1 m), minus the obstacles in the band above its own sill. The
   portal's own body is open: its leaf and lining are not obstacles. A selected surface or entrance never obstructs, even when the
   obstacle selection also picks it.
+- **Slabs under rooms.** A slab joins what overlaps the clear height above
+  its floor, so a room on it touches it at its top. It may run through under
+  walls and doors: a portal standing on it is cut out of its free region and
+  passed only as a portal. A portal opens onto a room before the slab that
+  carries it, and of slabs equally near onto the one nearest its sill; the
+  same slab may lie on both sides. What a slab's headroom reaches is joined
+  for certain only at its own level (within 1 µm) or where its body overlaps
+  another slab's in height, as two slabs always were, or holds the sill;
+  anything further off, a
+  sill above the slab or a ledge, stays possible, and the passage says how
+  far off (`VerifiedWalkablePassage::doubt`). So does a portal whose face
+  the slab only begins off, farther than the surface gap: nothing carries a
+  body over the stretch between. Nothing shows that a room is
+  open towards the slab beyond its edge, so a walk between the two is proven
+  only within the room.
 - **Regions.** `surface:{id}` per surface and `portal:{id}:-`,
   `portal:{id}:+` per entrance, mapped to their objects. Each surface stands
   for a hub where the body provably fits; each portal face for the landing
@@ -121,7 +142,7 @@ counts, and a stated width bounds even an opening's void from above.
   an exact straight flight or one-run ramp whose ends fill a rectangle,
   its landings half the width plus 1 mm outside its walking line's ends,
   each on the one joined surface whose footprint holds it and whose floor
-  lies at the end's elevation (within 1 µm). The passage between those two
+  lies at the end's elevation (within 1 µm), a room before its slab. The passage between those two
   surfaces is bounded above by the flight's or run's narrowest width, and
   from below by it when the width admits the body, the walking-surface
   headroom above it against the request's obstacles clears the band's top
@@ -175,7 +196,18 @@ counts, and a stated width bounds even an opening's void from above.
   reach. Two faces whose such zones meet are joined without a width bound,
   since a body may pass between them without standing wholly on the
   surface. A surface touching another, or joined by a connector, stays one
-  region.
+  region, unless one of them is a slab.
+- **Pieces with a slab.** The surfaces joined to a slab, directly or through
+  others, are split together: their union (closed by 0.05 mm, an undecided
+  surface counted as floor all over) less the portals standing on a slab,
+  the swings standing on every one of them and what obstacles surely occupy
+  in the band common to all their floors, eroded as above. Whatever level it
+  stands at, a body's centre lies in one piece. Each surface has the pieces
+  it meets (`surface:{id}#{k}`), and two surfaces are joined piece by piece.
+  Portal faces, connectors (within 1 m and half the width of the box around
+  one) and undecided surfaces are joined to the pieces in their reach. So a
+  wall between two rooms on one slab separates them, and a door in it joins
+  them by its own width. Past a budget the group stays whole.
 - **Stretches.** Two pieces lying in one polygon of the surface's footprint
   are joined by floor too narrow for the body. Each such pair is joined by
   a passage with an upper width bound of the width less 0.2 mm (the pieces
@@ -219,7 +251,7 @@ counts, and a stated width bounds even an opening's void from above.
   (`WalkabilitySnapshot::possible_obstacles`) and its locator ends in
   `:bounded-not-measured=<ids>`.
 - **Undecided surfaces.** A surface that is a tessellation, is not closed,
-  whose underside steps, or that was not measured but is bounded leaves the
+  whose floor steps or slopes, or that was not measured but is bounded leaves the
   snapshot standing (#514): the snapshot is built from the others, and the
   undecided one, `surface:{id}`, only adds possible passages, without a
   width bound, to whatever it may join. Its plan lies in its mesh's plan
@@ -227,7 +259,8 @@ counts, and a stated width bounds even an opening's void from above.
   elevations within its certified extent. It joins the surfaces within the
   surface gap of that plan, the portal faces it touches or could be the
   nearest side of, and the connectors its floor may lie within 1 m of. A
-  surface it may touch stays one region; a portal face it may lie before
+  room it may touch stays one region (with a slab they are split together);
+  a portal face it may lie before
   the nearest side of is *contested*: neither its spoke nor its crossing is
   proven, and the crossing's upper bound takes the whole undecided plan as
   free. A climb whose landing it may hold is unmeasured.
@@ -237,17 +270,11 @@ counts, and a stated width bounds even an opening's void from above.
   surface walkable all over. The evidence locator lists the surfaces
   (`:undecided-surfaces=<ids>`).
 
-  Whether a surface is a volume walked in (a room) or a solid walked on (a
-  slab) does not show in a mesh: a room whose floor steps under a flat
-  ceiling and a slab thinning over a recess under a flat top have the same
-  shape, so the flat top is never taken for the floor. The host declares
-  the volumes (`AxiolidWalkabilityService::with_volume`; the IFC host
-  declares every `IfcSpace`). An undecided volume joins what overlaps its
-  own height range and obstructs nothing. Any other undecided surface may be
-  stood upon, so it also joins what lies up to the clear height (at least
-  1 m) above its top; and where the request selects it as an obstacle too,
-  it is a possible obstacle in every headroom band it may reach into, below
-  it or beside it, and over a stair.
+  An undecided volume joins what overlaps its own height range and
+  obstructs nothing. An undecided slab joins what lies up to the clear
+  height (at least 1 m) above where its upward faces may lie; and where the
+  request selects it as an obstacle too, it is a possible obstacle in every
+  headroom band it may reach into, below it or beside it, and over a stair.
 - **Refusals.** `WalkabilityError::Unavailable` for moving envelopes (use
   swept doors instead), unmeasured obstacles or surfaces without a bound,
   undescribed obstacles or surfaces, tessellated portals or obstacles inside

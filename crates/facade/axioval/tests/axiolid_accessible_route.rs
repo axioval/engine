@@ -333,7 +333,15 @@ impl Scene {
             parameters: bound,
         };
         let project = Project::new(self.objects.clone()).unwrap();
-        let walkability = AxiolidWalkabilityService::new(self.geometry.clone(), source());
+        // Every route space of these scenes is a room walked in.
+        let walkability = self
+            .objects
+            .iter()
+            .filter(|object| ["lobby", "room", "corridor", "car"].contains(&object.kind.as_str()))
+            .fold(
+                AxiolidWalkabilityService::new(self.geometry.clone(), source()),
+                |service, object| service.with_volume(object.id.clone()),
+            );
         let mut services = ServiceRegistry::new();
         services
             .register(WalkabilityServiceHandle::new(Arc::new(walkability)))

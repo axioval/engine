@@ -1,10 +1,11 @@
 //! Walkable surfaces whose floor is not known exactly (#514).
 //!
-//! A surface is read as a volume a body walks in: its floor is its
-//! underside, which must be one horizontal plane of an exact closed body.
-//! One that is a tessellation, whose underside steps (a room with a step, a
-//! slab over a recess) or that was not measured but is bounded is an
-//! [`Undecided`] surface: the snapshot is built without it, and everything a
+//! A declared volume is walked in: its floor is its underside. Any other
+//! surface is a solid walked on: its floor is its top (#530). Either must be
+//! one horizontal plane of an exact closed body. A surface that is a
+//! tessellation, whose floor steps or slopes, or that was not measured but
+//! is bounded is an [`Undecided`] surface, and so is a solid while no clear
+//! height is stated, since it has no height of its own to walk in: the snapshot is built without it, and everything a
 //! body could do on it stays possible.
 //!
 //! # Bounds
@@ -14,12 +15,12 @@
 //!   vertical line meeting the body meets its boundary, so its plan lies in
 //!   the mesh's plan grown by `d`. Where that region is not computed, the
 //!   box around the enclosing extent holds it.
-//! - **Elevations.** The body lies between `bottom` and `top`. The floor of a
-//!   declared volume lies at one of its downward faces, within `d`; that of
-//!   any other surface (a slab is walked on top) anywhere in the body.
-//! - **What it joins.** A volume joins what overlaps its height range, as an
-//!   exact surface does. Any other surface may be stood upon, so its range
-//!   reaches a body's height above its top.
+//! - **Elevations.** The floor of a volume lies at one of its downward
+//!   faces, that of a solid at one of its upward ones, within `d`; where the
+//!   mesh is open, anywhere in the body.
+//! - **What it joins.** A volume joins what overlaps its height range, a
+//!   solid what overlaps the headroom above its floor, as an exact surface
+//!   does.
 //!
 //! Each connection an exact reading of the surface could give is therefore
 //! among the possible ones, so a route absent from the possible graph does
@@ -64,8 +65,9 @@ pub(super) enum Surface {
     Undecided(Box<Undecided>),
 }
 
-/// Reads the surface `id`: its exact floor, else what bounds it. A body of
-/// `radius` up to `stand` high is to walk on it.
+/// Reads the surface `id`: its exact floor (a volume's underside, a solid's
+/// top), else what bounds it. A body of `radius`, `stand` high where a clear
+/// height is stated, is to walk on it.
 ///
 /// # Errors
 ///
@@ -75,10 +77,15 @@ pub(super) fn surface(
     geometry: &AxiolidGeometry,
     id: &ObjectId,
     volume: bool,
-    stand: f64,
+    stand: Option<f64>,
     radius: f64,
 ) -> Result<Surface, String> {
-    let reason = match crate::walkable::floor(geometry, id) {
+    let read = if volume {
+        crate::walkable::floor(geometry, id)
+    } else {
+        crate::walkable::deck(geometry, id, stand)
+    };
+    let reason = match read {
         Ok(floor) => return Ok(Surface::Decided(floor)),
         Err(reason) => reason,
     };
@@ -107,9 +114,9 @@ pub(super) fn surface(
             None => plan_rectangle(&extent)?,
         };
         // A body wider than the deviation stands nowhere on the sliver at
-        // the volume's edge where the deviation hides the downward faces.
-        let level = (volume && closed && deviation < radius)
-            .then(|| downward(&faces))
+        // the body's edge where the deviation hides the faces walked on.
+        let level = (closed && deviation < radius)
+            .then(|| facing(&faces, volume))
             .flatten()
             .map_or((extent.0[2], extent.1[2]), |(low, high)| {
                 (
@@ -127,10 +134,10 @@ pub(super) fn surface(
         let plan = bound.footprint(extent.0[2] - 1.0, extent.1[2] + 1.0)?;
         (plan, extent, (extent.0[2], extent.1[2]), false)
     };
-    let top = if volume {
-        extent.1[2]
+    let span = if volume {
+        (extent.0[2], extent.1[2])
     } else {
-        extent.1[2] + stand.max(REACH)
+        (level.0, level.1 + stand.unwrap_or(0.0).max(REACH))
     };
     Ok(Surface::Undecided(Box::new(Undecided {
         id: id.clone(),
@@ -138,7 +145,7 @@ pub(super) fn surface(
         plan,
         extent,
         level,
-        span: (extent.0[2], top),
+        span,
         volume,
         exact,
     })))
@@ -159,9 +166,9 @@ fn plan_within(faces: &[Triangle], deviation: f64) -> Result<Plan, String> {
     Ok(Plan::of(grown.polygons()))
 }
 
-/// The elevations the downward faces of a closed mesh span; `None` when
-/// which way its faces look cannot be told.
-fn downward(faces: &[Triangle]) -> Option<(f64, f64)> {
+/// The elevations the faces of a closed mesh looking down, or else those
+/// looking up, span; `None` when which way they look cannot be told.
+fn facing(faces: &[Triangle], down: bool) -> Option<(f64, f64)> {
     let origin = faces.first()?[0];
     let volume: f64 = faces
         .iter()
@@ -170,9 +177,14 @@ fn downward(faces: &[Triangle]) -> Option<(f64, f64)> {
     if volume == 0.0 {
         return None;
     }
+    let outward = if down {
+        -volume.signum()
+    } else {
+        volume.signum()
+    };
     faces
         .iter()
-        .filter(|[a, b, c]| (*b - *a).cross(*c - *a).z * volume.signum() < 0.0)
+        .filter(|[a, b, c]| (*b - *a).cross(*c - *a).z * outward > 0.0)
         .flatten()
         .map(|point| point.z)
         .fold(None, |range, z| {
@@ -204,10 +216,10 @@ impl Undecided {
         self.overlaps(frame.z0, frame.z1)
     }
 
-    /// Whether an exact reading could take it for a portal's side: its
-    /// height range overlaps the portal's, not only what stands on it.
-    pub(super) fn may_hold(&self, frame: &PortalFrame) -> bool {
-        self.extent.0[2] < frame.z1 && self.extent.1[2] > frame.z0 + ON_SURFACE
+    /// Whether it is a declared volume, which comes before any slab as a
+    /// portal's side.
+    pub(super) fn is_volume(&self) -> bool {
+        self.volume
     }
 
     /// Whether its floor may lie within `reach` of the range `low..high`.

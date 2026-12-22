@@ -486,7 +486,7 @@
   ],
   "not_evaluated": [
     {
-      "message": "no route from a start to ifc-step:bs-ifc4x3-building-architecture.ifc/#135 is proven for a body 0.9 m wide, and none is ruled out: a route may use or be obstructed by ifc-step:bs-ifc4x3-building-architecture.ifc/#285, which is not decided: the underside of walkable surface ifc-step:bs-ifc4x3-building-architecture.ifc/#285 is not one horizontal floor; a route may use or be obstructed by ifc-step:bs-ifc4x3-building-architecture.ifc/#53, which is not decided: walkable surface ifc-step:bs-ifc4x3-building-architecture.ifc/#53 is not a closed solid",
+      "message": "no route from a start to ifc-step:bs-ifc4x3-building-architecture.ifc/#135 is proven for a body 0.9 m wide, and none is ruled out: a route may use or be obstructed by ifc-step:bs-ifc4x3-building-architecture.ifc/#285, which is not decided: the top of walkable surface ifc-step:bs-ifc4x3-building-architecture.ifc/#285 is not one horizontal floor; a route may use or be obstructed by ifc-step:bs-ifc4x3-building-architecture.ifc/#53, which is not decided: walkable surface ifc-step:bs-ifc4x3-building-architecture.ifc/#53 is not a closed solid",
       "object_id": {
         "local_id": "#135",
         "source": {
@@ -498,7 +498,7 @@
       "rule_id": "ar-basic"
     },
     {
-      "message": "no route from a start to ifc-step:bs-ifc4x3-building-architecture.ifc/#85 is proven for a body 0.9 m wide, and none is ruled out: a route may use or be obstructed by ifc-step:bs-ifc4x3-building-architecture.ifc/#285, which is not decided: the underside of walkable surface ifc-step:bs-ifc4x3-building-architecture.ifc/#285 is not one horizontal floor; a route may use or be obstructed by ifc-step:bs-ifc4x3-building-architecture.ifc/#53, which is not decided: walkable surface ifc-step:bs-ifc4x3-building-architecture.ifc/#53 is not a closed solid",
+      "message": "no route from a start to ifc-step:bs-ifc4x3-building-architecture.ifc/#85 is proven for a body 0.9 m wide, and none is ruled out: a route may use or be obstructed by ifc-step:bs-ifc4x3-building-architecture.ifc/#285, which is not decided: the top of walkable surface ifc-step:bs-ifc4x3-building-architecture.ifc/#285 is not one horizontal floor; a route may use or be obstructed by ifc-step:bs-ifc4x3-building-architecture.ifc/#53, which is not decided: walkable surface ifc-step:bs-ifc4x3-building-architecture.ifc/#53 is not a closed solid",
       "object_id": {
         "local_id": "#85",
         "source": {
@@ -516,7 +516,7 @@
       "rule_id": "ar-invalid"
     },
     {
-      "message": "no route from a start to ifc-step:bs-ifc4x3-building-architecture.ifc/#85 is proven for a body 0.9 m wide, and none is ruled out: a route may use or be obstructed by ifc-step:bs-ifc4x3-building-architecture.ifc/#116, which is not decided: the underside of walkable surface ifc-step:bs-ifc4x3-building-architecture.ifc/#116 is not one horizontal floor",
+      "message": "no route from a start to ifc-step:bs-ifc4x3-building-architecture.ifc/#85 is proven for a body 0.9 m wide, and none is ruled out: a route may use or be obstructed by ifc-step:bs-ifc4x3-building-architecture.ifc/#116, which is not decided: the top of walkable surface ifc-step:bs-ifc4x3-building-architecture.ifc/#116 is not one horizontal floor",
       "object_id": {
         "local_id": "#85",
         "source": {

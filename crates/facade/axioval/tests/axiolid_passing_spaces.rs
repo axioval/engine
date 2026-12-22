@@ -161,6 +161,9 @@ impl Scene {
         for (opening, x0) in OPENINGS {
             walkability = walkability.with_opening_void(id(opening), void(x0));
         }
+        for room in ["a", "b", "e", "deck"] {
+            walkability = walkability.with_volume(id(room));
+        }
         services
             .register(WalkabilityServiceHandle::new(Arc::new(walkability)))
             .unwrap();

@@ -13,8 +13,8 @@ use axiolid_core::Point3;
 use axiolid_mesh::TriMesh;
 use axioval_axiolid::{AxiolidGeometry, AxiolidWalkabilityService};
 use axioval_engine::{
-    VerticalConnector, VerticalConnectorKind, WalkabilityRequest, WalkabilityRouteOutcome,
-    WalkabilityServiceHandle, WalkabilitySnapshot,
+    LengthInterval, VerticalConnector, VerticalConnectorKind, WalkabilityRequest,
+    WalkabilityRouteOutcome, WalkabilityServiceHandle, WalkabilitySnapshot,
 };
 use axioval_ir::{ObjectId, SourceId};
 
@@ -126,7 +126,16 @@ fn ears(polygon: &[[f64; 2]]) -> Vec<[usize; 3]> {
 }
 
 fn snapshot(geometry: AxiolidGeometry, request: &WalkabilityRequest) -> WalkabilitySnapshot {
-    WalkabilityServiceHandle::new(Arc::new(AxiolidWalkabilityService::new(geometry, source())))
+    // Every surface here but a slab is a room.
+    let service = request
+        .surfaces()
+        .iter()
+        .filter(|surface| !surface.local_id.starts_with("slab"))
+        .fold(
+            AxiolidWalkabilityService::new(geometry, source()),
+            |service, room| service.with_volume(room.clone()),
+        );
+    WalkabilityServiceHandle::new(Arc::new(service))
         .snapshot(request)
         .unwrap()
 }
@@ -228,6 +237,45 @@ fn stairs_with_slab(min: [f64; 3], max: [f64; 3]) -> WalkabilitySnapshot {
     )])
     .unwrap();
     snapshot(geometry, &request)
+}
+
+/// Rooms `a` and `c` stand on slabs, the upper one beside the stairwell
+/// (#530). A landing lies in the room and on its slab, both at its level:
+/// the climb is proven from room to room and from slab to slab bounded by
+/// the flight all the same, so a body wider than it stays cut off.
+#[test]
+fn a_flight_between_rooms_on_slabs_joins_the_rooms() {
+    let climbed = |width: f64| {
+        let geometry = AxiolidGeometry::new()
+            .with_mesh(id("a"), cuboid([0.0, 0.0, 0.0], [10.0, 4.0, 2.7]))
+            .with_mesh(id("c"), cuboid([5.6, 0.0, 3.0], [10.0, 4.0, 5.7]))
+            .with_mesh(id("slab-low"), cuboid([-1.0, -1.0, -0.2], [11.0, 5.0, 0.0]))
+            .with_mesh(id("slab-high"), cuboid([5.6, -1.0, 2.8], [11.0, 5.0, 3.0]))
+            .with_mesh(id("stair"), stair());
+        let request = WalkabilityRequest::try_new(
+            vec![id("a"), id("c"), id("slab-low"), id("slab-high")],
+            Vec::new(),
+            Vec::new(),
+            width,
+            Some(LengthInterval::try_new(0.0, 2.0).unwrap()),
+            true,
+            false,
+        )
+        .unwrap()
+        .with_connectors(vec![VerticalConnector::new(
+            id("stair"),
+            VerticalConnectorKind::Stair,
+        )])
+        .unwrap();
+        snapshot(geometry, &request)
+            .route_between(&id("a"), &id("c"))
+            .unwrap()
+    };
+    assert!(matches!(
+        climbed(0.8),
+        WalkabilityRouteOutcome::Reachable(_)
+    ));
+    assert_eq!(climbed(1.4), WalkabilityRouteOutcome::Unreachable);
 }
 
 /// An undecided surface (#514) apart from the flight leaves the climb

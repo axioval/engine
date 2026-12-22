@@ -85,6 +85,11 @@ fn snapshot(
     service: AxiolidWalkabilityService,
     request: &WalkabilityRequest,
 ) -> Result<WalkabilitySnapshot, WalkabilityError> {
+    // Every surface here is a room.
+    let service = request
+        .surfaces()
+        .iter()
+        .fold(service, |service, room| service.with_volume(room.clone()));
     WalkabilityServiceHandle::new(Arc::new(service)).snapshot(request)
 }
 

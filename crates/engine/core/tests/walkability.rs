@@ -136,6 +136,22 @@ fn undecided_surfaces_are_requested_and_named_where_a_route_could_use_them() {
         Err(WalkabilityError::UnexpectedMappedObject)
     );
 }
+/// A doubt is named where an unproven passage could carry the route (#530).
+#[test]
+fn doubts_are_named_where_an_unproven_passage_could_carry_the_route() {
+    let (space, door) = (oid("cad", "space"), oid("cad", "door"));
+    let named = |lower: f64, upper: f64| {
+        snapshot(vec![edge("a", "b", lower, upper).with_doubt("a sill")])
+            .doubts_between(&space, &door, |_| PassageAdmission::Admitted)
+            .unwrap()
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(named(0.0, 1.0), ["a sill"]);
+    assert!(named(1.0, 1.0).is_empty());
+    assert!(named(0.0, 0.8).is_empty());
+}
 #[test]
 fn width_bounds_make_routes_three_valued() {
     let from = oid("cad", "space");

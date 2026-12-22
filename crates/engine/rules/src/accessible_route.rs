@@ -1062,6 +1062,13 @@ impl Judge<'_> {
                     WalkabilityRouteOutcome::Reachable(_) | WalkabilityRouteOutcome::Indeterminate,
                 ) => {
                     open = true;
+                    undecided.extend(
+                        self.snapshot
+                            .doubts_between(start, destination, admit)
+                            .unwrap_or_default()
+                            .into_iter()
+                            .map(str::to_owned),
+                    );
                     self.may_use(start, destination, admit, &mut unread);
                     if let Some(why) = why {
                         undecided.insert(format!("whether {start} is a start is undecided: {why}"));

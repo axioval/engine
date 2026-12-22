@@ -486,19 +486,7 @@
   ],
   "not_evaluated": [
     {
-      "message": "no route from a start to ifc-step:bs-ifc2x3-building-architecture.ifc/#183 is proven for a body 0.9 m wide, and none is ruled out: a route may use or be obstructed by ifc-step:bs-ifc2x3-building-architecture.ifc/#606, which is not decided: the underside of walkable surface ifc-step:bs-ifc2x3-building-architecture.ifc/#606 is not one horizontal floor",
-      "object_id": {
-        "local_id": "#183",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "ar-basic"
-    },
-    {
-      "message": "no route from a start to ifc-step:bs-ifc2x3-building-architecture.ifc/#296 is proven for a body 0.9 m wide, and none is ruled out: a route may use or be obstructed by ifc-step:bs-ifc2x3-building-architecture.ifc/#606, which is not decided: the underside of walkable surface ifc-step:bs-ifc2x3-building-architecture.ifc/#606 is not one horizontal floor",
+      "message": "no route from a start to ifc-step:bs-ifc2x3-building-architecture.ifc/#296 is proven for a body 0.9 m wide, and none is ruled out: a route may use or be obstructed by ifc-step:bs-ifc2x3-building-architecture.ifc/#606, which is not decided: the top of walkable surface ifc-step:bs-ifc2x3-building-architecture.ifc/#606 is not one horizontal floor; no portal shows whether a room opens onto ifc-step:bs-ifc2x3-building-architecture.ifc/#44 beyond it",
       "object_id": {
         "local_id": "#296",
         "source": {
@@ -516,7 +504,7 @@
       "rule_id": "ar-invalid"
     },
     {
-      "message": "no route from a start to ifc-step:bs-ifc2x3-building-architecture.ifc/#183 is proven for a body 0.9 m wide, and none is ruled out: a route may use or be obstructed by ifc-step:bs-ifc2x3-building-architecture.ifc/#215, which is not decided: the underside of walkable surface ifc-step:bs-ifc2x3-building-architecture.ifc/#215 is not one horizontal floor",
+      "message": "no route from a start to ifc-step:bs-ifc2x3-building-architecture.ifc/#183 is proven for a body 0.9 m wide, and none is ruled out: a route may use or be obstructed by ifc-step:bs-ifc2x3-building-architecture.ifc/#215, which is not decided: the top of walkable surface ifc-step:bs-ifc2x3-building-architecture.ifc/#215 is not one horizontal floor",
       "object_id": {
         "local_id": "#183",
         "source": {
@@ -814,7 +802,7 @@
     {
       "checked": 2,
       "failed": 0,
-      "not_evaluated": 2,
+      "not_evaluated": 1,
       "rule_id": "ar-basic",
       "status": "not_evaluated"
     },

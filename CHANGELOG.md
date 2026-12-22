@@ -259,6 +259,21 @@ All notable changes are documented here. This project follows Semantic Versionin
   without a footprint, such as an opening, are not evaluated, as its
   `plan_area` is. They read as 0, so an upper limit passed every such object
   ([#502](https://github.com/axioval/engine/issues/502)).
+- A slab's walking floor is its top. The walkability snapshot read every
+  surface at its underside, so a door standing on a slab joined nothing and
+  `accessible-route` could report no route between connected rooms. Now only
+  a declared volume (`AxiolidWalkabilityService::with_volume`; every
+  `IfcSpace` from IFC) is read at its underside, any other surface at its
+  top, with its headroom above it. A slab thinning over a recess is decided
+  by its flat top. A slab may run through under walls and doors: rooms on it
+  are joined by the doors between them and separated by the walls selected
+  as obstacles. A slab has no height of its own, so without
+  `clear_height_metres` it is undecided. **A host that hands its rooms to the
+  service must declare them volumes.** New:
+  `VerifiedWalkablePassage::with_doubt` and
+  `WalkabilitySnapshot::doubts_between`, by which an undecided route names a
+  sill or a floor lying off its slab
+  ([#530](https://github.com/axioval/engine/issues/530)).
 - One walkable surface whose floor is not known exactly no longer fails the
   whole walkability snapshot, which left every `accessible-route` subject
   not evaluated: a tessellated landing, a slab whose underside steps over a

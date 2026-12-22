@@ -422,6 +422,7 @@ pub struct VerifiedWalkablePassage {
     portal: Option<ObjectId>,
     connector: Option<VerticalConnector>,
     stretch: Option<WalkableStretch>,
+    doubt: Option<String>,
     clear_width: LengthInterval,
     evidence: Evidence,
 }
@@ -448,6 +449,7 @@ impl VerifiedWalkablePassage {
             portal,
             connector: None,
             stretch: None,
+            doubt: None,
             clear_width,
             evidence,
         })
@@ -485,6 +487,18 @@ impl VerifiedWalkablePassage {
         }
         self.stretch = Some(stretch);
         Ok(self)
+    }
+    /// Says why the backend does not prove this passage, where its evidence
+    /// shows no more than that it may exist (a door sill off the floor in
+    /// front of it, say). It only words an undecided route.
+    #[must_use]
+    pub fn with_doubt(mut self, reason: impl Into<String>) -> Self {
+        self.doubt = Some(reason.into());
+        self
+    }
+    /// Why this passage is not proven ([`Self::with_doubt`]).
+    pub fn doubt(&self) -> Option<&str> {
+        self.doubt.as_deref()
     }
     /// Where this passage is too narrow inside a surface, when it is.
     pub fn stretch(&self) -> Option<&WalkableStretch> {
@@ -712,6 +726,39 @@ impl WalkabilitySnapshot {
                     .get(*surface)
                     .is_some_and(|regions| regions.iter().any(|region| reached.contains(region)))
             })
+            .collect())
+    }
+    /// The [doubts](VerifiedWalkablePassage::doubt) about the passages a
+    /// route from `from` to `to` could use: those the possible graph reaches
+    /// from both and the definite one lacks. Sorted, each once.
+    ///
+    /// # Errors
+    ///
+    /// [`WalkabilityError::ObjectUnavailable`] when an endpoint is mapped to
+    /// no region.
+    pub fn doubts_between(
+        &self,
+        from: &ObjectId,
+        to: &ObjectId,
+        admit: impl Fn(&VerifiedWalkablePassage) -> PassageAdmission,
+    ) -> Result<BTreeSet<&str>, WalkabilityError> {
+        let (starts, goals) = self.endpoints(from, to)?;
+        if self.passages.iter().all(|passage| passage.doubt.is_none()) {
+            return Ok(BTreeSet::new());
+        }
+        let reached = self.reach(starts, |edge| self.usable(edge, true, &admit));
+        if !goals.iter().any(|goal| reached.contains(goal)) {
+            return Ok(BTreeSet::new());
+        }
+        Ok(self
+            .passages
+            .iter()
+            .filter(|edge| {
+                reached.contains(&edge.a)
+                    && self.usable(edge, true, &admit)
+                    && !self.usable(edge, false, &admit)
+            })
+            .filter_map(VerifiedWalkablePassage::doubt)
             .collect())
     }
     pub fn request(&self) -> &WalkabilityRequest {

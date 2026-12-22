@@ -22114,6 +22114,60 @@ fn an_unmeasured_space_leaves_open_only_the_walls_its_bound_reaches() {
     }
 }
 
+/// engine#535: a net room inside the walls of the envelope model. No wall
+/// covers any of it, and none is called off the envelope: each is open,
+/// naming the room, while around the gross space they are judged as ever.
+#[test]
+fn walls_around_a_net_room_are_open_never_off_the_envelope() {
+    let case = Case::new("envelope-net-room");
+    let model = envelope_model()
+        .replace(
+            "#12=IFCRECTANGLEPROFILEDEF(.AREA.,$,#11,10,10);",
+            "#12=IFCRECTANGLEPROFILEDEF(.AREA.,$,#11,9.4,9.4);",
+        )
+        // The wall across the room ends short of its outline.
+        .replace("#31,9.4,0.2);", "#31,8,0.2);")
+        .replace(
+            "ENDSEC;\nEND-ISO",
+            "#98=IFCRELDEFINESBYPROPERTIES('0000000000000000000098',$,$,$,(#56),#81);\n\
+             ENDSEC;\nEND-ISO",
+        );
+    assert_ne!(model, envelope_model());
+    let (output, result) = case.geometry_rule(
+        &model,
+        &[("space", "IfcSpace")],
+        "axioval:capability.external-wall-validation",
+        &registry_signature("axioval:capability.external-wall-validation"),
+        entity("wall"),
+        json!({
+            "derivations": {"type": "stringList", "value": ["all-spaces"]},
+            "bounding_selector": {"type": "selector", "value": entity("space")},
+        }),
+    );
+    assert_eq!(output.status.code(), Some(3), "{result:#}");
+    let judged: Vec<String> = sorted_findings(&result)
+        .into_iter()
+        .map(|(wall, _)| wall)
+        .collect();
+    assert_eq!(judged, ["#36"], "{result:#}");
+    let open: Vec<(&str, bool)> = result["report"]["not_evaluated"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|outcome| {
+            (
+                outcome["object_id"]["local_id"].as_str().unwrap_or("-"),
+                outcome["message"].as_str().unwrap().contains("#16"),
+            )
+        })
+        .collect();
+    assert_eq!(
+        open,
+        [("#26", true), ("#46", true), ("#56", true)],
+        "{result:#}"
+    );
+}
+
 /// Every wall of the envelope model declared internal, #56 included.
 fn envelope_model_all_internal() -> String {
     envelope_model()

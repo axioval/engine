@@ -258,8 +258,15 @@ fn a_five_storey_building_is_derived() {
         (128, 1),
     ] {
         let (geometry, rooms) = residential(placed, nx, slats);
+        let service = geometry
+            .objects()
+            .filter(|(object, _)| object.local_id.starts_with("wall"))
+            .fold(
+                AxiolidEnvelopeMembershipService::new(geometry.clone(), source()),
+                |service, (object, _)| service.with_separating_element(object.clone()),
+            );
         let start = std::time::Instant::now();
-        let measured = derive(&geometry, &rooms);
+        let measured = derived_around(&service, &rooms, &rooms);
         eprintln!(
             "{} rooms, {slats} slats: {} on, {} open of {} in {:.2?}",
             rooms.len(),
@@ -468,7 +475,7 @@ fn by_neighbourhood(geometry: &AxiolidGeometry, building: &Building) -> BTreeSet
     });
     (0..building.objects.len())
         .map(Building::object)
-        .filter(|object| derivation.membership(geometry, object).unwrap())
+        .filter(|object| derivation.membership(geometry, object).unwrap() == Standing::On)
         .collect()
 }
 
@@ -931,4 +938,503 @@ fn a_room_a_rounding_out_of_plumb_leaves_nothing_open() {
     let measured = derive(&geometry, &[id("space")]);
     assert_eq!(answer(&measured, "front"), Ok(true));
     assert_eq!(answer(&measured, "inner"), Ok(false));
+}
+
+/// A building of rooms between walls on a grid, the same on every storey,
+/// so which walls close it is known from the grid alone.
+struct Walled {
+    /// Whether each cell holds a room, and whether that is drawn gross.
+    cells: Vec<Vec<Option<bool>>>,
+    storeys: i32,
+    pitch: (i32, i32),
+}
+
+/// What the grid says of an object.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Role {
+    /// A wall between a room and the outside.
+    Outer,
+    /// A wall between two rooms.
+    Inner,
+    /// Standing against an outer wall, or farther off, outside.
+    Outside,
+    /// Standing in a room, clear of its walls.
+    Furniture,
+    /// The slab under all rooms and walls.
+    Slab,
+}
+
+/// A slab `off` units before a wall's face, on its lower side where `low`:
+/// against it, or a wall of its own.
+fn before_wall([x0, x1, y0, y1]: Tile, across_x: bool, low: bool, off: i32) -> Tile {
+    match (across_x, low) {
+        (true, true) => [x0 - off - 1, x0 - off, y0 + 3, y1 - 3],
+        (true, false) => [x1 + off, x1 + off + 1, y0 + 3, y1 - 3],
+        (false, true) => [x0 + 3, x1 - 3, y0 - off - 1, y0 - off],
+        (false, false) => [x0 + 3, x1 - 3, y1 + off, y1 + off + 1],
+    }
+}
+
+impl Walled {
+    /// Rooms drawn gross as `gross` says; `None` draws each its own way.
+    fn invented(random: &mut Random, gross: Option<bool>) -> Self {
+        let (nx, ny) = (random.within(1, 5), random.within(1, 5));
+        let mut cells: Vec<Vec<Option<bool>>> = (0..nx)
+            .map(|_| {
+                (0..ny)
+                    .map(|_| {
+                        let drawn = gross.unwrap_or_else(|| random.one_in(2));
+                        (!random.one_in(4)).then_some(drawn)
+                    })
+                    .collect()
+            })
+            .collect();
+        if cells.iter().flatten().all(Option::is_none) {
+            cells[0][0] = Some(gross.unwrap_or(true));
+        }
+        Self {
+            cells,
+            storeys: random.within(1, 3),
+            // Cells wider than the reach across a wall, so a court is none.
+            pitch: (random.within(12, 20), random.within(12, 20)),
+        }
+    }
+
+    fn room(&self, i: i32, j: i32) -> Option<bool> {
+        let column = self.cells.get(usize::try_from(i).ok()?)?;
+        *column.get(usize::try_from(j).ok()?)?
+    }
+
+    fn size(&self) -> (i32, i32) {
+        (
+            i32::try_from(self.cells.len()).unwrap(),
+            i32::try_from(self.cells[0].len()).unwrap(),
+        )
+    }
+
+    /// Every cell of the grid and one more all around.
+    fn around(&self) -> impl Iterator<Item = (i32, i32)> {
+        let (nx, ny) = self.size();
+        (-1..=nx).flat_map(move |i| (-1..=ny).map(move |j| (i, j)))
+    }
+
+    /// The room in cell `(i, j)`: net to the walls' inner faces, gross to
+    /// their axes and to the outer faces.
+    fn tile(&self, i: i32, j: i32) -> Option<Tile> {
+        let gross = self.room(i, j)?;
+        let (w, d) = self.pitch;
+        let side = |present: bool| match (gross, present) {
+            (false, _) => -1,
+            (true, true) => 0,
+            (true, false) => 1,
+        };
+        let beside = |i, j| side(self.room(i, j).is_some());
+        Some([
+            i * w - beside(i - 1, j),
+            (i + 1) * w + beside(i + 1, j),
+            j * d - beside(i, j - 1),
+            (j + 1) * d + beside(i, j + 1),
+        ])
+    }
+
+    /// Every object of one storey, with what the grid says of it. Walls are
+    /// two units thick, the third of which lies outside the axis.
+    fn objects(&self) -> Vec<(Tile, Role)> {
+        let (w, d) = self.pitch;
+        let mut objects = Vec::new();
+        for (i, j) in self.around() {
+            let here = self.room(i, j).is_some();
+            for (other, wall, across_x) in [
+                (
+                    self.room(i + 1, j).is_some(),
+                    [(i + 1) * w - 1, (i + 1) * w + 1, j * d - 1, (j + 1) * d + 1],
+                    true,
+                ),
+                (
+                    self.room(i, j + 1).is_some(),
+                    [i * w - 1, (i + 1) * w + 1, (j + 1) * d - 1, (j + 1) * d + 1],
+                    false,
+                ),
+            ] {
+                match (here, other) {
+                    (true, true) => {
+                        // Butted against the walls it runs into.
+                        let [x0, x1, y0, y1] = wall;
+                        let butted = if across_x {
+                            [x0, x1, y0 + 2, y1 - 2]
+                        } else {
+                            [x0 + 2, x1 - 2, y0, y1]
+                        };
+                        objects.push((butted, Role::Inner));
+                    }
+                    (false, false) => {}
+                    _ => {
+                        objects.push((wall, Role::Outer));
+                        objects.push((before_wall(wall, across_x, other, 0), Role::Outside));
+                        objects.push((before_wall(wall, across_x, other, 2), Role::Outside));
+                    }
+                }
+            }
+            if here {
+                let (x, y) = (i * w + w / 2, j * d + d / 2);
+                objects.push(([x, x + 1, y, y + 1], Role::Furniture));
+            }
+        }
+        let (nx, ny) = self.size();
+        objects.push(([-1, nx * w + 1, -1, ny * d + 1], Role::Slab));
+        objects
+    }
+
+    /// The scene, its walls declared separating: the rooms, the objects by
+    /// name, and what the grid says of each.
+    fn scene(
+        &self,
+        placed: Placed,
+    ) -> (
+        AxiolidEnvelopeMembershipService,
+        Vec<ObjectId>,
+        Vec<(ObjectId, Role)>,
+    ) {
+        let mut geometry = AxiolidGeometry::new();
+        let (mut rooms, mut objects) = (Vec::new(), Vec::new());
+        for storey in 0..self.storeys {
+            let z = 3.0 * f64::from(storey);
+            for (i, j) in self.around() {
+                if let Some(tile) = self.tile(i, j) {
+                    let room = id(&format!("room-{storey}-{i}-{j}"));
+                    geometry = geometry.with_mesh(room.clone(), body(placed, &[tile], z));
+                    rooms.push(room);
+                }
+            }
+            for (n, (tile, role)) in self.objects().into_iter().enumerate() {
+                let object = id(&format!("object-{storey}-{n:03}"));
+                let mesh = if role == Role::Slab {
+                    placed.solid(
+                        lattice((tile[0], tile[1])),
+                        lattice((tile[2], tile[3])),
+                        (z - 0.2, z),
+                    )
+                } else {
+                    body(placed, &[tile], z)
+                };
+                geometry = geometry.with_mesh(object.clone(), mesh);
+                objects.push((object, role));
+            }
+        }
+        let service = objects
+            .iter()
+            .filter(|(_, role)| matches!(role, Role::Outer | Role::Inner | Role::Slab))
+            .fold(
+                AxiolidEnvelopeMembershipService::new(geometry, source()),
+                |service, (object, _)| service.with_separating_element(object.clone()),
+            );
+        (service, rooms, objects)
+    }
+}
+
+impl Walled {
+    /// One storey of the building with every room net and a unit short of
+    /// its walls, over a slab of its own that ends at them.
+    fn short_scene(
+        &self,
+    ) -> (
+        AxiolidEnvelopeMembershipService,
+        [Vec<ObjectId>; 2],
+        Vec<(ObjectId, Role)>,
+    ) {
+        let (w, d) = self.pitch;
+        let mut geometry = AxiolidGeometry::new();
+        let (mut rooms, mut slabs, mut objects) = (Vec::new(), Vec::new(), Vec::new());
+        for (i, j) in self.around().filter(|&(i, j)| self.room(i, j).is_some()) {
+            let inset = |by: i32| [i * w + by, (i + 1) * w - by, j * d + by, (j + 1) * d - by];
+            let (room, slab) = (id(&format!("room-{i}-{j}")), id(&format!("slab-{i}-{j}")));
+            let [x0, x1, y0, y1] = inset(1);
+            geometry = geometry
+                .with_mesh(room.clone(), body(PLAIN, &[inset(2)], 0.0))
+                .with_mesh(
+                    slab.clone(),
+                    PLAIN.solid(lattice((x0, x1)), lattice((y0, y1)), (-0.2, 0.0)),
+                );
+            rooms.push(room);
+            slabs.push(slab);
+        }
+        for (n, (tile, role)) in self.objects().into_iter().enumerate() {
+            if role != Role::Slab {
+                let object = id(&format!("object-{n:03}"));
+                geometry = geometry.with_mesh(object.clone(), body(PLAIN, &[tile], 0.0));
+                objects.push((object, role));
+            }
+        }
+        let service = objects
+            .iter()
+            .filter(|(_, role)| matches!(role, Role::Outer | Role::Inner))
+            .map(|(object, _)| object)
+            .chain(&slabs)
+            .fold(
+                AxiolidEnvelopeMembershipService::new(geometry, source()),
+                |service, object| service.with_separating_element(object.clone()),
+            );
+        (service, [rooms, slabs], objects)
+    }
+}
+
+/// The derivation around `bounding`, the `spaces` among them stated.
+fn derived_around(
+    service: &AxiolidEnvelopeMembershipService,
+    bounding: &[ObjectId],
+    spaces: &[ObjectId],
+) -> EnvelopeMembershipEvidence {
+    let request = EnvelopeMembershipRequest::new(EnvelopeDerivation::AllSpaces, bounding.to_vec())
+        .with_spaces(spaces.to_vec());
+    service.measure_envelope_membership(&request).unwrap()
+}
+
+/// Invented buildings with rooms drawn net, gross and either way: no outer
+/// wall is off the envelope and nothing else on it, and rooms drawn gross,
+/// or elements as bounding objects, decide all they did before.
+fn walls_are_never_placed_wrongly(cases: u64) {
+    let mut placements = placements().cycle();
+    let (mut open, mut on, mut off) = (0, 0, 0);
+    for case in 0..cases {
+        let mut random = Random(case ^ 0x0535);
+        let gross = [Some(true), Some(false), None][usize::try_from(case % 3).unwrap()];
+        let building = Walled::invented(&mut random, gross);
+        let (service, rooms, objects) = building.scene(placements.next().unwrap());
+        let measured = derived_around(&service, &rooms, &rooms);
+        for (object, role) in &objects {
+            let answer = answer(&measured, &object.local_id);
+            match &answer {
+                Err(why) => {
+                    open += 1;
+                    assert!(why.contains("room-"), "case {case}: {why}");
+                }
+                Ok(true) => on += 1,
+                Ok(false) => off += 1,
+            }
+            let wrong = match role {
+                Role::Outer | Role::Slab => answer == Ok(false),
+                Role::Inner | Role::Outside => answer == Ok(true),
+                Role::Furniture => answer != Ok(false),
+            };
+            assert!(!wrong, "case {case}: {role:?} {object} reads {answer:?}");
+        }
+        if gross == Some(true) {
+            let plain = derived_around(&service, &rooms, &[]);
+            assert_eq!(measured.undecided(), &[], "case {case}");
+            assert_eq!(measured.on_envelope(), plain.on_envelope(), "case {case}");
+        }
+        // Rooms short of slabs that stop short of the walls: neither says
+        // where the building ends.
+        let (short, [short_rooms, short_slabs], short_objects) = building.short_scene();
+        let bounding = [short_rooms.clone(), short_slabs].concat();
+        let measured = derived_around(&short, &bounding, &short_rooms);
+        for (object, role) in &short_objects {
+            let answer = answer(&measured, &object.local_id);
+            let wrong = match role {
+                Role::Outer => answer == Ok(false),
+                Role::Inner | Role::Outside => answer == Ok(true),
+                _ => false,
+            };
+            assert!(
+                !wrong,
+                "case {case}, short: {role:?} {object} reads {answer:?}"
+            );
+        }
+        // Without a space the outline is the rule's choice, as before.
+        // Slabs ending at the outer faces close the rooms' gaps too, but
+        // where one covers a court no wall lines its edge.
+        let slabs: Vec<ObjectId> = objects
+            .iter()
+            .filter(|(_, role)| *role == Role::Slab)
+            .map(|(object, _)| object.clone())
+            .collect();
+        let whole = building.cells.iter().flatten().all(Option::is_some);
+        let bounding = [slabs, rooms.clone()].concat();
+        let measured = derived_around(&service, &bounding, &rooms);
+        let plain = derived_around(&service, &bounding, &[]);
+        assert!(
+            !whole || measured.undecided().is_empty(),
+            "case {case}, slabs"
+        );
+        for (object, _) in &objects {
+            if let Ok(on) = answer(&measured, &object.local_id) {
+                assert_eq!(Ok(on), answer(&plain, &object.local_id), "case {case}");
+            }
+        }
+    }
+    eprintln!("{on} on, {off} off, {open} open");
+    assert!(on > 0 && off > 0 && open > 0);
+}
+
+#[test]
+fn no_wall_is_placed_wrongly_around_rooms_drawn_net_or_gross() {
+    walls_are_never_placed_wrongly(36);
+}
+
+#[test]
+#[ignore = "the long sweep"]
+fn no_wall_of_many_buildings_is_placed_wrongly() {
+    walls_are_never_placed_wrongly(1500);
+}
+
+/// Four rooms of 5 × 4 m between walls 0.3 m thick, drawn net or gross, and
+/// a rendering 0.1 m thick before the west front: the outer walls are open
+/// around net rooms, naming one, and on the envelope around gross ones, the
+/// rendering off it.
+#[test]
+fn a_box_building_of_four_rooms_never_loses_its_outer_walls() {
+    let solid = |x, y| PLAIN.solid(x, y, (0.0, 3.0));
+    let walls = [
+        ("west", (0.0, 0.3), (0.0, 8.9)),
+        ("east", (10.6, 10.9), (0.0, 8.9)),
+        ("south", (0.3, 10.6), (0.0, 0.3)),
+        ("north", (0.3, 10.6), (8.6, 8.9)),
+        ("axis", (5.3, 5.6), (0.3, 8.6)),
+    ];
+    let around = |x: [(f64, f64); 2], y: [(f64, f64); 2], height: f64| {
+        let mut geometry =
+            AxiolidGeometry::new().with_mesh(id("render"), solid((-0.1, 0.0), (0.0, 8.9)));
+        let mut rooms = Vec::new();
+        for (i, x) in x.into_iter().enumerate() {
+            for (j, y) in y.into_iter().enumerate() {
+                let room = id(&format!("room-{i}-{j}"));
+                geometry = geometry.with_mesh(room.clone(), solid(x, y));
+                rooms.push(room);
+            }
+        }
+        for (name, x, y) in walls {
+            geometry = geometry.with_mesh(id(name), PLAIN.solid(x, y, (0.0, height)));
+        }
+        let service = walls.iter().fold(
+            AxiolidEnvelopeMembershipService::new(geometry, source()),
+            |service, (name, ..)| service.with_separating_element(id(name)),
+        );
+        derived_around(&service, &rooms, &rooms)
+    };
+    let net = around([(0.3, 5.3), (5.6, 10.6)], [(0.3, 4.3), (4.6, 8.6)], 3.0);
+    for (name, ..) in walls {
+        let open = net.undecided_membership(&id(name)).expect(name);
+        assert_eq!(open.cause, EnvelopeUndecidedCause::Unenclosed);
+        assert!(open.reason.contains("room-"), "{}", open.reason);
+    }
+    let gross = ([(0.0, 5.45), (5.45, 10.9)], [(0.0, 4.45), (4.45, 8.9)]);
+    let measured = around(gross.0, gross.1, 3.0);
+    assert_eq!(measured.undecided(), &[]);
+    for name in ["west", "east", "south", "north"] {
+        assert_eq!(answer(&measured, name), Ok(true), "{name}");
+    }
+    assert_eq!(answer(&measured, "render"), Ok(false));
+    // A lining 1.2 m high inside a room says nothing of its outer side.
+    let measured = around(gross.0, gross.1, 1.2);
+    assert!(answer(&measured, "render").is_err());
+}
+
+/// Two rooms with a wall between them, drawn in ways that leave a gap along
+/// it: the wall is never on the envelope for that gap. A wall reaching the
+/// outer face of a room drawn to it is, also beside a net room, and a wall
+/// below eaves is not off it for lying under them.
+#[test]
+fn a_gap_between_two_rooms_is_no_outline_of_the_building() {
+    let solid = |x, y| PLAIN.solid(x, y, (0.0, 3.0));
+    let walls = [
+        ("west", (-0.3, 0.0), (0.0, 4.0)),
+        ("east", (10.3, 10.6), (0.0, 4.0)),
+        ("south", (-0.3, 10.6), (-0.3, 0.0)),
+        ("north", (-0.3, 10.6), (4.0, 4.3)),
+        ("between", (5.0, 5.3), (0.0, 4.0)),
+    ];
+    let around = |first: [(f64, f64); 2], second: [(f64, f64); 2], roof: bool| {
+        let mut geometry = AxiolidGeometry::new()
+            .with_mesh(id("first"), solid(first[0], first[1]))
+            .with_mesh(id("second"), solid(second[0], second[1]))
+            .with_mesh(
+                id("roof"),
+                PLAIN.solid((-0.6, 10.9), (-0.6, 4.6), (3.0, 3.2)),
+            );
+        for (name, x, y) in walls {
+            geometry = geometry.with_mesh(id(name), solid(x, y));
+        }
+        let service = walls.iter().map(|(name, ..)| *name).chain(["roof"]).fold(
+            AxiolidEnvelopeMembershipService::new(geometry, source()),
+            |service, name| service.with_separating_element(id(name)),
+        );
+        let rooms = [id("first"), id("second")];
+        let bounding: Vec<ObjectId> = rooms
+            .iter()
+            .cloned()
+            .chain(roof.then(|| id("roof")))
+            .collect();
+        derived_around(&service, &bounding, &rooms)
+    };
+    let depth = (0.0, 4.0);
+    let (left, right) = ([(0.0, 5.0), depth], [(5.3, 10.3), depth]);
+    // Each room 5 mm into the wall; and the wall drawn into the first room,
+    // the second a finish short of it.
+    for (first, second) in [
+        ([(0.0, 5.005), depth], [(5.295, 10.3), depth]),
+        ([(0.0, 5.3), depth], [(5.31, 10.3), depth]),
+    ] {
+        let measured = around(first, second, false);
+        assert!(answer(&measured, "between").is_err(), "{first:?}");
+    }
+    // A net room with a stub of a wall in it, its end at the outline.
+    let geometry = AxiolidGeometry::new()
+        .with_mesh(id("room"), solid((0.0, 5.0), depth))
+        .with_mesh(id("stub"), solid((2.0, 2.1), (0.0, 1.0)));
+    let service = AxiolidEnvelopeMembershipService::new(geometry, source())
+        .with_separating_element(id("stub"));
+    let measured = derived_around(&service, &[id("room")], &[id("room")]);
+    assert!(answer(&measured, "stub").is_err());
+
+    let measured = around([(-0.3, 5.3), (-0.3, 4.3)], right, false);
+    assert_eq!(answer(&measured, "south"), Ok(true));
+    assert_eq!(answer(&measured, "west"), Ok(true));
+    assert!(answer(&measured, "east").is_err());
+
+    let measured = around(left, right, true);
+    for name in ["west", "east", "south", "north"] {
+        let why = answer(&measured, name).unwrap_err();
+        assert!(why.contains("roof"), "{name}: {why}");
+    }
+    assert_ne!(answer(&measured, "between"), Ok(true));
+}
+
+/// One gross space around a court: the walls on the court line the hole's
+/// outline from the space's side, so planting in the court is off the
+/// envelope and the walls are on it.
+#[test]
+fn a_court_within_one_space_is_lined_from_its_own_side() {
+    let ring = [
+        [0, 24, 0, 8],
+        [0, 24, 16, 24],
+        [0, 8, 8, 16],
+        [16, 24, 8, 16],
+    ];
+    let walls: [Tile; 8] = [
+        [0, 24, 0, 1],
+        [0, 24, 23, 24],
+        [0, 1, 0, 24],
+        [23, 24, 0, 24],
+        [7, 17, 7, 8],
+        [7, 17, 16, 17],
+        [7, 8, 7, 17],
+        [16, 17, 7, 17],
+    ];
+    let mut geometry = AxiolidGeometry::new()
+        .with_mesh(id("space"), body(PLAIN, &ring, 0.0))
+        .with_mesh(id("planting"), body(PLAIN, &[[10, 12, 11, 12]], 0.0));
+    for (n, wall) in walls.iter().enumerate() {
+        geometry = geometry.with_mesh(id(&format!("wall-{n}")), body(PLAIN, &[*wall], 0.0));
+    }
+    let service = (0..walls.len()).fold(
+        AxiolidEnvelopeMembershipService::new(geometry.clone(), source()),
+        |service, n| service.with_separating_element(id(&format!("wall-{n}"))),
+    );
+    let measured = derived_around(&service, &[id("space")], &[id("space")]);
+    assert_eq!(measured.undecided(), &[]);
+    assert_eq!(measured.on_envelope().len(), walls.len());
+    // Were they no walls, the court's edge would be as open as any.
+    let service = AxiolidEnvelopeMembershipService::new(geometry, source());
+    let measured = derived_around(&service, &[id("space")], &[id("space")]);
+    assert!(answer(&measured, "planting").is_err());
 }

@@ -64,6 +64,19 @@
 //! bounded by boxes, lies within its mesh grown by `d`, or within its boxes.
 //! It is off the envelope when every piece of that lies clear of `U` and of
 //! the outline, all inside or all outside, and undecided otherwise.
+//!
+//! # Spaces that stop at the inner faces (#535)
+//!
+//! The definition reads the outline of `R` as the building's. Around spaces
+//! drawn to the inner faces of the walls it is not, and a wall covering none
+//! of `R` may be an outer one, while an inner door reaches an outline that
+//! lies inside the building. So beside an outline stretch of a bounding
+//! *space* that no wall lines from inside, an object is neither off the
+//! envelope for covering none of `R` nor on it for reaching that stretch;
+//! the `lining` module says how that is read and how far such a stretch
+//! reaches. Which bounding objects are spaces the request says, which
+//! elements separate the host. Without a space among them the outline is the
+//! one the rule chose.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -71,20 +84,22 @@ use std::rc::Rc;
 use axiolid_core::{Aabb, Point2, Tolerance};
 use axiolid_overlay::{FillRule, OverlayInput, OverlayOperation, Polygon};
 use axioval_engine::{
-    EnvelopeDerivation, EnvelopeMembershipError, EnvelopeMembershipEvidence,
+    BOUNDING_REACH_METRES, EnvelopeDerivation, EnvelopeMembershipError, EnvelopeMembershipEvidence,
     EnvelopeMembershipRequest, EnvelopeMembershipService, EnvelopeUndecidedCause,
     UndecidedMembership,
 };
 use axioval_ir::{Evidence, ObjectId, SourceId};
 
-use crate::geometry::{AxiolidGeometry, Extent, Triangle, triangles};
+use crate::geometry::{AxiolidGeometry, Extent, Triangle, mesh_extent, triangles};
 use crate::planar::{
     PlanarRefusal, footprint_and_slivers, plan_frame, plan_overlay, polygon_area,
     projected_polygons, ring_segments, united,
 };
 
+mod lining;
 mod region;
 
+use lining::{Body, Outlined, Outlines};
 use region::{
     Open, Place, Plan, Region, edges, grown, meet, plan_box, segment_distance, shape_distance,
 };
@@ -132,6 +147,7 @@ pub struct AxiolidEnvelopeMembershipService {
     source: SourceId,
     declared_external: BTreeSet<ObjectId>,
     declared_internal: BTreeSet<ObjectId>,
+    separating: BTreeSet<ObjectId>,
 }
 
 impl AxiolidEnvelopeMembershipService {
@@ -143,7 +159,19 @@ impl AxiolidEnvelopeMembershipService {
             source,
             declared_external: BTreeSet::new(),
             declared_internal: BTreeSet::new(),
+            separating: BTreeSet::new(),
         }
+    }
+
+    /// Declares an element that closes spaces off, such as a wall, window,
+    /// door, slab or roof. Where such elements fill the height of a bounding
+    /// space just inside its outline, the space is drawn to their outer
+    /// faces, and what stands before it is off the envelope; beside any
+    /// other outline of a space it is undecided (#535).
+    #[must_use]
+    pub fn with_separating_element(mut self, element: ObjectId) -> Self {
+        self.separating.insert(element);
+        self
     }
 
     /// Records that the model declares this object to be on the envelope.
@@ -539,15 +567,25 @@ impl<'a> Derivation<'a> {
     }
 }
 
+/// Where an object stands to the envelope.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Standing {
+    On,
+    /// Off it, inside the region.
+    Within,
+    /// Off it, covering none of the region.
+    Apart,
+}
+
 /// Whether every piece of `shapes`, each grown by `reach`, lies on one side
 /// of the region's outline and clear of it: the object is then off the
-/// envelope, whatever part of the pieces it fills. Else the bounding
-/// objects whose open shapes keep a piece from being placed.
+/// envelope, on that side, whatever part of the pieces it fills. Else the
+/// bounding objects whose open shapes keep a piece from being placed.
 fn off_wherever<'s>(
     plan: &Plan,
     shapes: impl Iterator<Item = &'s [Point2]>,
     reach: f64,
-) -> Result<(), BTreeSet<usize>> {
+) -> Result<Standing, BTreeSet<usize>> {
     let mut side = None;
     let mut open = BTreeSet::new();
     let mut settled = true;
@@ -565,7 +603,11 @@ fn off_wherever<'s>(
         };
         settled &= place != Place::Edge && *side.get_or_insert(place) == place;
     }
-    if settled { Ok(()) } else { Err(open) }
+    match (settled, side) {
+        (false, _) => Err(open),
+        (true, Some(Place::Inside)) => Ok(Standing::Within),
+        (true, _) => Ok(Standing::Apart),
+    }
 }
 
 /// Bounds on an area united from pieces: at least the largest piece's, at
@@ -592,12 +634,12 @@ impl Area {
 }
 
 impl Derivation<'_> {
-    /// Whether an exactly measured body is on the envelope.
+    /// Where an exactly measured body stands to the envelope.
     ///
     /// Reads triangle by triangle and builds no footprint: the area a
     /// footprint shares with the region lies between its largest triangle's
     /// share and the sum of them all, and either decides all but a sliver.
-    fn exact(&self, plan: &Plan, body: &[Triangle]) -> Result<bool, Refusal> {
+    fn exact(&self, plan: &Plan, body: &[Triangle]) -> Result<Standing, Refusal> {
         let (mut inside, mut outside) = (Area::default(), Area::default());
         let mut reaches = false;
         let mut open = BTreeSet::new();
@@ -649,11 +691,14 @@ impl Derivation<'_> {
                 open.extend(near.iter().map(|near| near.by));
             }
             if inside.sure() && (reaches || outside.sure()) {
-                return Ok(true);
+                return Ok(Standing::On);
             }
         }
-        if inside.never() || (outside.never() && !reaches && open.is_empty()) {
-            return Ok(false);
+        if inside.never() {
+            return Ok(Standing::Apart);
+        }
+        if outside.never() && !reaches && open.is_empty() {
+            return Ok(Standing::Within);
         }
         if !open.is_empty() {
             return Err(self.left_open(&open));
@@ -675,16 +720,21 @@ impl Derivation<'_> {
                     (cause, format!("its footprint cannot be computed: {why}"))
                 })
         };
-        Ok((inside.sure() || shares(OverlayOperation::Intersection)?)
-            && (reaches || outside.sure() || shares(OverlayOperation::Difference)?))
+        if !inside.sure() && !shares(OverlayOperation::Intersection)? {
+            Ok(Standing::Apart)
+        } else if reaches || outside.sure() || shares(OverlayOperation::Difference)? {
+            Ok(Standing::On)
+        } else {
+            Ok(Standing::Within)
+        }
     }
 
-    /// Whether `object` is on the envelope, or why that is open.
+    /// Where `object` stands to the envelope, or why that is open.
     fn membership(
         &mut self,
         geometry: &AxiolidGeometry,
         object: &ObjectId,
-    ) -> Result<bool, Refusal> {
+    ) -> Result<Standing, Refusal> {
         let Some(mesh) = geometry.mesh(object) else {
             let why = geometry
                 .unmeasured_of(object)
@@ -707,7 +757,6 @@ impl Derivation<'_> {
             let plan = self.around(&held, CLEAR).map_err(|_| unmeasured())?;
             let shapes: Vec<Vec<Point2>> = held.iter().map(corners).collect();
             return off_wherever(&plan, shapes.iter().map(Vec::as_slice), CLEAR)
-                .map(|()| false)
                 .map_err(|_| unmeasured());
         };
         let body = triangles(mesh);
@@ -724,10 +773,10 @@ impl Derivation<'_> {
         let reach = deviation + CLEAR;
         let shadows: Vec<[Point2; 3]> = body.iter().map(shadow).collect();
         let Some(whole) = plan_box(shadows.iter().flatten().copied()) else {
-            return Ok(false);
+            return Ok(Standing::Apart);
         };
         if !self.bounding.iter().any(|space| space.near(&whole, reach)) {
-            return Ok(false);
+            return Ok(Standing::Apart);
         }
         let pieces: Vec<Aabb> = shadows
             .iter()
@@ -736,7 +785,6 @@ impl Derivation<'_> {
         let plan = self.around(&pieces, reach)?;
         if geometry.is_tessellated(object) {
             return off_wherever(&plan, shadows.iter().map(<[Point2; 3]>::as_slice), reach)
-                .map(|()| false)
                 .map_err(|open| {
                     if open.is_empty() {
                         (
@@ -775,6 +823,22 @@ fn reaches_outline(plan: &Plan, shape: &[Point2], open: &[&Open]) -> bool {
         })
 }
 
+/// Why an object `standing` as it does is open beside `space`.
+fn unenclosed(space: &ObjectId, standing: Standing) -> String {
+    let stands = match standing {
+        Standing::On => "it reaches the outline of the bounding objects",
+        Standing::Within => "it lies within the bounding objects",
+        Standing::Apart => "it covers none of the bounding objects",
+    };
+    format!(
+        "{stands}, but beside {space} (within {BOUNDING_REACH_METRES} m) their outline is not \
+         shown to be the building's: no wall of full height stands just inside it, as around \
+         spaces drawn to the walls' inner faces, so whether it closes the building off is not \
+         known; bound the envelope by spaces drawn to the walls' outer faces, such as \
+         gross-area spaces"
+    )
+}
+
 /// The area of `footprint` combined with the covered `region` by
 /// `operation`, held to the overlay budget.
 fn overlap_area(
@@ -785,6 +849,97 @@ fn overlap_area(
 ) -> Result<f64, PlanarRefusal> {
     plan_overlay(footprint, region, operation, FillRule::NonZero, tolerance)
         .map(|result| result.polygons.iter().map(polygon_area).sum())
+}
+
+/// The closed convex plan shapes an object's body lies within the union of,
+/// and how far beyond them.
+fn standing_shapes(geometry: &AxiolidGeometry, object: &ObjectId) -> (Vec<Vec<Point2>>, f64) {
+    match geometry.mesh(object) {
+        Some(mesh) => (
+            triangles(mesh)
+                .iter()
+                .map(|triangle| shadow(triangle).to_vec())
+                .collect(),
+            geometry.deviation(object).unwrap_or_default(),
+        ),
+        None => (
+            geometry
+                .certified_boxes(object)
+                .unwrap_or_default()
+                .iter()
+                .filter_map(plan_extent)
+                .map(|held| corners(&held))
+                .collect(),
+            0.0,
+        ),
+    }
+}
+
+impl AxiolidEnvelopeMembershipService {
+    /// The outlines of the request's bounding objects, where some of them
+    /// are spaces: without one the region's outline is the building's.
+    fn outlines(
+        &self,
+        request: &EnvelopeMembershipRequest,
+        bounding: &[Bounding],
+    ) -> Option<Outlines> {
+        if request.spaces().is_empty() {
+            return None;
+        }
+        let deviation = |object: &ObjectId| self.geometry.deviation(object).unwrap_or_default();
+        let body = |object: &ObjectId, read: bool| Body {
+            triangles: self
+                .geometry
+                .mesh(object)
+                .filter(|_| read && self.geometry.deviation(object).is_some())
+                .map(triangles)
+                .unwrap_or_default(),
+            deviation: deviation(object),
+        };
+        let outlined: Vec<Outlined> = request
+            .bounding()
+            .iter()
+            .map(|object| Outlined {
+                space: request.spaces().binary_search(object).is_ok(),
+                height: self
+                    .geometry
+                    .mesh(object)
+                    .and_then(mesh_extent)
+                    .map(|(min, max)| (min[2], max[2])),
+                deviation: deviation(object),
+            })
+            .collect();
+        let bodies: Vec<Body> = request
+            .bounding()
+            .iter()
+            .zip(bounding)
+            .map(|(object, known)| body(object, known.exact && !known.shown.is_empty()))
+            .collect();
+        let separating: Vec<Body> = self
+            .separating
+            .iter()
+            .map(|object| body(object, true))
+            .collect();
+        Some(Outlines::of(bounding, &outlined, &bodies, &separating))
+    }
+
+    /// The bounding object whose outline leaves open where `object`,
+    /// `standing` as the region has it, stands to the building.
+    fn beside_loose(
+        &self,
+        outlines: &Outlines,
+        object: &ObjectId,
+        standing: Standing,
+    ) -> Option<usize> {
+        let (shapes, deviation) = standing_shapes(&self.geometry, object);
+        let reach = BOUNDING_REACH_METRES + deviation;
+        if standing == Standing::Within {
+            return outlines.overhang_beside(&shapes, reach);
+        }
+        let space = outlines.loose_beside(&shapes, reach)?;
+        let firm = standing == Standing::On && outlines.firm_beside(&shapes, HULL_TOLERANCE_METRES);
+        (!firm).then_some(space)
+    }
 }
 
 impl EnvelopeMembershipService for AxiolidEnvelopeMembershipService {
@@ -816,6 +971,7 @@ impl EnvelopeMembershipService for AxiolidEnvelopeMembershipService {
             .collect::<Result<Vec<_>, _>>()
             .map_err(EnvelopeMembershipError::Unbounded)?;
         let mut derivation = Derivation::new(&bounding, tolerance);
+        let outlines = self.outlines(request, &bounding);
 
         let inner = |object: &ObjectId| request.bounding().binary_search(object).is_ok();
         let (mut derived, mut undecided) = (Vec::new(), Vec::new());
@@ -823,9 +979,22 @@ impl EnvelopeMembershipService for AxiolidEnvelopeMembershipService {
         // measured is not compared, whatever geometry's bound says of it.
         let mut undeclared: Vec<ObjectId> = Vec::new();
         let mut evaluated = 0usize;
-        let mut read = |object: &ObjectId| match derivation.membership(&self.geometry, object) {
-            Ok(true) => derived.push(object.clone()),
-            Ok(false) => {}
+        let mut place = |object: &ObjectId| {
+            let standing = derivation.membership(&self.geometry, object)?;
+            let space = outlines
+                .as_ref()
+                .and_then(|outlines| self.beside_loose(outlines, object, standing));
+            match space {
+                Some(space) => Err((
+                    EnvelopeUndecidedCause::Unenclosed,
+                    unenclosed(&request.bounding()[space], standing),
+                )),
+                None => Ok(standing),
+            }
+        };
+        let mut read = |object: &ObjectId| match place(object) {
+            Ok(Standing::On) => derived.push(object.clone()),
+            Ok(Standing::Within | Standing::Apart) => {}
             Err((cause, reason)) => undecided.push(UndecidedMembership {
                 object: object.clone(),
                 cause,

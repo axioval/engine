@@ -2247,7 +2247,9 @@ may run both; see [Capability model](./capabilities.md).
 
 - Bounding spaces must reach the envelope's outer faces, as gross-area spaces
   do. An object is on the envelope when its plan footprint overlaps them and
-  reaches their outline, so a wall wholly inside is internal.
+  reaches their outline, so a wall wholly inside is internal. Beside spaces
+  that stop at the walls' inner faces, objects are not evaluated, naming the
+  space, never "off the envelope".
 - An object's declaration is its `IsExternal`, from whichever property set
   states it: `true` is external, `false` internal. An object with no
   `IsExternal`, or with conflicting ones, is undeclared: its rule reports not

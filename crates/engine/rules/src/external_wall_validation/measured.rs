@@ -22,7 +22,8 @@ use axioval_engine::{
     ArgumentsKey, Citation, EnvelopeDerivation, EnvelopeMembershipError,
     EnvelopeMembershipEvidence, EnvelopeMembershipRequest, EnvelopeMembershipServiceHandle,
     EnvelopeUndecidedCause, MeasuredMemo, MeasuredProvider, Measurement, NotEvaluatedReason,
-    PropertyResolutionError, RuleContext, UndecidedMembership,
+    ObjectNature, PropertyResolutionError, RuleContext, TypeHierarchyServiceHandle,
+    UndecidedMembership,
 };
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall, MeasuredSelection};
 use axioval_ir::{Object, ObjectId, SourceId};
@@ -85,7 +86,7 @@ fn derive(
             "envelope-membership service is not registered".to_owned(),
         ));
     };
-    let request = EnvelopeMembershipRequest::new(derivation, bounding(call, derivation, context)?);
+    let request = request(derivation, bounding(call, derivation, context)?, context);
     service
         .measure_envelope_membership(&request)
         .map(Arc::new)
@@ -103,6 +104,28 @@ fn derive(
                 error.to_string(),
             )
         })
+}
+
+/// The request for `derivation` around `bounding`, stating which of them
+/// are spaces: those the type hierarchy maps so, and those whose nature
+/// nothing tells, which may be (#535).
+pub(super) fn request(
+    derivation: EnvelopeDerivation,
+    bounding: Vec<ObjectId>,
+    context: &RuleContext<'_>,
+) -> EnvelopeMembershipRequest {
+    let hierarchy = context.services.get::<TypeHierarchyServiceHandle>();
+    let spaces = bounding
+        .iter()
+        .filter(|id| {
+            let nature = hierarchy
+                .zip(context.project.object(id))
+                .map(|(hierarchy, object)| hierarchy.nature(&id.source, object.kind()));
+            matches!(nature, None | Some(Err(_) | Ok(ObjectNature::Spatial)))
+        })
+        .cloned()
+        .collect();
+    EnvelopeMembershipRequest::new(derivation, bounding).with_spaces(spaces)
 }
 
 /// The objects the argument `key` names: a rule's selection bound into

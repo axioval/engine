@@ -1701,7 +1701,7 @@ pub fn attach(
         };
     }
     clock.lap("geometry: groups");
-    let envelope = envelope_service(&session, &geometry, &source, &kinds, options.timings)?;
+    let envelope = envelope_service(&session, &geometry, &source, &kinds, &is_a, options.timings)?;
     let space = (
         space_service(&parsed, &geometry, &source, &kinds, &is_a),
         linear_service(&geometry, &voids),
@@ -3707,6 +3707,18 @@ fn groups(
         .collect()
 }
 
+/// The IFC classes whose elements close spaces off, with their subtypes: an
+/// envelope space is drawn to the outer faces where they line its outline
+/// (#535). Coverings and furnishings stand in rooms and close nothing.
+const SEPARATING: [&str; 6] = [
+    "IfcWall",
+    "IfcCurtainWall",
+    "IfcWindow",
+    "IfcDoor",
+    "IfcSlab",
+    "IfcRoof",
+];
+
 /// Envelope membership declarations: what the model states external.
 ///
 /// Which spaces bound the envelope is the envelope rule's selection, carried
@@ -3723,6 +3735,7 @@ fn envelope_service(
     geometry: &AxiolidGeometry,
     source: &SourceId,
     kinds: &BTreeMap<ObjectId, String>,
+    is_a: &impl Fn(&ObjectId, &str) -> bool,
     timings: bool,
 ) -> Result<LazyEnvelope, Box<dyn Error + Send + Sync>> {
     let properties = session
@@ -3734,6 +3747,11 @@ fn envelope_service(
         geometry: geometry.clone(),
         source: source.clone(),
         objects: kinds.keys().cloned().collect(),
+        separating: kinds
+            .keys()
+            .filter(|id| SEPARATING.iter().any(|class| is_a(id, class)))
+            .cloned()
+            .collect(),
         timings,
         declared: OnceLock::new(),
     })
@@ -3746,6 +3764,8 @@ struct LazyEnvelope {
     geometry: AxiolidGeometry,
     source: SourceId,
     objects: Vec<ObjectId>,
+    /// The elements that close spaces off ([`SEPARATING`]).
+    separating: Vec<ObjectId>,
     /// Whether reading the declarations prints its time (`Options::timings`).
     timings: bool,
     /// The service itself, made on the first request from the model's
@@ -3769,6 +3789,9 @@ impl LazyEnvelope {
         };
         let mut service =
             AxiolidEnvelopeMembershipService::new(self.geometry.clone(), self.source.clone());
+        for element in &self.separating {
+            service = service.with_separating_element(element.clone());
+        }
         for object in &self.objects {
             if self.geometry.mesh(object).is_none() {
                 continue;

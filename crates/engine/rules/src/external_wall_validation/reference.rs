@@ -30,8 +30,8 @@
 
 use axioval_engine::{
     CapabilityEvaluation, CompiledRule, EnvelopeDerivation, EnvelopeMembershipError,
-    EnvelopeMembershipEvidence, EnvelopeMembershipRequest, EnvelopeMembershipServiceHandle,
-    NotEvaluatedReason, ParameterDescriptor, ParameterType, RuleCapability, RuleContext,
+    EnvelopeMembershipEvidence, EnvelopeMembershipServiceHandle, NotEvaluatedReason,
+    ParameterDescriptor, ParameterType, RuleCapability, RuleContext,
 };
 use axioval_ir::contract::Selector;
 use axioval_ir::{Evidence, Finding, Object, ObjectId, Severity, SourceId};
@@ -103,7 +103,7 @@ impl RuleCapability for ExternalWallValidation {
                     continue;
                 }
             };
-            let request = EnvelopeMembershipRequest::new(*derivation, bounding);
+            let request = super::measured::request(*derivation, bounding, context);
             match service.measure_envelope_membership(&request) {
                 Ok(evidence) => measured.push(evidence),
                 Err(error) => evaluation.push_not_evaluated(

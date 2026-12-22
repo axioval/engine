@@ -2234,8 +2234,25 @@ region the bounding objects cover and also leaves that region or reaches its
 outline. The region is read in plan, all storeys together: a front set back
 over a wider storey below lies inside it, and a court or light well is part
 of the outline as long as no bounding object covers it on any storey.
-Bounding spaces must therefore be drawn to the outer faces: around net rooms
-that stop at the inner faces of the walls, no wall is on the envelope.
+
+Bounding *spaces* (objects the source calls spatial, or whose nature it does
+not tell) must therefore be drawn to the outer faces of the walls. Around net
+rooms, which stop at the inner faces, no wall covers any of the region, so
+its place alone does not say whether it closes the building off. A stretch of
+a space's outline counts as the building's only where separating elements
+(with IFC walls, curtain walls, windows, doors, slabs and roofs) fill the
+space's whole height just inside it, along the whole straight edge, and it
+faces no gap to another room. Beside any other stretch (within 2 m, the reach
+a missing space boundary is given) an object is not evaluated, naming the
+space: an outer wall, and an inner one just as well. Cladding before a wall
+that lines a gross space is off the envelope, as before. The remedy is to
+select spaces drawn to the outer faces.
+
+Building elements selected as `bounding` bound by their own outline, whatever
+it is. A roof slab overhanging the walls puts them inside the region, and a
+floor slab between the walls leaves them outside, so both read 0; and a
+bounding object itself is never on the envelope. Beside selected spaces such
+an outline is read as a space's is; without any it is taken as it stands.
 Whether one object is on the envelope depends only on the bounding objects
 that come within two micrometres of it in plan, so what is not known about
 one body leaves open only the objects it reaches:

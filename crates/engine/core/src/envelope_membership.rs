@@ -81,6 +81,7 @@ impl EnvelopeDerivation {
 pub struct EnvelopeMembershipRequest {
     derivation: EnvelopeDerivation,
     bounding: Vec<ObjectId>,
+    spaces: Vec<ObjectId>,
 }
 
 impl EnvelopeMembershipRequest {
@@ -93,7 +94,25 @@ impl EnvelopeMembershipRequest {
         Self {
             derivation,
             bounding,
+            spaces: Vec::new(),
         }
+    }
+
+    /// States which bounding objects are, or may be, spaces: they enclose
+    /// air rather than occupying it (`ObjectNature::Spatial`, or a nature
+    /// no source tells), so their outline may stop short of the building's
+    /// (#535). Others than the bounding objects are left out.
+    ///
+    /// A service answering for a wall beside such an outline as if it were
+    /// the building's would place the outer walls of rooms drawn to their
+    /// inner faces off the envelope; it must leave them undecided.
+    #[must_use]
+    pub fn with_spaces(mut self, mut spaces: Vec<ObjectId>) -> Self {
+        spaces.sort();
+        spaces.dedup();
+        spaces.retain(|space| self.bounding.binary_search(space).is_ok());
+        self.spaces = spaces;
+        self
     }
     pub fn derivation(&self) -> EnvelopeDerivation {
         self.derivation
@@ -101,6 +120,10 @@ impl EnvelopeMembershipRequest {
     /// The objects the envelope is derived around.
     pub fn bounding(&self) -> &[ObjectId] {
         &self.bounding
+    }
+    /// The bounding objects that are, or may be, spaces.
+    pub fn spaces(&self) -> &[ObjectId] {
+        &self.spaces
     }
 }
 
@@ -114,6 +137,9 @@ pub enum EnvelopeUndecidedCause {
     Inexact,
     /// A body that takes part could not be measured.
     Unmeasured,
+    /// The bounding spaces beside it may stop at the walls' inner faces, so
+    /// the envelope's outer side is not known there (#535).
+    Unenclosed,
     /// A plan overlay the answer needs is past the adapter's overlay budget
     /// or the check's memory budget.
     OverBudget,
@@ -410,6 +436,18 @@ mod tests {
         };
         assert_eq!(named("w1"), Some("w1 is curved"));
         assert_eq!(named("w3"), None);
+    }
+
+    /// Only bounding objects are spaces of a request, in canonical order.
+    #[test]
+    fn a_request_names_the_spaces_among_its_bounding_objects() {
+        let request = EnvelopeMembershipRequest::new(
+            EnvelopeDerivation::AllSpaces,
+            vec![oid("s2"), oid("slab"), oid("s1")],
+        );
+        assert_eq!(request.spaces(), &[]);
+        let request = request.with_spaces(vec![oid("s2"), oid("s1"), oid("other")]);
+        assert_eq!(request.spaces(), &[oid("s1"), oid("s2")]);
     }
 
     /// Bounding sets compare by content, never by the order a rule found them.

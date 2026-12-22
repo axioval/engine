@@ -683,6 +683,41 @@ fn an_undecided_object_widens_the_envelope_size() {
     assert_eq!(read("w3", "on_envelope"), Ok(Some(((1.0, 1.0), true))));
 }
 
+/// The request states which bounding objects are spaces, as the type
+/// hierarchy maps them, and takes one nothing maps as possibly one (#535).
+#[test]
+fn the_request_states_which_bounding_objects_are_spaces() {
+    let asked = |mapped: bool| {
+        let stub = Stub::sets(&[], &[]);
+        let (project, mut services) = model().services();
+        if mapped {
+            services.register(common::natures(source())).unwrap();
+        }
+        services
+            .register(EnvelopeMembershipServiceHandle::new(stub.clone()))
+            .unwrap();
+        for bounding in ["space", "slab"] {
+            common::measured_cited(
+                &services,
+                &project,
+                &id("w1"),
+                &format!("on_envelope;derivation=all-spaces;bounding={bounding}"),
+            )
+            .unwrap();
+        }
+        let asked = stub.asked.lock().unwrap();
+        let mut spaces: Vec<Vec<_>> = asked
+            .iter()
+            .map(|request| request.spaces().to_vec())
+            .collect();
+        spaces.dedup();
+        spaces
+    };
+    let spaces = vec![id("s1"), id("s2")];
+    assert_eq!(asked(true), [spaces.clone(), Vec::new()]);
+    assert_eq!(asked(false), [spaces, vec![id("slab")]]);
+}
+
 /// Nothing selected leaves nothing to say, whatever the declaration: the
 /// capability selected before it read its declaration.
 #[test]

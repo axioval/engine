@@ -96,9 +96,20 @@ All notable changes are documented here. This project follows Semantic Versionin
   `undecided_membership` carry the objects geometry leaves open, each with
   its cause (`UndecidedMembership`, `EnvelopeUndecidedCause`)
   ([#509](https://github.com/axioval/engine/issues/509)).
+- `EnvelopeMembershipRequest::with_spaces` and `spaces` state which bounding
+  objects are, or may be, spaces, and
+  `AxiolidEnvelopeMembershipService::with_separating_element` which elements
+  close spaces off ([#535](https://github.com/axioval/engine/issues/535)).
 
 ### Fixed
 
+- `on_envelope` and `external-wall-validation` no longer call outer walls off
+  the envelope around spaces that stop at the walls' inner faces. Beside such
+  a space an object is not evaluated, naming the space, whether it covers
+  none of the region or reaches an outline that is no wall's outer face.
+  Around spaces drawn to the outer faces, and around building elements
+  without spaces, every answer stays
+  ([#535](https://github.com/axioval/engine/issues/535)).
 - Envelope membership (`on_envelope`, `envelope_size`,
   `external-wall-validation`) is derived per object: a curved or unmeasured
   body, a footprint that cannot be computed or the overlay budget leaves

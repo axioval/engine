@@ -114,7 +114,11 @@ pub(super) fn shape_distance(a: &[Point2], b: &[Point2]) -> f64 {
 }
 
 /// The items of `index` whose box comes within `reach` of `bounds`.
-fn hits(index: &Bvh<usize>, bounds: Aabb, reach: f64) -> impl Iterator<Item = usize> + '_ {
+pub(super) fn hits<K: Copy>(
+    index: &Bvh<K>,
+    bounds: Aabb,
+    reach: f64,
+) -> impl Iterator<Item = K> + '_ {
     let mut found = Vec::new();
     index.query_aabb(&grown(bounds, reach), &mut found);
     found

@@ -1033,15 +1033,17 @@ fn a_body_of_overlapping_shells_is_measured_shell_by_shell() {
     let top = 0.05;
     let leg = 0.1 * 0.1 * 0.72;
     let inside = volume("inside");
-    // The shells overlap, so the table's own volume lies between its top
-    // and the sum of both; the share is bounded by what lies outside.
+    // The shells overlap: the table's own volume is their union's (#536),
+    // and the share is bounded by what lies outside.
     assert!(
         inside.subject_outside().is_some(),
         "measured as a whole: {inside:?}"
     );
     let own = inside.subject();
-    assert!(own.lower_cubic_metres() <= top + leg - 0.1 * 0.1 * 0.02);
-    assert!(own.upper_cubic_metres() >= top + leg - 1e-12);
+    let union = top + leg - 0.1 * 0.1 * 0.02;
+    assert!(own.lower_cubic_metres() <= union + 1e-12);
+    assert!(union <= own.upper_cubic_metres() + 1e-12);
+    assert!(own.upper_cubic_metres() - own.lower_cubic_metres() < 1e-9);
     let (lower, upper) = inside.ratio_of_smaller();
     assert!(lower > 0.999_999 && upper >= 1.0, "{lower} {upper}");
     let (lower, upper) = volume("next door").ratio_of_smaller();

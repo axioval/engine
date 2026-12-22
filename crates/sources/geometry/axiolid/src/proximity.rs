@@ -257,7 +257,7 @@ impl AxiolidProximityService {
     /// One closed body's enclosed volume, widened by its tessellation band,
     /// as `(lower, upper)`. A body of several closed items that touch,
     /// overlap or lie within one another encloses their union, bounded
-    /// through what every two of them share ([`shells::enclosed`], #525).
+    /// through what every two of them share ([`shells::Shells::enclosed`], #525).
     fn piece_volume(&self, object: &ObjectId) -> Result<(f64, f64), ProximityError> {
         let body = self.body(object)?;
         // Only a closed two-manifold encloses a volume.
@@ -268,12 +268,12 @@ impl AxiolidProximityService {
         let whole = enclosed_volume(body.mesh).map(|volume| (volume.lower, volume.upper));
         let shells = self.shells_of(object);
         let enclosed = match (whole, shells.as_deref()) {
-            (Ok(_), Some(shells)) if shells::nested(shells) => shells::enclosed(shells).ok_or(
+            (Ok(_), Some(shells)) if shells.nested() => shells.enclosed().ok_or(
                 ProximityError::Refused("the volume kernel refused two items of the body"),
             )?,
             (Ok(volume), _) => volume,
             (Err(error), shells) => shells
-                .and_then(|shells| shells::enclosed(shells))
+                .and_then(shells::Shells::enclosed)
                 .ok_or_else(|| ProximityError::Refused(volume_refusal(error)))?,
         };
         let band = volume_band(&body, deviation);
@@ -283,7 +283,7 @@ impl AxiolidProximityService {
     /// The volume two closed pieces share, widened by both tessellation
     /// bands, as `(lower, upper)`; nothing where their boxes lie apart. A
     /// piece of several closed items the kernel refuses, or would count
-    /// twice, is read item by item ([`shells::shared`]).
+    /// twice, is read item by item ([`shells::shared_union`]).
     fn shared_volume(
         &self,
         first: &ObjectId,
@@ -304,11 +304,11 @@ impl AxiolidProximityService {
         let nested = [&own, &others]
             .into_iter()
             .flatten()
-            .any(|shells| shells::nested(shells));
+            .any(|shells| shells.nested());
         let by_items = || {
-            shells::shared(
-                &shells::meshes(own.as_ref().map(|shells| shells.as_slice()), one.mesh),
-                &shells::meshes(others.as_ref().map(|shells| shells.as_slice()), other.mesh),
+            shells::shared_union(
+                &solids(own.as_deref(), &one)?,
+                &solids(others.as_deref(), &other)?,
             )
         };
         let shared = if nested {
@@ -362,10 +362,10 @@ impl AxiolidProximityService {
     /// through its parts, with each one's own volume (`union_volume`).
     ///
     /// Concatenated meshes would count a region two pieces share twice, so
-    /// the shared volume is bounded piece by piece: at most the sum over
-    /// every pair of pieces, at least the largest of them. `None` where a
-    /// piece is not a closed solid, the kernel refuses one, or the two
-    /// share a piece.
+    /// the shared volume is the union's of what every closed item of one
+    /// shares with every closed item of the other ([`shells::shared_union`]),
+    /// widened by the bands of both. `None` where a piece is not a closed
+    /// solid, the kernel refuses one, or the two share a piece.
     fn composed_intersection(
         &self,
         subject: &ObjectId,
@@ -382,14 +382,13 @@ impl AxiolidProximityService {
         let shared = if disjoint {
             (0.0, 0.0)
         } else {
-            let mut shared = (0.0_f64, 0.0);
-            for first in self.geometry.pieces(subject) {
-                for second in self.geometry.pieces(counterpart) {
-                    let (lower, upper) = self.shared_volume(first, second).ok()?;
-                    shared = (shared.0.max(lower), shared.1 + upper);
-                }
-            }
-            shared
+            let sides = [subject, counterpart].map(|object| self.items(object));
+            let [Some(one), Some(other)] = sides else {
+                return None;
+            };
+            let (lower, upper) = shells::shared_union(&one.solids()?, &other.solids()?)?;
+            let band = one.band + other.band;
+            ((lower - band).max(0.0), upper + band)
         };
         let interval = |(lower, upper): (f64, f64)| VolumeInterval::try_new(lower, upper).ok();
         IntersectionVolume::try_new(
@@ -402,7 +401,7 @@ impl AxiolidProximityService {
 
     /// One body's closed shells where it has several: the check's, split
     /// once for every pair the body is in ([`kept::BodyShells`]).
-    fn shells_of(&self, object: &ObjectId) -> Option<Arc<Vec<shells::Shell>>> {
+    fn shells_of(&self, object: &ObjectId) -> Option<Arc<shells::Shells>> {
         let key = bodies::BodyKey::new(&self.geometry, object, self.voids);
         axioval_engine::DerivationStore::derive_current::<kept::BodyShells>(&key)
             .ok()?
@@ -410,39 +409,98 @@ impl AxiolidProximityService {
             .clone()
     }
 
-    /// The volume a pair shares when one body is several closed shells
-    /// the volume kernel refuses as a whole and the other a closed body it
-    /// measures, bounded shell by shell (`shells`), with what the shells
-    /// have outside the other. Only for two closed, exact bodies; `None`
-    /// otherwise, and where both or neither are such shells.
+    /// The closed items a whole measured through its parts is made of.
+    fn items<'a>(&'a self, object: &'a ObjectId) -> Option<Items<'a>> {
+        let mut items = Items {
+            bodies: Vec::new(),
+            band: 0.0,
+        };
+        for piece in self.geometry.pieces(object) {
+            let body = self.body(piece).ok()?;
+            if !body.solid {
+                return None;
+            }
+            items.band += volume_band(&body, self.fidelity(piece).ok()?.deviation_metres());
+            items.bodies.push((body, self.shells_of(piece)));
+        }
+        Some(items)
+    }
+
+    /// The volume a pair shares where the volume kernel refuses a body made
+    /// of several closed items, or would count an item lying in another
+    /// twice (#312, #536): bounded item by item ([`shells::shared_union`]),
+    /// each body's own volume the union's of its items, all widened as
+    /// [`intersection`] widens them. Of two exact bodies of which one is a
+    /// single closed solid, also what the other's items have outside it,
+    /// which narrows the share that lies inside. `None` where neither body
+    /// has several items, one is open, or the kernel refuses an item.
     fn shells_intersection(
         &self,
         request: &ProximityRequest,
         (subject, counterpart): (&Body<'_>, &Body<'_>),
         disjoint: bool,
-        exact: bool,
+        (subject_deviation, counterpart_deviation): (f64, f64),
     ) -> Option<IntersectionVolume> {
-        if !exact || !subject.solid || !counterpart.solid {
+        if !subject.solid || !counterpart.solid {
             return None;
         }
         let split = (
             self.shells_of(request.subject()),
             self.shells_of(request.counterpart()),
         );
-        let (shells, other, shells_are_subject) = match split {
-            (Some(shells), None) => (shells, counterpart, true),
-            (None, Some(shells)) => (shells, subject, false),
-            _ => return None,
+        if split.0.is_none() && split.1.is_none() {
+            return None;
+        }
+        let one = solids(split.0.as_deref(), subject)?;
+        let other = solids(split.1.as_deref(), counterpart)?;
+        let volume = |shells: Option<&shells::Shells>, solids: &[shells::Solid<'_>]| match shells {
+            Some(shells) => shells.enclosed(),
+            None => solids.first().map(|solid| solid.volume),
         };
-        let volume = enclosed_volume(other.mesh).ok()?;
-        shells::intersection(
-            &shells,
-            other.mesh,
-            (volume.lower, volume.upper),
-            (other.soup.bounds.min(), other.soup.bounds.max()),
-            disjoint,
-            shells_are_subject,
+        let own = volume(split.0.as_deref(), &one)?;
+        let others = volume(split.1.as_deref(), &other)?;
+        let (mut lower, mut upper) = if disjoint {
+            (0.0, 0.0)
+        } else {
+            shells::shared_union(&one, &other)?
+        };
+        let exact = subject_deviation == 0.0 && counterpart_deviation == 0.0;
+        let outside = match (one.as_slice(), other.as_slice()) {
+            (items, [single]) if exact && split.1.is_none() => {
+                Some((shells::outside(items, single, disjoint)?, own, true))
+            }
+            ([single], items) if exact && split.0.is_none() => {
+                Some((shells::outside(items, single, disjoint)?, others, false))
+            }
+            _ => None,
+        };
+        upper = upper.min(own.1).min(others.1);
+        if let Some(((_, beyond), of, _)) = outside
+            && !disjoint
+        {
+            lower = lower.max((of.0 - beyond) * (1.0 - 1e-12));
+        }
+        if lower > upper {
+            return None;
+        }
+        let widened = |(lower, upper): (f64, f64), band: f64| {
+            VolumeInterval::try_new((lower - band).max(0.0), upper + band).ok()
+        };
+        let shared = IntersectionVolume::try_new(
+            widened(
+                (lower, upper),
+                tube_volume(subject, subject_deviation)
+                    + tube_volume(counterpart, counterpart_deviation),
+            )?,
+            widened(own, volume_band(subject, subject_deviation))?,
+            widened(others, volume_band(counterpart, counterpart_deviation))?,
         )
+        .ok()?;
+        Some(match outside {
+            Some((outside, _, true)) => shared.with_subject_outside(widened(outside, 0.0)?),
+            Some((outside, _, false)) => shared.with_counterpart_outside(widened(outside, 0.0)?),
+            None => shared,
+        })
     }
 
     /// `object`'s body: its mesh, measured as its void's in the view
@@ -713,18 +771,22 @@ impl AxiolidProximityService {
                 disjoint,
             ));
         }
-        let subject_fidelity = self.fidelity(request.subject())?;
-        let counterpart_fidelity = self.fidelity(request.counterpart())?;
-        Ok(intersection(
-            subject,
-            counterpart,
-            disjoint,
-            subject_fidelity.deviation_metres(),
-            counterpart_fidelity.deviation_metres(),
-        )
-        .or_else(|| {
-            let exact = subject_fidelity.is_exact() && counterpart_fidelity.is_exact();
-            self.shells_intersection(request, (subject, counterpart), disjoint, exact)
+        let deviations = (
+            self.fidelity(request.subject())?.deviation_metres(),
+            self.fidelity(request.counterpart())?.deviation_metres(),
+        );
+        // An item inside another crosses nothing, so the kernel measures the
+        // body and counts it twice.
+        let nested = [request.subject(), request.counterpart()]
+            .into_iter()
+            .any(|object| self.shells_of(object).is_some_and(|shells| shells.nested()));
+        let whole = if nested {
+            None
+        } else {
+            intersection(subject, counterpart, disjoint, deviations.0, deviations.1)
+        };
+        Ok(whole.or_else(|| {
+            self.shells_intersection(request, (subject, counterpart), disjoint, deviations)
         }))
     }
 
@@ -892,6 +954,41 @@ impl Body<'_> {
             Some(surface) => Winding::prepare(surface.mesh(), surface.omitted_area()),
         }
     }
+}
+
+/// The pieces of a whole, each with its closed items where it has several,
+/// and the volume all of them may be off by.
+struct Items<'a> {
+    bodies: Vec<(Body<'a>, Option<Arc<shells::Shells>>)>,
+    band: f64,
+}
+
+impl Items<'_> {
+    fn solids(&self) -> Option<Vec<shells::Solid<'_>>> {
+        let mut all = Vec::new();
+        for (body, shells) in &self.bodies {
+            all.extend(solids(shells.as_deref(), body)?);
+        }
+        Some(all)
+    }
+}
+
+/// The closed solids a body is the union of: its `shells`, else its mesh.
+/// `None` where the kernel refuses that mesh.
+fn solids<'a>(
+    shells: Option<&'a shells::Shells>,
+    body: &'a Body<'_>,
+) -> Option<Vec<shells::Solid<'a>>> {
+    if let Some(shells) = shells {
+        return Some(shells.solids());
+    }
+    let volume = enclosed_volume(body.mesh).ok()?;
+    Some(vec![shells::Solid {
+        mesh: body.mesh,
+        volume: (volume.lower, volume.upper),
+        min: body.soup.bounds.min(),
+        max: body.soup.bounds.max(),
+    }])
 }
 
 /// Why a body has no volume to measure.

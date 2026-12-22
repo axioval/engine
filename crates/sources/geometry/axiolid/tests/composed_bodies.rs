@@ -387,3 +387,156 @@ fn the_volume_of_several_items_holds_their_union_over_a_sweep() {
     // Some are only bounded: three items sharing one region.
     assert!(wide > 0);
 }
+
+/// What of space `body` and `other` both hold, counted over the cells the
+/// faces of all their boxes cut it into.
+fn in_both(body: &[Box3], other: &[Box3]) -> f64 {
+    // What two unions share is what they hold together, counted twice, less
+    // what either holds.
+    let all: Vec<Box3> = body.iter().chain(other).copied().collect();
+    united(body) + united(other) - united(&all)
+}
+
+/// The volumes `one` and `other` share and each has, as the pair's.
+type Pair = [(f64, f64); 3];
+
+fn pair_of(geometry: AxiolidGeometry) -> Option<Pair> {
+    let service = AxiolidProximityService::new(geometry);
+    let request = ProximityRequest::try_new(id("one"), id("other")).unwrap();
+    let measured = service.measure_proximity(&request).unwrap();
+    let volume = measured.intersection_volume()?;
+    Some(
+        [volume.shared(), volume.subject(), volume.counterpart()]
+            .map(|volume| (volume.lower_cubic_metres(), volume.upper_cubic_metres())),
+    )
+}
+
+/// #536: an item lying in another of its body, or running into it, shares
+/// nothing a second time with another body.
+#[test]
+fn items_of_one_body_share_a_volume_with_another_once() {
+    let block = ([0.0; 3], [2.0, 1.0, 1.0]);
+    let room = ([0.5, -1.0, -1.0], [5.0, 2.0, 2.0]);
+    let bar = ([0.9, -1.0, 0.4], [1.5, 2.0, 0.6]);
+    for (label, items_of, other, shared) in [
+        ("alone", vec![block], room, 1.5),
+        (
+            "nested",
+            vec![block, ([1.0, 0.2, 0.2], [1.5, 0.8, 0.8])],
+            room,
+            1.5,
+        ),
+        (
+            "lapped",
+            vec![
+                ([0.0; 3], [1.2, 1.0, 1.0]),
+                ([1.0, 0.0, 0.0], [2.0, 1.0, 1.0]),
+            ],
+            room,
+            1.5,
+        ),
+        // Across the lap: neither item holds the bar's part, nor it theirs.
+        (
+            "crossed",
+            vec![
+                ([0.0; 3], [1.2, 1.0, 1.0]),
+                ([1.0, 0.0, 0.0], [2.0, 1.0, 1.0]),
+            ],
+            bar,
+            0.12,
+        ),
+    ] {
+        for (cos, sin) in [(1.0, 0.0), (0.6, 0.8)] {
+            for swapped in [false, true] {
+                let one = items(&items_of, (cos, sin), [0.0; 3], &[]);
+                let other = items(&[other], (cos, sin), [0.0; 3], &[]);
+                let (one, other) = if swapped { (other, one) } else { (one, other) };
+                let geometry = AxiolidGeometry::new()
+                    .with_mesh(id("one"), one)
+                    .with_mesh(id("other"), other);
+                let [(lower, upper), ..] = pair_of(geometry).unwrap();
+                assert!(
+                    lower <= shared + 1e-12 && shared <= upper + 1e-12 && upper - lower < 1e-6,
+                    "{label}: [{lower}, {upper}] for {shared}"
+                );
+            }
+        }
+    }
+}
+
+/// #536: over items touching, overlapping, nested and apart in either body,
+/// turned and far from the origin, exact and tessellated, as items and as
+/// parts, the volume two bodies share holds what they share counted cell by
+/// cell, and each body's own volume its union's.
+#[test]
+fn the_volume_two_bodies_of_several_items_share_holds_over_a_sweep() {
+    let mut state = 0xd1b5_4a32_d192_ed03_u64;
+    let mut next = |below: u64| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        (state >> 11) % below
+    };
+    let rounds = std::env::var("AXIOVAL_SWEEP")
+        .ok()
+        .and_then(|rounds| rounds.parse().ok())
+        .unwrap_or(150_usize);
+    let turns = [(1.0, 0.0), (0.6, 0.8), (0.75_f64.sqrt(), 0.5)];
+    let shifts = [[0.0; 3], [-37.3, 812.7, 4.1], [3500.0, -2900.0, 12.0]];
+    let (mut chains, mut wide) = (0, 0);
+    for round in 0..rounds {
+        let mut body = |count: u64| -> Vec<Box3> {
+            (0..count)
+                .map(|_| {
+                    let mut side = |scale: f64| {
+                        #[allow(clippy::cast_precision_loss)]
+                        let (from, size) = (next(4) as f64, (1 + next(3)) as f64);
+                        let nudge = if round % 3 == 0 { 0.137 } else { 0.0 };
+                        (from * scale, (from + size) * scale + nudge)
+                    };
+                    let (x, y, z) = (side(0.7), side(0.4), side(0.9));
+                    ([x.0, y.0, z.0], [x.1, y.1, z.1])
+                })
+                .collect()
+        };
+        let one = body(2 + (round as u64) % 2);
+        let other = body(1 + (round as u64 / 2) % 3);
+        let expected = [in_both(&one, &other), united(&one), united(&other)];
+        let (turn, shift) = (turns[round % 3], shifts[round / 3 % 3]);
+        let mesh = |boxes: &[Box3]| items(boxes, turn, shift, &[]);
+        let exact = AxiolidGeometry::new()
+            .with_mesh(id("one"), mesh(&one))
+            .with_mesh(id("other"), mesh(&other));
+        let near = AxiolidGeometry::new()
+            .with_tessellated_mesh(id("one"), mesh(&one), 1e-5)
+            .with_mesh(id("other"), mesh(&other));
+        let (last, rest) = one.split_last().unwrap();
+        let parts = AxiolidGeometry::new()
+            .with_mesh(id("rest"), mesh(rest))
+            .with_mesh(id("last"), mesh(&[*last]))
+            .with_mesh(id("other"), mesh(&other));
+        let whole = parts.compose(&[id("rest"), id("last")]).unwrap();
+        let parts = parts.with_composed_body(id("one"), whole);
+        for (label, geometry) in [("exact", exact), ("tessellated", near), ("parts", parts)] {
+            let measured =
+                pair_of(geometry).unwrap_or_else(|| panic!("{round} {label}: {one:?} {other:?}"));
+            for ((lower, upper), expected) in measured.into_iter().zip(expected) {
+                assert!(
+                    lower <= expected + 1e-12 && expected <= upper + 1e-12,
+                    "{round} {label}: {expected} not in [{lower}, {upper}] of {one:?} {other:?}"
+                );
+            }
+            let width = measured[0].1 - measured[0].0;
+            if one.len() == 2 && other.len() == 1 && label != "tessellated" {
+                chains += 1;
+                assert!(
+                    width < 1e-6,
+                    "{round} {label}: {measured:?} of {one:?} {other:?}"
+                );
+            } else if label == "exact" && width >= 1e-6 {
+                wide += 1;
+            }
+        }
+    }
+    assert!(chains > 10 && wide > 0, "{chains} {wide}");
+}

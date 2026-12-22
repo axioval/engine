@@ -47,11 +47,11 @@ impl DerivationKind for BodyShells {
     /// Bumped whenever the same key could split another set of shells:
     /// the grouping or the volume kernel changing what they return.
     const VERSION: DerivationVersion =
-        DerivationVersion::new(2, &[AXIOLID_CORE, AXIOLID_INSPECT, AXIOLID_MESH]);
+        DerivationVersion::new(3, &[AXIOLID_CORE, AXIOLID_INSPECT, AXIOLID_MESH]);
     type Key = BodyKey;
     /// A body that cannot be read has no shells: the pair then measures
     /// it whole, as before.
-    type Value = Option<Arc<Vec<shells::Shell>>>;
+    type Value = Option<Arc<shells::Shells>>;
 
     fn build(key: &BodyKey, _: &Inputs<'_>) -> Result<Self::Value, DerivationError> {
         Ok(key
@@ -127,7 +127,7 @@ impl DerivationKind for UnionVolumes {
     /// pieces' indexes, the volume kernel or the bands changing what they
     /// return.
     const VERSION: DerivationVersion = DerivationVersion::new(
-        2,
+        3,
         &[
             AXIOLID_CORE,
             AXIOLID_INSPECT,
@@ -213,7 +213,7 @@ mod tests {
 
     // The fingerprint takes the kind's value as the test hands it.
     #[allow(clippy::ref_option)]
-    fn shells_of(value: &Option<Arc<Vec<shells::Shell>>>) -> String {
+    fn shells_of(value: &Option<Arc<shells::Shells>>) -> String {
         value.as_ref().map_or_else(
             || "whole".to_owned(),
             |shells| {

@@ -1057,15 +1057,19 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   union by the one `shells::union_bounds` (#525): the sum less every pair's
   shared upper bound, to the sum less the lower bounds of a forest of pairs.
   Shells wound against one another (a cavity) are never split into a union. A pair the whole-mesh volume
-  refuses where one body is several closed shells (index-connected, each
+  refuses where a body is several closed shells (index-connected, each
   closed and measured, `proximity/shells.rs`, split once per object and
-  cached) and the other one closed body the kernel measures, both exact,
-  is bounded shell by shell (#312): own volume from the largest shell to
-  the sum, shared from the largest share to the sum, and the volume
-  outside the other body from the largest shell's outside part to the sum
-  of them, attached with `with_subject_outside`/`with_counterpart_outside`.
+  cached), or would count twice because one lies inside another
+  (`Shells::nested`), is bounded item by item (#312, #536): own volumes as
+  unions, the shared one as the union of what each item of one shares with
+  each of the other (`proximity/shells/shared.rs`, `shared_union`, also for
+  wholes of parts), and for an exact pair of which one is a single solid the
+  volume outside it from the largest shell's outside part to the sum of them,
+  attached with `with_subject_outside`/`with_counterpart_outside`.
   Never sum shells into the shared volume's lower bound (they may overlap),
-  and never read a tessellated pair this way without widening every shell. A tessellated overlap is asserted
+  never take the built common part of two convex items for theirs without
+  `Built`'s certified errors, and widen a tessellated pair by both bodies'
+  tubes. A tessellated overlap is asserted
   only from a witness deeper than the deviations and denied only beyond the
   combined deviation; otherwise it stays open. Never decide it on the mesh.
   Zero-area triangles (#221) go through `src/proximity/zero_area.rs`:

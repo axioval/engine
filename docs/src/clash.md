@@ -122,12 +122,19 @@ explicit in the contract:
   at least one less the outside volume's upper bound over the smaller
   body's lower bound, and, where that body is surely the smaller one, at
   most one less the outside volume's lower bound over its own upper bound.
-  The Axiolid service attaches them for a body of several closed shells
-  that overlap or touch, such as a chair whose legs run into its seat,
-  which the volume kernel refuses as one self-intersecting mesh: each
-  shell is measured alone, the body's volume lies between its largest
-  shell's and their sum, and what lies outside the other body between the
-  largest shell's outside part and the sum of them (#312).
+  The Axiolid service attaches them for an exact body of several closed
+  items against one closed solid: a chair whose legs run into its seat,
+  which the volume kernel refuses as one self-intersecting mesh, or a body
+  with one item inside another, which it would count twice. What lies
+  outside the other body is between the largest item's outside part and the
+  sum of them (#312).
+
+The volume two bodies of several items share is bounded as the union of what
+each item of one shares with each item of the other (#536), as a body's own
+volume is: material two items of one body both fill counts once. It is exact
+for an item inside another and for convex items running into each other in a
+chain, and an interval where three or more fill one place or an overlap of
+curved or hollow items is cut through.
 
 ### Where a pair meets
 

@@ -179,6 +179,13 @@ All notable changes are documented here. This project follows Semantic Versionin
   `extent_z`, `bottom` and `top` are still given where corners no opening
   comes near fix them. New: `AxiolidGeometry::with_unmeasured_points`
   ([#526](https://github.com/axioval/engine/issues/526)).
+- The volume two bodies share, read by `containment`, `clash` and
+  `intersects`, counts once what two closed items of one body both fill. An
+  item lying inside another of its body was counted twice, so a containment
+  ratio came out too high; items running into each other only gave a wide
+  interval. Pairs in which both bodies have several such items, and
+  tessellated ones, are now measured too
+  ([#536](https://github.com/axioval/engine/issues/536)).
 - `volume` of an element whose body is several closed items that touch or
   overlap is the volume of their union, as for a whole built from parts,
   instead of not evaluated ("the volume kernel refused a self-intersecting

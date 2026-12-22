@@ -12,8 +12,6 @@
 //!
 //! - the body's volume is at least its largest shell's and at most the sum
 //!   of all of theirs;
-//! - the volume it shares with another closed body is at least the largest
-//!   shell's shared volume and at most the sum of theirs;
 //! - the volume it has outside the other body is at most the sum of each
 //!   shell's volume outside it (a point of the union outside the other body
 //!   lies in some shell, outside the other body), and at least the largest
@@ -37,18 +35,25 @@
 //! other, a chain of them. Shells wound against one another are no such
 //! union (one may bound a cavity of another) and are not split.
 //!
-//! The shared and outside volumes are read of exact meshes are read this way: a
-//! tessellation's chord band would have to widen every shell, and none is
-//! needed on the corpus behind #312. The body's own volume needs none: the
-//! caller widens it by the band round the whole mesh, outside which the
-//! true body and the union of the meshed shells are the same.
+//! The volume two bodies share is the union's of the pieces one item of one
+//! shares with one item of the other, bounded the same way (#536, module
+//! `shared`): an item lying in another of its body adds nothing.
+//!
+//! These are volumes of the meshes. The caller widens them by the band round
+//! the whole mesh, outside which the true body and the union of the meshed
+//! shells are the same.
 
 use axiolid_core::Point3;
 use axiolid_inspect::{OverlapError, enclosed_volume, intersection_volume};
 use axiolid_mesh::{TriMesh, audit_mesh};
-use axioval_engine::{IntersectionVolume, VolumeInterval};
+use std::ops::Deref;
+use std::sync::OnceLock;
 
 use super::tolerance;
+
+mod shared;
+
+pub(crate) use shared::shared_union;
 
 /// A relative margin on sums of certified bounds, so their rounding never
 /// tightens them.
@@ -62,6 +67,62 @@ pub(crate) struct Shell {
     volume: (f64, f64),
     min: [f64; 3],
     max: [f64; 3],
+}
+
+/// The closed shells of one body, with what of them is measured once.
+#[derive(Debug)]
+pub(crate) struct Shells {
+    list: Vec<Shell>,
+    nested: OnceLock<bool>,
+    volume: OnceLock<Option<(f64, f64)>>,
+}
+
+impl Deref for Shells {
+    type Target = [Shell];
+
+    fn deref(&self) -> &[Shell] {
+        &self.list
+    }
+}
+
+impl Shells {
+    /// Whether one lies in another ([`nested`]).
+    pub(crate) fn nested(&self) -> bool {
+        *self.nested.get_or_init(|| nested(&self.list))
+    }
+
+    /// The volume of their union ([`enclosed`]).
+    pub(crate) fn enclosed(&self) -> Option<(f64, f64)> {
+        *self.volume.get_or_init(|| enclosed(&self.list))
+    }
+
+    pub(crate) fn solids(&self) -> Vec<Solid<'_>> {
+        self.list
+            .iter()
+            .map(|shell| Solid {
+                mesh: &shell.mesh,
+                volume: shell.volume,
+                min: shell.min,
+                max: shell.max,
+            })
+            .collect()
+    }
+}
+
+/// One closed mesh of a union: its certified volume and its box.
+#[derive(Clone, Copy)]
+pub(crate) struct Solid<'a> {
+    pub(crate) mesh: &'a TriMesh,
+    pub(crate) volume: (f64, f64),
+    pub(crate) min: [f64; 3],
+    pub(crate) max: [f64; 3],
+}
+
+impl Solid<'_> {
+    /// Whether its box and `other`'s lie apart.
+    fn apart(&self, other: &Self) -> bool {
+        (0..3).any(|axis| self.max[axis] < other.min[axis] || other.max[axis] < self.min[axis])
+    }
 }
 
 impl Shell {
@@ -90,7 +151,7 @@ impl Shell {
 /// single shell is the whole mesh the kernel already refused. `None` too
 /// where some are wound outward and others inward: one may be the cavity of
 /// another, which their union would fill.
-pub(crate) fn shells(mesh: &TriMesh) -> Option<Vec<Shell>> {
+pub(crate) fn shells(mesh: &TriMesh) -> Option<Shells> {
     let positions = mesh.positions.len();
     let mut parent: Vec<usize> = (0..positions).collect();
     let corners: Vec<[usize; 3]> = mesh
@@ -129,7 +190,7 @@ pub(crate) fn shells(mesh: &TriMesh) -> Option<Vec<Shell>> {
     }
     let tolerance = tolerance().ok()?;
     let mut outward = None;
-    groups
+    let list = groups
         .into_iter()
         .map(|triangles| {
             let mut renumbered = vec![u32::MAX; positions];
@@ -166,7 +227,12 @@ pub(crate) fn shells(mesh: &TriMesh) -> Option<Vec<Shell>> {
                 max,
             })
         })
-        .collect()
+        .collect::<Option<Vec<Shell>>>()?;
+    Some(Shells {
+        list,
+        nested: OnceLock::new(),
+        volume: OnceLock::new(),
+    })
 }
 
 /// The root of `at`'s set, halving the path on the way.
@@ -262,12 +328,17 @@ pub(crate) fn union_bounds(
         0.0
     };
     let upper = (sum.1 - forest + margin).min(sum.1).max(largest);
-    ((sum.0 - overlaps).max(largest).min(upper), upper)
+    let margin = if overlaps > 0.0 {
+        sum.1 * SUM_MARGIN
+    } else {
+        0.0
+    };
+    ((sum.0 - overlaps - margin).max(largest).min(upper), upper)
 }
 
 /// The volume of the union of `shells`, bounded through what every two of
 /// them share. `None` where the kernel refuses a pair.
-pub(crate) fn enclosed(shells: &[Shell]) -> Option<(f64, f64)> {
+fn enclosed(shells: &[Shell]) -> Option<(f64, f64)> {
     let volumes: Vec<(f64, f64)> = shells.iter().map(|shell| shell.volume).collect();
     let mut shared = Vec::new();
     for (index, first) in shells.iter().enumerate() {
@@ -285,7 +356,7 @@ pub(crate) fn enclosed(shells: &[Shell]) -> Option<(f64, f64)> {
 /// box. The volume kernel tells crossing triangles, not a shell lying whole
 /// inside another, which it counts twice: such a body is measured shell by
 /// shell.
-pub(crate) fn nested(shells: &[Shell]) -> bool {
+fn nested(shells: &[Shell]) -> bool {
     let within = |inner: &Shell, outer: &Shell| {
         (0..3).all(|axis| outer.min[axis] <= inner.min[axis] && inner.max[axis] <= outer.max[axis])
     };
@@ -298,85 +369,26 @@ pub(crate) fn nested(shells: &[Shell]) -> bool {
     })
 }
 
-/// The closed meshes whose union a body is: its `shells`, else its `whole`
-/// mesh.
-pub(crate) fn meshes<'a>(shells: Option<&'a [Shell]>, whole: &'a TriMesh) -> Vec<&'a TriMesh> {
-    shells.map_or_else(
-        || vec![whole],
-        |shells| shells.iter().map(|shell| &shell.mesh).collect(),
-    )
-}
-
-/// The volume two bodies given as unions of closed meshes share: at least
-/// the most a mesh of one shares with a mesh of the other, at most the sum
-/// of all of those. `None` where the kernel refuses a pair.
-pub(crate) fn shared(first: &[&TriMesh], second: &[&TriMesh]) -> Option<(f64, f64)> {
-    let mut shared = (0.0_f64, 0.0_f64);
-    for one in first {
-        for other in second {
-            let (lower, upper) = shared_volume(one, other).ok()?;
-            shared = (shared.0.max(lower), shared.1 + upper);
-        }
-    }
-    Some((shared.0, shared.1 * (1.0 + SUM_MARGIN)))
-}
-
-/// The volume a body of overlapping `shells` shares with the closed body
-/// `other` (its mesh, certified volume and box), bounded shell by shell,
-/// with what the shells have outside it; `shells_are_subject` orients the
-/// result. `disjoint` bodies share nothing. `None` where the kernel refuses
-/// a shell against `other`.
-pub(crate) fn intersection(
-    shells: &[Shell],
-    other: &TriMesh,
-    other_volume: (f64, f64),
-    other_box: ([f64; 3], [f64; 3]),
+/// The volume the union of `shells` has outside the closed body `other`:
+/// at least the most one of them has, at most the sum of theirs. `None`
+/// where the kernel refuses one against it.
+pub(crate) fn outside(
+    shells: &[Solid<'_>],
+    other: &Solid<'_>,
     disjoint: bool,
-    shells_are_subject: bool,
-) -> Option<IntersectionVolume> {
-    let mut own = (0.0_f64, 0.0_f64);
-    let mut shared = (0.0_f64, 0.0_f64);
+) -> Option<(f64, f64)> {
     let mut outside = (0.0_f64, 0.0_f64);
     for shell in shells {
-        own = (own.0.max(shell.volume.0), own.1 + shell.volume.1);
-        let apart = (0..3)
-            .any(|axis| shell.max[axis] < other_box.0[axis] || other_box.1[axis] < shell.min[axis]);
-        let (lower, upper) = if disjoint || apart {
+        let (lower, upper) = if disjoint || shell.apart(other) {
             (0.0, 0.0)
         } else {
-            let volume = intersection_volume(&shell.mesh, other).ok()?;
-            (volume.lower, volume.upper)
+            shared_volume(shell.mesh, other.mesh).ok()?
         };
-        shared = (shared.0.max(lower), shared.1 + upper);
         outside = (
             outside.0.max(shell.volume.0 - upper),
             outside.1 + (shell.volume.1 - lower).max(0.0),
         );
     }
-    own.1 *= 1.0 + SUM_MARGIN;
-    outside.1 *= 1.0 + SUM_MARGIN;
-    let upper = (shared.1 * (1.0 + SUM_MARGIN))
-        .min(own.1)
-        .min(other_volume.1);
-    let lower = if disjoint {
-        0.0
-    } else {
-        shared.0.max((own.0 - outside.1) * (1.0 - SUM_MARGIN))
-    };
-    if lower > upper {
-        return None;
-    }
-    let interval = |(lower, upper): (f64, f64)| VolumeInterval::try_new(lower, upper).ok();
-    let (own, other) = (interval(own)?, interval(other_volume)?);
-    let outside = interval((outside.0.max(0.0).min(outside.1), outside.1))?;
-    let shared = interval((lower, upper))?;
-    Some(if shells_are_subject {
-        IntersectionVolume::try_new(shared, own, other)
-            .ok()?
-            .with_subject_outside(outside)
-    } else {
-        IntersectionVolume::try_new(shared, other, own)
-            .ok()?
-            .with_counterpart_outside(outside)
-    })
+    let upper = outside.1 * (1.0 + SUM_MARGIN);
+    Some((outside.0.clamp(0.0, upper), upper))
 }

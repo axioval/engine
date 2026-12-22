@@ -8,12 +8,15 @@
 //! semantic, so the host declares them as plain `ObjectId`s; this crate never
 //! reads a source schema.
 //!
-//! Every derivation compares exact planar bodies. A tessellated subject, or a
+//! Every derivation compares exact planar bodies. An opening's probes are
+//! decided against tessellated ones too, within both deviations
+//! (`derived_relationships/probe.rs`). For the rest a tessellated subject, or a
 //! tessellated space close enough to change the answer, refuses; so does an
 //! unmeasured or bodiless space, since it could be the answer, and a point
 //! lying on a space's boundary, where inside and outside are undecided.
 
 mod kept;
+mod probe;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -30,6 +33,7 @@ use axioval_engine::{
 };
 use axioval_ir::{Evidence, ObjectId};
 
+use self::probe::{Passage, Probe};
 use crate::adjacent_across;
 use crate::geometry::{AxiolidGeometry, Extent, Triangle, extent_gap, mesh_extent, triangles};
 use crate::planar::{footprint_measure, plan_overlap_area};
@@ -87,6 +91,8 @@ enum Void {
 struct Shape<'a> {
     mesh: &'a TriMesh,
     tessellated: bool,
+    /// How far the true surface may lie from the mesh.
+    deviation: f64,
 }
 
 /// A declared space ready to be probed, as the check's store keeps it
@@ -96,6 +102,8 @@ pub(crate) struct KeptSpace {
     triangles: Vec<Triangle>,
     extent: Extent,
     tessellated: bool,
+    /// How far its true surface may lie from its mesh.
+    deviation: f64,
 }
 
 /// A declared space that cannot be probed (not a closed solid, no body, an
@@ -114,6 +122,140 @@ pub(crate) struct UnknownSpace {
 pub(crate) struct KeptSpaces {
     usable: Vec<KeptSpace>,
     unknown: Vec<UnknownSpace>,
+}
+
+/// How each of an opening's two probes passes every space it may meet.
+fn passages<'s, 'b>(
+    probe: &Probe,
+    (spaces, unknown): (&'s [SpaceBody<'b>], &[UnknownSpace]),
+    reach: f64,
+) -> Result<Vec<(&'s SpaceBody<'b>, [Passage; 2])>, String> {
+    let normal = Vec3::new(probe.normal.x, probe.normal.y, 0.0);
+    let mut passages: Vec<(&SpaceBody<'_>, [Passage; 2])> = Vec::new();
+    for (index, (sign, start)) in probe.starts.iter().enumerate() {
+        let direction = normal * *sign;
+        let end = *start + direction * reach;
+        let segment: Extent = (start.min(end).to_array(), start.max(end).to_array());
+        // A space that cannot be probed may begin on the probe.
+        unknown_meets(unknown, |extent| {
+            extent_gap(&segment, extent, false) <= probe.radius + ON_SURFACE
+        })?;
+        for space in spaces {
+            let distance = probe.radius + space.deviation + ON_SURFACE;
+            if extent_gap(&segment, &space.extent, false) > distance {
+                continue;
+            }
+            let passed = probe::passage(
+                (*start, direction, reach),
+                space.mesh,
+                space.triangles,
+                distance,
+            )?;
+            if let Some((_, sides)) = passages.iter_mut().find(|(other, _)| other.id == space.id) {
+                sides[index] = passed;
+            } else {
+                let mut sides = [Passage::Outside; 2];
+                sides[index] = passed;
+                passages.push((space, sides));
+            }
+        }
+    }
+    Ok(passages)
+}
+
+/// The spaces beside each face of an opening, its probes and the spaces
+/// known within deviations: what [`probe`] shows whatever the true ones are.
+fn adjacent_within(
+    subject: &ObjectId,
+    (probe, own): (&Probe, f64),
+    (spaces, unknown): (&[SpaceBody<'_>], &[UnknownSpace]),
+    reach: f64,
+) -> Result<Derived, String> {
+    let normal_text = format!("({:.6},{:.6})", probe.normal.x, probe.normal.y);
+    let known = |space: &SpaceBody<'_>| {
+        format!(
+            "{} is known within {:.6} m and opening {subject} within {own:.6} m",
+            space.id, space.deviation
+        )
+    };
+    let passages = passages(probe, (spaces, unknown), reach)?;
+    // A space holding both faces encloses the opening; it is on no side.
+    let mut beside = Vec::new();
+    for (space, sides) in passages {
+        if sides == [Passage::Sure(0.0, 0.0); 2] {
+            continue;
+        }
+        if sides.iter().all(|side| side.earliest() == Some(0.0)) {
+            return Err(format!(
+                "whether space {} encloses opening {subject} or lies on both its sides is \
+                 undecided: {}",
+                space.id,
+                known(space)
+            ));
+        }
+        beside.push((space, sides));
+    }
+    let mut derived = Derived::default();
+    for (index, (sign, _)) in probe.starts.iter().enumerate() {
+        let side = if *sign > 0.0 { "+" } else { "-" };
+        let latest = beside
+            .iter()
+            .filter_map(|(_, sides)| match sides[index] {
+                Passage::Sure(_, latest) => Some(latest),
+                _ => None,
+            })
+            .fold(f64::INFINITY, f64::min);
+        // Whatever may be entered no later than the first surely is.
+        let mut first: Vec<_> = beside
+            .iter()
+            .map(|(space, sides)| (*space, sides[index]))
+            .filter(|(_, passed)| {
+                passed
+                    .earliest()
+                    .is_some_and(|earliest| earliest <= latest + ON_SURFACE)
+            })
+            .collect();
+        first.sort_by(|a, b| a.0.id.cmp(b.0.id));
+        if let Some((space, _)) = first
+            .iter()
+            .find(|(_, passed)| matches!(passed, Passage::Possible(_)))
+        {
+            return Err(format!(
+                "whether space {} begins within {reach} m of the {side} face of opening \
+                 {subject} is undecided: {}, and the probe runs that near its surface",
+                space.id,
+                known(space)
+            ));
+        }
+        if let [(one, _), (other, _), ..] = first.as_slice()
+            && first
+                .iter()
+                .any(|(_, passed)| *passed != Passage::Sure(0.0, 0.0))
+        {
+            return Err(format!(
+                "which of spaces {} and {} begins first beyond the {side} face of opening \
+                 {subject} is undecided: {}, {}",
+                one.id,
+                other.id,
+                known(one),
+                known(other)
+            ));
+        }
+        if first.is_empty() {
+            derived.notes.push(format!(
+                "{subject}:side={side}{normal_text}:outside:reach={reach}"
+            ));
+        }
+        for (space, passed) in first {
+            if let Passage::Sure(earliest, latest) = passed {
+                derived.edges.push(Edge {
+                    target: space.id.clone(),
+                    note: format!("side={side}{normal_text}:entered={earliest:.6}..{latest:.6}"),
+                });
+            }
+        }
+    }
+    Ok(derived)
 }
 
 /// Refuses a read that an unknown space may take part in: `near` says
@@ -142,6 +284,7 @@ struct SpaceBody<'a> {
     triangles: &'a [Triangle],
     extent: Extent,
     tessellated: bool,
+    deviation: f64,
 }
 
 /// Derives space relationships from supplied geometry and declarations.
@@ -371,6 +514,14 @@ impl Declared {
         }
     }
 
+    /// How far `object`'s true surface may lie from its mesh.
+    fn deviation(&self, object: &ObjectId) -> Result<f64, String> {
+        self.geometry
+            .fidelity(object)
+            .map(|fidelity| fidelity.deviation_metres())
+            .map_err(|error| format!("the fidelity of {object} is unknown: {error:?}"))
+    }
+
     /// A subject's shape: `None` when the host declared it bodiless and gave
     /// no void, so it occupies no place.
     fn shape(&self, object: &ObjectId) -> Result<Option<Shape<'_>>, String> {
@@ -379,6 +530,7 @@ impl Declared {
                 return Ok(Some(Shape {
                     mesh,
                     tessellated: deviation.is_some(),
+                    deviation: deviation.unwrap_or(0.0),
                 }));
             }
             Some(Void::Unmeasured(reason)) => {
@@ -390,6 +542,7 @@ impl Declared {
             return Ok(Some(Shape {
                 mesh,
                 tessellated: self.geometry.is_tessellated(object),
+                deviation: self.deviation(object)?,
             }));
         }
         if let Some((_, reason)) = self.geometry.unmeasured_of(object) {
@@ -457,6 +610,7 @@ impl Declared {
             triangles: triangles(mesh),
             extent,
             tessellated: self.geometry.is_tessellated(space),
+            deviation: self.deviation(space)?,
         })
     }
 
@@ -474,6 +628,7 @@ impl Declared {
                     triangles: &space.triangles,
                     extent: space.extent,
                     tessellated: space.tessellated,
+                    deviation: space.deviation,
                 })
             })
             .collect()
@@ -653,11 +808,6 @@ impl Declared {
         let shape = self
             .shape(subject)?
             .ok_or_else(|| format!("opening {subject} has no shape to probe from"))?;
-        if shape.tessellated {
-            return Err(format!(
-                "opening {subject} is a tessellation, so its faces are approximate"
-            ));
-        }
         let (min, max) =
             mesh_extent(shape.mesh).ok_or_else(|| format!("{subject} has an empty mesh"))?;
         let plan: Vec<Point2> = (0..shape.mesh.position_count())
@@ -666,9 +816,20 @@ impl Declared {
                 Point2::new(position.x, position.y)
             })
             .collect();
-        let axis = thin_axis(&plan).ok_or_else(|| {
-            format!("opening {subject} has no single direction through its thickness")
-        })?;
+        let within = |deviation: f64| {
+            let probe = Probe::of(&plan, (min[2], max[2]), deviation, reach).ok_or_else(|| {
+                format!("opening {subject} has no single direction through its thickness")
+            })?;
+            adjacent_within(subject, (&probe, deviation), (spaces, unknown), reach)
+        };
+        if shape.tessellated {
+            return within(shape.deviation);
+        }
+        // Corners rounded apart leave directions as narrow as one another a
+        // little apart: no single one as written, but one within that.
+        let Some(axis) = thin_axis(&plan) else {
+            return within(coordinate_rounding(shape.mesh.positions.iter()));
+        };
         let elevation = f64::midpoint(min[2], max[2]);
         let normal = Vec3::new(axis.normal.x, axis.normal.y, 0.0);
         let centre = Point3::new(axis.centre.x, axis.centre.y, elevation);
@@ -694,12 +855,8 @@ impl Declared {
             })?;
             for space in spaces {
                 let gap = extent_gap(&segment, &space.extent, false);
-                if space.tessellated && gap <= ON_SURFACE {
-                    return Err(format!(
-                        "space {} is a tessellation near opening {subject}, so where it begins \
-                         is approximate",
-                        space.id
-                    ));
+                if space.tessellated && gap <= space.deviation + ON_SURFACE {
+                    return within(0.0);
                 }
                 if gap > 0.0 {
                     continue;
@@ -772,13 +929,7 @@ impl Declared {
                 notes: vec![format!("{subject}:no-body")],
             });
         };
-        let deviation = |object: &ObjectId| {
-            self.geometry
-                .fidelity(object)
-                .map(|fidelity| fidelity.deviation_metres())
-                .map_err(|error| format!("the fidelity of {object} is unknown: {error:?}"))
-        };
-        let own = deviation(subject)?;
+        let own = shape.deviation;
         let separator = adjacent_across::separator(subject, shape.mesh)?;
         let normal = separator.normal_text();
         let extent =
@@ -790,7 +941,7 @@ impl Declared {
         let mut derived = Derived::default();
         let mut sides = [false, false];
         for space in spaces.iter().filter(|space| space.id != subject) {
-            let theirs = deviation(space.id)?;
+            let theirs = space.deviation;
             if extent_gap(&extent, &space.extent, false) > tolerance + own + theirs + ON_SURFACE {
                 continue;
             }
@@ -1033,13 +1184,7 @@ impl Declared {
             // Declared bodiless: it occupies no place.
             return Ok(None);
         };
-        let deviation = |object: &ObjectId| {
-            self.geometry
-                .fidelity(object)
-                .map(|fidelity| fidelity.deviation_metres())
-                .map_err(|error| format!("the fidelity of {object} is unknown: {error:?}"))
-        };
-        let slack = deviation(a)? + deviation(b)?;
+        let slack = self.deviation(a)? + self.deviation(b)?;
         if extent_gap(&first, &second, false) > slack + ON_SURFACE {
             return Ok(None);
         }

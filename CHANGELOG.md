@@ -148,6 +148,14 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- `axioval:derived.adjacent-space` decides openings and spaces that are
+  tessellations within their deviations, instead of refusing every one of
+  them: only an opening at the end of a space's face, two spaces beginning
+  together, or a reach ending at a face stays undecided. So `area-ratio` with
+  `light-area`, sill heights and thresholds run on models whose spaces are
+  meshes, without stated boundaries. An opening whose corners rounded has a
+  direction through it
+  ([#506](https://github.com/axioval/engine/issues/506)).
 - A footprint, contact or extent that cannot be measured names its cause: the
   object without a measured body and why, the overlay's refusal, the curved
   body whose contact is unknown. An object without any representation reads

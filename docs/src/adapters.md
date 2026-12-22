@@ -1377,7 +1377,17 @@ has no extent, so it refuses every read that probes spaces.
   entered first; a space holding both starting points encloses the opening (a
   gross-area space) and is on neither side. Each edge's evidence records the
   side as `side=+(nx,ny)` or `side=-(nx,ny)` along the canonical normal, and a
-  side that enters nothing records `outside`.
+  side that enters nothing records `outside`. An opening or a space that is a
+  tessellation is probed within its deviation (#506): the true probe lies
+  within a radius of the measured one taken from the opening's deviation, the
+  turn that leaves open in its direction and the reach, and a point of it
+  farther than that and the space's deviation from the space's mesh is surely
+  inside or outside. A side's space is the one surely entered before any other
+  possibly is. An opening whose middle lies within those distances of the end
+  of a space's face, two spaces beginning that near one another, or a reach
+  ending there stays undecided, naming the space and both deviations. An
+  opening whose corners rounded has one direction through it within that
+  rounding.
 - **overlapping-group-space.** A space belongs to every declared space with a
   strictly larger footprint that covers at least the ratio of its own and is
   vertically within the tolerance. Footprints and overlaps come from the plan
@@ -1393,7 +1403,7 @@ has no extent, so it refuses every read that probes spaces.
   vertical extent reaches at least `overlap` metres into, or at least half
   its own height. A tessellated space's extent is widened by its chord
   deviation at both ends, and a level it may or may not span refuses the
-  answer: this derivation alone accepts tessellated spaces, since it reads
+  answer: it accepts tessellated spaces whole, since it reads
   only their extents.
 - **intersects.** Symmetric and pairwise, needing no declaration: each
   object of the request's universe is compared with the anchor (and, when
@@ -1450,8 +1460,8 @@ has no extent, so it refuses every read that probes spaces.
   answer. Each edge records `side=±(nx,ny,nz):overlap=<lower bound>`, and a
   face beside no space records `none`.
 
-Every other derivation compares exact planar bodies: a tessellated subject refuses,
-as does a tessellated space whose enclosing extent comes within the
+`contained-in-space` and `overlapping-group-space` compare exact planar
+bodies: a tessellated subject refuses, as does a tessellated space whose enclosing extent comes within the
 derivation's reach of the question. A curved space elsewhere blocks nothing.
 Answers are cached per derivation and subject, so counting per space measures
 each component once.

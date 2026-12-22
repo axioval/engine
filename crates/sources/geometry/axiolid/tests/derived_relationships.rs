@@ -410,9 +410,10 @@ fn unmeasured_bodies_boundaries_and_ties_refuse() {
 
 #[test]
 fn tessellations_near_the_decision_and_shapeless_openings_refuse() {
+    // The door's middle lies 0.5 mm from the end of room b's face.
     let curved_room = handle(service(rooms().with_tessellated_mesh(
         id("b"),
-        cuboid([4.2, 0.0, 0.0], [8.0, 4.0, 3.0]),
+        cuboid([4.2, 1.4505, 0.0], [8.0, 4.0, 3.0]),
         0.001,
     )));
     let message = refusal(select(
@@ -422,11 +423,15 @@ fn tessellations_near_the_decision_and_shapeless_openings_refuse() {
         ADJACENT,
         TraversalDirection::Forward,
     ));
-    assert!(message.contains("tessellation"), "{message}");
+    assert!(
+        message.contains("is known within 0.001000 m") && message.contains("model/b"),
+        "{message}"
+    );
+    // A door as thick as its deviation leaves open has no faces to tell.
     let curved_door = handle(service(rooms().with_tessellated_mesh(
         id("door"),
         cuboid([4.05, 1.0, 0.0], [4.15, 1.9, 2.1]),
-        0.001,
+        0.06,
     )));
     let message = refusal(select(
         &curved_door,
@@ -435,7 +440,7 @@ fn tessellations_near_the_decision_and_shapeless_openings_refuse() {
         ADJACENT,
         TraversalDirection::Forward,
     ));
-    assert!(message.contains("tessellation"), "{message}");
+    assert!(message.contains("single direction"), "{message}");
     // A tessellation far from the question blocks nothing.
     let far = handle(
         service(rooms().with_tessellated_mesh(

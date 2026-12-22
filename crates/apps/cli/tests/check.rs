@@ -8779,11 +8779,16 @@ impl Case {
         });
         declare_name(&mut definitions);
         declare_wall_quantities(&mut definitions);
-        for (id, name) in [("name", "Name"), ("object-type", "ObjectType")] {
+        for (id, name, kind) in [
+            ("name", "Name", "string"),
+            ("object-type", "ObjectType", "string"),
+            ("overall-width", "OverallWidth", "quantity"),
+            ("overall-height", "OverallHeight", "quantity"),
+        ] {
             definitions["properties"][format!("axioval:example.ifc.{id}")] = json!({
                 "id": format!("axioval:example.ifc.{id}"),
                 "name": {"default": name, "translations": {}},
-                "valueKind": "string",
+                "valueKind": kind,
                 "externalNames": [{"typeSystem": IFC4_TYPE_SYSTEM, "name": name}],
                 "citations": [],
             });
@@ -9203,6 +9208,56 @@ fn with_geometry_a_window_is_limited_by_the_pair_of_spaces_it_joins() {
             .1
             .contains("is 0.8 m; required at most 0.7 m (limit row 1: ")
             && findings[1].1.contains("`exterior`"),
+        "{result:#}"
+    );
+    assert!(
+        result["report"]["not_evaluated"]
+            .as_array()
+            .is_none_or(Vec::is_empty),
+        "{result:#}"
+    );
+}
+
+/// engine#506: the light area of the windows per floor area of rooms with
+/// rounded corners, whose bodies are tessellations and whose boundaries are
+/// not stated: every window reaches the rooms its wall parts.
+#[test]
+fn with_geometry_light_areas_are_summed_beside_tessellated_rooms() {
+    let mut model = offices_with_windows();
+    for (profile, place) in [(15, 14), (25, 24)] {
+        let square = format!("#{profile}=IFCRECTANGLEPROFILEDEF(.AREA.,$,#{place},4.00,4.00);");
+        assert!(model.contains(&square), "{model}");
+        model = model.replace(
+            &square,
+            &format!("#{profile}=IFCROUNDEDRECTANGLEPROFILEDEF(.AREA.,$,#{place},4.,4.,0.3);"),
+        );
+    }
+    let attribute = |name: &str| {
+        json!({"type": "propertyReference", "propertySet": "axioval:attributes",
+               "property": format!("axioval:example.ifc.{name}")})
+    };
+    let (output, result) = Case::new("geometry-light-area-tessellated").geometry_rule(
+        &model,
+        &[("window", "IfcWindow"), ("space", "IfcSpace")],
+        "axioval:capability.area-ratio",
+        &registry_signature("axioval:capability.area-ratio"),
+        entity("space"),
+        json!({
+            "numerator_selector": {"type": "selector", "value": entity("window")},
+            "path": {"type": "stringList", "value": ["axioval:derived.adjacent-space:backward"]},
+            "numerator_derivation": {"type": "string", "value": "light-area"},
+            "overall_width": attribute("overall-width"),
+            "overall_height": attribute("overall-height"),
+            "frame_width": {"type": "quantity", "value": 0.05, "unit": "m"},
+            "minimum": {"type": "number", "value": 0.1},
+        }),
+    );
+    // Two windows of 0.98 m² over 15.92 m² for #19, one for #29.
+    assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
+    let findings = finding_messages(&result);
+    assert_eq!(findings.len(), 1, "{result:#}");
+    assert!(
+        findings[0].0 == "#29" && findings[0].1.contains("0.061"),
         "{result:#}"
     );
     assert!(

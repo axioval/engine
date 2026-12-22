@@ -1,6 +1,8 @@
 //! Corridor ends over real Axiolid geometry: the region skeleton of a
 //! space's footprint, the wall each end runs into, and windows against it.
 
+mod invented;
+
 use axiolid_core::Point3;
 use axiolid_mesh::TriMesh;
 use axioval_axiolid::{AxiolidGeometry, AxiolidPlanSpanService};
@@ -180,19 +182,42 @@ fn a_tessellated_subject_widens_its_contact() {
     assert!((window.facing().upper_metres() - (1.0 + 2.0 * deviation)).abs() < 1e-6);
 }
 
+/// A corridor with a square end at x = 0 and a round one at x = 20, as
+/// chords of a circle of 1 m: only the square end has a wall, however far
+/// the chords run along the round one.
 #[test]
-fn a_tessellated_space_or_an_unknown_subject_is_refused() {
+fn a_curved_end_wall_is_undecided_and_an_unknown_subject_refused() {
+    for chords in [5_u32, 8, 24] {
+        let step = std::f64::consts::PI / f64::from(chords);
+        let mut plan = vec![[0.0, 0.0], [20.0, 0.0]];
+        plan.extend((1..chords).map(|index| {
+            let (sin, cos) = (step * f64::from(index)).sin_cos();
+            [20.0 + sin, 1.0 - cos]
+        }));
+        plan.extend([[20.0, 2.0], [0.0, 2.0]]);
+        let mesh = invented::AS_WRITTEN.place(invented::prism(plan, [0.0, 3.0], false));
+        let deviation = 1.01 * (1.0 - (0.5 * step).cos());
+        let geometry = AxiolidGeometry::new().with_tessellated_mesh(id("round"), mesh, deviation);
+        let ends = ends(geometry, "round", &[]);
+        let (mut square, mut round) = (0, 0);
+        for end in ends.ends() {
+            match end.wall() {
+                EndWall::Decided { start, end, .. } => {
+                    assert!(
+                        start[0].abs() < 1e-6 && end[0].abs() < 1e-6,
+                        "{chords}: {ends:?}"
+                    );
+                    square += 1;
+                }
+                EndWall::Undecided(_) => round += 1,
+            }
+        }
+        assert!(square == 1 && round >= 1, "{chords}: {ends:?}");
+    }
     let service = AxiolidPlanSpanService::new(
-        AxiolidGeometry::new()
-            .with_tessellated_mesh(id("round"), cuboid(0.0, 0.0, 20.0, 2.0, 3.0), 0.01)
-            .with_mesh(id("hall"), cuboid(0.0, 0.0, 20.0, 2.0, 3.0)),
+        AxiolidGeometry::new().with_mesh(id("hall"), cuboid(0.0, 0.0, 20.0, 2.0, 3.0)),
         source(),
     );
-    let request = CorridorEndRequest::try_new(id("round"), []).unwrap();
-    assert!(matches!(
-        service.measure_corridor_ends(&request),
-        Err(PlanSpanError::Unavailable(_))
-    ));
     let request = CorridorEndRequest::try_new(id("hall"), [id("ghost")]).unwrap();
     assert!(matches!(
         service.measure_corridor_ends(&request),

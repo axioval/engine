@@ -183,6 +183,14 @@ All notable changes are documented here. This project follows Semantic Versionin
   hung on another crate turning on `serde_json`'s `float_roundtrip`: a host
   using `axioval-ir` without the geometry kernel read some values one step
   off ([#201](https://github.com/axioval/engine/issues/201)).
+- Recesses, plan sections and corridor ends are measured for footprints whose
+  corners rounded, for bodies far from the origin and for tessellations, as
+  intervals within what they are known by. Only what that leaves open refuses
+  or stays undecided: whether a pier parts two recesses, whether two
+  tessellated spaces share a section, whether an edge is a chord of a curved
+  end wall. A pocket no deeper than a tessellation is known by is an
+  uncertain member of `recesses`
+  ([#541](https://github.com/axioval/engine/issues/541)).
 - `axioval:derived.adjacent-space` decides openings and spaces that are
   tessellations within their deviations, instead of refusing every one of
   them: only an opening at the end of a space's face, two spaces beginning

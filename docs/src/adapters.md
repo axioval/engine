@@ -822,9 +822,8 @@ that of one another are one, and what both leave open counts as deviation.
 Such a footprint's area and perimeter are intervals holding the ones meant,
 never exact, also where the overlay could unite the coordinates as they are.
 A slit no wider than twice the rounding is none; one hardly wider leaves the
-perimeter unavailable. Coverage, sections and recesses need an exact
-footprint and refuse one the overlay cannot unite as written, naming the
-rounded corners.
+perimeter unavailable. Recesses, sections and corridor ends are read of the
+same footprint, about a point of its own where it lies far out (#541).
 
 An uncovered area is the footprint less its overlap with the union of the
 cover's footprints grown by a radius `r`. A disc has no exact polygon, so each
@@ -1058,12 +1057,22 @@ boundary follow the hull in order, and between two consecutive ones any
 further vertices bound a pocket; its mouth joins the two, its depth is the
 farthest pocket vertex from the mouth's line. Pockets shallower than 1e-6 m
 are the overlay's grid rounding (axiolid/kernel#173), not recesses; holes are
-not walked, and a tessellated footprint refuses. A section is the overlay
+not walked. The outline of a footprint known within `d`, a tessellation or
+one whose corners rounded, surely comes to its hull where it is measured on
+it, and surely does not where it lies more than `4d` off (#541): the width
+and the depth are intervals over where the mouth may begin and end. A pocket
+between the two may be none, which is what the rounding of corners makes it,
+while a tessellation's is stated with a depth from zero; whether an outline
+that near parts two recesses is undecided and refuses, naming the place. A
+section is the overlay
 intersection of the footprints, its sides those of its least-area rectangle,
 bounded as above and stated only when the orientation is unique: a section
-whose least-area orientation is tied may have other sides and is refused. A
-tessellated member refuses too, since the short side of a least-area
-rectangle does not grow monotonically with the shape.
+whose least-area orientation is tied may have other sides and is refused.
+Footprints known within deviations are each shrunk and grown by their own:
+the true section lies between the intersections of both, and its rectangle is
+bounded over every shape between their hulls. Rounded footprints overlapping
+by no more than their rounding share no section; a tessellation leaves that
+undecided.
 
 `AxiolidPlanAreaService` measures the area outside bands with the same
 overlay: each band is the convex hull of its two footprints' vertices,
@@ -1104,11 +1113,14 @@ certified; the axis itself is approximate. An end's wall is decided only
 when the path stops at it (the end lies no farther from it than its
 clearance and two spacings) and rays from the end within 20° either side
 of the path's direction, taken one clearance back along it, all meet the
-kernel's wall first; otherwise it is undecided. A tessellated space is
-refused: its edges are chords of a curved wall. Each subject's gap and
-facing length are measured on its own footprint, exactly for a planar mesh;
-a tessellated subject widens the gap by its chord deviation `d` and the
-facing by `2d`.
+kernel's wall first; otherwise it is undecided. A space known within `d` is
+walked over its measured outline, corners within `2d` of the line through
+their neighbours dropped too. An edge of a tessellation is a wall only
+between two corners too sharp for an arc within `d` of its chords; any other
+may be a chord of a curved wall, and its end is undecided. Each subject's
+gap and facing length are measured on its own footprint, exactly for a
+planar mesh; what the subject and the wall's ends are known within widens
+both.
 
 `AxiolidPlanAreaService` also measures a footprint's perimeter: the
 union's boundary, holes included, exact when every segment runs along an

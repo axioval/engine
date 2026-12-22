@@ -167,33 +167,26 @@ pub(crate) fn footprint(
 /// Pairs of an outline's edge and a triangle's edge compared at most.
 const MAX_PAIRS: usize = 200_000_000;
 
-/// The `(least, greatest)` length of the outline of the footprint meant,
-/// where every corner of `soup` lies within `d` of its own and `polygons` is
-/// `soup`'s footprint; `Err` says why there is none.
-///
-/// Corners of the outline within `4d` of the last one kept are left out,
-/// which moves the outline by at most that and `d` to `5d`. Around each of
-/// its edges `e` lies a strip of half width `d`, and the outline meant runs
-/// in the strips. The strips of two edges not next to one another must not
-/// meet, or the outline may close there or open, and there is no bound.
-///
-/// - **Least.** The strips of two edges meeting at the angle `a` part at
-///   `d cot(a / 2)` from their corner; their ends reach `d` past it. The
-///   outline crosses the strip of `e` between two square cuts
-///   `d (1 + cot(a / 2))` from its ends, so it is at least that much shorter
-///   than `e` there, and no two such stretches share any of it.
-/// - **Greatest.** Within a strip the outline runs along edges of the
-///   triangles meant. A piece is no longer than its run along `e` and across
-///   it together. The runs along add up to `|e| + 2d` at most, the outline
-///   passing each place of the strip once (a fold in it would be a slit
-///   within the strip, which is rounding); the runs across to `2d`
-///   for each triangle edge in the strip, however many pieces of it the
-///   outline takes.
-pub(crate) fn outline_length(
-    polygons: &[Polygon],
-    soup: &[Triangle],
+/// The outlines of a footprint whose corners may lie `d` off, as strips
+/// about their edges that keep apart: the outline meant runs in them, once
+/// through each.
+struct Strips {
+    /// Each ring's corners, those within `4d` of the last kept left out.
+    outlines: Vec<Vec<Point2>>,
+    /// `(from, to, ring, position in it)`, by their least x.
+    edges: Vec<(Point2, Point2, usize, usize)>,
+    /// How far the outline meant may lie from these.
     d: f64,
-) -> Result<(f64, f64), &'static str> {
+}
+
+/// Why the outline meant of a footprint known within `d` is not the one
+/// measured but for `d`: parts of it that near may be joined or apart.
+pub(crate) fn pinched(polygons: &[Polygon], d: f64) -> Option<&'static str> {
+    strips(polygons, d).err()
+}
+
+/// The [`Strips`] of `polygons`, or why two that are no neighbours meet.
+fn strips(polygons: &[Polygon], d: f64) -> Result<Strips, &'static str> {
     let mut left_out = false;
     let mut outlines: Vec<Vec<Point2>> = Vec::new();
     for ring in rings(polygons) {
@@ -241,6 +234,37 @@ pub(crate) fn outline_length(
     }) {
         return Err("two parts of its outline lie within the rounding of its coordinates");
     }
+    Ok(Strips { outlines, edges, d })
+}
+
+/// The `(least, greatest)` length of the outline of the footprint meant,
+/// where every corner of `soup` lies within `d` of its own and `polygons` is
+/// `soup`'s footprint; `Err` says why there is none.
+///
+/// Corners of the outline within `4d` of the last one kept are left out,
+/// which moves the outline by at most that and `d` to `5d`. Around each of
+/// its edges `e` lies a strip of half width `d`, and the outline meant runs
+/// in the strips. The strips of two edges not next to one another must not
+/// meet, or the outline may close there or open, and there is no bound.
+///
+/// - **Least.** The strips of two edges meeting at the angle `a` part at
+///   `d cot(a / 2)` from their corner; their ends reach `d` past it. The
+///   outline crosses the strip of `e` between two square cuts
+///   `d (1 + cot(a / 2))` from its ends, so it is at least that much shorter
+///   than `e` there, and no two such stretches share any of it.
+/// - **Greatest.** Within a strip the outline runs along edges of the
+///   triangles meant. A piece is no longer than its run along `e` and across
+///   it together. The runs along add up to `|e| + 2d` at most, the outline
+///   passing each place of the strip once (a fold in it would be a slit
+///   within the strip, which is rounding); the runs across to `2d`
+///   for each triangle edge in the strip, however many pieces of it the
+///   outline takes.
+pub(crate) fn outline_length(
+    polygons: &[Polygon],
+    soup: &[Triangle],
+    d: f64,
+) -> Result<(f64, f64), &'static str> {
+    let Strips { outlines, edges, d } = strips(polygons, d)?;
     let least = outlines
         .iter()
         .flat_map(|points| {

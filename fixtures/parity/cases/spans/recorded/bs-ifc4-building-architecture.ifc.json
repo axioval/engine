@@ -370,6 +370,100 @@
     {
       "evidence": [
         {
+          "exact": true,
+          "locator": "axioval:measured/well_section_area;members=@member_path: well_section_area:ifc-step:bs-ifc4-building-architecture.ifc/#45",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "well_requirements;members=@member_path;requirements=@requirements#1",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "c61d86bd-5c09-5057-b32d-d7566082b273",
+      "message": "the 2 stacked spaces share no plan section, so the well is not contiguous",
+      "object_id": {
+        "local_id": "#45",
+        "source": {
+          "document": "bs-ifc4-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#135",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#85",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "light-well-storeys",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
+          "locator": "axioval:measured/well_section_area;members=@member_path: well_section_area:ifc-step:bs-ifc4-building-architecture.ifc/#81",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "well_requirements;members=@member_path;requirements=@requirements#1",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "8b07a2ba-b7ad-5ee7-893c-59ad19aebe05",
+      "message": "the 2 stacked spaces share no plan section, so the well is not contiguous",
+      "object_id": {
+        "local_id": "#81",
+        "source": {
+          "document": "bs-ifc4-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#135",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#85",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "light-well-zones",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
           "exact": false,
           "locator": "parking_bay;min_width=@min_width;max_width=@max_width;min_length=@min_length;max_length=@max_length;min_height=@min_height;max_height=@max_height;aisles=@aisles;aisle_reach=@aisle_reach;orientation=@orientation;angle_tolerance=@angle_tolerance;obstacles=@obstacles;obstruction_reach=@obstruction_reach;end_obstructions=@end_obstructions;side_obstructions=@side_obstructions;applies_when=@applies_when;orientations=@orientations;end_states=@end_states;side_states=@side_states;side_zone_length=@side_zone_length;neighbour_reach=@neighbour_reach;selection=@selection#1",
           "source": {
@@ -1316,6 +1410,29 @@
     {
       "evidence": [
         {
+          "exact": false,
+          "locator": "recesses;requirements=@requirements#1",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "e4704ada-24dc-5296-8069-abf7a6db4df7",
+      "message": "recess at (8.150, 7.600)-(8.150, 8.300) is between 0.699992 m and 0.700008 m wide and between 0.449994 m and 0.450004 m deep; row 0 requires at least 1 m",
+      "object_id": {
+        "local_id": "#85",
+        "source": {
+          "document": "bs-ifc4-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "rule_id": "recess-spaces",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
           "exact": true,
           "locator": "axiolid:distance:horizontal:ifc-step:bs-ifc4-building-architecture.ifc/#182:ifc-step:bs-ifc4-building-architecture.ifc/#228",
           "source": {
@@ -1470,30 +1587,6 @@
       "rule_id": "light-well-contents"
     },
     {
-      "message": "the shared plan section cannot be measured: plan span unavailable: ifc-step:bs-ifc4-building-architecture.ifc/#135 is written with corners rounded apart, so the width of a section through it is not bounded",
-      "object_id": {
-        "local_id": "#45",
-        "source": {
-          "document": "bs-ifc4-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "light-well-storeys"
-    },
-    {
-      "message": "the shared plan section cannot be measured: plan span unavailable: ifc-step:bs-ifc4-building-architecture.ifc/#135 is written with corners rounded apart, so the width of a section through it is not bounded",
-      "object_id": {
-        "local_id": "#81",
-        "source": {
-          "document": "bs-ifc4-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "light-well-zones"
-    },
-    {
       "message": "how many of its ends are obstructed is unknown, one allowed: ifc-step:bs-ifc4-building-architecture.ifc/#228, ifc-step:bs-ifc4-building-architecture.ifc/#285, ifc-step:bs-ifc4-building-architecture.ifc/#53, ifc-step:bs-ifc4-building-architecture.ifc/#85 may obstruct them",
       "object_id": {
         "local_id": "#116",
@@ -1504,30 +1597,6 @@
       },
       "reason": "incomplete_evidence",
       "rule_id": "parking-oriented"
-    },
-    {
-      "message": "the recesses of ifc-step:bs-ifc4-building-architecture.ifc/#135 cannot be measured: plan span unavailable: ifc-step:bs-ifc4-building-architecture.ifc/#135 is written with corners rounded apart: its edges make and hide recesses, so none are measured",
-      "object_id": {
-        "local_id": "#135",
-        "source": {
-          "document": "bs-ifc4-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "recess-spaces"
-    },
-    {
-      "message": "the recesses of ifc-step:bs-ifc4-building-architecture.ifc/#85 cannot be measured: plan span unavailable: ifc-step:bs-ifc4-building-architecture.ifc/#85 is written with corners rounded apart: its edges make and hide recesses, so none are measured",
-      "object_id": {
-        "local_id": "#85",
-        "source": {
-          "document": "bs-ifc4-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "recess-spaces"
     },
     {
       "message": "minimum spacing: whether every parallel pair stands 2 m apart is unknown: ifc-step:bs-ifc4-building-architecture.ifc/#158 and ifc-step:bs-ifc4-building-architecture.ifc/#182 may be closer than 2 m (1.2 m)",
@@ -1601,17 +1670,17 @@
     },
     {
       "checked": 1,
-      "failed": 0,
-      "not_evaluated": 1,
+      "failed": 1,
+      "not_evaluated": 0,
       "rule_id": "light-well-storeys",
-      "status": "not_evaluated"
+      "status": "failed"
     },
     {
       "checked": 1,
-      "failed": 0,
-      "not_evaluated": 1,
+      "failed": 1,
+      "not_evaluated": 0,
       "rule_id": "light-well-zones",
-      "status": "not_evaluated"
+      "status": "failed"
     },
     {
       "checked": 5,
@@ -1643,10 +1712,10 @@
     },
     {
       "checked": 2,
-      "failed": 0,
-      "not_evaluated": 2,
+      "failed": 1,
+      "not_evaluated": 0,
       "rule_id": "recess-spaces",
-      "status": "not_evaluated"
+      "status": "failed"
     },
     {
       "checked": 1,

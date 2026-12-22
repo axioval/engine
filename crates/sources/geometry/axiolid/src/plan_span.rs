@@ -76,6 +76,11 @@ use axioval_engine::{
 };
 use axioval_ir::{Evidence, ObjectId, SourceId};
 
+mod recesses;
+mod section;
+
+use self::recesses::Bounded;
+use self::section::{Known, Shared};
 use crate::corridor_end::corridor_ends;
 use crate::geometry::{AxiolidGeometry, Extent, ROUNDED_WITHIN, Triangle};
 use crate::plan_area::{AxiolidPlanAreaService, Footprint, band, tolerance};
@@ -115,6 +120,12 @@ impl AxiolidPlanSpanService {
 
     pub(crate) fn footprint(&self, object: &ObjectId) -> Result<Footprint, PlanSpanError> {
         self.footprints.measure(object).map_err(unread)
+    }
+
+    /// The object's footprint about `origin`, over settled corners where they
+    /// rounded ([`AxiolidPlanAreaService::known`]).
+    fn known(&self, object: &ObjectId, origin: [f64; 2]) -> Result<Footprint, PlanSpanError> {
+        self.footprints.known(object, origin).map_err(unread)
     }
 
     /// The object's plan triangles and their deviation, whose union nobody
@@ -525,7 +536,7 @@ const ONE_ORIENTATION: f64 = 1e-3;
 /// 3. So for a `reach` with `A > T` at that distance inside both ends of
 ///    every stretch longer than twice it, every `t` with `A(t) <= T` lies
 ///    within `2 * reach` of an edge angle with `A <= T`. The reach is sought by
-///    doubling, up to [`ONE_ORIENTATION`].
+///    doubling, up to `most_turn`.
 /// 4. An extent changes by at most `D` per radian. So the sides of the
 ///    shape's rectangle lie within `2 D reach + 2d` of those at such an edge
 ///    angle, its centre, two midpoints of such extents along turned axes, within three times that,
@@ -533,8 +544,14 @@ const ONE_ORIENTATION: f64 = 1e-3;
 ///
 /// The hull over all those edge angles, their quarter turns matched, holds
 /// the true rectangle; they are one orientation where none lies farther
-/// than [`ONE_ORIENTATION`] from the chosen one.
-fn rounded_rectangle(points: &[Point2], chosen: &Chosen, deviation: f64) -> Option<Enclosing> {
+/// than `most_turn` from the chosen one: [`ONE_ORIENTATION`] for corners that
+/// rounded.
+fn rounded_rectangle(
+    points: &[Point2],
+    chosen: &Chosen,
+    deviation: f64,
+    most_turn: f64,
+) -> Option<Enclosing> {
     use std::f64::consts::FRAC_PI_2;
     let hull = hull_of(points.iter().map(|p| (p.x, p.y)).collect());
     if hull.len() < 3 {
@@ -585,7 +602,7 @@ fn rounded_rectangle(points: &[Point2], chosen: &Chosen, deviation: f64) -> Opti
     };
     while !clear(reach) {
         reach *= 2.0;
-        if reach > ONE_ORIENTATION {
+        if reach > most_turn {
             return None;
         }
     }
@@ -613,7 +630,7 @@ fn rounded_rectangle(points: &[Point2], chosen: &Chosen, deviation: f64) -> Opti
         }
     }
     let turn = turn + 2.0 * reach;
-    (turn <= ONE_ORIENTATION).then_some(Enclosing {
+    (turn <= most_turn).then_some(Enclosing {
         centre: chosen.centre,
         radius: radius + 3.0 * slack,
         axes: chosen.axes,
@@ -716,8 +733,15 @@ fn rectangle_near(points: &[Point2], deviation: f64) -> Result<Enclosing, Rectan
     // Within what a mesh far out rounded by, then as corners rounded before.
     if deviation > 0.0
         && deviation <= ROUNDED_WITHIN
-        && let Some(rounded) = rounded_rectangle(points, &chosen, deviation)
-            .or_else(|| rounded_rectangle(points, &chosen, deviation + corner_rounding(points)))
+        && let Some(rounded) = rounded_rectangle(points, &chosen, deviation, ONE_ORIENTATION)
+            .or_else(|| {
+                rounded_rectangle(
+                    points,
+                    &chosen,
+                    deviation + corner_rounding(points),
+                    ONE_ORIENTATION,
+                )
+            })
     {
         return Ok(rounded);
     }
@@ -744,7 +768,7 @@ fn rectangle_near(points: &[Point2], deviation: f64) -> Result<Enclosing, Rectan
         }
         if orientation == RectangleOrientation::Tied {
             let rounding = corner_rounding(points);
-            if let Some(rounded) = rounded_rectangle(points, &chosen, rounding) {
+            if let Some(rounded) = rounded_rectangle(points, &chosen, rounding, ONE_ORIENTATION) {
                 return Ok(rounded);
             }
         }
@@ -1024,13 +1048,8 @@ impl PlanSpanService for AxiolidPlanSpanService {
         )
     }
     fn measure_recesses(&self, object: &ObjectId) -> Result<PlanRecesses, PlanSpanError> {
-        let footprint = self.footprint(object)?;
-        if footprint.deviation > 0.0 {
-            return Err(PlanSpanError::Unavailable(format!(
-                "{object} {}: its edges make and hide recesses, so none are measured",
-                footprint.inexact()
-            )));
-        }
+        let about = self.footprints.origin_of(object);
+        let footprint = self.known(object, about)?;
         let polygons = Self::polygons(object, &footprint.soup)?;
         if polygons.is_empty() {
             return Err(PlanSpanError::Unavailable(format!(
@@ -1039,7 +1058,33 @@ impl PlanSpanService for AxiolidPlanSpanService {
         }
         let mut recesses = Vec::new();
         let origin = self.footprints.local_origin(&object.source);
-        for (a, b, width, depth) in pockets(&polygons) {
+        let found: Vec<Bounded> = if footprint.deviation > 0.0 {
+            recesses::recesses(&polygons, footprint.deviation, footprint.is_rounded()).map_err(
+                |why| {
+                    PlanSpanError::Unavailable(format!(
+                        "{object} {}, known within {:.1e} m: {why}",
+                        footprint.inexact(),
+                        footprint.deviation
+                    ))
+                },
+            )?
+        } else {
+            pockets(&polygons)
+                .into_iter()
+                .map(|(a, b, width, depth)| Bounded {
+                    mouth: [a, b],
+                    width: (width, width),
+                    depth: (depth, depth),
+                })
+                .collect()
+        };
+        for Bounded {
+            mouth: [a, b],
+            width,
+            depth,
+        } in found
+        {
+            let [a, b] = [a, b].map(|(x, y)| (x + about[0], y + about[1]));
             let (shown_a, shown_b) = (origin.to_model([a.0, a.1]), origin.to_model([b.0, b.1]));
             let locator = format!(
                 "plan-recess:{object}:({:.6},{:.6})-({:.6},{:.6})",
@@ -1047,53 +1092,68 @@ impl PlanSpanService for AxiolidPlanSpanService {
             );
             recesses.push(PlanRecess::try_new(
                 [[a.0, a.1], [b.0, b.1]],
-                self.length(width, 0.0, format!("{locator}:width"))?,
-                self.length(depth, 0.0, format!("{locator}:depth"))?,
+                self.interval(width, format!("{locator}:width"))?,
+                self.interval(depth, format!("{locator}:depth"))?,
             )?);
         }
         let locator = format!("plan-recesses:{object}:{}", recesses.len());
         PlanRecesses::try_new(
             object.clone(),
             recesses,
-            Evidence::exact(object.source.clone(), locator),
+            Evidence {
+                source: object.source.clone(),
+                locator,
+                exact: footprint.deviation == 0.0,
+                witness: None,
+            },
         )
     }
 
     fn measure_section(&self, objects: &[ObjectId]) -> Result<PlanSection, PlanSpanError> {
         let tolerance = tolerance()
             .map_err(|_| PlanSpanError::Unavailable("invalid overlay tolerance".into()))?;
-        let mut section: Option<Vec<Polygon>> = None;
+        // The section is one place, so all are measured about one point.
+        let about = objects
+            .first()
+            .map_or([0.0, 0.0], |object| self.footprints.origin_of(object));
+        let mut footprints = Vec::with_capacity(objects.len());
         for object in objects {
-            let footprint = self.footprint(object)?;
-            // The short side of a minimum-area rectangle does not grow
-            // monotonically with the set, so a chord band cannot bound it.
-            if footprint.deviation > 0.0 {
-                return Err(PlanSpanError::Unavailable(format!(
-                    "{object} {}, so the width of a section through it is not bounded",
-                    footprint.inexact()
-                )));
-            }
-            let own = Self::polygons(object, &footprint.soup)?;
-            if own.is_empty() {
+            let footprint = self.known(object, about)?;
+            let polygons = Self::polygons(object, &footprint.soup)?;
+            if polygons.is_empty() {
                 return Err(PlanSpanError::Unavailable(format!(
                     "{object} has no footprint (no body)"
                 )));
             }
+            footprints.push((footprint, polygons));
+        }
+        if footprints.iter().any(|(known, _)| known.deviation > 0.0) {
+            return self.bounded_section(objects, footprints, tolerance);
+        }
+        let mut section: Option<Vec<Polygon>> = None;
+        for (_, own) in &footprints {
             section = Some(match section {
-                None => own,
+                None => own.clone(),
                 Some(current) if current.is_empty() => current,
-                Some(current) => intersect(current, own, tolerance).map_err(|refusal| {
-                    PlanSpanError::Unavailable(format!(
-                        "the section through {object} cannot be computed{}",
-                        refusal.note()
-                    ))
-                })?,
+                Some(current) => match intersect(current, own.clone(), tolerance) {
+                    Ok(shared) => shared,
+                    // The corners of one may lie nanometres off another's.
+                    Err(refusal) if !refusal.is_budget() => {
+                        return self.bounded_section(objects, footprints, tolerance);
+                    }
+                    Err(refusal) => {
+                        return Err(PlanSpanError::Unavailable(format!(
+                            "the section through {} cannot be computed{}",
+                            listed(objects),
+                            refusal.note()
+                        )));
+                    }
+                },
             });
         }
         let polygons = section.unwrap_or_default();
         let area: f64 = polygons.iter().map(polygon_area).sum();
-        let names: Vec<String> = objects.iter().map(ToString::to_string).collect();
-        let locator = format!("plan-section:{}", names.join(","));
+        let locator = format!("plan-section:{}", listed(objects));
         let sides = if polygons.is_empty() || area <= 0.0 {
             None
         } else {
@@ -1130,14 +1190,15 @@ impl PlanSpanService for AxiolidPlanSpanService {
         &self,
         request: &CorridorEndRequest,
     ) -> Result<CorridorEnds, PlanSpanError> {
-        let space = self.footprint(request.space())?;
+        let about = self.footprints.origin_of(request.space());
+        let space = self.known(request.space(), about)?;
         let subjects = request
             .subjects()
             .iter()
-            .map(|subject| Ok((subject.clone(), self.footprint(subject)?)))
+            .map(|subject| Ok((subject.clone(), self.known(subject, about)?)))
             .collect::<Result<Vec<_>, PlanSpanError>>()?;
         let origin = self.footprints.local_origin(&request.space().source);
-        corridor_ends(request, &space, &subjects, origin)
+        corridor_ends(request, &space, &subjects, (about, origin))
     }
 
     fn measure_side_distances(
@@ -1148,7 +1209,71 @@ impl PlanSpanService for AxiolidPlanSpanService {
     }
 }
 
+/// The objects as evidence and refusals list them.
+fn listed(objects: &[ObjectId]) -> String {
+    let names: Vec<String> = objects.iter().map(ToString::to_string).collect();
+    names.join(",")
+}
+
+/// `(lower, upper)` with the rounding of either sum taken outward: a part in
+/// a billion, far more than sums of a few thousand terms round by.
+fn two_sided(lower: f64, upper: f64) -> (f64, f64) {
+    (lower * (1.0 - 1e-9), upper * (1.0 + 1e-9))
+}
+
 impl AxiolidPlanSpanService {
+    /// The section through footprints of which one is known only within a
+    /// deviation, or whose corners lie nanometres off one another: every
+    /// other one is then read within its coordinates' rounding (see
+    /// [`section`]).
+    fn bounded_section(
+        &self,
+        objects: &[ObjectId],
+        footprints: Vec<(Footprint, Vec<Polygon>)>,
+        tolerance: axiolid_core::Tolerance,
+    ) -> Result<PlanSection, PlanSpanError> {
+        let rounded = footprints.iter().all(|(known, _)| known.is_rounded());
+        let known: Vec<Known> = footprints
+            .into_iter()
+            .map(|(footprint, polygons)| Known {
+                deviation: if footprint.deviation > 0.0 {
+                    footprint.deviation
+                } else {
+                    coordinate_rounding(footprint.soup.iter().flatten())
+                },
+                polygons,
+            })
+            .collect();
+        let shared = section::section(&known, rounded, tolerance).map_err(|why| {
+            PlanSpanError::Unavailable(format!("the footprints of {}: {why}", listed(objects)))
+        })?;
+        let locator = format!("plan-section:{}", listed(objects));
+        let (area, sides) = match shared {
+            Shared::Nothing => ((0.0, 0.0), None),
+            Shared::Section {
+                area,
+                sides: [short, long],
+            } => (
+                area,
+                Some((
+                    self.interval(short, format!("{locator}:width"))?,
+                    self.interval(long, format!("{locator}:length"))?,
+                )),
+            ),
+        };
+        PlanSection::try_new(
+            objects.to_vec(),
+            area,
+            sides,
+            Evidence {
+                source: self.source.clone(),
+                locator: format!("{locator}:area"),
+                exact: area == (0.0, 0.0),
+                witness: None,
+            },
+        )
+    }
+
     /// The plan union of `object`'s triangles.
     fn polygons(object: &ObjectId, soup: &[Triangle]) -> Result<Vec<Polygon>, PlanSpanError> {
         let tolerance = tolerance()
@@ -1357,7 +1482,9 @@ mod tests {
                 halves: kernel.half_extents,
             };
             assert!(hull.len() >= 3);
-            let Some(rounded) = super::rounded_rectangle(&moved, &chosen, deviation) else {
+            let Some(rounded) =
+                super::rounded_rectangle(&moved, &chosen, deviation, super::ONE_ORIENTATION)
+            else {
                 open += 1;
                 continue;
             };

@@ -621,7 +621,8 @@ impl PlanMeasures {
                     None => (absent("row"), absent("required")),
                 };
                 MeasuredMember {
-                    certain: true,
+                    // One no deeper than it is known within may be none.
+                    certain: depth.lower_metres() > 0.0,
                     exact,
                     fields: BTreeMap::from([
                         (

@@ -121,6 +121,81 @@
     {
       "evidence": [
         {
+          "exact": true,
+          "locator": "axioval:measured/well_section_area;members=@member_path: well_section_area:ifc-step:bs-ifc4-building-structural.ifc/#45",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "well_requirements;members=@member_path;requirements=@requirements#1",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "76ba56ab-bf8d-5c66-897a-680baa6cf0d5",
+      "message": "the 6 stacked spaces share no plan section, so the well is not contiguous",
+      "object_id": {
+        "local_id": "#45",
+        "source": {
+          "document": "bs-ifc4-building-structural.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#112",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#131",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#147",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#50",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#69",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#93",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "light-well-contents",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
           "exact": false,
           "locator": "wall_spacing;members=@members;member_path=@member_path;angle_tolerance=@angle_tolerance;minimum=@minimum;maximum=@maximum;footprints=@footprints;footprint_path=@footprint_path;uncovered_above=@uncovered_above#3",
           "source": {
@@ -160,18 +235,6 @@
   ],
   "not_evaluated": [
     {
-      "message": "the shared plan section cannot be measured: plan span unavailable: ifc-step:bs-ifc4-building-structural.ifc/#112 is written with corners rounded apart, so the width of a section through it is not bounded",
-      "object_id": {
-        "local_id": "#45",
-        "source": {
-          "document": "bs-ifc4-building-structural.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "light-well-contents"
-    },
-    {
       "message": "ifc-step:bs-ifc4-building-structural.ifc/#45 reaches no space through IfcRelAggregates",
       "object_id": {
         "local_id": "#45",
@@ -182,30 +245,6 @@
       },
       "reason": "incomplete_evidence",
       "rule_id": "light-well-storeys"
-    },
-    {
-      "message": "the recesses of ifc-step:bs-ifc4-building-structural.ifc/#112 cannot be measured: plan span unavailable: ifc-step:bs-ifc4-building-structural.ifc/#112 is written with corners rounded apart: its edges make and hide recesses, so none are measured",
-      "object_id": {
-        "local_id": "#112",
-        "source": {
-          "document": "bs-ifc4-building-structural.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "recess-slabs"
-    },
-    {
-      "message": "the recesses of ifc-step:bs-ifc4-building-structural.ifc/#147 cannot be measured: plan span unavailable: ifc-step:bs-ifc4-building-structural.ifc/#147 is written with corners rounded apart: its edges make and hide recesses, so none are measured",
-      "object_id": {
-        "local_id": "#147",
-        "source": {
-          "document": "bs-ifc4-building-structural.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "recess-slabs"
     },
     {
       "message": "minimum spacing: whether every parallel pair stands 1 m apart is unknown: ifc-step:bs-ifc4-building-structural.ifc/#112 and ifc-step:bs-ifc4-building-structural.ifc/#147 may be closer than 1 m (0 m)",
@@ -296,10 +335,10 @@
     },
     {
       "checked": 1,
-      "failed": 0,
-      "not_evaluated": 1,
+      "failed": 1,
+      "not_evaluated": 0,
       "rule_id": "light-well-contents",
-      "status": "not_evaluated"
+      "status": "failed"
     },
     {
       "checked": 1,
@@ -339,9 +378,9 @@
     {
       "checked": 4,
       "failed": 0,
-      "not_evaluated": 2,
+      "not_evaluated": 0,
       "rule_id": "recess-slabs",
-      "status": "not_evaluated"
+      "status": "passed"
     },
     {
       "checked": 0,

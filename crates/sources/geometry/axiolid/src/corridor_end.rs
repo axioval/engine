@@ -22,13 +22,25 @@
 //! it) must first meet the same run. Otherwise the wall is undecided, never
 //! guessed.
 //!
-//! Only an exact footprint has walls: a tessellated one's edges are chords
-//! of a curved wall, so a tessellated space refuses. A subject is measured
+//! A space known within `d` (#541), a tessellation or one whose corners
+//! rounded, has the walls of its measured outline, corners within `2d` of the
+//! line through their neighbours left out: the true outline lies within `D`
+//! of what is left, `d` and the farthest corner left out from it. Such a
+//! space refuses where two parts of its outline lie so near that they may
+//! meet. A chord approximation's edge is a wall only between two corners no
+//! curve could be: an arc turning by `a` where two chords meet, the shorter
+//! `l` long, leaves its chords by `l / 2 tan(a / 4)`, so where that exceeds
+//! `d` the outline has a corner there. Any other edge may be a chord of a
+//! curved wall, and the end is undecided.
+//!
+//! A subject is measured
 //! on its own footprint: its plan gap to the wall segment and the length of
 //! the segment it faces (its projection onto the wall's line, clipped to
-//! the segment), exact for a planar mesh; a tessellated subject widens the
-//! gap by its chord deviation `d` and the facing length by `2d`, since each
-//! end of its projection moves by at most `d`.
+//! the segment), exact for a planar mesh. A subject known within `e` moves by
+//! that, and the segment's ends by `D`: the gap widens by `D + e`. The wall's
+//! line then turns by at most `2D` over its length `w`, so each end of a
+//! subject reaching `f` from the wall's start moves along it by
+//! `e + D + 2D f / w`, and the facing length by twice that.
 
 use axiolid_core::Point2;
 use axiolid_overlay::{Polygon, Ring};
@@ -38,6 +50,7 @@ use axioval_engine::{
 };
 use axioval_ir::{Evidence, ObjectId};
 
+use crate::plan_area::rounded::pinched;
 use crate::plan_area::{Footprint, tolerance};
 use crate::planar::{footprint_polygons, ring_segments};
 
@@ -63,32 +76,40 @@ const REFINEMENTS: usize = 4;
 /// through its neighbours; well below the overlay's own grid snapping.
 const COLLINEAR: f64 = 1e-9;
 
+/// A point stated about `about` where it lies.
+fn placed(point: Point, about: [f64; 2]) -> [f64; 2] {
+    [point.0 + about[0], point.1 + about[1]]
+}
+
 /// The corridor ends of `space`'s footprint, with every subject measured
-/// against each decided end wall.
+/// against each decided end wall; both are stated about `about`.
 pub(crate) fn corridor_ends(
     request: &CorridorEndRequest,
     space: &Footprint,
     subjects: &[(ObjectId, Footprint)],
-    origin: axioval_engine::LocalOrigin,
+    (about, origin): ([f64; 2], axioval_engine::LocalOrigin),
 ) -> Result<CorridorEnds, PlanSpanError> {
     let named = request.space();
-    if space.deviation > 0.0 && space.deviation <= space.rounding {
+    let measured = polygons(named, space)?;
+    if space.deviation > 0.0
+        && let Some(why) = pinched(&measured, space.deviation)
+    {
         return Err(PlanSpanError::Unavailable(format!(
-            "{named} {}, so no end wall can be named",
-            space.inexact()
+            "{named} {}, known within {:.1e} m, so no end wall can be named: {why}",
+            space.inexact(),
+            space.deviation
         )));
     }
-    if space.deviation > 0.0 {
-        return Err(PlanSpanError::Unavailable(format!(
-            "{named} is tessellated: its footprint's edges are chords of a curved wall, \
-             so no end wall can be named"
-        )));
-    }
-    let region: Vec<Polygon> = polygons(named, space)?
+    let region: Vec<Polygon> = measured
         .iter()
-        .map(simplified)
+        .map(|polygon| simplified(polygon, 2.0 * space.deviation))
         .filter(|polygon| polygon.outer.points.len() >= 3)
         .collect();
+    let off = if space.deviation > 0.0 {
+        space.deviation + left_out(&measured, &region)
+    } else {
+        0.0
+    };
     if region.is_empty() {
         return Err(PlanSpanError::Unavailable(format!(
             "{named} has no footprint, so it has no corridor"
@@ -96,6 +117,7 @@ pub(crate) fn corridor_ends(
     }
     let skeleton = refined(named, &region)?;
     let walls = walls(&region);
+    let curved = if space.is_rounded() { 0.0 } else { off };
     let mut measured_subjects = Vec::with_capacity(subjects.len());
     for (subject, footprint) in subjects {
         measured_subjects.push((subject, footprint.deviation, polygons(subject, footprint)?));
@@ -104,25 +126,33 @@ pub(crate) fn corridor_ends(
     for index in skeleton.ends() {
         let node = &skeleton.nodes[index];
         let point = (node.point.x, node.point.y);
-        let wall = match end_wall(&skeleton, index, &walls) {
+        let wall = match end_wall(&skeleton, index, &walls, off)
+            .and_then(|(start, end)| cornered(&region, (start, end), curved))
+        {
             Err(why) => EndWall::Undecided(why),
             Ok((start, end)) => {
                 let mut contacts = Vec::with_capacity(measured_subjects.len());
                 for (subject, deviation, footprint) in &measured_subjects {
                     contacts.push(contact(
-                        subject, *deviation, footprint, named, start, end, origin,
+                        subject,
+                        (*deviation, off),
+                        footprint,
+                        named,
+                        start,
+                        end,
+                        (about, origin),
                     )?);
                 }
                 EndWall::Decided {
-                    start: [start.0, start.1],
-                    end: [end.0, end.1],
+                    start: placed(start, about),
+                    end: placed(end, about),
                     contacts,
                 }
             }
         };
         ends.push(CorridorEnd::try_new(
-            [point.0, point.1],
-            node.clearance,
+            placed(point, about),
+            ((node.clearance.0 - off).max(0.0), node.clearance.1 + off),
             wall,
         )?);
     }
@@ -161,9 +191,70 @@ fn polygons(object: &ObjectId, footprint: &Footprint) -> Result<Vec<Polygon>, Pl
     Ok(polygons)
 }
 
-/// The polygon with every vertex on the line through its neighbours
-/// dropped, so a straight wall is one edge.
-fn simplified(polygon: &Polygon) -> Polygon {
+/// How far a corner of `measured` lies from the outlines of `region`, its
+/// polygons simplified.
+fn left_out(measured: &[Polygon], region: &[Polygon]) -> f64 {
+    let rings = |polygons: &[Polygon]| -> Vec<Ring> {
+        polygons
+            .iter()
+            .flat_map(|polygon| std::iter::once(&polygon.outer).chain(&polygon.holes))
+            .cloned()
+            .collect()
+    };
+    let edges: Vec<_> = rings(region).iter().flat_map(ring_segments).collect();
+    rings(measured)
+        .iter()
+        .flat_map(|ring| &ring.points)
+        .map(|p| {
+            edges
+                .iter()
+                .map(|(a, b)| segment_distance((p.x, p.y), (a.x, a.y), (b.x, b.y)))
+                .fold(f64::INFINITY, f64::min)
+        })
+        .fold(0.0, f64::max)
+}
+
+/// The wall between `start` and `end`, where the outline has a corner at
+/// either that no curve `off` from its chords could make (see the module's
+/// documentation); zero for one of straight edges.
+fn cornered(
+    region: &[Polygon],
+    (start, end): (Point, Point),
+    off: f64,
+) -> Result<(Point, Point), String> {
+    if off == 0.0 {
+        return Ok((start, end));
+    }
+    let rings = region
+        .iter()
+        .flat_map(|polygon| std::iter::once(&polygon.outer).chain(&polygon.holes));
+    for ring in rings {
+        let count = ring.points.len();
+        for (index, corner) in ring.points.iter().enumerate() {
+            #[allow(clippy::float_cmp)]
+            let bounds = [start, end].contains(&(corner.x, corner.y));
+            if !bounds {
+                continue;
+            }
+            let before = *corner - ring.points[(index + count - 1) % count];
+            let after = ring.points[(index + 1) % count] - *corner;
+            let turn = before.perp_dot(after).abs().atan2(before.dot(after));
+            let shorter = before.length().min(after.length());
+            if 0.5 * shorter * (0.25 * turn).tan() <= off {
+                return Err(
+                    "the wall ahead may be a chord of a curved one, so where it ends is not known"
+                        .to_owned(),
+                );
+            }
+        }
+    }
+    Ok((start, end))
+}
+
+/// The polygon with every vertex on the line through its neighbours, or
+/// within `by` of it, dropped, so a straight wall is one edge.
+fn simplified(polygon: &Polygon, by: f64) -> Polygon {
+    let simplified_ring = |ring: &Ring| simplified_ring(ring, by);
     Polygon {
         outer: simplified_ring(&polygon.outer),
         holes: polygon
@@ -175,7 +266,7 @@ fn simplified(polygon: &Polygon) -> Polygon {
     }
 }
 
-fn simplified_ring(ring: &Ring) -> Ring {
+fn simplified_ring(ring: &Ring, by: f64) -> Ring {
     let mut points: Vec<Point2> = ring.points.clone();
     points.dedup();
     while points.len() > 1 && points.first() == points.last() {
@@ -197,7 +288,7 @@ fn simplified_ring(ring: &Ring) -> Ring {
             let (wx, wy) = (p.x - a.x, p.y - a.y);
             // On the line, and between its neighbours.
             length > 0.0
-                && (ex * wy - ey * wx).abs() <= COLLINEAR * length * length.max(1.0)
+                && (ex * wy - ey * wx).abs() <= length * (COLLINEAR * length.max(1.0)).max(by)
                 && ex * wx + ey * wy > 0.0
                 && ex * wx + ey * wy < length * length
         });
@@ -288,11 +379,13 @@ fn walls(region: &[Polygon]) -> Vec<(axiolid_route::Wall, WallSegment)> {
 }
 
 /// The segment of the wall the path ending at `index` runs into, or why it
-/// is undecided.
+/// is undecided: walls known within `off` are told apart only away from
+/// where they meet.
 fn end_wall(
     skeleton: &Skeleton,
     index: usize,
     walls: &[(axiolid_route::Wall, WallSegment)],
+    off: f64,
 ) -> Result<(Point, Point), String> {
     let node = &skeleton.nodes[index];
     let here = (node.point.x, node.point.y);
@@ -318,7 +411,10 @@ fn end_wall(
             direction.0 * cos - direction.1 * sin,
             direction.0 * sin + direction.1 * cos,
         );
-        if first_hit(here, ray, walls) != Some(key) {
+        let hit = first_hit(here, ray, walls).filter(|(hit, at)| {
+            *hit == key && distance(*at, start).min(distance(*at, end)) >= 4.0 * off
+        });
+        if hit.is_none() {
             return Err(format!(
                 "a path direction within {:.0}° of the skeleton's meets another wall first",
                 SPREAD.to_degrees()
@@ -356,12 +452,12 @@ fn behind(skeleton: &Skeleton, index: usize) -> Option<(f64, f64)> {
     None
 }
 
-/// The run first met by the ray from `origin` along `direction`.
+/// The run first met by the ray from `origin` along `direction`, and where.
 fn first_hit(
     origin: (f64, f64),
     direction: (f64, f64),
     walls: &[(axiolid_route::Wall, WallSegment)],
-) -> Option<usize> {
+) -> Option<(usize, Point)> {
     let mut best: Option<(f64, usize)> = None;
     for &(_, (key, a, b)) in walls {
         let edge = (b.0 - a.0, b.1 - a.1);
@@ -376,18 +472,25 @@ fn first_hit(
             best = Some((along, key));
         }
     }
-    best.map(|(_, key)| key)
+    best.map(|(along, key)| {
+        let at = (
+            direction.0.mul_add(along, origin.0),
+            direction.1.mul_add(along, origin.1),
+        );
+        (key, at)
+    })
 }
 
-/// How `subject`'s footprint sits against the wall from `start` to `end`.
+/// How `subject`'s footprint, known within `own`, sits against the wall from
+/// `start` to `end`, known within `off`.
 fn contact(
     subject: &ObjectId,
-    deviation: f64,
+    (own, off): (f64, f64),
     footprint: &[Polygon],
     space: &ObjectId,
     start: (f64, f64),
     end: (f64, f64),
-    origin: axioval_engine::LocalOrigin,
+    (about, origin): ([f64; 2], axioval_engine::LocalOrigin),
 ) -> Result<WallContact, PlanSpanError> {
     let segments: Vec<(Point, Point)> = footprint
         .iter()
@@ -416,10 +519,15 @@ fn contact(
             (low.min(along), high.max(along))
         });
     let facing = (last.min(length) - first.max(0.0)).max(0.0);
+    let farthest = segments
+        .iter()
+        .map(|&(a, _)| distance(a, start))
+        .fold(0.0, f64::max);
+    let moved = own + off + 2.0 * off * farthest / length;
     // Reported in model coordinates (#372).
     let (shown_start, shown_end) = (
-        origin.to_model([start.0, start.1]),
-        origin.to_model([end.0, end.1]),
+        origin.to_model(placed(start, about)),
+        origin.to_model(placed(end, about)),
     );
     let wall = format!(
         "({:.6},{:.6})-({:.6},{:.6})",
@@ -447,8 +555,8 @@ fn contact(
     };
     Ok(WallContact::new(
         subject.clone(),
-        measured(gap, deviation, f64::INFINITY, "gap")?,
-        measured(facing, 2.0 * deviation, length, "facing")?,
+        measured(gap, own + off, f64::INFINITY, "gap")?,
+        measured(facing, 2.0 * moved, 2.0f64.mul_add(off, length), "facing")?,
     ))
 }
 
@@ -530,14 +638,17 @@ mod tests {
 
     #[test]
     fn collinear_vertices_are_dropped_so_a_wall_is_one_edge() {
-        let simplified = simplified_ring(&ring(&[
-            (0.0, 0.0),
-            (5.0, 0.0),
-            (10.0, 0.0),
-            (10.0, 2.0),
-            (0.0, 2.0),
-            (0.0, 1.0),
-        ]));
+        let simplified = simplified_ring(
+            &ring(&[
+                (0.0, 0.0),
+                (5.0, 0.0),
+                (10.0, 0.0),
+                (10.0, 2.0),
+                (0.0, 2.0),
+                (0.0, 1.0),
+            ]),
+            0.0,
+        );
         assert_eq!(
             simplified.points,
             ring(&[(0.0, 0.0), (10.0, 0.0), (10.0, 2.0), (0.0, 2.0)]).points
@@ -552,8 +663,17 @@ mod tests {
         }];
         let walls = walls(&region);
         // Leftwards from (1, 1): the west wall, edge 3.
-        assert_eq!(first_hit((1.0, 1.0), (-1.0, 0.0), &walls), Some(3));
-        assert_eq!(first_hit((1.0, 1.0), (1.0, 0.0), &walls), Some(1));
-        assert_eq!(first_hit((1.0, 1.0), (0.0, 1.0), &walls), Some(2));
+        assert_eq!(
+            first_hit((1.0, 1.0), (-1.0, 0.0), &walls).map(|hit| hit.0),
+            Some(3)
+        );
+        assert_eq!(
+            first_hit((1.0, 1.0), (1.0, 0.0), &walls).map(|hit| hit.0),
+            Some(1)
+        );
+        assert_eq!(
+            first_hit((1.0, 1.0), (0.0, 1.0), &walls).map(|hit| hit.0),
+            Some(2)
+        );
     }
 }

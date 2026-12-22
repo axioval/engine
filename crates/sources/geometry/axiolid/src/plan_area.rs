@@ -43,7 +43,7 @@
 
 use std::collections::BTreeMap;
 
-use axiolid_core::Point2;
+use axiolid_core::{Point2, Point3};
 use axiolid_mesh::TriMesh;
 use axiolid_overlay::{Polygon, Ring};
 use axioval_engine::{
@@ -73,6 +73,11 @@ const CUT_SCALE: f64 = 1e-12;
 /// Overlay tolerance: tight, because exact evidence must not be laundered
 /// through a loose one.
 const LINEAR_TOLERANCE: f64 = 1e-9;
+
+/// Coordinates from which a footprint is measured about a point of its own:
+/// the overlay's grid is as fine as the coordinates it is handed are small
+/// ([`OVERLAY_SNAP`]).
+const LOCAL_FROM: f64 = 1.0e5;
 const ANGULAR_TOLERANCE: f64 = 1e-9;
 
 /// A measured footprint and the triangles it was measured from.
@@ -87,6 +92,12 @@ pub(crate) struct Footprint {
 }
 
 impl Footprint {
+    /// Whether it is known but for the rounding of its coordinates, those of
+    /// its corners or those a placement far out leaves.
+    pub(crate) fn is_rounded(&self) -> bool {
+        self.deviation - self.rounding <= ROUNDED_WITHIN
+    }
+
     /// What an inexact footprint's object is, as a refusal states it.
     pub(crate) fn inexact(&self) -> &'static str {
         if self.deviation > self.rounding {
@@ -193,27 +204,56 @@ impl AxiolidPlanAreaService {
         })
     }
 
+    /// A plan point of `object`'s own to measure it about where it lies
+    /// [`LOCAL_FROM`] out, whole metres so that moving a corner there is
+    /// exact (every coordinate is within a factor of two of the point's);
+    /// the origin nearer to it, and for what has no shadow.
+    pub(crate) fn origin_of(&self, object: &ObjectId) -> [f64; 2] {
+        let corner = self
+            .shadow(object)
+            .ok()
+            .and_then(|(soup, _)| soup.first().map(|triangle| triangle[0]));
+        match corner {
+            Some(corner) if corner.x.abs().max(corner.y.abs()) >= LOCAL_FROM => {
+                [corner.x.floor(), corner.y.floor()]
+            }
+            _ => [0.0, 0.0],
+        }
+    }
+
+    /// The object's footprint about `origin`, for what more than its area is
+    /// read of (#541): over settled corners wherever they show that they
+    /// rounded, as [`Self::own`] reads them, so that no edge nanometres long
+    /// is taken for one of the shape's, and what that leaves open is in the
+    /// deviation.
+    pub(crate) fn known(
+        &self,
+        object: &ObjectId,
+        origin: [f64; 2],
+    ) -> Result<Footprint, PlanAreaError> {
+        let (mut soup, deviation) = self.shadow(object)?;
+        if origin != [0.0, 0.0] {
+            for point in soup.iter_mut().flatten() {
+                *point = Point3::new(point.x - origin[0], point.y - origin[1], point.z);
+            }
+        }
+        let measured = own(object, soup, deviation)?;
+        Ok(Footprint {
+            area: measured.area(),
+            perimeter: measured.perimeter(),
+            soup: measured.soup,
+            deviation: deviation + measured.rounding,
+            rounding: measured.rounding,
+        })
+    }
+
     /// The object's footprint for its own area or perimeter: as
     /// [`Self::measure`], but over settled corners also where the corners
     /// as they are have a footprint and show that they rounded, so that the
     /// value stated holds the one meant, not that of the nanometres.
     fn own(&self, object: &ObjectId) -> Result<(rounded::Measured, f64), PlanAreaError> {
         let (soup, deviation) = self.shadow(object)?;
-        // A body placed far out rounded, whatever its corners show.
-        let far = deviation > 0.0 && deviation <= ROUNDED_WITHIN;
-        if let Some(settled) = rounded::settled(&soup).filter(|settled| settled.rounded || far)
-            && let Ok(polygons) = plan_footprint(&settled.soup, tolerance()?)
-        {
-            return Ok((
-                rounded::Measured {
-                    soup: settled.soup,
-                    polygons,
-                    rounding: settled.deviation,
-                },
-                deviation,
-            ));
-        }
-        Ok((united(object, soup)?, deviation))
+        Ok((own(object, soup, deviation)?, deviation))
     }
 
     /// The object's plan triangles and the largest chord deviation among
@@ -321,6 +361,28 @@ impl AxiolidPlanAreaService {
             evidence,
         )
     }
+}
+
+/// The footprint of `soup`, `object`'s triangles known within `deviation`:
+/// of its settled corners where they, or a placement far out, show that they
+/// rounded, else as they are.
+fn own(
+    object: &ObjectId,
+    soup: Vec<Triangle>,
+    deviation: f64,
+) -> Result<rounded::Measured, PlanAreaError> {
+    // A body placed far out rounded, whatever its corners show.
+    let far = deviation > 0.0 && deviation <= ROUNDED_WITHIN;
+    if let Some(settled) = rounded::settled(&soup).filter(|settled| settled.rounded || far)
+        && let Ok(polygons) = plan_footprint(&settled.soup, tolerance()?)
+    {
+        return Ok(rounded::Measured {
+            soup: settled.soup,
+            polygons,
+            rounding: settled.deviation,
+        });
+    }
+    united(object, soup)
 }
 
 /// The footprint of `soup`, the triangles of what `named` names.

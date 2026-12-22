@@ -318,16 +318,23 @@ fn a_convex_space_has_no_recess_and_an_l_shape_one_across_its_corner() {
 }
 
 #[test]
-fn a_tessellated_or_bodiless_space_has_no_measured_recesses() {
+fn a_tessellated_spaces_recesses_are_intervals_and_a_bodiless_one_has_none() {
     let spans = service(
         AxiolidGeometry::new()
             .with_tessellated_mesh(id("curved"), niche(), 0.01)
             .with_no_body(id("zone")),
     );
-    assert!(matches!(
-        spans.measure_recesses(&id("curved")),
-        Err(PlanSpanError::Unavailable(_))
-    ));
+    let curved = spans.measure_recesses(&id("curved")).unwrap();
+    assert!(!curved.evidence().exact);
+    let recess = &curved.recesses()[0];
+    for (length, built) in [(recess.width(), 2.0), (recess.depth(), 1.5)] {
+        assert!(
+            length.lower_metres() < built
+                && built < length.upper_metres()
+                && length.upper_metres() - length.lower_metres() < 0.3,
+            "{length:?}"
+        );
+    }
     assert!(matches!(
         spans.measure_recesses(&id("zone")),
         Err(PlanSpanError::Unavailable(_))
@@ -412,18 +419,25 @@ fn a_section_whose_least_area_rectangles_tie_is_refused() {
 }
 
 #[test]
-fn a_section_through_a_curved_or_bodiless_space_is_refused() {
+fn a_section_through_a_curved_space_is_an_interval_and_a_bodiless_one_refuses() {
     let spans = service(
         AxiolidGeometry::new()
             .with_mesh(id("ground"), cuboid(0.0, 0.0, 4.0, 3.0, 3.0))
             .with_tessellated_mesh(id("curved"), cuboid(0.0, 0.0, 4.0, 3.0, 3.0), 0.01)
             .with_no_body(id("zone")),
     );
-    for other in ["curved", "zone"] {
-        assert!(matches!(
-            spans.measure_section(&[id("ground"), id(other)]),
-            Err(PlanSpanError::Unavailable(_))
-        ));
+    assert!(matches!(
+        spans.measure_section(&[id("ground"), id("zone")]),
+        Err(PlanSpanError::Unavailable(_))
+    ));
+    let section = spans
+        .measure_section(&[id("ground"), id("curved")])
+        .unwrap();
+    assert!(!section.evidence().exact);
+    assert!(section.area_lower() < 12.0 && 12.0 < section.area_upper() + LENGTH);
+    for (side, built) in [(section.width(), 3.0), (section.length(), 4.0)] {
+        let side = side.unwrap();
+        assert!(side.lower_metres() < built && built < side.upper_metres());
     }
 }
 

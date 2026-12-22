@@ -85,7 +85,7 @@ fn unavailable(object: &ObjectId, what: &str) -> PlanAreaError {
 fn refused(object: &ObjectId, what: &str, error: &PlanarRefusal) -> PlanAreaError {
     PlanAreaError::Unavailable(format!(
         "the {what} of {object} cannot be computed{}",
-        error.budget_note()
+        error.note()
     ))
 }
 

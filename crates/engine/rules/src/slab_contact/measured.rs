@@ -240,12 +240,13 @@ impl From<ContactEvidence> for Contact {
 /// a body the service could not measure or orient is missing evidence,
 /// never a clean face, and an answer it cannot stand behind is invalid
 /// evidence.
-pub(crate) fn contact_unavailable(error: ContactError) -> Unavailable {
+pub(crate) fn contact_unavailable(error: &ContactError) -> Unavailable {
     let reason = match error {
-        ContactError::Unavailable | ContactError::UncheckableOrientation => {
-            NotEvaluatedReason::IncompleteEvidence
-        }
+        ContactError::Unavailable
+        | ContactError::Unmeasured(_)
+        | ContactError::UncheckableOrientation => NotEvaluatedReason::IncompleteEvidence,
         ContactError::InexactEvidence
+        | ContactError::Approximate(_)
         | ContactError::InvalidAreas
         | ContactError::UnrequestedCandidate => NotEvaluatedReason::InvalidEvidence,
     };
@@ -354,7 +355,10 @@ fn contact(
                 ))
                 .map(|measured| std::sync::Arc::new(Contact::from(measured)))
         });
-    Ok((measured.map_err(contact_unavailable)?, undecided))
+    Ok((
+        measured.map_err(|error| contact_unavailable(&error))?,
+        undecided,
+    ))
 }
 
 /// A value of the contact: candidates the selection cannot decide may add

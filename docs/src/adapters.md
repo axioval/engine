@@ -668,6 +668,20 @@ measurements refuse while one exists that could affect them, and
 free-space checks refuse it as an obstacle. Treating an unmeasured slab as
 absent would make a wall above it look unsupported, exactly.
 
+A refused contact or footprint names its cause: the object without a measured
+body and the host's reason, the curved body whose touching part is unknown,
+or what the overlay or the mesh's audit refused. An object declared with
+`with_shapeless` reads `the model states no body for …`, a fact about the
+model and not a limit of the engine.
+
+Bodies whose corners were rounded by nanometres before they were written keep
+a contact (#510). It is measured as written first; where the overlay refuses
+faces that near, where the nearest distance is positive but within both
+bodies' rounding to single precision, or where a counterpart misses the side
+asked by no more than that, it is measured within bounds that hold the
+contact meant, never as exact. Ends no farther apart than the rounding are
+level, and a level counterpart is on the side asked.
+
 A bodiless object may carry a **void** (`with_void`,
 `with_tessellated_void`, or `with_unmeasured_void` with the reason it could
 not be meshed): the solid of space an opening keeps free. It stays bodiless,

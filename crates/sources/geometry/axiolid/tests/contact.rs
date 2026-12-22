@@ -158,7 +158,10 @@ fn a_counterpart_on_the_other_side_is_not_contact_for_the_requested_side() {
 fn an_unknown_subject_is_unavailable_rather_than_silently_zero() {
     let service = AxiolidContactService::new(AxiolidGeometry::new());
     let outcome = service.measure_contact(&request("absent", &["wall"], ContactSide::Above));
-    assert_eq!(outcome.unwrap_err(), ContactError::Unavailable);
+    assert_eq!(
+        outcome.unwrap_err(),
+        ContactError::Unmeasured(format!("{} has no described geometry", id("absent")))
+    );
 }
 
 #[test]
@@ -273,7 +276,10 @@ fn an_unmeasured_candidate_makes_contact_unavailable() {
     let service = AxiolidContactService::new(geometry);
     assert_eq!(
         service.measure_contact(&request("slab", &["wall", "beam"], ContactSide::Above)),
-        Err(ContactError::Unavailable)
+        Err(ContactError::Unmeasured(format!(
+            "{} has a body that was not measured: unsupported representation",
+            id("beam")
+        )))
     );
 }
 
@@ -303,7 +309,10 @@ fn an_undescribed_candidate_is_unavailable_but_a_bodiless_one_is_skipped() {
     let service = AxiolidContactService::new(geometry);
     assert_eq!(
         service.measure_contact(&request("slab", &["wall", "ghost"], ContactSide::Above)),
-        Err(ContactError::Unavailable)
+        Err(ContactError::Unmeasured(format!(
+            "{} has no described geometry",
+            id("ghost")
+        )))
     );
     let evidence = service
         .measure_contact(&request("slab", &["wall", "storey"], ContactSide::Above))
@@ -426,7 +435,11 @@ fn a_contact_the_rounding_leaves_open_is_never_decided() {
         lower == 0.0 && upper >= 4.0 && open.touching().is_empty(),
         "{lower}..{upper}"
     );
-    assert_eq!(ask(1e-3), Err(ContactError::InexactEvidence));
+    let refused = ask(1e-3).unwrap_err();
+    assert!(
+        matches!(&refused, ContactError::Approximate(why) if why.contains("slab")),
+        "{refused}"
+    );
 }
 
 /// No gap at all allowed: faces meant to touch do, a micrometre apart they
@@ -469,4 +482,121 @@ fn faces_that_touch_far_out_touch_without_a_gap_allowed() {
             "{measured:?}"
         );
     }
+}
+
+/// An object without any representation is told as the model data it is.
+#[test]
+fn a_body_the_model_does_not_state_is_named_as_that() {
+    let geometry = AxiolidGeometry::new()
+        .with_mesh(id("slab"), quad(0.0, 2.0))
+        .with_shapeless(id("cover"), "no shape representation");
+    let service = AxiolidContactService::new(geometry);
+    for (subject, other) in [("cover", "slab"), ("slab", "cover")] {
+        let refused = service
+            .measure_contact(&request(subject, &[other], ContactSide::Above))
+            .unwrap_err()
+            .to_string();
+        assert_eq!(
+            refused,
+            format!(
+                "contact measurement is unavailable: the model states no body for {}: no shape \
+                 representation",
+                id("cover")
+            )
+        );
+    }
+}
+
+/// Two walls meeting end to end at x = 1, corners of the shared face moved
+/// by a few nanometres (#510): both are measured, in bounds holding zero.
+#[test]
+fn walls_meeting_at_a_rounded_face_have_a_contact() {
+    use invented::{AS_WRITTEN, Placed, prism, rectangle};
+    for seed in 0..30 {
+        let placed = Placed {
+            noise: 4e-9,
+            seed,
+            ..AS_WRITTEN
+        };
+        let wall = |x: [f64; 2]| placed.place(prism(rectangle(x, [0.0, 0.2]), [0.0, 2.5], false));
+        let service = AxiolidContactService::new(
+            AxiolidGeometry::new()
+                .with_mesh(id("a"), wall([0.0, 1.0]))
+                .with_mesh(id("b"), wall([1.0, 2.0])),
+        );
+        for (one, other) in [("a", "b"), ("b", "a")] {
+            for side in [ContactSide::Below, ContactSide::Above] {
+                let measured = service
+                    .measure_contact(&request(one, &[other], side))
+                    .unwrap();
+                let (lower, upper) = measured.nearest_distance_bounds().unwrap();
+                assert!(lower == 0.0 && upper < 1e-6, "{seed}: {lower}..{upper}");
+            }
+        }
+    }
+}
+
+/// Walls on slabs near the origin with rounded corners, against the contact
+/// their construction states: apart, nearly touching or touching.
+#[test]
+fn contact_of_rounded_corners_holds_that_of_the_construction() {
+    use invented::{Placed, prism, random, rectangle};
+    let mut bounded = 0;
+    for case in 0..400_u64 {
+        let mut state = case.wrapping_mul(0x2545_f491_4f6c_dd1d);
+        let mut within =
+            |low: f64, high: f64| low + (high - low) * 0.5 * (1.0 + random(&mut state));
+        let (length, thickness) = (within(1.5, 9.0), within(0.05, 0.5));
+        let end = [within(0.2, 0.8) * length, length + 1.0][usize::try_from(case % 2).unwrap()];
+        let gap = [0.0, 0.0, 0.004, 0.02][usize::try_from(case / 2 % 4).unwrap()];
+        let (sin, cos) = [28.0_f64, 30.0, 0.0, within(0.0, 360.0)]
+            [usize::try_from(case / 8 % 4).unwrap()]
+        .to_radians()
+        .sin_cos();
+        let placed = Placed {
+            turn: (cos, sin),
+            at: [[0.0; 3], [37.0, -12.0, 3.1]][usize::try_from(case / 32 % 2).unwrap()],
+            noise: [5e-9, 5e-8][usize::try_from(case / 3 % 2).unwrap()],
+            seed: case,
+        };
+        let geometry = AxiolidGeometry::new()
+            .with_mesh(
+                id("wall"),
+                placed.place(prism(
+                    rectangle([0.0, length], [0.0, thickness]),
+                    [0.0, 2.5],
+                    case % 3 == 0,
+                )),
+            )
+            .with_mesh(
+                id("slab"),
+                placed.place(prism(
+                    rectangle([-1.0, end], [-1.0, thickness + 1.0]),
+                    [-0.2 - gap, -gap],
+                    false,
+                )),
+            );
+        let measured = AxiolidContactService::new(geometry)
+            .measure_contact(&request("wall", &["slab"], ContactSide::Below))
+            .unwrap_or_else(|error| panic!("{case}: {error}"));
+        // Read as written, a value is the coordinates' own, off by them.
+        let slack = if measured.evidence().exact { 1e-6 } else { 0.0 };
+        bounded += u32::from(!measured.evidence().exact);
+        let holds = |(lower, upper): (f64, f64), value: f64, wide: f64| {
+            assert!(
+                lower <= value + slack && value - slack <= upper && upper - lower <= wide,
+                "{case} {placed:?}: {value} in {lower}..{upper}"
+            );
+        };
+        holds(measured.nearest_distance_bounds().unwrap(), gap, 1e-5);
+        let touches = gap <= measured.request().tolerance().maximum_gap_metres();
+        let area = if touches {
+            end.min(length) * thickness
+        } else {
+            0.0
+        };
+        holds(measured.contact_area_bounds(), area, 1e-3);
+        assert_eq!(measured.touching().len(), usize::from(touches), "{case}");
+    }
+    assert!(bounded > 40, "{bounded}");
 }

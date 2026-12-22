@@ -79,10 +79,10 @@ impl AxiolidVerticalExtentService {
                 ))),
             };
         }
-        if let Some((_, reason)) = self.geometry.unmeasured_of(object) {
-            return Err(VerticalExtentError::Unavailable(format!(
-                "{object} has a body that was not measured: {reason}"
-            )));
+        if self.geometry.is_unmeasured(object) {
+            return Err(VerticalExtentError::Unavailable(
+                self.geometry.why_no_mesh(object),
+            ));
         }
         let mesh = self
             .geometry

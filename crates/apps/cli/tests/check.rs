@@ -7653,8 +7653,19 @@ impl FaceSetStorey {
     /// requirement that `name` of every `kind` lies in `within` metres, both
     /// ends counted; a panic on any finding.
     fn measured(&self, case: &str, kind: &str, name: &str, within: [f64; 2]) -> Vec<String> {
+        Self::measured_in(&self.model(), case, kind, name, within)
+    }
+
+    /// [`Self::measured`] in `model`.
+    fn measured_in(
+        model: &str,
+        case: &str,
+        kind: &str,
+        name: &str,
+        within: [f64; 2],
+    ) -> Vec<String> {
         let mut open = Vec::new();
-        let unit = if name.starts_with("contact_area") {
+        let unit = if name.starts_with("contact_area") || name.starts_with("area") {
             "m2"
         } else {
             "m"
@@ -7664,7 +7675,7 @@ impl FaceSetStorey {
             ("lessThanOrEquals", within[1]),
         ] {
             let (output, result) = Case::new(case).geometry_rule(
-                &self.model(),
+                model,
                 &[("measured", kind)],
                 "axioval:capability.expression",
                 &registry_signature("axioval:capability.expression"),
@@ -7768,6 +7779,107 @@ fn with_geometry_a_model_far_out_measures_as_at_the_origin() {
             );
         }
     }
+}
+
+/// A storey whose wall #330 is made of two layers, with a floor covering
+/// #630 that has no representation, and a covering #730 as a mesh whose
+/// corners rounded, 30 m off.
+fn storey_with_coverings() -> String {
+    let storey = FaceSetStorey {
+        turn: turned_28(),
+        noise: 5e-9,
+        ..FACE_SETS
+    };
+    let layer = |first: u32, y: [f64; 2]| {
+        storey.body(
+            first,
+            [[0.0, y[0]], [4.0, y[0]], [4.0, y[1]], [0.0, y[1]]],
+            [0.0, 2.5],
+            "IFCBUILDINGELEMENTPART('GID',$,$,$,$,#8,REP,$,.NOTDEFINED.)",
+        )
+    };
+    let soffit = storey.body(
+        700,
+        [[30.0, 0.0], [31.0, 0.0], [31.0, 1.0], [30.0, 1.0]],
+        [2.5, 2.6],
+        "IFCCOVERING('GID',$,$,$,$,#8,REP,$,.CEILING.)",
+    );
+    let model = storey.model();
+    let (before, after) = model
+        .split_once("#330=IFCWALL('0000000000000000000330',$,$,$,$,#8,#322,$,$);\n")
+        .unwrap();
+    format!(
+        "{before}#330=IFCWALL('0000000000000000000330',$,$,$,$,#8,$,$,$);\n{}",
+        after.replace(
+            "ENDSEC;\nEND-ISO",
+            &format!(
+                "{}{}{soffit}\
+                 #331=IFCRELAGGREGATES('0000000000000000000331',$,$,$,#330,(#830,#930));\n\
+                 #630=IFCCOVERING('0000000000000000000630',$,$,$,$,#8,$,$,.FLOORING.);\n\
+                 ENDSEC;\nEND-ISO",
+                layer(800, [3.0, 3.12]),
+                layer(900, [3.12, 3.2]),
+            )
+        )
+    )
+}
+
+/// engine#510: an object without a representation is named as the model
+/// data it is, rounded corners and layers are measured, and a covering far
+/// from a space decides nothing beside it.
+#[test]
+fn with_geometry_what_cannot_be_measured_names_its_cause() {
+    let model = storey_with_coverings();
+    let case = "geometry-named-causes";
+    let measured = |kind: &str, name: &str, within| {
+        FaceSetStorey::measured_in(&model, case, kind, name, within)
+    };
+    for (kind, name, within) in [
+        ("IfcSlab", "area", [24.799, 24.801]),
+        ("IfcSpace", "area", [11.999, 12.601]),
+        ("IfcWall", "area", [0.799, 0.801]),
+        ("IfcWall", "contact_gap;with=IfcSlab", [0.0, 1e-5]),
+        (
+            "IfcWall",
+            "contact_gap;with=IfcSlab;side=above",
+            [0.0, 1e-5],
+        ),
+        ("IfcWall", "contact_area;with=IfcSlab", [0.799, 0.801]),
+    ] {
+        let open = measured(kind, name, within);
+        assert!(open.is_empty(), "{kind} {name}: {open:?}");
+    }
+    let stated = "the model states no body for ifc-step:model.ifc/#630: no shape representation";
+    for name in ["area", "contact_gap;with=IfcSlab"] {
+        let open = measured("IfcCovering", name, [0.0, 30.0]);
+        assert!(
+            open.len() == 2 && open.iter().all(|why| why.contains(stated)),
+            "{name}: {open:?}"
+        );
+    }
+    let walls = "centre_line_distance;centre_line=long;reach=3;walls=";
+    let open = measured("IfcSpace", &format!("{walls}IfcWall"), [1.4, 1.8]);
+    assert!(open.is_empty(), "{open:?}");
+    // The covering without a body may be anywhere, so it is named; the one
+    // 30 m off is not what leaves a space open.
+    let open = measured(
+        "IfcSpace",
+        &format!("{walls}IfcWall,IfcCovering"),
+        [0.0, 10.0],
+    );
+    assert!(
+        open.len() == 4 && open.iter().all(|why| why.contains(stated)),
+        "{open:?}"
+    );
+    let bodiless = "#630=IFCCOVERING('0000000000000000000630',$,$,$,$,#8,$,$,.FLOORING.);\n";
+    let open = FaceSetStorey::measured_in(
+        &model.replace(bodiless, ""),
+        case,
+        "IfcSpace",
+        &format!("{walls}IfcWall,IfcCovering"),
+        [1.4, 1.8],
+    );
+    assert!(open.is_empty(), "{open:?}");
 }
 
 /// engine#527: a slab whose side faces carry one more point is the slab it

@@ -30,7 +30,7 @@ use axioval_engine::{PlanAreaError, PlanPolygon, ZoneArea, ZoneAreaRequest};
 use axioval_ir::Evidence;
 
 use crate::geometry::Triangle;
-use crate::plan_area::{AxiolidPlanAreaService, band, rounded, tolerance};
+use crate::plan_area::{AxiolidPlanAreaService, band, tolerance, united};
 use crate::planar::{
     Disc, bounded_footprint, hull_of, kept_fan_triangle, plan_frame, plan_overlay, polygon_area,
 };
@@ -248,18 +248,14 @@ pub(crate) fn measure(
         deviation = deviation.max(footprint.deviation);
     }
     let tolerance = tolerance()?;
-    let named = || {
-        request
-            .objects()
-            .iter()
-            .map(ToString::to_string)
-            .collect::<Vec<_>>()
-            .join(",")
-    };
+    let named = request
+        .objects()
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join(",");
     // The corners of one object may lie nanometres off another's.
-    let footprint = rounded::footprint(soup, tolerance).map_err(|_| {
-        PlanAreaError::Unavailable(format!("the footprint of {} cannot be computed", named()))
-    })?;
+    let footprint = united(&named, soup)?;
     let (whole, perimeter) = (footprint.area(), footprint.perimeter());
     deviation += footprint.rounding;
     let soup = footprint.soup;
@@ -328,7 +324,7 @@ pub(crate) fn measure(
     let exact = [footprint_bounds, inside, outside]
         .iter()
         .all(|(lower, upper)| lower == upper);
-    let locator = format!("zone-area:{}:accuracy={accuracy}", named());
+    let locator = format!("zone-area:{named}:accuracy={accuracy}");
     // Evidence about the objects cites their one source.
     let source = request
         .objects()

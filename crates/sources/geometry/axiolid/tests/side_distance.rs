@@ -184,3 +184,54 @@ fn a_turned_footprint_measures_within_its_slack() {
         assert!(upper - lower < 1e-6, "{sides:?}");
     }
 }
+
+/// A wall farther off than any side's strip reaches decides nothing: one
+/// without a measured body refuses only where its bound may reach (#510).
+#[test]
+fn a_wall_that_cannot_reach_a_side_blocks_nothing() {
+    let without_west = AxiolidGeometry::new()
+        .with_mesh(id("wc"), block([1.0, 0.0], [1.4, 0.7], 0.4))
+        .with_mesh(id("south"), block([-0.2, -0.2], [3.2, 0.0], 2.5));
+    let with_west = |x: Option<f64>| {
+        let geometry = without_west
+            .clone()
+            .with_unmeasured(id("west"), "not meshed");
+        match x {
+            Some(x) => {
+                geometry.with_unmeasured_bound(id("west"), [x - 0.2, -0.2, 0.0], [x, 3.2, 2.5])
+            }
+            None => geometry,
+        }
+    };
+    let measured = measure(with_west(Some(-1.0)), 0.01, 2.0).unwrap();
+    assert_eq!(beside(&measured, RectangleSide::AgainstSecond).len(), 1);
+    // The WC's centre lies at x = 1.2 and the strip reaches 2 m from it.
+    for x in [Some(-0.7), None] {
+        let refused = measure(with_west(x), 0.01, 2.0).unwrap_err().to_string();
+        assert!(
+            refused.contains("west") && refused.contains("not meshed"),
+            "{refused}"
+        );
+    }
+}
+
+/// Only a wall's triangles are needed, never their union: one whose corners
+/// lie nanometres off one another is measured whichever way they fall.
+#[test]
+fn a_wall_with_rounded_corners_is_beside_the_side_it_faces() {
+    for case in 0..40_u32 {
+        let off = |corner: u32| 4e-9 * f64::from((case * 7 + corner * 13) % 11) / 11.0;
+        let mut wall = block([-0.2, -0.2], [3.2, 0.0], 2.5);
+        for (corner, point) in (0..).zip(&mut wall.positions) {
+            point.x += off(corner);
+            point.y -= off(corner + 5);
+        }
+        let geometry = washroom().with_mesh(id("south"), wall);
+        let measured = measure(geometry, 0.01, 2.0).unwrap();
+        let south = beside(&measured, RectangleSide::AgainstSecond);
+        assert!(
+            south.len() == 1 && south[0].1 == SidePresence::Sure && near(south[0].2, 0.35),
+            "{case}: {south:?}"
+        );
+    }
+}

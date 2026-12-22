@@ -337,10 +337,11 @@ fn judge(
                 // The adapter could not orient the body, so it never
                 // measured anything; that is missing evidence, not a
                 // clean face.
-                ContactError::Unavailable | ContactError::UncheckableOrientation => {
-                    NotEvaluatedReason::IncompleteEvidence
-                }
+                ContactError::Unavailable
+                | ContactError::Unmeasured(_)
+                | ContactError::UncheckableOrientation => NotEvaluatedReason::IncompleteEvidence,
                 ContactError::InexactEvidence
+                | ContactError::Approximate(_)
                 | ContactError::InvalidAreas
                 | ContactError::UnrequestedCandidate => NotEvaluatedReason::InvalidEvidence,
             },

@@ -77,7 +77,7 @@ use axioval_engine::{
 use axioval_ir::{Evidence, ObjectId, SourceId};
 
 use crate::corridor_end::corridor_ends;
-use crate::geometry::{AxiolidGeometry, ROUNDED_WITHIN, Triangle};
+use crate::geometry::{AxiolidGeometry, Extent, ROUNDED_WITHIN, Triangle};
 use crate::plan_area::{AxiolidPlanAreaService, Footprint, band, tolerance};
 use crate::planar::{
     PlanarRefusal, footprint_polygons, hull_of, plan_footprint, plan_frame, plan_overlay,
@@ -115,6 +115,17 @@ impl AxiolidPlanSpanService {
 
     pub(crate) fn footprint(&self, object: &ObjectId) -> Result<Footprint, PlanSpanError> {
         self.footprints.measure(object).map_err(unread)
+    }
+
+    /// The object's plan triangles and their deviation, whose union nobody
+    /// asks for ([`AxiolidPlanAreaService::shadow`]).
+    pub(crate) fn shadow(&self, object: &ObjectId) -> Result<(Vec<Triangle>, f64), PlanSpanError> {
+        self.footprints.shadow(object).map_err(unread)
+    }
+
+    /// Boxes the object surely lies within, `None` where nothing bounds it.
+    pub(crate) fn plan_boxes(&self, object: &ObjectId) -> Option<Vec<Extent>> {
+        self.footprints.boxes(object)
     }
 
     /// The convex hull of `object`'s footprint, refused when it has no point.
@@ -1074,7 +1085,7 @@ impl PlanSpanService for AxiolidPlanSpanService {
                 Some(current) => intersect(current, own, tolerance).map_err(|refusal| {
                     PlanSpanError::Unavailable(format!(
                         "the section through {object} cannot be computed{}",
-                        refusal.budget_note()
+                        refusal.note()
                     ))
                 })?,
             });
@@ -1145,7 +1156,7 @@ impl AxiolidPlanSpanService {
         plan_footprint(soup, tolerance).map_err(|refusal| {
             PlanSpanError::Unavailable(format!(
                 "the footprint of {object} cannot be computed{}",
-                refusal.budget_note()
+                refusal.note()
             ))
         })
     }
@@ -1198,12 +1209,12 @@ mod tests {
             .unwrap_err();
         assert!(refused.is_budget(), "{refused:?}");
         assert!(
-            refused.budget_note().ends_with(&format!(
+            refused.note().ends_with(&format!(
                 "past the overlay budget of {} pairs",
                 crate::planar::budget::OVERLAY_PAIRS
             )),
             "{}",
-            refused.budget_note()
+            refused.note()
         );
     }
 

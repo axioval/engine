@@ -90,9 +90,10 @@ fn contact(geometry: AxiolidGeometry, subject: &str) -> Result<f64, ContactError
 fn contact_refuses_a_curved_part_it_could_touch_but_not_one_far_away() {
     // The column tops out 0.2 m below the slab: the nearest candidate below,
     // and a chord could hide the gap it is measured at.
-    assert_eq!(
-        contact(slab_on_wall(4.0), "slab"),
-        Err(ContactError::InexactEvidence)
+    let refused = contact(slab_on_wall(4.0), "slab").unwrap_err();
+    assert!(
+        matches!(&refused, ContactError::Approximate(why) if why.contains("column")),
+        "{refused}"
     );
     assert!(contact(slab_on_wall(40.0), "slab").is_ok());
 }
@@ -113,9 +114,10 @@ fn contact_refuses_a_curved_subject() {
             CHORD,
         )
         .with_mesh(id("wall"), cuboid([0.0, 4.0], [0.0, 0.2], [0.0, 3.0]));
-    assert_eq!(
-        contact(geometry, "slab"),
-        Err(ContactError::InexactEvidence)
+    let refused = contact(geometry, "slab").unwrap_err();
+    assert!(
+        matches!(&refused, ContactError::Approximate(why) if why.contains("slab")),
+        "{refused}"
     );
 }
 

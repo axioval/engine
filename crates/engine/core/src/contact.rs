@@ -25,7 +25,7 @@ use axioval_ir::{Evidence, ObjectId};
 use crate::services::reviewable_exact_evidence;
 
 /// Why a contact measurement could not be produced.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ContactError {
     /// Areas are negative, non-finite, or the contact exceeds the whole.
     #[error("contact areas must be finite, non-negative and contained")]
@@ -36,6 +36,14 @@ pub enum ContactError {
     /// The adapter cannot measure contact for this object.
     #[error("contact measurement is unavailable for the requested scope")]
     Unavailable,
+    /// As [`Self::Unavailable`], with the cause: the object that has no
+    /// measured body, or what refused the measurement.
+    #[error("contact measurement is unavailable: {0}")]
+    Unmeasured(String),
+    /// As [`Self::InexactEvidence`], with the cause: the object whose shape
+    /// is known too loosely for its contact.
+    #[error("contact evidence must be exact and reviewable: {0}")]
+    Approximate(String),
     /// The object's body has no direction the adapter can orient against.
     #[error("object body has no checkable orientation")]
     UncheckableOrientation,

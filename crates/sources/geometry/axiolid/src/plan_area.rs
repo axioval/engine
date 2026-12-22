@@ -54,7 +54,7 @@ use axioval_ir::{Evidence, ObjectId, SourceId};
 
 pub(crate) mod rounded;
 
-use crate::geometry::{AxiolidGeometry, ROUNDED_WITHIN, Triangle, triangles};
+use crate::geometry::{AxiolidGeometry, Extent, ROUNDED_WITHIN, Triangle, triangles};
 use crate::planar::{
     Disc, OVERLAY_SNAP, PlanarRefusal, certified_perimeter, grown_polygons, grown_region, hull_of,
     kept_fan_triangle, measured_footprint, plan_footprint, plan_overlap_area,
@@ -157,6 +157,16 @@ impl AxiolidPlanAreaService {
     /// Whether the host declared the object bodiless.
     pub(crate) fn has_no_body(&self, object: &ObjectId) -> bool {
         self.geometry.has_no_body(object)
+    }
+
+    /// Boxes the object surely lies within: its mesh's grown by its
+    /// deviation, or the bound of an unmeasured body.
+    pub(crate) fn boxes(&self, object: &ObjectId) -> Option<Vec<Extent>> {
+        self.geometry.certified_boxes(object).or_else(|| {
+            self.geometry
+                .enclosing_extent(object)
+                .map(|extent| vec![extent])
+        })
     }
 
     fn deviation(&self, object: &ObjectId) -> Result<f64, PlanAreaError> {
@@ -269,10 +279,12 @@ impl AxiolidPlanAreaService {
             };
         }
         // An unmeasured body exists with an unknown extent: never zero.
-        if let Some((_, reason)) = self.geometry.unmeasured_of(object) {
-            return Err(PlanAreaError::Unavailable(format!(
-                "{named} has a body that was not measured: {reason}"
-            )));
+        if self.geometry.is_unmeasured(object) {
+            let why = self.geometry.why_no_mesh(object);
+            return Err(PlanAreaError::Unavailable(match group {
+                None => why,
+                Some(group) => format!("{why} (a member of {group})"),
+            }));
         }
         let mesh = self.geometry.mesh(object).ok_or_else(|| match group {
             None => PlanAreaError::UnknownObject(object.clone()),
@@ -311,12 +323,15 @@ impl AxiolidPlanAreaService {
     }
 }
 
-/// The footprint of `soup`, `object`'s triangles.
-fn united(object: &ObjectId, soup: Vec<Triangle>) -> Result<rounded::Measured, PlanAreaError> {
+/// The footprint of `soup`, the triangles of what `named` names.
+pub(crate) fn united(
+    named: &impl std::fmt::Display,
+    soup: Vec<Triangle>,
+) -> Result<rounded::Measured, PlanAreaError> {
     rounded::footprint(soup, tolerance()?).map_err(|error| {
         PlanAreaError::Unavailable(format!(
-            "the footprint of {object} cannot be computed{}",
-            error.budget_note()
+            "the footprint of {named} cannot be computed{}",
+            error.note()
         ))
     })
 }
@@ -329,7 +344,7 @@ pub(crate) fn tolerance() -> Result<axiolid_core::Tolerance, PlanAreaError> {
 /// The plan overlap of two bodies over their corners settled together
 /// ([`rounded`]), and how far that may have moved either's; `None` where
 /// that is refused too.
-fn settled_overlap(
+pub(crate) fn settled_overlap(
     one: &[Triangle],
     other: &[Triangle],
 ) -> Result<Option<(f64, f64)>, PlanAreaError> {
@@ -549,9 +564,7 @@ impl PlanAreaService for AxiolidPlanAreaService {
         } else {
             format!("{first} and {} more", objects.len() - 1)
         };
-        let footprint = rounded::footprint(soup, tolerance()?).map_err(|_| {
-            PlanAreaError::Unavailable(format!("the footprint of {named} cannot be computed"))
-        })?;
+        let footprint = united(&named, soup)?;
         let polygons = footprint.polygons;
         let deviation = deviation + footprint.rounding;
         if polygons.is_empty() {
@@ -693,7 +706,7 @@ impl PlanAreaService for AxiolidPlanAreaService {
         let covered = covered.map_err(|error| {
             PlanAreaError::Unavailable(format!(
                 "the cover of {object} cannot be computed{}",
-                error.budget_note()
+                error.note()
             ))
         })?;
         let (inner, outer) = (
@@ -782,7 +795,7 @@ impl PlanAreaService for AxiolidPlanAreaService {
                 .map_err(|error| {
                     PlanAreaError::Unavailable(format!(
                         "the bands over {object} cannot be computed{}",
-                        error.budget_note()
+                        error.note()
                     ))
                 })
         };

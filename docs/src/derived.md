@@ -1544,7 +1544,7 @@ sites that cite a value exact:
 | `level_rise`, `prevailing_rise`, `prevailing_elevation` | the heights' or extent's evidence is exact (points decide the prevailing value, as `level-spacing` decides it) | rounding |
 | `shelf_length`, `shelf_clear_height` | always: the linear-quantity service refuses inexact evidence | nothing |
 | `levels_above`, `levels_below`, `storey_end` | always: counted over stated elevations, which the property service answers exactly | nothing |
-| `contact_area`, `contact_gap`, `contact_share` | the contact service's evidence is: always for exact bodies, never for bodies whose coordinates rounded far out (#523); a curved body is refused | the share's division, rounded outward; the bodies' rounding; the contact undecided candidates may add |
+| `contact_area`, `contact_gap`, `contact_share` | the contact service's evidence is: always for exact bodies, never for bodies whose coordinates rounded, far out (#523) or before they were written (#510); a curved body is refused | the share's division, rounded outward; the bodies' rounding; the contact undecided candidates may add |
 | `undecided_count` | always: counted over the selection | nothing |
 | `cover` | the face distances are (a host is exact or refused; a tessellated body's are not) | the body's chord deviation |
 | `height_above_surface` | always: the proximity service refuses tessellated bodies | the clipping's rounding, sixteen ulps of the largest coordinate |

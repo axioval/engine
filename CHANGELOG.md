@@ -148,6 +148,21 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- A footprint, contact or extent that cannot be measured names its cause: the
+  object without a measured body and why, the overlay's refusal, the curved
+  body whose contact is unknown. An object without any representation reads
+  `the model states no body for …`. `ContactError` gains `Unmeasured` and
+  `Approximate`, which carry the cause, and is no longer `Copy`, **breaking**
+  for code matching it exhaustively or copying it
+  ([#510](https://github.com/axioval/engine/issues/510)).
+- `contact_gap`, `contact_area`, `contact_share` and `slab-contact` measure
+  faces whose corners rounded by nanometres, as intervals within that
+  rounding, and count ends that near as level
+  ([#510](https://github.com/axioval/engine/issues/510)).
+- `centre_line_distance` and `centre-line-distance` read only the walls whose
+  plan box can reach the object, and need no wall's united footprint: one
+  that cannot be measured far off no longer leaves every space open
+  ([#510](https://github.com/axioval/engine/issues/510)).
 - `axioval:derived.intersects` decides products measured through their parts
   that only touch: layered walls standing on one another or meeting end to
   end share no volume. Each pair of parts decides as two single products

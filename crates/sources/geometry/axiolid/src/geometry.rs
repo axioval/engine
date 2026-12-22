@@ -443,6 +443,24 @@ impl AxiolidGeometry {
         self.data.shapeless.iter()
     }
 
+    /// Why an object has no mesh to measure, naming it: a sentence for the
+    /// refusal of whatever needs its body. An object that states no shape is
+    /// told as the model data it is, never as a body the engine missed.
+    pub(crate) fn why_no_mesh(&self, object: &ObjectId) -> String {
+        if let Some((_, reason)) = self.unmeasured_of(object) {
+            return if self.is_shapeless(object) {
+                format!("the model states no body for {object}: {reason}")
+            } else {
+                format!("{object} has a body that was not measured: {reason}")
+            };
+        }
+        if self.has_no_body(object) {
+            format!("{object} has no body")
+        } else {
+            format!("{object} has no described geometry")
+        }
+    }
+
     /// Declares a box an unmeasured object's body is known to lie within,
     /// in world metres, such as one the source states beside the body it
     /// could not mesh.

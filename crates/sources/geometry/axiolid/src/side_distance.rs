@@ -23,8 +23,9 @@ use axioval_engine::{
     PlanLength, PlanSpanError, PlanSpanService, RectangleOrientation, RectangleSide, SideDistance,
     SideDistanceRequest, SideDistances, SidePresence,
 };
-use axioval_ir::Evidence;
+use axioval_ir::{Evidence, ObjectId};
 
+use crate::geometry::{Extent, Triangle};
 use crate::plan_span::AxiolidPlanSpanService;
 
 /// The rounding of a clipped vertex and of the frame change, in metres,
@@ -94,6 +95,53 @@ fn least_u(part: &[Local]) -> f64 {
         .fold(f64::INFINITY, f64::min)
 }
 
+/// Whether the plan of the box from `min` to `max` lies farther than
+/// `search` from `centre`.
+fn beyond((min, max): &Extent, centre: [f64; 2], search: f64) -> bool {
+    let off = [0, 1].map(|axis| {
+        (min[axis] - centre[axis])
+            .max(centre[axis] - max[axis])
+            .max(0.0)
+    });
+    off[0].hypot(off[1]) > search
+}
+
+/// An object with its plan triangles and their deviation.
+type Candidate<'r> = (&'r ObjectId, (Vec<Triangle>, f64));
+
+/// The candidates of `request` that may lie beside a side of the rectangle
+/// about `centre`, `widest` its widest half extent, each with its plan
+/// triangles and their deviation.
+///
+/// No strip reaches farther from the centre than `search`, however loosely
+/// the rectangle is known: `u` runs to `reach` and `v` to the widest half
+/// extent, each and the centre widened by the slack allowed at most. A
+/// candidate whose box lies beyond it lies beside no side, and is not
+/// read: what it cannot tell decides nothing here (#510).
+fn near_enough<'r>(
+    service: &AxiolidPlanSpanService,
+    request: &'r SideDistanceRequest,
+    centre: [f64; 2],
+    widest: f64,
+) -> Result<Vec<Candidate<'r>>, PlanSpanError> {
+    let search =
+        (request.reach_metres() + MAXIMUM_SLACK).hypot(widest + MAXIMUM_SLACK) + MAXIMUM_SLACK;
+    let mut candidates = Vec::new();
+    for candidate in request.candidates() {
+        if service.has_no_body(candidate) {
+            continue;
+        }
+        if let Some(boxes) = service.plan_boxes(candidate)
+            && boxes.iter().all(|each| beyond(each, centre, search))
+        {
+            continue;
+        }
+        // The triangles decide, whatever their union: no overlay refuses.
+        candidates.push((candidate, service.shadow(candidate)?));
+    }
+    Ok(candidates)
+}
+
 /// Answers a side-distance request from `service`'s footprints.
 pub(crate) fn measure(
     service: &AxiolidPlanSpanService,
@@ -114,25 +162,19 @@ pub(crate) fn measure(
     let halves = rectangle.half_extents_metres();
     let turn = rectangle.axis_error_radians();
     let widest = halves[0].1.max(halves[1].1);
-    let mut candidates = Vec::new();
-    for candidate in request.candidates() {
-        if service.has_no_body(candidate) {
-            continue;
-        }
-        candidates.push((candidate, service.footprint(candidate)?));
-    }
+    let candidates = near_enough(service, request, centre, widest)?;
     let scale = candidates
         .iter()
-        .flat_map(|(_, footprint)| footprint.soup.iter().flatten())
+        .flat_map(|(_, (soup, _))| soup.iter().flatten())
         .map(|point| point.x.abs().max(point.y.abs()))
         .fold(centre[0].abs().max(centre[1].abs()), f64::max);
     let mut distances = Vec::new();
-    for (candidate, footprint) in &candidates {
+    for (candidate, (soup, deviation)) in &candidates {
         // Every point of interest lies within `reach + widest + 1` of the
         // centre, as long as the slack stays below a metre.
         let slack = rectangle.centre_radius_metres()
             + turn * (reach + widest + 1.0)
-            + footprint.deviation
+            + deviation
             + ROUNDING
             + ROUNDING_SCALE * (scale + reach);
         if slack > MAXIMUM_SLACK {
@@ -148,7 +190,7 @@ pub(crate) fn measure(
             let inner = (half_low - inset - slack, (slack, reach - slack));
             let outer = (half_high - inset + slack, (-slack, reach + slack));
             let (mut sure, mut possible) = (f64::INFINITY, f64::INFINITY);
-            for triangle in &footprint.soup {
+            for triangle in soup {
                 let local: Vec<Local> = triangle
                     .iter()
                     .map(|point| {

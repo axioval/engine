@@ -1077,7 +1077,7 @@
       "rule_id": "slab-on-anything"
     },
     {
-      "message": "contact measurement is unavailable for the requested scope",
+      "message": "contact measurement is unavailable: the surface area of ifc-step:bs-ifc4-infra-road.ifc/#578 cannot be measured: mesh is not suitable for requested raw measure",
       "object_id": {
         "local_id": "#578",
         "source": {
@@ -1089,7 +1089,7 @@
       "rule_id": "slab-on-walls"
     },
     {
-      "message": "contact measurement is unavailable for the requested scope",
+      "message": "contact measurement is unavailable: the surface area of ifc-step:bs-ifc4-infra-road.ifc/#672 cannot be measured: mesh is not suitable for requested raw measure",
       "object_id": {
         "local_id": "#672",
         "source": {

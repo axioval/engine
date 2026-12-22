@@ -52,12 +52,11 @@ impl PlanarRefusal {
         }
     }
 
-    /// What a "cannot be computed" message adds: the overlay budget's
-    /// reason with its counts, or nothing for an overlay refusal, whose
-    /// messages name only what could not be computed.
-    pub(crate) fn budget_note(&self) -> String {
+    /// What a "cannot be computed" message adds: what the overlay refused
+    /// the operands for (#510), or a budget's reason with its counts.
+    pub(crate) fn note(&self) -> String {
         match self {
-            Self::Overlay(_) => String::new(),
+            Self::Overlay(error) => format!(": {}", overlay_refusal(error)),
             Self::OverBudget(over) => format!(": {over}"),
             Self::Memory(over) => format!(": the plan overlay was not built: {over}"),
             Self::Subdivision(_) | Self::Morphology(_) => format!(": {self}"),
@@ -457,17 +456,21 @@ pub(crate) fn plan_overlap_area(
     second: &[Triangle],
     tolerance: axiolid_core::Tolerance,
 ) -> Option<f64> {
-    Some(
-        overlap_of(
-            projected_polygons(first),
-            projected_polygons(second),
-            tolerance,
-        )
-        .ok()?
-        .iter()
-        .map(polygon_area)
-        .sum(),
-    )
+    measured_overlap_area(first, second, tolerance).ok()
+}
+
+/// [`plan_overlap_area`], or why the overlay was not built.
+pub(crate) fn measured_overlap_area(
+    first: &[Triangle],
+    second: &[Triangle],
+    tolerance: axiolid_core::Tolerance,
+) -> Result<f64, PlanarRefusal> {
+    let polygons = overlap_of(
+        projected_polygons(first),
+        projected_polygons(second),
+        tolerance,
+    )?;
+    Ok(polygons.iter().map(polygon_area).sum())
 }
 
 /// The overlay's intersection of two shadow sets under the non-zero rule;

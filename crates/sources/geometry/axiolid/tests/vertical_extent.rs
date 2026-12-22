@@ -222,3 +222,48 @@ fn bodiless_and_unmeasured_objects_have_no_directional_extent() {
         Err(VerticalExtentError::UnknownObject(id("missing")))
     );
 }
+
+/// #526: a wall refused as cut keeps the extents its uncut body's corners
+/// give, along any direction in which corners it surely keeps reach as far;
+/// one whose cut may lower it there keeps the refusal and its reason.
+#[test]
+fn an_unmeasured_bodys_extent_is_its_uncut_ones_where_it_keeps_the_corners() {
+    let uncut = slab(0.0, 2.5);
+    let corners: Vec<[f64; 3]> = uncut.positions.iter().map(Point3::to_array).collect();
+    let refused = |points: &[[f64; 3]], deviation: Option<f64>| {
+        AxiolidVerticalExtentService::new(
+            AxiolidGeometry::new()
+                .with_unmeasured(id("wall"), "the cut is refused")
+                .with_unmeasured_enclosure(id("wall"), uncut.clone(), deviation, None)
+                .with_unmeasured_points(id("wall"), points.to_vec()),
+        )
+    };
+    let extent = refused(&corners, Some(1e-6))
+        .measure_vertical_extent(&id("wall"))
+        .unwrap();
+    assert!(!extent.evidence().exact);
+    let (bottom, top) = (extent.bottom(), extent.top());
+    assert!(bottom.lower_metres() <= 0.0 && 0.0 <= bottom.upper_metres());
+    assert!(top.lower_metres() <= 2.5 && 2.5 <= top.upper_metres());
+    assert!(top.upper_metres() - top.lower_metres() < 3e-6);
+
+    // Only its foot is sure: its height is not, its length is.
+    let foot: Vec<[f64; 3]> = corners.iter().copied().filter(|p| p[2] == 0.0).collect();
+    let service = refused(&foot, None);
+    let error = service.measure_vertical_extent(&id("wall")).unwrap_err();
+    assert!(error.to_string().contains("the cut is refused"), "{error}");
+    let along = MetricDirection::try_new([0.6, 0.8, 0.0]).unwrap();
+    let length = service
+        .measure_directional_extent(&id("wall"), along)
+        .unwrap();
+    let reach = 4.0 * 0.6 + 3.0 * 0.8;
+    assert!(length.upper().lower_metres() <= reach && reach <= length.upper().upper_metres());
+
+    // Without an enclosure the points bound nothing.
+    let bare = AxiolidVerticalExtentService::new(
+        AxiolidGeometry::new()
+            .with_unmeasured(id("wall"), "the cut is refused")
+            .with_unmeasured_points(id("wall"), corners),
+    );
+    assert!(bare.measure_vertical_extent(&id("wall")).is_err());
+}

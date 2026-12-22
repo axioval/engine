@@ -792,6 +792,7 @@ dependencies = [
  "axiolid-primitive",
  "axiolid-profile",
  "axiolid-surface",
+ "axiolid-topology",
  "axioval-axiolid",
  "axioval-engine",
  "axioval-ifc",

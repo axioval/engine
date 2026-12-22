@@ -100,6 +100,21 @@ All notable changes are documented here. This project follows Semantic Versionin
   `on_envelope` of an object whose body could not be measured is not
   evaluated; it read as 0
   ([#509](https://github.com/axioval/engine/issues/509)).
+- A body with a warped face beside a planar cut whose mesh the compiler
+  measures away from the cut's exact result is declared within that
+  distance too, not within the warp alone
+  ([#413](https://github.com/axioval/engine/issues/413)).
+- An element with an opening and a faceted face warped by a small width is
+  measured instead of left unmeshed. Its body is declared within the mesh
+  compiler's two-sided distance from its mesh to the exact boolean plus how
+  far any other surface spanning the warped face's outline may move the
+  result, about twice the warp and a micrometre at least. Where that is not
+  bounded (an opening ending in the warped face may or may not leave a skin
+  there) the body stays unmeasured, naming the place and printing the width
+  as `10.0 nm` rather than `0.000 m`; its `extent_x`, `extent_y`,
+  `extent_z`, `bottom` and `top` are still given where corners no opening
+  comes near fix them. New: `AxiolidGeometry::with_unmeasured_points`
+  ([#526](https://github.com/axioval/engine/issues/526)).
 - `volume` of an element whose body is several closed items that touch or
   overlap is the volume of their union, as for a whole built from parts,
   instead of not evaluated ("the volume kernel refused a self-intersecting

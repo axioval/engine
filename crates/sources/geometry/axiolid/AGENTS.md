@@ -1125,7 +1125,11 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   `an_unmeasured_obstacle_bounded_elsewhere_is_left_out`), or the host
   encloses it in a closed solid (`with_unmeasured_enclosure`, #401), which
   a free-floor search takes as a possible obstacle, and the facade area as
-  where the body may lie. `certified_boxes` is the boxes and the enclosure's
+  where the body may lie. With `with_unmeasured_points` (#526) the host
+  also names points of the enclosure the body surely reaches; only
+  `src/vertical_extent.rs` reads them, and answers an extent only where
+  they reach as far as the enclosure both ways (`uncut`): a bound from
+  above alone keeps the refusal. `certified_boxes` is the boxes and the enclosure's
   box together. A host-declared
   bound (`with_unmeasured_bound`, or several boxes the body lies within
   the union of, `with_unmeasured_bounds`, #358) only says where the body
@@ -1244,9 +1248,9 @@ registry source, not the kernel checkout, before relying on an API.
   since mesh-compile 0.3.14 the compiler reports polygon mesh faces and
   B-rep faces without a surface by the slab width of their corners about
   the fit plane, which hosts declare as returned. A boolean with such an
-  operand is still unbounded (the exact compiler refuses polygon meshes
-  and B-reps), so the host refuses a body with a warped face under a
-  boolean.
+  operand is measured against the exact boolean of its faces as
+  triangulated, which says nothing of another reading of them; the host
+  bounds that part (#526, its `src/warped.rs`).
 - Faces are triangulated by the certified clipper (#260) under
   `PinchPolicy::Accept` (#262). A face ring touching another ring inside
   an edge a neighbouring face shares leaves a T-junction in that face; the

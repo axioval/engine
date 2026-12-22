@@ -17,7 +17,7 @@
 //! an opening's height is its void's. Its thickness, faces and edges are
 //! still refused as of an object with no body: they describe material.
 
-use axiolid_core::Tolerance;
+use axiolid_core::{Point3, Tolerance};
 use axiolid_mesh::{TriMesh, audit_mesh};
 use axioval_engine::{
     DirectionalExtent, ElevationInterval, FaceEdges, FaceNormals, FacePieceSet, FacePieces,
@@ -121,6 +121,73 @@ impl AxiolidVerticalExtentService {
     }
 }
 
+/// The least and the greatest of some projections, each an interval.
+type Ends = ((f64, f64), (f64, f64));
+
+/// The ends of `points` along `axis`: the lowest and the highest
+/// projection, each widened by its rounding.
+fn ends(points: impl Iterator<Item = [f64; 3]>, axis: [f64; 3]) -> Ends {
+    // A unit direction with one non-zero component is exactly a coordinate
+    // axis: its products and sums are exact.
+    let on_axis = axis.iter().filter(|component| **component != 0.0).count() == 1;
+    // Each position's projection lies in `[p - r, p + r]`, so the lowest
+    // lies in `[min(p - r), min(p + r)]` and the highest likewise.
+    let mut lowest = (f64::INFINITY, f64::INFINITY);
+    let mut highest = (f64::NEG_INFINITY, f64::NEG_INFINITY);
+    for p in points {
+        let terms = [p[0] * axis[0], p[1] * axis[1], p[2] * axis[2]];
+        let projected = terms[0] + terms[1] + terms[2];
+        // Three products and two sums: the result lies within 3u·Σ|terms|
+        // of the exact dot product (u = ε/2); 2ε covers it and the rounding
+        // of the bound itself.
+        let rounding = if on_axis {
+            0.0
+        } else {
+            2.0 * f64::EPSILON * terms.iter().map(|term| term.abs()).sum::<f64>()
+        };
+        let (low, high) = (projected - rounding, projected + rounding);
+        lowest = (lowest.0.min(low), lowest.1.min(high));
+        highest = (highest.0.max(low), highest.1.max(high));
+    }
+    (lowest, highest)
+}
+
+impl AxiolidVerticalExtentService {
+    /// The ends along `axis` of an unmeasured body, where they need no
+    /// shape of it (#526): it lies within a solid the host measured, and
+    /// surely reaches some points of it
+    /// ([`AxiolidGeometry::with_unmeasured_points`]). Its lowest point lies
+    /// no lower than the solid's and no higher than the lowest of those, its
+    /// highest likewise, each to within the solid's deviation. `None` unless
+    /// the points reach as far as the solid both ways: anything less bounds
+    /// the extent from above only, and is refused with the body's reason
+    /// rather than given as a wide interval.
+    fn uncut(&self, object: &ObjectId, axis: [f64; 3]) -> Option<Ends> {
+        let (solid, points, deviation) = self.geometry.reached(object)?;
+        let outer = ends(
+            triangles(solid).iter().flatten().map(Point3::to_array),
+            axis,
+        );
+        let inner = ends(points.iter().copied(), axis);
+        let near = 2.0 * deviation + LINEAR_TOLERANCE;
+        let reached = inner.0.1 - outer.0.0 <= near && outer.1.1 - inner.1.0 <= near;
+        reached.then_some((
+            (outer.0.0 - deviation, inner.0.1 + deviation),
+            (inner.1.0 - deviation, outer.1.1 + deviation),
+        ))
+    }
+}
+
+/// Evidence of an extent read off the uncut body.
+fn uncut_evidence(object: &ObjectId, locator: &str) -> Evidence {
+    Evidence {
+        source: object.source.clone(),
+        locator: format!("{locator};uncut:{object}"),
+        exact: false,
+        witness: None,
+    }
+}
+
 /// `[value - margin, value + margin]`, or the point `value` without a
 /// margin. A margin is widened to at least one ulp-scale step so a widened
 /// value is never a point, even for a declared zero deviation.
@@ -139,6 +206,14 @@ impl VerticalExtentService for AxiolidVerticalExtentService {
         &self,
         object: &ObjectId,
     ) -> Result<VerticalExtent, VerticalExtentError> {
+        if let Some((bottom, top)) = self.uncut(object, [0.0, 0.0, 1.0]) {
+            return VerticalExtent::try_new(
+                object.clone(),
+                ElevationInterval::try_new(bottom.0, bottom.1)?,
+                ElevationInterval::try_new(top.0, top.1)?,
+                uncut_evidence(object, &format!("vertical-extent:{object}")),
+            );
+        }
         let Body {
             soup, tessellation, ..
         } = self.body(object, true)?;
@@ -179,33 +254,25 @@ impl VerticalExtentService for AxiolidVerticalExtentService {
         object: &ObjectId,
         direction: MetricDirection,
     ) -> Result<DirectionalExtent, VerticalExtentError> {
+        let axis = direction.components();
+        let located = format!(
+            "directional-extent:{object}:[{},{},{}]",
+            axis[0], axis[1], axis[2]
+        );
+        if let Some((lowest, highest)) = self.uncut(object, axis) {
+            return DirectionalExtent::try_new(
+                object.clone(),
+                direction,
+                ElevationInterval::try_new(lowest.0, lowest.1)?,
+                ElevationInterval::try_new(highest.0, highest.1)?,
+                uncut_evidence(object, &located),
+            );
+        }
         let Body {
             soup, tessellation, ..
         } = self.body(object, true)?;
-        let axis = direction.components();
-        // A unit direction with one non-zero component is exactly a
-        // coordinate axis: its products and sums are exact.
         let on_axis = axis.iter().filter(|component| **component != 0.0).count() == 1;
-        // Each position's projection lies in `[p - r, p + r]`, so the lowest
-        // lies in `[min(p - r), min(p + r)]` and the highest likewise.
-        let mut lowest = (f64::INFINITY, f64::INFINITY);
-        let mut highest = (f64::NEG_INFINITY, f64::NEG_INFINITY);
-        for point in soup.iter().flatten() {
-            let p = point.to_array();
-            let terms = [p[0] * axis[0], p[1] * axis[1], p[2] * axis[2]];
-            let projected = terms[0] + terms[1] + terms[2];
-            // Three products and two sums: the result lies within
-            // 3u·Σ|terms| of the exact dot product (u = ε/2); 2ε covers it
-            // and the rounding of the bound itself.
-            let rounding = if on_axis {
-                0.0
-            } else {
-                2.0 * f64::EPSILON * terms.iter().map(|term| term.abs()).sum::<f64>()
-            };
-            let (low, high) = (projected - rounding, projected + rounding);
-            lowest = (lowest.0.min(low), lowest.1.min(high));
-            highest = (highest.0.max(low), highest.1.max(high));
-        }
+        let (lowest, highest) = ends(soup.iter().flatten().map(Point3::to_array), axis);
         let margin = match (tessellation, on_axis) {
             (None, true) => None,
             (deviation, _) => Some(deviation.unwrap_or(0.0)),
@@ -220,10 +287,7 @@ impl VerticalExtentService for AxiolidVerticalExtentService {
         };
         let evidence = Evidence {
             source: object.source.clone(),
-            locator: format!(
-                "directional-extent:{object}:[{},{},{}]",
-                axis[0], axis[1], axis[2]
-            ),
+            locator: located,
             exact: margin.is_none(),
             witness: None,
         };

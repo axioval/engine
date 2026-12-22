@@ -19231,6 +19231,199 @@ fn with_geometry_the_volume_of_a_wall_of_several_items_is_their_union() {
     }
 }
 
+/// A closed shell of six four-cornered faces over the eight `corners`
+/// (bottom, then top, each anticlockwise seen from above) as an
+/// `IfcFacetedBrep`, in the product shape `#{first + 29}`.
+fn faceted_shape(first: u32, corners: &[[f64; 3]; 8]) -> String {
+    let mut lines = String::new();
+    for (index, [x, y, z]) in (first..).zip(corners) {
+        writeln!(lines, "#{index}=IFCCARTESIANPOINT(({x:?},{y:?},{z:?}));").unwrap();
+    }
+    let faces = [
+        [0, 3, 2, 1],
+        [4, 5, 6, 7],
+        [0, 1, 5, 4],
+        [1, 2, 6, 5],
+        [2, 3, 7, 6],
+        [3, 0, 4, 7],
+    ];
+    let mut names = Vec::new();
+    for (at, face) in (first + 8..).step_by(3).zip(faces) {
+        let ring = face.map(|corner| format!("#{}", first + corner)).join(",");
+        writeln!(
+            lines,
+            "#{at}=IFCPOLYLOOP(({ring}));\n#{}=IFCFACEOUTERBOUND(#{at},.T.);\n\
+             #{}=IFCFACE((#{}));",
+            at + 1,
+            at + 2,
+            at + 1,
+        )
+        .unwrap();
+        names.push(format!("#{}", at + 2));
+    }
+    let [shell, brep, shape, product] = [26, 27, 28, 29].map(|offset| first + offset);
+    writeln!(
+        lines,
+        "#{shell}=IFCCLOSEDSHELL(({}));\n#{brep}=IFCFACETEDBREP(#{shell});\n\
+         #{shape}=IFCSHAPEREPRESENTATION(#5,'Body','Brep',(#{brep}));\n\
+         #{product}=IFCPRODUCTDEFINITIONSHAPE($,$,(#{shape}));",
+        names.join(","),
+    )
+    .unwrap();
+    lines
+}
+
+/// The corners of the box from `low` to `high`, as [`faceted_shape`] takes
+/// them.
+fn box_corners(low: [f64; 3], high: [f64; 3]) -> [[f64; 3]; 8] {
+    std::array::from_fn(|corner| {
+        [
+            if matches!(corner % 4, 1 | 2) {
+                high[0]
+            } else {
+                low[0]
+            },
+            if corner % 4 >= 2 { high[1] } else { low[1] },
+            if corner >= 4 { high[2] } else { low[2] },
+        ]
+    })
+}
+
+/// Wall #30, 2 m by 0.2 m by 2.5 m, as a faceted B-rep whose corner
+/// (2, 0.2, 2.5) is moved by `moved` along y, less an opening from 0.8 to
+/// 1.6 m, `sill` to 2 m high and `end` deep, turned `degrees`.
+fn warped_wall(degrees: f64, moved: f64, opening: Option<(f64, f64)>) -> String {
+    let mut corners = box_corners([0.0; 3], [2.0, 0.2, 2.5]);
+    corners[6][1] += moved;
+    let mut lines = faceted_shape(100, &corners);
+    lines += "#30=IFCWALL('0000000000000000000030',$,$,$,$,#3,#129,$,$);\n";
+    if let Some((sill, end)) = opening {
+        lines += &faceted_shape(200, &box_corners([0.8, -0.1, sill], [1.6, end, 2.0]));
+        lines += "#31=IFCOPENINGELEMENT('0000000000000000000031',$,$,$,$,#3,#229,$,$);\n\
+                  #32=IFCRELVOIDSELEMENT('0000000000000000000032',$,$,$,#30,#31);\n";
+    }
+    turned_wall(degrees, &lines)
+}
+
+/// engine#526: a wall whose face is warped by a small width and has an
+/// opening is measured, within a width to match. Its volume lies within
+/// what the warp may hold of the plane wall's; one whose opening ends in
+/// the warped face, where a skin may or may not stand over all of it, is
+/// refused with the warp's width, but keeps its height, which no opening
+/// comes near.
+#[test]
+#[allow(clippy::too_many_lines)] // One table of moves, turns and values.
+fn with_geometry_a_wall_with_an_opening_and_a_warped_face_is_measured() {
+    let quantity = |value: f64, unit: &str| {
+        json!({"kind": "literal",
+               "value": {"type": "quantity", "value": value, "unit": unit}})
+    };
+    let read = |name: &str, model: &str, property: &str, low: Value, high: Value| {
+        let (_, result) = Case::new(name).geometry_rule(
+            model,
+            &[("wall", "IfcWall")],
+            "axioval:capability.expression",
+            &registry_signature("axioval:capability.expression"),
+            entity("wall"),
+            json!({"requirement": {"type": "expression", "value": {"kind": "between",
+                "operand": {"kind": "property", "propertySet": "axioval:measured",
+                            "property": property},
+                "low": low, "high": high}}}),
+        );
+        result
+    };
+    let volume = |name: &str, model: &str, low: f64, high: f64| {
+        read(
+            name,
+            model,
+            "volume",
+            quantity(low, "m3"),
+            quantity(high, "m3"),
+        )
+    };
+    let net = 2.0 * 0.2 * 2.5 - 0.8 * 0.2 * 2.0;
+    for degrees in [0.0, 30.0] {
+        for moved in [0.0, 1e-8, 1e-6, 1e-5, 1e-4] {
+            let label = format!("{moved} at {degrees}");
+            let name = format!("geometry-warped-{moved}-{degrees}");
+            let model = warped_wall(degrees, moved, Some((0.0, 0.3)));
+            // The surface is less than 20 m2, the bound less than three
+            // moves and the micrometre the compiler is asked for.
+            let within = 20.0 * (3.0 * moved + 2e-6);
+            let result = volume(&name, &model, net - within, net + within);
+            assert_eq!(
+                result["report"]["findings"],
+                json!([]),
+                "{label}: {result:#}"
+            );
+            assert_eq!(
+                result["report"]["not_evaluated"],
+                json!([]),
+                "{label}: {result:#}"
+            );
+            // It holds the plane wall's volume: no strict bound there is
+            // decided against it.
+            let result = volume(&format!("{name}-above"), &model, net, 10.0);
+            assert_eq!(
+                result["report"]["findings"],
+                json!([]),
+                "{label}: {result:#}"
+            );
+            let number = |value: i64| json!({"kind": "literal", "value": {"type": "integer", "value": value}});
+            for (property, low, high) in [
+                ("extent_z", quantity(2.499, "m"), quantity(2.501, "m")),
+                ("triangle_count", number(20), number(40)),
+            ] {
+                let result = read(&format!("{name}-{property}"), &model, property, low, high);
+                assert_eq!(
+                    result["report"]["findings"],
+                    json!([]),
+                    "{label}: {result:#}"
+                );
+                assert_eq!(
+                    result["report"]["not_evaluated"],
+                    json!([]),
+                    "{label}: {result:#}"
+                );
+            }
+        }
+    }
+    let model = warped_wall(0.0, 1e-8, Some((1.0, 0.2)));
+    let count =
+        |value: i64| json!({"kind": "literal", "value": {"type": "integer", "value": value}});
+    let result = read(
+        "geometry-warped-along",
+        &model,
+        "triangle_count",
+        count(0),
+        count(99),
+    );
+    let message = result["report"]["not_evaluated"][0]["message"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(
+        message.contains("its corners span a slab 5.00 nm wide")
+            && message.contains("another operand's face lies along the warped one"),
+        "{message}"
+    );
+    for (property, low, high) in [
+        ("extent_z", 2.499_999, 2.500_001),
+        ("extent_x", 1.999_999, 2.000_001),
+        ("top", 2.499_999, 2.500_001),
+    ] {
+        let result = read(
+            &format!("geometry-warped-along-{property}"),
+            &model,
+            property,
+            quantity(low, "m"),
+            quantity(high, "m"),
+        );
+        assert_eq!(result["report"]["findings"], json!([]), "{result:#}");
+        assert_eq!(result["report"]["not_evaluated"], json!([]), "{result:#}");
+    }
+}
+
 /// engine#372: the #303 wall placed 5600 km out. Measured in model
 /// coordinates its mesh's coordinates round to about 1e-9 m there, so it is
 /// not the solid however exact its construction (engine#368: its volume

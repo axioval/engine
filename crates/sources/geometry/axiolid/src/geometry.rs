@@ -63,6 +63,9 @@ struct GeometryData {
     /// The closed solid an unmeasured object's body lies within
     /// ([`Self::with_unmeasured_enclosure`]).
     enclosures: BTreeMap<ObjectId, Arc<Enclosure>>,
+    /// Points an unmeasured object's body surely reaches
+    /// ([`Self::with_unmeasured_points`]).
+    unmeasured_points: BTreeMap<ObjectId, Vec<[f64; 3]>>,
     /// Host-certified bounds on a tessellated body's true vertical extent
     /// ([`Self::with_extent_bounds`], [`Self::with_vertical_extent_bounds`]),
     /// every certificate given for it combined.
@@ -543,6 +546,37 @@ impl AxiolidGeometry {
             }),
         );
         self
+    }
+
+    /// States points that the body of `object`, declared unmeasured within an
+    /// enclosing solid ([`Self::with_unmeasured_enclosure`]), surely
+    /// reaches, in world metres: each lies within the enclosure's deviation
+    /// of the body (#526). Corners of an uncut wall no opening comes near
+    /// stay corners of the cut one, though the cut itself is refused.
+    ///
+    /// The body stays unmeasured. Its extents alone read them: along a
+    /// direction in which the points reach as far as the enclosure does, the
+    /// body reaches that far too. For an object with no enclosure, or with a
+    /// point that is not finite, nothing is stated.
+    #[must_use]
+    pub fn with_unmeasured_points(mut self, object: ObjectId, points: Vec<[f64; 3]>) -> Self {
+        if !points.is_empty()
+            && points.iter().flatten().all(|value| value.is_finite())
+            && self.is_unmeasured(&object)
+            && self.data.enclosures.contains_key(&object)
+        {
+            self.data_mut().unmeasured_points.insert(object, points);
+        }
+        self
+    }
+
+    /// The corners of the solid an unmeasured object's body lies within, the
+    /// points of it the body surely reaches, and the deviation of both;
+    /// `None` where the host stated no such points.
+    pub(crate) fn reached(&self, object: &ObjectId) -> Option<(&TriMesh, &[[f64; 3]], f64)> {
+        let enclosure = self.enclosure(object)?;
+        let points = self.data.unmeasured_points.get(object)?;
+        Some((&enclosure.mesh, points, enclosure.deviation))
     }
 
     /// The closed solid an unmeasured object's body lies within, when the

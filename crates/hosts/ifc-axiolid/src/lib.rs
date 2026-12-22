@@ -150,7 +150,11 @@ use axiolid_core::{BooleanOperator, Tolerance};
 use axiolid_curve::{Curve2, Curve3};
 use axiolid_evaluate::ReferenceCurveEvaluator;
 use axiolid_mesh_boolean_boolmesh::BoolmeshBoolean;
-use axiolid_mesh_compile::deviation::{COINCIDENT_OPERANDS, SNAPPED_OPERANDS};
+use axiolid_mesh_compile::deviation::{
+    COINCIDENT_OPERANDS, MESH_TO_EXACT, REFEREED_DIFFERENCE, REFEREED_DIFFERENCE_EXACT,
+    REFEREED_INTERSECTION, REFEREED_INTERSECTION_EXACT, REFEREED_UNION, REFEREED_UNION_EXACT,
+    SNAPPED_OPERANDS,
+};
 use axiolid_mesh_compile::{DeviationBound, DeviationReport, ReferenceMeshCompiler};
 use axiolid_mesh_compile_contract::MeshCompiler;
 use axiolid_model::{GeometryGraph, GeometryNode, NodeId, SolidOperation, SurfaceRelation};
@@ -203,6 +207,7 @@ mod glazing;
 mod local_frame;
 mod outer_bound;
 mod timings;
+mod warped;
 
 /// Linear tolerance handed to the mesh compiler: with no explicit chord
 /// budget, its chord budget. Each tessellated mesh is declared with the
@@ -1536,13 +1541,23 @@ pub fn attach(
                 {
                     geometry = geometry.with_unmeasured_bounds(id.clone(), boxes);
                 }
-                if let Some(enclosure) = enclosure(&backend, model, units, linear, entity, *net) {
+                if let Some((enclosure, kept)) =
+                    enclosure(&backend, model, units, linear, entity, *net)
+                {
                     geometry = geometry.with_unmeasured_enclosure(
-                        id,
+                        id.clone(),
                         enclosure.mesh,
                         fit_deviation(enclosure.fit),
                         enclosure.height,
                     );
+                    // The openings of a whole it is a part of may take more
+                    // from it.
+                    let alone = parts
+                        .as_ref()
+                        .is_ok_and(|parts| !parts.values().any(|parts| parts.contains(&id)));
+                    if alone {
+                        geometry = geometry.with_unmeasured_points(id, kept);
+                    }
                 }
             }
         }
@@ -4262,17 +4277,29 @@ fn compile_unplaced(
 ) -> Result<(axiolid_mesh::TriMesh, Fit), String> {
     let options = ExecutionOptions::new(TOLERANCE);
     let leaves = authored_leaves(graph, root)?;
+    let mut warped = Vec::new();
+    let mut widest = 0.0_f64;
     for &leaf in &leaves.under_boolean {
         let (_, report) = backend
             .compile_mesh_with_deviation(graph, leaf, &options)
             .map_err(|error| compilation_refused(&error))?;
         if let Some(width) = warped_width(&report) {
-            return Err(format!(
-                "an authored face warped off its plane (its corners span a slab {width:.3} m \
-                 wide) is an operand of a boolean, and nothing bounds how far the boolean's \
-                 result lies from its mesh"
-            ));
+            warped.push(leaf);
+            widest = widest.max(width);
         }
+    }
+    if !warped.is_empty() {
+        return warped_boolean(backend, graph, root, &warped, widest).map_err(|why| {
+            if why == NO_TRIANGLES {
+                return why;
+            }
+            format!(
+                "an authored face warped off its plane (its corners span a slab {} wide) is \
+                 an operand of a boolean, and nothing bounds how far the boolean's result \
+                 lies from its mesh: {why}",
+                small_length(widest)
+            )
+        });
     }
     if planar(graph, root, &mut NODE_BUDGET.clone()) {
         // A planar boolean is compiled without a report too: the compiler
@@ -4295,8 +4322,9 @@ fn compile_unplaced(
         // Planar but for warped faces, which only the report finds, as it
         // finds operands the compiler snapped onto each other (#276). Its
         // booleans have planar operands, none of them warped (above), so
-        // their meshes are exact but for those snaps whatever else the
-        // report says of them.
+        // their meshes are exact but for those snaps, unless the report
+        // measures one of them farther from the exact compiler's result
+        // than rounding (`planar_width`).
         let (outcome, report) = backend
             .compile_mesh_with_deviation(graph, root, &options)
             .map_err(|error| compilation_refused(&error))?;
@@ -4319,6 +4347,108 @@ fn compile_unplaced(
         Some(bound) if bound.is_finite() && bound >= 0.0 => Ok((mesh, Fit::Within(bound))),
         _ => Err(uncertified(&report)),
     }
+}
+
+/// `root` compiled into a mesh where an operand of a boolean, one of
+/// `warped`, has a face warped off its plane by up to `width`, and the bound
+/// both ways between the mesh and the solid of any reading of those faces
+/// (#526).
+///
+/// The bound is the sum of two: how far the mesh lies from the exact boolean
+/// of the operands flattened to their triangles, which the compiler measures
+/// both ways where that result is planar ([`two_sided`]), and how far that
+/// boolean lies from the boolean of any other reading ([`warped::reach`]).
+/// The compiler stops measuring once within the chord error asked for, so
+/// one of the warp's own size is asked for: the shape is planar, and its
+/// mesh is the same whatever is asked.
+fn warped_boolean(
+    backend: &Compiler,
+    graph: &GeometryGraph,
+    root: NodeId,
+    warped: &[NodeId],
+    width: f64,
+) -> Result<(axiolid_mesh::TriMesh, Fit), String> {
+    /// A chord error the compiler reaches without searching to the limits of
+    /// its rounding.
+    const LEAST_CHORD: f64 = 1e-6;
+    if !planar(graph, root, &mut NODE_BUDGET.clone()) {
+        return Err("a curved operand's boolean is bounded one way only".into());
+    }
+    let options = ExecutionOptions::new(TOLERANCE);
+    let reach = warped::reach(backend, graph, root, warped, &options)?;
+    let chord = (4.0 * width).clamp(LEAST_CHORD, TOLERANCE.linear());
+    let (outcome, report) = backend
+        .compile_mesh_with_deviation(
+            graph,
+            root,
+            &options.clone().with_chord_error(chord).unwrap_or(options),
+        )
+        .map_err(|error| compilation_refused(&error))?;
+    if outcome.mesh.triangle_count() == 0 {
+        return Err(NO_TRIANGLES.into());
+    }
+    let measured = two_sided(&report)?;
+    Ok((outcome.mesh, Fit::Within((reach + measured).next_up())))
+}
+
+/// The bound of a report on a planar body with booleans, where it holds both
+/// ways: from the exact shape to the mesh and back.
+///
+/// A report's own bound is one-sided. Only for a boolean measured against
+/// an all-planar exact result does the compiler measure the other way too,
+/// and names that `deviation::MESH_TO_EXACT` (axiolid/kernel#329); its bound
+/// is then the larger of both. A boolean it settled by the exact compiler
+/// instead is reported one way, and is never taken for the other, not even
+/// beside a boolean reported both ways. Authored faces outside the booleans
+/// lie within their slab width both ways.
+fn two_sided(report: &DeviationReport) -> Result<f64, String> {
+    let one_way = [
+        REFEREED_UNION,
+        REFEREED_UNION_EXACT,
+        REFEREED_DIFFERENCE,
+        REFEREED_DIFFERENCE_EXACT,
+        REFEREED_INTERSECTION,
+        REFEREED_INTERSECTION_EXACT,
+    ];
+    if let Some(DeviationBound::Unbounded(reason)) = report
+        .unbounded()
+        .next()
+        .map(|contribution| contribution.bound)
+    {
+        return Err(reason.into());
+    }
+    let details = || report.contributions.iter().map(|c| c.detail);
+    match report.bound {
+        Some(bound)
+            if bound.is_finite()
+                && bound >= 0.0
+                && details().any(|detail| detail == MESH_TO_EXACT)
+                && !details().any(|detail| one_way.contains(&detail)) =>
+        {
+            Ok(bound)
+        }
+        _ => Err("the mesh compiler bounds the boolean one way only".into()),
+    }
+}
+
+/// A length well below a metre, in the unit that shows it to three digits:
+/// 10 nm and 0.4 mm are both `0.000 m`.
+fn small_length(metres: f64) -> String {
+    let (value, unit) = if metres >= 1e-3 {
+        (metres * 1e3, "mm")
+    } else if metres >= 1e-6 {
+        (metres * 1e6, "µm")
+    } else {
+        (metres * 1e9, "nm")
+    };
+    let digits = if value >= 100.0 {
+        0
+    } else if value >= 10.0 {
+        1
+    } else {
+        2
+    };
+    format!("{value:.digits$} {unit}")
 }
 
 /// The details under which the mesh compiler reports a face warped off
@@ -4372,8 +4502,25 @@ fn warped_width(report: &DeviationReport) -> Option<f64> {
 /// one surface within tolerance (`deviation::COINCIDENT_OPERANDS`, since
 /// axiolid-mesh-compile 0.3.27, axiolid/kernel#324) are an operand move of
 /// the same kind and declared alike; a curved body's report bound already
-/// holds them. `None` when it reports none of these.
+/// holds them.
+///
+/// A boolean's mesh measured farther than [`ON_SURFACE`] from the exact
+/// compiler's result (`deviation::MESH_TO_EXACT`, #413) holds material that
+/// result lacks: a skin the exact boolean read away within the tolerance.
+/// Which of the two is the body is not known here, so it is declared within
+/// the report's whole bound, which then holds both ways. `None` when it
+/// reports none of these.
 fn planar_width(report: &DeviationReport) -> Option<f64> {
+    let extra = report.contributions.iter().any(|contribution| {
+        contribution.detail == MESH_TO_EXACT
+            && contribution
+                .bound
+                .value()
+                .is_some_and(|beyond| beyond > ON_SURFACE)
+    });
+    if extra && let Some(bound) = report.bound {
+        return Some(bound);
+    }
     let snapped = report
         .contributions
         .iter()
@@ -4896,6 +5043,9 @@ fn gross_bound(
 /// [`placed`] counts it. Its elevations are the net body's certified ones
 /// (`certified_vertical_extent` reads a difference within its subject).
 ///
+/// With it, the corners of the subject the net body surely keeps
+/// ([`kept_corners`], #526).
+///
 /// `None` when the body is no difference, or no subject is measured.
 fn enclosure(
     backend: &Compiler,
@@ -4904,7 +5054,7 @@ fn enclosure(
     linear: &Linear,
     product: EntityId,
     net: NetOptions,
-) -> Option<Body> {
+) -> Option<(Body, Vec<[f64; 3]>)> {
     /// Subjects compiled before giving up: each is a body the compiler
     /// may refuse at length.
     const MOST_SUBJECTS: usize = 4;
@@ -4948,16 +5098,117 @@ fn enclosure(
         if !finite_mesh(&mesh) {
             continue;
         }
-        return Some(Body {
-            mesh,
-            fit,
-            boundary: None,
-            height,
-            applied: Vec::new(),
-            taken: Vec::new(),
-        });
+        let kept = kept_corners(backend, &lowered.graph, lowered.root, subject, &mesh);
+        return Some((
+            Body {
+                mesh,
+                fit,
+                boundary: None,
+                height,
+                applied: Vec::new(),
+                taken: Vec::new(),
+            },
+            kept,
+        ));
     }
     None
+}
+
+/// The corners of `mesh`, the placed mesh of `subject`, that the difference
+/// `root` surely keeps: where the subject is a planar solid its mesh's
+/// corners are its own, whatever way a warped face is read, and one that
+/// lies outside every tool subtracted from it, clear of the tool's surface
+/// by more than that lies from its mesh, has material of the subject beside
+/// it that no tool takes. So the net body reaches it, though nobody can say
+/// what shape it has (#526).
+///
+/// Empty where the subject or a tool is curved, a tool is refused, or a
+/// union or clip lies between: nothing is then known to be kept.
+fn kept_corners(
+    backend: &Compiler,
+    graph: &GeometryGraph,
+    root: NodeId,
+    subject: NodeId,
+    mesh: &axiolid_mesh::TriMesh,
+) -> Vec<[f64; 3]> {
+    /// Corners times tool triangles compared before giving up.
+    const MOST_WORK: usize = 10_000_000;
+    let mut budget = NODE_BUDGET;
+    if !planar(graph, subject, &mut budget) {
+        return Vec::new();
+    }
+    let mut kept: Vec<[f64; 3]> = Vec::new();
+    let mut seen = BTreeSet::new();
+    for &index in &mesh.indices {
+        if seen.insert(index)
+            && let Some(point) = mesh.positions.get(index as usize)
+        {
+            kept.push(point.to_array());
+        }
+    }
+    let mut transform = axiolid_core::Transform3::IDENTITY;
+    let mut id = root;
+    let mut work = 0;
+    while id != subject {
+        match graph.get(id) {
+            Some(GeometryNode::Instance(instance)) => {
+                transform *= instance.transform;
+                id = instance.source;
+            }
+            Some(GeometryNode::Collection(children)) if children.len() == 1 => id = children[0],
+            Some(GeometryNode::SolidOperation(SolidOperation::Boolean {
+                left,
+                right,
+                operator: BooleanOperator::Difference,
+            })) => {
+                let Ok((tool, fit)) = compile_unplaced(backend, graph, *right) else {
+                    return Vec::new();
+                };
+                if !planar(graph, *right, &mut budget)
+                    || !axiolid_mesh::audit_mesh(&tool, TOLERANCE).is_closed_two_manifold()
+                {
+                    return Vec::new();
+                }
+                work += kept.len() * tool.triangle_count();
+                if work > MOST_WORK {
+                    return Vec::new();
+                }
+                let stretch = transform
+                    .matrix3
+                    .to_cols_array()
+                    .iter()
+                    .map(|v| v * v)
+                    .sum::<f64>();
+                let clear = fit_deviation(fit).unwrap_or(0.0) * stretch.sqrt() + 2.0 * ON_SURFACE;
+                let corner =
+                    |index: u32| transform.transform_point3(tool.positions[index as usize]);
+                let triangles: Vec<[axiolid_core::Point3; 3]> = tool
+                    .indices
+                    .as_chunks::<3>()
+                    .0
+                    .iter()
+                    .map(|t| t.map(corner))
+                    .collect();
+                kept.retain(|point| {
+                    let at = axiolid_core::Point3::from_array(*point);
+                    let turns = winding(
+                        triangles.iter().map(|t| t.map(|corner| corner.to_array())),
+                        *point,
+                    );
+                    turns.abs() < 0.1
+                        && triangles.iter().all(|triangle| {
+                            // A triangle without area bounds nothing its
+                            // neighbours do not.
+                            axiolid_measure::closest_point_on_triangle(at, *triangle)
+                                .map_or(true, |nearest| (nearest - at).length() > clear)
+                        })
+                });
+                id = *left;
+            }
+            _ => return Vec::new(),
+        }
+    }
+    kept
 }
 
 /// Whether every coordinate of `mesh` is finite.
@@ -6201,28 +6452,23 @@ mod tests {
         assert!(clear.is_closed_two_manifold(), "{clear:?}");
     }
 
-    /// A polygon-mesh unit box with its corner `(1, 1, 1)` lifted 5 cm,
-    /// placed by `transform`, in a graph with a block when `cut` names
-    /// which operand of a difference the box is.
-    fn warped_graph(
-        transform: axiolid_core::Transform3,
-        cut: Option<bool>,
-    ) -> (axiolid_model::GeometryGraph, axiolid_model::NodeId) {
+    /// A polygon-mesh box from the origin, `side` metres a side, with its
+    /// far corner lifted by `lift`.
+    fn lifted_box(side: f64, lift: f64) -> axiolid_mesh::PolygonMesh {
         use axiolid_core::Vec3;
         use axiolid_mesh::{PolygonFace, PolygonMesh};
-        use axiolid_model::{GeometryGraphBuilder, GeometryNode, Instance, SolidOperation};
         let mut corners = [Vec3::ZERO; 8];
         for (index, corner) in corners.iter_mut().enumerate() {
             #[allow(clippy::cast_precision_loss)]
-            let bit = |shift: usize| ((index >> shift) & 1) as f64;
+            let bit = |shift: usize| ((index >> shift) & 1) as f64 * side;
             *corner = Vec3::new(bit(0), bit(1), bit(2));
         }
-        corners[7].z += 0.05;
+        corners[7].z += lift;
         let face = |outer: [u32; 4]| PolygonFace {
             outer: outer.to_vec(),
             holes: Vec::new(),
         };
-        let mesh = PolygonMesh {
+        PolygonMesh {
             positions: corners.to_vec(),
             faces: vec![
                 face([0, 2, 3, 1]),
@@ -6232,9 +6478,21 @@ mod tests {
                 face([3, 2, 6, 7]),
                 face([2, 0, 4, 6]),
             ],
-        };
+        }
+    }
+
+    /// A unit box with its corner `(1, 1, 1)` lifted 5 cm, placed by
+    /// `transform`, in a graph with a box half its side when `cut` names
+    /// which operand of a difference the first is.
+    fn warped_graph(
+        transform: axiolid_core::Transform3,
+        cut: Option<bool>,
+    ) -> (axiolid_model::GeometryGraph, axiolid_model::NodeId) {
+        use axiolid_model::{GeometryGraphBuilder, GeometryNode, Instance, SolidOperation};
         let mut builder = GeometryGraphBuilder::new();
-        let mesh = builder.push(GeometryNode::PolygonMesh(mesh)).unwrap();
+        let mesh = builder
+            .push(GeometryNode::PolygonMesh(lifted_box(1.0, 0.05)))
+            .unwrap();
         let mut root = builder
             .push(GeometryNode::Instance(Instance {
                 source: mesh,
@@ -6243,13 +6501,7 @@ mod tests {
             .unwrap();
         if let Some(subject) = cut {
             let block = builder
-                .push(GeometryNode::Primitive(
-                    axiolid_primitive::Primitive::Block {
-                        x: 0.5,
-                        y: 0.5,
-                        z: 0.5,
-                    },
-                ))
+                .push(GeometryNode::PolygonMesh(lifted_box(0.5, 0.0)))
                 .unwrap();
             let (left, right) = if subject {
                 (root, block)
@@ -6268,7 +6520,7 @@ mod tests {
     }
 
     #[test]
-    fn a_reported_warp_grows_with_its_placement_and_refuses_a_boolean() {
+    fn a_reported_warp_grows_with_its_placement_and_widens_a_boolean() {
         use axiolid_core::{Transform3, Vec3};
         let backend = ifc_geometry::compile::default_backend();
         let fit = |transform, cut| {
@@ -6293,21 +6545,117 @@ mod tests {
             2.0 * plain * (1.0 - 1e-9) <= scaled && scaled <= 2.0 * plain * (1.0 + 1e-9),
             "{plain} {scaled}"
         );
-        // Cutting or being cut, the warped box leaves the body unmeasured:
-        // the compiler bounds no boolean of a polygon mesh, since the exact
-        // compiler it measures booleans against refuses one.
-        for subject in [true, false] {
-            let (graph, root) = warped_graph(Transform3::IDENTITY, Some(subject));
-            if let Ok((_, report)) = backend.compile_mesh_with_deviation(
+        // Less a block in its corner, its warped top out of the block's
+        // reach, the box lies as near its readings as uncut, and the mesh
+        // as near one of them again.
+        let cut = within(fit(Transform3::IDENTITY, Some(true)));
+        assert!(plain <= cut && cut <= 4.0 * plain, "{plain} {cut}");
+        // The block lies within the box: nothing of it is left.
+        let empty = fit(Transform3::IDENTITY, Some(false)).unwrap_err();
+        assert_eq!(empty, super::NO_TRIANGLES);
+    }
+
+    /// Step 1 of #413: beside a warped face outside it, a planar boolean
+    /// whose mesh the compiler measures away from its exact result is
+    /// declared within that, not within the warp alone; one that is its
+    /// exact result, within the warp. The reports are the compiler's own
+    /// but for the measured distance: since mesh-compile 0.3.50 the exact
+    /// compiler keeps the 0.5 mm skin that used to show one.
+    #[test]
+    fn a_planar_boolean_away_from_its_exact_result_widens_the_body() {
+        use axiolid_core::{BooleanOperator, Transform3, Vec3};
+        use axiolid_model::{GeometryGraphBuilder, GeometryNode, Instance, SolidOperation};
+        let backend = ifc_geometry::compile::default_backend();
+        let mut builder = GeometryGraphBuilder::new();
+        let mut placed = |mesh, transform| {
+            let source = builder.push(GeometryNode::PolygonMesh(mesh)).unwrap();
+            builder
+                .push(GeometryNode::Instance(Instance { source, transform }))
+                .unwrap()
+        };
+        let left = placed(lifted_box(1.0, 0.0), Transform3::IDENTITY);
+        let right = placed(
+            lifted_box(0.5, 0.0),
+            Transform3::from_translation(Vec3::new(0.25, 0.25, 0.75)),
+        );
+        let beside = placed(
+            lifted_box(1.0, 0.01),
+            Transform3::from_translation(Vec3::new(3.0, 0.0, 0.0)),
+        );
+        let cut = builder
+            .push(GeometryNode::SolidOperation(SolidOperation::Boolean {
+                left,
+                right,
+                operator: BooleanOperator::Difference,
+            }))
+            .unwrap();
+        let root = builder
+            .push(GeometryNode::Collection(vec![cut, beside]))
+            .unwrap();
+        let graph = builder.finish(vec![root]).unwrap();
+        let (_, mut report) = backend
+            .compile_mesh_with_deviation(
                 &graph,
                 root,
                 &super::ExecutionOptions::new(super::TOLERANCE),
-            ) {
-                assert_eq!(report.bound, None, "{report:?}");
-            }
-            let refusal = fit(Transform3::IDENTITY, Some(subject)).unwrap_err();
-            assert!(refusal.contains("operand of a boolean"), "{refusal}");
-        }
+            )
+            .unwrap();
+        let warp = super::warped_width(&report).unwrap();
+        assert_eq!(super::planar_width(&report), Some(warp));
+        assert_eq!(
+            super::compile_unplaced(&backend, &graph, root).map(|(_, fit)| fit),
+            Ok(super::Fit::Within(warp))
+        );
+        let other_way = report
+            .contributions
+            .iter_mut()
+            .find(|contribution| contribution.detail == super::MESH_TO_EXACT)
+            .unwrap();
+        other_way.bound = super::DeviationBound::Certified(0.5);
+        report.bound = Some(0.5);
+        assert_eq!(super::planar_width(&report), Some(0.5));
+    }
+
+    /// A report whose bound is read one way is never taken both ways
+    /// (#413): only a boolean measured against an all-planar result carries
+    /// the other direction, and none settled by the exact compiler does.
+    #[test]
+    fn only_a_boolean_measured_both_ways_bounds_a_warped_one() {
+        use super::{DeviationBound, two_sided};
+        let backend = ifc_geometry::compile::default_backend();
+        let (graph, root) = warped_graph(axiolid_core::Transform3::IDENTITY, Some(true));
+        let (_, report) = backend
+            .compile_mesh_with_deviation(
+                &graph,
+                root,
+                &super::ExecutionOptions::new(super::TOLERANCE),
+            )
+            .unwrap();
+        assert_eq!(two_sided(&report).ok(), report.bound);
+        let mut one_way = report.clone();
+        one_way
+            .contributions
+            .retain(|contribution| contribution.detail != super::MESH_TO_EXACT);
+        assert!(two_sided(&one_way).unwrap_err().contains("one way"));
+        // Beside a boolean measured both ways, one that was not.
+        let mut beside = report.clone();
+        let mut refereed = beside.contributions[0];
+        refereed.detail = super::REFEREED_DIFFERENCE;
+        beside.contributions.push(refereed);
+        assert!(two_sided(&beside).unwrap_err().contains("one way"));
+        let mut unbounded = report;
+        unbounded.contributions[0].bound = DeviationBound::Unbounded("no exact result");
+        unbounded.bound = None;
+        assert_eq!(two_sided(&unbounded).unwrap_err(), "no exact result");
+    }
+
+    #[test]
+    fn a_small_length_is_printed_in_a_unit_that_tells_it() {
+        let text = |metres| super::small_length(metres);
+        assert_eq!(text(1e-8), "10.0 nm");
+        assert_eq!(text(5e-7), "500 nm");
+        assert_eq!(text(4e-4), "400 µm");
+        assert_eq!(text(0.025), "25.0 mm");
     }
 
     /// A wall #90 4 m long (`x` -2 to 2), 0.35 m thick and 16 m high,

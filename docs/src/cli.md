@@ -1775,11 +1775,23 @@ its corners (holes included) span about that plane (axiolid/kernel#254,
 that slab, so the body is declared tessellated within the reported
 width: a quad with one corner lifted 5 cm within about 2.5 cm, the gap
 between its two triangulations at its centre, a saddle with corners at
-`±h` within `2 h`. A warped face never makes a body exact, and a body in
-which one is an operand of a boolean (a faceted wall with openings) is
-unmeasured, since the compiler bounds no boolean of a polygon mesh or
-B-rep and nothing else bounds how far the boolean's result lies from its
-mesh. Faces within 1 mm of their plane count as planar, as the compiler
+`±h` within `2 h`. A warped face never makes a body exact, and neither
+does one that is an operand of a boolean (a faceted wall with openings,
+#526). There the declared width is the sum of two. The compiler measures
+its mesh against the exact boolean of the faces as it triangulated them,
+both ways (`deviation::MESH_TO_EXACT`), to about twice the warp and never
+closer than a micrometre; a bound it states one way only is not used. And
+the boolean of any other surface spanning the face's outline lies within
+the warp of that one, divided by the sine of the angle at which the cut
+meets the face. The bridge shows that part itself, cell by cell over the
+warped face: beside every point the readings may dispute it looks for
+space that is solid in all of them and space that is void in all. Where
+there is none, the body stays unmeasured, naming the warp and the place:
+an opening ending in the warped face leaves a skin across its whole width
+in one reading and nothing in another. Such a body still has its extents
+along directions in which corners of the uncut body that no opening comes
+near reach as far as the uncut body does. A curved body is refused, its
+boolean being bounded one way only. Polygon mesh faces within 1 mm of their plane count as planar, as the compiler
 counts them.
 
 **Face triangulation.** Planar faces, faceted B-rep faces and curved

@@ -39,6 +39,9 @@ axiolid-model.workspace = true
 axiolid-primitive.workspace = true
 axiolid-profile.workspace = true
 axiolid-surface.workspace = true
+# The outlines of an authored B-rep's faces, which bound every reading of a
+# warped one (#526).
+axiolid-topology.workspace = true
 ifc-geometry = { workspace = true, features = ["compile-reference-backend"] }
 # Derives each `IfcLinearPlacement` from its basis curve, as
 # `LoweringSession::with_curve_evaluator` asks of the caller (engine#224).

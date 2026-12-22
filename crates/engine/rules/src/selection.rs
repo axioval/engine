@@ -893,8 +893,13 @@ fn entity_type_matches(
     };
     match hierarchy.is_a(&object.id.source, object.kind(), name) {
         Ok(matches) => verdict(matches),
-        // A class the source's schema lacks is refused as an unknown kind
-        // is; only the geometry demand tells them apart (#449).
+        // A class only another release of the source's schema declares has
+        // no member among this source's declared kinds (#512). The runtime
+        // reports it once per rule and source, so the empty selection is
+        // never read as a pass.
+        Err(TypeHierarchyError::OtherReleaseAncestor(_)) => Selection::NoMatch,
+        // A name no release declares (a misspelling) is refused as an
+        // unknown kind is (#449).
         Err(
             TypeHierarchyError::UnknownType(message) | TypeHierarchyError::UnknownAncestor(message),
         ) => Selection::NotEvaluated(NotEvaluatedReason::InvalidEvidence, message),

@@ -1183,6 +1183,7 @@ mod proximity;
 mod refinement;
 mod relations;
 mod relationships;
+mod release_gaps;
 mod resources;
 mod rule_outcomes;
 mod section;
@@ -2166,7 +2167,9 @@ impl Runtime {
                 before_rules.spent(),
             ),
         );
+        let gaps = release_gaps::of_rules(&plan, project, &services);
         let judging = Judging {
+            gaps: &gaps,
             runtime: self,
             project,
             services: &services,
@@ -2516,6 +2519,9 @@ impl<'a> Schedule<'a> {
 
 /// What judging one rule reads: the run's project, services and plan.
 struct Judging<'a> {
+    /// What each rule's object types select nothing for, by source
+    /// ([`release_gaps`]).
+    gaps: &'a BTreeMap<RuleId, Vec<(axioval_ir::SourceId, String)>>,
     runtime: &'a Runtime,
     project: &'a Project,
     services: &'a ServiceRegistry,
@@ -2628,7 +2634,18 @@ impl Judging<'_> {
                         services: &serial,
                     });
                 }
-                let record = RuleRecord::of(&evaluation, selection);
+                let mut record = RuleRecord::of(&evaluation, selection);
+                // A class the source's release lacks selected nothing, said
+                // once per source: the rule as a whole never passes, while
+                // what it decided about each object stands (#512).
+                for (source, why) in self.gaps.get(&rule_id).into_iter().flatten() {
+                    record.leave_open();
+                    evaluation.push_source_not_evaluated(
+                        source.clone(),
+                        NotEvaluatedReason::UnboundConcept,
+                        why.clone(),
+                    );
+                }
                 (evaluation, record)
             }
         };

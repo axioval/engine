@@ -101,6 +101,37 @@ whose kind equals the bound name always matches. Any other kind needs the
 source's own hierarchy; without it, membership is unknown and reported as not
 evaluated. An unknown entity name is an error, never a proven non-member.
 
+### Classes a release lacks
+
+A package usually binds one concept to one class name for every release, and a
+release may not declare the class: IFC2X3 has no `IfcDuctSegment`. The
+hierarchy tells three cases apart:
+
+- The object's own kind is unknown to its release
+  (`TypeHierarchyError::UnknownType`). It may be anything, so the object is
+  not evaluated.
+- The class is declared by another release the adapter reads, not by this one
+  (`TypeHierarchyError::OtherReleaseAncestor`). No object of the source is
+  one, so the selector does not match any, in an applicability selector and a
+  counterpart selector alike, and under `not` the operand is surely false.
+- No release declares the class (`TypeHierarchyError::UnknownAncestor`), most
+  likely a misspelling. Every object the selector asks it of is not evaluated.
+
+A rule that silently selected nothing would read as a pass, so in the second
+case the runtime adds one not-evaluated outcome per rule, source and concept,
+scoped to the source, with the reason `UnboundConcept` and a message naming the
+concept, the class and the release. A rule carries it when its selectors or
+parameters name the concept, or when a classification, grouping, relation or
+value it reads does. The rule's status is then `not_evaluated` unless it has a
+finding, and a gate that wants it passed stays undecided; what the rule decided
+about each object stands, for the report and for a `ruleOutcome` selector. In a
+federation only the sources lacking the class are named. A selector with
+`includeSubtypes: false` asks no hierarchy: it compares the name alone, matches
+nothing where no object has it, whatever the release declares, and adds no such
+outcome, as [IDS](./ids.md) facets require; the rule's summary then says
+`nothing_selected`. Bind the concept to
+the release's own class (`IfcFlowSegment` in IFC2X3) to have it judged there.
+
 ## Object natures
 
 `TypeHierarchyService::nature` (#392) says what objects of a kind are in

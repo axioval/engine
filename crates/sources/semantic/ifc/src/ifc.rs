@@ -82,15 +82,21 @@ impl TypeHierarchyService for IfcTypeHierarchy {
         let schema = self.release.schema;
         // `is_a` answers false for a name the schema does not declare, which
         // would make an unknown kind look like a proven non-member. Which
-        // name is unknown matters (#449): a kind the release lacks may be
-        // anything, while an ancestor it lacks (a class of another release,
-        // such as IFC4's `IfcDuctSegment` asked of IFC2X3) has no member
-        // among its declared kinds.
+        // name is unknown matters (#449, #512): a kind the release lacks may
+        // be anything; an ancestor another release declares (IFC4's
+        // `IfcDuctSegment` asked of IFC2X3) has no member among this
+        // release's kinds; an ancestor no release declares is a misspelling.
         let undeclared = |name: &str| format!("`{name}` is not an {} entity", self.release.label);
         if schema.entity(kind).is_none() {
             return Err(TypeHierarchyError::UnknownType(undeclared(kind)));
         }
         if schema.entity(ancestor).is_none() {
+            if let Some(other) = self.release.declared_elsewhere(ancestor) {
+                return Err(TypeHierarchyError::OtherReleaseAncestor(format!(
+                    "`{ancestor}` is an {other} entity, not an {} one",
+                    self.release.label
+                )));
+            }
             return Err(TypeHierarchyError::UnknownAncestor(undeclared(ancestor)));
         }
         Ok(schema.is_a(kind, ancestor))

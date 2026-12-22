@@ -153,13 +153,20 @@ fn the_type_hierarchy_is_answered_from_ifc2x3() {
             "`IfcDoorType` is not an IFC2X3 entity".into()
         ))
     );
-    // Asked whether an IFC2X3 kind is an IFC4-only class, it says the class
-    // is the unknown name (#449): no IFC2X3 object is one, unlike a kind it
-    // cannot place, which may be anything.
+    // Asked whether an IFC2X3 kind is an IFC4-only class, it says another
+    // release declares the class (#512): no IFC2X3 object is one, unlike a
+    // kind it cannot place, which may be anything.
     assert_eq!(
         hierarchy.is_a(&source(), "IfcFlowSegment", "IfcDuctSegment"),
+        Err(TypeHierarchyError::OtherReleaseAncestor(
+            "`IfcDuctSegment` is an IFC4X3 entity, not an IFC2X3 one".into()
+        ))
+    );
+    // A name no release declares is a misspelling (#449).
+    assert_eq!(
+        hierarchy.is_a(&source(), "IfcFlowSegment", "IfcDuctSegmnet"),
         Err(TypeHierarchyError::UnknownAncestor(
-            "`IfcDuctSegment` is not an IFC2X3 entity".into()
+            "`IfcDuctSegmnet` is not an IFC2X3 entity".into()
         ))
     );
     assert_eq!(

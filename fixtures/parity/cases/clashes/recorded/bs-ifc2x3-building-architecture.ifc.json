@@ -8,6 +8,51 @@
           "source": {
             "document": "bs-ifc2x3-building-architecture.ifc",
             "system": "ifc-step"
+          },
+          "witness": {
+            "extent": {
+              "inner": {
+                "max": [
+                  8.150000199179157,
+                  7.100000178398037,
+                  0.0
+                ],
+                "min": [
+                  7.570000199179156,
+                  6.8292858926837505,
+                  0.0
+                ]
+              },
+              "outer": {
+                "max": [
+                  8.150000199179157,
+                  7.100000178398039,
+                  0.0
+                ],
+                "min": [
+                  7.550000199179155,
+                  5.500000178398038,
+                  0.0
+                ]
+              }
+            },
+            "kind": "separation",
+            "point_a": {
+              "deviation_metres": 0.0,
+              "metres": [
+                8.150000199179157,
+                7.100000178398037,
+                0.0
+              ]
+            },
+            "point_b": {
+              "deviation_metres": 0.0,
+              "metres": [
+                8.150000199179157,
+                7.100000178398037,
+                0.0
+              ]
+            }
           }
         }
       ],
@@ -40,6 +85,51 @@
           "source": {
             "document": "bs-ifc2x3-building-architecture.ifc",
             "system": "ifc-step"
+          },
+          "witness": {
+            "extent": {
+              "inner": {
+                "max": [
+                  8.150000199179157,
+                  7.100000178398038,
+                  0.9000000000000009
+                ],
+                "min": [
+                  8.150000199179152,
+                  5.500000178398038,
+                  0.0
+                ]
+              },
+              "outer": {
+                "max": [
+                  8.150000199179157,
+                  7.100000178398039,
+                  0.9000000000000009
+                ],
+                "min": [
+                  8.150000199179152,
+                  5.500000178398038,
+                  0.0
+                ]
+              }
+            },
+            "kind": "separation",
+            "point_a": {
+              "deviation_metres": 0.0,
+              "metres": [
+                8.150000199179155,
+                7.100000178398038,
+                0.9
+              ]
+            },
+            "point_b": {
+              "deviation_metres": 0.0,
+              "metres": [
+                8.150000199179155,
+                7.100000178398038,
+                0.9
+              ]
+            }
           }
         }
       ],
@@ -340,424 +430,14 @@
   ],
   "not_evaluated": [
     {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#13",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#179",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#18",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#181",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#183",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#213",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#25",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#294",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#296",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#317",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#319",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#36",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#368",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#370",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#39",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#413",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#415",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#44",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#458",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#460",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#466",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#468",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#546",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#553",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#555",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#604",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#606",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#682",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#684",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#742",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#744",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#853",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#855",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#898",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
-    },
-    {
-      "message": "`IfcDuctSegment` is not an IFC2X3 entity",
-      "object_id": {
-        "local_id": "#900",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "invalid_evidence",
-      "rule_id": "clash-clearance"
+      "message": "object type `axioval:parity.public.clashes.duct` selects nothing in source `ifc-step:bs-ifc2x3-building-architecture.ifc`: `IfcDuctSegment` is an IFC4X3 entity, not an IFC2X3 one",
+      "object_id": null,
+      "reason": "unbound_concept",
+      "rule_id": "clash-clearance",
+      "source": {
+        "document": "bs-ifc2x3-building-architecture.ifc",
+        "system": "ifc-step"
+      }
     },
     {
       "message": "the clash matrix cell cannot be chosen: source `ifc-step:bs-ifc2x3-building-architecture.ifc` declares no discipline, so the clash matrix cannot decide; 6 object(s) of source `ifc-step:bs-ifc2x3-building-architecture.ifc` not evaluated (e.g. #319, #370, #415, +3 more)",
@@ -774,7 +454,7 @@
     {
       "checked": 1,
       "failed": 1,
-      "not_evaluated": 35,
+      "not_evaluated": 0,
       "rule_id": "clash-clearance",
       "status": "failed"
     },

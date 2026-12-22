@@ -160,6 +160,12 @@ impl RuleRecord {
         record
     }
 
+    /// Marks the rule as having left something not evaluated as a whole,
+    /// without unsettling what it decided about any object.
+    pub(crate) fn leave_open(&mut self) {
+        self.open = true;
+    }
+
     fn note_whole(&mut self, scope: &Scope, message: String) {
         match scope {
             Scope::Source(source) => {

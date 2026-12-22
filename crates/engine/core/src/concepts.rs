@@ -345,14 +345,21 @@ pub enum TypeHierarchyError {
     /// hierarchy cannot place and so may be anything.
     #[error("type `{0}` is not declared by the source schema")]
     UnknownType(String),
-    /// [`TypeHierarchyService::is_a`] was asked about an ancestor the
-    /// source's schema does not declare, for a kind it does (#449): no
-    /// object of a declared kind is one of it, but the hierarchy says so
-    /// rather than answering "no", since a rule naming a class its source
-    /// lacks is not the same as a rule whose class an object is not. Reads
-    /// as [`Self::UnknownType`] does.
+    /// [`TypeHierarchyService::is_a`] was asked about an ancestor no
+    /// release of the source's schema the service knows declares, for a
+    /// kind it does (#449): most likely a misspelt name, so what the rule
+    /// meant is unknown. A selection refuses it, as it refuses
+    /// [`Self::UnknownType`]; no object of a declared kind is one of it.
     #[error("type `{0}` is not declared by the source schema")]
     UnknownAncestor(String),
+    /// [`TypeHierarchyService::is_a`] was asked about an ancestor the
+    /// source's release does not declare while another release of the same
+    /// schema does, for a kind the source's release declares (#512). The
+    /// name is a real class that no object of this source can be, so a
+    /// selection reads "no"; the hierarchy still says so rather than
+    /// answering "no", and the run reports it once per rule and source.
+    #[error("type `{0}` is declared by another release of the source schema only")]
+    OtherReleaseAncestor(String),
     /// The service does not say what objects of this type are.
     #[error("the type hierarchy does not say what `{0}` objects are")]
     Unmapped(String),
@@ -389,7 +396,9 @@ pub trait TypeHierarchyService: Send + Sync {
     /// [`TypeHierarchyError::UnknownType`] for a `kind` its schema does not
     /// declare (checked first), and with
     /// [`TypeHierarchyError::UnknownAncestor`] for an `ancestor` it does not
-    /// declare while it declares `kind`.
+    /// declare while it declares `kind`, or
+    /// [`TypeHierarchyError::OtherReleaseAncestor`] where another release
+    /// of the schema declares that ancestor.
     // gate: reads
     fn is_a(&self, kind: &str, ancestor: &str) -> Result<bool, TypeHierarchyError>;
     /// What objects of `kind` are ([`ObjectNature`]). A service that does

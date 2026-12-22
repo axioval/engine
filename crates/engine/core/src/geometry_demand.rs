@@ -267,7 +267,10 @@ impl Bound<'_> {
         self.hierarchy.is_none_or(|hierarchy| {
             match hierarchy.is_a(&object.id.source, object.kind(), name) {
                 Ok(is) => is,
-                Err(TypeHierarchyError::UnknownAncestor(_)) => false,
+                Err(
+                    TypeHierarchyError::UnknownAncestor(_)
+                    | TypeHierarchyError::OtherReleaseAncestor(_),
+                ) => false,
                 Err(_) => true,
             }
         })

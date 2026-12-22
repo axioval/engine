@@ -52,6 +52,20 @@ pub(crate) struct Release {
 }
 
 impl Release {
+    /// The newest other release this adapter reads that declares the entity
+    /// `name`, by its label; `None` where none does.
+    pub(crate) fn declared_elsewhere(&self, name: &str) -> Option<&'static str> {
+        [
+            (SchemaVersion::Ifc4x3, "IFC4X3", ifc4x3()),
+            (SchemaVersion::Ifc4, "IFC4", ifc4()),
+            (SchemaVersion::Ifc2x3, "IFC2X3", ifc2x3()),
+        ]
+        .into_iter()
+        .filter(|(version, ..)| *version != self.version)
+        .find(|(_, _, schema)| schema.entity(name).is_some())
+        .map(|(_, label, _)| label)
+    }
+
     /// The release a header declares, when it declares exactly one supported one.
     pub(crate) fn from_header(schemas: &[String]) -> Option<Self> {
         let [token] = schemas else {

@@ -1025,7 +1025,9 @@ which may still be anything, and a class the source's schema does not
 declare asked of a kind it does (`UnknownAncestor`), which no object of
 that source is. The geometry demand keeps the first and drops the second,
 so the IFC4 `IfcDuctSegment` of a clash rule no longer reaches every
-object of an IFC2X3 model. The rule's selection reports both as before.
+object of an IFC2X3 model. The rule's selection reported both as before;
+since [#512](https://github.com/axioval/engine/issues/512) a class another
+release declares selects nothing there too (`OtherReleaseAncestor`).
 
 Measured as in #448, one release build per side (the side before is this
 change with the demand reading `UnknownAncestor` as "may be"), one run

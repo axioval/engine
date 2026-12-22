@@ -30,6 +30,18 @@ All notable changes are documented here. This project follows Semantic Versionin
   by which a host declares the surfaces that are volumes walked in; the IFC
   host declares every `IfcSpace`
   ([#514](https://github.com/axioval/engine/issues/514)).
+- A concept bound to a class the model's IFC release lacks, while another
+  supported release declares it (`IfcDuctSegment` in an IFC2X3 model), selects
+  nothing from that source instead of leaving every object of it invalid
+  evidence, and a counterpart selector naming it no longer invalidates every
+  subject. Each rule naming it with its subtypes, itself or through a classification, grouping,
+  relation or value it reads, reports it once per source as an unbound
+  concept naming the class and release, so its status is never `passed`; its
+  verdicts about other objects stand, and `not` of the class holds. A name no
+  supported release declares stays refused per object. In the source-neutral
+  contract the new `TypeHierarchyError::OtherReleaseAncestor` carries the
+  difference (breaking for a match over the enum)
+  ([#512](https://github.com/axioval/engine/issues/512)).
 - `levels_above`, `levels_below` and `storey_end` (and `slab-contact`'s
   storey skipping) read the storeys' `Elevation` attribute through the
   property concept whose external name is `Elevation`, as rule properties

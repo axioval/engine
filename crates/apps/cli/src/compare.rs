@@ -149,6 +149,7 @@ fn combined(
 
 pub fn compare(mut args: CompareArgs) -> Result<Outcome, Box<dyn Error>> {
     args.output.prepare()?;
+    let recording = args.output.wording.record();
     let tolerance =
         ComparisonTolerance::try_new(args.length_tolerance, args.angle_tolerance.to_radians())
             .map_err(|error| format!("--length-tolerance/--angle-tolerance: {error}"))?;
@@ -239,6 +240,8 @@ pub fn compare(mut args: CompareArgs) -> Result<Outcome, Box<dyn Error>> {
         &request,
         tolerance,
     );
+    let mut report = report;
+    args.output.wording.word(&mut report, recording.as_ref())?;
     let output = CheckOutput::new(report, records, meshed, &project).with_comparison(record);
     let bounds = args
         .geometry

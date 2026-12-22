@@ -633,6 +633,37 @@ The JSON result goes to stdout, or to `--report`:
 }
 ```
 
+`--locale de` words every finding and not-evaluated outcome in German as
+well, with a decimal comma. `--summary`, `--html`, `--xlsx` and `--bcf` show
+the German text and their own headings in German. In the JSON result
+`message` stays the English text, which finding identities and decisions are
+kept by, and `wording` stands beside it; `--wordings` writes it without a
+language, for a program that words messages itself:
+
+```json
+{
+  "message": "body extent along `up` is 3.6 m; required at most 3.5 m",
+  "wording": {
+    "code": "body-extent-along-is-required",
+    "arguments": {
+      "axis": { "kind": "text", "text": "up" },
+      "extent:length": { "kind": "number", "value": "3.6", "unit": "m" },
+      "bound": { "kind": "message", "code": "at-most", "arguments": {
+        "value": { "kind": "number", "value": "3.5", "unit": "m" } } }
+    },
+    "translation": { "locale": "de", "message": "…" }
+  }
+}
+```
+
+Codes are stable; a number is a decimal string, so its digits are those the
+text shows. Words of the model, of a package or of a library an adapter
+calls are `text` and stay as written, and an expression rule's own `message`
+has the code `authored`. A text without a code or without German is named on
+stderr and stays English. `axioval report --locale de` words a saved result
+that carries wordings. Without either option the output is unchanged.
+[ADR 0007](./adr-0007.md) records the design.
+
 `report` is the engine's `Report`; when rules measured values it also has
 `tables` (see [Tables](./ir.md#tables)). `integrity` lists irregularities of the model
 itself (see [Independent adapters](./adapters.md)); they are not rule findings.

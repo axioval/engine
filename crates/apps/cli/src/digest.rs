@@ -18,6 +18,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
+use axioval::ir::wording::Locale;
 use axioval::ir::{
     Decision, DecisionComment, DecisionStatus, EvidenceCheck, Finding, FindingDecision, Location,
     NotEvaluated, NotEvaluatedReason, ObjectId, Place, Project, Report, ReportColumn,
@@ -1123,11 +1124,17 @@ pub struct DecisionCounts {
 
 impl DecisionCounts {
     /// `decisions: 1 accepted · … · 0 stale`, one line.
-    fn line(&self) -> String {
-        format!(
-            "decisions: {} accepted · {} rejected · {} open · {} undecided · {} changed · {} stale\n",
-            self.accepted, self.rejected, self.open, self.undecided, self.changed, self.stale
-        )
+    fn line(&self, locale: Locale) -> String {
+        let counts = [
+            (self.accepted, "accepted"),
+            (self.rejected, "rejected"),
+            (self.open, "open"),
+            (self.undecided, "undecided"),
+            (self.changed, "changed"),
+            (self.stale, "stale"),
+        ]
+        .map(|(count, state)| format!("{count} {}", say(locale, state)));
+        format!("{}: {}\n", say(locale, "decisions"), counts.join(" · "))
     }
 }
 
@@ -1498,7 +1505,7 @@ fn tally(output: &CheckOutput) -> BTreeMap<(Section, String, String), Tally> {
             ))
             .or_default()
             .add(
-                &finding.message,
+                finding.shown_message(),
                 // A source or project finding names its scope in its
                 // message; an example is always an object to drill into.
                 finding.object_id().map(|id| output.describe(id, qualify)),
@@ -1513,7 +1520,7 @@ fn tally(output: &CheckOutput) -> BTreeMap<(Section, String, String), Tally> {
             ))
             .or_default()
             .add(
-                &outcome.message,
+                outcome.shown_message(),
                 outcome.object_id().map(|id| output.describe(id, qualify)),
             );
     }
@@ -1759,59 +1766,185 @@ pub fn shell_quote(text: &str) -> String {
 }
 
 /// The summary's geometry line.
+/// A word of a summary in `locale`; one without a German text stays.
+fn say(locale: Locale, word: &'static str) -> &'static str {
+    match locale {
+        Locale::En => word,
+        Locale::De => german(word).unwrap_or(word),
+    }
+}
+
+/// A level of a group in `locale`.
+fn say_text(locale: Locale, word: &str) -> &str {
+    match locale {
+        Locale::En => word,
+        Locale::De => german(word).unwrap_or(word),
+    }
+}
+
+fn german(word: &str) -> Option<&'static str> {
+    GERMAN
+        .iter()
+        .find(|(english, _)| *english == word)
+        .map(|(_, german)| *german)
+}
+
+const GERMAN: &[(&str, &str)] = &[
+    ("rules", "Regeln"),
+    ("failed", "nicht bestanden"),
+    ("not evaluated", "nicht ausgewertet"),
+    ("nothing selected", "nichts ausgewählt"),
+    ("passed", "bestanden"),
+    ("skipped", "übersprungen"),
+    ("checked", "geprüft"),
+    ("more rule(s)", "weitere Regel(n)"),
+    ("slowest rules", "langsamste Regeln"),
+    ("most in", "das meiste in"),
+    ("geometry", "Geometrie"),
+    ("exact", "exakt"),
+    ("tessellated", "tesselliert"),
+    ("without body", "ohne Körper"),
+    ("unmeasured", "nicht gemessen"),
+    ("exact boundaries", "exakte Begrenzungen"),
+    (
+        "model(s) in the first model's frame as declared, not as read",
+        "Modell(e) im Koordinatensystem des ersten Modells wie erklärt, nicht wie gelesen",
+    ),
+    ("derived", "abgeleitet"),
+    (
+        "superseded by their originals",
+        "durch ihre Originale ersetzt",
+    ),
+    ("still evaluated", "weiterhin ausgewertet"),
+    ("compared", "verglichen"),
+    ("objects", "Objekte"),
+    ("added", "hinzugefügt"),
+    ("removed", "entfernt"),
+    ("changed", "geändert"),
+    ("unchanged", "unverändert"),
+    ("incomplete", "unvollständig"),
+    ("unidentified", "nicht identifiziert"),
+    ("ambiguous", "mehrdeutig"),
+    ("status", "Status"),
+    ("findings", "Befunde"),
+    ("finding(s)", "Befund(e)"),
+    ("finding", "Befunde"),
+    ("table", "Tabellen"),
+    ("stale-decision", "veraltete Entscheidungen"),
+    ("unmatched-topic", "nicht zugeordnete Themen"),
+    ("integrity issue(s)", "Hinweis(e) zur Datenintegrität"),
+    ("distinct messages", "verschiedene Meldungen"),
+    ("e.g.", "z. B."),
+    ("more", "weitere"),
+    ("group(s)", "Gruppe(n)"),
+    ("next", "weiter"),
+    ("not-evaluated", "nicht ausgewertet"),
+    ("integrity", "Datenintegrität"),
+    ("tables", "Tabellen"),
+    ("stale decisions", "veraltete Entscheidungen"),
+    ("stale-decisions", "veraltete Entscheidungen"),
+    ("unmatched topics", "nicht zugeordnete Themen"),
+    ("unmatched-topics", "nicht zugeordnete Themen"),
+    ("error", "Fehler"),
+    ("warning", "Warnung"),
+    ("info", "Hinweis"),
+    ("missing-service", "fehlender Dienst"),
+    ("backend-unavailable", "Rechenkern nicht verfügbar"),
+    ("incomplete-evidence", "unvollständiger Nachweis"),
+    ("invalid-evidence", "ungültiger Nachweis"),
+    ("invalid-declaration", "ungültige Deklaration"),
+    ("unbound-concept", "nicht zugeordnetes Konzept"),
+    ("not-recorded", "nicht erfasst"),
+    ("resource-limit", "Ressourcengrenze"),
+    ("decisions", "Entscheidungen"),
+    ("accepted", "akzeptiert"),
+    ("rejected", "abgelehnt"),
+    ("open", "offen"),
+    ("undecided", "ohne Entscheidung"),
+    ("stale", "veraltet"),
+];
+
 /// The rules section of a summary, and its slowest rules when timed.
-fn render_rules(out: &mut String, rules: &RulesDigest) {
+fn render_rules(locale: Locale, out: &mut String, rules: &RulesDigest) {
     let counts: Vec<String> = ["failed", "not evaluated", "nothing selected", "passed"]
         .iter()
         .filter_map(|status| {
             rules
                 .counts
                 .get(status)
-                .map(|count| format!("{count} {status}"))
+                .map(|count| format!("{count} {}", say(locale, status)))
         })
         .collect();
-    let _ = writeln!(out, "\nrules: {}", counts.join(" · "));
+    let _ = writeln!(out, "\n{}: {}", say(locale, "rules"), counts.join(" · "));
     for rule in &rules.rules {
         let _ = writeln!(
             out,
-            "  {:<16}  {:>6} checked · {} failed · {} not evaluated  {}",
-            rule.status, rule.checked, rule.failed, rule.not_evaluated, rule.rule
+            "  {:<16}  {:>6} {} · {} {} · {} {}  {}",
+            say(locale, rule.status),
+            rule.checked,
+            say(locale, "checked"),
+            rule.failed,
+            say(locale, "failed"),
+            rule.not_evaluated,
+            say(locale, "not evaluated"),
+            rule.rule
         );
     }
     if rules.omitted > 0 {
-        let _ = writeln!(out, "  … {} more rule(s)", rules.omitted);
+        let _ = writeln!(out, "  … {} {}", rules.omitted, say(locale, "more rule(s)"));
     }
     if !rules.slowest.is_empty() {
-        let _ = writeln!(out, "\nslowest rules:");
+        let _ = writeln!(out, "\n{}:", say(locale, "slowest rules"));
         for rule in &rules.slowest {
             let service = rule
                 .top_service
                 .as_deref()
-                .map(|service| format!(", most in {service}"))
+                .map(|service| format!(", {} {service}", say(locale, "most in")))
                 .unwrap_or_default();
             let _ = writeln!(
                 out,
-                "  {:>10.3} s  (host {:.3} s{service}) · {} checked  {}",
-                rule.wall_seconds, rule.host_seconds, rule.checked, rule.rule
+                "  {:>10.3} s  (host {:.3} s{service}) · {} {}  {}",
+                rule.wall_seconds,
+                rule.host_seconds,
+                rule.checked,
+                say(locale, "checked"),
+                rule.rule
             );
         }
     }
 }
 
-fn render_geometry(out: &mut String, geometry: &GeometryCounts) {
+fn render_geometry(locale: Locale, out: &mut String, geometry: &GeometryCounts) {
     let _ = write!(
         out,
-        "geometry: {} exact · {} tessellated · {} without body · {} unmeasured",
-        geometry.exact, geometry.tessellated, geometry.no_body, geometry.unmeasured
+        "{}: {} {} · {} {} · {} {} · {} {}",
+        say(locale, "geometry"),
+        geometry.exact,
+        say(locale, "exact"),
+        geometry.tessellated,
+        say(locale, "tessellated"),
+        geometry.no_body,
+        say(locale, "without body"),
+        geometry.unmeasured,
+        say(locale, "unmeasured")
     );
     if geometry.exact_boundaries > 0 {
-        let _ = write!(out, " · {} exact boundaries", geometry.exact_boundaries);
+        let _ = write!(
+            out,
+            " · {} {}",
+            geometry.exact_boundaries,
+            say(locale, "exact boundaries")
+        );
     }
     if geometry.declared_frame > 0 {
         let _ = write!(
             out,
-            " · {} model(s) in the first model's frame as declared, not as read",
-            geometry.declared_frame
+            " · {} {}",
+            geometry.declared_frame,
+            say(
+                locale,
+                "model(s) in the first model's frame as declared, not as read"
+            )
         );
     }
     let _ = writeln!(out);
@@ -1819,8 +1952,11 @@ fn render_geometry(out: &mut String, geometry: &GeometryCounts) {
         let unmatched: usize = geometry.derived_unmatched.values().sum();
         let _ = write!(
             out,
-            "derived: {} superseded by their originals · {unmatched} still evaluated",
-            geometry.superseded
+            "{}: {} {} · {unmatched} {}",
+            say(locale, "derived"),
+            geometry.superseded,
+            say(locale, "superseded by their originals"),
+            say(locale, "still evaluated")
         );
         if unmatched > 0 {
             let causes: Vec<String> = geometry
@@ -1834,73 +1970,108 @@ fn render_geometry(out: &mut String, geometry: &GeometryCounts) {
     }
 }
 
-pub fn render_summary(summary: &Summary) -> String {
+#[allow(clippy::too_many_lines)]
+pub fn render_summary(summary: &Summary, locale: Locale) -> String {
     let mut out = String::new();
     // A comparison says first what was compared with what.
     if let Some(comparison) = &summary.comparison {
         let counts = comparison.counts;
         let _ = writeln!(
             out,
-            "compared: {} -> {} · {}",
+            "{}: {} -> {} · {}",
+            say(locale, "compared"),
             comparison.base,
             comparison.revised,
             comparison.facets.join(", ")
         );
         let _ = writeln!(
             out,
-            "objects: {} added · {} removed · {} changed · {} unchanged · {} incomplete · {} unidentified · {} ambiguous",
+            "{}: {} {} · {} {} · {} {} · {} {} · {} {} · {} {} · {} {}",
+            say(locale, "objects"),
             counts.added,
+            say(locale, "added"),
             counts.removed,
+            say(locale, "removed"),
             counts.changed,
+            say(locale, "changed"),
             counts.unchanged,
+            say(locale, "unchanged"),
             counts.incomplete,
+            say(locale, "incomplete"),
             counts.unidentified,
-            counts.ambiguous
+            say(locale, "unidentified"),
+            counts.ambiguous,
+            say(locale, "ambiguous"),
         );
     }
     let _ = writeln!(
         out,
-        "status: {} · {} finding(s) · {} not evaluated · {} integrity issue(s)",
-        summary.status, summary.findings, summary.not_evaluated, summary.integrity
+        "{}: {} · {} {} · {} {} · {} {}",
+        say(locale, "status"),
+        say(locale, summary.status),
+        summary.findings,
+        say(locale, "finding(s)"),
+        summary.not_evaluated,
+        say(locale, "not evaluated"),
+        summary.integrity,
+        say(locale, "integrity issue(s)")
     );
     if let Some(geometry) = &summary.geometry {
-        render_geometry(&mut out, geometry);
+        render_geometry(locale, &mut out, geometry);
     }
     if let Some(rules) = &summary.rules {
-        render_rules(&mut out, rules);
+        render_rules(locale, &mut out, rules);
     }
     if let Some(decisions) = &summary.decisions {
-        out.push_str(&decisions.line());
+        out.push_str(&decisions.line(locale));
     }
     let mut section = None;
     for group in &summary.groups {
         if section != Some(group.section) {
             section = Some(group.section);
-            let _ = writeln!(out, "\n{}:", group.section.label());
+            let _ = writeln!(out, "\n{}:", say(locale, group.section.label()));
         }
         let _ = write!(
             out,
             "  {:>6}  {:<7}  {}",
-            group.count, group.level, group.key
+            group.count,
+            say_text(locale, &group.level),
+            group.key
         );
         if group.distinct_messages > 1 {
-            let _ = write!(out, "  ({} distinct messages)", group.distinct_messages);
+            let _ = write!(
+                out,
+                "  ({} {})",
+                group.distinct_messages,
+                say(locale, "distinct messages")
+            );
         }
         let _ = writeln!(out, "\n          {}", group.message);
         if !group.examples.is_empty() {
             let more = group.count.saturating_sub(group.examples.len());
-            let _ = write!(out, "          e.g. {}", group.examples.join("; "));
+            let _ = write!(
+                out,
+                "          {} {}",
+                say(locale, "e.g."),
+                group.examples.join("; ")
+            );
             if more > 0 {
-                let _ = write!(out, "; +{more} more");
+                let _ = write!(out, "; +{more} {}", say(locale, "more"));
             }
             out.push('\n');
         }
     }
     for (section, count) in &summary.omitted_groups {
-        let _ = writeln!(out, "  … {count} more {section} group(s)");
+        let _ = writeln!(
+            out,
+            "  … {count} {} {} {}",
+            say(locale, "more"),
+            say(locale, section),
+            say(locale, "group(s)")
+        );
     }
     if !summary.next.is_empty() {
-        out.push_str("\nnext:\n");
+        let _ = writeln!(out, "\n{}:", say(locale, "next"));
         for step in &summary.next {
             let _ = writeln!(out, "  {step}");
         }
@@ -2270,7 +2441,7 @@ fn finding_entry(output: &CheckOutput, finding: &Finding, qualify: bool, evidenc
             .location
             .as_ref()
             .map(|location| location_text(location, qualify)),
-        message: finding.message.trim().to_owned(),
+        message: finding.shown_message().trim().to_owned(),
         id: finding.id.map(|id| id.to_string()),
         decision: finding.decision.as_ref().map(carried_text),
         evidence: if evidence {
@@ -2303,7 +2474,7 @@ fn not_evaluated_entry(output: &CheckOutput, outcome: &NotEvaluated, qualify: bo
             .location
             .as_ref()
             .map(|location| location_text(location, qualify)),
-        message: outcome.message.trim().to_owned(),
+        message: outcome.shown_message().trim().to_owned(),
         evidence: vec![],
     }
 }

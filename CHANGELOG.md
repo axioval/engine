@@ -27,6 +27,20 @@ All notable changes are documented here. This project follows Semantic Versionin
   `Runtime::memory_budget`, `Options::with_point_clouds`,
   `GeometryReport::point_clouds` and `InputRole::PointCloud`
   ([#191](https://github.com/axioval/engine/issues/191)).
+- Messages in German, and by code. `check --locale de` words every finding
+  and not-evaluated outcome in German in the summary, the HTML, spreadsheet
+  and BCF outputs, and beside the English `message` in the JSON result;
+  `--wordings` states each message's stable code and typed arguments
+  (numbers with units, intervals, objects, nested causes, lists) without a
+  language; `axioval report --locale` words a saved result. Hosts hold an
+  `axioval_ir::wording::Recording` and call `Report::word` with
+  `axioval::messages()`. Without either the output is byte-identical to
+  before. The catalogues are `messages/en.json` and `de.json` of each crate,
+  and a text without an entry fails the message gate. `Finding` and
+  `NotEvaluated` gain `wording` and `shown_message()`; the BCF, spreadsheet
+  and HTML options gain `locale`, and HTML templates `{{lang}}`.
+  **Breaking:** struct literals of these types name the new fields
+  ([#193](https://github.com/axioval/engine/issues/193)).
 - `check --icdd FILE` and `compare --icdd FILE` write the result as one ICDD
   container (ISO 21597-1): the JSON result, the BCF issues, the models and
   the rule packages, with every finding linked to its IFC objects by

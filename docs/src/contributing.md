@@ -78,3 +78,65 @@ once per name and value (values compared as numbers, so `1e-8` and
 `1.0e-8` agree). One name with two meanings, or two names for one value,
 passes; import the constant or call the function applying it instead of
 repeating it.
+
+## Messages
+
+Every text that can reach a finding or a not-evaluated outcome is worded
+with `message!` instead of `format!`, each value named:
+`message!("{object} has no {what}", object, what = label)`. Numbers with a
+unit come from `wording::quantity`, intervals from `wording::interval`,
+lists from `.listed(", ")` instead of `.join(", ")`, and a text put together
+of others from `wording::concat` or `append`. A constant text needs no
+macro. Error types word their variants alike:
+`#[error("{}", message!("no rail beside {tread}", tread = _0))]`. Wrap words
+of the model or of a package that stand without backticks in
+`wording::Verbatim`.
+
+Code written with `format!`, or rebased from before the catalogues, is
+converted and catalogued with
+
+```sh
+scripts/messages.py && cargo fmt --all
+AXIOVAL_BLESS=1 cargo test -p axioval-cli --test messages
+```
+
+The script (`--help`) converts every crate with a catalogue, or the files
+named; `--check` only prints what it would change. The test gives each new
+text a code in the crate's `messages/en.json`, drops the entries no text has
+any more, and names the codes without a German text: write those into
+`messages/de.json` in the words of the
+[glossary](./message-glossary.md), and run it again without
+`AXIOVAL_BLESS`. When you only reword an English text, edit its entry
+instead, so the code stays. A literal of several words that is no message
+(an evidence locator, a cache key) goes into
+`crates/apps/cli/tests/messages/not-messages.json`.
+
+A new crate whose texts can reach a report takes a catalogue of its own:
+`messages/en.json` and `de.json`, `pub const MESSAGES`, `#[macro_use(message)]
+extern crate axioval_ir;`, a line in `axioval::messages()` and one in the
+gate's `CRATES`. The adapters of city models and point clouds have one,
+since why a file states no body or no point becomes why a rule is not
+evaluated. Crates whose errors only stop a command have none: `axioval-mcs`,
+`axioval-ids`, `axioval-icdd`, `axioval-binary`, the codecs and the sinks.
+
+What stays English in a German report:
+
+- errors of the libraries adapters call (the geometry kernel, unit
+  resolution, the readers of files), an argument of kind `text`;
+- the steps of an expression rule's `explanation`;
+- integrity records, and why a specification of an IDS document did not run;
+- the labels of `axioval report` listings, unlike those of the summary;
+- a BCF topic's type, priority, status and labels, on purpose: other tools
+  filter by them and an import reads them back;
+- a rule author's own `message`, on purpose.
+
+What the message gate does not see:
+
+- a new single word passed as an argument (`left`, `door`): it needs an
+  entry written by hand, and only the test over the public reports can catch
+  one, as far as those reports say it;
+- a text put together with `push_str` or a `format!` of placeholders alone:
+  each part has its entry, but the whole is not known. The same test finds
+  it where a public report says it;
+- a name of the model that stands unquoted, is not `Verbatim` and equals a
+  catalogued word: it would be translated.

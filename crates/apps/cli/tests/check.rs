@@ -31033,3 +31033,48 @@ fn with_geometry_a_value_at_a_limit_meets_it_however_the_body_is_placed() {
         );
     }
 }
+
+/// `--locale de` adds the German text beside the English one and shows it
+/// in every output a person reads; `--wordings` states code and arguments
+/// alone; neither changes anything else (#193).
+#[test]
+fn a_check_is_worded_in_german_beside_the_english_text() {
+    let case = Case::new("german");
+    let saved = case.path("result.json");
+    let html = case.path("report.html");
+    let run = |more: &[&str]| {
+        let mut args = vec!["--summary", "--report", saved.to_str().unwrap()];
+        args.extend(more);
+        let output = case.check(&many_walls(2), true, &args);
+        assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
+        let result: Value =
+            serde_json::from_str(&std::fs::read_to_string(&saved).unwrap()).unwrap();
+        (stdout(&output), result["report"]["findings"][0].clone())
+    };
+    let (plain, english) = run(&[]);
+    assert!(english.get("wording").is_none(), "{english}");
+
+    let (summary, mut german) = run(&["--locale", "de", "--html", html.to_str().unwrap()]);
+    let wording = german.as_object_mut().unwrap().remove("wording").unwrap();
+    assert_eq!(german, english);
+    assert_eq!(wording["translation"]["locale"], "de");
+    let text = wording["translation"]["message"].as_str().unwrap();
+    assert!(text.contains("Eigenschaft"), "{text}");
+    assert!(
+        summary.starts_with("Status: Befunde · 2 Befund(e)"),
+        "{summary}"
+    );
+    assert!(summary.contains(text), "{summary}");
+    let html = std::fs::read_to_string(&html).unwrap();
+    assert!(html.contains("<html lang=\"de\">") && html.contains("<h2>Befunde</h2>"));
+
+    let (summary, coded) = run(&["--wordings"]);
+    assert_eq!(summary, plain);
+    assert_eq!(coded["wording"]["code"], wording["code"]);
+    assert_eq!(coded["wording"]["arguments"], wording["arguments"]);
+    assert!(coded["wording"].get("translation").is_none());
+
+    let later = report(&[saved.to_str().unwrap(), "--locale", "de"]);
+    assert!(stdout(&later).contains(text), "{}", stdout(&later));
+    assert!(stderr(&later).is_empty(), "{}", stderr(&later));
+}

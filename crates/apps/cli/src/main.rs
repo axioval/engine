@@ -36,6 +36,7 @@ mod server;
 mod stats;
 mod terrain;
 mod timings;
+mod wordings;
 mod zones;
 
 /// The binary's allocator (#407). The system's keeps what each thread
@@ -48,6 +49,7 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 // The IFC to Axiolid geometry bridge (`--geometry`), from the host layer.
 use axioval::ifc_geometry as geometry;
 
+use axioval::ir::wording::Locale;
 use axioval::{
     bcf, bcf_snapshot, citygml, cityjson,
     engine::{
@@ -581,9 +583,15 @@ impl Locate {
 ///
 /// `issues` are the outputs holding a BCF archive, which the `--bcf-…`
 /// options shape.
+/// `--html-title` unless given; a report in another language words its own.
+const DEFAULT_TITLE: &str = "Check report";
+
 #[derive(Args)]
 #[command(group(clap::ArgGroup::new("issues").multiple(true)))]
 struct OutputArgs {
+    /// The language and structure of the messages.
+    #[command(flatten)]
+    wording: wordings::WordingArgs,
     /// Write the JSON result here instead of stdout.
     #[arg(long)]
     report: Option<PathBuf>,
@@ -635,7 +643,7 @@ struct OutputArgs {
     #[arg(
         long,
         value_name = "TEXT",
-        default_value = "Check report",
+        default_value = DEFAULT_TITLE,
         requires = "html"
     )]
     html_title: String,
@@ -783,6 +791,10 @@ struct ReportArgs {
     /// Print JSON instead of text.
     #[arg(long)]
     json: bool,
+    /// Show the messages in this language, `en` or `de`: of a result whose
+    /// check stated what they say (`--wordings` or `--locale`).
+    #[arg(long, value_name = "LANG")]
+    locale: Option<Locale>,
     /// Print one report table as CSV: the one `--rule` and `--table`
     /// select.
     #[arg(long, conflicts_with_all = ["json", "section", "code", "object", "location"])]
@@ -1410,9 +1422,11 @@ fn geometry_options(
     Ok(options)
 }
 
+#[allow(clippy::too_many_lines)]
 fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
     let mut clock = timings::Stopwatch::new(args.timings);
     args.output.prepare()?;
+    let recording = args.output.wording.record();
     let translated = args
         .ids
         .as_deref()
@@ -1475,6 +1489,7 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
         result.apply_decisions(&imported.decisions)?;
         unmatched = imported.unmatched.into_iter().map(Into::into).collect();
     }
+    args.output.wording.word(&mut result, recording.as_ref())?;
     let mut integrity = integrity(&session)?;
     integrity.extend(relation_records(unknown_pairs));
     integrity.append(&mut supplied.unsupplied);
@@ -2293,6 +2308,7 @@ fn issues(
         isolate: args.bcf_view.isolate,
         section_box: args.bcf_view.section_box,
         frame_witness: args.bcf_view.frame_witness,
+        locale: args.wording.language(),
         bounds,
         rule_labels: labels,
         ..bcf::Options::new(&args.bcf_author, date.clone())
@@ -2363,7 +2379,10 @@ pub(crate) fn emit(
             .report
             .as_deref()
             .map(|path| path.to_string_lossy().into_owned());
-        digest::render_summary(&digest::summarize(output, args.top, saved.as_deref()))
+        digest::render_summary(
+            &digest::summarize(output, args.top, saved.as_deref()),
+            args.wording.language(),
+        )
     });
 
     if let Some(path) = &args.report {
@@ -2413,6 +2432,7 @@ fn documents(
     if let Some(path) = &args.xlsx {
         let options = xlsx::Options {
             external_id_scheme: Some(bcf::IFC_GLOBAL_ID_SCHEME.to_owned()),
+            locale: args.wording.language(),
             ..xlsx::Options::new(i64::try_from(epoch_seconds()?)?)
         };
         let bytes = xlsx::export(&output.report, project, &options)
@@ -2427,10 +2447,14 @@ fn documents(
             (None, None) => String::new(),
         };
         let options = html::Options {
-            title: args.html_title.clone(),
+            title: match (args.wording.language(), args.html_title.as_str()) {
+                (Locale::De, DEFAULT_TITLE) => "Prüfbericht".to_owned(),
+                (_, title) => title.to_owned(),
+            },
             external_id_scheme: Some(bcf::IFC_GLOBAL_ID_SCHEME.to_owned()),
             inputs: html_inputs(output, rulesets),
             not_run: html_not_run(output),
+            locale: args.wording.language(),
             ..html::Options::new(date)
         };
         let template = args.template.clone().unwrap_or_default();
@@ -2441,7 +2465,10 @@ fn documents(
 }
 
 fn report(args: ReportArgs) -> Result<(), Box<dyn Error>> {
-    let output = load_result(&args.result)?;
+    let mut output = load_result(&args.result)?;
+    if let Some(locale) = args.locale {
+        wordings::translate(&mut output.report, locale)?;
+    }
     if args.csv {
         print!("{}", table_csv(&output, &args)?);
         return Ok(());
@@ -2481,7 +2508,7 @@ fn report(args: ReportArgs) -> Result<(), Box<dyn Error>> {
         if args.json {
             serde_json::to_string_pretty(&summary)? + "\n"
         } else {
-            digest::render_summary(&summary)
+            digest::render_summary(&summary, args.locale.unwrap_or(Locale::En))
         }
     };
     print!("{text}");

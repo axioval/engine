@@ -41,6 +41,7 @@ check_lint() {
   python3 scripts/test_not_evaluated_inventory.py
   python3 scripts/test_parity_models.py
   python3 scripts/test_bench.py
+  python3 scripts/test_messages.py
   cargo fmt --all -- --check
   cargo clippy --workspace --all-targets --all-features -- -D warnings
   # Tests turn `parity-reference` on through dev-dependencies, so the build

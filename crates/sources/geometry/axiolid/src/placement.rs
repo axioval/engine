@@ -2003,24 +2003,18 @@ const FAST_BUDGET_METRES: f64 = 1.0e-3;
 
 /// The most corners a region a circle search erodes or dilates by a disc
 /// may have: a safety net, not a cost model (#394, #402, #414, #435,
-/// #445). Since axiolid-overlay 0.3.18 the search fills a notch within
-/// [`FAST`]'s budget by a chord, and since 0.3.19 the overlay checks each
-/// ring against itself once, in time about its corners, rather than with
-/// every difference or witness check, in time growing with their square.
-/// A whole search (radii 0.4, 1.0 and 1.6 m) round a 1 x 1 column whose
-/// sides are toothed 0.5 mm deep takes up to 0.55 s and 120 MB at 50,000
-/// corners, 1.1 s and 230 MB at 100,000 and 2.3 s and 440 MB at 200,000;
-/// in a 3 x 3 room toothed so, at most 0.42 s and 210 MB at 100,000. Yet
-/// the overlay's fast erosion of a floor toothed along a wall, by a disc
-/// whose radius exceeds a third of its width, builds from nearly every
-/// tooth past some 50,000 corners, in time and memory [`disc`] does not count and
-/// that vary from one tooth spacing to the next: at 100,000 corners up to
-/// 7.7 s and 0.9 GB, at 150,000 to 200,000 up to 15 s and 4.2 GB. A
-/// disc wider than the region is never built ([`eroded`]). Teeth far
-/// deeper than they are apart fill no notch within the budget and still
-/// cost what the exact morphology does. A search past it is refused with
-/// the count.
-pub(crate) const MORPHOLOGY_POINTS: usize = 100_000;
+/// #445, #455). The search fills a notch within [`FAST`]'s budget by a
+/// chord, and since axiolid-overlay 0.4 a floor toothed along its walls
+/// costs time and memory about its corners too, where 0.3.19 built a disc
+/// wider than a third of it from nearly every tooth (axiolid/kernel#345).
+/// A whole search round a 1 x 1 column toothed 0.5 mm deep, or in a
+/// 3 x 3 room toothed so along two walls, by discs of 0.4 to 1.6 m takes
+/// at most 3.1 s and 260 MB at 100,000 corners, 7.5 s and 510 MB at
+/// 200,000 and 20 s and 1 GB at 400,000. Teeth far deeper than they are
+/// apart are counted corner by corner and refused by the search's pair
+/// budget, in 1.7 s at 100,000. A disc wider than the region is never
+/// built ([`eroded`]). A search past the bound is refused with the count.
+pub(crate) const MORPHOLOGY_POINTS: usize = 200_000;
 
 /// `region` where a disc search may erode or dilate it, else the refusal
 /// naming its corners ([`MORPHOLOGY_POINTS`]).
@@ -3445,29 +3439,50 @@ mod tests {
         assert!(matches!(circle(&deep, 0.4), Ok(Search::Found { .. })));
     }
 
-    /// A free floor of more corners than a disc search erodes (104,052:
-    /// a row of 26 posts 0.1 m wide along a 3 x 3 room's wall, each
-    /// toothed 0.5 mm deep every 0.05 mm) is refused with their count
-    /// (#394), not eroded until memory runs out; a disc that fits at the
-    /// floor's estimated pole is still found there.
+    /// A floor past the 100,000 corners searched before #455, round a
+    /// column toothed 0.5 mm deep: a small disc is found in it and one
+    /// wider than the space beside the column is ruled out.
+    #[test]
+    fn a_floor_past_100_000_corners_is_decided() {
+        let mut dense = scene((0.0, 0.0), (3.0, 3.0), &[], &[]);
+        let column = Region::new(
+            vec![Polygon {
+                outer: jagged(1.0, 1.0, 1.0, 1.0 / 55_000.0, 5.0e-4),
+                holes: Vec::new(),
+            }],
+            dense.tolerance,
+        )
+        .unwrap();
+        dense.obstacles = column.clone();
+        dense.sure = column;
+        assert!(region_points(dense.clear(true).unwrap()) > 100_000);
+        assert!(matches!(circle(&dense, 0.4), Ok(Search::Found { .. })));
+        assert!(matches!(circle(&dense, 1.0), Ok(Search::Nowhere)));
+    }
+
+    /// A free floor of more corners than a disc search erodes (a column
+    /// toothed 0.5 mm deep every 0.01 mm along two sides) is refused with
+    /// their count (#394), not eroded until memory runs out; a disc that
+    /// fits at the floor's estimated pole is still found there.
     #[test]
     fn a_floor_past_the_corner_budget_is_refused_by_name() {
         let mut scene = scene((0.0, 0.0), (3.0, 3.0), &[], &[]);
-        let posts: Vec<Polygon> = (0..26)
-            .map(|i| Polygon {
-                outer: jagged(0.05 + 0.11 * f64::from(i), 0.05, 0.1, 5.0e-5, 5.0e-4),
+        let column = Region::new(
+            vec![Polygon {
+                outer: jagged(1.0, 1.0, 1.0, 1.0 / 100_100.0, 5.0e-4),
                 holes: Vec::new(),
-            })
-            .collect();
-        let posts = Region::new(posts, scene.tolerance).unwrap();
-        scene.obstacles = posts.clone();
-        scene.sure = posts;
+            }],
+            scene.tolerance,
+        )
+        .unwrap();
+        scene.obstacles = column.clone();
+        scene.sure = column;
         assert!(region_points(scene.clear(true).unwrap()) > MORPHOLOGY_POINTS);
-        let refused = circle(&scene, 1.6).expect_err("refused");
+        let refused = circle(&scene, 1.4).expect_err("refused");
         assert!(
             refused
                 .to_string()
-                .contains("corners, more than the 100000"),
+                .contains("corners, more than the 200000"),
             "{refused}"
         );
         assert!(matches!(circle(&scene, 0.4), Ok(Search::Found { .. })));

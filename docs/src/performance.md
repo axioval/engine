@@ -1317,5 +1317,22 @@ budget does not count. That remains for discs narrower than the room
 whose radius exceeds a third of its width: one erosion takes up to 7.7 s
 and 0.9 GB at 100,000 corners and up to 15 s and 4.2 GB at 150,000 to
 200,000, varying from one tooth spacing to the next, which is why the
-bound is 100,000. Reports are the same byte for byte on the public parity
+bound was 100,000. Reports are the same byte for byte on the public parity
 models.
+
+axiolid-overlay 0.4 builds that erosion in time and memory about the
+floor's corners, and the search's own cost estimate now splits a wall of
+equally deep teeth at its middle, where it dropped one tooth at a time in
+time growing with their square. The bound is 200,000 corners since
+[#455](https://github.com/axioval/engine/issues/455). Whole search,
+release, on a machine running other builds, the slowest and largest over
+discs of 0.4, 1.0, 1.4, 1.49 and 1.6 m:
+
+| Corners | Hole | Room | Peak |
+|---|---:|---:|---:|
+| 100,000 | 2.1 s | 3.1 s | 257 MB |
+| 200,000 | 4.4 s | 7.5 s | 511 MB |
+| 400,000 (refused) | 10.5 s | 20.0 s | 1022 MB |
+
+Round a column whose teeth are 5 cm deep and 20 µm apart, 100,000 corners
+are refused by the search's pair budget in 1.7 s, after 48 s before.

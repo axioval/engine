@@ -40,6 +40,11 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Changed
 
+- A disc is searched on free floors of up to 200,000 corners, up from
+  100,000, and the search's cost estimate no longer takes time growing with
+  the square of a toothed wall's corners: a floor of 100,000 corners with
+  deep teeth is refused in 1.7 s where it took 48 s
+  ([#455](https://github.com/axioval/engine/issues/455)).
 - Certified distances are the kernel's own interval widened by the bodies'
   perturbation alone. `axiolid-measure` 0.3.15 covers the rounding of its
   witness points, so the adapter's margin of 16 ulps of their coordinates,

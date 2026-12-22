@@ -415,18 +415,34 @@ pub(crate) fn fast_disc_cost(
 /// `within` of the chord the corners kept span across them
 /// (Douglas-Peucker from the ring's first corner and the corner farthest
 /// from it); `None` where fewer than three are kept.
+///
+/// Corners also stay where the boundary turns back along the chord by more
+/// than `within`: a chord from the foot of a deep tooth to a tip nearly
+/// follows the tooth, so the teeth beside it lie close to its line, yet the
+/// overlay fills none of them by it.
+///
+/// Of corners equally far from a chord the one nearest the middle of its
+/// span is kept, as the overlay splits its own chords: the teeth of a wall
+/// all lie equally deep, and splitting at the first of them would drop one
+/// tooth a time, in time growing with their square (14 s for a room of
+/// 10,000 corners, #455).
 fn thinned(points: &[Point2], within: f64) -> Option<axiolid_overlay::Ring> {
     let n = points.len();
     if n < 3 {
         return None;
     }
-    let distance = |a: Point2, b: Point2, p: Point2| {
+    // How far `p` lies along the chord from `a` to `b`, and off its line.
+    let place = |a: Point2, b: Point2, p: Point2| {
         let (dx, dy) = (b.x - a.x, b.y - a.y);
+        let (px, py) = (p.x - a.x, p.y - a.y);
         let length = dx.hypot(dy);
         if length == 0.0 {
-            return (p.x - a.x).hypot(p.y - a.y);
+            return (0.0, px.hypot(py));
         }
-        ((p.x - a.x) * dy - (p.y - a.y) * dx).abs() / length
+        (
+            (px * dx + py * dy) / length,
+            (px * dy - py * dx).abs() / length,
+        )
     };
     let far = (1..n)
         .max_by(|&i, &j| {
@@ -441,10 +457,18 @@ fn thinned(points: &[Point2], within: f64) -> Option<axiolid_overlay::Ring> {
     let mut spans = vec![(0, far), (far, n)];
     while let Some((start, end)) = spans.pop() {
         let (a, b) = (points[start], points[end % n]);
-        let mut most = (0.0_f64, 0);
+        let middle = usize::midpoint(start, end);
+        let mut most = (0.0_f64, 0_usize);
+        let mut reached = 0.0_f64;
         for (index, point) in points.iter().enumerate().take(end).skip(start + 1) {
-            let d = distance(a, b, *point);
-            if d > most.0 {
+            let (along, off) = place(a, b, *point);
+            reached = reached.max(along);
+            let d = off.max(reached - along);
+            // Equally deep up to rounding: the distances of one row of
+            // teeth differ in their last digits.
+            let tie = d >= most.0 * (1.0 - TIE);
+            if d > most.0 * (1.0 + TIE) || (tie && index.abs_diff(middle) < most.1.abs_diff(middle))
+            {
                 most = (d, index);
             }
         }
@@ -462,6 +486,10 @@ fn thinned(points: &[Point2], within: f64) -> Option<axiolid_overlay::Ring> {
         .collect();
     (kept.len() >= 3).then_some(axiolid_overlay::Ring { points: kept })
 }
+
+/// The relative difference below which [`thinned`] takes two corners as
+/// equally far from a chord.
+const TIE: f64 = 1.0e-9;
 
 fn shaped_cost(polygons: &[Polygon], shape: &[Point2], erosion: bool, kind: Kind) -> Cost {
     let rings: Vec<&[Point2]> = polygons
@@ -1049,6 +1077,25 @@ mod tests {
     /// A step past its kind's budget is refused alone; steps within it
     /// are charged until the search's budget is spent, and the step that
     /// would pass it is refused by name. A kept region is charged once.
+    /// Teeth deeper than the budget are thinned in time about their number
+    /// (#455): every tooth lies equally deep, and dropping them one at a
+    /// time took 16 s for this ring in a release build. Each still counts.
+    #[test]
+    fn a_wall_of_equally_deep_teeth_is_thinned_in_halves() {
+        let teeth = 100_000_u32;
+        let mut points: Vec<Point2> = (0..=teeth)
+            .map(|k| Point2::new(f64::from(k) * 1.0e-5, if k % 2 == 1 { 0.05 } else { 0.0 }))
+            .collect();
+        points.push(Point2::new(1.0, 1.0));
+        points.push(Point2::new(0.0, 1.0));
+        let start = std::time::Instant::now();
+        let kept = super::thinned(&points, 1.0e-3).unwrap().points.len();
+        assert!(kept > 99_000, "{kept}");
+        assert!(start.elapsed().as_secs() < 10, "{:?}", start.elapsed());
+        // Within the budget the whole wall is one edge.
+        assert!(super::thinned(&points, 0.06).unwrap().points.len() < 10);
+    }
+
     #[test]
     fn a_search_is_refused_past_its_steps() {
         let step = |pairs| Cost {

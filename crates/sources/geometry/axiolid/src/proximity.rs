@@ -2899,7 +2899,24 @@ fn certified_directed(
     .ok()
 }
 
+crate::content::measured_content!(
+    AxiolidProximityService,
+    |service| service.geometry,
+    service.geometry.state(
+        "proximity",
+        None,
+        Some(axioval_engine::ContentDigest::of(&(
+            service.voids,
+            service.plan
+        )))
+    )
+);
+
 impl ProximityService for AxiolidProximityService {
+    fn content(&self) -> Option<&dyn axioval_engine::MeasuredContent> {
+        Some(self)
+    }
+
     fn shares_body(&self, first: &ObjectId, second: &ObjectId) -> bool {
         self.geometry.shares_body(first, second)
     }

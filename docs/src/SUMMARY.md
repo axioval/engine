@@ -12,6 +12,7 @@
 - [ADR 0005: built-in capabilities are templates](./adr-0005.md)
 - [ADR 0006: compute once, a derivation store](./adr-0006.md)
 - [ADR 0007: messages keep their code and arguments](./adr-0007.md)
+- [ADR 0008: check a revision again](./adr-0008.md)
 - [Source-neutral IR](./ir.md)
 - [Concept binding](./concept-binding.md)
 - [Typed host services](./services.md)

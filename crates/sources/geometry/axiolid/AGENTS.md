@@ -1395,3 +1395,19 @@ instead. `tests/left_out.rs` pins it.
   region distances and `bounds_in_plan` read it (`in_plan`); a new
   measurement may only where no elevation can change its answer
   (`tests/plan_bodies.rs`).
+- `src/content.rs` (#409, ADR 0008) digests everything the geometry set
+  holds of an object, taking `GeometryData` apart field by field, for
+  measurements a host keeps between runs. `measured_content!` states a
+  service's content; its `state` must hold everything the service answers
+  from beside the set (extend it with any new declaration, and reset a
+  digest kept in a `OnceLock` in every builder method). Every accessor of
+  `AxiolidGeometry` reading a fact asks first (`ask`, `ask_all`), which also
+  records it; `content::tests` `every_accessor_notes_what_it_reads` holds
+  them to it. An obstacle a search skips for its box alone is skipped by
+  `AxiolidGeometry::lies_apart`, before anything else of it is read, so the
+  answer survives an edit to it elsewhere; use it only where being apart
+  alone, by exactly that condition, leaves the answer as it is. Services
+  without a `content` (walkability, routing, walking surfaces, facades,
+  guards, boundary coverage, derived relationships) are measured again in
+  every run. The space service scans the whole set, some of it through an
+  index built once, so its state is the whole set's digest.

@@ -947,7 +947,17 @@ fn farthest(first: &[Point], second: &[Point]) -> f64 {
         .fold(0.0, f64::max)
 }
 
+crate::content::measured_content!(
+    AxiolidPlanSpanService,
+    |service| service.footprints.geometry(),
+    service.footprints.state("plan-span")
+);
+
 impl PlanSpanService for AxiolidPlanSpanService {
+    fn content(&self) -> Option<&dyn axioval_engine::MeasuredContent> {
+        Some(self)
+    }
+
     fn measure_diameter(&self, object: &ObjectId) -> Result<PlanLength, PlanSpanError> {
         let shape = self.shape(object, false)?;
         let hull = shape.hull.as_ref().map_err(Clone::clone)?;

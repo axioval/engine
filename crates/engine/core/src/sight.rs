@@ -491,6 +491,14 @@ impl SkyObstruction {
 
 /// Assesses lines of sight between an eye point and model objects.
 pub trait SightService: Send + Sync + 'static {
+    /// What the service measures from beside its requests, for a run that
+    /// keeps measurements for the next revision of its model
+    /// ([`crate::KeptMeasurements`], #409). None unless the service states
+    /// it: it is then asked again in every run.
+    // gate: reads
+    fn content(&self) -> Option<&dyn crate::MeasuredContent> {
+        None
+    }
     /// Whether any part of the request's target is in view from its eye.
     // gate: measures truth
     fn assess_sight(&self, request: &SightRequest) -> Result<SightEvidence, SightError>;
@@ -544,7 +552,9 @@ impl SightServiceHandle {
     /// not send, or skipping a target that may lie within the range, is
     /// refused.
     pub fn assess_sight(&self, request: &SightRequest) -> Result<SightEvidence, SightError> {
-        let answer = crate::timing::host("sight", || self.0.assess_sight(request))?;
+        let answer = crate::revision::kept(("sight", "sight"), self.0.content(), request, || {
+            self.0.assess_sight(request)
+        })?;
         checked(
             answer,
             (request.target(), request.blockers()),
@@ -558,7 +568,9 @@ impl SightServiceHandle {
     /// answer too few or too many refuses them all.
     #[must_use]
     pub fn survey_sights(&self, survey: &SightSurvey) -> Vec<Result<SightEvidence, SightError>> {
-        let answers = crate::timing::host("sight", || self.0.survey_sights(survey));
+        let answers = crate::revision::kept(("sight", "survey"), self.0.content(), survey, || {
+            self.0.survey_sights(survey)
+        });
         if answers.len() != survey.targets().len() {
             let refused = SightError::InvalidEvidence(message!(
                 "{answers} answers were returned for {targets} targets",
@@ -582,7 +594,12 @@ impl SightServiceHandle {
         &self,
         request: &SkyObstructionRequest,
     ) -> Result<SkyObstruction, SightError> {
-        let answer = crate::timing::host("sight", || self.0.measure_sky_obstruction(request))?;
+        let answer = crate::revision::kept(
+            ("sight", "sky-obstruction"),
+            self.0.content(),
+            request,
+            || self.0.measure_sky_obstruction(request),
+        )?;
         if let Some(stranger) = answer
             .highest()
             .iter()

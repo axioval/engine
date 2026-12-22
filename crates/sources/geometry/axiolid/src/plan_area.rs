@@ -47,10 +47,12 @@ use axiolid_core::{Point2, Point3};
 use axiolid_mesh::TriMesh;
 use axiolid_overlay::{Polygon, Ring};
 use axioval_engine::{
-    CoverageEvidence, CoverageRequest, ElevationCover, ElevationRequest, FootprintOutline,
-    FootprintPerimeter, GeometryFidelity, PlanArea, PlanAreaError, PlanAreaService, PlanBand,
+    ContentDigest, CoverageEvidence, CoverageRequest, ElevationCover, ElevationRequest,
+    FootprintOutline, FootprintPerimeter, GeometryFidelity, PlanArea, PlanAreaError,
+    PlanAreaService, PlanBand,
 };
 use axioval_ir::{Evidence, ObjectId, SourceId};
+use std::sync::OnceLock;
 
 pub(crate) mod rounded;
 
@@ -115,6 +117,8 @@ pub struct AxiolidPlanAreaService {
     source: SourceId,
     /// Exact voids of bodiless openings, or `None` when unmeasured.
     voids: BTreeMap<ObjectId, Option<TriMesh>>,
+    /// The digest of `voids`, taken once ([`Self::state`]).
+    voids_digest: OnceLock<ContentDigest>,
 }
 
 impl AxiolidPlanAreaService {
@@ -136,13 +140,24 @@ impl AxiolidPlanAreaService {
             geometry,
             source,
             voids: BTreeMap::new(),
+            voids_digest: OnceLock::new(),
         }
+    }
+
+    /// The state a service of `kind` measures footprints in (#409): what
+    /// it answers from beside its geometry.
+    pub(crate) fn state(&self, kind: &str) -> ContentDigest {
+        let voids = self.voids_digest.get_or_init(|| {
+            crate::content::voids(self.voids.iter().map(|(id, void)| (id, void.as_ref())))
+        });
+        self.geometry.state(kind, Some(&self.source), Some(*voids))
     }
 
     /// The exact void of an opening the geometry declares bodiless, so an
     /// effect can continue through it into a connected space.
     #[must_use]
     pub fn with_opening_void(mut self, opening: ObjectId, mesh: TriMesh) -> Self {
+        self.voids_digest = OnceLock::new();
         self.voids.insert(opening, Some(mesh));
         self
     }
@@ -152,6 +167,7 @@ impl AxiolidPlanAreaService {
     /// whole footprint.
     #[must_use]
     pub fn with_unmeasured_opening_void(mut self, opening: ObjectId) -> Self {
+        self.voids_digest = OnceLock::new();
         self.voids.insert(opening, None);
         self
     }
@@ -639,7 +655,17 @@ fn united_cover(
     })
 }
 
+crate::content::measured_content!(
+    AxiolidPlanAreaService,
+    |service| service.geometry,
+    service.state("plan-area")
+);
+
 impl PlanAreaService for AxiolidPlanAreaService {
+    fn content(&self) -> Option<&dyn axioval_engine::MeasuredContent> {
+        Some(self)
+    }
+
     fn measure_footprint(&self, object: &ObjectId) -> Result<PlanArea, PlanAreaError> {
         let (footprint, deviation) = self.own(object)?;
         self.area(

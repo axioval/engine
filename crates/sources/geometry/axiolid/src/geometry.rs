@@ -10,9 +10,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use axiolid_brep::ExactBRep;
 use axiolid_core::Point3;
 use axiolid_mesh::{TriMesh, TriangleMeshView};
-use axioval_engine::{GeometryFidelity, LocalOrigin, LocalOrigins, ProximityError};
+use axioval_engine::{
+    Apart, GeometryFidelity, LocalOrigin, LocalOrigins, ProximityError, revision,
+};
 use axioval_ir::{ObjectId, SourceId};
 
+use crate::content::Contents;
 use crate::exact_boundary::ExactBody;
 
 /// Geometry for one object, keyed by the identity the engine uses.
@@ -39,6 +42,9 @@ use crate::exact_boundary::ExactBody;
 #[derive(Clone, Default)]
 pub struct AxiolidGeometry {
     data: Arc<GeometryData>,
+    /// Digests taken of `data` ([`crate::content`]), never of what it was
+    /// before a change.
+    contents: Arc<Contents>,
 }
 
 impl std::fmt::Debug for AxiolidGeometry {
@@ -49,52 +55,52 @@ impl std::fmt::Debug for AxiolidGeometry {
 
 /// What every clone of an [`AxiolidGeometry`] shares.
 #[derive(Clone, Debug, Default)]
-struct GeometryData {
-    meshes: BTreeMap<ObjectId, TriMesh>,
-    chord_deviations: BTreeMap<ObjectId, f64>,
-    bodiless: BTreeSet<ObjectId>,
-    unmeasured: BTreeMap<ObjectId, String>,
+pub(crate) struct GeometryData {
+    pub(crate) meshes: BTreeMap<ObjectId, TriMesh>,
+    pub(crate) chord_deviations: BTreeMap<ObjectId, f64>,
+    pub(crate) bodiless: BTreeSet<ObjectId>,
+    pub(crate) unmeasured: BTreeMap<ObjectId, String>,
     /// The unmeasured objects that state no shape at all
     /// ([`Self::with_shapeless`]); a subset of `unmeasured`.
-    shapeless: BTreeSet<ObjectId>,
+    pub(crate) shapeless: BTreeSet<ObjectId>,
     /// The boxes an unmeasured object's body lies within the union of
     /// ([`Self::with_unmeasured_bounds`]); never empty.
-    unmeasured_bounds: BTreeMap<ObjectId, Vec<Extent>>,
+    pub(crate) unmeasured_bounds: BTreeMap<ObjectId, Vec<Extent>>,
     /// The closed solid an unmeasured object's body lies within
     /// ([`Self::with_unmeasured_enclosure`]).
-    enclosures: BTreeMap<ObjectId, Arc<Enclosure>>,
+    pub(crate) enclosures: BTreeMap<ObjectId, Arc<Enclosure>>,
     /// Points an unmeasured object's body surely reaches
     /// ([`Self::with_unmeasured_points`]).
-    unmeasured_points: BTreeMap<ObjectId, Vec<[f64; 3]>>,
+    pub(crate) unmeasured_points: BTreeMap<ObjectId, Vec<[f64; 3]>>,
     /// Host-certified bounds on a tessellated body's true vertical extent
     /// ([`Self::with_extent_bounds`], [`Self::with_vertical_extent_bounds`]),
     /// every certificate given for it combined.
-    extent_bounds: BTreeMap<ObjectId, VerticalExtentBounds>,
-    groups: BTreeMap<ObjectId, Result<Vec<ObjectId>, String>>,
-    boundaries: BTreeMap<ObjectId, Arc<ExactBody>>,
+    pub(crate) extent_bounds: BTreeMap<ObjectId, VerticalExtentBounds>,
+    pub(crate) groups: BTreeMap<ObjectId, Result<Vec<ObjectId>, String>>,
+    pub(crate) boundaries: BTreeMap<ObjectId, Arc<ExactBody>>,
     /// The objects without an exact body whatever else is measured
     /// ([`Self::with_exact_bodies_settled`]).
-    boundless: BTreeSet<ObjectId>,
+    pub(crate) boundless: BTreeSet<ObjectId>,
     /// Wholes measured through their parts ([`Self::with_composed_body`]).
-    compositions: BTreeMap<ObjectId, Arc<Composition>>,
+    pub(crate) compositions: BTreeMap<ObjectId, Arc<Composition>>,
     /// Hosts whose registered body already carries some openings' voids
     /// ([`Self::with_applied_openings`]).
-    applied_openings: BTreeMap<ObjectId, Vec<ObjectId>>,
+    pub(crate) applied_openings: BTreeMap<ObjectId, Vec<ObjectId>>,
     /// Bodies the host subtracted some wholes' openings from
     /// ([`Self::with_whole_openings`]).
-    whole_openings: BTreeMap<ObjectId, Vec<ObjectId>>,
+    pub(crate) whole_openings: BTreeMap<ObjectId, Vec<ObjectId>>,
     /// The local frames the host states sources' meshes in
     /// ([`Self::with_local_origins`]).
-    origins: LocalOrigins,
+    pub(crate) origins: LocalOrigins,
     /// The voids of bodiless objects ([`Self::with_void`]): each mesh and
     /// its chord deviation (`None` when exact), or why it is unmeasured.
-    voids: BTreeMap<ObjectId, Result<(TriMesh, Option<f64>), String>>,
+    pub(crate) voids: BTreeMap<ObjectId, Result<(TriMesh, Option<f64>), String>>,
     /// The bodies whose heights are not comparable with the others'
     /// ([`Self::with_plan_bodies`]), a set of their own.
-    plan_bodies: Option<AxiolidGeometry>,
+    pub(crate) plan_bodies: Option<AxiolidGeometry>,
     /// The objects the host left out ([`Self::with_left_out`]), shared by
     /// every copy.
-    left_out: Option<Arc<LeftOut>>,
+    pub(crate) left_out: Option<Arc<LeftOut>>,
 }
 
 /// The greatest deviation, in metres, a mesh is still measured within as a
@@ -109,12 +115,24 @@ pub(crate) const ROUNDED_WITHIN: f64 = 1e-6;
 /// Objects a host left out of a geometry set because no rule of its check
 /// could ask about them (#410), and whether a service asked after all.
 #[derive(Debug)]
-struct LeftOut {
+pub(crate) struct LeftOut {
     objects: BTreeSet<ObjectId>,
     /// Set once the host has built every service ([`LeftOutWatch::arm`]):
     /// only questions asked afterwards are a rule's.
     armed: AtomicBool,
     reached: AtomicBool,
+}
+
+impl LeftOut {
+    /// Whether `object` was left out.
+    pub(crate) fn holds(&self, object: &ObjectId) -> bool {
+        self.objects.contains(object)
+    }
+
+    /// The objects left out.
+    pub(crate) fn objects(&self) -> &BTreeSet<ObjectId> {
+        &self.objects
+    }
 }
 
 /// What became of the objects a host left out of a geometry set
@@ -158,12 +176,12 @@ impl LeftOutWatch {
 
 /// How a whole's body is built from its parts.
 #[derive(Debug)]
-struct Composition {
+pub(crate) struct Composition {
     /// The parts stated for the whole, in identity order.
-    parts: Vec<ObjectId>,
+    pub(crate) parts: Vec<ObjectId>,
     /// The objects whose own bodies make up the whole: its parts, and the
     /// parts of any part measured through its parts in turn.
-    pieces: BTreeSet<ObjectId>,
+    pub(crate) pieces: BTreeSet<ObjectId>,
 }
 
 /// A whole's body as the union of its parts' bodies, built by
@@ -233,7 +251,24 @@ impl AxiolidGeometry {
     /// What this set's clones share, for changing: copied first when
     /// another clone reads it too, so they keep what they had.
     fn data_mut(&mut self) -> &mut GeometryData {
+        self.contents = Arc::default();
         Arc::make_mut(&mut self.data)
+    }
+
+    /// What the set holds, for digesting it: no question about any object.
+    pub(crate) fn facts(&self) -> &GeometryData {
+        &self.data
+    }
+
+    /// The digests taken of the set so far.
+    pub(crate) fn contents(&self) -> &Contents {
+        &self.contents
+    }
+
+    /// The local frames of the sources: a part of every service's state,
+    /// not of any object.
+    pub(crate) fn origins(&self) -> &LocalOrigins {
+        &self.data.origins
     }
 
     /// Whether `other` is this set or a clone of it, sharing every mesh
@@ -314,13 +349,21 @@ impl AxiolidGeometry {
     /// The set a plan distance reads `object` from: the one placed in plan
     /// alone where it holds the object, this one otherwise.
     pub(crate) fn in_plan(&self, object: &ObjectId) -> &Self {
+        revision::note_object(object);
         self.plan_bodies()
             .filter(|bodies| bodies.describes(object))
             .unwrap_or(self)
     }
 
-    /// Notes a question about `object` on the left-out watch.
+    /// Notes a question about `object`: on what is being measured for a
+    /// later revision (#409) and on the left-out watch.
     fn ask(&self, object: &ObjectId) {
+        revision::note_object(object);
+        self.watch(object);
+    }
+
+    /// Notes a question about `object` on the left-out watch.
+    pub(crate) fn watch(&self, object: &ObjectId) {
         if let Some(left_out) = &self.data.left_out
             && left_out.armed.load(Ordering::Relaxed)
             && left_out.objects.contains(object)
@@ -329,9 +372,15 @@ impl AxiolidGeometry {
         }
     }
 
+    /// Notes a question about every object at once, as [`Self::ask`].
+    fn ask_all(&self) {
+        revision::note_every();
+        self.watch_all();
+    }
+
     /// Notes a question about every object at once, or one whose answer
     /// depends on the whole set, on the left-out watch.
-    fn ask_all(&self) {
+    pub(crate) fn watch_all(&self) {
         if let Some(left_out) = &self.data.left_out
             && left_out.armed.load(Ordering::Relaxed)
         {
@@ -890,6 +939,7 @@ impl AxiolidGeometry {
     /// membership is undecided; `None` when the object is no declared group.
     #[must_use]
     pub fn group_members(&self, group: &ObjectId) -> Option<Result<&[ObjectId], &str>> {
+        revision::note_object(group);
         self.data.groups.get(group).map(|members| match members {
             Ok(members) => Ok(members.as_slice()),
             Err(reason) => Err(reason.as_str()),
@@ -1053,6 +1103,7 @@ impl AxiolidGeometry {
     }
 
     fn is_boundless(&self, object: &ObjectId) -> bool {
+        revision::note_object(object);
         self.data.boundless.contains(object) && !self.data.boundaries.contains_key(object)
     }
 
@@ -1072,7 +1123,11 @@ impl AxiolidGeometry {
     /// ([`Self::with_exact_bodies_settled`]).
     fn ask_boundary(&self, object: &ObjectId) {
         if self.data.boundaries.is_empty() && !self.is_boundless(object) {
-            self.ask_all();
+            // The answer is the object's own; only what the host would have
+            // registered depends on the others.
+            revision::note_object(object);
+            revision::note_registered();
+            self.watch_all();
         } else {
             self.ask(object);
         }
@@ -1130,14 +1185,36 @@ impl AxiolidGeometry {
             .is_ok_and(|fidelity| fidelity.deviation_metres() <= ROUNDED_WITHIN)
     }
 
-    /// A tessellated object that could change a measurement taken around
-    /// `probe`: its enclosing extent lies within `reach` of it, in plan when
-    /// `plan` is set. Objects `skip` accepts are ignored, and an invalid
-    /// declared deviation counts as near, since nothing bounds it.
+    /// The first of `candidates`, by identity, that is a tessellated object
+    /// and could change a measurement taken around `probe`: its enclosing
+    /// extent lies within `reach` of it, in plan when `plan` is set.
+    /// Candidates `skip` accepts are ignored, and an invalid declared
+    /// deviation counts as near, since nothing bounds it.
     ///
     /// Services that report exact evidence refuse when this finds anything:
     /// a chord approximation near the measurement makes the result an
     /// estimate, and presenting it as exact would launder it into fact.
+    pub(crate) fn tessellated_among<'a>(
+        &self,
+        candidates: impl IntoIterator<Item = &'a ObjectId>,
+        probe: &Extent,
+        reach: f64,
+        plan: bool,
+        skip: impl Fn(&ObjectId) -> bool,
+    ) -> Option<&'a ObjectId> {
+        candidates
+            .into_iter()
+            .filter(|object| {
+                self.is_tessellated(object)
+                    && !skip(object)
+                    && self
+                        .enclosing_extent(object)
+                        .is_none_or(|extent| extent_gap(probe, &extent, plan) <= reach)
+            })
+            .min()
+    }
+
+    /// [`Self::tessellated_among`] every object of the set.
     pub(crate) fn tessellated_near(
         &self,
         probe: &Extent,
@@ -1145,6 +1222,7 @@ impl AxiolidGeometry {
         plan: bool,
         skip: impl Fn(&ObjectId) -> bool,
     ) -> Option<&ObjectId> {
+        revision::note_every();
         // A left-out object the search would not skip might have been one.
         if let Some(left_out) = &self.data.left_out
             && left_out.armed.load(Ordering::Relaxed)
@@ -1152,12 +1230,48 @@ impl AxiolidGeometry {
         {
             left_out.reached.store(true, Ordering::Relaxed);
         }
-        self.data.chord_deviations.keys().find(|object| {
-            !skip(object)
-                && self
-                    .enclosing_extent(object)
-                    .is_none_or(|extent| extent_gap(probe, &extent, plan) <= reach)
-        })
+        self.tessellated_among(self.data.chord_deviations.keys(), probe, reach, plan, skip)
+    }
+
+    /// The box a measured body surely lies in, grown by its deviation;
+    /// `None` for an object declared to have no body or no shape, one
+    /// without a mesh and one whose deviation bounds nothing. Notes
+    /// nothing.
+    pub(crate) fn occupied(&self, object: &ObjectId) -> Option<Extent> {
+        let data = &self.data;
+        if data.bodiless.contains(object) || data.shapeless.contains(object) {
+            return None;
+        }
+        let (min, max) = mesh_extent(data.meshes.get(object)?)?;
+        let deviation = match data.chord_deviations.get(object) {
+            Some(deviation) => GeometryFidelity::tessellated(*deviation)
+                .ok()?
+                .deviation_metres(),
+            None => 0.0,
+        };
+        Some((min.map(|v| v - deviation), max.map(|v| v + deviation)))
+    }
+
+    /// Whether `object`'s measured body, grown by its deviation, lies
+    /// strictly apart from `region`, in plan when `plan` is set: an obstacle
+    /// that takes no part in a search of the region, whatever else it is.
+    ///
+    /// A search skipping such an obstacle reads nothing else of it, so a
+    /// measurement kept for a later revision (#409) depends on it only
+    /// lying apart still ([`revision::note_apart`]). Any other is noted as
+    /// read. An obstacle without a measured body is never apart here,
+    /// whatever its bounds.
+    pub(crate) fn lies_apart(&self, object: &ObjectId, region: &Extent, plan: bool) -> bool {
+        let apart = self
+            .occupied(object)
+            .is_some_and(|occupied| extent_gap(&occupied, region, plan) > 0.0);
+        if apart {
+            revision::note_apart(Apart::new(object.clone(), *region, plan));
+            self.watch(object);
+        } else {
+            self.ask(object);
+        }
+        apart
     }
 
     /// The body of a whole with no body of its own, built from its parts'

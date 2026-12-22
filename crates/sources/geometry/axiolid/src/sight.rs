@@ -96,7 +96,17 @@ impl AxiolidSightService {
     }
 }
 
+crate::content::measured_content!(
+    AxiolidSightService,
+    |service| service.geometry,
+    service.geometry.state("sight", None, None)
+);
+
 impl SightService for AxiolidSightService {
+    fn content(&self) -> Option<&dyn axioval_engine::MeasuredContent> {
+        Some(self)
+    }
+
     fn assess_sight(&self, request: &SightRequest) -> Result<SightEvidence, SightError> {
         let mut lookout = Lookout::new(self, request.eye(), request.blockers(), SIGHT_STEPS);
         lookout.look_at(request.target(), request.within_metres())

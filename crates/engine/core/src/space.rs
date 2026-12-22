@@ -783,6 +783,14 @@ fn canonical(mut elements: Vec<ObjectId>) -> Vec<ObjectId> {
 /// ADR 0004: every method returns a measurement. None returns a finding, and
 /// each aspect fails independently.
 pub trait SpaceService: Send + Sync + 'static {
+    /// What the service measures from beside its requests, for a run that
+    /// keeps measurements for the next revision of its model
+    /// ([`crate::KeptMeasurements`], #409). None unless the service states
+    /// it: it is then asked again in every run.
+    // gate: reads
+    fn content(&self) -> Option<&dyn crate::MeasuredContent> {
+        None
+    }
     /// Spaces whose body coincides with `space`.
     // gate: measures number
     fn measure_duplicates(&self, space: &ObjectId) -> Result<Vec<ObjectId>, SpaceError>;
@@ -848,37 +856,63 @@ struct Timed(Arc<dyn SpaceService>);
 
 impl SpaceService for Timed {
     fn measure_duplicates(&self, space: &ObjectId) -> Result<Vec<ObjectId>, SpaceError> {
-        crate::timing::host("space", || self.0.measure_duplicates(space))
+        crate::revision::kept(("space", "duplicates"), self.0.content(), space, || {
+            self.0.measure_duplicates(space)
+        })
     }
     fn measure_clear_height(&self, space: &ObjectId) -> Result<ClearHeightEvidence, SpaceError> {
-        crate::timing::host("space", || self.0.measure_clear_height(space))
+        crate::revision::kept(("space", "clear-height"), self.0.content(), space, || {
+            self.0.measure_clear_height(space)
+        })
     }
     fn measure_boundary_gaps(
         &self,
         space: &ObjectId,
         request: &BoundaryRequest,
     ) -> Result<Vec<BoundaryGap>, SpaceError> {
-        crate::timing::host("space", || self.0.measure_boundary_gaps(space, request))
+        crate::revision::kept(
+            ("space", "boundary-gaps"),
+            self.0.content(),
+            &(space, request),
+            || self.0.measure_boundary_gaps(space, request),
+        )
     }
     fn measure_overlaps(
         &self,
         space: &ObjectId,
         request: &OverlapRequest,
     ) -> Result<Vec<SpaceOverlap>, SpaceError> {
-        crate::timing::host("space", || self.0.measure_overlaps(space, request))
+        crate::revision::kept(
+            ("space", "overlaps"),
+            self.0.content(),
+            &(space, request),
+            || self.0.measure_overlaps(space, request),
+        )
     }
     fn measure_cap_coverage(
         &self,
         space: &ObjectId,
         request: &CapRequest,
     ) -> Result<CapCoverage, SpaceError> {
-        crate::timing::host("space", || self.0.measure_cap_coverage(space, request))
+        crate::revision::kept(
+            ("space", "cap-coverage"),
+            self.0.content(),
+            &(space, request),
+            || self.0.measure_cap_coverage(space, request),
+        )
     }
     fn measure_unallocated_regions(&self) -> Result<Vec<UnallocatedRegion>, SpaceError> {
-        crate::timing::host("space", || self.0.measure_unallocated_regions())
+        crate::revision::kept(
+            ("space", "unallocated-regions"),
+            self.0.content(),
+            &(),
+            || self.0.measure_unallocated_regions(),
+        )
     }
     fn measure_support_counts(&self) -> Result<SupportCounts, SpaceError> {
-        crate::timing::host("space", || self.0.measure_support_counts())
+        crate::revision::kept(("space", "support-counts"), self.0.content(), &(), || {
+            self.0.measure_support_counts()
+        })
     }
     fn evidence(&self) -> Evidence {
         self.0.evidence()

@@ -1,0 +1,330 @@
+//! What a geometry set holds of each object, digested (#409): a run that
+//! keeps measurements for the next revision of its model
+//! ([`axioval_engine::KeptMeasurements`]) reuses one only where every
+//! object it read has the digest it had.
+//!
+//! The digest is over everything the set holds for the object's id, taken
+//! apart field by field: a fact added to the set later does not compile
+//! until it is digested here.
+
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock, PoisonError};
+
+use axiolid_brep::ExactBRep;
+use axiolid_mesh::TriMesh;
+use axioval_engine::{Apart, Asked, ContentDigest, ContentHasher};
+use axioval_ir::{ObjectId, SourceId};
+
+use crate::exact_boundary::ExactBody;
+use crate::geometry::{AxiolidGeometry, Composition, Enclosure, Extent, GeometryData, extent_gap};
+
+/// The digests taken of a set so far, shared by its clones and dropped
+/// when it changes.
+#[derive(Debug, Default)]
+pub(crate) struct Contents {
+    objects: Mutex<HashMap<ObjectId, Known>>,
+    every: OnceLock<ContentDigest>,
+}
+
+/// What is known of one object of a set.
+#[derive(Clone, Copy, Debug)]
+struct Known {
+    digest: ContentDigest,
+    /// Its measured body's extent grown by its deviation, where it surely
+    /// occupies that and nothing else ([`AxiolidGeometry::occupied`]).
+    occupied: Option<Extent>,
+}
+
+fn mesh(hasher: &mut ContentHasher, mesh: &TriMesh) {
+    let TriMesh {
+        positions,
+        indices,
+        normals,
+        attributes,
+    } = mesh;
+    hasher.floats(positions.iter().flat_map(|p| [p.x, p.y, p.z]));
+    hasher.number(indices.len() as u64);
+    for index in indices {
+        hasher.number(u64::from(*index));
+    }
+    hasher.shown(normals);
+    hasher.shown(attributes);
+}
+
+/// An exact solid through its accessors: it keeps some of itself in hash
+/// maps, which show in an order of their own.
+fn solid(hasher: &mut ContentHasher, solid: &ExactBRep) {
+    let topology = solid.topology();
+    hasher.shown(topology);
+    hasher.shown(solid.curves3());
+    hasher.shown(solid.curves2());
+    hasher.shown(solid.surfaces());
+    for index in 0..topology.edges().len() {
+        if let Some(edge) = topology.edge_id_at(index) {
+            hasher.shown(&(solid.edge_interval(edge), solid.edge_name(edge)));
+        }
+    }
+    for (index, wire) in topology.loops().iter().enumerate() {
+        if let Some(id) = topology.loop_id_at(index) {
+            for at in 0..wire.edges.len() {
+                hasher.shown(&solid.pcurve_interval(id, at));
+            }
+        }
+    }
+    for index in 0..topology.faces().len() {
+        if let Some(face) = topology.face_id_at(index) {
+            hasher.shown(&solid.face_name(face));
+        }
+    }
+}
+
+fn exact(hasher: &mut ContentHasher, body: &ExactBody) {
+    hasher.number(body.items().len() as u64);
+    for item in body.items() {
+        solid(hasher, item);
+    }
+    hasher.shown(&(
+        body.placement(),
+        body.is_exact(),
+        body.perturbation_metres(),
+        body.rounding_metres(),
+    ));
+}
+
+/// Adds whether there is a value, and the value.
+fn optional<T>(
+    hasher: &mut ContentHasher,
+    value: Option<T>,
+    add: impl FnOnce(&mut ContentHasher, T),
+) {
+    hasher.number(u64::from(value.is_some()));
+    if let Some(value) = value {
+        add(hasher, value);
+    }
+}
+
+/// Everything `data` holds for `object`.
+fn digest(data: &GeometryData, object: &ObjectId) -> ContentDigest {
+    let GeometryData {
+        meshes,
+        chord_deviations,
+        bodiless,
+        unmeasured,
+        shapeless,
+        unmeasured_bounds,
+        enclosures,
+        unmeasured_points,
+        extent_bounds,
+        groups,
+        boundaries,
+        boundless,
+        compositions,
+        applied_openings,
+        whole_openings,
+        // Every service's state ([`AxiolidGeometry::state`]).
+        origins: _,
+        voids,
+        plan_bodies,
+        left_out,
+    } = data;
+    let mut hasher = ContentHasher::default();
+    optional(&mut hasher, meshes.get(object), mesh);
+    hasher.shown(&(
+        chord_deviations.get(object),
+        bodiless.contains(object),
+        unmeasured.get(object),
+        shapeless.contains(object),
+        unmeasured_bounds.get(object),
+        unmeasured_points.get(object),
+        extent_bounds.get(object),
+        groups.get(object),
+    ));
+    hasher.shown(&(
+        applied_openings.get(object),
+        whole_openings.get(object),
+        boundless.contains(object),
+        left_out
+            .as_ref()
+            .is_some_and(|left_out| left_out.holds(object)),
+    ));
+    optional(&mut hasher, enclosures.get(object), |hasher, enclosure| {
+        let Enclosure {
+            mesh: solid,
+            deviation,
+            height,
+        } = &**enclosure;
+        mesh(hasher, solid);
+        hasher.shown(&(deviation, height));
+    });
+    optional(&mut hasher, boundaries.get(object), |hasher, body| {
+        exact(hasher, body);
+    });
+    optional(&mut hasher, compositions.get(object), |hasher, whole| {
+        let Composition { parts, pieces } = &**whole;
+        hasher.shown(&(parts, pieces));
+    });
+    optional(&mut hasher, voids.get(object), |hasher, void| match void {
+        Ok((solid, deviation)) => {
+            mesh(hasher, solid);
+            hasher.shown(deviation);
+        }
+        Err(reason) => hasher.shown(reason),
+    });
+    // What the set placed in plan alone holds of it, where it holds any.
+    let in_plan = plan_bodies.as_ref().and_then(|bodies| {
+        let held = bodies.digest_of(object);
+        (held != digest(&GeometryData::default(), object)).then_some(held)
+    });
+    optional(&mut hasher, in_plan, ContentHasher::digest);
+    hasher.finish()
+}
+
+/// Every object `data` holds anything about, sorted and each once.
+fn every_object(data: &GeometryData) -> Vec<&ObjectId> {
+    let mut objects: Vec<&ObjectId> = data
+        .meshes
+        .keys()
+        .chain(data.chord_deviations.keys())
+        .chain(&data.bodiless)
+        .chain(data.unmeasured.keys())
+        .chain(&data.shapeless)
+        .chain(data.unmeasured_bounds.keys())
+        .chain(data.enclosures.keys())
+        .chain(data.unmeasured_points.keys())
+        .chain(data.extent_bounds.keys())
+        .chain(data.groups.keys())
+        .chain(data.boundaries.keys())
+        .chain(&data.boundless)
+        .chain(data.compositions.keys())
+        .chain(data.applied_openings.keys())
+        .chain(data.whole_openings.keys())
+        .chain(data.voids.keys())
+        .chain(data.left_out.iter().flat_map(|left_out| left_out.objects()))
+        .collect();
+    objects.sort();
+    objects.dedup();
+    objects
+}
+
+impl AxiolidGeometry {
+    fn known(&self, object: &ObjectId) -> Known {
+        let contents = self.contents();
+        let lock = || {
+            contents
+                .objects
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+        };
+        if let Some(known) = lock().get(object) {
+            return *known;
+        }
+        // Digested unlocked: two threads may digest one object at once, to
+        // the same digest.
+        let known = Known {
+            digest: digest(self.facts(), object),
+            occupied: self.occupied(object),
+        };
+        lock().insert(object.clone(), known);
+        known
+    }
+
+    /// The digest of everything the set holds about `object`.
+    pub(crate) fn digest_of(&self, object: &ObjectId) -> ContentDigest {
+        self.known(object).digest
+    }
+
+    /// The digest of everything the set holds.
+    pub(crate) fn digest_of_every(&self) -> ContentDigest {
+        *self.contents().every.get_or_init(|| {
+            let mut hasher = ContentHasher::default();
+            for object in every_object(self.facts()) {
+                hasher.shown(object);
+                hasher.digest(self.digest_of(object));
+            }
+            hasher.shown(self.origins());
+            optional(&mut hasher, self.plan_bodies(), |hasher, bodies| {
+                hasher.digest(bodies.digest_of_every());
+            });
+            hasher.finish()
+        })
+    }
+
+    /// Whether what `apart` states holds of this set, noting nothing.
+    pub(crate) fn holds_apart(&self, apart: &Apart) -> bool {
+        self.known(apart.object())
+            .occupied
+            .is_some_and(|occupied| extent_gap(&occupied, &apart.region(), apart.in_plan()) > 0.0)
+    }
+
+    /// The digest of the state of a service of `kind` over this set, whose
+    /// evidence may name `source` and which answers from `declared` beside
+    /// the set.
+    pub(crate) fn state(
+        &self,
+        kind: &str,
+        source: Option<&SourceId>,
+        declared: Option<ContentDigest>,
+    ) -> ContentDigest {
+        ContentDigest::of(&(
+            kind,
+            env!("CARGO_PKG_VERSION"),
+            source,
+            self.origins(),
+            self.plan_bodies().map(Self::origins),
+            declared,
+        ))
+    }
+
+    /// Counts again a question a reused answer asked of the set.
+    pub(crate) fn ask_again(&self, asked: Asked<'_>) {
+        match asked {
+            Asked::Object(object) => self.watch(object),
+            Asked::Every => self.watch_all(),
+        }
+    }
+}
+
+/// Digests of the opening voids a service holds beside its geometry.
+pub(crate) fn voids<'a>(
+    voids: impl Iterator<Item = (&'a ObjectId, Option<&'a TriMesh>)>,
+) -> ContentDigest {
+    let mut hasher = ContentHasher::default();
+    for (opening, void) in voids {
+        hasher.shown(opening);
+        optional(&mut hasher, void, mesh);
+    }
+    hasher.finish()
+}
+
+/// States a service's content over the geometry set `$geometry` reaches, in
+/// the state `$state` gives.
+macro_rules! measured_content {
+    ($service:ty, |$this:ident| $geometry:expr, $state:expr) => {
+        impl axioval_engine::MeasuredContent for $service {
+            fn state(&self) -> axioval_engine::ContentDigest {
+                let $this = self;
+                $state
+            }
+            fn object(&self, object: &axioval_ir::ObjectId) -> axioval_engine::ContentDigest {
+                let $this = self;
+                $geometry.digest_of(object)
+            }
+            fn every(&self) -> axioval_engine::ContentDigest {
+                let $this = self;
+                $geometry.digest_of_every()
+            }
+            fn apart(&self, apart: &axioval_engine::Apart) -> bool {
+                let $this = self;
+                $geometry.holds_apart(apart)
+            }
+            fn ask_again(&self, asked: axioval_engine::Asked<'_>) {
+                let $this = self;
+                $geometry.ask_again(asked);
+            }
+        }
+    };
+}
+pub(crate) use measured_content;
+
+#[cfg(test)]
+mod tests;

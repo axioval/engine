@@ -220,7 +220,10 @@ every template to the implementation it replaced.
    which builds each key once, [ADR 0006](./adr-0006.md)), and selections
    shared between the rules of the run; nothing measured in one run
    answers another
-   ([Template performance](./performance.md)). Other capabilities evaluate
+   ([Template performance](./performance.md)), unless the host hands both
+   one `KeptMeasurements` store: a geometry service's answer is then
+   reused where the bodies it was measured from are unchanged
+   ([ADR 0008](./adr-0008.md)). Other capabilities evaluate
    semantic facts and typed evidence directly.
    With `Runtime::with_parallelism` (serial unless a host sets it; the CLI's
    `--threads`), a template judging objects one by one, and an `expression`

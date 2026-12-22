@@ -496,6 +496,14 @@ impl ElevationCover {
 
 /// Measures plan-projected areas of model objects.
 pub trait PlanAreaService: Send + Sync + 'static {
+    /// What the service measures from beside its requests, for a run that
+    /// keeps measurements for the next revision of its model
+    /// ([`crate::KeptMeasurements`], #409). None unless the service states
+    /// it: it is then asked again in every run.
+    // gate: reads
+    fn content(&self) -> Option<&dyn crate::MeasuredContent> {
+        None
+    }
     /// The area of `object`'s footprint: its geometry projected onto the
     /// horizontal plane, overlapping parts counted once.
     // gate: measures area
@@ -652,8 +660,12 @@ impl PlanAreaServiceHandle {
         &self,
         object: &ObjectId,
     ) -> Result<FootprintPerimeter, PlanAreaError> {
-        let perimeter =
-            crate::timing::host("plan-area", || self.0.measure_footprint_perimeter(object))?;
+        let perimeter = crate::revision::kept(
+            ("plan-area", "footprint-perimeter"),
+            self.0.content(),
+            object,
+            || self.0.measure_footprint_perimeter(object),
+        )?;
         if perimeter.object() != object {
             return Err(PlanAreaError::InvalidMeasurement);
         }
@@ -675,8 +687,12 @@ impl PlanAreaServiceHandle {
                 "an outline needs at least one object".into(),
             ));
         }
-        let outline =
-            crate::timing::host("plan-area", || self.0.measure_footprint_outline(&objects))?;
+        let outline = crate::revision::kept(
+            ("plan-area", "footprint-outline"),
+            self.0.content(),
+            &objects,
+            || self.0.measure_footprint_outline(&objects),
+        )?;
         if outline.objects() != objects.as_slice() {
             return Err(PlanAreaError::InvalidMeasurement);
         }
@@ -685,7 +701,9 @@ impl PlanAreaServiceHandle {
 
     /// The footprint area of `object`.
     pub fn measure_footprint(&self, object: &ObjectId) -> Result<PlanArea, PlanAreaError> {
-        crate::timing::host("plan-area", || self.0.measure_footprint(object))
+        crate::revision::kept(("plan-area", "footprint"), self.0.content(), object, || {
+            self.0.measure_footprint(object)
+        })
     }
 
     /// The overlap of two footprints, never larger than either footprint's
@@ -695,7 +713,12 @@ impl PlanAreaServiceHandle {
         first: &ObjectId,
         second: &ObjectId,
     ) -> Result<PlanArea, PlanAreaError> {
-        crate::timing::host("plan-area", || self.0.measure_plan_overlap(first, second))
+        crate::revision::kept(
+            ("plan-area", "plan-overlap"),
+            self.0.content(),
+            &(first, second),
+            || self.0.measure_plan_overlap(first, second),
+        )
     }
 
     /// The area of `object`'s footprint that the footprints of `cover`, grown
@@ -725,9 +748,12 @@ impl PlanAreaServiceHandle {
         let mut cover = cover.to_vec();
         cover.sort();
         cover.dedup();
-        crate::timing::host("plan-area", || {
-            self.0.measure_uncovered_area(object, &cover, growth_metres)
-        })
+        crate::revision::kept(
+            ("plan-area", "uncovered-area"),
+            self.0.content(),
+            &(object, &cover, growth_metres),
+            || self.0.measure_uncovered_area(object, &cover, growth_metres),
+        )
     }
 
     /// The area of `object`'s footprint outside the union of `bands`.
@@ -759,7 +785,12 @@ impl PlanAreaServiceHandle {
                 ))
         });
         bands.dedup();
-        crate::timing::host("plan-area", || self.0.measure_outside_bands(object, &bands))
+        crate::revision::kept(
+            ("plan-area", "outside-bands"),
+            self.0.content(),
+            &(object, &bands),
+            || self.0.measure_outside_bands(object, &bands),
+        )
     }
 
     /// How much of the request's subject footprint its sources cover.
@@ -770,7 +801,10 @@ impl PlanAreaServiceHandle {
         &self,
         request: &CoverageRequest,
     ) -> Result<CoverageEvidence, PlanAreaError> {
-        let answer = crate::timing::host("plan-area", || self.0.measure_coverage(request))?;
+        let answer =
+            crate::revision::kept(("plan-area", "coverage"), self.0.content(), request, || {
+                self.0.measure_coverage(request)
+            })?;
         check_answer(request, &answer)?;
         Ok(answer)
     }
@@ -782,7 +816,12 @@ impl PlanAreaServiceHandle {
         &self,
         request: &ElevationRequest,
     ) -> Result<ElevationCover, PlanAreaError> {
-        let answer = crate::timing::host("plan-area", || self.0.measure_elevation_cover(request))?;
+        let answer = crate::revision::kept(
+            ("plan-area", "elevation-cover"),
+            self.0.content(),
+            request,
+            || self.0.measure_elevation_cover(request),
+        )?;
         if answer.object() != request.object() {
             return Err(PlanAreaError::InvalidMeasurement);
         }
@@ -793,7 +832,12 @@ impl PlanAreaServiceHandle {
     ///
     /// An answer about other objects is refused.
     pub fn measure_zone_area(&self, request: &ZoneAreaRequest) -> Result<ZoneArea, PlanAreaError> {
-        let answer = crate::timing::host("plan-area", || self.0.measure_zone_area(request))?;
+        let answer = crate::revision::kept(
+            ("plan-area", "zone-area"),
+            self.0.content(),
+            request,
+            || self.0.measure_zone_area(request),
+        )?;
         if answer.objects() != request.objects() {
             return Err(PlanAreaError::InvalidMeasurement);
         }
@@ -805,7 +849,10 @@ impl PlanAreaServiceHandle {
     /// An answer about another wall, without a part asked for, with a
     /// part not asked for, or naming a wall not compared, is refused.
     pub fn measure_setback(&self, request: &SetbackRequest) -> Result<SetbackArea, PlanAreaError> {
-        let answer = crate::timing::host("plan-area", || self.0.measure_setback(request))?;
+        let answer =
+            crate::revision::kept(("plan-area", "setback"), self.0.content(), request, || {
+                self.0.measure_setback(request)
+            })?;
         if !crate::setback::answers(request, &answer) {
             return Err(PlanAreaError::InvalidMeasurement);
         }

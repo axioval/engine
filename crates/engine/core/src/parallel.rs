@@ -26,7 +26,7 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use crate::ServiceRegistry;
 use crate::expression::budget as evaluation;
 use crate::measured::provider::RuleTable;
-use crate::{derivation, memory, progress, timing};
+use crate::{derivation, memory, progress, revision, timing};
 
 /// The threads one run may keep busy at once, shared by the rules it
 /// evaluates at once and the subjects each judges (#406).
@@ -192,7 +192,7 @@ impl Parallelism {
     /// expression evaluation budget ([`evaluation::current`]): the rule's
     /// one share. What they keep for the rule alone is kept in the rule's
     /// table (`MeasuredMemo::of_rule`).
-    #[allow(clippy::too_many_lines)]
+    #[allow(clippy::too_many_lines)] // One pass, entering all a worker inherits.
     pub fn map_ordered<T, R>(self, items: &[T], map: impl Fn(&T) -> R + Sync) -> Vec<R>
     where
         T: Sync,
@@ -238,7 +238,10 @@ impl Parallelism {
         let rule = RuleTable::current();
         let pool = current_pool();
         let watch = progress::current();
-        let (work, lineage, budget, store, evaluation, rule, pool, watch) = (
+        // And record what they read where this thread does, reusing the
+        // same kept measurements (#409).
+        let recording = revision::current();
+        let (work, lineage, budget, store, evaluation, rule, pool, watch, recording) = (
             &work,
             &lineage,
             &budget,
@@ -247,6 +250,7 @@ impl Parallelism {
             &rule,
             &pool,
             &watch,
+            &recording,
         );
         let mut slots: Vec<Option<std::thread::Result<R>>> =
             std::iter::repeat_with(|| None).take(items.len()).collect();
@@ -279,6 +283,7 @@ impl Parallelism {
                             let _evaluation = evaluation::enter(evaluation.clone());
                             let _rule = RuleTable::enter_entries(rule.clone());
                             let _watch = progress::enter(watch.clone());
+                            let _recording = revision::enter(recording.clone());
                             let done =
                                 derivation::within(lineage.clone(), || timing::worker(timed, work));
                             // The pool's thread is given back as soon as

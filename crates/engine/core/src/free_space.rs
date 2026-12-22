@@ -1337,6 +1337,14 @@ impl LargestDiscEstimate {
 }
 
 pub trait FreeSpaceService: Send + Sync + 'static {
+    /// What the service measures from beside its requests, for a run that
+    /// keeps measurements for the next revision of its model
+    /// ([`crate::KeptMeasurements`], #409). None unless the service states
+    /// it: it is then asked again in every run.
+    // gate: reads
+    fn content(&self) -> Option<&dyn crate::MeasuredContent> {
+        None
+    }
     // gate: measures truth, length
     fn assess_clearance(
         &self,
@@ -1429,7 +1437,12 @@ impl FreeSpaceServiceHandle {
         &self,
         request: &ClearanceRequest,
     ) -> Result<ClearanceOutcome, FreeSpaceError> {
-        let outcome = crate::timing::host("free-space", || self.0.assess_clearance(request))?;
+        let outcome = crate::revision::kept(
+            ("free-space", "clearance"),
+            self.0.content(),
+            request,
+            || self.0.assess_clearance(request),
+        )?;
         let actual = match &outcome {
             ClearanceOutcome::Clear(value) => value.request(),
             ClearanceOutcome::Obstructed(value) => value.request(),
@@ -1443,7 +1456,12 @@ impl FreeSpaceServiceHandle {
         &self,
         request: &PlacementRequest,
     ) -> Result<PlacementOutcome, FreeSpaceError> {
-        let outcome = crate::timing::host("free-space", || self.0.find_placement(request))?;
+        let outcome = crate::revision::kept(
+            ("free-space", "placement"),
+            self.0.content(),
+            request,
+            || self.0.find_placement(request),
+        )?;
         let actual = match &outcome {
             PlacementOutcome::Found(value) => value.request(),
             PlacementOutcome::NoPlacement(value) => value.request(),
@@ -1457,7 +1475,12 @@ impl FreeSpaceServiceHandle {
         &self,
         request: &FreeAreaRequest,
     ) -> Result<FreeAreaEvidence, FreeSpaceError> {
-        let evidence = crate::timing::host("free-space", || self.0.measure_free_area(request))?;
+        let evidence = crate::revision::kept(
+            ("free-space", "free-area"),
+            self.0.content(),
+            request,
+            || self.0.measure_free_area(request),
+        )?;
         if evidence.request() != request {
             return Err(FreeSpaceError::ResponseRequestMismatch);
         }
@@ -1467,7 +1490,12 @@ impl FreeSpaceServiceHandle {
         &self,
         request: &ContainmentRequest,
     ) -> Result<ContainmentOutcome, FreeSpaceError> {
-        let outcome = crate::timing::host("free-space", || self.0.assess_containment(request))?;
+        let outcome = crate::revision::kept(
+            ("free-space", "containment"),
+            self.0.content(),
+            request,
+            || self.0.assess_containment(request),
+        )?;
         let actual = match &outcome {
             ContainmentOutcome::Inside(value) | ContainmentOutcome::Outside(value) => {
                 value.request()
@@ -1491,8 +1519,12 @@ impl FreeSpaceServiceHandle {
         &self,
         request: &SupportCoverageRequest,
     ) -> Result<SupportCoverageOutcome, FreeSpaceError> {
-        let outcome =
-            crate::timing::host("free-space", || self.0.assess_support_coverage(request))?;
+        let outcome = crate::revision::kept(
+            ("free-space", "support-coverage"),
+            self.0.content(),
+            request,
+            || self.0.assess_support_coverage(request),
+        )?;
         let actual = match &outcome {
             SupportCoverageOutcome::Supported(value)
             | SupportCoverageOutcome::Unsupported(value) => value.request(),
@@ -1514,7 +1546,12 @@ impl FreeSpaceServiceHandle {
         &self,
         request: &PlacementRequest,
     ) -> Result<FreeFloorEvidence, FreeSpaceError> {
-        let evidence = crate::timing::host("free-space", || self.0.measure_free_floor(request))?;
+        let evidence = crate::revision::kept(
+            ("free-space", "free-floor"),
+            self.0.content(),
+            request,
+            || self.0.measure_free_floor(request),
+        )?;
         if evidence.request() != request {
             return Err(FreeSpaceError::ResponseRequestMismatch);
         }
@@ -1531,7 +1568,12 @@ impl FreeSpaceServiceHandle {
         &self,
         request: &PlacementRequest,
     ) -> Result<LargestDiscEstimate, FreeSpaceError> {
-        crate::timing::host("free-space", || self.0.estimate_largest_disc(request))
+        crate::revision::kept(
+            ("free-space", "largest-disc"),
+            self.0.content(),
+            request,
+            || self.0.estimate_largest_disc(request),
+        )
     }
 
     /// Maps circulation and checks that the map answers `request`.
@@ -1544,7 +1586,12 @@ impl FreeSpaceServiceHandle {
         &self,
         request: &CirculationRequest,
     ) -> Result<CirculationMap, FreeSpaceError> {
-        let map = crate::timing::host("free-space", || self.0.map_circulation(request))?;
+        let map = crate::revision::kept(
+            ("free-space", "circulation"),
+            self.0.content(),
+            request,
+            || self.0.map_circulation(request),
+        )?;
         if map.request() != request {
             return Err(FreeSpaceError::ResponseRequestMismatch);
         }

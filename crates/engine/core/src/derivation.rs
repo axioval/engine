@@ -80,6 +80,7 @@ use std::time::{Duration, Instant};
 
 use crate::ServiceRegistry;
 use crate::memory::{self, Held, Reclaim};
+use crate::revision::{self, Reads};
 
 mod key;
 mod precision;
@@ -325,6 +326,10 @@ enum Slot<S> {
         bytes: u64,
         read: u64,
         held: Option<Held>,
+        /// What its build read of a host's geometry, given to every reader
+        /// measuring something a run keeps (#409); `None` where that was
+        /// not recorded.
+        reads: Option<Arc<Reads>>,
     },
     Building {
         flight: u64,
@@ -334,12 +339,13 @@ enum Slot<S> {
 
 impl<S> Slot<S> {
     /// A value held, its bytes held against the calling thread's budget.
-    fn ready(value: S, bytes: u64, read: u64) -> Self {
+    fn ready(value: S, bytes: u64, read: u64, reads: Option<Arc<Reads>>) -> Self {
         Self::Ready {
             value,
             bytes,
             read,
             held: hold(bytes),
+            reads,
         }
     }
 }
@@ -861,9 +867,13 @@ impl DerivationStore {
         let table = state.existing::<Marker, K, S>()?;
         match table.entries.get_mut(key)? {
             Slot::Ready {
-                value, read: last, ..
+                value,
+                read: last,
+                reads,
+                ..
             } => {
                 *last = now;
+                revision::note_value(reads.as_ref());
                 Some(read(value))
             }
             Slot::Building { .. } => None,
@@ -886,7 +896,7 @@ impl DerivationStore {
         let table = state.table::<Marker, K, S>(Policy::unplanned(kind));
         match table
             .entries
-            .insert(Arc::new(key), Slot::ready(value, 0, now))
+            .insert(Arc::new(key), Slot::ready(value, 0, now, None))
         {
             Some(Slot::Ready { bytes, .. }) => table.statistics.bytes -= bytes,
             // Whoever waited for that build reads the value now held.
@@ -914,7 +924,7 @@ impl DerivationStore {
         let mut state = self.lock();
         let now = state.tick();
         let table = state.table::<Marker, K, S>(Policy::unplanned(kind));
-        let fresh = || Slot::ready(S::default(), 0, now);
+        let fresh = || Slot::ready(S::default(), 0, now, None);
         let slot = match table.entries.get_mut(&key) {
             Some(slot) => {
                 if matches!(slot, Slot::Building { .. }) {
@@ -926,8 +936,13 @@ impl DerivationStore {
             }
             None => table.entries.entry(Arc::new(key)).or_insert_with(fresh),
         };
-        if let Slot::Ready { value, read, .. } = slot {
+        if let Slot::Ready {
+            value, read, reads, ..
+        } = slot
+        {
             *read = now;
+            // What the change read is not recorded.
+            *reads = None;
             change(value);
         }
     }
@@ -957,10 +972,14 @@ impl DerivationStore {
             let table = state.table::<Marker, K, S>(policy);
             let building = match table.entries.get_mut(key.get()) {
                 Some(Slot::Ready {
-                    value, read: last, ..
+                    value,
+                    read: last,
+                    reads,
+                    ..
                 }) => {
                     *last = now;
                     table.statistics.hits += 1;
+                    revision::note_value(reads.as_ref());
                     return Ok(read(value));
                 }
                 Some(Slot::Building { flight, .. }) => *flight,
@@ -976,6 +995,8 @@ impl DerivationStore {
             };
             let within = lineage();
             if state.blocks(building, &within) {
+                // Whether a build waits on itself is no fact of what it reads.
+                revision::note_unknown();
                 return Err(DerivationError::Cycle { kind });
             }
             let table = state.table::<Marker, K, S>(policy);
@@ -1011,8 +1032,12 @@ impl DerivationStore {
         };
         LINEAGE.with(|lineage| lineage.borrow_mut().push(flight));
         let started = Instant::now();
-        let (value, bytes) = build()?;
-        Ok(landing.land(value, bytes, started.elapsed(), read))
+        // What the build reads is the value's, kept beside it for every
+        // reader (#409).
+        let (outcome, reads) = revision::recorded(build);
+        revision::note_value(reads.as_ref());
+        let (value, bytes) = outcome?;
+        Ok(landing.land((value, reads), bytes, started.elapsed(), read))
     }
 }
 
@@ -1090,7 +1115,13 @@ where
     K: Hash + Eq + Send + Sync + 'static,
     S: Send + 'static,
 {
-    fn land<R>(mut self, value: S, bytes: u64, took: Duration, read: impl FnOnce(&S) -> R) -> R {
+    fn land<R>(
+        mut self,
+        (value, reads): (S, Option<Arc<Reads>>),
+        bytes: u64,
+        took: Duration,
+        read: impl FnOnce(&S) -> R,
+    ) -> R {
         // Should reading panic, the build is dropped unlanded.
         let answer = read(&value);
         self.landed = true;
@@ -1113,7 +1144,7 @@ where
                 }
                 return answer;
             }
-            *slot = Slot::ready(value, bytes, now);
+            *slot = Slot::ready(value, bytes, now, reads);
             table.grew(bytes);
             if let Some(limit) = self.keep {
                 table.evict(limit, now, &mut released);

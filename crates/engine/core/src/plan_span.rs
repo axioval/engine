@@ -637,6 +637,14 @@ impl PlanSection {
 
 /// Measures plan spans of model objects.
 pub trait PlanSpanService: Send + Sync + 'static {
+    /// What the service measures from beside its requests, for a run that
+    /// keeps measurements for the next revision of its model
+    /// ([`crate::KeptMeasurements`], #409). None unless the service states
+    /// it: it is then asked again in every run.
+    // gate: reads
+    fn content(&self) -> Option<&dyn crate::MeasuredContent> {
+        None
+    }
     /// The longest distance between two points of `object`'s footprint: its
     /// longest plan diagonal. A footprint with no point has none, and is
     /// refused, never zero.
@@ -735,7 +743,9 @@ impl PlanSpanServiceHandle {
 
     /// The longest plan diagonal of `object`'s footprint.
     pub fn measure_diameter(&self, object: &ObjectId) -> Result<PlanLength, PlanSpanError> {
-        crate::timing::host("plan-span", || self.0.measure_diameter(object))
+        crate::revision::kept(("plan-span", "diameter"), self.0.content(), object, || {
+            self.0.measure_diameter(object)
+        })
     }
 
     /// The span between two footprints; one object twice is refused rather
@@ -752,13 +762,21 @@ impl PlanSpanServiceHandle {
                 first
             )));
         }
-        crate::timing::host("plan-span", || self.0.measure_span(first, second, between))
+        crate::revision::kept(
+            ("plan-span", "span"),
+            self.0.content(),
+            &(first, second, between),
+            || self.0.measure_span(first, second, between),
+        )
     }
 
     /// The centre of `object`'s footprint; a centre naming another object
     /// is refused.
     pub fn measure_centre(&self, object: &ObjectId) -> Result<PlanCentre, PlanSpanError> {
-        let centre = crate::timing::host("plan-span", || self.0.measure_centre(object))?;
+        let centre =
+            crate::revision::kept(("plan-span", "centre"), self.0.content(), object, || {
+                self.0.measure_centre(object)
+            })?;
         if centre.object() != object {
             return Err(PlanSpanError::Unavailable(message!(
                 "a centre of {object_2} was returned for {object}",
@@ -772,7 +790,10 @@ impl PlanSpanServiceHandle {
     /// The least-area rectangle enclosing `object`'s footprint; a rectangle
     /// naming another object is refused.
     pub fn measure_rectangle(&self, object: &ObjectId) -> Result<PlanRectangle, PlanSpanError> {
-        let rectangle = crate::timing::host("plan-span", || self.0.measure_rectangle(object))?;
+        let rectangle =
+            crate::revision::kept(("plan-span", "rectangle"), self.0.content(), object, || {
+                self.0.measure_rectangle(object)
+            })?;
         if rectangle.object() != object {
             return Err(PlanSpanError::Unavailable(message!(
                 "a rectangle of {object_2} was returned for {object}",
@@ -786,7 +807,10 @@ impl PlanSpanServiceHandle {
     /// The recesses of `object`'s footprint; recesses naming another object
     /// are refused.
     pub fn measure_recesses(&self, object: &ObjectId) -> Result<PlanRecesses, PlanSpanError> {
-        let recesses = crate::timing::host("plan-span", || self.0.measure_recesses(object))?;
+        let recesses =
+            crate::revision::kept(("plan-span", "recesses"), self.0.content(), object, || {
+                self.0.measure_recesses(object)
+            })?;
         if recesses.object() != object {
             return Err(PlanSpanError::Unavailable(message!(
                 "the recesses of {object_2} were returned for {object}",
@@ -808,7 +832,10 @@ impl PlanSpanServiceHandle {
                 "a section needs at least one object".into(),
             ));
         }
-        let section = crate::timing::host("plan-span", || self.0.measure_section(&asked))?;
+        let section =
+            crate::revision::kept(("plan-span", "section"), self.0.content(), &asked, || {
+                self.0.measure_section(&asked)
+            })?;
         let mut answered = section.objects().to_vec();
         answered.sort();
         answered.dedup();
@@ -827,7 +854,12 @@ impl PlanSpanServiceHandle {
         &self,
         request: &CorridorEndRequest,
     ) -> Result<CorridorEnds, PlanSpanError> {
-        crate::timing::host("plan-span", || corridor_end::measure(&self.0, request))
+        crate::revision::kept(
+            ("plan-span", "corridor-end"),
+            self.0.content(),
+            request,
+            || corridor_end::measure(&self.0, request),
+        )
     }
 
     /// The candidates beside each side of the request's object; an answer
@@ -836,7 +868,12 @@ impl PlanSpanServiceHandle {
         &self,
         request: &SideDistanceRequest,
     ) -> Result<SideDistances, PlanSpanError> {
-        crate::timing::host("plan-span", || side_distance::measure(&self.0, request))
+        crate::revision::kept(
+            ("plan-span", "side-distance"),
+            self.0.content(),
+            request,
+            || side_distance::measure(&self.0, request),
+        )
     }
 }
 

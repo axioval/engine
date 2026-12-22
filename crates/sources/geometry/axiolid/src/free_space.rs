@@ -827,6 +827,13 @@ impl Measuring {
         // strips the overlay cannot hold (`around`) or inside them
         // (`placement::bracketed_rings`).
         let to_local = |plan: &Plan, around: bool| plan_region(plan, origin, around, tolerance);
+        // An obstacle whose measured body lies apart from the room in plan
+        // occupies nothing there (below), and nothing else of it is read, so
+        // a floor measured here holds while it stays apart (#409).
+        let obstacles: Vec<&ObjectId> = obstacles
+            .iter()
+            .filter(|obstacle| !self.geometry.lies_apart(obstacle, &room_box, true))
+            .collect();
         // A body the host declared unmeasured, with no bound to place it
         // apart and no enclosure to take its place, could stand anywhere: the
         // scene is undecided. They are classified first, before any band
@@ -834,6 +841,7 @@ impl Measuring {
         // them and no scene is built only to be refused; each is named.
         let unresolved: Vec<(ObjectId, String)> = obstacles
             .iter()
+            .copied()
             .filter(|obstacle| !self.geometry.has_no_body(obstacle))
             .filter(|obstacle| !self.geometry.is_shapeless(obstacle))
             .filter(|obstacle| self.geometry.mesh(obstacle).is_none())
@@ -1375,7 +1383,20 @@ fn offset_window(
     })
 }
 
+crate::content::measured_content!(
+    AxiolidFreeSpaceService,
+    |service| service.over.geometry,
+    service
+        .over
+        .geometry
+        .state("free-space", Some(&service.source), None)
+);
+
 impl FreeSpaceService for AxiolidFreeSpaceService {
+    fn content(&self) -> Option<&dyn axioval_engine::MeasuredContent> {
+        Some(self)
+    }
+
     fn map_circulation(
         &self,
         request: &CirculationRequest,
@@ -1409,11 +1430,19 @@ impl FreeSpaceService for AxiolidFreeSpaceService {
                 )
             },
         );
+        // An obstacle whose measured body lies apart from that box can
+        // neither be such a tessellation nor reach the volume within it, so
+        // nothing else of it is read (#409).
+        let obstacles: Vec<&ObjectId> = request
+            .obstacles()
+            .iter()
+            .filter(|obstacle| !self.over.geometry.lies_apart(obstacle, &volume_box, false))
+            .collect();
         if self
             .over
             .geometry
-            .tessellated_near(&volume_box, 0.0, false, |object| {
-                !request.obstacles().contains(object)
+            .tessellated_among(obstacles.iter().copied(), &volume_box, 0.0, false, |_| {
+                false
             })
             .is_some()
         {
@@ -1426,7 +1455,7 @@ impl FreeSpaceService for AxiolidFreeSpaceService {
         let mut unresolved = Vec::new();
         let mut shapeless = Vec::new();
         let mut undecided = false;
-        for obstacle in request.obstacles() {
+        for obstacle in obstacles {
             if self.over.geometry.has_no_body(obstacle) {
                 continue;
             }
@@ -1766,9 +1795,7 @@ impl FreeSpaceService for AxiolidFreeSpaceService {
             || self
                 .over
                 .geometry
-                .tessellated_near(&scope_extent, 0.0, true, |object| {
-                    !request.obstacles().contains(object)
-                })
+                .tessellated_among(request.obstacles(), &scope_extent, 0.0, true, |_| false)
                 .is_some()
         {
             return Err(FreeSpaceError::InexactAreaEvidence);

@@ -307,19 +307,30 @@ impl AxiolidContactService {
             .geometry
             .enclosing_extent(request.subject())
             .ok_or(ContactError::Unavailable)?;
-        if let Some(curved) =
-            self.geometry
-                .tessellated_near(&subject_extent, reach, false, |object| {
-                    !request.is_candidate(object) || self.geometry.is_rounded(object)
-                })
-        {
+        if let Some(curved) = self.geometry.tessellated_among(
+            request.candidates(),
+            &subject_extent,
+            reach,
+            false,
+            |object| self.geometry.is_rounded(object),
+        ) {
             return Err(curved_contact(curved));
         }
         Ok(())
     }
 }
 
+crate::content::measured_content!(
+    AxiolidContactService,
+    |service| service.geometry,
+    service.geometry.state("contact", None, None)
+);
+
 impl ContactService for AxiolidContactService {
+    fn content(&self) -> Option<&dyn axioval_engine::MeasuredContent> {
+        Some(self)
+    }
+
     fn measure_contact(&self, request: &ContactRequest) -> Result<ContactEvidence, ContactError> {
         let missing = |object| ContactError::Unmeasured(self.geometry.why_no_mesh(object));
         let subject_mesh = self

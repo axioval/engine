@@ -40,6 +40,7 @@ use axioval_engine::{
     ParameterDescriptor, ParameterType, RuleCapability, RuleContext,
 };
 use axioval_ir::contract::{AggregateSource, Expression, ParameterValue, ScalarValue, Selector};
+use axioval_ir::wording::Noted;
 use axioval_ir::{
     Evidence, NotEvaluatedReason, Object, ObjectId, PropertyValue, QuantityDimension, ReportColumn,
     ReportTable, ReportValue, Severity,
@@ -319,10 +320,14 @@ pub(crate) struct Plans(Mutex<Vec<Kept>>);
 
 /// A bound plan, or the refusal of the declaration, kept with the
 /// parameters it was bound from.
-type Kept = (
-    BTreeMap<String, ParameterValue>,
-    Result<Arc<Bound>, Unavailable>,
-);
+struct Kept {
+    parameters: BTreeMap<String, ParameterValue>,
+    bound: Result<Arc<Bound>, Unavailable>,
+    /// How the texts worded binding it are composed, noted again whenever
+    /// it is reused: a later check has a recording of its own. `None` where
+    /// it was bound without one.
+    noted: Option<Noted>,
+}
 
 /// How many bound plans a template keeps.
 const PLANS_KEPT: usize = 64;
@@ -341,19 +346,30 @@ fn plan<'t>(
     rule: &CompiledRule,
 ) -> Result<Plan<'t>, Unavailable> {
     let kept = plans.0.lock().ok().and_then(|kept| {
-        kept.iter()
-            .find(|(parameters, _)| *parameters == rule.parameters)
-            .map(|(_, bound)| bound.clone())
+        let kept = kept
+            .iter()
+            .find(|kept| kept.parameters == rule.parameters)?;
+        // One bound while nobody asked what its texts say is bound again
+        // for a check that does.
+        if wording::recording() {
+            kept.noted.as_ref()?.renote();
+        }
+        Some(kept.bound.clone())
     });
     let bound = if let Some(bound) = kept {
         bound
     } else {
-        let bound = bind(template, rule).map(Arc::new);
+        let (bound, noted) = wording::collected(|| bind(template, rule).map(Arc::new));
         if let Ok(mut kept) = plans.0.lock() {
+            kept.retain(|kept| kept.parameters != rule.parameters);
             if kept.len() >= PLANS_KEPT {
                 drop(kept.remove(0));
             }
-            kept.push((rule.parameters.clone(), bound.clone()));
+            kept.push(Kept {
+                parameters: rule.parameters.clone(),
+                bound: bound.clone(),
+                noted,
+            });
         }
         bound
     }?;

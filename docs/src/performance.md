@@ -1442,3 +1442,44 @@ still refused by name, as before.
 One walking query may take 4 billion steps,
 one obstacle's edge or map vertex read each, counted like the views' above,
 whatever was kept; a space past it is not evaluated, with the budget named.
+
+## Checking a revision again
+
+A host keeping measurements between runs
+(`Runtime::with_kept_measurements`, [ADR 0008](./adr-0008.md)) measures
+again only what a revision changed
+([#409](https://github.com/axioval/engine/issues/409)). Measured with every
+parity case's ruleset one after another, on one thread of a debug build with
+optimized dependencies, on a machine running other builds, each the least of
+three runs. One object is moved by 5 cm: a wall, or where a model has none,
+a slab (road), an air terminal (HVAC) or the column.
+
+| Model | In full | Again | Requests measured again | A first run, without a store / with |
+|---|---:|---:|---:|---:|
+| generated building, 6 rooms | 17.7 s | 4.5 s (26%) | 297 of 2,941 | 12.8 / 8.3 s |
+| building architecture (IFC2x3) | 2.86 s | 1.30 s (46%) | 95 of 532 | 2.92 / 2.55 s |
+| building structural (IFC2x3) | 1.65 s | 0.93 s (57%) | 64 of 245 | 1.55 / 1.38 s |
+| building architecture (IFC4) | 5.71 s | 1.61 s (28%) | 101 of 547 | 5.39 / 4.33 s |
+| building HVAC (IFC4) | 0.13 s | 0.12 s (93%) | 2 of 3 | 0.14 / 0.13 s |
+| building structural (IFC4) | 1.25 s | 0.67 s (54%) | 65 of 255 | 1.27 / 1.08 s |
+| tessellated column (IFC4) | 0.08 s | 0.08 s (109%) | 5 of 5 | 0.08 / 0.08 s |
+| infra road (IFC4) | 5.18 s | 1.04 s (20%) | 140 of 2,509 | 5.23 / 3.36 s |
+| building architecture (IFC4x3) | 4.96 s | 1.53 s (31%) | 101 of 545 | 5.31 / 4.18 s |
+| building structural (IFC4x3) | 1.28 s | 0.90 s (70%) | 65 of 255 | 1.61 / 1.45 s |
+
+The road is the largest public model. What an edit leaves to do is judging
+every rule, the pairs and rooms the moved object takes part in, and the
+services not covered yet (walkability, routing, walking surfaces). A change
+that moves no body, a property or a storey's name, measures nothing covered
+again.
+
+A first run records what each measurement reads and digests the bodies read.
+That costs less than it saves within the run: rules ask many requests more
+than once, and the second is answered from the store. Where little repeats
+(HVAC, the column) the difference is within the timings' noise. Reading, meshing and
+registering the model is done anew for every revision and is not in the
+table: 0.05 to 0.1 s on these models, 3% of the check of a house of 1,100
+objects.
+
+`cargo test -p axioval-cli --test revisions what_moving -- --ignored
+--nocapture` prints the table.

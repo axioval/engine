@@ -41,6 +41,18 @@ All notable changes are documented here. This project follows Semantic Versionin
   and HTML options gain `locale`, and HTML templates `{{lang}}`.
   **Breaking:** struct literals of these types name the new fields
   ([#193](https://github.com/axioval/engine/issues/193)).
+- Checking a revised model again measures only what the revision changed:
+  a host hands every run one store, `Runtime::with_kept_measurements`
+  (`KeptMeasurements`), and a geometry service's answer from an earlier run
+  is reused where the bodies it was measured from are unchanged. The report
+  is a full run's, byte for byte; rules are still judged in full. Covered are
+  the free-space, proximity, contact, sight, plan-area, plan-span and space
+  services. A service states what it measures from in the new method
+  `content` (`MeasuredContent`); one that does not is asked again in every
+  run. See ADR 0008. A second check in one process words its messages with
+  `--locale` and `--wordings` as the first did, reused answers and kept
+  plans included
+  ([#409](https://github.com/axioval/engine/issues/409)).
 - `check --timings` names the subject a long rule is on: a rule running for
   10 seconds, 20, 40 and so on prints the object it is judging and since
   when, and an object that took 10 seconds or more its own time, so a slow

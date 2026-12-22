@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, OnceLock};
 
 use axioval_engine::{
-    BoundaryRequest, Cap, CapCoverage, CapRequest, ClearHeightEvidence, Containment,
+    BoundaryRequest, Cap, CapCoverage, CapRequest, ClearHeightEvidence, Containment, ContentDigest,
     DerivationStore, OVERLAP_AREA_EPSILON_M2, OverlapReading, OverlapRequest, PlanDepth,
     SpaceAspect, SpaceError, SpaceOverlap, SpaceService, SupportCounts, UnallocatedRegion,
 };
@@ -87,6 +87,8 @@ pub struct AxiolidSpaceService {
     /// The plan areas the aspects measure of the same bodies again and
     /// again (#371) are the store's ([`areas`], #443).
     extents: OnceLock<Vec<Option<Extent>>>,
+    /// The digest of everything above, taken once ([`Self::state`]).
+    state: OnceLock<ContentDigest>,
 }
 
 impl AxiolidSpaceService {
@@ -100,12 +102,34 @@ impl AxiolidSpaceService {
             storeys: BTreeMap::new(),
             buildings: BTreeSet::new(),
             extents: OnceLock::new(),
+            state: OnceLock::new(),
         }
+    }
+
+    /// The state the service answers from (#409): what its host declared
+    /// and its whole geometry. An aspect of one space scans every space,
+    /// slab or storey member, some through an index of every body's extent,
+    /// so what one read is the whole set, whatever it noted.
+    fn state(&self) -> ContentDigest {
+        *self.state.get_or_init(|| {
+            let declared = (
+                self.geometry.digest_of_every(),
+                &self.roles,
+                &self.storeys,
+                &self.buildings,
+            );
+            self.geometry.state(
+                "space",
+                Some(&self.source),
+                Some(ContentDigest::of(&declared)),
+            )
+        })
     }
 
     /// Declares an object to be a space.
     #[must_use]
     pub fn with_space(mut self, space: ObjectId) -> Self {
+        self.state = OnceLock::new();
         self.roles.insert(space, Role::Space);
         self
     }
@@ -113,6 +137,7 @@ impl AxiolidSpaceService {
     /// Declares an object to be a slab.
     #[must_use]
     pub fn with_slab(mut self, slab: ObjectId) -> Self {
+        self.state = OnceLock::new();
         self.roles.insert(slab, Role::Slab);
         self
     }
@@ -120,6 +145,7 @@ impl AxiolidSpaceService {
     /// Declares an object to be a roof.
     #[must_use]
     pub fn with_roof(mut self, roof: ObjectId) -> Self {
+        self.state = OnceLock::new();
         self.roles.insert(roof, Role::Roof);
         self
     }
@@ -127,6 +153,7 @@ impl AxiolidSpaceService {
     /// Assigns an object to a storey.
     #[must_use]
     pub fn with_storey(mut self, object: ObjectId, storey: ObjectId) -> Self {
+        self.state = OnceLock::new();
         self.storeys.insert(object, storey);
         self
     }
@@ -134,6 +161,7 @@ impl AxiolidSpaceService {
     /// Declares a building the model contains.
     #[must_use]
     pub fn with_building(mut self, building: ObjectId) -> Self {
+        self.state = OnceLock::new();
         self.buildings.insert(building);
         self
     }
@@ -666,7 +694,17 @@ fn containment(subject: &PlanArea, other: &PlanArea, shared: &SharedArea) -> Opt
     }
 }
 
+crate::content::measured_content!(
+    AxiolidSpaceService,
+    |service| service.geometry,
+    service.state()
+);
+
 impl SpaceService for AxiolidSpaceService {
+    fn content(&self) -> Option<&dyn axioval_engine::MeasuredContent> {
+        Some(self)
+    }
+
     fn measure_duplicates(&self, space: &ObjectId) -> Result<Vec<ObjectId>, SpaceError> {
         let aspect = SpaceAspect::Duplicates;
         let subject = self.subject(aspect, space)?;

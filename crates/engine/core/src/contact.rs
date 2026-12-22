@@ -319,6 +319,14 @@ impl ContactEvidence {
 ///
 /// ADR 0004: every method returns a measurement. None returns a finding.
 pub trait ContactService: Send + Sync + 'static {
+    /// What the service measures from beside its requests, for a run that
+    /// keeps measurements for the next revision of its model
+    /// ([`crate::KeptMeasurements`], #409). None unless the service states
+    /// it: it is then asked again in every run.
+    // gate: reads
+    fn content(&self) -> Option<&dyn crate::MeasuredContent> {
+        None
+    }
     // gate: measures area, length, number
     fn measure_contact(&self, request: &ContactRequest) -> Result<ContactEvidence, ContactError>;
 }
@@ -335,7 +343,9 @@ impl ContactServiceHandle {
         &self,
         request: &ContactRequest,
     ) -> Result<ContactEvidence, ContactError> {
-        crate::timing::host("contact", || self.0.measure_contact(request))
+        crate::revision::kept(("contact", "contact"), self.0.content(), request, || {
+            self.0.measure_contact(request)
+        })
     }
 }
 

@@ -2392,6 +2392,14 @@ impl LineDistanceEvidence {
 ///
 /// ADR 0004: every method returns a measurement. None decides a clash.
 pub trait ProximityService: Send + Sync + 'static {
+    /// What the service measures from beside its requests, for a run that
+    /// keeps measurements for the next revision of its model
+    /// ([`crate::KeptMeasurements`], #409). None unless the service states
+    /// it: it is then asked again in every run.
+    // gate: reads
+    fn content(&self) -> Option<&dyn crate::MeasuredContent> {
+        None
+    }
     /// The extent of one object's measured geometry.
     // gate: measures length
     fn bounds(&self, object: &ObjectId) -> Result<ObjectBounds, ProximityError>;
@@ -2671,7 +2679,12 @@ impl ProximityServiceHandle {
         &self,
         request: &ProximityRequest,
     ) -> Result<ProximityEvidence, ProximityError> {
-        crate::timing::host("proximity", || self.service.measure_proximity(request))
+        crate::revision::kept(
+            ("proximity", "proximity"),
+            self.service.content(),
+            request,
+            || self.service.measure_proximity(request),
+        )
     }
     /// The distance in the request's projection. Evidence answering another
     /// request, projection included, is refused.
@@ -2679,7 +2692,12 @@ impl ProximityServiceHandle {
         &self,
         request: &ProximityRequest,
     ) -> Result<ProjectedDistanceEvidence, ProximityError> {
-        let measured = crate::timing::host("proximity", || self.service.measure_distance(request))?;
+        let measured = crate::revision::kept(
+            ("proximity", "distance"),
+            self.service.content(),
+            request,
+            || self.service.measure_distance(request),
+        )?;
         if measured.request() != request {
             return Err(ProximityError::InvalidMeasurement);
         }
@@ -2692,9 +2710,14 @@ impl ProximityServiceHandle {
         request: &ProximityRequest,
         budget: u64,
     ) -> (Result<ProjectedDistanceEvidence, ProximityError>, u64) {
-        let (measured, steps) = crate::timing::host("proximity", || {
-            self.service.measure_distance_within(request, budget)
-        });
+        // The steps are kept with the answer: a reused one counts as if it
+        // were measured.
+        let (measured, steps) = crate::revision::kept(
+            ("proximity", "distance-within"),
+            self.service.content(),
+            &(request, budget),
+            || self.service.measure_distance_within(request, budget),
+        );
         let measured = measured.and_then(|measured| {
             if measured.request() == request {
                 Ok(measured)
@@ -2710,8 +2733,12 @@ impl ProximityServiceHandle {
         &self,
         request: &FaceDistanceRequest,
     ) -> Result<FaceDistanceEvidence, FaceDistanceError> {
-        let measured =
-            crate::timing::host("proximity", || self.service.measure_face_distance(request))?;
+        let measured = crate::revision::kept(
+            ("proximity", "face-distance"),
+            self.service.content(),
+            request,
+            || self.service.measure_face_distance(request),
+        )?;
         if measured.request() != request {
             return Err(FaceDistanceError::InvalidMeasurement);
         }
@@ -2723,8 +2750,12 @@ impl ProximityServiceHandle {
         &self,
         request: &OverlapAlongRequest,
     ) -> Result<OverlapAlongEvidence, ProximityError> {
-        let measured =
-            crate::timing::host("proximity", || self.service.measure_overlap_along(request))?;
+        let measured = crate::revision::kept(
+            ("proximity", "overlap-along"),
+            self.service.content(),
+            request,
+            || self.service.measure_overlap_along(request),
+        )?;
         if measured.request() != request {
             return Err(ProximityError::InvalidMeasurement);
         }
@@ -2736,8 +2767,12 @@ impl ProximityServiceHandle {
         &self,
         request: &HeightAboveRequest,
     ) -> Result<HeightAboveEvidence, ProximityError> {
-        let measured =
-            crate::timing::host("proximity", || self.service.measure_height_above(request))?;
+        let measured = crate::revision::kept(
+            ("proximity", "height-above"),
+            self.service.content(),
+            request,
+            || self.service.measure_height_above(request),
+        )?;
         if measured.request() != request {
             return Err(ProximityError::InvalidMeasurement);
         }
@@ -2749,7 +2784,12 @@ impl ProximityServiceHandle {
         &self,
         request: &DrainageRequest,
     ) -> Result<DrainageEvidence, ProximityError> {
-        let measured = crate::timing::host("proximity", || self.service.measure_drainage(request))?;
+        let measured = crate::revision::kept(
+            ("proximity", "drainage"),
+            self.service.content(),
+            request,
+            || self.service.measure_drainage(request),
+        )?;
         if measured.request() != request {
             return Err(ProximityError::InvalidMeasurement);
         }
@@ -2758,8 +2798,12 @@ impl ProximityServiceHandle {
     /// The volume `object` encloses. A volume naming another object answers
     /// a different question and is refused.
     pub fn measure_body_volume(&self, object: &ObjectId) -> Result<BodyVolume, ProximityError> {
-        let measured =
-            crate::timing::host("proximity", || self.service.measure_body_volume(object))?;
+        let measured = crate::revision::kept(
+            ("proximity", "body-volume"),
+            self.service.content(),
+            object,
+            || self.service.measure_body_volume(object),
+        )?;
         if measured.object() != object {
             return Err(ProximityError::InvalidMeasurement);
         }
@@ -2793,9 +2837,12 @@ impl ProximityServiceHandle {
         &self,
         request: &RegionDistanceRequest,
     ) -> Result<RegionDistanceEvidence, ProximityError> {
-        let measured = crate::timing::host("proximity", || {
-            self.service.measure_region_distance(request)
-        })?;
+        let measured = crate::revision::kept(
+            ("proximity", "region-distance"),
+            self.service.content(),
+            request,
+            || self.service.measure_region_distance(request),
+        )?;
         if measured.request() != request {
             return Err(ProximityError::InvalidMeasurement);
         }
@@ -2807,8 +2854,12 @@ impl ProximityServiceHandle {
         &self,
         request: &LineDistanceRequest,
     ) -> Result<LineDistanceEvidence, ProximityError> {
-        let measured =
-            crate::timing::host("proximity", || self.service.measure_line_distance(request))?;
+        let measured = crate::revision::kept(
+            ("proximity", "line-distance"),
+            self.service.content(),
+            request,
+            || self.service.measure_line_distance(request),
+        )?;
         if measured.request() != request {
             return Err(ProximityError::InvalidMeasurement);
         }

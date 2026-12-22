@@ -19,11 +19,12 @@
 //! Runs sharing them never disturb each other, since a note says how a text
 //! is composed, whoever words it. ADR 0007 records the design.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::{self, Display};
 use std::str::FromStr;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -635,8 +636,19 @@ fn notes() -> MutexGuard<'static, Option<HashMap<String, Note>>> {
 }
 
 fn note(text: String, new: Note) {
-    let mut notes = notes();
-    let Some(notes) = notes.as_mut() else { return };
+    COLLECTED.with(|collected| {
+        if let Some(Collecting(collected)) = &*collected.borrow() {
+            let mut collected = collected.lock().unwrap_or_else(PoisonError::into_inner);
+            hold(&mut collected.0, text.clone(), new.clone());
+        }
+    });
+    if let Some(notes) = notes().as_mut() {
+        hold(notes, text, new);
+    }
+}
+
+/// Holds `new` for `text`, unless the note held for it precedes it.
+fn hold(notes: &mut HashMap<String, Note>, text: String, new: Note) {
     match notes.entry(text) {
         std::collections::hash_map::Entry::Vacant(entry) => {
             entry.insert(new);
@@ -649,8 +661,98 @@ fn note(text: String, new: Note) {
     }
 }
 
+/// How the messages worded during one step are composed: what a store keeps
+/// beside an answer reused in a later check, whose [`Recording`] never saw
+/// them worded.
+#[derive(Clone, Debug, Default)]
+pub struct Noted(HashMap<String, Note>);
+
+impl Noted {
+    /// How many texts are noted.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    /// Whether none is.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Adds `other`'s.
+    pub fn extend(&mut self, other: &Self) {
+        for (text, note) in &other.0 {
+            hold(&mut self.0, text.clone(), note.clone());
+        }
+    }
+
+    /// Notes them again, as wording the messages now would.
+    pub fn renote(&self) {
+        if recording() {
+            for (text, new) in &self.0 {
+                note(text.clone(), new.clone());
+            }
+        }
+    }
+}
+
+/// Collects what the threads working for one step note ([`Self::enter`]),
+/// beside what any [`Recording`] held notes of the whole process.
+#[derive(Clone, Debug, Default)]
+pub struct Collecting(Arc<Mutex<Noted>>);
+
+thread_local! {
+    static COLLECTED: RefCell<Option<Collecting>> = const { RefCell::new(None) };
+}
+
+impl Collecting {
+    /// Collects the calling thread's notes in `collecting`, or in none,
+    /// until the guard is dropped.
+    pub fn enter(collecting: Option<Self>) -> Collected {
+        Collected(COLLECTED.with(|held| std::mem::replace(&mut *held.borrow_mut(), collecting)))
+    }
+
+    /// What was collected, leaving nothing.
+    #[must_use]
+    pub fn take(&self) -> Noted {
+        std::mem::take(&mut *self.0.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+}
+
+/// What `work` answers, and how the messages it words on this thread are
+/// composed, where a [`Recording`] is held: for a value a process keeps
+/// between checks, such as a bound plan or the refusal to bind one, whose
+/// next reader has to note them again ([`Noted::renote`]).
+pub fn collected<T>(work: impl FnOnce() -> T) -> (T, Option<Noted>) {
+    if !recording() {
+        return (work(), None);
+    }
+    let collecting = Collecting::default();
+    let answer = {
+        let _collected = Collecting::enter(Some(collecting.clone()));
+        work()
+    };
+    let noted = collecting.take();
+    // For whatever collects around this.
+    noted.renote();
+    (answer, Some(noted))
+}
+
+/// The calling thread's notes are collected while this is held
+/// ([`Collecting::enter`]).
+#[derive(Debug)]
+#[must_use = "notes are collected only while this is held"]
+pub struct Collected(Option<Collecting>);
+
+impl Drop for Collected {
+    fn drop(&mut self) {
+        let outer = self.0.take();
+        COLLECTED.with(|held| *held.borrow_mut() = outer);
+    }
+}
+
 /// Whether messages are being noted.
-#[doc(hidden)]
 #[inline]
 #[must_use]
 pub fn recording() -> bool {
@@ -674,6 +776,14 @@ impl Recording {
         notes.get_or_insert_with(HashMap::new);
         HELD.fetch_add(1, Ordering::Relaxed);
         Self(())
+    }
+
+    /// Whether how `text` is composed was noted.
+    #[must_use]
+    pub fn knows(&self, text: &str) -> bool {
+        notes()
+            .as_ref()
+            .is_some_and(|notes| notes.contains_key(text))
     }
 }
 

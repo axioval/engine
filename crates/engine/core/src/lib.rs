@@ -1206,6 +1206,7 @@ mod relations;
 mod relationships;
 mod release_gaps;
 mod resources;
+pub mod revision;
 mod rule_outcomes;
 mod section;
 mod services;
@@ -1416,6 +1417,10 @@ pub use resources::{
     Reached, ResourceError, ResourceObjects, ResourceRequest, ResourceService,
     ResourceServiceHandle,
 };
+pub use revision::{
+    Apart, Asked, ContentDigest, ContentHasher, DEFAULT_KEPT, KeptMeasurements, KeptStatistics,
+    MeasuredContent,
+};
 pub use rule_outcomes::{ObjectVerdict, RuleOutcomes, RuleRecord, RuleVerdict, SelectorVerdict};
 pub use section::{
     BodySection, EnvelopeRequest, EnvelopeSweep, Intrusion, Section, SectionAxis, SectionPolygon,
@@ -1618,6 +1623,7 @@ pub struct Runtime {
     terrain: Option<TerrainServiceHandle>,
     reuse: bool,
     keep: Option<u64>,
+    kept: Option<KeptMeasurements>,
 }
 impl Runtime {
     /// Creates a runtime from a host-controlled registry.
@@ -1638,6 +1644,7 @@ impl Runtime {
             terrain: None,
             reuse: true,
             keep: None,
+            kept: None,
         }
     }
     /// Installs what a run's expressions need: the plan's derived values
@@ -1843,6 +1850,19 @@ impl Runtime {
     #[must_use]
     pub fn with_kept_derivations(mut self, bytes: u64) -> Self {
         self.keep = Some(bytes);
+        self
+    }
+    /// Reuses the measurements `kept` holds from earlier runs where
+    /// everything they were measured from is unchanged, and keeps this
+    /// run's for later ones (#409): a host checking a revised model hands
+    /// every run the same store. Selections, property reads and judgement
+    /// run as ever, and the report is the one without a store, byte for
+    /// byte. What is kept depends on what the host's services state about
+    /// themselves ([`MeasuredContent`]); a service stating nothing is asked
+    /// again in every run.
+    #[must_use]
+    pub fn with_kept_measurements(mut self, kept: KeptMeasurements) -> Self {
+        self.kept = Some(kept);
         self
     }
     /// Tells `observer`, at the end of each run, how its derivation store
@@ -2084,6 +2104,8 @@ impl Runtime {
         // and on every worker it fans out to; without one, against any
         // budget the host entered on this thread.
         let _budget = self.memory_budget.as_ref().map(MemoryBudget::enter);
+        // So are its measurements kept in, and reused from, its store.
+        let _kept = self.kept.as_ref().map(KeptMeasurements::enter);
         self.run_at(
             project,
             services,
@@ -2250,6 +2272,7 @@ impl Runtime {
             // Each rule thread admits its steps against the run's budget
             // and derives through its store, as this one does.
             let budget = memory::current();
+            let recording = revision::current();
             std::thread::scope(|scope| {
                 for _ in 1..at_once {
                     // A thread that cannot be started leaves its rules to
@@ -2261,6 +2284,7 @@ impl Runtime {
                             let _pool = parallel::enter_pool(Some(pool.clone()));
                             let _budget = memory::enter(budget.clone());
                             let _store = store.enter();
+                            let _recording = revision::enter(recording.clone());
                             work();
                         });
                 }

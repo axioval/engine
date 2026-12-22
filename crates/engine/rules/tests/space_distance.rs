@@ -67,6 +67,9 @@ struct Geometry {
     routes: BTreeMap<(String, String), Route>,
     /// Unordered pair -> closest distance between the bodies.
     gaps: BTreeMap<(String, String), (f64, f64)>,
+    /// How far every centre may lie from where it was measured, and whether
+    /// the route service bounds walks over that.
+    rounded: (f64, bool),
 }
 
 impl Geometry {
@@ -153,9 +156,13 @@ impl PlanSpanService for Geometry {
         PlanCentre::try_new(
             object.clone(),
             [1.0, 2.0],
-            0.0,
+            self.rounded.0,
             placement,
-            evidence(0.0, 0.0, format!("plan-centre:{}", object.local_id)),
+            evidence(
+                0.0,
+                self.rounded.0,
+                format!("plan-centre:{}", object.local_id),
+            ),
         )
     }
 }
@@ -225,6 +232,10 @@ impl VerticalExtentService for Geometry {
 }
 
 impl MetricRoutingService for Geometry {
+    fn bounds_points(&self) -> bool {
+        self.rounded.1
+    }
+
     fn climbs_connectors(&self) -> bool {
         true
     }
@@ -248,6 +259,9 @@ impl MetricRoutingService for Geometry {
         #[allow(clippy::float_cmp)]
         {
             assert_eq!(request.origin().coordinates_metres(), [1.0, 2.0, 0.0]);
+            for point in request.targets().iter().chain([request.origin()]) {
+                assert_eq!(point.within_metres(), self.rounded.0);
+            }
         }
         let from = request.origin().subject().local_id.clone();
         let mut best: Option<(usize, f64, f64)> = None;
@@ -612,6 +626,34 @@ fn a_space_whose_centre_lies_outside_it_is_not_walked_from() {
             .message()
             .contains("lies outside its footprint"),
         "{evaluation:?}"
+    );
+}
+
+/// A centre known only within a rounding bound is handed on with it (#544):
+/// decided by a service that bounds walks over it, refused by any other.
+#[test]
+fn a_space_whose_centre_is_rounded_is_walked_from_within_its_bound() {
+    let walked = |bounding: bool| {
+        let mut geometry = Geometry::default().route("o1", "t1", Route::Reachable(25.0, 25.1));
+        geometry.rounded = (3e-9, bounding);
+        run(
+            Model::default()
+                .object("o1", "office")
+                .object("t1", "toilet"),
+            geometry,
+            vec![toilets("walking", &[("maximum", 20.0)])],
+            walking(),
+        )
+    };
+    let evaluation = walked(true);
+    assert_eq!(evaluation.findings().len(), 1, "{evaluation:?}");
+    assert!(evaluation.not_evaluated_outcomes().is_empty());
+    let evaluation = walked(false);
+    assert!(evaluation.findings().is_empty());
+    let message = evaluation.not_evaluated_outcomes()[0].message();
+    assert!(
+        message.contains("known only within a bound") && message.contains("o1"),
+        "{message}"
     );
 }
 

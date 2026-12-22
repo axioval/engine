@@ -66,6 +66,7 @@ mod climb;
 mod kept;
 mod maps;
 mod weighted;
+mod within;
 
 use axioval_ir::wording::Listed as _;
 use std::any::TypeId;
@@ -255,6 +256,7 @@ impl Level {
 
 /// Portals too narrow for a body: mid-line barriers for a point path, and
 /// bands no body centre enters.
+#[derive(Default)]
 struct Narrow {
     barriers: Vec<Vec<Point2>>,
     cuts: Vec<axiolid_overlay::Polygon>,
@@ -1229,16 +1231,32 @@ impl Routing {
     }
 
     /// Sorts many targets: placed on the level, proven off a closed level
-    /// (dropped), or bounded only by a straight line.
-    fn targets(prepared: &Prepared, level: &Level, targets: &[MetricPoint], step: f64) -> Targets {
+    /// (dropped), or bounded only by a straight line, as one whose bound is
+    /// not proven to stay where it was placed is ([`within`]).
+    fn targets(
+        prepared: &Prepared,
+        level: &Level,
+        (domain, narrow): (&Plan, &Narrow),
+        targets: &[MetricPoint],
+        (step, radius): (f64, f64),
+    ) -> Result<Targets, String> {
         let mut sorted = Targets {
             placed: Vec::new(),
             straight: Vec::new(),
         };
         for (index, target) in targets.iter().enumerate() {
             match Self::place(prepared, target, step) {
-                Ok(place) if level.holds(place) => sorted.placed.push(index),
-                Ok(_) if level.complete() => {}
+                Ok(place) if level.holds(place) => {
+                    match within::unsteady(target, domain, narrow, radius)? {
+                        None => sorted.placed.push(index),
+                        Some(reason) => sorted.straight.push((index, reason)),
+                    }
+                }
+                Ok(place) if level.complete() => {
+                    if let Some(reason) = within::unplaced(prepared, target, place)? {
+                        sorted.straight.push((index, reason));
+                    }
+                }
                 Ok(_) => sorted.straight.push((
                     index,
                     message!(
@@ -1249,7 +1267,7 @@ impl Routing {
                 Err(reason) => sorted.straight.push((index, reason)),
             }
         }
-        sorted
+        Ok(sorted)
     }
 
     /// A distance map from the placed targets over the domain, kept for
@@ -1363,7 +1381,13 @@ impl Routing {
         let domain = self.domain(&level, avoiding, profile, true)?;
         let narrow = Self::narrow(prepared, &level, &domain, radius);
         let targets = request.targets();
-        let sorted = Self::targets(prepared, &level, targets, step);
+        let sorted = Self::targets(
+            prepared,
+            &level,
+            (&domain, &narrow),
+            targets,
+            (step, radius),
+        )?;
         let from = plan(request.origin());
         let straight = sorted
             .straight
@@ -1596,7 +1620,13 @@ impl Routing {
         let level = Self::level(prepared, BTreeSet::from([region]), step)?;
         let domain = self.domain(&level, Against::default(), profile, true)?;
         let targets = request.targets();
-        let sorted = Self::targets(prepared, &level, targets, step);
+        let sorted = Self::targets(
+            prepared,
+            &level,
+            (&domain, &Narrow::default()),
+            targets,
+            (step, radius),
+        )?;
         let closed = level.complete() && sorted.straight.is_empty();
         let why = || {
             let mut reasons: Vec<String> = sorted
@@ -1923,7 +1953,7 @@ impl MetricRoutingService for AxiolidMetricRoutingService {
         request: &MetricRouteRequest,
     ) -> Result<MetricRouteOutcome, MetricRoutingError> {
         let walks = Walks::new(WALK_STEPS);
-        walks.outcome(self.routing.measure(request, &walks))
+        walks.outcome(self.routing.measure_within(request, &walks))
     }
 
     fn nearest_target(
@@ -1931,7 +1961,7 @@ impl MetricRoutingService for AxiolidMetricRoutingService {
         request: &NearestTargetRequest,
     ) -> Result<NearestTargetOutcome, MetricRoutingError> {
         let walks = Walks::new(WALK_STEPS);
-        walks.outcome(self.routing.nearest(request, &walks))
+        walks.outcome(self.routing.nearest_within(request, &walks))
     }
 
     fn avoids_objects(&self) -> bool {
@@ -1947,7 +1977,7 @@ impl MetricRoutingService for AxiolidMetricRoutingService {
         request: &ForcedWalkRequest,
     ) -> Result<ForcedWalkOutcome, MetricRoutingError> {
         self.routing
-            .forced(request)
+            .forced_within(request)
             .map_err(MetricRoutingError::Unavailable)
     }
 
@@ -1956,6 +1986,10 @@ impl MetricRoutingService for AxiolidMetricRoutingService {
     }
 
     fn approaches_objects(&self) -> bool {
+        true
+    }
+
+    fn bounds_points(&self) -> bool {
         true
     }
 
@@ -1970,7 +2004,7 @@ impl MetricRoutingService for AxiolidMetricRoutingService {
         request: &FarthestPointRequest,
     ) -> Result<FarthestPointOutcome, MetricRoutingError> {
         let walks = Walks::new(WALK_STEPS);
-        walks.outcome(self.routing.farthest(request, &walks))
+        walks.outcome(self.routing.farthest_within(request, &walks))
     }
 }
 

@@ -434,7 +434,9 @@ pub(crate) fn measure_pair(
 
 /// An object's representative point for walking: the centre of its
 /// footprint, which must lie inside it, on its floor (the bottom of its
-/// vertical extent). Shared with `escape-route`.
+/// vertical extent). A centre known only within a bound is handed on with
+/// it ([`MetricPoint::within`]): the route service bounds the walk over
+/// every position. Shared with `escape-route`.
 pub(crate) fn representative_point(
     context: &RuleContext<'_>,
     object: &ObjectId,
@@ -449,13 +451,6 @@ pub(crate) fn representative_point(
     let centre = spans
         .measure_centre(object)
         .map_err(|error| incomplete(message!("the centre of {object}: {error}", object, error)))?;
-    if !centre.is_exact() {
-        return Err(incomplete(message!(
-            "the centre of {object} is known only within {radius_metres} m, so no route starts or ends there",
-            object,
-            radius_metres = shown(centre.radius_metres(), centre.radius_metres())
-        )));
-    }
     match centre.placement() {
         CentrePlacement::Inside => {}
         CentrePlacement::Outside => {
@@ -465,10 +460,19 @@ pub(crate) fn representative_point(
             )));
         }
         CentrePlacement::Undecided => {
-            return Err(incomplete(message!(
-                "the centre of {object} lies on its footprint's boundary",
-                object
-            )));
+            let within = centre.radius_metres();
+            return Err(incomplete(if within > 0.0 {
+                message!(
+                    "the centre of {object} is known only within {within} m, which may lie on its footprint's boundary",
+                    object,
+                    within = fine(within)
+                )
+            } else {
+                message!(
+                    "the centre of {object} lies on its footprint's boundary",
+                    object
+                )
+            }));
         }
     }
     let extent = extents
@@ -476,19 +480,38 @@ pub(crate) fn representative_point(
         .map_err(|error| incomplete(message!("the floor of {object}: {error}", object, error)))?;
     let floor = extent.bottom();
     if !floor.is_exact() {
-        return Err(incomplete(message!(
-            "the floor of {object} lies {upper_metres} m high, not at one elevation",
-            object,
-            upper_metres = shown(floor.lower_metres(), floor.upper_metres())
-        )));
+        let apart = floor.upper_metres() - floor.lower_metres();
+        return Err(incomplete(if apart < 1e-4 {
+            message!(
+                "the floor of {object} is known only within {apart} m, not at one elevation",
+                object,
+                apart = fine(apart)
+            )
+        } else {
+            message!(
+                "the floor of {object} lies {upper_metres} m high, not at one elevation",
+                object,
+                upper_metres = shown(floor.lower_metres(), floor.upper_metres())
+            )
+        }));
     }
     let [x, y] = centre.point();
     let point = MetricPoint::try_new(object.clone(), [x, y, floor.lower_metres()])
+        .and_then(|point| point.within(centre.radius_metres()))
         .map_err(|error| incomplete(message!("the centre of {object}: {error}", object, error)))?;
     Ok((
         point,
         vec![centre.evidence().clone(), extent.evidence().clone()],
     ))
+}
+
+/// A bound in metres with two digits however small it is: a rounding bound
+/// of nanometres reads as one, never as none.
+pub(crate) fn fine(metres: f64) -> String {
+    if metres == 0.0 || metres >= 0.01 {
+        return format!("{}", (metres * 1e4).round() / 1e4);
+    }
+    format!("{metres:.1e}")
 }
 
 /// A destination that surely qualifies, or might.

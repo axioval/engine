@@ -1534,6 +1534,12 @@ triangle. A hidden answer covers every ray to the target by single blocker
 pieces: a triangle, two coplanar triangles of one mesh forming a convex
 quadrilateral (a wall face), or a whole closed convex blocker (a column). A
 target covered only where two separate blocker meshes meet stays undecided.
+An eye known only within a bound (`SightRequest::with_eye_within`) is
+looked from at the corners of a square around its positions: the eyes a convex
+piece hides a point from form a convex set, so a cell one piece covers from
+all four corners is hidden from every position between them; a target in view
+from the measured eye is in view from all where no blocker comes within the
+bound of the ray.
 The distance to the target is the least distance from the eye to its
 triangles, widened by a rounding bound (and a tessellated target's chord
 deviation), so a target is left unlooked-at only when surely beyond the

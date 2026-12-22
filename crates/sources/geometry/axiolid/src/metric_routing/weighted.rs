@@ -410,7 +410,13 @@ impl Routing {
         let domain = self.domain(&level, against, profile, true)?;
         let narrow = Self::narrow(prepared, &level, &domain, radius);
         let targets = request.targets();
-        let sorted = Self::targets(prepared, &level, targets, step);
+        let sorted = Self::targets(
+            prepared,
+            &level,
+            (&domain, &narrow),
+            targets,
+            (step, radius),
+        )?;
         if !level.complete() || !sorted.straight.is_empty() {
             let mut reasons: Vec<String> = sorted
                 .straight

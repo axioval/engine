@@ -22,6 +22,26 @@ NaN, infinity, and negative dimensions are rejected before backend execution. `M
 
 A known longer route plus an unavailable shortcut can therefore prove route existence, but cannot produce an exact shortest-distance verdict. Raster or tolerance-based backends may return conservative bounds rather than silently upgrading an approximation.
 
+## Points known within a bound
+
+A `MetricPoint` may be known only to lie within a distance `e` of its
+coordinates in plan (`MetricPoint::within`), such as a room's centre whose
+corners rounded in the last digits. An answer about it then holds for every
+position it may have. Only a backend that `bounds_points` is asked; the handle
+refuses such a request for any other.
+
+`AxiolidMetricRoutingService` answers for the coordinates and widens the
+bounds: where the disc of radius `e` around the point, grown by the body's
+radius, lies in free floor, the body can walk straight between any two of its
+positions, so the length of a shortest walk changes by at most `e` for each of
+its ends (times the greatest factor of weighted travel), and what is
+unreachable stays so. A start whose surroundings are not proven free is
+refused, naming the point and its bound (`… stands somewhere within 4.1e-6 m
+of the point measured, and the floor around it is not proven free`); a target
+then counts by its straight-line distance alone, as one on no surface does. A
+point on another level than every walk's need only stay on its own floor
+([#544](https://github.com/axioval/engine/issues/544)).
+
 ## Negative results
 
 `MetricRouteOutcome::Blocked` requires `CompleteMetricEvidence`: exact, reviewable provenance that topology and relevant obstacles were complete for the query. `BlockedMetricRouteEvidence` binds that proof to the complete request, including endpoints and mobility profile; the service handle rejects evidence returned for another request. Missing geometry, partial obstacle composition, unsupported connectors, resource limits, and backend failures return `MetricRoutingError`; they never become `Blocked` or a passing rule result.

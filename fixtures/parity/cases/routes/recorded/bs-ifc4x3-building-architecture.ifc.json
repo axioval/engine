@@ -562,6 +562,86 @@
       ],
       "rule_id": "sd-furniture",
       "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
+          "locator": "axiolid:metric-route:nearest:unreachable:targets-off-level:level=[ifc-step:bs-ifc4x3-building-architecture.ifc/#135]:targets=1:avoided=[]:surfaces=2:portals=0:obstacles=12:connectors=0:radius=0.300000:step=0.200000:height=2.000000:skipped-no-shape-representation=ifc-step:bs-ifc4x3-building-architecture.ifc/#220",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "distance_rows;distances=@distances;storey_path=@storey_path;storey_selector=@storey_selector;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;walking_radius=@walking_radius;walking_height=@walking_height;walking_step=@walking_step;walking_slope=@walking_slope;stair_selector=@stair_selector;ramp_selector=@ramp_selector;lift_selector=@lift_selector;stair_length=@stair_length;vertical_factor=@vertical_factor#1",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "be6795ca-310d-5260-a882-8c5012302b65",
+      "message": "reaches none of its 1 destination(s) walking; row 0 requires one within 20 m",
+      "object_id": {
+        "local_id": "#135",
+        "source": {
+          "document": "bs-ifc4x3-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#85",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "sd-walking",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
+          "locator": "axiolid:metric-route:nearest:unreachable:targets-off-level:level=[ifc-step:bs-ifc4x3-building-architecture.ifc/#85]:targets=1:avoided=[]:surfaces=2:portals=0:obstacles=12:connectors=0:radius=0.300000:step=0.200000:height=2.000000:skipped-no-shape-representation=ifc-step:bs-ifc4x3-building-architecture.ifc/#220",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "distance_rows;distances=@distances;storey_path=@storey_path;storey_selector=@storey_selector;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;walking_radius=@walking_radius;walking_height=@walking_height;walking_step=@walking_step;walking_slope=@walking_slope;stair_selector=@stair_selector;ramp_selector=@ramp_selector;lift_selector=@lift_selector;stair_length=@stair_length;vertical_factor=@vertical_factor#1",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "2a5d293c-8c06-5e52-bcd5-646afbbd09d1",
+      "message": "reaches none of its 1 destination(s) walking; row 0 requires one within 20 m",
+      "object_id": {
+        "local_id": "#85",
+        "source": {
+          "document": "bs-ifc4x3-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#135",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "sd-walking",
+      "severity": "warning"
     }
   ],
   "not_evaluated": [
@@ -768,30 +848,6 @@
       "object_id": null,
       "reason": "invalid_declaration",
       "rule_id": "sd-invalid"
-    },
-    {
-      "message": "space-distance row 0: the nearest destination is unknown walking, at most 20 m required, and the centre of ifc-step:bs-ifc4x3-building-architecture.ifc/#135 is known only within 0 m, so no route starts or ends there",
-      "object_id": {
-        "local_id": "#135",
-        "source": {
-          "document": "bs-ifc4x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "sd-walking"
-    },
-    {
-      "message": "space-distance row 0: the nearest destination is unknown walking, at most 20 m required, and the centre of ifc-step:bs-ifc4x3-building-architecture.ifc/#85 is known only within 0 m, so no route starts or ends there",
-      "object_id": {
-        "local_id": "#85",
-        "source": {
-          "document": "bs-ifc4x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "sd-walking"
     }
   ],
   "rules": [
@@ -930,10 +986,10 @@
     },
     {
       "checked": 2,
-      "failed": 0,
-      "not_evaluated": 2,
+      "failed": 2,
+      "not_evaluated": 0,
       "rule_id": "sd-walking",
-      "status": "not_evaluated"
+      "status": "failed"
     }
   ]
 }

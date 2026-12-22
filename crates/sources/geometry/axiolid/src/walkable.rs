@@ -1275,7 +1275,7 @@ pub(crate) fn segment_cover(region: &Plan, a: Point2, b: Point2) -> (f64, f64) {
     (inside, over)
 }
 
-fn point_segment_distance(point: Point2, (start, end): (Point2, Point2)) -> f64 {
+pub(crate) fn point_segment_distance(point: Point2, (start, end): (Point2, Point2)) -> f64 {
     let along = end - start;
     let length = along.length_squared();
     let t = if length <= 0.0 {

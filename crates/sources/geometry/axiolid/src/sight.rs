@@ -108,17 +108,23 @@ impl SightService for AxiolidSightService {
     }
 
     fn assess_sight(&self, request: &SightRequest) -> Result<SightEvidence, SightError> {
-        let mut lookout = Lookout::new(self, request.eye(), request.blockers(), SIGHT_STEPS);
+        let mut lookout = Lookout::new(self, request.eye(), request.blockers(), SIGHT_STEPS)
+            .within(request.eye_within_metres());
         lookout.look_at(request.target(), request.within_metres())
     }
 
     fn survey_sights(&self, survey: &SightSurvey) -> Vec<Result<SightEvidence, SightError>> {
-        let mut lookout = Lookout::new(self, survey.eye(), survey.blockers(), SIGHT_STEPS);
+        let mut lookout = Lookout::new(self, survey.eye(), survey.blockers(), SIGHT_STEPS)
+            .within(survey.eye_within_metres());
         survey
             .targets()
             .iter()
             .map(|target| lookout.look_at(target, survey.within_metres()))
             .collect()
+    }
+
+    fn bounds_eyes(&self) -> bool {
+        true
     }
 
     fn measure_sky_obstruction(
@@ -233,8 +239,8 @@ enum Standing<'g> {
         mesh: &'g TriMesh,
         extent: Option<Extent>,
         inexact: Option<SightError>,
-        /// What the eye sees of it, read when first needed.
-        seen: Option<Rc<view::Blocker>>,
+        /// What each of the eyes sees of it, read when first needed.
+        seen: Option<view::Seen>,
     },
     /// It refuses every view it is asked for.
     Refused(SightError),
@@ -245,6 +251,10 @@ enum Standing<'g> {
 struct Lookout<'g> {
     service: &'g AxiolidSightService,
     eye: [f64; 3],
+    /// How far the eye may lie from there in plan.
+    within: f64,
+    /// Where the eye may be (`view::eyes_within`).
+    eyes: Vec<Point3>,
     /// The blockers with a body, in the order asked.
     blockers: Vec<(&'g ObjectId, Standing<'g>)>,
     steps: view::Steps,
@@ -277,10 +287,36 @@ impl<'g> Lookout<'g> {
         Self {
             service,
             eye,
+            within: 0.0,
+            eyes: vec![point(eye)],
             blockers,
             steps: view::Steps::new(budget),
             budget,
         }
+    }
+
+    /// The same views from an eye known only within `within` metres in plan:
+    /// each answer holds from every position it may have.
+    fn within(mut self, within: f64) -> Self {
+        self.within = within;
+        self.eyes = view::eyes_within(point(self.eye), within);
+        self
+    }
+
+    /// Whether the segment from the measured eye to `through` keeps farther
+    /// from every blocker than the eye may lie from there, so that the
+    /// segment from each position the eye may have misses them all.
+    fn steady(&self, through: Point3, near: &[Vec<Triangle>]) -> bool {
+        let from = point(self.eye);
+        let sliver = sliver(from, through);
+        let scale = [from, through]
+            .iter()
+            .fold(1.0_f64, |most, at| most.max(at.abs().max_element()));
+        let margin = self.within * (1.0 + DISTANCE_SLACK) + DISTANCE_SLACK * scale;
+        near.iter().flatten().all(|triangle| {
+            self.steps.count(1);
+            distance_to(sliver.as_ref(), (from, through), triangle).is_some_and(|gap| gap > margin)
+        })
     }
 
     fn look_at(
@@ -311,13 +347,19 @@ impl<'g> Lookout<'g> {
                 SightError::Unavailable(message!("target {target}: {error}", target, error))
             })?
             .deviation_metres();
-        let slack = DISTANCE_SLACK * (1.0 + distance) + deviation;
+        let slack = DISTANCE_SLACK * (1.0 + distance) + deviation + self.within;
         let bounds = ((distance - slack).max(0.0), distance + slack);
         // The eye in model coordinates (#372).
         let [x, y, z] = geometry
             .local_origin(&target.source)
             .point_to_model(self.eye);
-        let locator = |what: &str| format!("line-of-sight:({x},{y},{z}):{target}:{what}");
+        let within_eye = if self.within > 0.0 {
+            format!(":eye-within={:e}", self.within)
+        } else {
+            String::new()
+        };
+        let locator =
+            |what: &str| format!("line-of-sight:({x},{y},{z}){within_eye}:{target}:{what}");
         let evidence = |what: &str| Evidence {
             source: target.source.clone(),
             locator: locator(what),
@@ -328,21 +370,32 @@ impl<'g> Lookout<'g> {
             return SightEvidence::try_new(target.clone(), bounds, None, evidence("beyond-range"));
         }
         self.service.exact(target, "target")?;
-        let [x, y, z] = self.eye;
         let reach = mesh_extent(mesh)
             .map(|(min, max)| {
-                (
-                    [min[0].min(x), min[1].min(y), min[2].min(z)],
-                    [max[0].max(x), max[1].max(y), max[2].max(z)],
-                )
+                self.eyes.iter().fold((min, max), |(min, max), eye| {
+                    let eye = [eye.x, eye.y, eye.z];
+                    (
+                        std::array::from_fn(|axis| min[axis].min(eye[axis])),
+                        std::array::from_fn(|axis| max[axis].max(eye[axis])),
+                    )
+                })
             })
             .ok_or_else(|| {
                 SightError::Unavailable(message!("target {target} has no positions", target))
             })?;
         let near = self.near(target, &reach)?;
-        let blockers: Vec<Rc<view::Blocker>> =
-            near.iter().map(|(_, seen)| Rc::clone(seen)).collect();
-        let sight = view::line_of_sight(eye, mesh, &blockers, &self.steps)
+        let blockers: Vec<view::Seen> = near.iter().map(|(_, seen)| Rc::clone(seen)).collect();
+        // Read only for an eye known within a bound.
+        let faces = std::cell::OnceCell::new();
+        let steady = |through: Point3| {
+            let faces: &Vec<Vec<Triangle>> = faces.get_or_init(|| {
+                near.iter()
+                    .filter_map(|(id, _)| geometry.mesh(id).map(triangles))
+                    .collect()
+            });
+            self.steady(through, faces)
+        };
+        let sight = view::line_of_sight(&self.eyes, mesh, &blockers, &steady, &self.steps)
             .map_err(|refusal| self.refused(target, refusal))?;
         let (outcome, what) = match sight {
             Sight::Visible { through, .. } => (
@@ -385,13 +438,12 @@ impl<'g> Lookout<'g> {
     }
 
     /// The blockers whose box meets `reach`, the box holding the eye and
-    /// the target, as seen from the eye.
+    /// the target, as seen from each of the eyes.
     fn near(
         &mut self,
         target: &ObjectId,
         reach: &Extent,
-    ) -> Result<Vec<(&'g ObjectId, Rc<view::Blocker>)>, SightError> {
-        let [x, y, z] = self.eye;
+    ) -> Result<Vec<(&'g ObjectId, view::Seen)>, SightError> {
         let mut near = Vec::new();
         for index in 0..self.blockers.len() {
             let (blocker, standing) = &self.blockers[index];
@@ -417,7 +469,11 @@ impl<'g> Lookout<'g> {
             let seen = if let Some(seen) = seen {
                 seen
             } else {
-                let read = view::Blocker::new(Point3::new(x, y, z), mesh, &self.steps)
+                let read = self
+                    .eyes
+                    .iter()
+                    .map(|eye| view::Blocker::new(*eye, mesh, &self.steps))
+                    .collect::<Result<Vec<_>, _>>()
                     .map_err(|refusal| self.refused(target, refusal))?;
                 let read = Rc::new(read);
                 if let Standing::Body { seen, .. } = &mut self.blockers[index].1 {
@@ -604,9 +660,11 @@ impl<'g> SightObstacles<'g> {
         let steps = view::Steps::new(u64::MAX);
         let sight = candidates
             .iter()
-            .map(|obstacle| view::Blocker::new(from, obstacle.mesh, &steps).map(Rc::new))
+            .map(|obstacle| {
+                view::Blocker::new(from, obstacle.mesh, &steps).map(|seen| Rc::new(vec![seen]))
+            })
             .collect::<Result<Vec<_>, _>>()
-            .and_then(|blockers| view::line_of_sight(from, &spot, &blockers, &steps));
+            .and_then(|blockers| view::line_of_sight(&[from], &spot, &blockers, &|_| true, &steps));
         match sight {
             Ok(Sight::Hidden { occluders }) => {
                 let mut named: Vec<ObjectId> = occluders

@@ -55,6 +55,7 @@ pub struct SightRequest {
     target: ObjectId,
     blockers: Vec<ObjectId>,
     within: Option<f64>,
+    eye_within: f64,
 }
 
 impl SightRequest {
@@ -89,6 +90,7 @@ impl SightRequest {
             target,
             blockers,
             within,
+            eye_within: 0.0,
         })
     }
 
@@ -96,6 +98,32 @@ impl SightRequest {
     #[must_use]
     pub fn eye(&self) -> [f64; 3] {
         self.eye
+    }
+
+    /// The same question from an eye known only to lie within `metres` of the
+    /// point in plan, at its height, such as over a room's centre whose
+    /// corners rounded: an answer holds from every position it may have. Only
+    /// a service that [bounds eyes](SightService::bounds_eyes) is asked.
+    ///
+    /// # Errors
+    ///
+    /// [`SightError::InvalidRequest`] for a bound that is negative or not
+    /// finite.
+    pub fn with_eye_within(mut self, metres: f64) -> Result<Self, SightError> {
+        if !metres.is_finite() || metres < 0.0 {
+            return Err(SightError::InvalidRequest(
+                "the eye's bound is not a non-negative length".into(),
+            ));
+        }
+        self.eye_within = metres;
+        Ok(self)
+    }
+
+    /// How far the eye may lie from its point in plan; zero for one known
+    /// exactly.
+    #[must_use]
+    pub fn eye_within_metres(&self) -> f64 {
+        self.eye_within
     }
 
     /// The object looked at.
@@ -128,6 +156,7 @@ pub struct SightSurvey {
     targets: Vec<ObjectId>,
     blockers: Vec<ObjectId>,
     within: Option<f64>,
+    eye_within: f64,
 }
 
 impl SightSurvey {
@@ -153,6 +182,7 @@ impl SightSurvey {
             targets,
             blockers,
             within,
+            eye_within: 0.0,
         })
     }
 
@@ -160,6 +190,32 @@ impl SightSurvey {
     #[must_use]
     pub fn eye(&self) -> [f64; 3] {
         self.eye
+    }
+
+    /// The same question from an eye known only to lie within `metres` of the
+    /// point in plan, at its height, such as over a room's centre whose
+    /// corners rounded: an answer holds from every position it may have. Only
+    /// a service that [bounds eyes](SightService::bounds_eyes) is asked.
+    ///
+    /// # Errors
+    ///
+    /// [`SightError::InvalidRequest`] for a bound that is negative or not
+    /// finite.
+    pub fn with_eye_within(mut self, metres: f64) -> Result<Self, SightError> {
+        if !metres.is_finite() || metres < 0.0 {
+            return Err(SightError::InvalidRequest(
+                "the eye's bound is not a non-negative length".into(),
+            ));
+        }
+        self.eye_within = metres;
+        Ok(self)
+    }
+
+    /// How far the eye may lie from its point in plan; zero for one known
+    /// exactly.
+    #[must_use]
+    pub fn eye_within_metres(&self) -> f64 {
+        self.eye_within
     }
 
     /// The objects looked at, in the order they are answered.
@@ -193,6 +249,7 @@ impl SightSurvey {
                 .cloned()
                 .collect(),
             within: self.within,
+            eye_within: self.eye_within,
         }
     }
 }
@@ -519,6 +576,15 @@ pub trait SightService: Send + Sync + 'static {
             .collect()
     }
 
+    /// Whether every answer holds from each position of an eye known only
+    /// within a bound ([`SightRequest::with_eye_within`]). The default is
+    /// `false`, and the handle then refuses such a question rather than let
+    /// the service answer from the eye's point alone.
+    // gate: reads
+    fn bounds_eyes(&self) -> bool {
+        false
+    }
+
     /// How high the request's obstacles rise in front of its eye.
     ///
     /// The default refuses with [`SightError::Unavailable`], so a service
@@ -546,12 +612,24 @@ impl SightServiceHandle {
         Self(service)
     }
 
+    /// Refuses an eye known only within a bound unless the service [bounds
+    /// eyes](SightService::bounds_eyes).
+    fn bounding(&self, eye_within: f64) -> Result<(), SightError> {
+        if eye_within > 0.0 && !self.0.bounds_eyes() {
+            return Err(SightError::Unavailable(
+                "this service looks from no eye known only within a bound".into(),
+            ));
+        }
+        Ok(())
+    }
+
     /// The view of the request's target.
     ///
     /// An answer about another target, naming an occluder the request did
     /// not send, or skipping a target that may lie within the range, is
     /// refused.
     pub fn assess_sight(&self, request: &SightRequest) -> Result<SightEvidence, SightError> {
+        self.bounding(request.eye_within_metres())?;
         let answer = crate::revision::kept(("sight", "sight"), self.0.content(), request, || {
             self.0.assess_sight(request)
         })?;
@@ -568,6 +646,9 @@ impl SightServiceHandle {
     /// answer too few or too many refuses them all.
     #[must_use]
     pub fn survey_sights(&self, survey: &SightSurvey) -> Vec<Result<SightEvidence, SightError>> {
+        if let Err(refused) = self.bounding(survey.eye_within_metres()) {
+            return vec![Err(refused); survey.targets().len()];
+        }
         let answers = crate::revision::kept(("sight", "survey"), self.0.content(), survey, || {
             self.0.survey_sights(survey)
         });
@@ -801,6 +882,49 @@ mod tests {
             handle(known, (1.0, 1.0), "t")
                 .assess_sight(&request)
                 .is_ok()
+        );
+    }
+
+    /// A service that does not bound eyes is not asked about one known only
+    /// within a bound (#544).
+    #[test]
+    fn an_eye_within_a_bound_is_refused_unless_the_service_bounds_eyes() {
+        struct Bounding(bool);
+        impl SightService for Bounding {
+            fn assess_sight(&self, request: &SightRequest) -> Result<SightEvidence, SightError> {
+                assert!(self.0 || request.eye_within_metres() <= 0.0);
+                SightEvidence::try_new(
+                    request.target().clone(),
+                    (1.0, 1.0),
+                    Some(SightOutcome::Undecided),
+                    evidence(),
+                )
+            }
+            fn bounds_eyes(&self) -> bool {
+                self.0
+            }
+        }
+        let survey = SightSurvey::try_new([0.0; 3], vec![id("t"), id("u")], vec![], None).unwrap();
+        let bounded = survey.clone().with_eye_within(1e-9).unwrap();
+        assert!(survey.clone().with_eye_within(-1.0).is_err());
+        assert!(survey.clone().with_eye_within(f64::NAN).is_err());
+        let (blind, able) = (
+            SightServiceHandle::new(Arc::new(Bounding(false))),
+            SightServiceHandle::new(Arc::new(Bounding(true))),
+        );
+        assert!(blind.survey_sights(&survey).iter().all(Result::is_ok));
+        assert!(able.survey_sights(&bounded).iter().all(Result::is_ok));
+        assert!(able.assess_sight(&bounded.request(&id("t"))).is_ok());
+        let refused = [
+            blind.survey_sights(&bounded),
+            vec![blind.assess_sight(&bounded.request(&id("t")))],
+        ];
+        assert_eq!(refused[0].len(), 2);
+        assert!(
+            refused
+                .iter()
+                .flatten()
+                .all(|answer| matches!(answer, Err(SightError::Unavailable(_))))
         );
     }
 

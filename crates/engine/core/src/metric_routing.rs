@@ -144,10 +144,14 @@ impl LengthInterval {
 }
 
 /// A source-qualified object-grounded point expressed in canonical metres.
+///
+/// Where it is known only within a bound ([`Self::within`]), an answer
+/// about it holds for every point that near it in plan, at its height.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MetricPoint {
     subject: ObjectId,
     coordinates_metres: [f64; 3],
+    within_metres: f64,
 }
 
 impl MetricPoint {
@@ -162,7 +166,31 @@ impl MetricPoint {
         Ok(Self {
             subject,
             coordinates_metres,
+            within_metres: 0.0,
         })
+    }
+
+    /// The point known only to lie within `within_metres` of these
+    /// coordinates in plan, such as a room's centre whose corners rounded.
+    /// Only a backend that [bounds points](MetricRoutingService::bounds_points)
+    /// is asked about one.
+    ///
+    /// # Errors
+    ///
+    /// [`MetricRoutingError::InvalidCoordinate`] for a bound that is negative
+    /// or not finite.
+    pub fn within(mut self, within_metres: f64) -> Result<Self, MetricRoutingError> {
+        if !valid_non_negative(within_metres) {
+            return Err(MetricRoutingError::InvalidCoordinate);
+        }
+        self.within_metres = within_metres;
+        Ok(self)
+    }
+
+    /// How far the point may lie from its coordinates in plan; zero for one
+    /// known exactly.
+    pub fn within_metres(&self) -> f64 {
+        self.within_metres
     }
 
     /// Object grounding this point.
@@ -180,6 +208,7 @@ impl MetricPoint {
         Self {
             subject: self.subject.clone(),
             coordinates_metres: place(self.coordinates_metres),
+            within_metres: self.within_metres,
         }
     }
 }
@@ -1367,6 +1396,15 @@ pub trait MetricRoutingService: Send + Sync + 'static {
         ))
     }
 
+    /// Whether every query's answer holds for each position of a point known
+    /// only within a bound ([`MetricPoint::within`]). The default is `false`,
+    /// and the handle then refuses a request with such a point rather than
+    /// let the backend answer for its coordinates alone.
+    // gate: reads
+    fn bounds_points(&self) -> bool {
+        false
+    }
+
     /// Whether the queries honour a request's [`ConnectorRouting`]. The
     /// default is `false`, and the handle then refuses a request carrying
     /// connectors rather than let the backend answer a walk on one level.
@@ -1411,6 +1449,7 @@ impl MetricRoutingServiceHandle {
         request: &MetricRouteRequest,
     ) -> Result<MetricRouteOutcome, MetricRoutingError> {
         self.climbing(request.connectors())?;
+        self.bounding([request.origin(), request.destination()])?;
         if request.approaches_destination() && !self.0.approaches_objects() {
             return Err(MetricRoutingError::Unavailable(
                 "this backend does not walk up to objects".into(),
@@ -1450,6 +1489,7 @@ impl MetricRoutingServiceHandle {
         }
         self.weighing(request.costs())?;
         self.climbing(request.connectors())?;
+        self.bounding(request.targets().iter().chain([request.origin()]))?;
         let outcome = crate::timing::host("metric-routing", || self.0.nearest_target(request))?;
         match &outcome {
             NearestTargetOutcome::Reached(reached) => {
@@ -1485,6 +1525,7 @@ impl MetricRoutingServiceHandle {
     ) -> Result<FarthestPointOutcome, MetricRoutingError> {
         self.weighing(request.costs())?;
         self.climbing(request.connectors())?;
+        self.bounding(request.targets())?;
         let outcome = crate::timing::host("metric-routing", || self.0.farthest_point(request))?;
         match &outcome {
             FarthestPointOutcome::Bounded(bounded) => {
@@ -1520,6 +1561,24 @@ impl MetricRoutingServiceHandle {
         Ok(())
     }
 
+    /// Refuses a point known only within a bound unless the backend [bounds
+    /// points](MetricRoutingService::bounds_points).
+    fn bounding<'p>(
+        &self,
+        points: impl IntoIterator<Item = &'p MetricPoint>,
+    ) -> Result<(), MetricRoutingError> {
+        if self.0.bounds_points() {
+            return Ok(());
+        }
+        match points.into_iter().find(|point| point.within_metres > 0.0) {
+            Some(point) => Err(MetricRoutingError::Unavailable(message!(
+                "this backend measures no walk to or from a point known only within a bound, as {subject}'s is",
+                subject = point.subject
+            ))),
+            None => Ok(()),
+        }
+    }
+
     /// Executes a forced-walk query and checks the answer is bound to it: a
     /// claimed convergence holds for the requested tolerance, and a
     /// never-entered verdict names this request. A request avoiding
@@ -1535,6 +1594,7 @@ impl MetricRoutingServiceHandle {
             ));
         }
         self.climbing(request.connectors())?;
+        self.bounding(request.targets().iter().chain([request.origin()]))?;
         let outcome = crate::timing::host("metric-routing", || self.0.forced_walk(request))?;
         match &outcome {
             ForcedWalkOutcome::Bounded(bounded) => {

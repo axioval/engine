@@ -805,6 +805,12 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   separation with the object in the way, and never prove the sweep without
   it: either would stop the interval holding the walk. Without an approach
   `open` and the walking region are one, so plain routes are unchanged.
+  A point known only within a bound (`MetricPoint::within`, #544) goes
+  through `src/metric_routing/within.rs`: every query's bounds are widened by
+  the bounds of its ends, and a target not proven to stay in free floor
+  (`unsteady`) or on its floor (`unplaced`) is never placed, only counted by
+  its straight line. A new query must do both; `tests/bounded_points.rs` holds
+  each to the answers for sampled positions.
   `src/metric_routing/weighted.rs` answers weighted travel (on one level
   and, through `climb.rs`, across levels) and forced walks on one level
   (`axiolid-route` 0.3.5, axiolid/kernel#195, #196, #198): costed

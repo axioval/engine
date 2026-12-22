@@ -266,6 +266,17 @@ All notable changes are documented here. This project follows Semantic Versionin
   for a minimum distance, a clearance or a contact. A zero counts now only
   where the triangles meet by exact orientation signs, until
   [axiolid/kernel#517](https://github.com/axiolid/kernel/issues/517) ships.
+- `space-distance` with `measure: walking`, `escape-route`, walked `distance`
+  values and `component-visibility` start from a centre known only within a
+  rounding bound, where they left the object open as "known only within 0 m":
+  the walk is bounded, and a target in view or hidden, for every position the
+  centre may have, and refused where the surroundings are not proven free.
+  Bounds in messages keep two digits however small they are. New:
+  `MetricPoint::within`, `MetricRoutingService::bounds_points`,
+  `SightRequest::with_eye_within`, `SightSurvey::with_eye_within` and
+  `SightService::bounds_eyes`; a service that does not declare the two is
+  asked about exact points only
+  ([#544](https://github.com/axioval/engine/issues/544)).
 - `space-distance` with `measure: walking` and `escape-route` no longer
   measure a level's free floor, its erosion for the body and a map of the
   destinations again for every space, with the same outcomes: 24 spaces walk

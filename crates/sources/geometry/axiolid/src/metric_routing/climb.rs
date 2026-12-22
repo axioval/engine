@@ -63,7 +63,7 @@ use super::kept::{Against, Free};
 use super::weighted::{Costed, Map, climb_factor, costs_text, describe};
 use super::{
     LENGTH_ROUNDING, Level, Narrow, Prepared, Routing, Walks, holder, inner_point, length, plan,
-    rounded_up,
+    rounded_up, within,
 };
 use crate::connector::{self, Climb, Passable};
 use crate::walkable::{
@@ -348,7 +348,12 @@ impl Routing {
     }
 
     /// Places the targets on the reached levels.
-    fn place_all(prepared: &Prepared, tour: &Tour, targets: &[MetricPoint], step: f64) -> Placed {
+    fn place_all(
+        prepared: &Prepared,
+        tour: &Tour,
+        targets: &[MetricPoint],
+        (step, radius): (f64, f64),
+    ) -> Result<Placed, String> {
         let mut placed = Placed {
             on: vec![Vec::new(); tour.stages.len()],
             straight: Vec::new(),
@@ -361,13 +366,22 @@ impl Routing {
                     .iter()
                     .position(|stage| stage.level.holds(place))
                 {
-                    Some(stage) => placed.on[stage].push(index),
-                    None => placed.off.push(index),
+                    Some(stage) => {
+                        let Stage { domain, narrow, .. } = &tour.stages[stage];
+                        match within::unsteady(target, domain, narrow, radius)? {
+                            None => placed.on[stage].push(index),
+                            Some(reason) => placed.straight.push((index, reason)),
+                        }
+                    }
+                    None => match within::unplaced(prepared, target, place)? {
+                        None => placed.off.push(index),
+                        Some(reason) => placed.straight.push((index, reason)),
+                    },
                 },
                 Err(reason) => placed.straight.push((index, reason)),
             }
         }
-        placed
+        Ok(placed)
     }
 
     /// A distance map over a stage from some points, each starting at its
@@ -648,7 +662,7 @@ impl Routing {
             profile,
             &costed,
         )?;
-        let placed = Self::place_all(prepared, &tour, targets, step);
+        let placed = Self::place_all(prepared, &tour, targets, (step, radius))?;
         let from = plan(origin);
         let nodes = Self::nodes(&tour, Some((0, from)));
         let edges = Self::edges((prepared, walks), &tour, &nodes, targets, &placed, radius)?;
@@ -943,7 +957,7 @@ impl Routing {
             &costed,
         )?;
         let targets = request.targets();
-        let placed = Self::place_all(prepared, &tour, targets, step);
+        let placed = Self::place_all(prepared, &tour, targets, (step, radius))?;
         let nodes = Self::nodes(&tour, None);
         let edges = Self::edges((prepared, walks), &tour, &nodes, targets, &placed, radius)?;
         let sink = nodes.len();

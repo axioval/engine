@@ -856,3 +856,42 @@ fn a_forced_walk_bracket_is_ordered_and_converges_honestly() {
         Err(MetricRoutingError::Unavailable(_))
     ));
 }
+
+/// A service that does not bound points is not asked about one known only
+/// within a bound (#544).
+#[test]
+fn a_point_within_a_bound_is_refused_unless_the_service_bounds_points() {
+    struct Bounding(bool);
+    impl MetricRoutingService for Bounding {
+        fn route(
+            &self,
+            request: &MetricRouteRequest,
+        ) -> Result<MetricRouteOutcome, MetricRoutingError> {
+            assert!(self.0 || request.origin().within_metres() <= 0.0);
+            Err(MetricRoutingError::Unavailable("asked".into()))
+        }
+        fn bounds_points(&self) -> bool {
+            self.0
+        }
+    }
+    let at = |local: &str| {
+        let id = ObjectId::new(SourceId::new("cad", "m").unwrap(), local).unwrap();
+        MetricPoint::try_new(id, [0.0; 3]).unwrap()
+    };
+    assert!(at("a").within(-1.0).is_err() && at("a").within(f64::INFINITY).is_err());
+    let near = at("a").within(3e-9).unwrap();
+    let body = MobilityProfile::try_new(0.1, 2.0, 0.0, 0.0).unwrap();
+    let asked = |bounding: bool, from: &MetricPoint, to: &MetricPoint| {
+        let handle = MetricRoutingServiceHandle::new(Arc::new(Bounding(bounding)));
+        let request = MetricRouteRequest::new(from.clone(), to.clone(), body);
+        handle
+            .route(&request)
+            .unwrap_err()
+            .to_string()
+            .contains("asked")
+    };
+    assert!(asked(false, &at("a"), &at("b")));
+    assert!(asked(true, &near, &at("b")));
+    assert!(!asked(false, &near, &at("b")));
+    assert!(!asked(false, &at("b"), &near));
+}

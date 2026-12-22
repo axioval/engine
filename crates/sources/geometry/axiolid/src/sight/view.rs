@@ -62,6 +62,22 @@
 //!   once for all targets seen from one eye ([`Blocker`]).
 //!
 //! The work is counted in [`Steps`], a function of the shapes alone.
+//!
+//! An eye known only within a bound (#544) is looked from at all its
+//! positions, by the corners of a square holding them ([`eyes_within`]):
+//!
+//! - **Hidden**: a point `p` is hidden by a convex piece from exactly the
+//!   eyes `p + t·(q − p)` with `q` in the piece and `t ≥ 1`. For two such
+//!   eyes with `q`, `t` and `q'`, `t'`, a mean of weights `λ` and `λ'` is
+//!   `p + T·(q″ − p)` with `T = λt + λ't' ≥ 1` and `q″` a mean of `q` and
+//!   `q'`, so in the piece: these eyes form a convex set. A cell one piece
+//!   covers from each corner of the square is therefore hidden from every
+//!   point of it. The planes of the piece from all four corners bound one
+//!   region together, and the search covers the target with those.
+//! - **Visible**: the segments from two eyes to one witness are nowhere
+//!   farther apart than the eyes, so one in view from the measured eye is in
+//!   view from every position within `r` where no blocker comes within `r` of
+//!   the segment. The caller measures that (`steady`).
 
 use std::cell::{Cell, OnceCell};
 use std::collections::{HashMap, VecDeque};
@@ -110,7 +126,7 @@ impl Steps {
         self.taken.get()
     }
 
-    fn count(&self, steps: u64) {
+    pub(crate) fn count(&self, steps: u64) {
         self.taken.set(self.taken.get().saturating_add(steps));
     }
 
@@ -288,6 +304,8 @@ impl Plane {
 
 /// A convex polygon or solid that may cover cells.
 struct Piece {
+    /// Which of its blocker's pieces it is, from every eye alike.
+    of: [usize; 2],
     /// What it covers lies strictly on the positive side of each: the planes
     /// through the eye bounding its cone, and those of its faces turned to
     /// the eye, which lies on their other side. A ray into the cone meets
@@ -307,6 +325,9 @@ pub(crate) struct Blocker {
     walls: Vec<Wall>,
     pieces: Vec<Piece>,
 }
+
+/// A blocker as seen from each eye asked about, the measured one first.
+pub(crate) type Seen = Rc<Vec<Blocker>>;
 
 /// The triangles of `mesh` with area, relative to the eye.
 fn triangles(eye: Point3, mesh: &TriMesh, steps: &Steps) -> Result<Vec<Triangle>, Refusal> {
@@ -368,6 +389,10 @@ impl Blocker {
         };
         Ok(Self { walls, pieces })
     }
+
+    fn piece(&self, of: [usize; 2]) -> Option<&Piece> {
+        self.pieces.iter().find(|piece| piece.of == of)
+    }
 }
 
 /// A triangle's corners, as stated and relative to the eye.
@@ -405,20 +430,20 @@ fn polygons(own: &Triangles, steps: &Steps) -> Result<Vec<Piece>, Refusal> {
         if let Some(ring) = convex_quad(&own[first], &own[second], steps) {
             in_quad[first] = true;
             in_quad[second] = true;
-            out.extend(polygon(&ring, steps));
+            out.extend(polygon(&ring, [first, second], steps));
         }
         if steps.exhausted() {
             return Err(Refusal::Exhausted);
         }
     }
-    for ((_, corners), _) in own.iter().zip(&in_quad).filter(|(_, in_quad)| !**in_quad) {
-        out.extend(polygon(corners, steps));
+    for (index, (_, corners)) in own.iter().enumerate().filter(|(index, _)| !in_quad[*index]) {
+        out.extend(polygon(corners, [index; 2], steps));
     }
     Ok(out)
 }
 
 /// The piece of a convex ring, unless the eye lies on its plane.
-fn polygon(ring: &[Rc<Ray>], steps: &Steps) -> Option<Piece> {
+fn polygon(ring: &[Rc<Ray>], of: [usize; 2], steps: &Steps) -> Option<Piece> {
     let face = Plane::of_face([&ring[0], &ring[1], &ring[2]]);
     let side = face.eye_side(steps);
     if side == Sign::Zero {
@@ -428,6 +453,7 @@ fn polygon(ring: &[Rc<Ray>], steps: &Steps) -> Option<Piece> {
     let edge = |i: usize| Plane::of_eye(&ring[i], &ring[(i + 1) % n]);
     let inward = edge(0).side(&ring[2 % n], steps) == Sign::Positive;
     Some(Piece {
+        of,
         planes: (0..n)
             .map(|i| edge(i).flipped(!inward))
             .chain([face.flipped(side == Sign::Positive)])
@@ -468,6 +494,9 @@ fn convex_quad(
     let first = turn(0)?;
     (first != Sign::Zero && (1..4).all(|i| turn(i) == Some(first))).then(|| ring.map(Rc::clone))
 }
+
+/// The piece that is its whole blocker ([`Piece::of`]).
+const WHOLE: [usize; 2] = [usize::MAX; 2];
 
 /// A closed convex blocker the eye is strictly outside of, as one piece:
 /// its cone is bounded by the planes through the eye and two of its
@@ -537,7 +566,7 @@ fn solid(mesh: &TriMesh, own: &Triangles, steps: &Steps) -> Result<Option<Piece>
             return Err(Refusal::Exhausted);
         }
     }
-    Ok(Some(Piece { planes }))
+    Ok(Some(Piece { of: WHOLE, planes }))
 }
 
 /// A corner of a cell by its weights at the target triangle's corners,
@@ -616,6 +645,8 @@ impl Target {
 /// needed: a point is a corner of several triangles.
 struct Sheet<'p> {
     plane: &'p Plane,
+    /// The target as seen from the plane's eye.
+    target: &'p Target,
     values: OnceCell<Vec<Value>>,
 }
 
@@ -626,18 +657,19 @@ struct Value {
 }
 
 impl<'p> Sheet<'p> {
-    fn new(plane: &'p Plane) -> Self {
+    fn new(plane: &'p Plane, target: &'p Target) -> Self {
         Self {
             plane,
+            target,
             values: OnceCell::new(),
         }
     }
 
     /// The values at the target's points, one step each, counted once.
-    fn values(&self, target: &Target, steps: &Steps) -> &[Value] {
+    fn values(&self, steps: &Steps) -> &[Value] {
         self.values.get_or_init(|| {
-            steps.count(target.points.len() as u64);
-            target
+            steps.count(self.target.points.len() as u64);
+            self.target
                 .points
                 .iter()
                 .map(|ray| Value {
@@ -670,14 +702,14 @@ struct Row<'p> {
 }
 
 impl<'p> Row<'p> {
-    fn new(sheet: &'p Sheet<'p>, target: &'p Target, at: [usize; 3], steps: &Steps) -> Self {
-        let values = sheet.values(target, steps);
+    fn new(sheet: &'p Sheet<'p>, at: [usize; 3], steps: &Steps) -> Self {
+        let values = sheet.values(steps);
         let values = at.map(|point| &values[point]);
         Self {
             sheet,
             near: values.map(|value| value.near),
             values,
-            rays: at.map(|point| target.points[point].as_ref()),
+            rays: at.map(|point| sheet.target.points[point].as_ref()),
         }
     }
 
@@ -1098,43 +1130,82 @@ impl Around {
     }
 }
 
-/// Whether any part of `target` is in view from `eye`, past `blockers`:
-/// what `axiolid_inspect::line_of_sight` answers.
+/// The eye at the measured position and, where it is known only within
+/// `within` in plan, the corners of a square around it holding every position
+/// it may have.
+pub(crate) fn eyes_within(eye: Point3, within: f64) -> Vec<Point3> {
+    let mut eyes = vec![eye];
+    if within > 0.0 {
+        // One step past the rounded bound, so past the bound itself.
+        let [[west, east], [south, north]] =
+            [eye.x, eye.y].map(|at| [(at - within).next_down(), (at + within).next_up()]);
+        eyes.extend(
+            [(west, south), (east, south), (east, north), (west, north)]
+                .map(|(x, y)| Point3::new(x, y, eye.z)),
+        );
+    }
+    eyes
+}
+
+/// Whether any part of `target` is in view, past `blockers`: what
+/// `axiolid_inspect::line_of_sight` answers from one eye. Each blocker is
+/// given as seen from each of `eyes`, the measured one first
+/// ([`eyes_within`]); an answer holds from every position between the others.
+/// `steady` tells whether the segment from the measured eye to a point stays
+/// clear of every blocker from all of them, and is asked only then.
 pub(crate) fn line_of_sight(
-    eye: Point3,
+    eyes: &[Point3],
     target: &TriMesh,
-    blockers: &[Rc<Blocker>],
+    blockers: &[Seen],
+    steady: &dyn Fn(Point3) -> bool,
     steps: &Steps,
 ) -> Result<Sight, Refusal> {
-    if !eye.is_finite() {
+    if !eyes.iter().all(|eye| eye.is_finite()) {
         return Err(Refusal::NonFinite);
     }
-    let targets = triangles(eye, target, steps)?;
-    if targets.is_empty() {
-        return Err(Refusal::EmptyTarget);
-    }
-    let around = Around::new(eye, &targets);
+    let views = eyes
+        .iter()
+        .map(|eye| {
+            let targets = triangles(*eye, target, steps)?;
+            if targets.is_empty() {
+                return Err(Refusal::EmptyTarget);
+            }
+            Ok((Around::new(*eye, &targets), Target::new(&targets), targets))
+        })
+        .collect::<Result<Vec<_>, Refusal>>()?;
+    let Some((around, first, targets)) = views.first() else {
+        return Err(Refusal::NonFinite);
+    };
+    // Hidden from the corners is hidden from between them.
+    let corners = usize::from(views.len() > 1);
     let mut pieces: Vec<Sheets<'_>> = Vec::new();
     for (index, blocker) in blockers.iter().enumerate() {
-        pieces.extend(
-            blocker
-                .pieces
-                .iter()
-                .filter(|piece| !around.missed_by(piece, steps))
-                .map(|piece| Sheets {
+        for piece in &blocker[corners].pieces {
+            let mut planes = Vec::new();
+            let seen = views[corners..].iter().zip(&blocker[corners..]).all(
+                |((around, target, _), blocker)| {
+                    let Some(piece) = blocker.piece(piece.of) else {
+                        return false;
+                    };
+                    planes.extend(piece.planes.iter().map(|plane| Sheet::new(plane, target)));
+                    !around.missed_by(piece, steps)
+                },
+            );
+            if seen {
+                pieces.push(Sheets {
                     blocker: index,
-                    planes: piece.planes.iter().map(Sheet::new).collect(),
-                }),
-        );
+                    planes,
+                });
+            }
+        }
         if steps.exhausted() {
             return Err(Refusal::Exhausted);
         }
     }
-    let points = Target::new(&targets);
     let (mut cells, mut used) = (0, Vec::new());
     let mut open = None;
-    for (index, at) in points.triangles.iter().enumerate() {
-        let Some(regions) = regions(&pieces, (&points, *at), steps, &mut used)? else {
+    for (index, at) in first.triangles.iter().enumerate() {
+        let Some(regions) = regions(&pieces, *at, steps, &mut used)? else {
             // Covered whole, in one cell.
             cells += 1;
             if cells > CELLS {
@@ -1159,7 +1230,7 @@ pub(crate) fn line_of_sight(
     let mut walls: Vec<&Wall> = Vec::new();
     for blocker in blockers {
         walls.extend(
-            blocker
+            blocker[0]
                 .walls
                 .iter()
                 .filter(|wall| !around.clear_of(wall, steps)),
@@ -1168,14 +1239,15 @@ pub(crate) fn line_of_sight(
             return Err(Refusal::Exhausted);
         }
     }
-    witness(eye, &targets, open, &walls, steps)
+    let holds = |through: Point3| corners == 0 || steady(through);
+    witness(eyes[0], (targets, open), &walls, &holds, steps)
 }
 
 /// The pieces that may cover some of the target's triangle of corners `at`;
 /// `None` where one covers it all, the first of which joins `used`.
 fn regions<'p>(
     pieces: &'p [Sheets<'p>],
-    (target, at): (&'p Target, [usize; 3]),
+    at: [usize; 3],
     steps: &Steps,
     used: &mut Vec<usize>,
 ) -> Result<Option<Vec<Region<'p>>>, Refusal> {
@@ -1187,7 +1259,7 @@ fn regions<'p>(
         }
         let mut rows = Vec::with_capacity(piece.planes.len());
         for sheet in &piece.planes {
-            let row = Row::new(sheet, target, at, steps);
+            let row = Row::new(sheet, at, steps);
             if row.misses_all(steps) {
                 continue 'pieces;
             }
@@ -1208,12 +1280,13 @@ fn regions<'p>(
 }
 
 /// The first ray, over the target's triangles from `open` on and the points
-/// spread over each, that meets the triangle before every blocker.
+/// spread over each, that meets the triangle before every blocker and
+/// `holds` from every position of the eye.
 fn witness(
     eye: Point3,
-    targets: &Triangles,
-    open: usize,
+    (targets, open): (&Triangles, usize),
     walls: &[&Wall],
+    holds: &dyn Fn(Point3) -> bool,
     steps: &Steps,
 ) -> Result<Sight, Refusal> {
     // Barycentric weights: the centroid first, then a grid inside.
@@ -1254,6 +1327,7 @@ fn witness(
             }
             match walls.iter().find(|wall| wall.blocks(&ray, &own, steps)) {
                 Some(wall) => last = Some(wall),
+                None if !holds(through) => {}
                 None => {
                     return Ok(Sight::Visible {
                         through,

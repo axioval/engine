@@ -40,6 +40,9 @@ struct Scene {
     /// The component whose views take more than the service's budget, by
     /// the eastings of its eye.
     exhausting: Option<f64>,
+    /// How far every centre may lie from where it was measured, and whether
+    /// the sight service bounds views over that.
+    rounded: (f64, bool),
 }
 
 impl Scene {
@@ -54,6 +57,10 @@ fn evidence(locator: String) -> Evidence {
 }
 
 impl SightService for Scene {
+    fn bounds_eyes(&self) -> bool {
+        self.rounded.1
+    }
+
     fn assess_sight(&self, request: &SightRequest) -> Result<SightEvidence, SightError> {
         self.asked.lock().unwrap().push(request.clone());
         let target = request.target();
@@ -116,9 +123,12 @@ impl PlanSpanService for Scene {
         PlanCentre::try_new(
             object.clone(),
             [if object == &id("d2") { 5.0 } else { 1.0 }, 2.0],
-            0.0,
+            self.rounded.0,
             CentrePlacement::Inside,
-            evidence(format!("centre:{object}")),
+            Evidence {
+                exact: self.rounded.0 <= 0.0,
+                ..evidence(format!("centre:{object}"))
+            },
         )
     }
 }
@@ -252,6 +262,32 @@ fn a_door_hidden_by_a_wall_fails_and_one_visible_past_a_column_passes() {
         )]
     );
     assert_eq!(evaluation.findings()[0].related, [id("t1")]);
+}
+
+/// An eye over a centre known only within a rounding bound looks from every
+/// position it may have (#544), or from none where the service cannot.
+#[test]
+fn an_eye_over_a_rounded_centre_is_looked_from_within_its_bound() {
+    let look = |bounding: bool| {
+        let mut scene = Scene::default().with("t1", 6.0, Seen::HiddenBy("w"));
+        scene.rounded = (3e-9, bounding);
+        let scene = Arc::new(scene);
+        let evaluation = run_with(model(&scene), scene.clone(), &visibility("at-least", None));
+        #[allow(clippy::float_cmp)]
+        {
+            let asked = scene.asked.lock().unwrap();
+            assert_eq!(asked.is_empty(), !bounding, "{evaluation:#?}");
+            assert!(asked.iter().all(|asked| asked.eye_within_metres() == 3e-9));
+        }
+        evaluation
+    };
+    let evaluation = look(true);
+    assert_eq!(common::flagged(&evaluation), ["d"], "{evaluation:#?}");
+    assert!(evaluation.not_evaluated_outcomes().is_empty());
+    let evaluation = look(false);
+    assert!(evaluation.findings().is_empty());
+    let message = evaluation.not_evaluated_outcomes()[0].message();
+    assert!(message.contains("known only within a bound"), "{message}");
 }
 
 #[test]
@@ -434,6 +470,7 @@ fn generated_views_hold_parity() {
                     asked: Mutex::new(Vec::new()),
                     approximate: doors % 2 == 1,
                     exhausting: None,
+                    rounded: (0.0, false),
                 });
                 let model = model(&scene).object("p", "pillar").unreadable("p");
                 // `run_with` holds the template to the reference.

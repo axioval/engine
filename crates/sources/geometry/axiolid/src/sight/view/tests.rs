@@ -9,7 +9,11 @@ use axiolid_core::Point3;
 use axiolid_inspect::{Sight, line_of_sight_within};
 use axiolid_mesh::TriMesh;
 
-use super::{Blocker, Steps, line_of_sight};
+use axioval_engine::{SightOutcome, SightRequest, SightService};
+use axioval_ir::{ObjectId, SourceId};
+
+use super::{Blocker, Seen, Steps, eyes_within, line_of_sight};
+use crate::{AxiolidGeometry, AxiolidSightService};
 
 /// A small deterministic generator (splitmix64).
 struct Random(u64);
@@ -194,11 +198,11 @@ fn scene(random: &mut Random) -> (Point3, TriMesh, Vec<TriMesh>) {
 }
 
 fn seen(eye: Point3, target: &TriMesh, blockers: &[TriMesh], steps: &Steps) -> Sight {
-    let blockers: Vec<Rc<Blocker>> = blockers
+    let blockers: Vec<Seen> = blockers
         .iter()
-        .map(|mesh| Rc::new(Blocker::new(eye, mesh, steps).unwrap()))
+        .map(|mesh| Rc::new(vec![Blocker::new(eye, mesh, steps).unwrap()]))
         .collect();
-    line_of_sight(eye, target, &blockers, steps).unwrap()
+    line_of_sight(&[eye], target, &blockers, &|_| true, steps).unwrap()
 }
 
 /// `mesh` with a stray triangle far behind the eye: open, so the kernel takes
@@ -496,5 +500,105 @@ fn a_box_behind_the_target_does_not_hide_it() {
     assert_eq!(
         look(&[behind, before]),
         Sight::Hidden { occluders: vec![1] }
+    );
+}
+
+/// The square holds every position within the bound, its rounding too.
+#[test]
+fn the_corners_hold_every_position_of_the_eye() {
+    let eye = Point3::new(450_000.1, -1_350_000.3, 1.6);
+    assert_eq!(eyes_within(eye, 0.0), [eye]);
+    for within in [1e-12, 3e-9, 0.2] {
+        let eyes = eyes_within(eye, within);
+        assert_eq!((eyes.len(), eyes[0]), (5, eye));
+        for corner in &eyes[1..] {
+            assert!((corner.x - eye.x).abs() >= within && (corner.y - eye.y).abs() >= within);
+            assert_eq!(corner.z.to_bits(), eye.z.to_bits());
+        }
+        let turned = |k: usize| (eyes[k + 1] - eye, eyes[(k + 1) % 4 + 1] - eye);
+        assert!((0..4).map(turned).all(|(a, b)| a.x * b.y - a.y * b.x > 0.0));
+    }
+}
+
+/// An answer for an eye known only within a bound holds from every position
+/// sampled within it (#544): a target hidden is hidden there by an answer of
+/// its own or left undecided, never seen, and no sampled ray reaches it; one
+/// in view is in view through the same witness. Scenes are decided both
+/// ways, over bounds from nanometres to decimetres, and one decided for a
+/// wide bound is decided alike for the exact eye.
+#[test]
+fn a_view_from_an_eye_within_a_bound_holds_from_every_position() {
+    let id = |local: &str| ObjectId::new(SourceId::new("cad", "m").unwrap(), local).unwrap();
+    let mut random = Random(0x544);
+    let mut found = [[0; 3]; 3];
+    for index in 0..240 {
+        let (eye, target, blockers) = scene(&mut random);
+        let mut geometry = AxiolidGeometry::new().with_mesh(id("target"), target.clone());
+        let mut names = Vec::new();
+        for (at, blocker) in blockers.iter().enumerate() {
+            names.push(id(&format!("b{at}")));
+            geometry = geometry.with_mesh(names[at].clone(), blocker.clone());
+        }
+        let service = AxiolidSightService::new(geometry);
+        let look = |eye: Point3, within: f64| {
+            let request =
+                SightRequest::try_new([eye.x, eye.y, eye.z], id("target"), names.clone(), None)
+                    .and_then(|request| request.with_eye_within(within))
+                    .unwrap();
+            service
+                .assess_sight(&request)
+                .unwrap()
+                .outcome()
+                .cloned()
+                .unwrap()
+        };
+        let size = index % 3;
+        let within = [3e-9, 1e-3, 0.2][size];
+        let answer = look(eye, within);
+        let exact = look(eye, 0.0);
+        let kind = match (&answer, &exact) {
+            (SightOutcome::Visible { .. }, SightOutcome::Visible { .. }) => 0,
+            (SightOutcome::Hidden { .. }, SightOutcome::Hidden { .. }) => 1,
+            (SightOutcome::Undecided, _) => 2,
+            other => panic!("scene {index}: {other:?}"),
+        };
+        found[size][kind] += 1;
+        for _ in 0..6 {
+            let angle = random.within(0.0, std::f64::consts::TAU);
+            let far = within * [1.0, random.within(0.0, 1.0)][random.below(2)];
+            let moved = Point3::new(eye.x + far * angle.cos(), eye.y + far * angle.sin(), eye.z);
+            match &answer {
+                SightOutcome::Hidden { .. } => {
+                    assert!(
+                        !matches!(look(moved, 0.0), SightOutcome::Visible { .. }),
+                        "scene {index}"
+                    );
+                    assert_eq!(sampled(moved, &target, &blockers), 0, "scene {index}");
+                }
+                SightOutcome::Visible { through } => {
+                    // A small plate at the witness, seen by the exact search.
+                    let ray = Point3::from_array(*through) - moved;
+                    let (u, v) = super::super::across(ray.normalize());
+                    let at = moved + ray * (1.0 - 1e-7);
+                    let plate = TriMesh::new(
+                        vec![at + u * 1e-9, at + v * 1e-9, at - (u + v) * 1e-9],
+                        vec![0, 1, 2],
+                    );
+                    let answer = seen(moved, &plate, &blockers, &Steps::new(u64::MAX));
+                    // Too small a plate far out rounds to none.
+                    assert!(!matches!(answer, Sight::Hidden { .. }), "scene {index}");
+                }
+                SightOutcome::Undecided => {}
+            }
+        }
+    }
+    assert!(
+        found[0][0] > 15
+            && found[0][1] > 15
+            && found[1][0] > 15
+            && found[2][0] > 5
+            && found[1][1] > 5
+            && found[2][1] > 5,
+        "{found:?}"
     );
 }

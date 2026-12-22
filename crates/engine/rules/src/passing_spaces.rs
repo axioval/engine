@@ -28,7 +28,7 @@ use axioval_engine::{
 use axioval_ir::{Evidence, ObjectId};
 
 use crate::level_spacing::metres;
-use crate::space_distance::representative_point;
+use crate::space_distance::{fine, representative_point};
 use crate::support::{Parameters, Unavailable, invalid};
 
 /// Widens every searched piece of the route by this much at both ends, so
@@ -202,6 +202,17 @@ fn walk(
     let (origin, mut evidence) = representative_point(services.context, from)?;
     let (destination, cited) = representative_point(services.context, to)?;
     evidence.extend(cited);
+    // The passing places are measured along the walk from the points
+    // themselves.
+    for (point, object) in [(&origin, from), (&destination, to)] {
+        if point.within_metres() > 0.0 {
+            return Err(incomplete(message!(
+                "the centre of {object} is known only within {radius_metres} m, so no route starts or ends there",
+                object,
+                radius_metres = fine(point.within_metres())
+            )));
+        }
+    }
     let profile = MobilityProfile::try_new(ground.body / 2.0, passing.height, 0.0, 0.0)
         .map_err(|error| invalid(message!("walking profile: {error}", error)))?;
     let route = match services

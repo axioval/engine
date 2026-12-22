@@ -166,7 +166,8 @@ pub(crate) struct View {
 
 impl View {
     /// The view from the eye `eye_height` above the component's base over
-    /// its centre, of the targets within `radius`.
+    /// its centre, of the targets within `radius`. A centre known only
+    /// within a bound is looked from at every position it may have.
     #[allow(clippy::too_many_lines)] // One measurement, read in order.
     pub(crate) fn of(
         services: &Services<'_>,
@@ -182,16 +183,6 @@ impl View {
                 message!("the centre of {own} cannot be located: {error}", own, error),
             )
         })?;
-        if !centre.is_exact() {
-            return Err((
-                NotEvaluatedReason::IncompleteEvidence,
-                message!(
-                    "the centre of {own} is known only within {radius_metres} m, so the eye is not a point",
-                    own,
-                    radius_metres = centre.radius_metres()
-                ),
-            ));
-        }
         let extent = services
             .extents
             .measure_vertical_extent(own)
@@ -226,7 +217,9 @@ impl View {
         };
         let looked_at = except_own(&mut targets.all());
         let ask = |targets: &[ObjectId], past: Vec<ObjectId>| {
-            let answers = match SightSurvey::try_new(eye, targets.to_vec(), past, Some(radius)) {
+            let answers = match SightSurvey::try_new(eye, targets.to_vec(), past, Some(radius))
+                .and_then(|survey| survey.with_eye_within(centre.radius_metres()))
+            {
                 Ok(survey) => services.sight.survey_sights(&survey),
                 Err(error) => vec![Err(error); targets.len()],
             };

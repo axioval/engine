@@ -1398,7 +1398,8 @@ metric-routing service finds from the object's representative point up
 to each counterpart (`MetricRouteRequest::approaching`), the
 representative points being those `space-distance` walks between (the
 centre of the footprint, which must lie inside it, on the bottom of the
-vertical extent). A counterpart whose own body stands in the walking band
+vertical extent; one known only within a bound is walked from and to within
+it). A counterpart whose own body stands in the walking band
 (a wall-hung extinguisher, a cabinet) is walked up to: the walk ends where
 the body stands next to it and adds the straight reach from there to its
 representative point, so its centre inside its own body no longer leaves

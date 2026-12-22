@@ -1256,9 +1256,10 @@ pub use derivation::{
 };
 pub use derived::{ClassOutcome, Classifications};
 pub use derived_relationships::{
-    AdjacentSide, DERIVATIONS, DERIVED_RELATIONSHIP_PREFIX, Derivation, DerivationEntry,
-    DerivationParameter, DerivedRelationshipService, DerivedRelationshipServiceHandle, LevelFacts,
-    LevelMatch, across_face, across_side, across_stated, adjacent_side,
+    AdjacentSide, BOUNDING_REACH_METRES, DERIVATIONS, DERIVED_RELATIONSHIP_PREFIX, Derivation,
+    DerivationEntry, DerivationParameter, DerivedRelationshipService,
+    DerivedRelationshipServiceHandle, LevelFacts, LevelMatch, across_face, across_side,
+    across_stated, adjacent_side,
 };
 pub use discipline_map::{
     DisciplineMap, DisciplineMapError, DisciplineOrigin, DisciplineRule, UnmappedReason,
@@ -1378,8 +1379,8 @@ pub use relations::{
 };
 pub use relationships::{
     AbsentEndPolicy, CandidateUniverse, CompleteRelationshipEdges, CompleteRelationshipSelection,
-    RELATIONSHIP_KIND_PREFIX, RelationshipEdge, RelationshipEdgesRequest, RelationshipKind,
-    RelationshipQuery, RelationshipSelectionError, RelationshipSelectionRequest,
+    EdgeEnd, IncompleteEdge, RELATIONSHIP_KIND_PREFIX, RelationshipEdge, RelationshipEdgesRequest,
+    RelationshipKind, RelationshipQuery, RelationshipSelectionError, RelationshipSelectionRequest,
     RelationshipSelectionService, RelationshipSelectionServiceHandle, SemanticRelationship,
     TraversalDirection,
 };

@@ -23,9 +23,10 @@ use axiolid_measure::{WindingMesh, closest_point_on_triangle};
 use axiolid_mesh::{TriMesh, TriangleMeshView, audit_mesh};
 use axiolid_ray_mesh::intersect_triangle;
 use axioval_engine::{
-    CompleteRelationshipSelection, Derivation, DerivationStore, DerivedRelationshipService,
-    ProximityError, ProximityRequest, ProximityService, RelationshipQuery,
-    RelationshipSelectionError, RelationshipSelectionRequest, TraversalDirection,
+    Bounds3, CompleteRelationshipSelection, Derivation, DerivationStore,
+    DerivedRelationshipService, ProximityError, ProximityRequest, ProximityService,
+    RelationshipQuery, RelationshipSelectionError, RelationshipSelectionRequest,
+    TraversalDirection,
 };
 use axioval_ir::{Evidence, ObjectId};
 
@@ -1237,6 +1238,11 @@ impl DerivedRelationshipService for AxiolidDerivedRelationshipService {
         let mut evidence = vec![cite(format!("{identity}:derived-from:{anchor}:{scanned}"))];
         evidence.extend(walk.cited.into_iter().map(cite));
         CompleteRelationshipSelection::try_new(request.clone(), candidates, evidence)
+    }
+
+    fn enclosing_box(&self, object: &ObjectId) -> Option<Bounds3> {
+        let (min, max) = self.declared.possible_extent(object)?;
+        Bounds3::try_new(min, max).ok()
     }
 }
 

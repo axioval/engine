@@ -7474,6 +7474,149 @@ fn with_geometry_a_wall_without_stated_boundaries_relates_to_the_spaces_beside_i
     );
 }
 
+/// [`rooms_between_walls`] with wall #56 far off (x 30..30.2), room #26
+/// stating a `FireRating`, and `boundaries` between them.
+fn rooms_with_boundaries(boundaries: &str) -> String {
+    let wall = "IFCWALL('0000000000000000000056',$,$,$,$,#3,REP,$,$)";
+    rooms_between_walls().replace(
+        "ENDSEC;\nEND-ISO-10303-21;",
+        &format!(
+            "{}#100=IFCPROPERTYSINGLEVALUE('FireRating',$,IFCLABEL('EI 90'),$);\n\
+             #101=IFCPROPERTYSET('0000000000000000000101',$,'Pset_WallCommon',$,(#100));\n\
+             #102=IFCRELDEFINESBYPROPERTIES('0000000000000000000102',$,$,$,(#26),#101);\n\
+             {boundaries}ENDSEC;\nEND-ISO-10303-21;",
+            body(50, 30.1, 0.2, 3.0, wall),
+        ),
+    )
+}
+
+/// Space boundary #`id` of `space` given by `element`, `kind` physical or
+/// virtual.
+fn boundary(id: u32, space: &str, element: &str, kind: &str) -> String {
+    format!(
+        "#{id}=IFCRELSPACEBOUNDARY2NDLEVEL('0000000000000000000{id}',$,$,$,{space},{element},$,\
+         .{kind}.,.INTERNAL.,$,$);\n"
+    )
+}
+
+/// The issue's rule (#505) over `model`: every wall next to a room stating
+/// a fire rating, told by a `related` selector, states one itself.
+fn walls_next_to_a_rated_room(name: &str, model: &str) -> (Output, Value) {
+    let case = Case::new(name);
+    case.write("model.ifc", model);
+    let rated = json!({"kind": "property",
+        "propertySet": "axioval:example.ifc.pset-wall-common",
+        "property": "axioval:example.ifc.fire-rating",
+        "operator": "like", "value": {"type": "string", "value": "EI*"}});
+    case.geometry_rule_with(
+        &["model.ifc"],
+        &[("space", "IfcSpace"), ("wall", "IfcWall")],
+        (
+            "axioval:capability.property-exists",
+            &registry_signature("axioval:capability.property-exists"),
+        ),
+        json!({"kind": "allOf", "operands": [entity("wall"), {
+            "kind": "related",
+            "path": ["axioval:derived.adjacent-across"],
+            "quantifier": "any",
+            "selector": rated,
+        }]}),
+        json!({"property": {"type": "propertyReference",
+            "propertySet": "axioval:example.ifc.pset-wall-common",
+            "property": "axioval:example.ifc.fire-rating"}}),
+        &json!({}),
+        &[],
+    )
+}
+
+/// The objects left not evaluated, and why.
+fn open_objects(result: &Value) -> Vec<(String, String)> {
+    result["report"]["not_evaluated"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|outcome| {
+            (
+                outcome["object_id"]["local_id"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned(),
+                outcome["message"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn with_geometry_a_boundary_without_its_element_leaves_open_only_the_walls_it_may_omit() {
+    // The wall between the rooms states both its boundaries; the others
+    // state none and are answered by geometry.
+    let stated = format!(
+        "{}{}",
+        boundary(110, "#16", "#36", "PHYSICAL"),
+        boundary(111, "#26", "#36", "PHYSICAL"),
+    );
+    // A virtual boundary is given by no wall: every wall is decided.
+    let model = rooms_with_boundaries(&format!(
+        "{stated}{}{}",
+        boundary(112, "#16", "$", "VIRTUAL"),
+        boundary(113, "#26", "$", "VIRTUAL"),
+    ));
+    let (output, result) = walls_next_to_a_rated_room("geometry-boundary-virtual", &model);
+    assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
+    assert_eq!(finding_ids(&result), ["#36"], "{result:#}");
+    assert!(open_objects(&result).is_empty(), "{result:#}");
+    // A physical one of the room #26 may omit any wall near it: not #36,
+    // which bounds it already, nor #46 (4.2 m off) or #56 (21.8 m off).
+    let model = rooms_with_boundaries(&format!(
+        "{stated}{}",
+        boundary(112, "#26", "$", "PHYSICAL")
+    ));
+    let (_, result) = walls_next_to_a_rated_room("geometry-boundary-physical-far", &model);
+    assert_eq!(finding_ids(&result), ["#36"], "{result:#}");
+    assert!(open_objects(&result).is_empty(), "{result:#}");
+    // One of the room #16 may omit #46, which lies along it.
+    let model = rooms_with_boundaries(&format!(
+        "{stated}{}",
+        boundary(112, "#16", "$", "PHYSICAL")
+    ));
+    let (_, result) = walls_next_to_a_rated_room("geometry-boundary-physical-near", &model);
+    assert_eq!(finding_ids(&result), ["#36"], "{result:#}");
+    let open = open_objects(&result);
+    let [(object, message)] = open.as_slice() else {
+        panic!("one wall left open expected: {result:#}");
+    };
+    assert_eq!(object, "#46");
+    assert!(
+        message.contains(
+            "`IfcRelSpaceBoundary2ndLevel` #112 omits its required `RelatedBuildingElement`"
+        ),
+        "{message}"
+    );
+    // Walked from the rooms, the skipped instance is cited.
+    let (_, result) = derived_count_in(
+        &rooms_with_boundaries(&format!("{stated}{}", boundary(112, "#16", "$", "VIRTUAL"))),
+        "geometry-boundary-backward",
+        ("space", "IfcSpace"),
+        ("wall", "IfcWall"),
+        ("axioval:derived.adjacent-across", "backward"),
+        2,
+    );
+    // #16 lies along #36 and #46; #26 along #36 alone.
+    assert_eq!(finding_ids(&result), ["#26"], "{result:#}");
+    assert!(
+        result["report"]["findings"][0]["evidence"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["locator"]
+                .as_str()
+                .unwrap()
+                .ends_with("relationship-absent-end:#112:RelatedBuildingElement")),
+        "{result:#}"
+    );
+}
+
 /// The compartments of [`rooms_between_walls`] when the wall between the
 /// rooms states `rating` as its `FireRating`: compartments larger than
 /// `maximum` square metres are found.

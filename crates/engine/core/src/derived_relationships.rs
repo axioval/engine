@@ -26,17 +26,19 @@
 //! between two bodies sharing volume, so either direction reaches the same
 //! objects.
 
+use std::collections::BTreeMap;
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use axioval_ir::measured::{LocalizedText, en_de};
-use axioval_ir::{Evidence, ObjectId};
+use axioval_ir::{Evidence, ObjectId, SourceId};
 
+use crate::proximity::Bounds3;
 use crate::relationships::{
-    CandidateUniverse, CompleteRelationshipSelection, RelationshipKind, RelationshipQuery,
-    RelationshipSelectionError, RelationshipSelectionRequest, RelationshipSelectionService,
-    RelationshipSelectionServiceHandle, SemanticRelationship, TraversalDirection,
-    validate_selection,
+    AbsentEndPolicy, CandidateUniverse, CompleteRelationshipSelection, EdgeEnd, IncompleteEdge,
+    RelationshipKind, RelationshipQuery, RelationshipSelectionError, RelationshipSelectionRequest,
+    RelationshipSelectionService, RelationshipSelectionServiceHandle, SemanticRelationship,
+    TraversalDirection, validate_selection,
 };
 use crate::session::{SnapshotBoundService, SourceSnapshot};
 
@@ -753,6 +755,15 @@ pub trait DerivedRelationshipService: Send + Sync {
         derivation: &Derivation,
         request: &RelationshipSelectionRequest,
     ) -> Result<CompleteRelationshipSelection, RelationshipSelectionError>;
+
+    /// A box `object`'s body surely lies within, in world metres, chord
+    /// deviation included; `None` where the provider cannot state one (no
+    /// body, an unmeasured one), as the default does.
+    // gate: measures length
+    fn enclosing_box(&self, object: &ObjectId) -> Option<Bounds3> {
+        let _ = object;
+        None
+    }
 }
 
 /// Cloneable, type-erased derived-relationship service.
@@ -764,6 +775,13 @@ impl DerivedRelationshipServiceHandle {
     #[must_use]
     pub fn new(service: Arc<dyn DerivedRelationshipService>) -> Self {
         Self(service)
+    }
+
+    /// A box `object`'s body surely lies within
+    /// ([`DerivedRelationshipService::enclosing_box`]).
+    #[must_use]
+    pub fn enclosing_box(&self, object: &ObjectId) -> Option<Bounds3> {
+        crate::timing::host("derived-relationships", || self.0.enclosing_box(object))
     }
 
     /// Derives a selection and validates it as the relationship handle does,
@@ -816,9 +834,34 @@ pub(crate) struct RoutedRelationships {
     /// `objects` as a universe, built at the first stated-first answer and
     /// shared by every one after it (#428).
     pub(crate) universe: std::sync::OnceLock<Result<CandidateUniverse, RelationshipSelectionError>>,
+    /// The boxes bodies lie within, each asked once: read only where a
+    /// stated boundary omits an end (#505).
+    pub(crate) boxes: Mutex<BTreeMap<ObjectId, Option<Bounds3>>>,
 }
 
 impl RoutedRelationships {
+    /// Whether the bodies of `a` and `b` surely lie more than `metres`
+    /// apart: false where either body's place is unknown. The gap between
+    /// two enclosing boxes never exceeds the bodies' distance.
+    fn surely_apart(&self, a: &ObjectId, b: &ObjectId, metres: f64) -> bool {
+        let enclosing = |object: &ObjectId| {
+            let mut boxes = self
+                .boxes
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some(known) = boxes.get(object) {
+                return *known;
+            }
+            let asked = self.derived.enclosing_box(object);
+            boxes.insert(object.clone(), asked);
+            asked
+        };
+        match (enclosing(a), enclosing(b)) {
+            (Some(a), Some(b)) => a.gap(&b) > metres,
+            _ => false,
+        }
+    }
+
     /// The universe a stated-first answer looks through: the project's
     /// objects and the request's, built once per answer rather than once per
     /// step, and the project's own shared by every request within it.
@@ -860,13 +903,21 @@ impl RelationshipSelectionService for RoutedRelationships {
         request: &RelationshipSelectionRequest,
     ) -> Result<CompleteRelationshipSelection, RelationshipSelectionError> {
         if is_derived(request.query()) {
-            if let (Some(semantic), Some(derivation @ Derivation::AdjacentAcross { .. })) = (
+            if let (
+                Some(semantic),
+                Some(
+                    derivation @ Derivation::AdjacentAcross {
+                        tolerance_metres, ..
+                    },
+                ),
+            ) = (
                 &self.semantic,
                 Derivation::parse(request.query().relationship())?,
             ) {
                 return StatedFirst {
                     semantic,
-                    derived: &self.derived,
+                    routed: self,
+                    reach: tolerance_metres.max(BOUNDING_REACH_METRES),
                     universe: self.looked_through(request)?,
                     request,
                     identity: derivation.to_string(),
@@ -881,6 +932,18 @@ impl RelationshipSelectionService for RoutedRelationships {
                 "no semantic relationship service is registered".into(),
             )),
         }
+    }
+
+    /// A stated relationship's are the source's to tell; a derivation has
+    /// none to tell of.
+    fn incomplete_edges(
+        &self,
+        relationship: &SemanticRelationship,
+        source: &SourceId,
+    ) -> Option<Arc<[IncompleteEdge]>> {
+        self.semantic
+            .as_ref()?
+            .incomplete_edges(relationship, source)
     }
 
     /// A derived identity is never taken as closed (a stated-first answer
@@ -918,6 +981,14 @@ impl RelationshipSelectionService for RoutedRelationships {
     }
 }
 
+/// How far a space and an element must surely lie apart for the element not
+/// to be the end a space boundary of that space omits, in metres (#505).
+///
+/// An element giving a boundary touches the space, but models leave gaps: a
+/// finish, a lining, the void above a suspended ceiling. Two metres is well
+/// beyond them, and a greater reach would only leave more elements undecided.
+pub const BOUNDING_REACH_METRES: f64 = 2.0;
+
 /// `adjacent-across` answered from stated space boundaries first.
 ///
 /// An element whose source states a space boundary to it (the
@@ -928,9 +999,31 @@ impl RelationshipSelectionService for RoutedRelationships {
 /// and the elements geometry places beside it that state no boundary of
 /// their own. A refused stated answer refuses the whole answer: the stated
 /// boundary it could hold would win.
+///
+/// A boundary omitting an end the schema requires refuses only the answers
+/// that end may change (#505). A missing edge between a space and an element
+/// changes the element's answer, or the space's, unless
+///
+/// - the source rules one of them out as the missing end
+///   ([`IncompleteEdge`]: a virtual boundary is given by a virtual element
+///   or an opening, never by a wall);
+/// - the edge is stated already by another boundary, so nothing is missing;
+///   or
+/// - their bodies surely lie more than [`BOUNDING_REACH_METRES`] (or the
+///   request's tolerance, if greater) apart. A boundary is the part of a
+///   space's surface an element gives, so an element that far from a space
+///   does not bound it. A body whose place is unknown rules nothing out.
+///
+/// Every other answer may lack the edge and is refused, naming the instance.
+/// The instances passed over are cited as [`AbsentEndPolicy::Skip`] cites
+/// them. A service that cannot tell of its incomplete instances refuses as
+/// before, and a request that skips absent ends itself is not second-guessed.
 struct StatedFirst<'r> {
     semantic: &'r RelationshipSelectionServiceHandle,
-    derived: &'r DerivedRelationshipServiceHandle,
+    routed: &'r RoutedRelationships,
+    /// How far apart a space and an element surely are when the element
+    /// does not bound the space, in metres.
+    reach: f64,
     /// Every object of the project and of the request's universe.
     universe: CandidateUniverse,
     request: &'r RelationshipSelectionRequest,
@@ -1027,12 +1120,114 @@ impl StatedFirst<'_> {
             .as_str()
             .starts_with(DERIVED_RELATIONSHIP_PREFIX)
         {
-            self.derived.select(&request)?
+            self.routed.derived.select(&request)?
+        } else if self.incomplete(&from.source).is_some() {
+            // What the skipped instances may change is told apart by
+            // `settled`, for every answer built from this one.
+            self.semantic
+                .select(&request.with_absent_ends(AbsentEndPolicy::Skip))?
         } else {
             self.semantic.select(&request)?
         };
         evidence.extend(answer.evidence().iter().cloned());
         Ok(answer.candidates().to_vec())
+    }
+
+    /// The boundaries of `source` that omit an end, where the request
+    /// refuses on them and the source can tell of them.
+    fn incomplete(&self, source: &SourceId) -> Option<Arc<[IncompleteEdge]>> {
+        if self.request.absent_ends() == AbsentEndPolicy::Skip {
+            return None;
+        }
+        self.semantic
+            .incomplete_edges(&RelationshipKind::SpaceBoundary.relationship(), source)
+            .filter(|edges| !edges.is_empty())
+    }
+
+    /// Whether no boundary omitting an end may add an edge between `object`
+    /// and an object outside `known`: `object` standing as a space where
+    /// `space`, else as an element bounding one.
+    ///
+    /// # Errors
+    ///
+    /// The first instance that may, named with the object it may relate.
+    fn settled(
+        &self,
+        object: &ObjectId,
+        space: bool,
+        known: &[ObjectId],
+    ) -> Result<(), RelationshipSelectionError> {
+        let Some(edges) = self.incomplete(&object.source) else {
+            return Ok(());
+        };
+        // Instances share the lists of what they may omit: each is read
+        // once.
+        let mut allows: Vec<(*const ObjectId, bool)> = Vec::new();
+        let mut cleared: Vec<*const ObjectId> = Vec::new();
+        let mut apart: std::collections::BTreeSet<&ObjectId> = std::collections::BTreeSet::new();
+        for edge in edges.iter() {
+            let (own, other) = if space {
+                (&edge.relating, &edge.related)
+            } else {
+                (&edge.related, &edge.relating)
+            };
+            let stands = match own {
+                EdgeEnd::Stated(objects) => objects.contains(object),
+                EdgeEnd::Omitted(objects) => {
+                    let list = objects.as_ptr();
+                    if let Some((_, allowed)) = allows.iter().find(|(seen, _)| *seen == list) {
+                        *allowed
+                    } else {
+                        let allowed = objects.binary_search(object).is_ok();
+                        allows.push((list, allowed));
+                        allowed
+                    }
+                }
+            };
+            if !stands {
+                continue;
+            }
+            // An element naming a space the instance omits states a boundary,
+            // so geometry must not answer for it even where no space lies
+            // near.
+            if !space
+                && known.is_empty()
+                && matches!((own, other), (EdgeEnd::Stated(_), EdgeEnd::Omitted(_)))
+            {
+                return Err(RelationshipSelectionError::Unavailable(format!(
+                    "{}: {}, so which space {object} bounds is unknown",
+                    self.identity, edge.instance,
+                )));
+            }
+            let others: &[ObjectId] = match other {
+                EdgeEnd::Stated(objects) => objects,
+                EdgeEnd::Omitted(objects) => {
+                    if cleared.contains(&objects.as_ptr()) {
+                        continue;
+                    }
+                    objects
+                }
+            };
+            for candidate in others {
+                if candidate == object || known.contains(candidate) || apart.contains(candidate) {
+                    continue;
+                }
+                if !self.routed.surely_apart(object, candidate, self.reach) {
+                    return Err(RelationshipSelectionError::Unavailable(format!(
+                        "{}: {}, so whether {} is beside {} is unknown",
+                        self.identity,
+                        edge.instance,
+                        if space { candidate } else { object },
+                        if space { object } else { candidate },
+                    )));
+                }
+                apart.insert(candidate);
+            }
+            if let EdgeEnd::Omitted(objects) = other {
+                cleared.push(objects.as_ptr());
+            }
+        }
+        Ok(())
     }
 
     /// The spaces whose stated boundaries name `element`.
@@ -1055,6 +1250,7 @@ impl StatedFirst<'_> {
         evidence: &mut Vec<Evidence>,
     ) -> Result<Vec<ObjectId>, RelationshipSelectionError> {
         let stated = self.stated(element, evidence)?;
+        self.settled(element, false, &stated)?;
         if !stated.is_empty() {
             evidence.push(Evidence::exact(
                 element.source.clone(),
@@ -1090,9 +1286,13 @@ impl StatedFirst<'_> {
             // An element stating boundaries is answered by them alone, and
             // they do not name this space, or it would be listed already.
             if !elements.contains(&element) && self.stated(&element, evidence)?.is_empty() {
+                // A boundary it lacks to another space would take it from
+                // this one; one it lacks to this space changes nothing.
+                self.settled(&element, false, std::slice::from_ref(space))?;
                 elements.push(element);
             }
         }
+        self.settled(space, true, &elements)?;
         Ok(elements)
     }
 }

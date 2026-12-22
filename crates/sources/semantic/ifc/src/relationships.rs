@@ -28,9 +28,9 @@ use std::sync::{Arc, Mutex};
 
 use axioval_engine::{
     AbsentEndPolicy, CandidateUniverse, CompleteRelationshipEdges, CompleteRelationshipSelection,
-    DerivationError, DerivationKind, DerivationStore, DerivationVersion, Inputs, Precision,
-    RELATIONSHIP_KIND_PREFIX, RelationshipEdge, RelationshipEdgesRequest, RelationshipKind,
-    RelationshipQuery, RelationshipSelectionError, RelationshipSelectionRequest,
+    DerivationError, DerivationKind, DerivationStore, DerivationVersion, EdgeEnd, IncompleteEdge,
+    Inputs, Precision, RELATIONSHIP_KIND_PREFIX, RelationshipEdge, RelationshipEdgesRequest,
+    RelationshipKind, RelationshipQuery, RelationshipSelectionError, RelationshipSelectionRequest,
     RelationshipSelectionService, RelationshipSelectionServiceHandle, SemanticRelationship,
     SourceSnapshot, TraversalDirection,
 };
@@ -39,6 +39,7 @@ use ifc_model::{EntityId, Model, Value};
 use ifc_schema::{Schema, TypeKind};
 
 use crate::release::Release;
+use crate::resources::is_object;
 
 /// End slots of one concrete relationship entity type.
 #[derive(Clone, Debug)]
@@ -85,6 +86,9 @@ pub(crate) struct IfcRelationshipService {
     /// (#443), the same for every check of it, so kept with the source
     /// rather than in a check's derivation store.
     cache: Mutex<BTreeMap<String, Result<Arc<EdgeIndex>, RelationshipSelectionError>>>,
+    /// Each relationship type's instances omitting a required end, with the
+    /// objects each may omit, read once.
+    incomplete: Mutex<BTreeMap<String, Option<Arc<[IncompleteEdge]>>>>,
 }
 
 /// The model of a universe read by entity, compared and hashed by its
@@ -218,6 +222,7 @@ impl IfcRelationshipService {
             model,
             snapshots,
             cache: Mutex::new(BTreeMap::new()),
+            incomplete: Mutex::new(BTreeMap::new()),
         }
     }
 
@@ -302,6 +307,27 @@ impl RelationshipSelectionService for IfcRelationshipService {
         true
     }
 
+    /// The instances of the type omitting a required end, each with the
+    /// session's objects the omitted attribute's declared type admits. A
+    /// boundary stated `VIRTUAL` admits a virtual element or an opening
+    /// only ([`missing_kinds`]). `None` where the type itself is refused.
+    fn incomplete_edges(
+        &self,
+        relationship: &SemanticRelationship,
+        source: &axioval_ir::SourceId,
+    ) -> Option<Arc<[IncompleteEdge]>> {
+        if source != self.snapshots[0].source() {
+            return None;
+        }
+        let index = self.index(relationship.as_str()).ok()?;
+        self.incomplete
+            .lock()
+            .ok()?
+            .entry(index.type_name.clone())
+            .or_insert_with(|| self.read_incomplete(&index))
+            .clone()
+    }
+
     /// Every edge of the type whose two ends lie in the universe, read from
     /// the same index and refused on the same grounds as a selection.
     fn edges(
@@ -336,7 +362,125 @@ impl RelationshipSelectionService for IfcRelationshipService {
     }
 }
 
+/// Which objects an omitted related end may be, beside its declared type.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+enum MissingKinds {
+    /// Any the attribute's type admits.
+    Declared,
+    /// A virtual element or an opening.
+    Virtual,
+}
+
+/// What `instance` states of the related end it omits.
+///
+/// `IfcRelSpaceBoundary.PhysicalOrVirtualBoundary` is required in every
+/// release. The entity's own rule (`WR1` in IFC2X3, `CorrectPhysOrVirt` in
+/// IFC4 and IFC4X3) lets a `VIRTUAL` boundary be given by an
+/// `IfcVirtualElement` (or, from IFC4, an `IfcOpeningElement`) alone, so a
+/// wall is never what one omits. A `PHYSICAL` one is given by any other
+/// element and `NOTDEFINED` states nothing; both, and a value that is no
+/// enumerator, admit every element.
+fn missing_kinds(schema: &Schema, type_name: &str, instance: &ifc_model::Entity) -> MissingKinds {
+    let stated = schema
+        .attribute_names(type_name)
+        .iter()
+        .position(|name| *name == "PhysicalOrVirtualBoundary")
+        .and_then(|slot| instance.attribute(slot));
+    match stated {
+        Some(Value::Enum(value)) if value.eq_ignore_ascii_case("VIRTUAL") => MissingKinds::Virtual,
+        _ => MissingKinds::Declared,
+    }
+}
+
 impl IfcRelationshipService {
+    /// Every instance of `index` omitting a required end, `None` where one
+    /// cannot be read.
+    fn read_incomplete(&self, index: &EdgeIndex) -> Option<Arc<[IncompleteEdge]>> {
+        let schema = self.release.schema;
+        let source = self.snapshots[0].source();
+        let object = |id: EntityId| ObjectId::new(source.clone(), id.to_string()).ok();
+        let mut lists: BTreeMap<(String, MissingKinds), Arc<[ObjectId]>> = BTreeMap::new();
+        let mut admitted = |declared: &str, kinds: MissingKinds| -> Option<Arc<[ObjectId]>> {
+            let key = (declared.to_owned(), kinds);
+            if let Some(list) = lists.get(&key) {
+                return Some(Arc::clone(list));
+            }
+            let mut types: BTreeMap<&str, bool> = BTreeMap::new();
+            let mut objects = Vec::new();
+            for (id, entity) in self.model.iter() {
+                let name: &str = &entity.type_name;
+                let admits = *types.entry(name).or_insert_with(|| {
+                    is_object(self.release, name)
+                        && schema.accepts_type(declared, name)
+                        && (kinds == MissingKinds::Declared
+                            || schema.is_a(name, "IfcVirtualElement")
+                            || schema.is_a(name, "IfcFeatureElementSubtraction"))
+                });
+                if admits {
+                    objects.push(object(id)?);
+                }
+            }
+            objects.sort();
+            let list: Arc<[ObjectId]> = objects.into();
+            lists.insert(key, Arc::clone(&list));
+            Some(list)
+        };
+        let mut edges = Vec::new();
+        let mut read = BTreeSet::new();
+        for absent in &index.absent {
+            // One instance may omit several ends; it is read once, whole.
+            if !read.insert(absent.instance) {
+                continue;
+            }
+            let entity = self.model.get(absent.instance)?;
+            let ends = ends_of(schema, &absent.type_name).ok()?;
+            let attributes = schema.attributes(&absent.type_name);
+            let declared = |slot: usize| attributes.get(slot).map(|a| a.type_name.as_str());
+            let relating = if is_absent(entity.attribute(ends.relating)) {
+                EdgeEnd::Omitted(admitted(declared(ends.relating)?, MissingKinds::Declared)?)
+            } else {
+                let end = single_end(
+                    &self.model,
+                    absent.instance,
+                    entity.attribute(ends.relating),
+                )
+                .ok()?;
+                EdgeEnd::Stated(vec![object(end)?])
+            };
+            let instance = format!(
+                "`{}` {} omits its required `{}`",
+                absent.type_name, absent.instance, absent.attribute
+            );
+            let kinds = missing_kinds(schema, &absent.type_name, entity);
+            for (slot, optional, _) in &ends.related {
+                let value = entity.attribute(*slot);
+                let related = if is_absent(value) {
+                    if *optional {
+                        continue;
+                    }
+                    EdgeEnd::Omitted(admitted(declared(*slot)?, kinds)?)
+                } else if matches!(relating, EdgeEnd::Omitted(_)) {
+                    EdgeEnd::Stated(
+                        end_list(&self.model, absent.instance, value)
+                            .ok()?
+                            .into_iter()
+                            .map(object)
+                            .collect::<Option<_>>()?,
+                    )
+                } else {
+                    // Both ends stated: the index holds the edge.
+                    continue;
+                };
+                edges.push(IncompleteEdge {
+                    instance: instance.clone(),
+                    relating: relating.clone(),
+                    related,
+                });
+            }
+        }
+        Some(edges.into())
+    }
+
     /// The completeness proof of an answer from `relationship`, the
     /// instances it used, and every instance skipped for an absent end.
     fn evidence(&self, relationship: &EdgeIndex, used: BTreeSet<EntityId>) -> Vec<Evidence> {

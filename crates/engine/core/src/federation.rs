@@ -194,6 +194,17 @@ impl RelationshipSelectionService for Router<RelationshipSelectionServiceHandle>
             .all(|(_, member)| member.closes_chains(relationship))
     }
 
+    /// The member holding `source` tells of its own instances.
+    fn incomplete_edges(
+        &self,
+        relationship: &crate::SemanticRelationship,
+        source: &SourceId,
+    ) -> Option<Arc<[crate::IncompleteEdge]>> {
+        self.member(source)?
+            .1
+            .incomplete_edges(relationship, source)
+    }
+
     /// Each member lists the edges among its own part of the universe; no
     /// member relates objects it does not hold, so the union is complete.
     fn edges(

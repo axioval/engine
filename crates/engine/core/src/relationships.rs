@@ -620,6 +620,32 @@ impl RelationshipEdgesRequest {
     }
 }
 
+/// One end of a relationship instance that omits an end its source's schema
+/// requires ([`IncompleteEdge`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EdgeEnd {
+    /// The objects the instance states there.
+    Stated(Vec<ObjectId>),
+    /// The instance states nothing there. The missing object is one of
+    /// these, sorted, or none of the source: every object the source's
+    /// schema and what the instance states of itself allow. The list is
+    /// shared by the instances that allow the same objects.
+    Omitted(Arc<[ObjectId]>),
+}
+
+/// A relationship instance that omits an end its source's schema requires,
+/// and which objects each end may be (#505).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IncompleteEdge {
+    /// The instance and the end it omits, in the source's words, for a
+    /// message (`IfcRelSpaceBoundary` #45 omits its required end).
+    pub instance: String,
+    /// The relating end.
+    pub relating: EdgeEnd,
+    /// The related end.
+    pub related: EdgeEnd,
+}
+
 /// Trusted adapter seam for complete relationship-based candidate selection.
 pub trait RelationshipSelectionService: Send + Sync {
     /// Exact source snapshots used to construct this service.
@@ -653,6 +679,25 @@ pub trait RelationshipSelectionService: Send + Sync {
     fn closes_chains(&self, relationship: &SemanticRelationship) -> bool {
         let _ = relationship;
         false
+    }
+
+    /// Every instance of `relationship` in `source` that omits an end the
+    /// schema requires, those [`AbsentEndPolicy::Skip`] passes over: empty
+    /// when every instance is complete.
+    ///
+    /// A caller that knows more of the objects than the source states of
+    /// the instance (where their bodies lie, say) tells from it which
+    /// answers a missing end may change (#505). `None` is a service that
+    /// cannot tell, as the default does: any object may then be the missing
+    /// end of an instance it refuses on.
+    // gate: reads
+    fn incomplete_edges(
+        &self,
+        relationship: &SemanticRelationship,
+        source: &SourceId,
+    ) -> Option<Arc<[IncompleteEdge]>> {
+        let _ = (relationship, source);
+        None
     }
 
     /// Lists every edge of a relationship within the request's universe.
@@ -695,6 +740,17 @@ impl RelationshipSelectionServiceHandle {
     #[must_use]
     pub fn closes_chains(&self, relationship: &SemanticRelationship) -> bool {
         self.0.closes_chains(relationship)
+    }
+
+    /// The instances of `relationship` in `source` that omit a required end
+    /// ([`RelationshipSelectionService::incomplete_edges`]).
+    #[must_use]
+    pub fn incomplete_edges(
+        &self,
+        relationship: &SemanticRelationship,
+        source: &SourceId,
+    ) -> Option<Arc<[IncompleteEdge]>> {
+        self.0.incomplete_edges(relationship, source)
     }
 
     /// Lists edges and validates their request binding, order and evidence.

@@ -30,6 +30,20 @@ All notable changes are documented here. This project follows Semantic Versionin
   by which a host declares the surfaces that are volumes walked in; the IFC
   host declares every `IfcSpace`
   ([#514](https://github.com/axioval/engine/issues/514)).
+- One `IfcRelSpaceBoundary` without its required `RelatedBuildingElement` no
+  longer leaves every wall undecided under `axioval:derived.adjacent-across`.
+  An element is answered from its own stated boundaries, or from geometry
+  where it states none, unless it may be the missing end: a `VIRTUAL`
+  boundary is given by a virtual element or an opening only, never by a wall
+  or slab, and any other by an element that does not bound the space already
+  and whose body is not surely more than 2 m (or the tolerance, if greater)
+  from it. Those elements, and a space that may lack one walked `backward`,
+  stay not evaluated, naming the instance; instances passed over are cited.
+  Strict requests for the stated relationship itself refuse as before. New
+  in the source-neutral contract, with defaults that keep an adapter as it
+  was: `RelationshipSelectionService::incomplete_edges` (`IncompleteEdge`,
+  `EdgeEnd`) and `DerivedRelationshipService::enclosing_box`
+  ([#505](https://github.com/axioval/engine/issues/505)).
 - A concept bound to a class the model's IFC release lacks, while another
   supported release declares it (`IfcDuctSegment` in an IFC2X3 model), selects
   nothing from that source instead of leaving every object of it invalid

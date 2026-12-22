@@ -185,6 +185,23 @@ edges that exist instead and cites every skipped instance as
 parameter `skip_absent_relationship_ends` opts a rule in; the default stays
 strict.
 
+`RelationshipSelectionServiceHandle::incomplete_edges` lists those instances
+with the objects each omitted end may be (`IncompleteEdge`), so an answer that
+a missing edge cannot change need not be refused. The attribute's declared type
+bounds them (`IfcElement` for `RelatedBuildingElement`), and for a space
+boundary so does its `PhysicalOrVirtualBoundary`, required in every release:
+
+| Stated | The omitted `RelatedBuildingElement` may be |
+|---|---|
+| `VIRTUAL` | an `IfcVirtualElement` or an opening (`IfcFeatureElementSubtraction`), as the entity's rule `CorrectPhysOrVirt` demands; never a wall, a slab or another physical element |
+| `PHYSICAL`, `NOTDEFINED` or nothing readable | any `IfcElement` |
+
+IFC4 and IFC4X3 require `RelatedBuildingElement`. IFC2X3 declares it
+optional, so a boundary there leaving it `$` omits nothing and refuses nothing;
+only one without its `RelatingSpace` does. `adjacent-across` reads this list
+(see [typed host services](./services.md)); every other reader of the stated
+relationship refuses or skips as above.
+
 The session also registers a `SourceIntegrityServiceHandle`. Its scan uses the
 same end reader, so it always lists exactly the instances a strict request
 refuses on: an absent required end is a `relationship.absent-required-end`

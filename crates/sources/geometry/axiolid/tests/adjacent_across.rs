@@ -261,3 +261,79 @@ fn an_element_neither_a_straight_wall_nor_a_flat_slab_refuses() {
         "{refused:?}"
     );
 }
+
+/// A box turned by the unit direction `(c, s)` about its corner and moved to
+/// `at`.
+fn turned(size: [f64; 3], (c, s): (f64, f64), at: [f64; 3]) -> TriMesh {
+    let (points, indices) = parts([0.0; 3], size);
+    let points = points
+        .into_iter()
+        .map(|p| {
+            Point3::new(
+                at[0] + c * p.x - s * p.y,
+                at[1] + s * p.x + c * p.y,
+                at[2] + p.z,
+            )
+        })
+        .collect();
+    TriMesh::new(points, indices)
+}
+
+/// The box a missing boundary end is ruled out by (#505) encloses the body,
+/// its chord deviation included, so the gap between two boxes never exceeds
+/// the distance of any two points of the bodies.
+#[test]
+fn an_enclosing_box_never_puts_two_bodies_farther_apart_than_they_are() {
+    let half = std::f64::consts::FRAC_1_SQRT_2;
+    let turns = [
+        (1.0, 0.0),
+        (0.6, 0.8),
+        (3.0_f64.sqrt() / 2.0, 0.5),
+        (half, -half),
+        (-0.8, 0.6),
+    ];
+    let points = |mesh: &TriMesh| {
+        use axiolid_mesh::TriangleMeshView;
+        (0..mesh.position_count())
+            .map(|index| mesh.position(index))
+            .collect::<Vec<_>>()
+    };
+    for origin in [[0.0, 0.0, 0.0], [3_500_000.0, 5_600_000.0, 40.0]] {
+        for wall_turn in turns {
+            for room_turn in turns {
+                for step in 0..12 {
+                    let away = f64::from(step) * 0.7 - 3.0;
+                    let wall = turned([6.0, 0.2, 3.0], wall_turn, origin);
+                    let room = turned(
+                        [4.0, 3.0, 2.5],
+                        room_turn,
+                        [origin[0] + away, origin[1] + away * 0.5, origin[2] + 1.0],
+                    );
+                    let deviation = 0.05;
+                    let nearest = points(&wall)
+                        .iter()
+                        .flat_map(|a| points(&room).into_iter().map(move |b| (*a - b).length()))
+                        .fold(f64::INFINITY, f64::min);
+                    let handle = service(
+                        AxiolidGeometry::new()
+                            .with_mesh(id("w"), wall)
+                            .with_tessellated_mesh(id("a"), room, deviation),
+                        &["a"],
+                    );
+                    let (wall, room) = (
+                        handle.enclosing_box(&id("w")).unwrap(),
+                        handle.enclosing_box(&id("a")).unwrap(),
+                    );
+                    // The true room may bulge past its mesh by the deviation.
+                    assert!(
+                        wall.gap(&room) <= (nearest - deviation).max(0.0) + 1e-9,
+                        "{wall_turn:?} {room_turn:?} {away}"
+                    );
+                }
+            }
+        }
+    }
+    // A body with no known place has no box.
+    let handle = service(geometry(), SPACES);
+    assert!(handle.enclosing_box(&id("nowhere")).is_none());
+}

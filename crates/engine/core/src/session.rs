@@ -713,6 +713,7 @@ impl EvidenceSession {
                         .map(|object| object.id.clone())
                         .collect(),
                     universe: std::sync::OnceLock::new(),
+                    boxes: std::sync::Mutex::default(),
                 },
             )));
         Ok(self)

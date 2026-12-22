@@ -1,11 +1,14 @@
-//! The one-of parameter groups of measured values and member lists: which
-//! parameters a request must state one alternative of, as data.
+//! What the parameters of measured values and member lists need of each
+//! other, as data: the one-of groups, which parameters a request must state
+//! one alternative of, and which parameter is taken only with another.
 //!
-//! The registry refuses a name by this table ([`super::parse`]), the engine
-//! refuses a bound call by it, and the authoring catalogue lists it, so the
+//! The registry refuses a name by these tables ([`super::parse`]), the engine
+//! refuses a bound call by them, and the authoring catalogue lists them, so the
 //! three cannot differ.
 
 use std::collections::BTreeSet;
+
+use serde::Serialize;
 
 use super::{MeasuredArgument, MeasuredCall, MeasuredDescriptor, MeasuredError};
 
@@ -132,7 +135,104 @@ const ONE_OF: &[(&[&str], Alternatives)] = &[
     ),
 ];
 
+/// One parameter that is taken only with another.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct ParameterNeed {
+    /// The parameter, by its key.
+    pub parameter: &'static str,
+    /// The parameter it is stated with.
+    pub needs: &'static str,
+}
+
+/// Every measured value one of whose parameters says nothing without
+/// another, and those parameters. One the value takes whatever else it
+/// states is none, nor is one a chosen option decides (`face=facing` and
+/// its `direction`), which the registry checks by the option.
+const NEEDS: &[(&[&str], &[ParameterNeed])] = &[
+    // Which objects bound the outline, reached by a path.
+    (
+        &["above_terrain", "mean_terrain_height"],
+        &[ParameterNeed {
+            parameter: "outline_path",
+            needs: "outline",
+        }],
+    ),
+    // Each body's side a distance is measured to, never one alone.
+    (
+        &["distance"],
+        &[
+            ParameterNeed {
+                parameter: "subject_surface",
+                needs: "counterpart_surface",
+            },
+            ParameterNeed {
+                parameter: "counterpart_surface",
+                needs: "subject_surface",
+            },
+        ],
+    ),
+    // The property naming the type, read from a related object.
+    (
+        &["light_area", "light_size", "light_step"],
+        &[ParameterNeed {
+            parameter: "light_type_path",
+            needs: "light_type",
+        }],
+    ),
+    // The roofs, and the share of their rise that counts.
+    (
+        &[
+            "setback_area",
+            "setback_depth",
+            "setback_outside_area",
+            "setback_overlap_area",
+        ],
+        &[
+            ParameterNeed {
+                parameter: "roof",
+                needs: "roof_share",
+            },
+            ParameterNeed {
+                parameter: "roof_share",
+                needs: "roof",
+            },
+        ],
+    ),
+    // The ramps that are a floor, and how near they stand.
+    (
+        &["threshold_step"],
+        &[
+            ParameterNeed {
+                parameter: "ramps",
+                needs: "ramp_reach",
+            },
+            ParameterNeed {
+                parameter: "ramp_reach",
+                needs: "ramps",
+            },
+        ],
+    ),
+    // The path to a space's doors, and which of its objects are doors.
+    (
+        &["travel_distance"],
+        &[ParameterNeed {
+            parameter: "doors",
+            needs: "door_kinds",
+        }],
+    ),
+];
+
 impl MeasuredDescriptor {
+    /// The value's parameters taken only with another, none for most: a
+    /// request stating one without the other is refused.
+    #[must_use]
+    pub fn needs(&self) -> &'static [ParameterNeed] {
+        NEEDS
+            .iter()
+            .find(|(names, _)| names.contains(&self.name))
+            .map_or(&[], |(_, needs)| *needs)
+    }
+
     /// The value's one-of group, if it has one: of all the parameters the
     /// alternatives name, a request states exactly those of one
     /// alternative. Each of them is listed as not required, since no
@@ -147,6 +247,37 @@ impl MeasuredDescriptor {
 }
 
 impl MeasuredCall {
+    /// Whether the call states what its parameters need of each other: one
+    /// alternative of its one-of group ([`Self::check_one_of`]), and beside
+    /// a parameter taken only with another, the other
+    /// ([`MeasuredDescriptor::needs`]).
+    ///
+    /// # Errors
+    ///
+    /// The parameters missing, or the one stated beside an alternative.
+    pub fn check_parameters(&self) -> Result<(), MeasuredError> {
+        self.check_one_of()?;
+        self.check_needs()
+    }
+
+    /// Whether every parameter taken only with another stands beside it.
+    fn check_needs(&self) -> Result<(), MeasuredError> {
+        let stated = |key: &str| self.arguments.contains_key(key);
+        match self
+            .descriptor
+            .needs()
+            .iter()
+            .find(|need| stated(need.parameter) && !stated(need.needs))
+        {
+            None => Ok(()),
+            Some(need) => Err(MeasuredError::Invalid {
+                name: self.descriptor.name.to_owned(),
+                key: need.parameter.to_owned(),
+                detail: format!("it is taken only with `{}`", need.needs),
+            }),
+        }
+    }
+
     /// Whether the call states exactly one alternative of its value's
     /// one-of group ([`MeasuredDescriptor::one_of`]), counting every
     /// argument it names.
@@ -158,10 +289,12 @@ impl MeasuredCall {
         check(self.descriptor, |key| self.arguments.contains_key(key))
     }
 
-    /// [`Self::check_one_of`] of a name as written, where two alternatives
-    /// may stand side by side if all but one are named by reference: a
-    /// template writes both, and drops the one its rule does not state.
+    /// [`Self::check_parameters`] of a name as written, where two
+    /// alternatives may stand side by side if all but one are named by
+    /// reference: a template writes both, and drops the one its rule does
+    /// not state.
     pub(super) fn check_written(&self) -> Result<(), MeasuredError> {
+        self.check_needs()?;
         let Err(refused) = self.check_one_of() else {
             return Ok(());
         };
@@ -284,7 +417,7 @@ mod tests {
         MEASURED_MEMBERS, MEASURED_VALUES, MeasuredDescriptor, MeasuredError,
         MeasuredParameterKind, parse, parse_members,
     };
-    use super::{ONE_OF, keys};
+    use super::{NEEDS, ONE_OF, keys};
 
     fn descriptors() -> impl Iterator<Item = &'static MeasuredDescriptor> {
         MEASURED_VALUES
@@ -426,6 +559,35 @@ mod tests {
                     "{name} {stated:?}: {refused}"
                 );
                 assert!(refused.to_string().contains(keys[0]) || !stated.is_empty());
+            }
+        }
+    }
+
+    /// A parameter taken only with another names parameters its value takes,
+    /// none required or defaulted, and is refused without it, by name.
+    #[test]
+    fn a_parameter_taken_only_with_another_is_refused_without_it() {
+        for (names, needs) in NEEDS {
+            for name in *names {
+                let descriptor = descriptors().find(|d| d.name == *name).unwrap();
+                assert_eq!(descriptor.needs(), *needs, "{name}");
+                let group = descriptor.one_of().map_or(&[][..], |group| group[0]);
+                for need in *needs {
+                    for key in [need.parameter, need.needs] {
+                        let parameter = descriptor.parameter(key).unwrap();
+                        assert!(!parameter.required && parameter.default.is_none());
+                    }
+                    let alone = [group, &[need.parameter]].concat();
+                    assert_eq!(
+                        parsed(descriptor, &alone).unwrap_err().to_string(),
+                        format!(
+                            "`{name}` parameter `{}`: it is taken only with `{}`",
+                            need.parameter, need.needs
+                        )
+                    );
+                    let both = [&alone[..], &[need.needs]].concat();
+                    assert_eq!(parsed(descriptor, &both), Ok(()), "{name}");
+                }
             }
         }
     }

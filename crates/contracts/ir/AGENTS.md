@@ -128,9 +128,10 @@ Keep this crate serializable and deterministic. It must not depend on a source f
   `MeasuredArgument::Parameter`/`Anchor` and are bound by the rule
   (`MeasuredCall::bind`, `MeasuredSelection` for objects), never here.
   Parameters a request needs one of are a group in `measured/alternatives.rs`
-  (`MeasuredDescriptor::one_of`): the one table the parser, the engine and
+  (`MeasuredDescriptor::one_of`), and one taken only with another is in
+  `needs` there: the tables the parser, the engine and
   the catalogue read. A provider refusing a request for lacking one of
-  several parameters needs an entry there; `measured_one_of.rs` of the rules
+  several parameters, or one beside another, needs an entry there; `measured_one_of.rs` of the rules
   crate holds the two to each other. A
   member list takes none.
 - `RuleSetPackage::values` (`ValueDefinition`: localized name, optional

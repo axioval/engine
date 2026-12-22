@@ -2512,8 +2512,6 @@ const SETBACK_SERVICES: &[&str] = &[
 ];
 const SETBACK_HEIGHT_UNREAD: &str = "the wall's top above the terrain, or a roof's top or \
      whether it stands over the wall, cannot be read";
-const SETBACK_ROOF_UNPAIRED: &str =
-    "`roof` is stated without `roof_share`, or `roof_share` without `roof`";
 const SETBACK_TESSELLATED: &str =
     "the wall is a tessellation, so the directions it looks out along are approximate";
 const SETBACK_OTHERS_UNREAD: &str = "a compared wall's setback cannot be measured";
@@ -6893,7 +6891,6 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
             TERRAIN_OUTSIDE,
             TERRAIN_UNPLACED,
             SETBACK_HEIGHT_UNREAD,
-            SETBACK_ROOF_UNPAIRED,
             OUTWARD_SIDE_UNDECIDED,
             SEVERAL_DIRECTIONS,
             SETBACK_TESSELLATED,
@@ -6923,7 +6920,6 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
             TERRAIN_OUTSIDE,
             TERRAIN_UNPLACED,
             SETBACK_HEIGHT_UNREAD,
-            SETBACK_ROOF_UNPAIRED,
         ],
         label: &en_de("Setback depth", "Tiefe der Abstandsfläche"),
         help: &en_de(
@@ -6961,7 +6957,6 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
             TERRAIN_OUTSIDE,
             TERRAIN_UNPLACED,
             SETBACK_HEIGHT_UNREAD,
-            SETBACK_ROOF_UNPAIRED,
             OUTWARD_SIDE_UNDECIDED,
             SEVERAL_DIRECTIONS,
             SETBACK_TESSELLATED,
@@ -7020,7 +7015,6 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
             TERRAIN_OUTSIDE,
             TERRAIN_UNPLACED,
             SETBACK_HEIGHT_UNREAD,
-            SETBACK_ROOF_UNPAIRED,
             OUTWARD_SIDE_UNDECIDED,
             SEVERAL_DIRECTIONS,
             SETBACK_TESSELLATED,

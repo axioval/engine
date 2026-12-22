@@ -29,6 +29,7 @@ mod alternatives;
 mod members;
 mod registry;
 
+pub use alternatives::ParameterNeed;
 pub use members::{
     MEASURED_MEMBERS, MemberDescriptor, MemberField, MemberFieldKind, is_member_field,
     member_descriptor, members_of, parse_members,

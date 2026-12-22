@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.9.0",
+  "schemaVersion": "1.10.0",
   "languages": [
     "en",
     "de"
@@ -69069,6 +69069,12 @@
           "text": "Die Höhe des Platzierungsursprungs, des tiefsten oder höchsten Punkts oder des Geschosses des Objekts über dem Gelände: über der mittleren Geländehöhe entlang des Umrisses oder über dem Gelände unter dem Punkt; ein Intervall einschließlich der angegebenen Genauigkeit des Geländes."
         }
       ],
+      "needs": [
+        {
+          "parameter": "outline_path",
+          "needs": "outline"
+        }
+      ],
       "unit": "m",
       "available": true
     },
@@ -73974,6 +73980,16 @@
         {
           "language": "de",
           "text": "Der Abstand zum nächsten oder fernsten Gegenstück, wie `distance` ihn misst; ein unentschiedenes Gegenstück weitet ihn zur Grenze, die es verschieben könnte."
+        }
+      ],
+      "needs": [
+        {
+          "parameter": "subject_surface",
+          "needs": "counterpart_surface"
+        },
+        {
+          "parameter": "counterpart_surface",
+          "needs": "subject_surface"
         }
       ],
       "unit": "m",
@@ -80206,6 +80222,12 @@
           "frame_width"
         ]
       ],
+      "needs": [
+        {
+          "parameter": "light_type_path",
+          "needs": "light_type"
+        }
+      ],
       "unit": "m2",
       "available": true
     },
@@ -80420,6 +80442,12 @@
           "light_area_table",
           "frame_width"
         ]
+      ],
+      "needs": [
+        {
+          "parameter": "light_type_path",
+          "needs": "light_type"
+        }
       ],
       "unit": "m",
       "available": true
@@ -80636,6 +80664,12 @@
           "light_area_table",
           "frame_width"
         ]
+      ],
+      "needs": [
+        {
+          "parameter": "light_type_path",
+          "needs": "light_type"
+        }
       ],
       "unit": "1",
       "available": true
@@ -81375,6 +81409,12 @@
         {
           "language": "de",
           "text": "Die mittlere Geländehöhe entlang des Umrisses des Grundrisses des Objekts (oder der vereinigten Objekte des Umrisses), nach Länge gewichtet, in den Koordinaten des Modells; ein Intervall einschließlich der angegebenen Genauigkeit des Geländes."
+        }
+      ],
+      "needs": [
+        {
+          "parameter": "outline_path",
+          "needs": "outline"
         }
       ],
       "unit": "m",
@@ -84912,7 +84952,6 @@
         "a plan point measured, or part of the outline, lies outside the terrain surface, or the surface folds over it",
         "the terrain is in map coordinates and the object's source states no map conversion, states its map unit inexactly, does not state its world frame as the identity, scales by more than 0.1 % or maps onto another reference system than the terrain names",
         "the wall's top above the terrain, or a roof's top or whether it stands over the wall, cannot be read",
-        "`roof` is stated without `roof_share`, or `roof_share` without `roof`",
         "both sides of the body look outside, so which side faces out is undecided",
         "the body looks outside in several directions and none surely holds the most area",
         "the wall is a tessellation, so the directions it looks out along are approximate"
@@ -84935,6 +84974,16 @@
         {
           "language": "de",
           "text": "Die Fläche der Abstandsfläche vor einer Außenwand: ihre Grundfläche, entlang jeder Grundrissrichtung, in die ihre steilen Flächen nach außen blicken, um `setback_depth` gerade hinaus geschoben, ohne die Grundfläche. Nur teilweise außen liegende Flächen erhöhen nur den Höchstwert; eine Wand, von der keine steile Fläche nach außen blickt, hat genau keine."
+        }
+      ],
+      "needs": [
+        {
+          "parameter": "roof",
+          "needs": "roof_share"
+        },
+        {
+          "parameter": "roof_share",
+          "needs": "roof"
         }
       ],
       "unit": "m2",
@@ -85055,8 +85104,7 @@
         "no terrain of the named ground is supplied",
         "a plan point measured, or part of the outline, lies outside the terrain surface, or the surface folds over it",
         "the terrain is in map coordinates and the object's source states no map conversion, states its map unit inexactly, does not state its world frame as the identity, scales by more than 0.1 % or maps onto another reference system than the terrain names",
-        "the wall's top above the terrain, or a roof's top or whether it stands over the wall, cannot be read",
-        "`roof` is stated without `roof_share`, or `roof_share` without `roof`"
+        "the wall's top above the terrain, or a roof's top or whether it stands over the wall, cannot be read"
       ],
       "label": [
         {
@@ -85076,6 +85124,16 @@
         {
           "language": "de",
           "text": "Wie tief die Abstandsfläche vor einer Wand reicht: `factor` × H, mindestens `minimum`, wobei H die Oberkante der Wand über der mittleren Geländehöhe entlang ihres Umrisses ist (`above_terrain`, samt Genauigkeit) zuzüglich `roof_share` der Höhe der Objekte aus `roof` über ihr oberhalb der Wandoberkante. Ein Intervall: die Genauigkeit des Geländes erweitert H und so die Tiefe."
+        }
+      ],
+      "needs": [
+        {
+          "parameter": "roof",
+          "needs": "roof_share"
+        },
+        {
+          "parameter": "roof_share",
+          "needs": "roof"
         }
       ],
       "unit": "m",
@@ -85234,7 +85292,6 @@
         "a plan point measured, or part of the outline, lies outside the terrain surface, or the surface folds over it",
         "the terrain is in map coordinates and the object's source states no map conversion, states its map unit inexactly, does not state its world frame as the identity, scales by more than 0.1 % or maps onto another reference system than the terrain names",
         "the wall's top above the terrain, or a roof's top or whether it stands over the wall, cannot be read",
-        "`roof` is stated without `roof_share`, or `roof_share` without `roof`",
         "both sides of the body look outside, so which side faces out is undecided",
         "the body looks outside in several directions and none surely holds the most area",
         "the wall is a tessellation, so the directions it looks out along are approximate",
@@ -85270,6 +85327,16 @@
         [
           "stands_in"
         ]
+      ],
+      "needs": [
+        {
+          "parameter": "roof",
+          "needs": "roof_share"
+        },
+        {
+          "parameter": "roof_share",
+          "needs": "roof"
+        }
       ],
       "unit": "m2",
       "available": true
@@ -85409,7 +85476,6 @@
         "a plan point measured, or part of the outline, lies outside the terrain surface, or the surface folds over it",
         "the terrain is in map coordinates and the object's source states no map conversion, states its map unit inexactly, does not state its world frame as the identity, scales by more than 0.1 % or maps onto another reference system than the terrain names",
         "the wall's top above the terrain, or a roof's top or whether it stands over the wall, cannot be read",
-        "`roof` is stated without `roof_share`, or `roof_share` without `roof`",
         "both sides of the body look outside, so which side faces out is undecided",
         "the body looks outside in several directions and none surely holds the most area",
         "the wall is a tessellation, so the directions it looks out along are approximate",
@@ -85433,6 +85499,16 @@
         {
           "language": "de",
           "text": "Die Fläche der Abstandsfläche der Wand (`setback_area`), die die vereinigten Abstandsflächen der `others` überdecken: null, wo keine es tut. Der Befund nennt die Wände, deren Abstandsflächen sie überdecken können. Eine verglichene Wand, von der keine steile Fläche nach außen blickt, hat keine Abstandsfläche."
+        }
+      ],
+      "needs": [
+        {
+          "parameter": "roof",
+          "needs": "roof_share"
+        },
+        {
+          "parameter": "roof_share",
+          "needs": "roof"
         }
       ],
       "unit": "m2",
@@ -88157,6 +88233,16 @@
           "text": "Die Stufe von jedem erreichten Boden zur Türunterkante mit Schwelle, wie `keyed-limit` `threshold-step` misst: eine Rampe sicher nahe über einem Raum ist sein Boden, eine nur mögliche lässt beide offen."
         }
       ],
+      "needs": [
+        {
+          "parameter": "ramps",
+          "needs": "ramp_reach"
+        },
+        {
+          "parameter": "ramp_reach",
+          "needs": "ramps"
+        }
+      ],
       "unit": "m",
       "available": true
     },
@@ -88399,6 +88485,12 @@
         {
           "language": "de",
           "text": "Der längste Weg von einem Startpunkt zum nächsten Ausgang, wie `escape-route` ihn geht, ohne vervielfachte Abschnitte; keiner, wo der Raum keinen Ausgang hat oder ein Startpunkt keinen erreicht."
+        }
+      ],
+      "needs": [
+        {
+          "parameter": "doors",
+          "needs": "door_kinds"
         }
       ],
       "unit": "m",

@@ -47,13 +47,10 @@ pub(super) const NAMES: &[&str] = &[ABOVE, MEAN];
 const MAP_ROUNDING_METRES: f64 = 1e-6;
 
 /// Refuses parameters that do not go together: `reference=beneath` is of a
-/// point, `path` of a level, and an outline path needs the outline's kinds.
+/// point and `path` of a level.
 pub(super) fn validate(call: &MeasuredCall) -> Result<(), String> {
     let name = call.name();
     let stated = |key: &str| call.argument(key).is_some();
-    if stated("outline_path") && !stated("outline") {
-        return Err(format!("`{name}` takes `outline_path` only with `outline`"));
-    }
     if name != ABOVE {
         return Ok(());
     }
@@ -422,7 +419,7 @@ mod tests {
             ),
             (
                 "mean_terrain_height;terrain=original;outline_path=contains:backward",
-                "only with `outline`",
+                "taken only with `outline`",
             ),
         ] {
             let refused = super::super::parse(name).unwrap_err();

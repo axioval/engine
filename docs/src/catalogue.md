@@ -24,7 +24,7 @@ takes the host's texts for every capability it registered.
 | `valueTypes` | The value types expression fields take and nodes yield. |
 | `units` | The base units, every unit symbol a written unit may use (scale, exponents, aliases, and since 1.9.0 the `offset` added after scaling, which only `°C` has: such a symbol is a value's whole unit, never part of one; `level` marks `dB`, a dimension of its own whose exponents are all zero, whole too, and never compared with a plain number), and the dimensions measured values are answered in. |
 | `capabilities` | Every registered capability by id: whether it grades deviations or takes authored parameters, and each parameter's package kind, requirement, whether it may be per object, the type an expression parameter must have, and a table's columns. A capability built as a [template](./templates.md) also carries `template`: its declaration checks, services, message texts and forms, and `requirements`, each form as one expression with its block tree, for an editor to expand. |
-| `measuredValues` | The registry of measured values: parameters, dimension and unit, services, exactness, whose value each is (`subject`: `source` or `project`, each object's where left out; since 1.2.0), the one-of group (`oneOf`, below; since 1.9.0), what leaves them not evaluated, and whether this host measures them (`available`). |
+| `measuredValues` | The registry of measured values: parameters, dimension and unit, services, exactness, whose value each is (`subject`: `source` or `project`, each object's where left out; since 1.2.0), the one-of group (`oneOf`, below; since 1.9.0), the parameters taken only with another (`needs`, below; since 1.10.0), what leaves them not evaluated, and whether this host measures them (`available`). |
 | `measuredMembers` | The measured member lists with their fields, and `oneOf` as a measured value's. |
 | `expressionCategories`, `expressionKinds` | Every expression node kind: its `kind` tag, category, fields (each an expression of the value types it accepts, a list of them, a name and what it names, a choice, a flag, a selector, a path or a literal), and how its result type follows (`resultRule`). `floor` and `ceil` take an optional `step`, and `interpolate` and `lookup2` are listed, since 1.3.0; `catalogue`, with the names it refers to `catalogue` and `catalogueColumn`, since 1.5.0; `zone`, referring to `zone`, `zoneKind` and `zoneValue`, and the `catalogue` field `at`, since 1.6.0. |
 | `expressionComparisons` | The operators of `compare`, with the value types each compares. |
@@ -54,6 +54,18 @@ their combination is an alternative of its own (`shelf_length` takes
 group. A search placing a `shape` needs the alternative of that shape.
 `axioval validate` refuses a rule whose request is incomplete, naming what
 is missing, by the same table.
+
+A parameter that says nothing without another is listed in `needs` (since
+1.10.0), and a request stating it alone is refused the same way:
+
+```json
+{"name": "mean_terrain_height", "needs": [{"parameter": "outline_path", "needs": "outline"}]}
+{"name": "setback_depth", "needs": [{"parameter": "roof", "needs": "roof_share"},
+                                    {"parameter": "roof_share", "needs": "roof"}]}
+```
+
+What only one option of another parameter takes (`direction` with
+`face=facing`) is in the parameters' help.
 
 The lists a built-in capability reads with its whole declaration
 (`distance_items`, `parking_bay`, the `…_verdicts`) have no group: their

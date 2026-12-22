@@ -464,13 +464,11 @@ fn an_undecided_side_a_tessellation_or_no_terrain_is_not_evaluated() {
     assert!(why.contains("which side faces out is undecided"), "{why}");
     let why = value(&site, "round", &format!("setback_area;{DEEP}")).unwrap_err();
     assert!(why.contains("tessellation"), "{why}");
-    let why = value(
-        &site,
-        "south",
-        "setback_depth;terrain=original;factor=1;roof=roof",
-    )
-    .unwrap_err();
-    assert!(why.contains("without `roof_share`"), "{why}");
+    // Refused by its name, before anything is measured.
+    let alone = "setback_depth;terrain=original;factor=1;roof=roof";
+    let why = axioval_ir::measured::parse(alone).unwrap_err().to_string();
+    assert!(why.contains("only with `roof_share`"), "{why}");
+    assert!(value(&site, "south", alone).is_err());
     let bare = session(false);
     let why = value(&bare, "south", &format!("setback_area;{DEEP}")).unwrap_err();
     assert!(why.contains("terrain"), "{why}");

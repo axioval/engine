@@ -100,6 +100,13 @@ All notable changes are documented here. This project follows Semantic Versionin
   objects are, or may be, spaces, and
   `AxiolidEnvelopeMembershipService::with_separating_element` which elements
   close spaces off ([#535](https://github.com/axioval/engine/issues/535)).
+- The catalogue (1.10.0) states which parameters of a measured value are
+  taken only with another as `needs`, such as `outline_path` with `outline`
+  or `roof` with `roof_share`, and `validate` refuses a request stating one
+  without the other, naming both. Such requests of `above_terrain`,
+  `mean_terrain_height`, the `setback_*` and `light_*` values, `distance`,
+  `threshold_step` and `travel_distance` validated and were then not
+  evaluated on every object.
 
 ### Fixed
 

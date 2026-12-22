@@ -28,7 +28,8 @@ use axioval_ir::contract::{
     PropertySetDefinition, RuleDefinition,
 };
 use axioval_ir::measured::{
-    LocalizedText, MEASURED_MEMBERS, MEASURED_VALUES, MeasuredDescriptor, MemberDescriptor, en_de,
+    LocalizedText, MEASURED_MEMBERS, MEASURED_VALUES, MeasuredDescriptor, MemberDescriptor,
+    ParameterNeed, en_de,
 };
 use serde::Serialize;
 
@@ -380,6 +381,9 @@ pub struct MeasuredEntry {
     /// name, a request states exactly those of one alternative.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub one_of: Option<OneOf>,
+    /// The value's parameters taken only with another.
+    #[serde(skip_serializing_if = "<[ParameterNeed]>::is_empty")]
+    pub needs: &'static [ParameterNeed],
     /// The coherent SI unit it is answered in.
     pub unit: &'static str,
     /// Whether a registered provider or the engine measures it; a rule
@@ -783,6 +787,7 @@ pub fn catalogue(
             .map(|descriptor| MeasuredEntry {
                 descriptor,
                 one_of: descriptor.one_of(),
+                needs: descriptor.needs(),
                 unit: descriptor.unit(),
                 available: registry.measures(descriptor.name),
             })

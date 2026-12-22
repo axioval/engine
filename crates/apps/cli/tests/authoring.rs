@@ -341,6 +341,14 @@ fn a_measured_value_without_one_of_its_alternatives_is_refused_when_validated() 
             "`extent` parameter `direction`: it is stated beside `axis`; state only `axis` or \
              `direction`",
         ),
+        (
+            "mean_terrain_height;terrain=original;outline_path=contains",
+            "`mean_terrain_height` parameter `outline_path`: it is taken only with `outline`",
+        ),
+        (
+            "setback_depth;terrain=original;factor=0.4;roof=IfcRoof",
+            "`setback_depth` parameter `roof`: it is taken only with `roof_share`",
+        ),
     ] {
         let output = case.validate(&definitions, &[expression_rule("measured", &read(name))]);
         assert_eq!(output.status.code(), Some(1), "{name}");

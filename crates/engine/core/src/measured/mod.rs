@@ -182,7 +182,7 @@ pub(crate) fn parse(name: &str) -> Result<MeasuredName, String> {
 
 /// The engine's form of a call whose every argument is bound.
 fn of_call(call: MeasuredCall) -> Result<MeasuredName, String> {
-    call.check_one_of().map_err(|error| error.to_string())?;
+    call.check_parameters().map_err(|error| error.to_string())?;
     Ok(match call.descriptor.name {
         MEASURED_BOTTOM_ABOVE_LEVEL => {
             let Some(MeasuredArgument::Path(steps)) = call.argument("path") else {

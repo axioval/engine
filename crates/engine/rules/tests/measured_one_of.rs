@@ -1,4 +1,5 @@
-//! The one-of parameter groups the catalogue states and what the engine
+//! What the catalogue states a request's parameters need of each other (the
+//! one-of groups, a parameter taken only with another) and what the engine
 //! refuses when it measures are the same: a request complete by the
 //! descriptors is never refused for its parameters, and one that is not
 //! complete always is.
@@ -36,6 +37,28 @@ const DECLARED: &[&str] = &[
     "zone_checks",
 ];
 
+/// Parameters only one option of another takes: the registry or the
+/// measuring code checks the option, which no descriptor states.
+fn of_an_option(name: &str, key: &str) -> bool {
+    match key {
+        // Only `face=facing`.
+        "tolerance" | "direction"
+            if ["cross_fall", "gradient_direction", "slope"].contains(&name) =>
+        {
+            true
+        }
+        // Only the `vertical` projection.
+        "direction" => name == "distance" || name.ends_with("_within"),
+        // Only `measure=walking`.
+        "walking_radius" | "walking_height" | "walking_step" | "walking_slope" => {
+            name.ends_with("_within")
+        }
+        // Only `of=level`.
+        "path" => name == "above_terrain",
+        _ => false,
+    }
+}
+
 fn object() -> ObjectId {
     ObjectId::new(SourceId::new("model", "ifc").unwrap(), "o").unwrap()
 }
@@ -53,6 +76,8 @@ fn sample(parameter: &MeasuredParameter, stated: &[&str]) -> String {
             .to_owned()
         }
         MeasuredParameterKind::Pattern => "([0-9]+)".to_owned(),
+        // A traversal's direction is a word the engine reads.
+        MeasuredParameterKind::Text if parameter.key == "direction" => "forward".to_owned(),
         // The top lies above the bottom.
         MeasuredParameterKind::Length { .. } if parameter.key == "top" => "3".to_owned(),
         MeasuredParameterKind::Choice { options } | MeasuredParameterKind::Choices { options } => {
@@ -134,6 +159,45 @@ fn call(descriptor: &'static MeasuredDescriptor, member: bool, stated: &[&str]) 
     call
 }
 
+/// `base` with `keys` stated too, as the registry reads them; `None` where
+/// it refuses the name.
+fn with(
+    descriptor: &'static MeasuredDescriptor,
+    member: bool,
+    base: &MeasuredCall,
+    keys: &[&str],
+) -> Option<MeasuredCall> {
+    let written = descriptor
+        .parameters
+        .iter()
+        .filter(|parameter| {
+            parameter.required
+                || keys.contains(&parameter.key)
+                || (parameter.default.is_none() && base.argument(parameter.key).is_some())
+        })
+        .fold(descriptor.name.to_owned(), |name, parameter| {
+            format!("{name};{}={}", parameter.key, sample(parameter, keys))
+        });
+    let parsed = if member {
+        parse_members(&written)
+    } else {
+        parse(&written)
+    };
+    let mut parsed = parsed.ok()?;
+    for (key, argument) in &base.arguments {
+        parsed.arguments.insert(key, argument.clone());
+    }
+    let anchor = MeasuredArgument::Objects(Arc::new(MeasuredSelection::anchor(object())));
+    let references: Vec<_> = parsed.references().map(|(key, _)| key).collect();
+    for key in references {
+        parsed
+            .bind(key, anchor.clone())
+            .or_else(|_| parsed.bind(key, MeasuredArgument::Table(Vec::new())))
+            .unwrap();
+    }
+    Some(parsed)
+}
+
 /// Whether measuring `call` is refused for its parameters, and why.
 fn refusal(
     services: &ServiceRegistry,
@@ -164,6 +228,7 @@ fn the_catalogues_groups_are_what_measuring_refuses() {
     registry.install_measured(&mut services, &project);
     let mut failures = Vec::new();
     let mut grouped = 0;
+    let mut needing = 0;
     let values = MEASURED_VALUES.iter().map(|value| (value, false));
     let members = MEASURED_MEMBERS.iter().map(|members| (&members.list, true));
     for (descriptor, member) in values.chain(members) {
@@ -192,6 +257,38 @@ fn the_catalogues_groups_are_what_measuring_refuses() {
                 failures.push(format!("{name} {stated:?}: {why}"));
             }
         }
+        // One optional parameter more, alone: refused when measuring only
+        // where the descriptor says what it needs, and always there.
+        // A member list's combinations are its capability's to check.
+        for parameter in descriptor.parameters.iter().filter(|_| !member) {
+            let key = parameter.key;
+            let grouped = groups.iter().any(|keys| keys.contains(&key));
+            if parameter.required || grouped || of_an_option(name, key) {
+                continue;
+            }
+            let needs = descriptor.needs().iter().find(|need| need.parameter == key);
+            let base = call(descriptor, member, groups[0]);
+            let full: Vec<&str> = needs.iter().map(|need| need.needs).chain([key]).collect();
+            let Some(mut alone) = with(descriptor, member, &base, &full) else {
+                failures.push(format!("{name} {full:?} is refused by its name"));
+                continue;
+            };
+            // A side is compared in the vertical projection only.
+            if key.ends_with("_surface") {
+                let vertical = MeasuredArgument::Choice("vertical");
+                alone.arguments.insert("projection", vertical);
+            }
+            if let Some(why) = refusal(&services, &project, (&alone, member)) {
+                failures.push(format!("{name} {full:?}: {why}"));
+            }
+            if let Some(need) = needs {
+                needing += 1;
+                alone.arguments.remove(need.needs);
+                if refusal(&services, &project, (&alone, member)).is_none() {
+                    failures.push(format!("{name} {key} is measured without {}", need.needs));
+                }
+            }
+        }
         if descriptor.one_of().is_none() {
             continue;
         }
@@ -216,5 +313,6 @@ fn the_catalogues_groups_are_what_measuring_refuses() {
         }
     }
     assert!(grouped >= 20, "{grouped}");
+    assert_eq!(needing, 18);
     assert_eq!(failures, [""; 0], "{}", failures.join("\n"));
 }

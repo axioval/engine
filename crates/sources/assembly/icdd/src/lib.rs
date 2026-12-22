@@ -1,8 +1,55 @@
-//! ICDD project-assembly contracts.
+//! ISO 21597-1 information containers (ICDD): a check's result, the models,
+//! the rule packages and the issues in one self-describing archive, linked
+//! to each other; and the project assembly read from one.
 //!
-//! Assembly records project documents and declared inter-document links. It deliberately
-//! does not define federation, semantic identity, or rule execution; those remain engine
-//! concerns once their stable contracts exist.
+//! - [`Container`] is a container's content, written by
+//!   [`Container::to_bytes`] and read by [`Container::read`]. Reading what
+//!   was written gives an equal container, and whatever a container of
+//!   another origin holds beyond the type is listed in
+//!   [`Container::foreign`], never dropped in silence.
+//! - [`export()`] builds the container of a finished report, its findings
+//!   linked to IFC objects by `GlobalId`.
+//! - [`IcddProfile`] is the `icdd` export profile.
+//! - [`ProjectAssembly`] records the documents of a project and the declared
+//!   links between them, which [`ContainerReader`] reads from a container.
+//!   It defines no federation, semantic identity or rule execution; those
+//!   are the engine's.
+//!
+//! # The standard
+//!
+//! Index and linksets use the terms of the published Container and Linkset
+//! ontologies (see [`vocab`]) and no term of our own. The ontology files
+//! themselves are under ISO's customer licence, which does not permit
+//! passing them on with this crate, so none is shipped: a container names
+//! them by `owl:imports`, and [`Container::ontologies`] takes the copies a
+//! host has obtained.
+//!
+//! # Containers of other origin
+//!
+//! An archive is read within [`Limits`]: every name is checked against
+//! leaving its folder and held to its local header, two names alike but for
+//! case are refused, and no entry unpacks to more than it declares.
+//! Contradictions (a checksum that does not match, a link to a document the
+//! index does not list) refuse the container. Queries and ontologies in one
+//! are never run or loaded, and nothing is fetched from an address.
+#![forbid(unsafe_code)]
+
+mod container;
+mod graph;
+mod profile;
+mod report;
+pub mod vocab;
+
+pub use container::{
+    Container, ContainerDocument, Foreign, INDEX, Identifier, Limits, Link, LinkElement, Linkset,
+    ONTOLOGY_RESOURCES, PAYLOAD_DOCUMENTS, PAYLOAD_TRIPLES, Place, ReadError, WriteError,
+    declares_ontology,
+};
+pub use profile::{IcddProfile, file_name, package_document};
+pub use report::{
+    Contents, EVIDENCE_LINKS, Export, ExportError, GLOBAL_ID_FIELD, ID_FIELD, RELATED_LINKS,
+    RESULT_FILE, RULE_LINKS, SCOPE_LINKS, TOPIC_FIELD, TOPIC_LINKS, export,
+};
 
 use std::collections::BTreeSet;
 
@@ -169,25 +216,36 @@ impl ProjectAssembler for InMemoryProjectAssembler {
     }
 }
 
-/// Isolated seam for an ISO 21597-1 container reader.
+/// The seam a project's container is read through.
 pub trait IcddContainerReader {
     /// Reads external container data into an already-validated assembly.
     ///
     /// # Errors
     ///
-    /// Returns a reader failure, including [`ICDDAssemblyError::IntegrationUnavailable`].
+    /// [`ICDDAssemblyError::Container`] when it cannot be read.
     fn read(&self, locator: &str) -> Result<ProjectAssembly, ICDDAssemblyError>;
 }
 
-/// Explicit placeholder used until a container parser is selected and linked.
-#[derive(Clone, Debug, Default)]
-pub struct UnavailableIcddContainerReader;
+/// Reads the container file at a path with the default [`Limits`].
+///
+/// Documents are identified by their place in the index (`document-1`), and
+/// a link's relation is the file name of its linkset; see
+/// [`Container::assembly`]. What the container holds beyond that is not in
+/// an assembly: read it with [`Container::read`] to see
+/// [`Container::foreign`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ContainerReader;
 
-impl IcddContainerReader for UnavailableIcddContainerReader {
-    fn read(&self, _locator: &str) -> Result<ProjectAssembly, ICDDAssemblyError> {
-        Err(ICDDAssemblyError::IntegrationUnavailable {
-            integration: "ISO 21597-1 ICDD container reader",
-        })
+impl IcddContainerReader for ContainerReader {
+    fn read(&self, locator: &str) -> Result<ProjectAssembly, ICDDAssemblyError> {
+        let refused = |detail: String| ICDDAssemblyError::Container {
+            locator: locator.to_owned(),
+            detail,
+        };
+        let bytes = std::fs::read(locator).map_err(|error| refused(error.to_string()))?;
+        Container::read(&bytes)
+            .map_err(|error| refused(error.to_string()))?
+            .assembly()
     }
 }
 
@@ -209,10 +267,12 @@ pub enum ICDDAssemblyError {
         /// Referenced but undeclared assembly-local document identifier.
         id: String,
     },
-    /// A real ISO container reader has not been integrated.
-    #[error("external integration unavailable: {integration}")]
-    IntegrationUnavailable {
-        /// Named external component that has not been linked.
-        integration: &'static str,
+    /// A container could not be read.
+    #[error("{locator}: {detail}")]
+    Container {
+        /// The container.
+        locator: String,
+        /// Why.
+        detail: String,
     },
 }

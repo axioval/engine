@@ -324,8 +324,14 @@ ifc-style = "0.7.0"
 ifc-systems = "0.6.2"
 regex = "1.11.2"
 sha2 = "0.11.0"
-# ifcZIP archives; deflate is the only compression method they use.
-zip = { version = "9.0", default-features = false }
+# ifcZIP archives and ICDD containers; deflate is the only compression method
+# they use. The ICDD reader holds an archive's entries to their local headers
+# and refuses duplicate names (`ZipArchive::validate_header_consistency`).
+zip = { version = "9.10", default-features = false }
+# RDF/XML of ICDD containers: `oxrdfxml` parses and writes it, `oxrdf` holds
+# its terms. No triple store and no other serialisation.
+oxrdf = "0.3.6"
+oxrdfxml = "0.2.6"
 # Raw deflate members of `.mcs` archives, read by `axioval-mcs` through the
 # zlib-rs backend `zip` already builds.
 flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs"] }

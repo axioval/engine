@@ -47,6 +47,7 @@
 
 - [Review decisions](./decisions.md)
 - [Report sinks](./sinks.md)
+- [ICDD containers](./icdd.md)
 - [Export profiles](./export.md)
 - [IDS import and export](./ids.md)
 - [Java serialization streams](./java-stream.md)

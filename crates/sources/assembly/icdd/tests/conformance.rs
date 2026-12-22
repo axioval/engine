@@ -1,8 +1,8 @@
 //! Conformance tests for the ICDD project-assembly contract.
 
 use axioval_icdd::{
-    Document, ICDDAssemblyError, IcddContainerReader, InMemoryProjectAssembler, ProjectAssembler,
-    ProjectLink, UnavailableIcddContainerReader,
+    ContainerReader, Document, ICDDAssemblyError, IcddContainerReader, InMemoryProjectAssembler,
+    ProjectAssembler, ProjectLink,
 };
 
 #[test]
@@ -35,13 +35,10 @@ fn assembly_rejects_links_to_undeclared_documents() {
 }
 
 #[test]
-fn unavailable_container_reader_is_an_explicit_failure() {
-    let error = UnavailableIcddContainerReader
-        .read("project.icdd")
-        .expect_err("missing ICDD parser must not fabricate an assembly");
+fn an_unreadable_container_is_an_explicit_failure() {
+    let error = ContainerReader
+        .read("no-such-project.icdd")
+        .expect_err("a missing container must not fabricate an assembly");
 
-    assert!(matches!(
-        error,
-        ICDDAssemblyError::IntegrationUnavailable { .. }
-    ));
+    assert!(matches!(error, ICDDAssemblyError::Container { .. }));
 }

@@ -1,6 +1,6 @@
 [package]
 name = "axioval-icdd"
-description = "ICDD project assembly adapter for Axioval"
+description = "ISO 21597-1 (ICDD) containers for Axioval: check results with their models, linked, written and read"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,7 +10,22 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
+# The report whose findings are linked, and the packages the profile writes.
+axioval-ir.workspace = true
+# The `icdd` export profile.
+axioval-export.workspace = true
+# The index and the linksets are RDF/XML.
+oxrdf.workspace = true
+oxrdfxml.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# Document checksums, and the identity of a container.
+sha2.workspace = true
 thiserror.workspace = true
+uuid.workspace = true
+# The archive itself: bounded reading, `index.rdf` as the standard's own
+# example containers spell it.
+zip = { workspace = true, features = ["deflate"] }
 
 [lints]
 workspace = true

@@ -27,6 +27,7 @@ mod compare;
 mod digest;
 mod draft;
 mod export;
+mod icdd;
 mod ids;
 mod results;
 mod server;
@@ -116,7 +117,7 @@ enum Command {
     /// `check`: 0 identical, 3 at least one difference, 4 no difference but
     /// something could not be compared, 1 the comparison could not run, 2
     /// invalid usage.
-    Compare(compare::CompareArgs),
+    Compare(Box<compare::CompareArgs>),
     /// Read a result saved by `check --report` or `compare --report`.
     ///
     /// Without filters, prints the same bounded summary as `check --summary`.
@@ -127,7 +128,7 @@ enum Command {
     /// A rule is exported only when the format states exactly what decides
     /// it; every other rule is listed on stderr with why it is not
     /// exported, and any structure or presentation the format reduces is
-    /// listed as degraded. Profiles: `ids` (as `ids export`). Exit status:
+    /// listed as degraded. Profiles: `ids` (as `ids export`) and `icdd`. Exit status:
     /// 0 nothing lost, 4 the document was written with the losses listed, 1
     /// nothing written (no rule exportable, an unknown profile, an
     /// unreadable package), 2 invalid usage.
@@ -150,6 +151,12 @@ enum Command {
     Bcf {
         #[command(subcommand)]
         command: server::BcfCommand,
+    },
+    /// Work with ICDD containers (ISO 21597-1), as `check --icdd` writes
+    /// them.
+    Icdd {
+        #[command(subcommand)]
+        command: icdd::IcddCommand,
     },
 }
 
@@ -523,29 +530,36 @@ impl Locate {
 }
 
 /// Where and how a result is written; shared by `check` and `compare`.
+///
+/// `issues` are the outputs holding a BCF archive, which the `--bcf-…`
+/// options shape.
 #[derive(Args)]
+#[command(group(clap::ArgGroup::new("issues").multiple(true)))]
 struct OutputArgs {
     /// Write the JSON result here instead of stdout.
     #[arg(long)]
     report: Option<PathBuf>,
     /// Also write the report as a BCF archive.
-    #[arg(long)]
+    #[arg(long, group = "issues")]
     bcf: Option<PathBuf>,
     /// BCF version. 3.0 needs a camera on every viewpoint, so it needs
     /// `--geometry` and bounds for every selected object; otherwise nothing
     /// is written and the run fails.
-    #[arg(long, value_enum, default_value = "2.1", requires = "bcf")]
+    #[arg(long, value_enum, default_value = "2.1", requires = "issues")]
     bcf_version: BcfVersion,
     /// BCF topic author.
-    #[arg(long, default_value = "axioval", requires = "bcf")]
+    #[arg(long, default_value = "axioval", requires = "issues")]
     bcf_author: String,
     /// BCF topic date as an `xs:dateTime`. Defaults to `SOURCE_DATE_EPOCH`
     /// when set, else the current time, in UTC.
-    #[arg(long, requires = "bcf")]
+    #[arg(long, requires = "issues")]
     bcf_date: Option<String>,
     /// How BCF viewpoints show the involved objects.
     #[command(flatten)]
     bcf_view: BcfViewArgs,
+    /// How the result is written as an ICDD container.
+    #[command(flatten)]
+    icdd: icdd::IcddArgs,
     /// Also write the findings, not-evaluated outcomes and report tables as
     /// a spreadsheet workbook (xlsx): a `Findings` sheet and one sheet per
     /// table, numbers as numeric cells with their units in the header, an
@@ -591,9 +605,15 @@ struct OutputArgs {
 }
 
 impl OutputArgs {
-    /// Reads and parses `--html-template`, so a missing or invalid template
-    /// fails before any work.
+    /// Whether a BCF archive is written, itself or in a container.
+    fn writes_issues(&self) -> bool {
+        self.bcf.is_some() || self.icdd.path.is_some()
+    }
+
+    /// Reads and parses `--html-template` and `--icdd-ontologies`, so a
+    /// missing or invalid file fails before any work.
     pub(crate) fn prepare(&mut self) -> Result<(), Box<dyn Error>> {
+        self.icdd.prepare()?;
         if let Some(path) = &self.html_template {
             let text =
                 fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
@@ -614,37 +634,37 @@ struct BcfViewArgs {
     /// Colour of each BCF viewpoint's subject, as `RRGGBB` or `AARRGGBB`
     /// hex digits [default: FFFF0000]. Colouring is written with
     /// `--geometry` or when a colour is given.
-    #[arg(long = "bcf-subject-color", value_name = "HEX", requires = "bcf")]
+    #[arg(long = "bcf-subject-color", value_name = "HEX", requires = "issues")]
     subject_color: Option<bcf::Color>,
     /// Colour of each BCF viewpoint's related objects [default: FF0000FF].
-    #[arg(long = "bcf-related-color", value_name = "HEX", requires = "bcf")]
+    #[arg(long = "bcf-related-color", value_name = "HEX", requires = "issues")]
     related_color: Option<bcf::Color>,
     /// Write no colouring in BCF viewpoints, even with `--geometry`.
     #[arg(
         long = "bcf-no-color",
-        requires = "bcf",
+        requires = "issues",
         conflicts_with_all = ["subject_color", "related_color"]
     )]
     no_color: bool,
     /// Show only the involved objects in each BCF viewpoint, hiding the
     /// rest of the model.
-    #[arg(long = "bcf-isolate", requires = "bcf")]
+    #[arg(long = "bcf-isolate", requires = "issues")]
     isolate: bool,
     /// Cut each BCF viewpoint with a fitted camera by a section box around
     /// its objects' measured bounds. Needs `--geometry` to have bounds;
     /// viewpoints without a camera are never clipped.
-    #[arg(long = "bcf-section-box", requires = "bcf")]
+    #[arg(long = "bcf-section-box", requires = "issues")]
     section_box: bool,
     /// Frame each BCF viewpoint of a finding that says where it happens
     /// (the witness of a clash, clearance or distance) at that spot rather
     /// than at its objects' bounds, and list the witness in its
     /// description. Findings without one are framed as before.
-    #[arg(long = "bcf-frame-witness", requires = "bcf")]
+    #[arg(long = "bcf-frame-witness", requires = "issues")]
     frame_witness: bool,
     /// Add a PNG snapshot to each BCF viewpoint with a camera, rendered
     /// from the meshed bodies. Illustrative, never evidence: every topic
     /// with one says so. Needs `--geometry`.
-    #[arg(long = "bcf-snapshots", requires = "bcf")]
+    #[arg(long = "bcf-snapshots", requires = "issues")]
     snapshots: bool,
 }
 
@@ -921,6 +941,12 @@ impl Outcome {
     }
 }
 
+/// The result saved at `path`: the JSON `check --report` wrote, or the one
+/// an ICDD container `check --icdd` wrote holds.
+pub(crate) fn load_result(path: &Path) -> Result<CheckOutput, Box<dyn Error>> {
+    parse(path, &icdd::result_bytes(path)?)
+}
+
 fn load<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, Box<dyn Error>> {
     let text = fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
     Ok(serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))?)
@@ -1065,7 +1091,7 @@ fn run() -> Result<Outcome, Box<dyn Error>> {
             Ok(Outcome::Passed)
         }
         Command::Check(args) => check(*args),
-        Command::Compare(args) => compare::compare(args),
+        Command::Compare(args) => compare::compare(*args),
         Command::Ids {
             command: ids::IdsCommand::Translate(args),
         } => Ok(if ids::translate_command(&args)? {
@@ -1097,6 +1123,11 @@ fn run() -> Result<Outcome, Box<dyn Error>> {
             server::run(command)?;
             Ok(Outcome::Passed)
         }
+        Command::Icdd { command } => Ok(if icdd::run(&command)? {
+            Outcome::Passed
+        } else {
+            Outcome::Incomplete
+        }),
     }
 }
 
@@ -1104,7 +1135,7 @@ fn run() -> Result<Outcome, Box<dyn Error>> {
 /// finding's basis from the result. Nothing is written unless every
 /// finding is in the result.
 fn decide(args: &DecideArgs) -> Result<(), Box<dyn Error>> {
-    let output: CheckOutput = load(&args.result)?;
+    let output = load_result(&args.result)?;
     let mut decisions: Decisions = if args.decisions.exists() {
         load(&args.decisions)?
     } else {
@@ -1304,7 +1335,7 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
     if args.locate == Locate::Geometry && !args.geometry {
         return Err("`--locate geometry` needs `--geometry` to derive spaces from bodies".into());
     }
-    let ran = Ran::new(&rulesets, translated.is_some());
+    let mut ran = Ran::of_check(&args, &definitions, &rulesets)?;
     let decisions: Option<Decisions> = args.decisions.as_deref().map(load).transpose()?;
     let reviewed: Option<Vec<u8>> = args
         .decisions_from
@@ -1374,16 +1405,17 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
             GeometryDemand::Everything => Ok(bounds::bounds(&[&session], &output.report)),
             // Only a BCF archive frames objects, and a finding may name one
             // the rules never measured.
-            _ if args.output.bcf.is_none() => Ok(BTreeMap::new()),
+            _ if !args.output.writes_issues() => Ok(BTreeMap::new()),
             _ => named_bounds(&args, &output.report),
         })
         .transpose()?;
+    ran.parts.add_models(&args.output.icdd, None, bytes);
     emit(
         &output,
         session.project(),
         (bounds, bodies),
         ran,
-        args.output,
+        &args.output,
     )?;
     clock.finish("outputs");
     Ok(match Outcome::of(&output.report) {
@@ -1981,17 +2013,24 @@ pub(crate) struct Ran {
     labels: BTreeMap<String, Vec<String>>,
     /// The rulesets the HTML cover lists.
     rulesets: Vec<html::Input>,
+    /// What an ICDD container holds beside the result; empty without one.
+    pub(crate) parts: icdd::Parts,
 }
 
 impl Ran {
-    /// Of `rulesets`; `translated` ones stand for the document the result's
-    /// `ids` record names, so they are not listed as rulesets.
-    fn new(rulesets: &[RuleSetPackage], translated: bool) -> Self {
-        Self {
+    /// Of a check with `rulesets`; ones translated from an IDS document
+    /// stand for the document the result's `ids` record names, so they are
+    /// not listed as rulesets.
+    fn of_check(
+        args: &CheckArgs,
+        definitions: &[DefinitionPackage],
+        rulesets: &[RuleSetPackage],
+    ) -> Result<Self, Box<dyn Error>> {
+        Ok(Self {
             labels: rule_labels(rulesets),
             rulesets: rulesets
                 .iter()
-                .filter(|_| !translated)
+                .filter(|_| args.ids.is_none())
                 .map(|ruleset| html::Input {
                     role: html::InputRole::Ruleset,
                     name: ruleset.package.id.clone(),
@@ -1999,7 +2038,13 @@ impl Ran {
                     digest: None,
                 })
                 .collect(),
-        }
+            parts: icdd::Parts::of_check(
+                &args.output.icdd,
+                definitions,
+                rulesets,
+                args.ids.as_deref(),
+            )?,
+        })
     }
 }
 
@@ -2082,6 +2127,75 @@ pub(crate) fn snapshot_meshes(kept: BTreeMap<ObjectId, geometry::KeptMesh>) -> M
         .collect()
 }
 
+/// The report as a BCF archive, for `--bcf` and for a container.
+struct Issues {
+    bytes: Vec<u8>,
+    /// Objects no viewpoint could select.
+    unanchored: Vec<ObjectId>,
+    /// Objects no camera could frame.
+    unframed: Vec<ObjectId>,
+    /// The topics' date.
+    date: String,
+}
+
+fn issues(
+    output: &CheckOutput,
+    project: &Project,
+    (bounds, meshes): (Option<BTreeMap<ObjectId, bcf::Bounds>>, Option<Meshes>),
+    labels: BTreeMap<String, Vec<String>>,
+    args: &OutputArgs,
+) -> Result<Issues, Box<dyn Error>> {
+    let date = match &args.bcf_date {
+        Some(date) => date.clone(),
+        None => timestamp()?,
+    };
+    // Coloured with geometry, which frames the objects, or when asked;
+    // without either the archive stays as it was before colouring.
+    let colored = !args.bcf_view.no_color
+        && (bounds.is_some()
+            || args.bcf_view.subject_color.is_some()
+            || args.bcf_view.related_color.is_some());
+    let defaults = bcf::Colors::default();
+    let colors = colored.then(|| bcf::Colors {
+        subject: args.bcf_view.subject_color.unwrap_or(defaults.subject),
+        related: args.bcf_view.related_color.unwrap_or(defaults.related),
+    });
+    let options = bcf::Options {
+        version: args.bcf_version.into(),
+        colors,
+        isolate: args.bcf_view.isolate,
+        section_box: args.bcf_view.section_box,
+        frame_witness: args.bcf_view.frame_witness,
+        bounds,
+        rule_labels: labels,
+        ..bcf::Options::new(&args.bcf_author, date.clone())
+    };
+    let export = if args.bcf_view.snapshots {
+        let meshes = meshes.ok_or("`--bcf-snapshots` needs `--geometry` to have meshes")?;
+        let export = bcf::export_with_snapshots(
+            &output.report,
+            project,
+            &options,
+            &bcf_snapshot::Renderer::new(meshes),
+        )?;
+        if !export.unrendered.is_empty() {
+            eprintln!(
+                "warning: {} BCF viewpoint subject(s) have no mesh; their viewpoints have no snapshot",
+                export.unrendered.len()
+            );
+        }
+        export
+    } else {
+        bcf::export(&output.report, project, &options)?
+    };
+    Ok(Issues {
+        bytes: export.to_bytes()?,
+        unanchored: export.unanchored,
+        unframed: export.unframed,
+        date,
+    })
+}
+
 /// Writes a result as `args` asks: JSON to stdout or `--report`, a summary,
 /// a BCF archive, and diagnostics to stderr. `bounds` are the measured
 /// objects' extents with `--geometry`, which fit the BCF cameras;
@@ -2094,58 +2208,27 @@ pub(crate) fn emit(
     project: &Project,
     (bounds, meshes): (Option<BTreeMap<ObjectId, bcf::Bounds>>, Option<Meshes>),
     ran: Ran,
-    args: OutputArgs,
+    args: &OutputArgs,
 ) -> Result<(), Box<dyn Error>> {
     let json = serde_json::to_string_pretty(output)? + "\n";
-    let documents = documents(output, project, ran.rulesets, &args)?;
-    let archive = match &args.bcf {
-        Some(path) => {
-            let date = match args.bcf_date {
-                Some(date) => date,
-                None => timestamp()?,
-            };
-            // Coloured with geometry, which frames the objects, or when asked;
-            // without either the archive stays as it was before colouring.
-            let colored = !args.bcf_view.no_color
-                && (bounds.is_some()
-                    || args.bcf_view.subject_color.is_some()
-                    || args.bcf_view.related_color.is_some());
-            let defaults = bcf::Colors::default();
-            let colors = colored.then(|| bcf::Colors {
-                subject: args.bcf_view.subject_color.unwrap_or(defaults.subject),
-                related: args.bcf_view.related_color.unwrap_or(defaults.related),
-            });
-            let options = bcf::Options {
-                version: args.bcf_version.into(),
-                colors,
-                isolate: args.bcf_view.isolate,
-                section_box: args.bcf_view.section_box,
-                frame_witness: args.bcf_view.frame_witness,
-                bounds,
-                rule_labels: ran.labels,
-                ..bcf::Options::new(args.bcf_author, date)
-            };
-            let export = if args.bcf_view.snapshots {
-                let meshes = meshes.ok_or("`--bcf-snapshots` needs `--geometry` to have meshes")?;
-                let export = bcf::export_with_snapshots(
-                    &output.report,
-                    project,
-                    &options,
-                    &bcf_snapshot::Renderer::new(meshes),
-                )?;
-                if !export.unrendered.is_empty() {
-                    eprintln!(
-                        "warning: {} BCF viewpoint subject(s) have no mesh; their viewpoints have no snapshot",
-                        export.unrendered.len()
-                    );
-                }
-                export
-            } else {
-                bcf::export(&output.report, project, &options)?
-            };
-            Some((path, export.to_bytes()?, export.unanchored, export.unframed))
+    let documents = documents(output, project, ran.rulesets, args)?;
+    let archive = args
+        .writes_issues()
+        .then(|| issues(output, project, (bounds, meshes), ran.labels, args))
+        .transpose()?;
+    let container = match (&args.icdd.path, &archive) {
+        (Some(path), Some(issues)) => {
+            let (bytes, unlinked) = icdd::build(
+                &args.icdd,
+                (&output.report, project),
+                ran.parts,
+                (&json, &issues.bytes, &issues.date),
+                &documents,
+            )
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+            Some((path, bytes, unlinked))
         }
-        None => None,
+        _ => None,
     };
     let summary = args.summary.then(|| {
         let saved = args
@@ -2163,20 +2246,26 @@ pub(crate) fn emit(
         None if args.report.is_none() => print!("{json}"),
         None => {}
     }
-    if let Some((path, bytes, _, _)) = &archive {
+    if let (Some(path), Some(issues)) = (&args.bcf, &archive) {
+        write(path, &issues.bytes)?;
+    }
+    if let Some((path, bytes, unlinked)) = &container {
         write(path, bytes)?;
+        if *unlinked > 0 {
+            eprintln!(
+                "warning: {unlinked} object(s) have no valid unique GlobalId; the ICDD container \
+                 links their findings to the model alone"
+            );
+        }
     }
     for (path, bytes) in &documents {
         write(path, bytes)?;
     }
     let unanchored: Vec<_> = archive
         .iter()
-        .flat_map(|(_, _, unanchored, _)| unanchored)
+        .flat_map(|issues| &issues.unanchored)
         .collect();
-    let unframed: Vec<_> = archive
-        .iter()
-        .flat_map(|(_, _, _, unframed)| unframed)
-        .collect();
+    let unframed: Vec<_> = archive.iter().flat_map(|issues| &issues.unframed).collect();
     warn(output, summary.is_some(), &unanchored, &unframed);
     Ok(())
 }
@@ -2224,7 +2313,7 @@ fn documents(
 }
 
 fn report(args: ReportArgs) -> Result<(), Box<dyn Error>> {
-    let output: CheckOutput = load(&args.result)?;
+    let output = load_result(&args.result)?;
     if args.csv {
         print!("{}", table_csv(&output, &args)?);
         return Ok(());

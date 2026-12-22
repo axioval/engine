@@ -98,6 +98,7 @@ axioval check --model building.ifc[:DISCIPLINE] [--model other.ifc[:DISCIPLINE] 
   [--report result.json] \
   [--decisions decisions.json | --decisions-from reviewed.bcfzip] \
   [--summary [--top N]] [--bcf issues.bcfzip] [--xlsx report.xlsx] \
+  [--icdd check.icdd [--icdd-publisher NAME] [--icdd-ontologies DIR]] \
   [--html report.html [--html-template template.html] [--html-title TEXT] [--html-date TEXT]] \
   [--bcf-author NAME] [--bcf-date 2026-09-26T10:00:00Z] [--bcf-version 2.1|3.0] \
   [--bcf-subject-color HEX] [--bcf-related-color HEX] [--bcf-no-color] \
@@ -692,6 +693,9 @@ for byte the same.
 every viewpoint, so it needs `--geometry` and bounds for every selected
 object; otherwise the run fails with status 1 and nothing is written.
 
+`--icdd` also writes the result as one ICDD container holding it with its
+models, rule packages and BCF issues; see [ICDD containers](#icdd-containers).
+
 `--xlsx` also writes a spreadsheet workbook (see
 [Spreadsheets](./sinks.md#spreadsheets)): a `Findings` sheet listing every
 finding and then every not-evaluated outcome, and one sheet per report
@@ -894,6 +898,23 @@ axioval check --model rev1.ifc ... --bcf r1.bcfzip       # reviewed elsewhere in
 axioval check --model rev2.ifc ... --decisions-from reviewed.bcfzip --report r2.json
 ```
 
+#### ICDD containers
+
+`--icdd FILE` writes an [ICDD container](./icdd.md) (ISO 21597-1): the JSON
+result, the BCF archive, the models and rule packages as checked and the
+`--html` and `--xlsx` documents, with every finding linked to its IFC
+objects by `GlobalId`, its BCF topic and its rule. The BCF archive in it is
+the one `--bcf` writes, and every `--bcf-…` option applies to it, with or
+without `--bcf`. The container has the topics' date. With
+`SOURCE_DATE_EPOCH` set, the same inputs write the same bytes.
+`--icdd-publisher` names who publishes it (default `axioval`), which the
+standard requires. `--icdd-ontologies DIR` copies the standard's
+`Container.rdf` and `Linkset.rdf` from `DIR` into it; they are not shipped
+(see [Terms and ontologies](./icdd.md#terms-and-ontologies)), and a missing
+or other file fails the run before any work. Objects without a valid unique
+GlobalId are counted on stderr: their findings are linked to the model
+alone. `compare --icdd` holds both revisions.
+
 Everything is built before anything is written: a failing run leaves no
 partial report or archive behind.
 
@@ -943,8 +964,9 @@ axioval export --profile ids --definitions definitions.json --ruleset ruleset.js
 Writes a ruleset as another format through an [export
 profile](./export.md), chosen by its id. The CLI registers `ids`, which is
 [`ids export`](#axioval-ids-export) by another name: same output, same
-document, same exit status. A rule the format cannot state exactly is listed
-on stderr as not exported; structure or presentation a format reduces
+document, same exit status; and `icdd`, which writes the ruleset and its
+definition packages whole as an [ICDD container](./icdd.md), undated. A
+rule the format cannot state exactly is listed on stderr as not exported; structure or presentation a format reduces
 without changing a verdict is listed as degraded
 (`<id>: ruleset.json: <path> is degraded: <why>`). An unknown profile exits 1
 and names the known ones.
@@ -1062,6 +1084,24 @@ TLS library); without it they are refused.
 | 1 | Nothing pulled, or the push stopped: an unreadable result, a server that is unreachable, speaks no BCF API 3.0 or refuses the sign-in or a request |
 | 2 | Invalid command-line usage |
 
+## `axioval icdd read`
+
+```bash
+axioval icdd read check.icdd [--result result.json]
+```
+
+Reads an [ICDD container](./icdd.md), of `check --icdd` or any other origin:
+prints its publisher and date, its documents and linksets, and everything in
+it that was not understood. `--result` takes the check result out, byte for
+byte as `--report` wrote it. No other file is written from a container.
+
+| Status | Meaning |
+|---|---|
+| 0 | Read, and everything in it was understood |
+| 4 | Read, with what was not understood listed |
+| 1 | Refused (damaged, contradictory, too large, unsafe names), or `--result` and it holds no result |
+| 2 | Invalid command-line usage |
+
 ## `axioval compare`
 
 ```bash
@@ -1070,6 +1110,7 @@ axioval compare --base r1/model.ifc --revised r2/model.ifc \
   [--geometry [--geometry-mode bounds|mesh] [--no-exact-boundaries]] [--timestamps] \
   [--length-tolerance METRES] [--angle-tolerance DEGREES] \
   [--report result.json] [--summary [--top N]] [--bcf changes.bcfzip] [--xlsx report.xlsx] \
+  [--icdd changes.icdd [--icdd-publisher NAME] [--icdd-ontologies DIR]] \
   [--html report.html [--html-template template.html] [--html-title TEXT] [--html-date TEXT]] \
   [--bcf-author NAME] [--bcf-date 2026-09-26T10:00:00Z] [--bcf-version 2.1|3.0] \
   [--bcf-subject-color HEX] [--bcf-related-color HEX] [--bcf-no-color] \
@@ -1202,7 +1243,8 @@ Everything is built before anything is written.
 
 A full result grows with the model: one entry per finding, and a real model has
 thousands. `axioval report` reads a result saved by `check --report` or
-`compare --report` without re-running it, in two views sized for a reader with a budget, such as a
+`compare --report`, or the one in a container `--icdd` wrote, without
+re-running it, in two views sized for a reader with a budget, such as a
 person at a terminal or an LLM agent paying per token.
 
 **Summary** (no filters, or `check --summary`): one group per rule and severity,

@@ -37,7 +37,9 @@ A box is checked only when the Axioval implementation is the production owner, t
 - [ ] CLI and Python use Axioval reports
 - [ ] IFC parsing/modeling uses `openbimrs/ifc`
 - [ ] Geometry evidence uses `axioval-axiolid`
-- [ ] ICDD uses `openbimrs/icdd` plus `axioval-icdd`
+- [ ] ICDD uses `openbimrs/icdd` plus `axioval-icdd`: `axioval-icdd` reads and
+  writes [containers](./icdd.md) with `oxrdfxml` and `zip` directly, because
+  `openbim-icdd` 0.2.2 requires a `zip` 8 with open security advisories
 - [ ] BCF/report adapters consume generic findings
 - [ ] Duplicate engine/model/geometry ownership removed
 

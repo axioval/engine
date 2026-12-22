@@ -164,7 +164,7 @@ fn project_of(output: &CheckOutput) -> Result<Project, Box<dyn Error>> {
 }
 
 fn push(args: &PushArgs) -> Result<(), Box<dyn Error>> {
-    let output: CheckOutput = crate::load(&args.result)?;
+    let output: CheckOutput = crate::load_result(&args.result)?;
     let project = project_of(&output)?;
     let client = connect(&args.server)?;
     let options = bcf::Options::new(args.author.clone(), crate::timestamp()?);
@@ -177,7 +177,7 @@ fn push(args: &PushArgs) -> Result<(), Box<dyn Error>> {
 }
 
 fn pull(args: &PullArgs) -> Result<(), Box<dyn Error>> {
-    let output: CheckOutput = crate::load(&args.result)?;
+    let output: CheckOutput = crate::load_result(&args.result)?;
     let report: &Report = &output.report;
     let project = project_of(&output)?;
     let mut decisions: Decisions = if args.decisions.exists() {

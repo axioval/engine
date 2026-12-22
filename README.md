@@ -23,7 +23,7 @@ There is deliberately no combined OpenBIM–Axiolid adapter. `axioval-ifc` maps 
 | `axioval-rules` | Reusable built-in capability implementations |
 | `axioval-ifc` | Independent IFC semantic source adapter |
 | `axioval-axiolid` | Independent Axiolid geometry evidence adapter |
-| `axioval-icdd` | ICDD project assembly adapter |
+| `axioval-icdd` | ISO 21597-1 (ICDD) containers: a result with its models, rules and issues, linked, written and read |
 | `axioval-bcf` | BCF 2.1 and 3.0 issue archives from validation reports |
 | `axioval-xlsx` | Spreadsheet workbooks of findings and report tables |
 | `axioval-html` | Self-contained HTML reports of a check run, from templates |

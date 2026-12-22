@@ -118,7 +118,7 @@ when their families move.
   - [x] Strict IFC4 STEP session and exact direct occurrence/type property source
   - [ ] Exact relationship, classification, placement, and remaining semantic sources
 - [ ] Axiolid geometry adapter usable by any source
-- [ ] ICDD project assembly adapter
+- [x] ICDD project assembly adapter
 - [ ] Adapter conformance kit and mock alternate geometry backend
 
 ### 4. Shared rule systems

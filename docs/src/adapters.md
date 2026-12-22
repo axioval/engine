@@ -1503,7 +1503,11 @@ into an interval the kernel did not certify. See
 
 ## ICDD
 
-`axioval-icdd` opens an ICDD package, dispatches member payloads to registered source decoders, maps linksets, and assembles a project. ICDD serialization types do not cross into the engine IR.
+`axioval-icdd` reads and writes [ICDD containers](./icdd.md) (ISO 21597-1).
+`ContainerReader` assembles a project from one: its documents with their
+media types and digests, and the pairs its linksets join. It decodes no
+document: a host passes a model in a container to the source adapter that
+reads it. ICDD serialization types do not cross into the engine IR.
 
 ## Alternate geometry kernels
 

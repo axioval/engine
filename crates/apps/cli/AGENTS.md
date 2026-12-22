@@ -68,6 +68,16 @@ CLI output and exit codes are public automation contracts. Parse packages fail c
   identity column, created at `SOURCE_DATE_EPOCH` or now
   (`epoch_seconds`). It is built with every other output before anything
   is written; `tests/check.rs` reads two takeoff sheets back.
+- `--icdd` (shared through `OutputArgs`, `src/icdd.rs`) writes
+  `axioval-icdd`'s container: the JSON exactly as `--report`, the BCF
+  archive exactly as `--bcf`, the model bytes as imported and the packages
+  as loaded (`Ran::parts`, filled only with `--icdd`). The clap group
+  `issues` joins `--bcf` and `--icdd`, so the `--bcf-…` options shape both.
+  Results are loaded through `load_result`, which reads one out of a
+  container too; never parse a result with `load`. No file but `--result`
+  is ever written from a container. `tests/icdd.rs` covers it, the evidence
+  locators' form (which `axioval-icdd` reads without knowing the IFC
+  adapter) included.
 - `--html` (shared through `OutputArgs`) renders `axioval-html`'s report,
   dated by `--html-date` or `SOURCE_DATE_EPOCH` and otherwise undated: it
   never reads the clock. `Ran` and `html_inputs` name the rulesets and

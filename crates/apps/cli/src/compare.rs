@@ -237,13 +237,11 @@ pub fn compare(mut args: CompareArgs) -> Result<Outcome, Box<dyn Error>> {
         .geometry
         .then(|| crate::bounds::bounds(&[&base, &revised], &output.report));
     // A comparison runs no ruleset, so its topics have no rule labels.
-    emit(
-        &output,
-        &project,
-        (bounds, bodies),
-        crate::Ran::default(),
-        args.output,
-    )?;
+    let mut ran = crate::Ran::default();
+    for (side, models) in [("base", base_bytes), ("revised", revised_bytes)] {
+        ran.parts.add_models(&args.output.icdd, Some(side), models);
+    }
+    emit(&output, &project, (bounds, bodies), ran, &args.output)?;
     Ok(Outcome::of(&output.report))
 }
 

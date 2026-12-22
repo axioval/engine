@@ -33,7 +33,10 @@ new sibling directory — nothing outside it changes.
 
 - `semantic/ifc` (`axioval-ifc`) — IFC semantic source adapter.
 - `geometry/axiolid` (`axioval-axiolid`) — Axiolid geometry adapter.
-- `assembly/icdd` (`axioval-icdd`) — ICDD project assembly adapter.
+- `assembly/icdd` (`axioval-icdd`) — ISO 21597-1 containers, read and
+  written: a report's container and its links, the project assembly in one
+  and the `icdd` export profile. Reader and writer are one crate, because
+  what it writes must read back equal.
 
 Adapters are peers. They must not depend on each other: a combined
 `ifc`-plus-`axiolid` adapter would re-couple the two halves this layout

@@ -11,6 +11,17 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Added
 
+- `check --icdd FILE` and `compare --icdd FILE` write the result as one ICDD
+  container (ISO 21597-1): the JSON result, the BCF issues, the models and
+  the rule packages, with every finding linked to its IFC objects by
+  `GlobalId`, its topic and its rule. `axioval report`, `decide` and `bcf`
+  read the result back out of one, `axioval icdd read` lists what any
+  container holds, and `export --profile icdd` writes the rule packages as
+  one. `axioval-icdd` gains `Container` (bounded reader and deterministic
+  writer), `export`, `IcddProfile` and `ContainerReader`. **Breaking:**
+  `UnavailableIcddContainerReader` and
+  `ICDDAssemblyError::IntegrationUnavailable` are gone
+  ([#200](https://github.com/axioval/engine/issues/200)).
 - `axioval:capability.reach-overlap`: objects whose reaches overlap in plan
   keep a least difference in elevation, such as tower cranes whose jibs
   cross. A reach is the disc of a stated radius about the placement point,

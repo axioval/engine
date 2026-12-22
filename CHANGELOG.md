@@ -140,10 +140,8 @@ All notable changes are documented here. This project follows Semantic Versionin
   one is passed only by a stair, ramp or lift, and a finding names both
   floors and the step. **The parameter is optional and additive: without it
   a step of any height joins them, as before**, and the passage's evidence
-  states the step (`:step=`). A definition package declaring
-  `accessible-route` must declare the parameter too: a definition states its
-  capability's whole signature, and one that does not is refused
-  (`parameter count differs`). The measured list `route_verdicts` takes it
+  states the step (`:step=`). A definition package may leave the parameter
+  out; its rules then cannot state it. The measured list `route_verdicts` takes it
   too. New: `WalkabilityRequest::with_surface_step`, `WalkableRise` and
   `VerifiedWalkablePassage::step`
   ([#532](https://github.com/axioval/engine/issues/532)).

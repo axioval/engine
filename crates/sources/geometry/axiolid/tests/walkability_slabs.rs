@@ -269,6 +269,42 @@ fn without_a_clear_height_a_slab_is_undecided() {
     assert_eq!(verdict(&snapshot, "slab", "a"), '?');
 }
 
+/// A gallery selected as a route surface and an obstacle (#531): 1.8 m up it
+/// takes the 2 m headroom from what lies below, 2 m up it does not, and the
+/// slab the rooms stand on obstructs neither them nor its own top.
+#[test]
+fn a_slab_takes_headroom_from_what_lies_below_it_alone() {
+    let under = |[x0, x1]: [f64; 2], [base, top]: [f64; 2], obstructs: bool| {
+        let mut scene = Scene::new()
+            .body("next", cuboid([-8.0, 0.0, -0.2], [-4.0, 4.0, 0.0]))
+            .body("gallery", cuboid([x0, 0.0, base], [x1, 4.0, top]));
+        scene.surfaces.extend([id("gallery"), id("next")]);
+        if obstructs {
+            scene.walls.extend([id("gallery"), id("slab"), id("next")]);
+        }
+        scene.snapshot()
+    };
+    // Across the terrace: nobody passes below it.
+    let terrace = [-1.2, -0.7];
+    let low = under(terrace, [1.8, 2.0], true);
+    assert_eq!(verdict(&low, "next", "a"), 'u');
+    assert_eq!(verdict(&low, "a", "b"), 'r');
+    assert!(low.possible_obstacles().is_empty());
+    // One that ends inside the headroom might be climbed onto instead.
+    let thin = under(terrace, [1.8, 1.9], true);
+    assert_eq!(verdict(&thin, "next", "a"), '?');
+    for clear in [
+        under(terrace, [2.0, 2.2], true),
+        under(terrace, [1.8, 2.0], false),
+    ] {
+        assert_eq!(verdict(&clear, "next", "a"), 'r');
+    }
+    // Inside a room it is part of the room, reached or not.
+    let inside = [4.2, 8.0];
+    assert_eq!(verdict(&under(inside, [1.8, 2.0], true), "a", "b"), '?');
+    assert_eq!(verdict(&under(inside, [2.0, 2.2], true), "a", "b"), 'r');
+}
+
 /// What stands or hangs on or above a slab counts from its top: a duct
 /// 1.95 m above it, 2.15 m above its underside, is too low across the
 /// terrace, and one 2.05 m above it is clear.

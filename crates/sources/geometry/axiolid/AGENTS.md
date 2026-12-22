@@ -738,6 +738,9 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   together (`src/walkability/shared.rs`, whose header states the bound):
   whatever a body may leave a piece through must be joined to every piece in
   its reach (`Parts::meeting`), never to the surface's name alone.
+  A slab selected as an obstacle too obstructs every surface but itself
+  (`hanging`, #531): surely only where it reaches through the band's upper
+  end, since a body may stand on one ending inside it.
   A surface that reading refuses (a tessellation, an open mesh, a
   stepped floor) or that is only bounded is `undecided`
   (`src/walkability/undecided.rs`, #514): one region with passages from zero

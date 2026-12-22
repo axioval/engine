@@ -97,11 +97,11 @@ use crate::free_space::swept_rings;
 use crate::geometry::AxiolidGeometry;
 use crate::planar::{self, Morphology, PlanarRefusal};
 use crate::walkable::{
-    Blocker, Bounds2, Clearance, Floor, MARGIN, ON_SURFACE, Plan, PortalFacts, PortalFrame, REACH,
-    Side, UNBOUNDED, band_limits, bounded_obstacles, bounded_obstructions, centroid, closest,
-    contains, corridor, entry, grown, inner_point, intersect, join, landing, mid_line_width,
-    obstruction, obstructions, plan_gap, plan_rectangle, polygon, sides, subtract, sweep,
-    sweep_inside, touching, trapezoids, union, within, witness,
+    Blocker, Bounds2, Clearance, Floor, MARGIN, ON_SURFACE, Obstacle, Plan, PortalFacts,
+    PortalFrame, REACH, Side, UNBOUNDED, band_limits, bounded_obstacles, bounded_obstructions,
+    centroid, closest, contains, corridor, entry, grown, inner_point, intersect, join, landing,
+    mid_line_width, obstruction, obstructions, plan_gap, plan_rectangle, polygon, sides, subtract,
+    sweep, sweep_inside, touching, trapezoids, union, within, witness,
 };
 use crate::walking_surface::LANDING_REACH;
 
@@ -986,9 +986,10 @@ impl AxiolidWalkabilityService {
         let required = request.minimum_width_metres();
         let radius = required * 0.5;
         let band = request.elevation_band();
-        // A selected surface is walked on and a selected entrance walked
-        // through, so neither obstructs even when a broad selector also
-        // picks it as an obstacle.
+        // A selected entrance is walked through and a selected room walked
+        // in, so neither obstructs even when a broad selector also picks it
+        // as an obstacle. A slab does, for every surface but itself (`decks`
+        // below).
         // An unmeasured obstacle the host bounds is a possible obstacle
         // inside its bound (#422): sweeps avoid the bound, and nothing is
         // proven blocked by it.
@@ -1025,6 +1026,17 @@ impl AxiolidWalkabilityService {
                 hi,
             )
         };
+        // The slabs selected as obstacles too, by floor (#531).
+        let mut decks: Vec<(usize, Obstacle<'_>)> = Vec::new();
+        for (index, floor) in floors.iter().enumerate() {
+            if floor.solid
+                && let Ok(id) = request.obstacles().binary_search(&floor.id)
+            {
+                let id = &request.obstacles()[id];
+                let found = crate::walkable::obstacles(&self.geometry, [id])?;
+                decks.extend(found.into_iter().map(|deck| (index, deck)));
+            }
+        }
         let gap = request.surface_gap_metres();
         let frames: Vec<PortalFrame> = request
             .entrances()
@@ -1032,10 +1044,12 @@ impl AxiolidWalkabilityService {
             .map(|entrance| self.facts.frame(&self.geometry, entrance))
             .collect::<Result<_, _>>()?;
         let mut grounds = Vec::with_capacity(floors.len());
-        for floor in &floors {
+        for (index, floor) in floors.iter().enumerate() {
             let (lo, hi) = band_limits(band, floor.z0, floor.top);
             let area = grown(&floor.bounds, gap);
             let mut blockers = obstructions(&obstacles, &area, lo, hi)?;
+            let others = decks.iter().filter(|(own, _)| *own != index);
+            blockers.extend(hanging(others, &floors, &area, lo, hi)?);
             let mut may = bounded_obstructions(&bounded, &area, lo, hi)?;
             may.extend(underfoot(&area, lo, hi));
             possible.extend(may.iter().map(|blocker| blocker.id.clone()));
@@ -1071,16 +1085,25 @@ impl AxiolidWalkabilityService {
                     ],
                 )
             };
-            let blocked = obstruction(&obstacles, &bounds, lo, hi)?;
+            let mut blocked = obstruction(&obstacles, &bounds, lo, hi)?;
+            let mut stood = Vec::new();
+            for deck in hanging(decks.iter(), &floors, &bounds, lo, hi)? {
+                if deck.possible {
+                    stood.push(deck);
+                } else {
+                    blocked = join(&blocked, &deck.plan)?;
+                }
+            }
             let open = corridor(&frame, &sides, &blocked)?;
             let mut may = bounded_obstructions(&bounded, &bounds, lo, hi)?;
             may.extend(underfoot(&bounds, lo, hi));
+            possible.extend(may.iter().map(|blocker| blocker.id.clone()));
+            may.extend(stood);
             let corridor = if may.is_empty() {
                 open.clone()
             } else {
                 let mut all = blocked;
                 for blocker in may {
-                    possible.insert(blocker.id.clone());
                     all = join(&all, &blocker.plan)?;
                 }
                 corridor(&frame, &sides, &all)?
@@ -1278,7 +1301,7 @@ impl AxiolidWalkabilityService {
                     && !joined_by_connector[members.decided[0]];
                 let found = shared::split(
                     &members,
-                    &obstacles,
+                    (&obstacles, &decks),
                     &hubs,
                     (radius, gap, request.obstruction_depth_metres()),
                     (band.lower_metres(), band.upper_metres()),
@@ -2096,15 +2119,23 @@ impl AxiolidWalkabilityService {
             }
             _ => false,
         };
-        // An undecided surface over the flight may lower its headroom; it
-        // never refuses the climb, only keeps it from being proven.
+        // A slab or an undecided surface over the flight may lower its
+        // headroom. The flight's own body often reaches into the slab it
+        // ends at, so neither refuses the climb, only keeps it from being
+        // proven.
         let hanging: Vec<ObjectId> = scene
             .undecided
             .iter()
-            .filter(|surface| {
-                surface.may_obstruct() && scene.selected.binary_search(&surface.id).is_ok()
-            })
-            .map(|surface| surface.id.clone())
+            .filter(|surface| surface.may_obstruct())
+            .map(|surface| &surface.id)
+            .chain(
+                floors
+                    .iter()
+                    .filter(|floor| floor.solid)
+                    .map(|floor| &floor.id),
+            )
+            .filter(|id| scene.selected.binary_search(id).is_ok())
+            .cloned()
             .collect();
         let clear = hanging.is_empty()
             || climb.passable(&self.geometry, hanging, required, height) == Passable::Proven;
@@ -2269,6 +2300,32 @@ impl AxiolidWalkabilityService {
             .map(|(index, _)| index)
             .collect())
     }
+}
+
+/// What the slabs `decks` occupy in the band `lo < z < hi` over `area`
+/// (#531). One whose top lies in the band may be stood on there instead, so
+/// it is only a possible blocker; one reaching through the band's upper end
+/// surely blocks it. A top level with `lo`, a room's floor on the slab, does
+/// not reach into the band.
+///
+/// # Errors
+///
+/// When a band footprint cannot be computed.
+fn hanging<'d, 'g: 'd>(
+    decks: impl Iterator<Item = &'d (usize, Obstacle<'g>)>,
+    floors: &[Floor],
+    area: &Bounds2,
+    lo: f64,
+    hi: f64,
+) -> Result<Vec<Blocker>, String> {
+    let mut found = Vec::new();
+    for (index, deck) in decks {
+        for mut blocker in obstructions(std::slice::from_ref(deck), area, lo, hi)? {
+            blocker.possible = floors[*index].z0 < hi - ON_SURFACE;
+            found.push(blocker);
+        }
+    }
+    Ok(found)
 }
 
 /// How far the polygons of a portal's own swing reach from its centre.

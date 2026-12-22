@@ -1435,7 +1435,7 @@ Everything is an interval. A pair is too close only when it is surely parallel, 
 | `start_selector` | selector, required | the start points; a destination some start reaches passes |
 | `portal_selector` | selector, optional | the doors and openings a route may pass |
 | `lift_selector`, `ramp_selector`, `stair_selector` | selectors, optional | the vertical connectors between levels, by kind; one object in two of them is an invalid declaration |
-| `obstacle_selector` | selector, optional | what obstructs the route spaces and portals inside the headroom band (furniture, walls around a doorway) |
+| `obstacle_selector` | selector, optional | what obstructs the route spaces and portals inside the headroom band (furniture, walls around a doorway); a slab that is a route surface too obstructs every other surface |
 | `subtract_door_swings` | selector, optional | the doors whose leaves' swing obstructs the route spaces too; a route through a door walks through its own swing, never another's |
 | `width_metres` | number, required | the body's width, the route's minimum clear width |
 | `clear_height_metres` | number, optional | the headroom band above each floor; without it, each space's own height (a slab has none and stays undecided) |

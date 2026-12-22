@@ -401,6 +401,17 @@ impl Building {
                             false,
                         ));
                     }
+                    if dice.chance(15) {
+                        // A gallery across part of the room, low or not.
+                        let base = z + dice.pick(&[0.3, 1.75, 1.9, 1.98, 2.0, 2.1]);
+                        let thick = dice.pick(&[0.05, 0.2]);
+                        let end = x0 + dx * dice.pick(&[0.3, 1.0]);
+                        building.surfaces.push((
+                            format!("gallery{name}"),
+                            ([x0, y0, base], [end, y0 + dy, base + thick]),
+                            false,
+                        ));
+                    }
                     if wall > 0.0 && dice.chance(75) {
                         // A door in the wall towards the next column.
                         let width = dice.pick(&[0.5, 0.7, 0.9, 1.1]);
@@ -596,13 +607,24 @@ impl Grid<'_> {
         off[0].hypot(off[1]) < self.radius - 1e-9
     }
 
-    /// Whether a body standing at `at` is clear between `low` and `high`.
+    /// Whether a body standing at `at` is clear between `low` and `high`,
+    /// a slab obstructing where it reaches up through the headroom.
     fn clear(&self, at: [f64; 2], (low, high): (f64, f64)) -> bool {
+        let slabs = self
+            .building
+            .surfaces
+            .iter()
+            .filter(|(_, shape, volume)| {
+                // One ending inside the headroom is a step up, not a block.
+                self.building.slabs_obstruct && !volume && shape.1[2] >= high - 1e-9
+            })
+            .map(|(_, shape, _)| shape);
         self.building
             .solids
             .iter()
             .filter(|(name, _)| self.building.walls_obstruct || !name.starts_with("wall"))
             .map(|(_, shape)| shape)
+            .chain(slabs)
             .all(|shape| {
                 shape.1[2] <= low + 1e-9 || shape.0[2] >= high - 1e-9 || !self.hits(at, shape)
             })

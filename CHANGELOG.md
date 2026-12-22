@@ -259,6 +259,12 @@ All notable changes are documented here. This project follows Semantic Versionin
   without a footprint, such as an opening, are not evaluated, as its
   `plan_area` is. They read as 0, so an upper limit passed every such object
   ([#502](https://github.com/axioval/engine/issues/502)).
+- A slab selected both as a walkable surface and as an obstacle stays an
+  obstacle for every surface but itself. It was dropped, so a route under a
+  gallery 1.8 m up passed for a body 2 m high. One that ends inside the
+  headroom might be stood on instead and only leaves the route undecided; a
+  slab level with the floor of the room on it does not obstruct the room
+  ([#531](https://github.com/axioval/engine/issues/531)).
 - A slab's walking floor is its top. The walkability snapshot read every
   surface at its underside, so a door standing on a slab joined nothing and
   `accessible-route` could report no route between connected rooms. Now only

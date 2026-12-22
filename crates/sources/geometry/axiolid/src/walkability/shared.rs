@@ -119,7 +119,7 @@ pub(super) struct Shared {
 /// When a boolean or a disc morphology fails or passes its budget.
 pub(super) fn split(
     members: &Members<'_>,
-    obstacles: &[Obstacle<'_>],
+    obstacles: (&[Obstacle<'_>], &[(usize, Obstacle<'_>)]),
     hubs: &[Option<Point2>],
     (radius, gap, depth): (f64, f64, f64),
     band: (f64, f64),
@@ -212,10 +212,11 @@ pub(super) fn split(
 
 /// What the obstacles surely occupy in the band common to every member's
 /// level, less what is tolerated within `depth` of any member's
-/// boundary.
+/// boundary. A slab selected as an obstacle counts where it is no member:
+/// nobody walks from a member onto it, so it hangs over them.
 fn common(
     members: &Members<'_>,
-    obstacles: &[Obstacle<'_>],
+    (obstacles, decks): (&[Obstacle<'_>], &[(usize, Obstacle<'_>)]),
     depth: f64,
     band: (f64, f64),
 ) -> Result<Plan, String> {
@@ -247,7 +248,12 @@ fn common(
     let Some(area) = area else {
         return Ok(Plan::empty());
     };
-    let found = obstructions(obstacles, &area, lo, hi)?;
+    let mut found = obstructions(obstacles, &area, lo, hi)?;
+    for (index, deck) in decks {
+        if !members.decided.contains(index) {
+            found.extend(obstructions(std::slice::from_ref(deck), &area, lo, hi)?);
+        }
+    }
     let mut taken = joined_all(found.iter().map(|blocker| &blocker.plan))?;
     if depth > 0.0 && region_bounds(&taken).is_some() {
         for at in &members.decided {

@@ -109,8 +109,18 @@ counts, and a stated width bounds even an opening's void from above.
 - **Portals.** A portal's corridor is its plan extent along the wall,
   extruded through its thickness until the first selected surface on each
   side (within 1 m), minus the obstacles in the band above its own sill. The
-  portal's own body is open: its leaf and lining are not obstacles. A selected surface or entrance never obstructs, even when the
-  obstacle selection also picks it.
+  portal's own body is open: its leaf and lining are not obstacles. A
+  selected room or entrance never obstructs, even when the obstacle selection
+  also picks it.
+- **Slabs as obstacles.** A slab the request selects as a surface and as an
+  obstacle obstructs every surface but itself (#531). Where its body reaches
+  through the upper end of a headroom band it surely blocks it, a gallery
+  1.8 m over a floor for a body 2 m high. Where it ends inside the band a
+  body might stand on it instead, so it only keeps the walk below from being
+  proven. A slab whose top lies level with a room's floor or a portal's sill
+  touches the band and does not reach into it. Over a stair or ramp it can
+  keep the climb from being proven, never refuse it, since a flight's body
+  often reaches into the slab it ends at.
 - **Slabs under rooms.** A slab joins what overlaps the clear height above
   its floor, so a room on it touches it at its top. It may run through under
   walls and doors: a portal standing on it is cut out of its free region and

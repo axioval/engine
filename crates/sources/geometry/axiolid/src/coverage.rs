@@ -19,6 +19,14 @@
 //!   radius `ρ` about `g`: a cell is covered when `D(g) + ρ` is within the
 //!   range, uncovered when `D(g) − ρ` is beyond it, and split otherwise,
 //!   until a depth or cell budget leaves it undecided (outer only).
+//! - **Disc**: regular 64-gons inscribed in and circumscribing the range's
+//!   disc about the centre the request states. What the distances from the
+//!   centre decide is not left to them: a footprint whose every vertex lies
+//!   within the least range is covered whole (a disc is convex), and one no
+//!   nearer than the largest is not met.
+//!
+//! Each source has its own range where the request states them: the inner
+//! regions reach its least and the outer its largest.
 //!
 //! Travel and sight stay in the free region: the subject's footprint less
 //! the blockers' footprints, all blockers for the inner bounds and only the
@@ -113,7 +121,7 @@ pub(crate) fn measure(
     };
     let mut unmeasured = false;
     let (free_inner, free_outer) = match request.reach() {
-        EffectReach::Grown => (Region::empty(), Region::empty()),
+        EffectReach::Grown | EffectReach::Disc => (Region::empty(), Region::empty()),
         EffectReach::Travel | EffectReach::Visible => {
             let (joined_inner, joined_outer, cut) = joined(service, request, &footprint, tolerance)
                 .map_err(|error| unavailable(format!("the coverage of {subject}: {error}")))?;
@@ -148,7 +156,6 @@ pub(crate) fn measure(
         }
     };
     let (judged_inner, judged_outer) = (judged(&free_inner)?, judged(&free_outer)?);
-    let range = request.range_metres();
     let clipped = |effect: &Region| {
         planar::intersection(effect, &footprint, tolerance)
             .map(|within| within.area())
@@ -162,23 +169,37 @@ pub(crate) fn measure(
     let mut inner_union = Region::empty();
     let mut outer_union = Region::empty();
     let mut effects = Vec::with_capacity(request.sources().len());
+    // Whether one certain source surely covers the whole footprint.
+    let mut whole = false;
     for source in request.sources() {
         let object = source.object();
+        let range = request.range_of(object);
         let effect = match request.reach() {
             EffectReach::Grown => grown(service, object, range, tolerance),
+            EffectReach::Disc => request
+                .centre_of(object)
+                .ok_or_else(|| format!("the request states no centre of {object}"))
+                .and_then(|[x, y]| {
+                    let centre = Point2::new(x, y);
+                    whole |= source.is_certain() && holds(&footprint, centre, range.0);
+                    about(&footprint, centre, range, tolerance)
+                }),
             reach => centre(service, object, tolerance).and_then(|centre| {
                 let origin = service.local_origin(&object.source);
-                let one = |free: &Region, judged: Option<&Region>, inner: bool| match reach {
-                    EffectReach::Travel => travel(
-                        free,
-                        judged.unwrap_or(free),
-                        centre,
-                        range,
-                        inner,
-                        tolerance,
-                        origin,
-                    ),
-                    _ => visible(free, centre, range, inner, tolerance, origin),
+                let one = |free: &Region, judged: Option<&Region>, inner: bool| {
+                    let range = if inner { range.0 } else { range.1 };
+                    match reach {
+                        EffectReach::Travel => travel(
+                            free,
+                            judged.unwrap_or(free),
+                            centre,
+                            range,
+                            inner,
+                            tolerance,
+                            origin,
+                        ),
+                        _ => visible(free, centre, range, inner, tolerance, origin),
+                    }
                 };
                 Ok((
                     one(&free_inner, judged_inner.as_ref(), true)?,
@@ -220,7 +241,11 @@ pub(crate) fn measure(
         clipped(union)
             .map_err(|_| unavailable(format!("the coverage of {subject} cannot be computed")))
     };
-    let lower = union_area(&inner_union)?.clamp(0.0, area);
+    let lower = if whole {
+        area
+    } else {
+        union_area(&inner_union)?.clamp(0.0, area)
+    };
     let upper = if unmeasured {
         area
     } else {
@@ -233,9 +258,9 @@ pub(crate) fn measure(
             .join(",")
     };
     let mut locator = format!(
-        "coverage:{subject}:{}:{range}:{}",
+        "coverage:{subject}:{}:{}",
         request.reach().as_str(),
-        listed(request.sources())
+        reaching(service, request)
     );
     if !(request.connected().is_empty() && request.passages().is_empty()) {
         let _ = write!(
@@ -263,6 +288,95 @@ pub(crate) fn measure(
         Evidence::exact(subject.source.clone(), format!("footprint:{subject}")),
     )?;
     CoverageEvidence::try_new(subject.clone(), footprint, covered, effects)
+}
+
+/// The range and the sources as the locator cites them: `<range>:<sources>`,
+/// or each source with its own range after an `@` (`a@3,b@2..2.5`), and with
+/// the centre its disc lies about, in model coordinates (#372).
+fn reaching(service: &AxiolidPlanAreaService, request: &CoverageRequest) -> String {
+    let sources = request
+        .sources()
+        .iter()
+        .map(|participant| {
+            let object = participant.object();
+            let mut cited = object.to_string();
+            if request.has_ranges() {
+                let (least, most) = request.range_of(object);
+                let _ = write!(cited, "@{least}");
+                if least < most {
+                    let _ = write!(cited, "..{most}");
+                }
+            }
+            if let Some(centre) = request.centre_of(object) {
+                let [x, y] = service.local_origin(&object.source).to_model(centre);
+                let _ = write!(cited, "({x},{y})");
+            }
+            cited
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    if request.has_ranges() {
+        sources
+    } else {
+        format!("{}:{sources}", request.range_metres())
+    }
+}
+
+/// How far a distance or a radius computed from coordinates of `centre`'s
+/// and `radius`'s magnitude may be off: eight units in the last place.
+fn rounding(centre: Point2, radius: f64) -> f64 {
+    8.0 * f64::EPSILON * centre.x.abs().max(centre.y.abs()).max(radius).max(1.0)
+}
+
+/// Whether the disc of `radius` about `centre` surely holds `region`: a disc
+/// is convex, so it does where it holds every vertex.
+fn holds(region: &Region, centre: Point2, radius: f64) -> bool {
+    let within = radius - rounding(centre, radius);
+    !region.is_empty()
+        && region.boundary_rings().iter().all(|ring| {
+            ring.points
+                .iter()
+                .all(|vertex| (*vertex - centre).length() <= within)
+        })
+}
+
+/// Whether the disc of `radius` about `centre` surely shares no area with
+/// `region`: the centre lies outside it, and its boundary no nearer than the
+/// radius. Touching shares none.
+fn misses(region: &Region, centre: Point2, radius: f64) -> bool {
+    locate(region, centre) == Some(false)
+        && region.boundary_rings().iter().all(|ring| {
+            let points = &ring.points;
+            (0..points.len()).all(|index| {
+                let next = points[(index + 1) % points.len()];
+                segment_distance(centre, points[index], next) >= radius
+            })
+        })
+}
+
+/// The disc about a stated centre, surely within the least radius and at
+/// most within the largest, as far as it can bear on `footprint`: the
+/// footprint itself where the disc holds it, nothing where it misses it, and
+/// polygons bracketing the disc otherwise.
+fn about(
+    footprint: &Region,
+    centre: Point2,
+    (least, most): (f64, f64),
+    tolerance: Tolerance,
+) -> Effect {
+    let inner = if holds(footprint, centre, least) {
+        footprint.clone()
+    } else if least > 0.0 {
+        disc(centre, least, true, tolerance)?
+    } else {
+        Region::empty()
+    };
+    let outer = if most <= 0.0 || misses(footprint, centre, most) {
+        Region::empty()
+    } else {
+        disc(centre, most, false, tolerance)?
+    };
+    Ok((inner, outer))
 }
 
 /// The subject's footprint joined with its connections: with the certain
@@ -331,23 +445,24 @@ fn source_region(
         .map_err(|error| format!("the footprint of {object}: {error:?}"))
 }
 
-/// The footprint dilated by `range` on each side of the true dilation. A
-/// bodiless source covers nothing.
+/// The footprint dilated by the least `range` from inside and by the largest
+/// from outside the true dilation. A bodiless source covers nothing.
 fn grown(
     service: &AxiolidPlanAreaService,
     object: &ObjectId,
-    range: f64,
+    (least, most): (f64, f64),
     tolerance: Tolerance,
 ) -> Effect {
     let Some(region) = source_region(service, object, tolerance)? else {
         return Ok((Region::empty(), Region::empty()));
     };
-    let failed =
-        |error: PlanarRefusal| format!("{object} grown by {range} m: {}", error.described());
-    let grown = |kind| planar::morphology(&region, kind, range, tolerance).map_err(failed);
+    let grown = |kind, range| {
+        planar::morphology(&region, kind, range, tolerance)
+            .map_err(|error| format!("{object} grown by {range} m: {}", error.described()))
+    };
     Ok((
-        grown(Morphology::DilateInner)?,
-        grown(Morphology::DilateOuter)?,
+        grown(Morphology::DilateInner, least)?,
+        grown(Morphology::DilateOuter, most)?,
     ))
 }
 

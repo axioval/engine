@@ -6,8 +6,11 @@
 //!
 //! Every source has an **effect area** in plan, of one [`EffectReach`] for
 //! the whole request: its footprint grown by the range, the points within
-//! the range of travel from its centre, or the points it sees from its
-//! centre within the range. The covered area is the union of the effect
+//! the range of travel from its centre, the points it sees from its centre
+//! within the range, or the disc of the range about a centre the request
+//! states. The range is the request's, or each source's own
+//! ([`CoverageRequest::with_ranges`]), an interval where it is known only
+//! to one. The covered area is the union of the effect
 //! areas clipped to the subject's footprint, reported as an interval: its
 //! lower bound comes from inner bounds of the effects of *certain* sources
 //! only, its upper bound from outer bounds of every effect. An effect that
@@ -42,6 +45,11 @@ pub enum EffectReach {
     /// The points of the free region the source's footprint centre sees
     /// within it, no farther than the range.
     Visible,
+    /// The disc of the range about the centre the request states for the
+    /// source ([`CoverageRequest::with_centres`]), such as its placement's
+    /// origin. The source's body is never measured, and walls do not cut
+    /// the disc.
+    Disc,
 }
 
 impl EffectReach {
@@ -52,6 +60,7 @@ impl EffectReach {
             Self::Grown => "grown",
             Self::Travel => "travel",
             Self::Visible => "visible",
+            Self::Disc => "disc",
         }
     }
 }
@@ -90,6 +99,12 @@ pub struct CoverageRequest {
     subject: ObjectId,
     reach: EffectReach,
     range: f64,
+    /// Each source's own range, in the sources' order; empty where the
+    /// request's holds for all.
+    ranges: Vec<(f64, f64)>,
+    /// Each source's stated centre, in the sources' order; empty where none
+    /// is stated.
+    centres: Vec<[f64; 2]>,
     sources: Vec<Participant>,
     blockers: Vec<Participant>,
     connected: Vec<Participant>,
@@ -143,11 +158,91 @@ impl CoverageRequest {
             subject,
             reach,
             range: range_metres,
+            ranges: Vec::new(),
+            centres: Vec::new(),
             sources,
             blockers,
             connected: Vec::new(),
             passages: Vec::new(),
         })
+    }
+
+    /// Every source's own range, as the interval `(least, most)` of metres
+    /// it is known to lie in (a point where it is stated exactly): its
+    /// effect surely reaches the least and at most the most. The request's
+    /// range becomes the largest. A service that measures with one range for
+    /// every source must refuse such a request, never ignore the ranges.
+    ///
+    /// # Errors
+    ///
+    /// [`PlanAreaError::Unavailable`] for a range that is negative, not
+    /// finite or reversed, for one of no source of the request, or for a
+    /// source with none or two.
+    pub fn with_ranges(
+        mut self,
+        ranges: Vec<(ObjectId, (f64, f64))>,
+    ) -> Result<Self, PlanAreaError> {
+        for (source, (least, most)) in &ranges {
+            if !(least.is_finite() && most.is_finite() && 0.0 <= *least && least <= most) {
+                return Err(PlanAreaError::Unavailable(format!(
+                    "the range of {source}, {least} to {most} m, is no non-negative length"
+                )));
+            }
+        }
+        self.ranges = self.per_source("range", ranges)?;
+        self.range = self
+            .ranges
+            .iter()
+            .map(|(_, most)| *most)
+            .fold(0.0, f64::max);
+        Ok(self)
+    }
+
+    /// Every source's centre in plan, which a [`EffectReach::Disc`] effect
+    /// lies about: in canonical metres, in the frame the subject's footprint
+    /// is measured in.
+    ///
+    /// # Errors
+    ///
+    /// [`PlanAreaError::Unavailable`] for a reach that measures its own
+    /// centres, a centre that is not finite, one of no source of the
+    /// request, or a source with none or two.
+    pub fn with_centres(
+        mut self,
+        centres: Vec<(ObjectId, [f64; 2])>,
+    ) -> Result<Self, PlanAreaError> {
+        if self.reach != EffectReach::Disc {
+            return Err(PlanAreaError::Unavailable(format!(
+                "a {} effect reaches from the source's footprint, not from a stated centre",
+                self.reach.as_str()
+            )));
+        }
+        if let Some((source, _)) = centres
+            .iter()
+            .find(|(_, centre)| !centre.iter().all(|metres| metres.is_finite()))
+        {
+            return Err(PlanAreaError::Unavailable(format!(
+                "the centre of {source} is not finite"
+            )));
+        }
+        self.centres = self.per_source("centre", centres)?;
+        Ok(self)
+    }
+
+    /// `stated`, one `what` per source, in the sources' order.
+    fn per_source<T>(
+        &self,
+        what: &str,
+        mut stated: Vec<(ObjectId, T)>,
+    ) -> Result<Vec<T>, PlanAreaError> {
+        stated.sort_by(|a, b| a.0.cmp(&b.0));
+        let asked = self.sources.iter().map(Participant::object);
+        if !stated.iter().map(|(source, _)| source).eq(asked) {
+            return Err(PlanAreaError::Unavailable(format!(
+                "a {what} must be stated for every source of the request, once each"
+            )));
+        }
+        Ok(stated.into_iter().map(|(_, value)| value).collect())
     }
 
     /// Continues travel and sight into the `connected` spaces through the
@@ -162,18 +257,21 @@ impl CoverageRequest {
     ///
     /// # Errors
     ///
-    /// [`PlanAreaError::Unavailable`] for a grown reach, which ignores walls
-    /// and has nothing to continue through, or a connected space or passage
+    /// [`PlanAreaError::Unavailable`] for a grown or disc reach, which ignore
+    /// walls and have nothing to continue through, or a connected space or passage
     /// that is also the subject, a source, a blocker, or both.
     pub fn with_connections(
         mut self,
         connected: Vec<Participant>,
         passages: Vec<Participant>,
     ) -> Result<Self, PlanAreaError> {
-        if self.reach == EffectReach::Grown && !(connected.is_empty() && passages.is_empty()) {
-            return Err(PlanAreaError::Unavailable(
-                "a grown effect ignores walls, so it continues through no connection".into(),
-            ));
+        if matches!(self.reach, EffectReach::Grown | EffectReach::Disc)
+            && !(connected.is_empty() && passages.is_empty())
+        {
+            return Err(PlanAreaError::Unavailable(format!(
+                "a {} effect ignores walls, so it continues through no connection",
+                self.reach.as_str()
+            )));
         }
         let connected = merged(connected);
         let passages = merged(passages);
@@ -222,10 +320,42 @@ impl CoverageRequest {
         self.reach
     }
 
-    /// How far, in metres.
+    /// How far, in metres: the range of every source, or the largest one
+    /// may have where each has its own ([`Self::with_ranges`]).
     #[must_use]
     pub fn range_metres(&self) -> f64 {
         self.range
+    }
+
+    /// How far the effect of `source` reaches, as the interval of metres its
+    /// range lies in: its own, or the request's where none is stated.
+    #[must_use]
+    pub fn range_of(&self, source: &ObjectId) -> (f64, f64) {
+        self.place(source)
+            .and_then(|index| self.ranges.get(index))
+            .copied()
+            .unwrap_or((self.range, self.range))
+    }
+
+    /// Whether every source has its own range ([`Self::with_ranges`]).
+    #[must_use]
+    pub fn has_ranges(&self) -> bool {
+        !self.ranges.is_empty()
+    }
+
+    /// The centre stated for `source`, if one is ([`Self::with_centres`]).
+    #[must_use]
+    pub fn centre_of(&self, source: &ObjectId) -> Option<[f64; 2]> {
+        self.place(source)
+            .and_then(|index| self.centres.get(index))
+            .copied()
+    }
+
+    /// Where `source` stands among the sources, which are sorted.
+    fn place(&self, source: &ObjectId) -> Option<usize> {
+        self.sources
+            .binary_search_by(|participant| participant.object().cmp(source))
+            .ok()
     }
 
     /// The sources, sorted by object.
@@ -419,6 +549,51 @@ mod tests {
                 vec![source("a", false)]
             )
             .is_err()
+        );
+    }
+
+    #[test]
+    #[allow(clippy::float_cmp)]
+    fn ranges_and_centres_are_stated_once_for_every_source() {
+        let request = |reach| {
+            let sources = ["b", "a"].map(|local| Participant::new(id(local), true));
+            CoverageRequest::try_new(id("s"), reach, 3.0, sources.to_vec(), vec![]).unwrap()
+        };
+        let plain = request(EffectReach::Grown);
+        assert!(!plain.has_ranges());
+        assert_eq!(plain.range_of(&id("a")), (3.0, 3.0));
+        let own = plain
+            .clone()
+            .with_ranges(vec![(id("b"), (1.0, 1.5)), (id("a"), (0.5, 0.5))])
+            .unwrap();
+        assert!(own.has_ranges());
+        assert_eq!(own.range_of(&id("a")), (0.5, 0.5));
+        assert_eq!(own.range_of(&id("b")), (1.0, 1.5));
+        assert_eq!(own.range_metres(), 1.5);
+        for ranges in [
+            vec![(id("a"), (1.0, 1.0))],
+            vec![(id("a"), (1.0, 1.0)), (id("a"), (1.0, 1.0))],
+            vec![(id("a"), (1.0, 1.0)), (id("c"), (1.0, 1.0))],
+            vec![(id("a"), (1.0, 1.0)), (id("b"), (2.0, 1.0))],
+            vec![(id("a"), (1.0, 1.0)), (id("b"), (-1.0, 1.0))],
+            vec![(id("a"), (1.0, 1.0)), (id("b"), (1.0, f64::NAN))],
+        ] {
+            assert!(plain.clone().with_ranges(ranges).is_err());
+        }
+        let centres = || vec![(id("b"), [1.0, 2.0]), (id("a"), [3.0, 4.0])];
+        let discs = request(EffectReach::Disc).with_centres(centres()).unwrap();
+        assert_eq!(discs.centre_of(&id("a")), Some([3.0, 4.0]));
+        assert_eq!(discs.centre_of(&id("c")), None);
+        assert!(plain.with_centres(centres()).is_err());
+        assert!(
+            request(EffectReach::Disc)
+                .with_centres(vec![(id("a"), [0.0; 2]), (id("b"), [0.0, f64::NAN])])
+                .is_err()
+        );
+        assert!(
+            discs
+                .with_connections(vec![Participant::new(id("n"), true)], vec![])
+                .is_err()
         );
     }
 

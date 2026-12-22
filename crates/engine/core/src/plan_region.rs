@@ -111,6 +111,18 @@ impl ConvexPlanRegion {
         (0..count).map(move |index| (self.ring[index], self.ring[(index + 1) % count]))
     }
 
+    /// The plan distance from `point` to the region: zero inside it or on
+    /// its boundary.
+    #[must_use]
+    pub fn distance_to(&self, point: [f64; 2]) -> f64 {
+        if self.edges().all(|(a, b)| cross(a, b, point) >= 0.0) {
+            return 0.0;
+        }
+        self.edges()
+            .map(|(a, b)| segment_distance(point, a, b))
+            .fold(f64::INFINITY, f64::min)
+    }
+
     /// Signed separation from `other`: the plan distance between the two
     /// regions when they are apart, zero when they touch, and minus the
     /// least depth one reaches into the other along an edge normal when
@@ -209,6 +221,19 @@ mod tests {
             );
             let clockwise: Vec<_> = ring.into_iter().rev().collect();
             assert!(ConvexPlanRegion::try_new(clockwise).is_err(), "({x}, {y})");
+        }
+    }
+
+    #[test]
+    fn a_point_is_measured_to_the_region_and_lies_at_zero_inside() {
+        let square = square(1.0, 1.0, 2.0);
+        for (point, distance) in [
+            ([2.0, 2.0], 0.0),
+            ([1.0, 1.5], 0.0),
+            ([5.0, 2.0], 2.0),
+            ([6.0, 7.0], 5.0),
+        ] {
+            assert!((square.distance_to(point) - distance).abs() < 1e-12);
         }
     }
 

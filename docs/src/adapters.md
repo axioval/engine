@@ -932,7 +932,13 @@ region the distance is 1-Lipschitz, so a cell lies within range when the
 centroid's distance plus the cell's radius does, and out of range when the
 distance less the radius exceeds it; other cells are split, up to seven
 times and 4096 queries per effect, and the rest count towards the outer
-bound only. The free region is the subject's footprint less the blockers'
+bound only. A disc about a centre the request states (a source's placement
+point) lies between the same two 64-gons, its source's body never read;
+where the least radius reaches past every vertex of the footprint it covers
+all of it, and where the largest reaches none of it, nothing, decided from
+the distances alone. Each source has its own range where the request states
+one: inner regions reach its least value, outer ones its largest.
+The free region is the subject's footprint less the blockers'
 footprints: all of them for inner bounds, the certain ones for outer bounds.
 A request's connections join the free region first: the connected spaces'
 and passages' footprints (a bodiless opening's through the void the host

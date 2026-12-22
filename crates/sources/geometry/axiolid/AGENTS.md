@@ -1029,7 +1029,12 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   closed solids; a kernel refusal leaves the volume `None`, never zero, and
   a tessellation widens it by `tube_volume`, never by nothing.
   `measure_body_volume` is one closed body's `enclosed_volume` widened
-  the same way; an open surface refuses. A pair the whole-mesh volume
+  the same way; an open surface refuses. A body of several closed shells the
+  kernel refuses, or whose shells lie inside one another (`shells::nested`,
+  which the kernel would count twice), and a whole of parts are bounded as a
+  union by the one `shells::union_bounds` (#525): the sum less every pair's
+  shared upper bound, to the sum less the lower bounds of a forest of pairs.
+  Shells wound against one another (a cavity) are never split into a union. A pair the whole-mesh volume
   refuses where one body is several closed shells (index-connected, each
   closed and measured, `proximity/shells.rs`, split once per object and
   cached) and the other one closed body the kernel measures, both exact,

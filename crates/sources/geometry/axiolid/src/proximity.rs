@@ -255,7 +255,9 @@ impl AxiolidProximityService {
     }
 
     /// One closed body's enclosed volume, widened by its tessellation band,
-    /// as `(lower, upper)`.
+    /// as `(lower, upper)`. A body of several closed items that touch,
+    /// overlap or lie within one another encloses their union, bounded
+    /// through what every two of them share ([`shells::enclosed`], #525).
     fn piece_volume(&self, object: &ObjectId) -> Result<(f64, f64), ProximityError> {
         let body = self.body(object)?;
         // Only a closed two-manifold encloses a volume.
@@ -263,14 +265,25 @@ impl AxiolidProximityService {
             return Err(ProximityError::Refused(OPEN_SURFACE));
         }
         let deviation = self.fidelity(object)?.deviation_metres();
-        let enclosed = enclosed_volume(body.mesh)
-            .map_err(|error| ProximityError::Refused(volume_refusal(error)))?;
+        let whole = enclosed_volume(body.mesh).map(|volume| (volume.lower, volume.upper));
+        let shells = self.shells_of(object);
+        let enclosed = match (whole, shells.as_deref()) {
+            (Ok(_), Some(shells)) if shells::nested(shells) => shells::enclosed(shells).ok_or(
+                ProximityError::Refused("the volume kernel refused two items of the body"),
+            )?,
+            (Ok(volume), _) => volume,
+            (Err(error), shells) => shells
+                .and_then(|shells| shells::enclosed(shells))
+                .ok_or_else(|| ProximityError::Refused(volume_refusal(error)))?,
+        };
         let band = volume_band(&body, deviation);
-        Ok(((enclosed.lower - band).max(0.0), enclosed.upper + band))
+        Ok(((enclosed.0 - band).max(0.0), enclosed.1 + band))
     }
 
     /// The volume two closed pieces share, widened by both tessellation
-    /// bands, as `(lower, upper)`; nothing where their boxes lie apart.
+    /// bands, as `(lower, upper)`; nothing where their boxes lie apart. A
+    /// piece of several closed items the kernel refuses, or would count
+    /// twice, is read item by item ([`shells::shared`]).
     fn shared_volume(
         &self,
         first: &ObjectId,
@@ -287,17 +300,38 @@ impl AxiolidProximityService {
         if apart {
             return Ok((0.0, 0.0));
         }
-        let shared = intersection_volume(one.mesh, other.mesh)
-            .map_err(|error| ProximityError::Refused(volume_refusal(error)))?;
+        let (own, others) = (self.shells_of(first), self.shells_of(second));
+        let nested = [&own, &others]
+            .into_iter()
+            .flatten()
+            .any(|shells| shells::nested(shells));
+        let by_items = || {
+            shells::shared(
+                &shells::meshes(own.as_ref().map(|shells| shells.as_slice()), one.mesh),
+                &shells::meshes(others.as_ref().map(|shells| shells.as_slice()), other.mesh),
+            )
+        };
+        let shared = if nested {
+            by_items().ok_or(ProximityError::Refused(
+                "the volume kernel refused two items of the bodies",
+            ))?
+        } else {
+            match shells::shared_volume(one.mesh, other.mesh) {
+                Ok(volume) => volume,
+                Err(error) => {
+                    by_items().ok_or_else(|| ProximityError::Refused(volume_refusal(error)))?
+                }
+            }
+        };
         let band = volume_band(&one, self.fidelity(first)?.deviation_metres())
             + volume_band(&other, self.fidelity(second)?.deviation_metres());
-        Ok(((shared.lower - band).max(0.0), shared.upper + band))
+        Ok(((shared.0 - band).max(0.0), shared.1 + band))
     }
 
     /// The volume an object encloses, as `(lower, upper)`. A whole measured
     /// through its parts encloses the union of its pieces, whose meshes may
-    /// overlap: at most the sum of their volumes, at least that sum less
-    /// every volume two of them share, and at least its largest piece.
+    /// overlap: it is bounded through their volumes and what every two of
+    /// them share ([`shells::union_bounds`]).
     fn union_volume(&self, object: &ObjectId) -> Result<(f64, f64), ProximityError> {
         let pieces = self.geometry.pieces(object);
         if let [single] = pieces.as_slice() {
@@ -311,20 +345,17 @@ impl AxiolidProximityService {
 
     /// The enclosed volume of the union of several pieces (`union_volume`).
     fn pieces_volume(&self, pieces: &[&ObjectId]) -> Result<(f64, f64), ProximityError> {
-        let mut sum = (0.0, 0.0);
-        let mut largest: f64 = 0.0;
-        for piece in pieces {
-            let (lower, upper) = self.piece_volume(piece)?;
-            sum = (sum.0 + lower, sum.1 + upper);
-            largest = largest.max(lower);
-        }
-        let mut overlap = 0.0;
+        let volumes = pieces
+            .iter()
+            .map(|piece| self.piece_volume(piece))
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut shared = Vec::new();
         for (index, first) in pieces.iter().enumerate() {
-            for second in &pieces[index + 1..] {
-                overlap += self.shared_volume(first, second)?.1;
+            for (second, other) in pieces.iter().enumerate().skip(index + 1) {
+                shared.push((index, second, self.shared_volume(first, other)?));
             }
         }
-        Ok(((sum.0 - overlap).max(largest), sum.1))
+        Ok(shells::union_bounds(&volumes, &shared))
     }
 
     /// The certified volume a pair shares when either is a whole measured
@@ -1936,12 +1967,15 @@ fn intersection(
 /// volume `2·d·A + (π/2)·P·d² + (4/3)·π·d³` (Steiner's formula for a flat
 /// convex set of area `A` and perimeter `P`).
 fn tube_volume(body: &Body<'_>, deviation: f64) -> f64 {
+    tube(&body.soup.items, deviation)
+}
+
+/// [`tube_volume`] of the triangles themselves.
+pub(super) fn tube(triangles: &[Triangle], deviation: f64) -> f64 {
     if deviation == 0.0 {
         return 0.0;
     }
-    let band: f64 = body
-        .soup
-        .items
+    let band: f64 = triangles
         .iter()
         .map(|[a, b, c]| {
             let area = (*b - *a).cross(*c - *a).length() / 2.0;

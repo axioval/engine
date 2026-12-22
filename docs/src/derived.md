@@ -472,7 +472,7 @@ ignoring ASCII case):
 | `extent_z` | its height, a length | `VerticalExtentService` |
 | `bottom`, `top` | the elevation of its lowest and highest point, a length | `VerticalExtentService` |
 | `area` | its footprint area, overlaps counted once | `PlanAreaService::measure_footprint` |
-| `volume` | its enclosed volume | `ProximityService::measure_body_volume` |
+| `volume` | its enclosed volume, of the union of its closed items or parts | `ProximityService::measure_body_volume` |
 | `x`, `y`, `z` | the world coordinates of its placement origin, a length, always exact | `ObjectFrameService` |
 | `bottom_above_level;path=<steps>` | its bottom above the one level the path reaches | `RelationshipSelectionService`, `ObjectFrameService`, `VerticalExtentService` |
 | `boundary_area;kind=<kind>[;plane=<m>]` | a space's summed boundary area against elements of one kind | `BoundaryCoverageService`, `TypeHierarchyService` |

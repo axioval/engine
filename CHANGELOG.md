@@ -100,6 +100,14 @@ All notable changes are documented here. This project follows Semantic Versionin
   `on_envelope` of an object whose body could not be measured is not
   evaluated; it read as 0
   ([#509](https://github.com/axioval/engine/issues/509)).
+- `volume` of an element whose body is several closed items that touch or
+  overlap is the volume of their union, as for a whole built from parts,
+  instead of not evaluated ("the volume kernel refused a self-intersecting
+  mesh"). An item lying wholly inside another is no longer counted twice, and
+  a whole one of whose parts has several items is measured too. The upper
+  bound of a union, a whole's included, is now less what the overlapping
+  pieces surely share, so two overlapping pieces are measured as narrowly as
+  one ([#525](https://github.com/axioval/engine/issues/525)).
 - `area`, `perimeter`, `uncovered_area` and `plan_overlap` of an object
   without a footprint, such as an opening, are not evaluated, as its
   `plan_area` is. They read as 0, so an upper limit passed every such object

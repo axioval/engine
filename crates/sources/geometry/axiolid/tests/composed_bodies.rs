@@ -216,3 +216,174 @@ fn overlapping_parts_bound_the_union_volume_and_a_shared_volume() {
     assert!(shared.lower_cubic_metres() <= 0.5 + 1e-9, "{shared:?}");
     assert!(shared.upper_cubic_metres() >= 0.5 - 1e-9, "{shared:?}");
 }
+
+type Box3 = ([f64; 3], [f64; 3]);
+
+/// `boxes` turned by `(cos, sin)` about z, moved by `shift`, each closed on
+/// its own, side by side in one mesh; inward where `inward` says so.
+fn items(boxes: &[Box3], (cos, sin): (f64, f64), shift: [f64; 3], inward: &[usize]) -> TriMesh {
+    let (mut positions, mut indices) = (Vec::new(), Vec::new());
+    for (item, (min, max)) in boxes.iter().enumerate() {
+        let mesh = cuboid(*min, *max);
+        let first = u32::try_from(positions.len()).unwrap();
+        positions.extend(mesh.positions.iter().map(|point| {
+            Point3::new(
+                point.x * cos - point.y * sin + shift[0],
+                point.x * sin + point.y * cos + shift[1],
+                point.z + shift[2],
+            )
+        }));
+        for triangle in mesh.indices.as_chunks::<3>().0 {
+            let [a, b, c] = triangle.map(|index| index + first);
+            indices.extend(if inward.contains(&item) {
+                [a, c, b]
+            } else {
+                [a, b, c]
+            });
+        }
+    }
+    TriMesh::new(positions, indices)
+}
+
+/// The volume of the union of axis-aligned `boxes`, counted over the cells
+/// their faces' planes cut space into: independent of any mesh.
+fn united(boxes: &[Box3]) -> f64 {
+    let cuts = [0, 1, 2].map(|axis| {
+        let mut cuts: Vec<f64> = boxes
+            .iter()
+            .flat_map(|(min, max)| [min[axis], max[axis]])
+            .collect();
+        cuts.sort_by(f64::total_cmp);
+        cuts.dedup();
+        cuts
+    });
+    let mut volume = 0.0;
+    for x in cuts[0].windows(2) {
+        for y in cuts[1].windows(2) {
+            for z in cuts[2].windows(2) {
+                let (low, high) = ([x[0], y[0], z[0]], [x[1], y[1], z[1]]);
+                if boxes.iter().any(|(min, max)| {
+                    (0..3).all(|axis| min[axis] <= low[axis] && high[axis] <= max[axis])
+                }) {
+                    volume += (high[0] - low[0]) * (high[1] - low[1]) * (high[2] - low[2]);
+                }
+            }
+        }
+    }
+    volume
+}
+
+fn volume_of(geometry: AxiolidGeometry, object: &str) -> Result<(f64, f64), String> {
+    AxiolidProximityService::new(geometry)
+        .measure_body_volume(&id(object))
+        .map(|volume| {
+            let volume = volume.volume();
+            (volume.lower_cubic_metres(), volume.upper_cubic_metres())
+        })
+        .map_err(|error| error.to_string())
+}
+
+/// #525: a wall of two closed items that touch or overlap encloses their
+/// union, not nothing and not their sum; an item inside another adds
+/// nothing, and one that crosses itself still leaves the body refused.
+#[test]
+fn a_body_of_several_closed_items_encloses_their_union() {
+    let wall = |x: f64, to: f64| ([x, 3.0, 0.0], [to, 3.2, 2.5]);
+    for (label, boxes, volume) in [
+        ("one", vec![wall(0.0, 4.0)], 2.0),
+        ("touching", vec![wall(0.0, 2.0), wall(2.0, 4.0)], 2.0),
+        ("overlapping", vec![wall(0.0, 2.0), wall(1.9, 4.0)], 2.0),
+        (
+            "nested",
+            vec![wall(0.0, 4.0), ([1.0, 3.05, 1.0], [2.0, 3.15, 2.0])],
+            2.0,
+        ),
+        ("twice", vec![wall(0.0, 4.0), wall(0.0, 4.0)], 2.0),
+        ("apart", vec![wall(0.0, 1.0), wall(3.0, 4.0)], 1.0),
+    ] {
+        let mesh = items(&boxes, (1.0, 0.0), [0.0; 3], &[]);
+        let (lower, upper) =
+            volume_of(AxiolidGeometry::new().with_mesh(id("wall"), mesh), "wall").unwrap();
+        assert!(
+            lower <= volume && volume <= upper,
+            "{label}: [{lower}, {upper}]"
+        );
+        assert!(upper - lower < 1e-9, "{label}: [{lower}, {upper}]");
+    }
+    // A shell wound against the others may be a cavity: touching the outer
+    // one, the body is no union of the two.
+    let cavity = items(
+        &[wall(0.0, 4.0), ([1.0, 3.0, 1.0], [2.0, 3.1, 2.0])],
+        (1.0, 0.0),
+        [0.0; 3],
+        &[1],
+    );
+    let refused =
+        volume_of(AxiolidGeometry::new().with_mesh(id("wall"), cavity), "wall").unwrap_err();
+    assert!(refused.contains("SelfIntersecting"), "{refused}");
+}
+
+/// #525: over boxes sharing faces, overlapping, nested and apart, turned
+/// and far from the origin, as items of one body, as parts of a whole and
+/// as parts of several items each, the interval holds the union's volume
+/// counted cell by cell; two items leave it as narrow as one body's.
+#[test]
+fn the_volume_of_several_items_holds_their_union_over_a_sweep() {
+    let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+    let mut next = |below: u64| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        (state >> 11) % below
+    };
+    let turns = [(1.0, 0.0), (0.6, 0.8), (0.75_f64.sqrt(), 0.5)];
+    let shifts = [[0.0; 3], [-37.3, 812.7, 4.1], [3500.0, -2900.0, 12.0]];
+    let mut wide = 0;
+    for round in 0..600_usize {
+        let count = 2 + usize::try_from(next(3)).unwrap();
+        // On a coarse grid items often share whole planes; off it they
+        // cross at any depth.
+        let boxes: Vec<Box3> = (0..count)
+            .map(|_| {
+                let mut side = |scale: f64| {
+                    let from = next(4);
+                    #[allow(clippy::cast_precision_loss)]
+                    let (from, size) = (from as f64, (1 + next(3)) as f64);
+                    let nudge = if round % 3 == 0 { 0.137 } else { 0.0 };
+                    (from * scale, (from + size) * scale + nudge)
+                };
+                let (x, y, z) = (side(0.7), side(0.2), side(0.9));
+                ([x.0, y.0, z.0], [x.1, y.1, z.1])
+            })
+            .collect();
+        let expected = united(&boxes);
+        let (turn, shift) = (turns[round % 3], shifts[round / 3 % 3]);
+        let one = AxiolidGeometry::new().with_mesh(id("body"), items(&boxes, turn, shift, &[]));
+        // The first part holds all items but the last, which is another.
+        let (last, rest) = boxes.split_last().unwrap();
+        let parts = AxiolidGeometry::new()
+            .with_mesh(id("rest"), items(rest, turn, shift, &[]))
+            .with_mesh(id("last"), items(&[*last], turn, shift, &[]));
+        let whole = parts.compose(&[id("rest"), id("last")]).unwrap();
+        let parts = parts.with_composed_body(id("body"), whole);
+        for (label, geometry) in [("items", one), ("parts", parts)] {
+            let (lower, upper) = volume_of(geometry, "body")
+                .unwrap_or_else(|error| panic!("{round} {label}: {error}: {boxes:?}"));
+            let slack = 1e-13 * expected;
+            assert!(
+                lower <= expected + slack && expected <= upper + slack,
+                "{round} {label}: {expected} not in [{lower}, {upper}] of {boxes:?}"
+            );
+            if count == 2 {
+                assert!(
+                    upper - lower < 1e-6,
+                    "{round} {label}: [{lower}, {upper}] of {boxes:?}"
+                );
+            } else if upper - lower >= 1e-6 {
+                wide += 1;
+            }
+        }
+    }
+    // Some are only bounded: three items sharing one region.
+    assert!(wide > 0);
+}

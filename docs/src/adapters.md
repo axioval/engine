@@ -1295,7 +1295,15 @@ rounding (16 machine epsilons of the largest) for an exact one, since the
 kernel certifies the volume of the mesh as given and the mesh is the solid
 only up to that rounding (#368); an open surface refuses with
 that reason (`ProximityError::Refused`), and so does a kernel refusal,
-with the kernel's.
+with the kernel's. A body of several closed items that touch, overlap or lie
+within one another, which the kernel refuses as one self-intersecting mesh
+or counts twice, encloses their union (#525), bounded from what every two
+items share as a whole built from parts is: at least the sum of their
+volumes less every pair's shared volume (and the largest item), at most the
+sum less the shared volumes of a set of pairs closing no ring. Both are the
+union itself for two items and for any chain of them; where three or more
+share one region the value is an interval holding it. An item that crosses
+itself, or is wound against the others, still refuses.
 
 A host may state a source's meshes in a local frame, its model coordinates
 less a horizontal translation (`AxiolidGeometry::with_local_origins`, a

@@ -1587,9 +1587,11 @@ pair them: a stair never clashes with its own flight, nor is a part
 contained in its own whole. A clash between a crossing wall and a wall of
 two layers is reported against the wall and against each layer it crosses,
 since the rule selected all three. Volumes are bounded piece by piece, so
-parts that overlap are never counted twice: a whole encloses at most the
-sum of its parts' volumes and at least that sum less what any two of them
-share. Its mesh surface includes the faces where its parts meet, so a body
+parts that overlap are never counted twice: a whole encloses at least the
+sum of its parts' volumes less what any two of them share, and at most that
+sum less what a chain of overlapping parts surely shares link by link, so
+two overlapping parts are measured as narrowly as one body. The items of a
+body with several closed items are united in the same way. Its mesh surface includes the faces where its parts meet, so a body
 inside the whole near such a face has its depth measured to it, a lower
 bound as every witnessed depth is; a distance from outside is the distance
 to the nearest part, which is exactly the distance to the union. Services

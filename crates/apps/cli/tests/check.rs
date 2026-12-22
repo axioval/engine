@@ -19168,6 +19168,69 @@ fn with_geometry_turned_walls_with_flush_openings_or_slots_are_measured() {
     }
 }
 
+/// Wall #30's body as closed boxes `(x from, x to)`, 0.2 m thick from
+/// y = 3 and 2.5 m high, each an item of its own.
+fn wall_of_items(degrees: f64, stretches: &[(f64, f64)]) -> String {
+    let mut items = String::new();
+    let mut names = Vec::new();
+    for (index, (from, to)) in stretches.iter().enumerate() {
+        let at = 40 + 10 * index;
+        write!(
+            items,
+            "#{at}=IFCCARTESIANPOINT(({x:?},3.1));\n\
+             #{p}=IFCAXIS2PLACEMENT2D(#{at},$);\n\
+             #{r}=IFCRECTANGLEPROFILEDEF(.AREA.,$,#{p},{length:?},0.2);\n\
+             #{e}=IFCEXTRUDEDAREASOLID(#{r},#2,#4,2.5);\n",
+            x = f64::midpoint(*from, *to),
+            length = to - from,
+            p = at + 1,
+            r = at + 2,
+            e = at + 3,
+        )
+        .unwrap();
+        names.push(format!("#{}", at + 3));
+    }
+    turned_wall(
+        degrees,
+        &format!(
+            "{items}#14=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',({}));\n\
+             #15=IFCPRODUCTDEFINITIONSHAPE($,$,(#14));\n\
+             #30=IFCWALL('0000000000000000000030',$,$,$,$,#3,#15,$,$);\n",
+            names.join(","),
+        ),
+    )
+}
+
+/// engine#525: a wall whose body is two closed items that touch or overlap
+/// encloses their union, as the same wall in one item does.
+#[test]
+fn with_geometry_the_volume_of_a_wall_of_several_items_is_their_union() {
+    for degrees in [0.0, 30.0] {
+        for (name, stretches) in [
+            ("one", vec![(0.0, 4.0)]),
+            ("touching", vec![(0.0, 2.0), (2.0, 4.0)]),
+            ("overlapping", vec![(0.0, 2.0), (1.9, 4.0)]),
+        ] {
+            let model = wall_of_items(degrees, &stretches);
+            let result = wall_volume_read(&format!("geometry-items-{name}-{degrees}"), &model, 2.0);
+            let label = format!("{name} at {degrees}: {result:#}");
+            assert_eq!(result["report"]["not_evaluated"], json!([]), "{label}");
+            assert_eq!(result["report"]["findings"], json!([]), "{label}");
+            // Not merely passed over: it is not the overlapping sum.
+            let result = wall_volume_read(
+                &format!("geometry-items-{name}-{degrees}-off"),
+                &model,
+                2.05,
+            );
+            assert_eq!(
+                result["report"]["findings"].as_array().map(Vec::len),
+                Some(1),
+                "{label}"
+            );
+        }
+    }
+}
+
 /// engine#372: the #303 wall placed 5600 km out. Measured in model
 /// coordinates its mesh's coordinates round to about 1e-9 m there, so it is
 /// not the solid however exact its construction (engine#368: its volume

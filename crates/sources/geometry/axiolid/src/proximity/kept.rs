@@ -47,7 +47,7 @@ impl DerivationKind for BodyShells {
     /// Bumped whenever the same key could split another set of shells:
     /// the grouping or the volume kernel changing what they return.
     const VERSION: DerivationVersion =
-        DerivationVersion::new(1, &[AXIOLID_CORE, AXIOLID_INSPECT, AXIOLID_MESH]);
+        DerivationVersion::new(2, &[AXIOLID_CORE, AXIOLID_INSPECT, AXIOLID_MESH]);
     type Key = BodyKey;
     /// A body that cannot be read has no shells: the pair then measures
     /// it whole, as before.
@@ -127,7 +127,7 @@ impl DerivationKind for UnionVolumes {
     /// pieces' indexes, the volume kernel or the bands changing what they
     /// return.
     const VERSION: DerivationVersion = DerivationVersion::new(
-        1,
+        2,
         &[
             AXIOLID_CORE,
             AXIOLID_INSPECT,
@@ -284,7 +284,8 @@ mod tests {
                     .with_composed_body(id("frame"), frame),
             )
         };
-        let (one, other) = (geometry(1.0), geometry(1.25));
+        // A shorter leg: a longer one would only run into the top.
+        let (one, other) = (geometry(1.0), geometry(0.75));
         let base = VolumeKey::new(&one, &id("table"), false);
         KeyCompleteness::<UnionVolumes, _>::new(base.clone(), volume)
             .same("the same inputs", VolumeKey::new(&one, &id("table"), false))

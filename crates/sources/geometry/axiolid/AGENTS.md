@@ -997,6 +997,14 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   only when the body's own winding number places them inside, clear of its
   surface. Never add a non-surface sample without that check: a body with a
   hole has its centroid in the hole (#315).
+  Whether a body lies inside another is `proximity/enclosure.rs` (#542):
+  every connected piece of a surface is asked, never the first vertex of
+  the mesh, a whole part by part, and only where the surfaces are apart and
+  the piece's box lies in the other's. `measure_distance` states it with
+  the deviations (a vertex decides only farther than their sum from the
+  other mesh, an open surface leaves it undecided); `measure_proximity`
+  reads the meshes as they are, as every other clash measure does.
+  `tests/enclosure.rs` sweeps both against the construction.
   Fidelity comes from `AxiolidGeometry::with_tessellated_mesh`. A
   host-declared bodiless object is refused with `ProximityError::NoBody`,
   never `Unavailable`, so a comparison can tell "no body" from "unmeasured".

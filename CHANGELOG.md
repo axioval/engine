@@ -216,6 +216,26 @@ All notable changes are documented here. This project follows Semantic Versionin
   end wall. A pocket no deeper than a tessellation is known by is an
   uncertain member of `recesses`
   ([#541](https://github.com/axioval/engine/issues/541)).
+- A minimum distance in space is not kept by a solid inside another: a pipe
+  in the middle of a wall is 0 m from it, as in plan, and the finding says
+  that it lies inside. It passed when enough wall surrounded it. A largest
+  distance is kept there. A body in a space or an opening keeps its distance
+  to the surface; where the source does not say what the objects are, or
+  whether one lies inside the other could not be told (an open surface, a
+  tessellation within its deviation), only what holds either way is decided.
+  The measured values `distance`, `count_within` and the values within a
+  radius, `space-distance`'s `closest`, an opening's supports and joined
+  handrails read it alike. **Breaking** for proximity services:
+  `ProjectedDistanceEvidence` in space is undecided about an enclosing body
+  (`Enclosure::UNSTATED`) until `with_enclosure` states it
+  ([#542](https://github.com/axioval/engine/issues/542)).
+- A body of several items is inside another by each of its items, not by the
+  first vertex of its mesh: a clash with a body of which only one item lies in
+  the other, clear of its surface, was missed or not evaluated, and is an
+  intersection now. **Breaking** for code matching `BodyContainment`
+  exhaustively (new variants `SubjectPartInsideCounterpart` and
+  `CounterpartPartInsideSubject`)
+  ([#542](https://github.com/axioval/engine/issues/542)).
 - `axioval:derived.adjacent-space` decides openings and spaces that are
   tessellations within their deviations, instead of refusing every one of
   them: only an opening at the end of a space's face, two spaces beginning

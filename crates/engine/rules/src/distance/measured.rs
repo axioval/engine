@@ -201,15 +201,12 @@ fn measured_exactly<'a>(candidates: impl Iterator<Item = &'a Candidate>) -> bool
 fn within<'c>(all: &[&'c Candidate], from: f64, radius: f64) -> Vec<(&'c Candidate, bool)> {
     let mut reached = Vec::new();
     for candidate in all {
-        let (lower, upper) = interval(candidate);
-        if !lower.is_finite() || !candidate.possibly_in_scope() {
+        if !interval(candidate).0.is_finite() || !candidate.possibly_in_scope() {
             continue;
         }
-        if upper >= from && lower <= radius {
+        if candidate.possibly(|(lower, upper)| upper >= from && lower <= radius) {
             let surely = candidate.certainly_in_scope()
-                && candidate.interval().is_some()
-                && from <= lower
-                && upper <= radius;
+                && candidate.surely(|(lower, upper)| from <= lower && upper <= radius);
             reached.push((*candidate, surely));
         }
     }
@@ -792,7 +789,7 @@ impl MeasuredProvider for DistanceMeasures {
         let mut caches = Caches::default();
         let mut scope = Scope::new(&declared, None, (context, &everything), &mut caches);
         let (measured, unmeasurable) = bodies.candidates(
-            service,
+            (context, service),
             declared.projection,
             &mut scope,
             (object, &std::collections::BTreeSet::new()),

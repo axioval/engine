@@ -237,7 +237,8 @@ impl ObjectBounds {
 /// prunes each by its own box gap ([`crate::projected_candidate_pairs`]).
 #[derive(Clone, Copy, Debug)]
 pub enum ProximityProjection {
-    /// Shortest distance between the two surfaces in space.
+    /// Shortest distance between the two surfaces in space; also for a body
+    /// inside another, which [`Enclosure`] states beside it.
     Minimum3d,
     /// Plan distance between the two footprints: zero when they meet in plan.
     Horizontal,
@@ -635,11 +636,76 @@ impl OverlapAlongEvidence {
     }
 }
 
-/// One body lying wholly inside the other without their surfaces meeting.
+/// One body, or a part of it, lying inside the other without their
+/// surfaces meeting.
+///
+/// Inside is inside the material: a body in the cavity of another, or in
+/// the room a ring of walls encloses, is apart from it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BodyContainment {
+    /// The whole subject lies inside the counterpart.
     SubjectInsideCounterpart,
+    /// The whole counterpart lies inside the subject.
     CounterpartInsideSubject,
+    /// The subject's surface has several pieces apart from one another (a
+    /// body of several items), and some of them, not all, lie inside the
+    /// counterpart.
+    SubjectPartInsideCounterpart,
+    /// Some pieces of the counterpart's surface, not all, lie inside the
+    /// subject.
+    CounterpartPartInsideSubject,
+}
+
+impl BodyContainment {
+    /// Whether the whole of one body lies inside the other, not a part.
+    #[must_use]
+    pub fn is_whole(self) -> bool {
+        matches!(
+            self,
+            Self::SubjectInsideCounterpart | Self::CounterpartInsideSubject
+        )
+    }
+    /// Whether it is the subject, or a part of it, that lies inside the
+    /// counterpart, not the other way round.
+    #[must_use]
+    pub fn of_subject(self) -> bool {
+        matches!(
+            self,
+            Self::SubjectInsideCounterpart | Self::SubjectPartInsideCounterpart
+        )
+    }
+}
+
+/// Whether either of two bodies lies inside the other, beside the distance
+/// between their surfaces ([`ProjectedDistanceEvidence::enclosure`], #542).
+///
+/// A distance in space is measured between surfaces, so a body deep inside
+/// another is as far from it as from its surface. Between two solids that
+/// is no distance: they share material. Which reading a check needs depends
+/// on what the objects are (a device is so far from the walls of the room
+/// it stands in, and not at all from the wall it is built into), so the
+/// measurement states both and the policy chooses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Enclosure {
+    /// Neither body, nor a part of either, lies inside the other clear of
+    /// its surface. The surface distance is also the distance between the
+    /// bodies taken as solids; bodies whose surfaces meet or cross are at
+    /// zero either way.
+    Outside,
+    /// One body, or a part of it, surely lies inside the other: taken as
+    /// solids they are zero apart.
+    Inside(BodyContainment),
+    /// Whether either lies inside the other could not be told, for the
+    /// reason given: taken as solids they are zero or the surface distance
+    /// apart.
+    Undecided(&'static str),
+}
+
+impl Enclosure {
+    /// What evidence of a distance in space says until its service states
+    /// more: a service that does not look for an enclosing body has not
+    /// shown that there is none.
+    pub const UNSTATED: Self = Self::Undecided("the service does not say");
 }
 
 /// Bounds on a volume in cubic metres: finite, non-negative, and sure to
@@ -1349,7 +1415,12 @@ impl ProximityEvidence {
         let contained = match self.containment {
             Some(BodyContainment::SubjectInsideCounterpart) => whole(volume.subject()),
             Some(BodyContainment::CounterpartInsideSubject) => whole(volume.counterpart()),
-            None => true,
+            // A part shares no more than the shared volume already states.
+            Some(
+                BodyContainment::SubjectPartInsideCounterpart
+                | BodyContainment::CounterpartPartInsideSubject,
+            )
+            | None => true,
         };
         if self.penetration_metres.is_none()
             || (disjoint && shared.lower_cubic_metres > 0.0)
@@ -1481,11 +1552,18 @@ impl ProximityEvidence {
 /// are. Only [`ProximityProjection::may_be_unrelated`] projections may report
 /// an infinite bound, and exact evidence is a point: whether exact bodies are
 /// related is decided, never left open.
+///
+/// In space ([`ProximityProjection::Minimum3d`]) it is the distance between
+/// the two **surfaces**, also where one body lies inside the other, and
+/// [`Self::enclosure`] says whether one does. A reader asking how far two
+/// solids are apart must read both. In every other projection a body inside
+/// another's footprint or heights is at zero already.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ProjectedDistanceEvidence {
     request: ProximityRequest,
     lower_metres: f64,
     upper_metres: f64,
+    enclosure: Enclosure,
     fidelity: GeometryFidelity,
     evidence: Evidence,
 }
@@ -1493,6 +1571,10 @@ pub struct ProjectedDistanceEvidence {
 impl ProjectedDistanceEvidence {
     /// Rejects incoherent intervals and evidence whose exactness does not
     /// match the geometry it was measured on.
+    ///
+    /// Whether either body lies inside the other is
+    /// [`Enclosure::UNSTATED`] for a distance in space of more than zero
+    /// until [`Self::with_enclosure`] states it.
     pub fn try_new(
         request: ProximityRequest,
         lower_metres: f64,
@@ -1518,17 +1600,42 @@ impl ProjectedDistanceEvidence {
         if evidence.exact != fidelity.is_exact() || evidence.locator.trim().is_empty() {
             return Err(ProximityError::EvidenceFidelityMismatch);
         }
+        let enclosure =
+            if request.projection() == ProximityProjection::Minimum3d && upper_metres > 0.0 {
+                Enclosure::UNSTATED
+            } else {
+                Enclosure::Outside
+            };
         Ok(Self {
             request,
             lower_metres,
             upper_metres,
+            enclosure,
             fidelity,
             evidence,
         })
     }
 
+    /// States whether either body lies inside the other, for a distance in
+    /// space.
+    ///
+    /// Refused for another projection, which knows no inside, and for a
+    /// body said to lie inside another clear of a surface it surely meets.
+    pub fn with_enclosure(mut self, enclosure: Enclosure) -> Result<Self, ProximityError> {
+        if self.request.projection() != ProximityProjection::Minimum3d {
+            return Err(ProximityError::UnsupportedProjection);
+        }
+        if matches!(enclosure, Enclosure::Inside(_)) && self.upper_metres <= 0.0 {
+            return Err(ProximityError::InvalidMeasurement);
+        }
+        self.enclosure = enclosure;
+        Ok(self)
+    }
+
     /// The distance interval of a measurement in space, with its witness
-    /// where it is a separation's.
+    /// where it is a separation's, and the containment it found. A pair of
+    /// open surfaces apart from one another, whose penetration is unknown,
+    /// leaves the enclosure undecided.
     pub fn from_proximity(measured: &ProximityEvidence) -> Result<Self, ProximityError> {
         let (lower, upper) = measured.separation_interval_metres();
         let mut evidence = measured.evidence().clone();
@@ -1540,6 +1647,12 @@ impl ProjectedDistanceEvidence {
             measured.fidelity(),
             evidence,
         )?;
+        let enclosure = match (measured.containment(), measured.penetration_metres()) {
+            (Some(containment), _) => Enclosure::Inside(containment),
+            (None, Some(_)) => Enclosure::Outside,
+            (None, None) => projected.enclosure,
+        };
+        let projected = projected.with_enclosure(enclosure)?;
         match witness.filter(|witness| witness.kind() == WitnessKind::Separation) {
             Some(witness) => projected.with_witness(*witness),
             None => Ok(projected),
@@ -1579,9 +1692,17 @@ impl ProjectedDistanceEvidence {
     pub fn request(&self) -> &ProximityRequest {
         &self.request
     }
-    /// `(lower, upper)` bounds on the true distance; infinite when unrelated.
+    /// `(lower, upper)` bounds on the true distance; infinite when
+    /// unrelated. In space it is the surfaces' distance, whatever
+    /// [`Self::enclosure`] says.
     pub fn interval_metres(&self) -> (f64, f64) {
         (self.lower_metres, self.upper_metres)
+    }
+    /// Whether either body lies inside the other, clear of its surface.
+    /// Always [`Enclosure::Outside`] in a projection other than
+    /// [`ProximityProjection::Minimum3d`], whose distance is zero there.
+    pub fn enclosure(&self) -> Enclosure {
+        self.enclosure
     }
     pub fn fidelity(&self) -> GeometryFidelity {
         self.fidelity
@@ -2300,6 +2421,10 @@ pub trait ProximityService: Send + Sync + 'static {
     /// The default answers [`ProximityProjection::Minimum3d`] from
     /// [`Self::measure_proximity`] and refuses every other projection, so a
     /// service that does not measure projections fails closed.
+    ///
+    /// A distance in space is the surfaces'; whether either body lies
+    /// inside the other is stated beside it
+    /// ([`ProjectedDistanceEvidence::enclosure`]).
     // gate: measures length
     fn measure_distance(
         &self,
@@ -3317,6 +3442,64 @@ mod tests {
     }
 
     /// The narrower plan axis bounds how far an intersection reaches in plan.
+    /// #542: a distance in space says nothing of an enclosing body until
+    /// its service does; elsewhere there is nothing to say.
+    #[test]
+    fn a_distance_in_space_states_whether_a_body_lies_inside_the_other() {
+        let distance = |request: ProximityRequest, metres: f64| {
+            ProjectedDistanceEvidence::try_new(
+                request,
+                metres,
+                metres,
+                GeometryFidelity::Exact,
+                exact(),
+            )
+            .unwrap()
+        };
+        let inside = Enclosure::Inside(BodyContainment::SubjectInsideCounterpart);
+        let apart = distance(request(), 0.2);
+        assert_eq!(apart.enclosure(), Enclosure::UNSTATED);
+        let held = apart.with_enclosure(inside).unwrap();
+        assert_eq!(held.enclosure(), inside);
+        // The surfaces' distance stands.
+        assert_eq!(held.interval_metres(), (0.2, 0.2));
+        // Surfaces that meet are at zero either way.
+        let meeting = distance(request(), 0.0);
+        assert_eq!(meeting.enclosure(), Enclosure::Outside);
+        assert_eq!(
+            meeting.with_enclosure(inside),
+            Err(ProximityError::InvalidMeasurement)
+        );
+        let plan = ProximityRequest::projected(id("a"), id("b"), ProximityProjection::Horizontal);
+        let plan = distance(plan.unwrap(), 0.2);
+        assert_eq!(plan.enclosure(), Enclosure::Outside);
+        assert_eq!(
+            plan.with_enclosure(inside),
+            Err(ProximityError::UnsupportedProjection)
+        );
+        // Read from a full measurement: its containment, or, between open
+        // surfaces, nothing.
+        let full = |penetration, containment| {
+            let measured = ProximityEvidence::try_new(
+                request(),
+                0.2,
+                penetration,
+                None,
+                containment,
+                GeometryFidelity::Exact,
+                exact(),
+            )
+            .unwrap();
+            ProjectedDistanceEvidence::from_proximity(&measured)
+                .unwrap()
+                .enclosure()
+        };
+        let part = BodyContainment::CounterpartPartInsideSubject;
+        assert_eq!(full(Some(0.3), Some(part)), Enclosure::Inside(part));
+        assert_eq!(full(Some(0.0), None), Enclosure::Outside);
+        assert_eq!(full(None, None), Enclosure::UNSTATED);
+    }
+
     #[test]
     fn horizontal_extent_is_the_narrower_plan_axis() {
         let extents = OverlapExtents::new(

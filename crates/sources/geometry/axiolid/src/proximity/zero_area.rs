@@ -40,7 +40,7 @@ const OFF_ITS_EDGE: &str = "a triangle the kernel reads as zero-area has a corne
 
 /// A point too near a left-out zero-area triangle for the winding number
 /// to place it.
-const TOO_NEAR: &str = "a point lies too near a zero-area triangle left out of the winding \
+pub(super) const TOO_NEAR: &str = "a point lies too near a zero-area triangle left out of the winding \
      number to tell inside from outside";
 
 /// Whether the kernel's triangle primitives refuse `triangle` as zero-area.
@@ -233,9 +233,11 @@ pub(crate) struct Surface {
 impl Surface {
     /// `None` when the audit finds no zero-area triangle in `mesh`.
     pub(crate) fn of(mesh: &TriMesh, degenerate: usize) -> Option<Self> {
-        if degenerate == 0 {
-            return None;
-        }
+        (degenerate > 0).then(|| Self::without_zero_area(mesh))
+    }
+
+    /// `mesh`, its zero-area triangles left out.
+    pub(super) fn without_zero_area(mesh: &TriMesh) -> Self {
         let limit = audit_limit();
         let mut indices = Vec::with_capacity(mesh.indices.len());
         let mut omitted_area = 0.0;
@@ -252,12 +254,12 @@ impl Surface {
         let rest = TriMesh::new(mesh.positions.clone(), indices);
         let usable =
             tolerance().is_ok_and(|tolerance| audit_mesh(&rest, tolerance).is_surface_usable());
-        Some(Self {
+        Self {
             closed: usable && closed_chain(&mesh.indices),
             mesh: rest,
             // The sum is rounded; a relative margin keeps it an upper bound.
             omitted_area: omitted_area * (1.0 + 1e-9),
-        })
+        }
     }
 
     pub(crate) fn mesh(&self) -> &TriMesh {

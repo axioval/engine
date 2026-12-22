@@ -18,6 +18,7 @@ use super::handrails::{self, HandrailCheck};
 use super::whole::MEETING;
 use super::{Check, Checks, Selected, slack};
 use crate::level_spacing::{metres, shown};
+use crate::solid_distance::SolidDistance;
 
 /// Whether something holds: surely, possibly, or surely not.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -183,7 +184,8 @@ impl Continuity<'_> {
     }
 }
 
-/// Whether two rails lie within `gap` of each other in space.
+/// Whether two rails lie within `gap` of each other in space, or one in
+/// the other.
 pub(super) fn touching(
     proximity: Option<&ProximityServiceHandle>,
     a: &ObjectId,
@@ -205,7 +207,7 @@ pub(super) fn touching(
     };
     match proximity.measure_distance(&request) {
         Ok(measured) => {
-            let (lower, upper) = measured.interval_metres();
+            let (lower, upper) = SolidDistance::of_solids(&measured).interval();
             if upper <= margin {
                 cited.push(measured.evidence().clone());
                 Tri::Sure

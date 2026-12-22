@@ -2730,6 +2730,7 @@ impl ProximityService for Rails {
             GeometryFidelity::Exact,
             Evidence::exact(source(), format!("distance:{}:{}", pair.0, pair.1)),
         )
+        .and_then(common::beside)
     }
 }
 
@@ -3649,6 +3650,7 @@ impl ProximityService for Measured {
                 witness: None,
             },
         )
+        .and_then(common::beside)
     }
 }
 
@@ -3811,6 +3813,7 @@ impl ProximityService for Footprints {
                 witness: None,
             },
         )
+        .and_then(common::beside)
     }
 }
 

@@ -401,7 +401,12 @@ impl Judging<'_, '_> {
             Some(BodyContainment::CounterpartInsideSubject) => {
                 fields.insert("contains", truth(true));
             }
-            None => {}
+            // A part inside is an intersection, as deep as it is witnessed.
+            Some(
+                BodyContainment::SubjectPartInsideCounterpart
+                | BodyContainment::CounterpartPartInsideSubject,
+            )
+            | None => {}
         }
         put(&mut fields, "note", fidelity_note(measured.fidelity()));
         for (name, on) in [
@@ -481,7 +486,9 @@ impl Judging<'_, '_> {
         put(&mut fields, "copies", copies);
         // A tolerance case is measured only for a pair penetrating past its
         // tolerance, the only one an intersection may be.
-        let penetrating = measured.containment().is_none()
+        let penetrating = !measured
+            .containment()
+            .is_some_and(BodyContainment::is_whole)
             && measured
                 .penetration_metres()
                 .is_some_and(|depth| depth > profile.penetration_tolerance);

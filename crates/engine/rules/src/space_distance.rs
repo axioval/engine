@@ -32,6 +32,7 @@ use axioval_ir::{Evidence, Object, ObjectId};
 use crate::climbing::{self, Climbing};
 use crate::plan_area::shown;
 use crate::selection::{Selection, selector_matches};
+use crate::solid_distance::SolidDistance;
 use crate::space_access::{AccessDeclaration, AccessIndex, AccessType, Link, Partners};
 use crate::support::table::{Matched, RowSelection, RowTest, match_rows};
 use crate::support::{Parameters, Traversal, Unavailable, invalid};
@@ -378,7 +379,7 @@ pub(crate) fn measure_pair(
             )
             .and_then(|request| proximity.measure_distance(&request))
             .map_err(|error| incomplete(format!("{first} to {second}: {error}")))?;
-            let (lower, upper) = distance.interval_metres();
+            let (lower, upper) = SolidDistance::between(context, &distance).interval();
             if !(lower.is_finite() && upper.is_finite()) {
                 return Err(incomplete(format!(
                     "{first} to {second}: the bodies have no closest distance"

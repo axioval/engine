@@ -385,6 +385,47 @@ fn a_body_inside_another_clashes_although_the_surfaces_are_apart() {
     assert!(outcome.findings()[0].message.contains("wholly inside"));
 }
 
+/// #542: a body of several items with one of them in the wall and the rest
+/// beside it lies not wholly inside: it intersects, as deep as that item.
+#[test]
+fn a_part_of_a_body_inside_another_is_an_intersection() {
+    for (containment, tolerance, found) in [
+        (BodyContainment::SubjectPartInsideCounterpart, 0.0, true),
+        (BodyContainment::CounterpartPartInsideSubject, 0.0, true),
+        (BodyContainment::SubjectPartInsideCounterpart, 0.5, false),
+    ] {
+        let stub = Stub::default()
+            .object("pipe", 0.0)
+            .object("wall", 0.2)
+            .object("far-wall", 50.0)
+            .pair(
+                "pipe",
+                "wall",
+                Pair {
+                    separation: 0.2,
+                    penetration: Some(0.3),
+                    containment: Some(containment),
+                    hausdorff: Some((0.2, 1.0)),
+                    extents: None,
+                    volume: None,
+                    certified: None,
+                },
+            );
+        let outcome = run(
+            &Clash,
+            &pipes_and_walls(),
+            stub,
+            &clash(&[("penetration_tolerance_metres", tolerance)]),
+        );
+        assert_eq!(outcome.findings().len(), usize::from(found), "{outcome:?}");
+        if found {
+            let message = &outcome.findings()[0].message;
+            assert!(message.contains("0.3000 m"), "{message}");
+            assert!(!message.contains("wholly"), "{message}");
+        }
+    }
+}
+
 #[test]
 fn coming_closer_than_the_clearance_is_a_clearance_clash() {
     let stub = Stub::default()

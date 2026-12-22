@@ -1350,6 +1350,10 @@ reaches the capability's verdicts:
 - `nearest` with a maximum is the nearest `distance` at most it, none
   within it failing.
 
+In space a solid inside another is 0 m from it, a body in a space or an
+opening as far as from its surface, and either where the source does not say
+which they are ([A body inside another](./clash.md#a-body-inside-another)).
+
 The counterparts are the objects of the source kinds `to` names. The
 search runs within `within` (default 1000 m) or the `radius`, so a
 counterpart beyond it is proven out of reach, and none within it is an

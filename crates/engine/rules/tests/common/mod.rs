@@ -1085,3 +1085,17 @@ pub fn natures(source: SourceId) -> axioval_engine::TypeHierarchyServiceHandle {
         axioval_engine::SourceSnapshot::try_new(source, "r1", "sha256:1").unwrap(),
     ])))
 }
+
+/// The distance in space of bodies neither of which lies inside the other,
+/// as a service that looked for it states (#542); any other as it is.
+#[allow(dead_code)]
+pub fn beside(
+    measured: axioval_engine::ProjectedDistanceEvidence,
+) -> Result<axioval_engine::ProjectedDistanceEvidence, axioval_engine::ProximityError> {
+    match measured.request().projection() {
+        axioval_engine::ProximityProjection::Minimum3d => {
+            measured.with_enclosure(axioval_engine::Enclosure::Outside)
+        }
+        _ => Ok(measured),
+    }
+}

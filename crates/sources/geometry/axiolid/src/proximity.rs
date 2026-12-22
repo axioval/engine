@@ -127,7 +127,7 @@ use axiolid_measure::{
 use axiolid_mesh::TriMesh;
 use axiolid_spatial::{Bvh, SpatialItem};
 use axioval_engine::{
-    BodyContainment, BodyVolume, Bounds3, ConvexPlanRegion, FaceDistanceError,
+    BodyContainment, BodyVolume, Bounds3, ConvexPlanRegion, Enclosure, FaceDistanceError,
     FaceDistanceEvidence, FaceDistanceRequest, GeometryFidelity, IntersectionVolume,
     LengthInterval, LineDistanceEvidence, LineDistanceRequest, LineProjection, MetricDirection,
     ObjectBounds, OverlapAlongEvidence, OverlapAlongRequest, OverlapExtents, PointBox,
@@ -148,10 +148,12 @@ use crate::geometry::{AxiolidGeometry, Triangle};
 use crate::planar::{BoundedOverlap, bounded_plan_overlap, plan_overlap_area, polygon_area};
 
 mod bodies;
+mod enclosure;
 mod kept;
 mod shells;
 mod zero_area;
 
+use enclosure::Apart;
 pub(crate) use zero_area::Winding;
 use zero_area::{point_triangle_distance, segment_hit, triangle_pair_distance};
 
@@ -541,6 +543,85 @@ impl AxiolidProximityService {
             mesh,
             indexed: bodies::indexed(&key)?,
         })
+    }
+
+    /// The bodies `object`, whose own is `body`, is the union of: its parts'
+    /// for a whole measured through them, else its own.
+    fn parts<'a>(&'a self, object: &'a ObjectId, body: &Body<'a>) -> Vec<Body<'a>> {
+        let set = self.set(object);
+        let parts = set.parts_of(object).is_some().then(|| {
+            set.pieces(object)
+                .into_iter()
+                .map(|piece| self.body(piece).ok())
+                .collect::<Option<Vec<_>>>()
+        });
+        // The whole's own mesh holds every part's, so it stands in where one
+        // cannot be read alone.
+        parts.flatten().unwrap_or_else(|| {
+            vec![Body {
+                mesh: body.mesh,
+                indexed: Arc::clone(&body.indexed),
+            }]
+        })
+    }
+
+    /// Whether either of two bodies lies inside the other, their meshes
+    /// `apart` from one another ([`enclosure`]).
+    fn enclosure(
+        &self,
+        request: &ProximityRequest,
+        (subject, counterpart): (&Body<'_>, &Body<'_>),
+        apart: Apart,
+    ) -> Result<Enclosure, ProximityError> {
+        // Bodies whose boxes lie apart hold nothing of one another.
+        if subject.soup.bounds.gap(&counterpart.soup.bounds) > apart.margin() {
+            return Ok(Enclosure::Outside);
+        }
+        enclosure::enclosure(
+            (subject, &self.parts(request.subject(), subject)),
+            (counterpart, &self.parts(request.counterpart(), counterpart)),
+            apart,
+        )
+    }
+
+    /// The locator's note of a `point` two exact boundaries share, in model
+    /// coordinates (#372).
+    fn contact_note(&self, request: &ProximityRequest, point: Point3) -> String {
+        let [x, y, z] = self
+            .geometry
+            .local_origin(&request.subject().source)
+            .point_to_model([point.x, point.y, point.z]);
+        format!(":contact=({x:.6},{y:.6},{z:.6})")
+    }
+
+    /// Which of two bodies lies inside the other as their meshes show it,
+    /// `None` for bodies whose surfaces meet. Only a closed body can hold
+    /// the other; a point too near an area left out refuses by name.
+    fn containment(
+        &self,
+        (subject_id, counterpart_id): (&ObjectId, &ObjectId),
+        (subject, counterpart): (&Body<'_>, &Body<'_>),
+        separation: f64,
+    ) -> Result<Option<BodyContainment>, ProximityError> {
+        if separation <= 0.0 || subject.soup.bounds.gap(&counterpart.soup.bounds) > 0.0 {
+            return Ok(None);
+        }
+        let apart = Apart {
+            separation,
+            deviation: 0.0,
+        };
+        let around = [(subject_id, subject), (counterpart_id, counterpart)].map(|(id, body)| {
+            if body.solid {
+                self.parts(id, body)
+            } else {
+                Vec::new()
+            }
+        });
+        match enclosure::enclosure((subject, &around[0]), (counterpart, &around[1]), apart)? {
+            Enclosure::Inside(containment) => Ok(Some(containment)),
+            Enclosure::Outside => Ok(None),
+            Enclosure::Undecided(why) => Err(ProximityError::Refused(why)),
+        }
     }
 
     /// The exact boundaries of a tessellated pair whose objects both have
@@ -1948,18 +2029,13 @@ struct Deepest {
     point: Point3,
 }
 
-/// Whether separated body `inner` lies inside `outer`.
+/// Witnessed penetration between two bodies, with the deepest witnessed
+/// point where it is positive: `None` when neither is a closed solid.
 ///
-/// With the surfaces apart, a body is wholly inside or wholly outside the
-/// other, so one vertex decides; it lies at least `separation` from the
-/// other surface.
-fn contained(inner: &Body<'_>, outer: &Body<'_>, separation: f64) -> Result<bool, ProximityError> {
-    outer
-        .winding()?
-        .decide(inner.soup.items[0][0], || Ok(separation))
-}
-
-/// Witnessed penetration and containment between two bodies.
+/// `held` is which of them lies inside the other
+/// ([`AxiolidProximityService::containment`]), whose points alone are then
+/// deep in anything. Bodies apart at the surface and not holding one
+/// another reach nowhere.
 ///
 /// Only a closed body has an inside, so only points reaching into a closed
 /// body are tested. That is still complete when the other body is an open
@@ -1970,21 +2046,8 @@ fn penetration(
     subject: &Body<'_>,
     counterpart: &Body<'_>,
     separation: f64,
-) -> Result<(Option<f64>, Option<BodyContainment>), ProximityError> {
-    penetration_witnessed(subject, counterpart, separation)
-        .map(|(depth, containment, _)| (depth, containment))
-}
-
-/// What [`penetration`] measures, with the deepest witnessed point.
-type Penetration = (Option<f64>, Option<BodyContainment>, Option<Deepest>);
-
-/// [`penetration`], with the deepest witnessed point where the depth is
-/// positive.
-fn penetration_witnessed(
-    subject: &Body<'_>,
-    counterpart: &Body<'_>,
-    separation: f64,
-) -> Result<Penetration, ProximityError> {
+    held: Option<BodyContainment>,
+) -> Result<Option<(f64, Option<Deepest>)>, ProximityError> {
     let deepest = |into_counterpart: bool, (depth, point): (f64, Option<Point3>)| {
         (
             depth,
@@ -1995,28 +2058,17 @@ fn penetration_witnessed(
         )
     };
     if !subject.solid && !counterpart.solid {
-        return Ok((None, None, None));
+        return Ok(None);
+    }
+    if let Some(held) = held {
+        return Ok(Some(if held.of_subject() {
+            deepest(true, deepest_inside(subject, counterpart)?)
+        } else {
+            deepest(false, deepest_inside(counterpart, subject)?)
+        }));
     }
     if separation > 0.0 {
-        // Apart at the surface: one body is wholly inside the other or they
-        // share nothing. Only a closed body can hold the other.
-        if counterpart.solid && contained(subject, counterpart, separation)? {
-            let (depth, point) = deepest(true, deepest_inside(subject, counterpart)?);
-            return Ok((
-                Some(depth),
-                Some(BodyContainment::SubjectInsideCounterpart),
-                point,
-            ));
-        }
-        if subject.solid && contained(counterpart, subject, separation)? {
-            let (depth, point) = deepest(false, deepest_inside(counterpart, subject)?);
-            return Ok((
-                Some(depth),
-                Some(BodyContainment::CounterpartInsideSubject),
-                point,
-            ));
-        }
-        return Ok((Some(0.0), None, None));
+        return Ok(Some((0.0, None)));
     }
     let into_counterpart = if counterpart.solid {
         deepest(true, deepest_inside(subject, counterpart)?)
@@ -2034,7 +2086,7 @@ fn penetration_witnessed(
     } else {
         into_counterpart
     };
-    Ok((Some(depth), None, point))
+    Ok(Some((depth, point)))
 }
 
 /// The certified volume two closed bodies share, with their own volumes,
@@ -2768,8 +2820,14 @@ impl ProximityService for AxiolidProximityService {
             None
         };
 
-        let (penetration, containment, deepest) =
-            penetration_witnessed(&subject, &counterpart, separation)?;
+        let containment = self.containment(
+            (request.subject(), request.counterpart()),
+            (&subject, &counterpart),
+            separation,
+        )?;
+        let (penetration, deepest) =
+            penetration(&subject, &counterpart, separation, containment)?.unzip();
+        let deepest = deepest.flatten();
         let subject_fidelity = self.fidelity(request.subject())?;
         let counterpart_fidelity = self.fidelity(request.counterpart())?;
         let (extents, boxes) = match penetration {
@@ -2803,17 +2861,9 @@ impl ProximityService for AxiolidProximityService {
             .and_then(Boundaries::certified_separation);
         // Where the exact boundaries are shown to meet, the evidence names
         // the point they share (axiolid/kernel#273).
-        let contact =
-            certified
-                .and_then(|(_, contact)| contact)
-                .map_or_else(String::new, |point| {
-                    // Reported in model coordinates (#372).
-                    let [x, y, z] = self
-                        .geometry
-                        .local_origin(&request.subject().source)
-                        .point_to_model([point.x, point.y, point.z]);
-                    format!(":contact=({x:.6},{y:.6},{z:.6})")
-                });
+        let contact = certified
+            .and_then(|(_, contact)| contact)
+            .map_or_else(String::new, |point| self.contact_note(request, point));
 
         let measured = ProximityEvidence::try_new(
             request.clone(),
@@ -2874,10 +2924,14 @@ impl ProximityService for AxiolidProximityService {
         let counterpart_fidelity = self.fidelity(request.counterpart())?;
         let fidelity = subject_fidelity.combined(counterpart_fidelity);
         let separation = separation(&subject.soup, &counterpart.soup)?;
-        let (penetration, containment) = penetration(&subject, &counterpart, separation)?;
-        if penetration.is_none() {
+        if !subject.solid && !counterpart.solid {
             return Err(ProximityError::Unavailable);
         }
+        let containment = self.containment(
+            (request.subject(), request.counterpart()),
+            (&subject, &counterpart),
+            separation,
+        )?;
         let directions: Vec<[f64; 3]> = request
             .directions()
             .iter()
@@ -3080,16 +3134,34 @@ impl ProximityService for AxiolidProximityService {
             .combined(self.fidelity(request.counterpart())?);
         // A distance in space carries its closest pair (#388); no other
         // projection's distance is witnessed by a pair of points in space.
-        let ((lower, upper), closest) = match request.projection() {
+        // It is the surfaces' distance, so whether a body lies inside the
+        // other is stated beside it (#542): asked only of surfaces that
+        // are apart, on their meshes or surely.
+        let ((lower, upper), closest, enclosure) = match request.projection() {
             ProximityProjection::Minimum3d => {
-                let (distance, closest) =
+                let (separation, closest) =
                     separation_with_witness(&subject.soup, &counterpart.soup)?;
-                (self.space_interval(request, distance)?, closest)
+                let (lower, upper) = self.space_interval(request, separation)?;
+                let enclosure = if upper > 0.0 && (separation > 0.0 || lower > 0.0) {
+                    let apart = Apart {
+                        separation,
+                        deviation: fidelity.deviation_metres(),
+                    };
+                    self.enclosure(request, (&subject, &counterpart), apart)?
+                } else {
+                    Enclosure::Outside
+                };
+                ((lower, upper), closest, Some(enclosure))
             }
             _ => (
                 self.projected_interval(request, &subject, &counterpart)?,
                 None,
+                None,
             ),
+        };
+        let contained = match enclosure {
+            Some(Enclosure::Inside(containment)) => format!(":contained={containment:?}"),
+            _ => String::new(),
         };
         let witness = closest
             .map(|pair| self.separation_witness(request, pair))
@@ -3133,13 +3205,18 @@ impl ProximityService for AxiolidProximityService {
                         request.subject(),
                         request.counterpart()
                     ),
-                } + &self
-                    .geometry
-                    .body_note(&[request.subject(), request.counterpart()]),
+                } + &contained
+                    + &self
+                        .geometry
+                        .body_note(&[request.subject(), request.counterpart()]),
                 exact: fidelity.is_exact(),
                 witness: None,
             },
         )?;
+        let measured = match enclosure {
+            Some(enclosure) => measured.with_enclosure(enclosure)?,
+            None => measured,
+        };
         // A witness the interval does not support is left out.
         Ok(match witness {
             Some(witness) => measured.clone().with_witness(witness).unwrap_or(measured),

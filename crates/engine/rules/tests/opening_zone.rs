@@ -714,7 +714,8 @@ fn a_support_distance_ratio_declaration_is_checked() {
 }
 
 /// Answers the distance between the beam and each column from a table;
-/// a column not in it is far away.
+/// a column not in it is far away. One named `let-in` stands in the beam's
+/// material, that far from its surface.
 struct Touching(BTreeMap<String, (f64, f64)>);
 
 impl ProximityService for Touching {
@@ -749,7 +750,49 @@ impl ProximityService for Touching {
                 witness: None,
             },
         )
+        .and_then(|measured| {
+            if counterpart == "let-in" {
+                measured.with_enclosure(axioval_engine::Enclosure::Inside(
+                    axioval_engine::BodyContainment::CounterpartInsideSubject,
+                ))
+            } else {
+                common::beside(measured)
+            }
+        })
     }
+}
+
+/// #542: a column let into the beam, 0.05 m of the beam around it, is as much
+/// a support as one touching it.
+#[test]
+fn a_support_let_into_its_host_touches_it() {
+    let model = circle(square(beam(), "let-in", 0.5), "near-start", 0.9);
+    let touching = Touching(BTreeMap::from([("let-in".to_owned(), (0.05, 0.05))]));
+    let rule = rule(
+        ID,
+        kind("opening"),
+        vec![
+            ("host_path", strings(&["voids:backward"])),
+            ("host_selector", selector(kind("beam"))),
+            ("length_axis", string("extrusion")),
+            ("height_axis", string("profile-y")),
+            ("support_selector", selector(kind("column"))),
+            ("support_gap", metres(0.001)),
+            ("support_distance", metres(0.5)),
+        ],
+    );
+    let evaluation = model.evaluate_with(&HELD, &rule, |services| {
+        services
+            .register(ProximityServiceHandle::new(Arc::new(touching)))
+            .unwrap();
+    });
+    assert_eq!(
+        sorted(&evaluation),
+        [(
+            "near-start".into(),
+            "opening is 0.2 m from support let-in along its host b; 0.5 m required".into()
+        )]
+    );
 }
 
 #[test]

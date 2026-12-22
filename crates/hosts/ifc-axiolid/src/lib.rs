@@ -3352,7 +3352,13 @@ fn shared_volume_cut(
     };
     match measured.containment() {
         Some(BodyContainment::SubjectInsideCounterpart) => return Cut::Inside,
-        Some(BodyContainment::CounterpartInsideSubject) => return Cut::Cuts,
+        // The opening, an item of it, or an item of the part in the opening:
+        // some of the part's material fills the opening, not all of it.
+        Some(
+            BodyContainment::CounterpartInsideSubject
+            | BodyContainment::SubjectPartInsideCounterpart
+            | BodyContainment::CounterpartPartInsideSubject,
+        ) => return Cut::Cuts,
         None => {}
     }
     if measured.separation_interval_metres().0 > ON_SURFACE {

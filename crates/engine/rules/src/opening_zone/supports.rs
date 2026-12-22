@@ -15,6 +15,7 @@ use super::distance;
 use super::face::{Axis, Extent, FaceAxes, Host, ROUNDING, Solid, Span, gap, separation};
 use crate::counts::Population;
 use crate::level_spacing::{metres, shown};
+use crate::solid_distance::SolidDistance;
 use crate::support::{Parameters, Traversal, Unavailable, invalid};
 
 /// How a rule finds a host's supports and what it requires of them.
@@ -555,7 +556,8 @@ impl Check<'_> {
     }
 }
 
-/// Whether `candidate` comes within `tolerance` of `host` in space.
+/// Whether `candidate` comes within `tolerance` of `host` in space, or
+/// lies in it.
 fn contact(
     service: &ProximityServiceHandle,
     host: &ObjectId,
@@ -578,7 +580,7 @@ fn contact(
     };
     match service.measure_distance(&request) {
         Ok(measured) => {
-            let (lower, upper) = measured.interval_metres();
+            let (lower, upper) = SolidDistance::of_solids(&measured).interval();
             if upper <= limit {
                 Contact::Touching(measured.evidence().clone())
             } else if lower > limit {

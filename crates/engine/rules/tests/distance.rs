@@ -11,10 +11,10 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axioval_engine::{
-    Bounds3, CapabilityEvaluation, ElevationInterval, GeometryFidelity, NotEvaluatedReason,
-    ObjectBounds, ProjectedDistanceEvidence, ProximityError, ProximityEvidence, ProximityRequest,
-    ProximityService, ProximityServiceHandle, RuleCapability, VerticalExtent, VerticalExtentError,
-    VerticalExtentService, VerticalExtentServiceHandle,
+    BodyContainment, Bounds3, CapabilityEvaluation, ElevationInterval, Enclosure, GeometryFidelity,
+    NotEvaluatedReason, ObjectBounds, ProjectedDistanceEvidence, ProximityError, ProximityEvidence,
+    ProximityRequest, ProximityService, ProximityServiceHandle, RuleCapability, VerticalExtent,
+    VerticalExtentError, VerticalExtentService, VerticalExtentServiceHandle,
 };
 use axioval_ir::contract::{ComparisonOperator, ParameterValue, Selector};
 use axioval_ir::{Evidence, ObjectId};
@@ -33,6 +33,9 @@ struct Stub {
     boxes: BTreeMap<String, Option<(f64, f64, GeometryFidelity)>>,
     /// `(subject, counterpart, projection)` -> distance interval.
     distances: BTreeMap<(String, String, String), (f64, f64)>,
+    /// `(subject, counterpart)` -> which lies inside the other in space;
+    /// neither by default.
+    enclosures: BTreeMap<(String, String), Enclosure>,
 }
 
 fn tessellated() -> GeometryFidelity {
@@ -56,6 +59,11 @@ impl Stub {
     fn distance(mut self, a: &str, b: &str, projection: &str, interval: (f64, f64)) -> Self {
         self.distances
             .insert((a.into(), b.into(), projection.into()), interval);
+        self
+    }
+    fn enclosure(mut self, subject: &str, counterpart: &str, enclosure: Enclosure) -> Self {
+        self.enclosures
+            .insert((subject.into(), counterpart.into()), enclosure);
         self
     }
     fn fidelity(&self, local: &str) -> GeometryFidelity {
@@ -112,6 +120,10 @@ impl ProximityService for Stub {
                 witness: None,
             },
         )
+        .and_then(|measured| match self.enclosures.get(&(a, b)) {
+            Some(enclosure) => measured.with_enclosure(*enclosure),
+            None => common::beside(measured),
+        })
     }
 }
 
@@ -1791,4 +1803,200 @@ fn an_expression_rule_judges_the_sum_within_a_radius() {
     assert_eq!(judge((14.5, 15.5), 8.0), Tri::Open);
     assert_eq!(judge((14.5, 15.5), 2.0), Tri::Holds);
     assert_eq!(judge((14.5, 15.5), 9.0), Tri::Fails);
+}
+
+const HELD_BY_WALL: Enclosure = Enclosure::Inside(BodyContainment::SubjectInsideCounterpart);
+
+/// One pipe and one `counterpart`, their surfaces 0.2 m apart.
+fn nested(counterpart: &str, enclosure: Enclosure) -> (Model, Stub) {
+    let model = Model::default()
+        .object("pipe", "pipe")
+        .object("near", counterpart);
+    let stub = Stub::default()
+        .at("pipe", 0.0, 0.0)
+        .at("near", 0.0, 0.0)
+        .distance("pipe", "near", "Minimum3d", (0.2, 0.2))
+        .enclosure("pipe", "near", enclosure);
+    (model, stub)
+}
+
+/// The pipe against the `counterpart` it lies in as `enclosure` says, its
+/// kinds known only `told`.
+fn within_it(
+    counterpart: &str,
+    enclosure: Enclosure,
+    told: bool,
+    parameters: &[(&'static str, ParameterValue)],
+) -> CapabilityEvaluation {
+    let (model, stub) = nested(counterpart, enclosure);
+    let mut all = vec![("counterparts", selector(kind(counterpart)))];
+    all.extend(parameters.iter().cloned());
+    let service = Arc::new(stub);
+    model.evaluate_measured(
+        &HELD,
+        &rule(CAPABILITY, kind("pipe"), all),
+        move |services| {
+            services
+                .register(ProximityServiceHandle::new(service.clone()))
+                .unwrap();
+            if told {
+                services.register(common::natures(source())).unwrap();
+            }
+        },
+    )
+}
+
+fn passes(outcome: &CapabilityEvaluation) -> bool {
+    outcome.findings().is_empty() && outcome.not_evaluated_outcomes().is_empty()
+}
+
+/// #542: a pipe in the middle of a wall keeps no distance from it, however
+/// much wall surrounds it, and the finding says that it lies inside.
+#[test]
+fn a_solid_inside_another_is_at_no_distance() {
+    let minimum = [("minimum_metres", number(0.1))];
+    let outcome = within_it("wall", HELD_BY_WALL, true, &minimum);
+    let finding = only_finding(&outcome);
+    assert_eq!(
+        finding.message,
+        format!(
+            "nearest counterpart {} is at distance 0.0000 m, closer than the required 0.1000 m; \
+             the object lies inside it, their surfaces 0.2000 m apart",
+            id("near")
+        )
+    );
+    assert!(finding.evidence.iter().all(|evidence| evidence.exact));
+    for (containment, words) in [
+        (
+            BodyContainment::CounterpartInsideSubject,
+            "; it lies inside the object, their",
+        ),
+        (
+            BodyContainment::SubjectPartInsideCounterpart,
+            "; a part of the object lies inside it, their",
+        ),
+        (
+            BodyContainment::CounterpartPartInsideSubject,
+            "; a part of it lies inside the object, their",
+        ),
+    ] {
+        let none_closer = [
+            ("mode", string("none_closer_than")),
+            ("minimum_metres", number(0.1)),
+        ];
+        let outcome = within_it("wall", Enclosure::Inside(containment), true, &none_closer);
+        let message = &only_finding(&outcome).message;
+        assert!(message.contains(words), "{message}");
+    }
+    // Nothing is nearer than that, so a largest distance is kept.
+    let maximum = [("maximum_metres", number(0.1))];
+    assert!(passes(&within_it("wall", HELD_BY_WALL, true, &maximum)));
+    // At zero it is nearer than a range beginning above it.
+    let mut ranged = at_least(1, 1.0);
+    ranged.push(("minimum_metres", number(0.1)));
+    let outcome = within_it("wall", HELD_BY_WALL, true, &ranged);
+    assert!(only_finding(&outcome).message.starts_with("0 counterpart"));
+}
+
+/// A device in a room, or in an opening, is as far from it as from its
+/// surface.
+#[test]
+fn a_body_inside_a_volume_of_air_keeps_its_distance_to_the_surface() {
+    for air in ["space", "opening"] {
+        for enclosure in [HELD_BY_WALL, Enclosure::Undecided("it is open")] {
+            let minimum = |metres| [("minimum_metres", number(metres))];
+            assert!(passes(&within_it(air, enclosure, true, &minimum(0.1))));
+            let outcome = within_it(air, enclosure, true, &minimum(0.3));
+            assert_eq!(
+                only_finding(&outcome).message,
+                format!(
+                    "nearest counterpart {} is at distance 0.2000 m, closer than the required \
+                     0.3000 m",
+                    id("near")
+                )
+            );
+            let maximum = [("maximum_metres", number(0.1))];
+            let outcome = within_it(air, enclosure, true, &maximum);
+            assert!(only_finding(&outcome).message.contains("0.2000 m, farther"));
+        }
+    }
+}
+
+/// Where it is not known what the objects are, or whether one lies inside
+/// the other, only what both readings agree on is decided.
+#[test]
+fn two_readings_are_judged_only_where_they_agree() {
+    let undecided = Enclosure::Undecided("the body around is an open surface");
+    for (enclosure, told, why) in [
+        (
+            HELD_BY_WALL,
+            false,
+            "test:model/pipe lies inside test:model/near, and whether test:model/pipe is a solid or a volume \
+             of air is not known: no type hierarchy is registered",
+        ),
+        (
+            undecided,
+            true,
+            "whether test:model/pipe or test:model/near lies inside the other is not known: the body \
+             around is an open surface",
+        ),
+        (
+            undecided,
+            false,
+            "lies inside the other is not known: the body around is an open surface",
+        ),
+    ] {
+        let run = |parameters: &[(&'static str, ParameterValue)]| {
+            within_it("wall", enclosure, told, parameters)
+        };
+        let open = |parameters: &[(&'static str, ParameterValue)]| {
+            let outcome = run(parameters);
+            assert!(outcome.findings().is_empty(), "{outcome:?}");
+            let [open] = outcome.not_evaluated_outcomes() else {
+                panic!("one outcome expected: {outcome:?}");
+            };
+            assert_eq!(open.reason(), &NotEvaluatedReason::IncompleteEvidence);
+            assert!(open.message().contains(why), "{}", open.message());
+        };
+        // 0 m misses 0.1 m, 0.2 m keeps it; both miss 0.3 m.
+        open(&[("minimum_metres", number(0.1))]);
+        only_finding(&run(&[("minimum_metres", number(0.3))]));
+        // 0 m lies within 0.1 m, 0.2 m does not; both lie within 0.3 m.
+        open(&[("maximum_metres", number(0.1))]);
+        assert!(passes(&run(&[("maximum_metres", number(0.3))])));
+        // Neither lies between 0.05 and 0.1 m, though the span of the two
+        // reaches it.
+        let mut ranged = at_least(1, 0.1);
+        ranged.push(("minimum_metres", number(0.05)));
+        only_finding(&run(&ranged));
+    }
+}
+
+/// The measured values read the same distance.
+#[test]
+fn measured_distances_read_a_solid_inside_another_as_zero() {
+    let value = |counterpart: &str, told: bool, name: &str| {
+        let (model, stub) = nested(counterpart, HELD_BY_WALL);
+        let project = model.project();
+        let mut services = axioval_engine::ServiceRegistry::new();
+        services
+            .register(ProximityServiceHandle::new(Arc::new(stub)))
+            .unwrap();
+        if told {
+            services.register(common::natures(source())).unwrap();
+        }
+        let measured = common::measured_cited(&services, &project, &id("pipe"), name);
+        measured.unwrap().expect("a value").0
+    };
+    let distance = |kind: &str| format!("distance;to={kind};within=1");
+    assert_eq!(value("wall", true, &distance("wall")), (0.0, 0.0));
+    assert_eq!(value("space", true, &distance("space")), (0.2, 0.2));
+    assert_eq!(value("wall", false, &distance("wall")), (0.0, 0.2));
+    let count =
+        |from: f64, radius: f64| format!("count_within;to=wall;radius={radius};from={from}");
+    assert_eq!(value("wall", true, &count(0.0, 0.1)), (1.0, 1.0));
+    assert_eq!(value("wall", true, &count(0.1, 1.0)), (0.0, 0.0));
+    assert_eq!(value("wall", false, &count(0.0, 0.1)), (0.0, 1.0));
+    assert_eq!(value("wall", false, &count(0.0, 1.0)), (1.0, 1.0));
+    assert_eq!(value("wall", false, &count(0.05, 0.1)), (0.0, 0.0));
 }

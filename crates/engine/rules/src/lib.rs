@@ -100,6 +100,7 @@ mod setback;
 mod shelf_capacity;
 mod slab_contact;
 mod slab_stack;
+mod solid_distance;
 mod space_access;
 mod space_boundary_coverage;
 mod space_connection;

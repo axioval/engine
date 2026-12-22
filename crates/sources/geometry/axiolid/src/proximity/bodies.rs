@@ -19,6 +19,7 @@ use axioval_engine::{
 };
 use axioval_ir::ObjectId;
 
+use super::enclosure::Pieces;
 use super::zero_area::Surface;
 use super::{ANGULAR_TOLERANCE, Indexed, LINEAR_TOLERANCE, triangle_box};
 use crate::derivations::{
@@ -36,6 +37,9 @@ pub(crate) struct IndexedBody {
     pub(crate) solid: bool,
     /// The mesh without its zero-area triangles, when it holds any.
     pub(crate) surface: Option<Surface>,
+    /// The connected pieces of its surface, split when a pair asks whether
+    /// one of them lies inside another body.
+    pub(super) pieces: Pieces,
 }
 
 /// Everything a body's index is built from (#439): the geometry (by
@@ -121,13 +125,14 @@ impl BodyKey {
             soup: Indexed::build(triangles, boxes)?,
             solid,
             surface,
+            pieces: Pieces::default(),
         }))
     }
 }
 
-/// What an indexed triangle takes: its corners, its box and its share of
-/// the hierarchy.
-const TRIANGLE_BYTES: usize = 72 + 48 + 64;
+/// What an indexed triangle takes: its corners, its box, its share of the
+/// hierarchy and its place in a piece.
+const TRIANGLE_BYTES: usize = 72 + 48 + 64 + 8;
 
 /// The derivation kind of indexed bodies.
 pub(crate) struct IndexedBodies;

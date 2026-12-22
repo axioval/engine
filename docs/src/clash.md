@@ -65,7 +65,10 @@ A `ProximityService` answers two questions:
     service could not measure it (no clash class rests on it, so an
     unmeasured plan overlap leaves the pair measured);
   - the witnessed **penetration** depth;
-  - an optional **containment**, when one body lies wholly inside the other;
+  - an optional **containment** (`BodyContainment`), when one body lies
+    inside the other without their surfaces meeting: wholly, or, for a body
+    of several items, with some of them (`SubjectPartInsideCounterpart`,
+    `CounterpartPartInsideSubject`);
   - the **overlap extents**: how far the intersection reaches along x, y
     and z (`OverlapExtents`), with `horizontal()` the narrower plan axis and
     `vertical()` the z extent;
@@ -246,10 +249,60 @@ distances fails closed.
 
 | Projection | Distance |
 |---|---|
-| `Minimum3d` | shortest distance between the surfaces in space |
+| `Minimum3d` | shortest distance between the surfaces in space, also for a body [inside another](#a-body-inside-another) |
 | `Horizontal` | plan distance between the footprints; zero when they meet |
 | `Vertical { footprint_offset_metres, direction, surfaces }` | gap between the vertical extents (bottom to top) of bodies above one another, one-sided with a direction; with `surfaces` `Between`, from the subject's top or bottom to the counterpart's top, bottom or nearest surface over the subject's footprint |
 | `PlanOverlap` | zero when the footprints overlap with positive area |
+
+#### A body inside another
+
+A distance in space is measured between **surfaces**. A pipe run in the
+middle of a wall 0.5 m thick is 0.2 m from the wall's surface and in the
+middle of its material, and which of the two a check needs depends on what
+the objects are. So a `Minimum3d` distance carries both: the interval is the
+surfaces' distance, and `ProjectedDistanceEvidence::enclosure()` (#542) says
+whether either body lies inside the other clear of its surface:
+
+| `Enclosure` | Meaning | Taken as solids |
+|---|---|---|
+| `Outside` | neither lies inside the other; also where the surfaces meet or cross | the surface distance |
+| `Inside(BodyContainment)` | one body, or a part of it, surely lies inside the other | 0 m |
+| `Undecided(why)` | it could not be told | 0 m or the surface distance |
+
+Inside means inside the material: a body in the cavity of another, or in the
+room a ring of walls encloses, is `Outside`. Evidence built without
+`with_enclosure` is `Undecided` for any distance above zero: a service that
+does not look has not shown that there is no enclosing body. Every other
+projection already measures zero there and is always `Outside`.
+
+A capability reads the pair by what its source's vocabulary says the objects
+are (`TypeHierarchyService::nature`):
+
+- **Two physical objects**, one inside the other, are 0 m apart.
+- Where **either is spatial, a void or virtual** (a space, an opening), the
+  surface distance stays: how far a device is from the walls of its room.
+- Where a nature is **not known** (a group, a kind the source does not map,
+  no hierarchy), or the enclosure is undecided between two objects that may
+  be solids, both readings stand and a check is decided only where they
+  agree. A pipe 0.2 m inside something unknown keeps no 0.3 m either way, and
+  is not evaluated against 0.1 m, naming both objects and what is not known.
+
+Every reader of a distance in space reads it so:
+
+| Reader | Reading |
+|---|---|
+| `distance` with `minimum_3d` (`distance_items`) | by nature |
+| the measured values `distance`, `count_within`, `sum_within`, `min_within`, `max_within`, `mean_within`, and every rule judging them | by nature |
+| `space-distance` with `closest` (`distance_rows`) | by nature: spaces keep the surface distance |
+| `opening-zone` with `support_gap` | as solids: a support let into the host touches it |
+| `stair-geometry` and `ramp-geometry`, rails joined end to end | as solids: a rail within another is joined to it |
+
+The readers of the full measurement (`measure_proximity`) keep both apart
+themselves. `clash` and `clash-matrix` put a pair into the containment class
+before they look at a clearance, and derived relationships read the
+containment first. Compartments joining spaces, `containment` joining outer
+elements that meet, and a comparison's coinciding surfaces ask for the
+surfaces.
 
 `measure_region_distance(request)` measures from a stated region instead of
 a body: the plan distance from a `ConvexPlanRegion` (a convex polygon in
@@ -349,6 +402,24 @@ primitives:
   witnessed half its thickness deep. The deepest sample found inside, with
   the nearest point of the other surface to it, is the penetration's
   witness; the subject's side wins a tie.
+
+- **Containment** is decided piece by piece. Bodies whose surfaces are
+  apart share material exactly when a connected piece of one's surface lies
+  inside the other, and a piece that meets no surface lies wholly inside or
+  wholly outside, so one of its points decides it. Every piece is asked, so
+  a device of two items with one of them in a wall is partly inside it,
+  whichever item its mesh lists first. The winding number tells the inside,
+  and brings a point in a cavity back to outside; a whole measured through
+  its parts is asked part by part. A piece whose box does not lie in the
+  other body's box is not inside it, so the winding number is taken only
+  where the surfaces are apart and one box holds the other.
+  For a distance's enclosure, the true surfaces lie within the pair's
+  combined deviation of the meshes, and moving a closed surface that far
+  changes which side a point is on only within that distance of it. So a
+  vertex farther than the deviation from the other mesh is on the same side
+  of the true surface; a piece without such a vertex is undecided. An open
+  surface has no inside and does not show that there is none: a piece
+  standing in its box is undecided.
 
 - **Overlap extents** span points witnessed in both bodies: every point
   where an edge of either body crosses the other's surface, and the
@@ -510,7 +581,7 @@ intersection; an empty intersection refuses the pair, since mesh and
 boundary then describe different bodies. A boundary the kernel cannot bound
 leaves the chord-widened interval. Like the mesh separation, it is the
 distance between the surfaces: a body inside another is apart from it, and
-containment is still the winding test's. A round column of radius 0.2 m
+whether it is inside is [stated beside it](#a-body-inside-another). A round column of radius 0.2 m
 whose axis stands 1 m from a wall is 0.8 m from it; its 16-chord mesh
 leaves that within about 4 mm, the certified distance within a
 micrometre, so a bound of 0.799 m or 0.8005 m is judged instead of left
@@ -767,7 +838,9 @@ Each pair falls into the first class that holds:
 
 1. **Duplicate**: the Hausdorff distance between the surfaces is within
    `duplicate_tolerance_metres`.
-2. **Containment**: one body lies wholly inside the other.
+2. **Containment**: one body lies wholly inside the other. A body of several
+   items of which some lie inside the other and some beside it is an
+   intersection.
 3. **Intersection**: a witnessed penetration deeper than the penetration
    tolerance, whose intersection reaches further than the horizontal
    tolerance along both x and y (the narrower plan axis decides) and further
@@ -1145,6 +1218,18 @@ The modes:
 - `at_least`: at least `count` counterparts lie within `maximum_metres`,
   and no nearer than `minimum_metres` when one is declared: N within a
   range.
+
+**A solid inside another.** A distance in space is 0 between two solids of
+which one lies inside the other, as in plan, however much material surrounds
+the inner one. The finding says so: "nearest counterpart … is at distance
+0.0000 m, closer than the required 0.1000 m; the object lies inside it, their
+surfaces 0.2000 m apart". A maximum is therefore met by such a pair: "a
+sleeve within 0.1 m of a wall" is not missed by the sleeve in the middle of a
+thick wall, and nothing is nearer to the wall than what is in it. In a range
+beginning above zero it does not count. Against a space or an opening the
+distance is to its surface, and where the source does not say which the
+objects are, only what holds either way is decided
+([A body inside another](#a-body-inside-another)).
 
 With `plan_overlap`, a distance is zero or none, so `none_closer_than` with
 any positive minimum forbids overlapping footprints and `at_least` with any

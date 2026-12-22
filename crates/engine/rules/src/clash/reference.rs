@@ -113,7 +113,6 @@ impl Profile {
         note: &str,
         excused: Excused<'_>,
     ) -> Outcome {
-        use axioval_engine::BodyContainment;
         let containment = |message: String| {
             if self.report.containment {
                 Outcome::Finding(Class::Containment, message)
@@ -121,13 +120,15 @@ impl Profile {
                 Outcome::Pass
             }
         };
-        match (measured.containment(), measured.penetration_metres()) {
-            (Some(BodyContainment::SubjectInsideCounterpart), _) => {
+        // A part inside is an intersection, as deep as it is witnessed.
+        let whole = measured
+            .containment()
+            .filter(|containment| containment.is_whole());
+        match (whole, measured.penetration_metres()) {
+            (Some(held), _) if held.of_subject() => {
                 containment(format!("lies wholly inside {counterpart}{note}"))
             }
-            (Some(BodyContainment::CounterpartInsideSubject), _) => {
-                containment(format!("wholly contains {counterpart}{note}"))
-            }
+            (Some(_), _) => containment(format!("wholly contains {counterpart}{note}")),
             (None, Some(depth)) if depth > self.penetration_tolerance => {
                 self.intersection(measured, counterpart, (depth, note), excused)
             }

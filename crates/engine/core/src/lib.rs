@@ -1361,7 +1361,7 @@ pub use properties::{
 };
 pub use proximity::{
     BodyContainment, BodySurface, BodyVolume, Bounds3, CounterpartSurface, DirectedDistance,
-    DrainageEvidence, DrainagePath, DrainageRequest, ExactBoundaryHandle, FaceClass,
+    DrainageEvidence, DrainagePath, DrainageRequest, Enclosure, ExactBoundaryHandle, FaceClass,
     FaceDistanceError, FaceDistanceEvidence, FaceDistanceRequest, GeometryFidelity, HeightAbove,
     HeightAboveEvidence, HeightAboveRequest, IntersectionVolume, LineDistanceEvidence,
     LineDistanceRequest, LineProjection, ObjectBounds, OverlapAlongEvidence, OverlapAlongRequest,

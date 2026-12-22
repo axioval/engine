@@ -11,7 +11,8 @@
 //!   and no nearer than `minimum_metres` when one is declared.
 //!
 //! Distance is measured in the declared `projection`: surface to surface in
-//! space, in plan, vertically between bodies above one another (only those
+//! space, but 0 between two solids of which one lies inside the other
+//! ([`crate::solid_distance`]), in plan, vertically between bodies above one another (only those
 //! above or only those below with `vertical_direction`), or as overlap in
 //! plan. Counterparts may be scoped to the subject's containers (its space,
 //! its group) through the traversal parameters; with `container_selector`
@@ -85,6 +86,7 @@ use crate::pairs::{Prepared, Unevaluated, Voids, fidelity_note, reason};
 use crate::reach_disc::{Disc, NoDisc, beyond};
 #[cfg(feature = "parity-reference")]
 use crate::selection::select_objects;
+use crate::solid_distance::SolidDistance;
 use crate::support::{
     Parameters, PropertyRef, Traversal, Unavailable, invalid, traversal_parameters,
 };
@@ -531,8 +533,7 @@ pub(crate) struct Candidate {
 /// A measured distance as an interval, with what it measured and the
 /// evidence behind it.
 pub(crate) struct Measured {
-    lower: f64,
-    upper: f64,
+    distance: SolidDistance,
     /// `horizontal distance`, `vertical distance`, ...
     what: String,
     /// ` above`, ` below` or nothing.
@@ -543,7 +544,7 @@ pub(crate) struct Measured {
 }
 
 impl Measured {
-    fn projected(measured: &ProjectedDistanceEvidence) -> Self {
+    fn projected(context: &RuleContext<'_>, measured: &ProjectedDistanceEvidence) -> Self {
         let (what, side) = match measured.request().projection() {
             ProximityProjection::Minimum3d => ("distance".to_owned(), ""),
             ProximityProjection::Horizontal => ("horizontal distance".to_owned(), ""),
@@ -571,10 +572,8 @@ impl Measured {
             ),
             ProximityProjection::PlanOverlap => ("plan-overlap distance".to_owned(), ""),
         };
-        let (lower, upper) = measured.interval_metres();
         Self {
-            lower,
-            upper,
+            distance: SolidDistance::between(context, measured),
             what,
             side,
             note: fidelity_note(measured.fidelity()),
@@ -582,14 +581,29 @@ impl Measured {
         }
     }
 
+    /// The least interval holding every distance it may be.
     pub(crate) fn interval_metres(&self) -> (f64, f64) {
-        (self.lower, self.upper)
+        self.distance.interval()
     }
 }
 
 impl Candidate {
     pub(crate) fn interval(&self) -> Option<(f64, f64)> {
         self.measured.as_ref().ok().map(Measured::interval_metres)
+    }
+    /// Whether it was measured and `test` holds of every distance it may
+    /// be.
+    pub(crate) fn surely(&self, test: impl Fn((f64, f64)) -> bool) -> bool {
+        self.measured
+            .as_ref()
+            .is_ok_and(|measured| measured.distance.surely(test))
+    }
+    /// Whether `test` holds of some distance it may be: of one that was not
+    /// measured, always.
+    pub(crate) fn possibly(&self, test: impl Fn((f64, f64)) -> bool) -> bool {
+        self.measured
+            .as_ref()
+            .map_or(true, |measured| measured.distance.possibly(test))
     }
     pub(crate) fn certainly_in_scope(&self) -> bool {
         self.in_scope == Ok(true)
@@ -607,9 +621,13 @@ impl Candidate {
             Ok(measured) => (
                 NotEvaluatedReason::IncompleteEvidence,
                 format!(
-                    "{} to {} straddles {bound}{}",
+                    "{} to {} straddles {bound}{}{}",
                     describe(measured),
                     self.counterpart,
+                    measured
+                        .distance
+                        .open()
+                        .map_or_else(String::new, |why| format!(": {why}")),
                     measured.note
                 ),
             ),
@@ -669,19 +687,13 @@ fn keep_apart(
     let mut violating: Vec<&Candidate> = candidates
         .iter()
         .filter(|candidate| {
-            candidate.certainly_in_scope()
-                && candidate
-                    .interval()
-                    .is_some_and(|(_, upper)| upper < minimum)
+            candidate.certainly_in_scope() && candidate.surely(|(_, upper)| upper < minimum)
         })
         .collect();
     if violating.is_empty() {
         let bound = format!("the minimum {minimum:.4} m");
         return match candidates.iter().chain(unmeasurable).find(|candidate| {
-            candidate.possibly_in_scope()
-                && candidate
-                    .interval()
-                    .is_none_or(|(lower, _)| lower < minimum)
+            candidate.possibly_in_scope() && candidate.possibly(|(lower, _)| lower < minimum)
         }) {
             Some(open) => Verdict::NotEvaluated(open.undecided(&bound)),
             None => Verdict::Pass(Judged::Nothing),
@@ -699,17 +711,19 @@ fn keep_apart(
     };
     let message = if nearest_mode {
         format!(
-            "nearest counterpart {} is at {}, closer than the required {minimum:.4} m{}",
+            "nearest counterpart {} is at {}, closer than the required {minimum:.4} m{}{}",
             nearest.counterpart,
             describe(measured),
+            measured.distance.words(),
             measured.note
         )
     } else {
         format!(
-            "{} counterpart(s) closer than the required {minimum:.4} m; nearest {} at {}{}",
+            "{} counterpart(s) closer than the required {minimum:.4} m; nearest {} at {}{}{}",
             violating.len(),
             nearest.counterpart,
             describe(measured),
+            measured.distance.words(),
             measured.note
         )
     };
@@ -742,12 +756,12 @@ fn within(
     let reaches = |(low, high): (f64, f64)| high >= lower && low <= upper;
     let certain = candidates
         .iter()
-        .filter(|c| c.certainly_in_scope() && c.interval().is_some_and(inside))
+        .filter(|c| c.certainly_in_scope() && c.surely(inside))
         .count();
     let possible: Vec<&Candidate> = candidates
         .iter()
         .chain(unmeasurable)
-        .filter(|c| c.possibly_in_scope() && c.interval().is_none_or(reaches))
+        .filter(|c| c.possibly_in_scope() && c.possibly(reaches))
         .collect();
     let counted = Judged::Count(
         u64::try_from(certain).unwrap_or(u64::MAX),
@@ -764,7 +778,7 @@ fn within(
     if u64::try_from(possible.len()).unwrap_or(u64::MAX) >= count {
         let open = possible
             .iter()
-            .find(|c| !(c.certainly_in_scope() && c.interval().is_some_and(inside)))
+            .find(|c| !(c.certainly_in_scope() && c.surely(inside)))
             .unwrap_or_else(|| unreachable!("fewer certain than possible"));
         return Verdict::NotEvaluated(open.undecided(&format!("the range {range}")));
     }
@@ -1085,7 +1099,7 @@ impl Bodies {
     /// projection.
     pub(crate) fn candidates(
         &self,
-        service: &ProximityServiceHandle,
+        (context, service): (&RuleContext<'_>, &ProximityServiceHandle),
         projection: ProximityProjection,
         scope: &mut Scope<'_, '_>,
         (subject, subject_containers): (&ObjectId, &BTreeSet<ObjectId>),
@@ -1109,7 +1123,7 @@ impl Bodies {
             let outcome =
                 ProximityRequest::projected(subject.clone(), counterpart.clone(), projection)
                     .and_then(|request| service.measure_distance(&request))
-                    .map(|measured| Measured::projected(&measured))
+                    .map(|measured| Measured::projected(context, &measured))
                     .map_err(|error| {
                         (
                             reason(error),
@@ -1158,8 +1172,7 @@ impl From<Unavailable> for Unread {
 /// A distance measured in plan between extents that are no two bodies.
 fn horizontal((lower, upper): (f64, f64), evidence: Vec<Evidence>) -> Measured {
     Measured {
-        lower: lower.max(0.0),
-        upper: upper.max(0.0),
+        distance: SolidDistance::plain((lower.max(0.0), upper.max(0.0))),
         what: "horizontal distance".to_owned(),
         side: "",
         note: String::new(),
@@ -1369,26 +1382,22 @@ impl Swings {
                     )
                 })
         };
-        let mut measured = Measured {
-            lower: f64::INFINITY,
-            upper: f64::INFINITY,
-            what: "horizontal distance".to_owned(),
-            side: "",
-            note: String::new(),
-            evidence: vec![footprint.evidence.clone()],
-        };
+        let mut nearest = (f64::INFINITY, f64::INFINITY);
+        let mut evidence = vec![footprint.evidence.clone()];
         let mut fidelity = GeometryFidelity::Exact;
         for (inner, outer) in &footprint.parts {
             let below = measure(outer)?;
             let above = measure(inner)?;
-            measured.lower = measured.lower.min(below.interval_metres().0);
-            measured.upper = measured.upper.min(above.interval_metres().1);
+            nearest.0 = nearest.0.min(below.interval_metres().0);
+            nearest.1 = nearest.1.min(above.interval_metres().1);
             fidelity = fidelity.combined(below.fidelity());
-            measured.evidence.push(below.evidence().clone());
-            measured.evidence.push(above.evidence().clone());
+            evidence.push(below.evidence().clone());
+            evidence.push(above.evidence().clone());
         }
-        measured.note = fidelity_note(fidelity);
-        Ok(measured)
+        Ok(Measured {
+            note: fidelity_note(fidelity),
+            ..horizontal(nearest, evidence)
+        })
     }
 
     /// The plan distance from `disc` to `body`'s footprint: its centre's,
@@ -1612,7 +1621,10 @@ impl Pairs {
         let proximity = crate::pairs::proximity(context, Voids::Measured);
         match self {
             Self::Bodies(bodies) => bodies.candidates(
-                proximity.unwrap_or_else(|| unreachable!("bodies are measured by the service")),
+                (
+                    context,
+                    proximity.unwrap_or_else(|| unreachable!("bodies are measured by the service")),
+                ),
                 declared.projection,
                 scope,
                 subject,

@@ -204,6 +204,7 @@ impl ProximityService for Geometry {
             fidelity,
             evidence(lower, upper, format!("closest:{}:{}", key.0, key.1)),
         )
+        .and_then(common::beside)
     }
 }
 

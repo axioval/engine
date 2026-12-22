@@ -280,6 +280,7 @@ fn occupied<'a>(
     // decided once.
     let applying = checks_applying(plan, &ran.once);
     for object in selected {
+        let _on = axioval_engine::progress::subject(&object.id);
         let mut leaves = ObjectLeaves::new(context, object, Some(&plan.bound.parameters))
             .with_arguments(&arguments);
         for outcome in

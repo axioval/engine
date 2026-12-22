@@ -83,6 +83,7 @@ pub(super) fn run(
         return evaluation;
     };
     for object in selected {
+        let _on = axioval_engine::progress::subject(&object.id);
         match &target {
             Target::Exact { set, name } => {
                 check_exact(

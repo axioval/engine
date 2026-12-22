@@ -19,7 +19,7 @@ use axioval_ir::{Evidence, ObjectId, Project, QuantityDimension, SourceId};
 use crate::derivation::{DerivationStore, Keyed};
 use crate::expression::budget::{self, Cost};
 use crate::properties::PropertyResolutionError;
-use crate::{RuleContext, ServiceRegistry};
+use crate::{RuleContext, ServiceRegistry, progress};
 
 /// What a provider measured.
 ///
@@ -328,7 +328,10 @@ pub trait MeasuredProvider: Send + Sync + 'static {
     ) -> Vec<Result<Measurement, PropertyResolutionError>> {
         objects
             .iter()
-            .map(|object| self.measure(call, object, context))
+            .map(|object| {
+                let _on = progress::subject(object);
+                self.measure(call, object, context)
+            })
             .collect()
     }
 
@@ -450,6 +453,7 @@ pub fn measured_members_bound(
             .map(axioval_ir::Object::kind),
         services.get::<crate::TypeHierarchyServiceHandle>(),
     )?;
+    let _on = progress::subject(object);
     provider.members_cited(call, object, &context)
 }
 
@@ -468,7 +472,10 @@ pub(crate) fn measure_subject(
 ) -> Result<(Measurement, Citation), PropertyResolutionError> {
     use axioval_ir::measured::MeasuredSubject;
     match call.descriptor.subject {
-        MeasuredSubject::Object => provider.measure_cited(call, object, context),
+        MeasuredSubject::Object => {
+            let _on = progress::subject(object);
+            provider.measure_cited(call, object, context)
+        }
         MeasuredSubject::Source => provider.measure_source(call, &object.source, context),
         MeasuredSubject::Project => provider.measure_project(call, context),
     }

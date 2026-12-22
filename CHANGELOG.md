@@ -41,6 +41,12 @@ All notable changes are documented here. This project follows Semantic Versionin
   and HTML options gain `locale`, and HTML templates `{{lang}}`.
   **Breaking:** struct literals of these types name the new fields
   ([#193](https://github.com/axioval/engine/issues/193)).
+- `check --timings` names the subject a long rule is on: a rule running for
+  10 seconds, 20, 40 and so on prints the object it is judging and since
+  when, and an object that took 10 seconds or more its own time, so a slow
+  rule is told from a stuck one. New for hosts:
+  `Runtime::with_subject_observer` and `progress::subject`
+  ([#515](https://github.com/axioval/engine/issues/515)).
 - `check --icdd FILE` and `compare --icdd FILE` write the result as one ICDD
   container (ISO 21597-1): the JSON result, the BCF issues, the models and
   the rule packages, with every finding linked to its IFC objects by

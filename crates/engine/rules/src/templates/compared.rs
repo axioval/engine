@@ -102,6 +102,7 @@ pub(super) fn run(
         },
     };
     for object in checked {
+        let _on = axioval_engine::progress::subject(&object.id);
         let mut outcome = Outcome::default();
         judge.object(object, &mut outcome);
         outcome.flush(context, &config, object, &mut evaluation);

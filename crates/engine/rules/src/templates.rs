@@ -3413,6 +3413,7 @@ fn judge_object(
     (object, once): (&Object, &Read),
     mut ahead: Ahead<'_>,
 ) -> Judgement {
+    let _on = axioval_engine::progress::subject(&object.id);
     if let Some(outcome) = refused_ahead(plan, object, &mut ahead) {
         return outcome.into();
     }

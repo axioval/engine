@@ -76,6 +76,7 @@ impl RuleCapability for ExpressionRequirement {
         // Each object judged on its own, on as many threads as the run
         // has, and merged in the selection's order.
         let judged = Parallelism::of(context.services).map_ordered(&selected, |object| {
+            let _on = axioval_engine::progress::subject(&object.id);
             judge(requirement, (context, &arguments), rule, object)
         });
         let traces = context.services.get::<ExpressionTraces>();

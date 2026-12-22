@@ -1197,6 +1197,7 @@ mod plan_area;
 mod plan_region;
 mod plan_span;
 mod point_cloud;
+pub mod progress;
 mod properties;
 mod proximity;
 pub mod reference_system;
@@ -1612,6 +1613,7 @@ pub struct Runtime {
     rules: Rules,
     memory_budget: Option<Arc<MemoryBudget>>,
     observer: Option<RuleObserver>,
+    subject_observer: Option<progress::SubjectObserver>,
     derivations: Option<DerivationObserver>,
     terrain: Option<TerrainServiceHandle>,
     reuse: bool,
@@ -1631,6 +1633,7 @@ impl Runtime {
             rules: Rules::OneAfterAnother,
             memory_budget: None,
             observer: None,
+            subject_observer: None,
             derivations: None,
             terrain: None,
             reuse: true,
@@ -1794,6 +1797,16 @@ impl Runtime {
     #[must_use]
     pub fn with_rule_observer(mut self, observer: RuleObserver) -> Self {
         self.observer = Some(observer);
+        self
+    }
+    /// Tells `observer` which object each rule is on, as it starts and
+    /// finishes judging or measuring it, so a host can name the subject a
+    /// long rule spends its time on. A rule judged over the whole project (a
+    /// list of clashing pairs) is on none. The engine reads no clock; the
+    /// observer never changes the report.
+    #[must_use]
+    pub fn with_subject_observer(mut self, observer: progress::SubjectObserver) -> Self {
+        self.subject_observer = Some(observer);
         self
     }
     /// Serves `terrain` to every run as context beside the model: the
@@ -2583,6 +2596,7 @@ impl Judging<'_> {
             .observer
             .as_ref()
             .map(|observer| Observed::start(observer, &rule_id));
+        let _subjects = progress::rule(runtime.subject_observer.as_ref(), &rule_id);
         // An auxiliary rule's outcome is recorded for the rules that
         // read it, and reported only through them.
         let reported = !plan.auxiliary.contains(&rule_id);

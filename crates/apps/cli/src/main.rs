@@ -1901,8 +1901,10 @@ fn check_runtime(
     if args.rule_timings {
         runtime = runtime.with_rule_timings();
     }
-    if let Some(observer) = clock.rules() {
-        runtime = runtime.with_rule_observer(observer);
+    if let Some((rules, subjects)) = clock.rules() {
+        runtime = runtime
+            .with_rule_observer(rules)
+            .with_subject_observer(subjects);
     }
     if args.stats {
         runtime = runtime.with_derivation_observer(stats::observer());

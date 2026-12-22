@@ -837,6 +837,18 @@ timing:      1.872 s geometry: mesh
 timing:     41.310 s rule element-clash
 ```
 
+A rule running for 10 seconds says so, and again each time its time has
+doubled, with the object it is judging or measuring and since when, the
+longest first where several threads judge its objects. A slow rule names
+another object from one line to the next, a stuck one the same. An object
+that took 10 seconds or more has a line of its own once it is judged. A rule
+judged over the whole project (a list of clashing pairs) names none.
+
+```text
+timing:     20.001 s rule exit-distance still running, on ifc-step:m.ifc/#1204 for 3.874 s and 3 more
+timing:     14.206 s rule exit-distance on ifc-step:m.ifc/#1204
+```
+
 `--stats` prints on stderr, at the end of the check, how it reused what
 it built ([ADR 0006](./adr-0006.md#the-reuse-report)): a header, then one
 tab-separated line per derivation kind of the check's store (and per table

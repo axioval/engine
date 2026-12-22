@@ -413,6 +413,7 @@ impl<'t> Bound<'t> {
             .chunks(BATCH)
             .flat_map(|chunk| prefetch(context, &batched, chunk));
         for object in objects.iter().copied() {
+            let _on = axioval_engine::progress::subject(&object.id);
             let mut leaves = ObjectLeaves::new(context, object, Some(&rule.parameters))
                 .with_prefetched(prefetched.next().unwrap_or_default());
             let mut values = Read::default();

@@ -75,6 +75,7 @@ pub(super) fn run(
     // (group, domain) -> numbers compared pair by pair under a tolerance.
     let mut near: BTreeMap<(String, String), Vec<(Holder<'_>, f64)>> = BTreeMap::new();
     for object in selected {
+        let _on = axioval_engine::progress::subject(&object.id);
         let mut leaves = ObjectLeaves::new(context, object, Some(&rule.parameters));
         let mut read = Read::default();
         match read_values(
@@ -362,6 +363,7 @@ pub(super) fn consistent(
     let (selected, mut evaluation) = select_shared(context, &rule.selector);
     let mut groups: BTreeMap<(String, String, String), Group<'_>> = BTreeMap::new();
     for object in selected {
+        let _on = axioval_engine::progress::subject(&object.id);
         let mut leaves = ObjectLeaves::new(context, object, Some(&rule.parameters));
         let mut read = Read::default();
         match read_values(
@@ -695,6 +697,7 @@ pub(super) fn conforms(
     let (selected, mut evaluation) = select_shared(context, &rule.selector);
     let mut rejected: BTreeMap<Vec<String>, Combination> = BTreeMap::new();
     for object in selected {
+        let _on = axioval_engine::progress::subject(&object.id);
         let mut evidence = Vec::new();
         match selector_matches(context, requirement, object, &mut evidence) {
             Selection::Match => continue,

@@ -17,6 +17,16 @@ All notable changes are documented here. This project follows Semantic Versionin
 - `FacadeFace::with_undecided_by` and `undecided_by` name the unmeasured
   objects that leave open whether a face looks outside
   ([#507](https://github.com/axioval/engine/issues/507)).
+- Levels in decibels: `dB` is a unit symbol of a dimension of its own
+  (`QuantityDimension::Level`, `level` on the wire), compared, taken by
+  `min` and `max` and looked up, and refused beside a plain number or
+  another quantity, in a compound unit, and wherever it would be added,
+  scaled or averaged. The IFC adapter reads `IfcSoundPressureLevelMeasure`
+  and `IfcSoundPowerLevelMeasure` as such levels and refuses an assigned
+  unit that is no decibel, naming it. **Breaking** for code matching
+  `QuantityDimension` exhaustively or building a `UnitSymbol` (new field
+  `level`); no value written before reads differently
+  ([#498](https://github.com/axioval/engine/issues/498)).
 - A quantity literal, a table cell and a catalogue column may be stated in
   `°C` (`degC` in ASCII), read in kelvin with the offset, so `18 °C`
   compares with a temperature however a model states it. In a compound

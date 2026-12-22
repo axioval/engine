@@ -561,3 +561,176 @@ fn degrees_celsius_are_refused_wherever_the_offset_would_be_lost() {
     );
     assert_eq!(statuses(&output), ["passed"], "{}", stderr(&output));
 }
+
+fn level_definitions() -> Value {
+    definitions(
+        "IfcSpace",
+        &[
+            ("ex:sound-level", "SoundLevel", "quantity"),
+            ("ex:sound-level-number", "SoundLevel", "number"),
+        ],
+        &requirement(),
+    )
+}
+
+fn literal(value: &Value) -> Value {
+    json!({"kind": "literal", "value": value})
+}
+
+/// The room's level, declared a level, so the type checker knows it.
+fn typed_level() -> Value {
+    json!({"kind": "inUnit", "unit": "dB", "operand": {
+        "kind": "property", "propertySet": "ex:room-data", "property": "ex:sound-level",
+    }})
+}
+
+#[test]
+fn a_sound_level_limit_is_written_in_decibels() {
+    let case = Case::new("decibels");
+    let definitions = level_definitions();
+    let limit =
+        |operator: &str, value: f64| compared(operator, "ex:sound-level", &quantity(value, "dB"));
+    let rules = [
+        expression_rule("a-at-most-53", &limit("lessThanOrEquals", 53.0)),
+        expression_rule("b-at-most-52", &limit("lessThanOrEquals", 52.0)),
+        expression_rule("c-at-most-50", &limit("lessThanOrEquals", 50.0)),
+        expression_rule(
+            "d-between",
+            &json!({
+                "kind": "between", "operand": typed_level(),
+                "low": literal(&quantity(30.0, "dB")), "high": {
+                    "kind": "min", "operands": [
+                        literal(&quantity(60.0, "dB")), literal(&quantity(55.0, "dB")),
+                    ],
+                },
+            }),
+        ),
+        // A plain number is no level; only the read tells.
+        expression_rule(
+            "e-number",
+            &compared(
+                "lessThanOrEquals",
+                "ex:sound-level",
+                &json!({"type": "number", "value": 53}),
+            ),
+        ),
+    ];
+    let expected = ["passed", "passed", "failed", "passed", "not_evaluated"];
+    let decibel = "IFCCONTEXTDEPENDENTUNIT(#200,.USERDEFINED.,'dB')";
+    for (measure, units) in [
+        ("IFCSOUNDPRESSURELEVELMEASURE", vec![]),
+        ("IFCSOUNDPOWERLEVELMEASURE", vec![]),
+        (
+            "IFCSOUNDPRESSURELEVELMEASURE",
+            vec!["IFCDERIVEDUNIT((#201),.SOUNDPRESSURELEVELUNIT.,$)"],
+        ),
+    ] {
+        let model = room("SoundLevel", &format!("{measure}(52.)"), &units).replace(
+            "#100=",
+            &format!(
+                "#200=IFCDIMENSIONALEXPONENTS(0,0,0,0,0,0,0);\n\
+                 #201=IFCDERIVEDUNITELEMENT(#202,1);\n#202={decibel};\n#100="
+            ),
+        );
+        let output = case.check(&model, &definitions, &rules);
+        assert_eq!(statuses(&output), expected, "{measure} {}", stderr(&output));
+        assert!(first_finding(&output).contains("52 dB"));
+        assert!(
+            open(&output)[0].contains("which differ"),
+            "{:?}",
+            open(&output)
+        );
+    }
+}
+
+#[test]
+fn a_level_in_another_unit_is_not_evaluated_naming_it() {
+    let case = Case::new("no-decibels");
+    let limit = compared("lessThanOrEquals", "ex:sound-level", &quantity(53.0, "dB"));
+    let model = room(
+        "SoundLevel",
+        "IFCSOUNDPRESSURELEVELMEASURE(52.)",
+        &[
+            "IFCDERIVEDUNIT((#21),.SOUNDPRESSURELEVELUNIT.,$)",
+            "IFCSIUNIT(*,.PRESSUREUNIT.,$,.PASCAL.)",
+        ],
+    )
+    .replace("#100=", "#201=IFCDERIVEDUNITELEMENT(#21,1);\n#100=")
+    .replace("((#21),.SOUND", "((#201),.SOUND");
+    let output = case.check(
+        &model,
+        &level_definitions(),
+        &[expression_rule("limit", &limit)],
+    );
+    assert_eq!(output.status.code(), Some(4), "{}", stderr(&output));
+    assert!(
+        open(&output)[0].contains("the project's unit #20 is no decibel"),
+        "{:?}",
+        open(&output)
+    );
+}
+
+#[test]
+fn a_level_is_refused_beside_anything_else_and_never_added() {
+    let case = Case::new("decibels-refused");
+    let definitions = level_definitions();
+    let level = typed_level();
+    let decibels = literal(&quantity(3.0, "dB"));
+    let two = literal(&json!({"type": "number", "value": 2}));
+    let at_most = |left: &Value, right: &Value| json!({"kind": "compare", "operator": "lessThanOrEquals", "left": left, "right": right});
+    let binary = |kind: &str, left: &Value, right: &Value| {
+        at_most(
+            &json!({"kind": kind, "left": left, "right": right}),
+            &decibels,
+        )
+    };
+    for (requirement, expected) in [
+        // The property is declared a plain number.
+        (
+            compared(
+                "lessThanOrEquals",
+                "ex:sound-level-number",
+                &quantity(53.0, "dB"),
+            ),
+            "which differ",
+        ),
+        (at_most(&level, &two), "which differ"),
+        (
+            at_most(&level, &literal(&quantity(53.0, "%"))),
+            "which differ",
+        ),
+        (
+            at_most(&level, &literal(&quantity(53.0, "Pa"))),
+            "which differ",
+        ),
+        (binary("add", &level, &decibels), "is logarithmic"),
+        (binary("subtract", &level, &decibels), "is logarithmic"),
+        (binary("multiply", &level, &two), "is logarithmic"),
+        (binary("divide", &level, &two), "is logarithmic"),
+        (
+            at_most(&json!({"kind": "negate", "operand": level}), &decibels),
+            "is logarithmic",
+        ),
+        (
+            at_most(
+                &json!({"kind": "aggregate", "function": "average",
+                        "over": {"kind": "selector", "selector": {"kind": "all"}},
+                        "value": level}),
+                &decibels,
+            ),
+            "is logarithmic",
+        ),
+        (
+            at_most(&level, &literal(&quantity(53.0, "dB(A)"))),
+            "is a frequency weighting",
+        ),
+        (
+            at_most(&level, &literal(&quantity(53.0, "dB/m"))),
+            "only a whole unit",
+        ),
+    ] {
+        let output = case.validate(&definitions, &[expression_rule("refused", &requirement)]);
+        assert_eq!(output.status.code(), Some(1), "{requirement}");
+        assert!(stderr(&output).contains(expected), "{}", stderr(&output));
+    }
+}

@@ -207,6 +207,11 @@ impl Aggregate {
         })
     }
 
+    /// Whether it adds the values, which levels in decibels do not take.
+    fn adds(self) -> bool {
+        matches!(self, Self::Sum | Self::Mean)
+    }
+
     fn name(self) -> &'static str {
         match self {
             Self::Sum => "sum",
@@ -436,6 +441,18 @@ impl Measure<'_> {
         }
     }
 
+    /// Whether it is declared to add or average levels in decibels, or, as
+    /// a related column does, to add the values reached.
+    fn adds_levels(&self) -> bool {
+        let level = self
+            .unit
+            .as_ref()
+            .is_some_and(|(_, unit)| unit.takes(QuantityDimension::Level));
+        level
+            && (matches!(self.source, Source::Related { .. })
+                || self.aggregates(false).into_iter().any(Aggregate::adds))
+    }
+
     /// The column name of `part` of an expanding column.
     fn part_name(&self, part: &str) -> String {
         let part = match &self.source {
@@ -603,6 +620,25 @@ impl Member {
                 self.object.clone(),
                 reason,
                 format!("quantity-takeoff: {message}"),
+            );
+        }
+    }
+}
+
+impl Field {
+    /// Reports that no sum or mean of the column is stated where its values
+    /// are found to be levels in decibels.
+    fn report_added_levels(&self, kind: Kind, evaluation: &mut CapabilityEvaluation) {
+        if kind == Some(QuantityDimension::Level)
+            && self.aggregates.iter().any(|aggregate| aggregate.adds())
+        {
+            evaluation.push_not_evaluated(
+                NotEvaluatedReason::InvalidEvidence,
+                format!(
+                    "quantity-takeoff: `{}` is stated in dB, and levels are logarithmic, so no \
+                     sum or mean of `{}` is reported",
+                    self.what, self.name
+                ),
             );
         }
     }
@@ -852,7 +888,10 @@ impl<'a> Declaration<'a> {
                             Source::Profile => Some(profile_kind(field.part.as_deref())),
                             source => source.fallback_kind(),
                         }),
-                        (Some(kind), None) => Some(kind),
+                        (Some(kind), None) => {
+                            field.report_added_levels(kind, evaluation);
+                            Some(kind)
+                        }
                         (Some(first), Some(second)) => {
                             if field.aggregates.iter().any(|aggregate| aggregate.numeric()) {
                                 evaluation.push_not_evaluated(
@@ -948,6 +987,12 @@ impl<'a> Declaration<'a> {
                     for aggregate in &field.aggregates {
                         values.push(match (aggregate, &bounds) {
                             (Aggregate::Values, _) => listed(&sure_cells, &maybe_cells),
+                            (aggregate, _)
+                                if aggregate.adds()
+                                    && field.kind == Some(Some(QuantityDimension::Level)) =>
+                            {
+                                ReportValue::Unknown
+                            }
                             (_, Some((sure, maybe))) => aggregated(*aggregate, sure, maybe),
                             (_, None) => ReportValue::Unknown,
                         });
@@ -1052,7 +1097,25 @@ fn measures<'a>(parameters: &Parameters<'a>) -> Result<Vec<Measure<'a>>, Unavail
             unit,
         });
     }
+    levels_not_added(&measures)?;
     Ok(measures)
+}
+
+/// Refuses a column declared in decibels that is summed or averaged, or
+/// that adds the values its path reaches.
+fn levels_not_added(measures: &[Measure<'_>]) -> Result<(), Unavailable> {
+    if let Some((index, _)) = measures
+        .iter()
+        .enumerate()
+        .find(|(_, measure)| measure.adds_levels())
+    {
+        return Err(invalid(format!(
+            "`measure_{}` is stated in dB: levels are logarithmic and are not summed or \
+             averaged; declare its aggregates as min, max or values",
+            index + 1
+        )));
+    }
+    Ok(())
 }
 
 /// Binds every computed column's expression, now that every column is
@@ -1351,6 +1414,21 @@ fn related_cell(
         return Cell::Unreadable(
             NotEvaluatedReason::IncompleteEvidence,
             format!("has no value on {id}, so the values reached cannot be added"),
+        );
+    }
+    let level = |cell: &Cell| {
+        matches!(
+            cell,
+            Cell::Number {
+                kind: Some(QuantityDimension::Level),
+                ..
+            }
+        )
+    };
+    if numbers.iter().any(level) {
+        return Cell::Unreadable(
+            NotEvaluatedReason::InvalidEvidence,
+            "is a level in decibels on the objects reached, and levels are not added".into(),
         );
     }
     let (mut lower, mut upper, mut all_exact) = (0.0, 0.0, true);

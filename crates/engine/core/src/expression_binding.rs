@@ -234,7 +234,7 @@ fn references(name: &str, parameters: &BTreeMap<String, ParameterValue>) -> Resu
 }
 
 /// The unit a declared `unitDimension` names (`length`, `area`, `volume`,
-/// `plane_angle`, or a unit such as `W/m2K`), if it names one.
+/// `plane_angle`, `level`, or a unit such as `W/m2K`), if it names one.
 fn dimension_unit(dimension: Option<&str>) -> Option<Unit> {
     let dimension = dimension?.trim();
     let named = match dimension {
@@ -242,6 +242,7 @@ fn dimension_unit(dimension: Option<&str>) -> Option<Unit> {
         "area" => Some(QuantityDimension::Area),
         "volume" => Some(QuantityDimension::Volume),
         "plane_angle" | "planeAngle" => Some(QuantityDimension::PlaneAngle),
+        "level" => Some(QuantityDimension::Level),
         _ => None,
     };
     named.map_or_else(

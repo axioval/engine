@@ -1198,6 +1198,9 @@ fn sum(values: &[PropertyValue]) -> Result<PropertyValue, String> {
             .map(PropertyValue::Integer)
             .ok_or_else(|| "integer sum overflows".into());
     }
+    if values.iter().any(crate::support::is_level) {
+        return Err("levels in decibels are logarithmic and are not added".into());
+    }
     if let Some(PropertyValue::Quantity { dimension, .. }) = values.first() {
         let mut total = 0.0;
         for value in values {
@@ -1279,6 +1282,9 @@ fn compare(
     tolerance: &Tolerance,
     case_sensitive: bool,
 ) -> Result<bool, String> {
+    if !exact_one(factor) && [left, right].into_iter().any(crate::support::is_level) {
+        return Err("a factor does not apply to a level in decibels, which is logarithmic".into());
+    }
     match (left, right) {
         (PropertyValue::Boolean(a), PropertyValue::Boolean(b)) if exact_one(factor) => {
             match operator {

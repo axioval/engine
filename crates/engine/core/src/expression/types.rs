@@ -116,7 +116,7 @@ pub enum TypeErrorKind {
     },
     /// An operation its operands' unit does not define, though both are of
     /// it: a temperature stated in `°C` added, scaled or compared with a
-    /// difference.
+    /// difference, or a level in `dB` added, scaled or averaged.
     Undefined(String),
     /// A unit has no square root (`m³`).
     NoSquareRoot(Unit),
@@ -614,11 +614,18 @@ impl<'e> Checker<'e> {
                     found => found,
                 }
             }
-            (F::Average, Some(value)) => match self.numeric(value, value_path)? {
-                Type::Integer => Type::NUMBER,
-                Type::Null => Type::Any,
-                found => found,
-            },
+            (F::Average, Some(value)) => {
+                let found = self.numeric(value, value_path)?;
+                averaged(&found).map_err(|kind| TypeError {
+                    path: value_path.to_owned(),
+                    kind,
+                })?;
+                match found {
+                    Type::Integer => Type::NUMBER,
+                    Type::Null => Type::Any,
+                    found => found,
+                }
+            }
             (_, None) => Type::Any,
         })
     }
@@ -983,10 +990,14 @@ impl<'e> Checker<'e> {
                 scaled(&value).map_err(here)?;
                 value
             }
-            Expression::Abs { operand, .. } => self.numeric(operand, &child("operand"))?,
+            Expression::Abs { operand, .. } => {
+                let value = self.numeric(operand, &child("operand"))?;
+                averaged(&value).map_err(here)?;
+                value
+            }
             Expression::Floor { operand, step, .. } | Expression::Ceil { operand, step, .. } => {
                 let value = self.numeric(operand, &child("operand"))?;
-                scaled(&value).map_err(here)?;
+                rounded(&value).map_err(here)?;
                 match step {
                     None => match value {
                         Type::Number(unit) if unit.is_plain() => Type::Integer,
@@ -995,7 +1006,7 @@ impl<'e> Checker<'e> {
                     // A whole step's multiples are whole.
                     Some(step) => {
                         let step = self.numeric(step, &child("step"))?;
-                        scaled(&step).map_err(here)?;
+                        rounded(&step).map_err(here)?;
                         match same_unit("rounds", &value, &step).map_err(here)? {
                             Type::Number(unit) if unit.is_plain() && step == Type::Integer => {
                                 Type::Integer
@@ -1020,7 +1031,7 @@ impl<'e> Checker<'e> {
                 let value = self.numeric(operand, &child("operand"))?;
                 let step = self.numeric(step, &child("step"))?;
                 for operand in [&value, &step] {
-                    scaled(operand).map_err(here)?;
+                    rounded(operand).map_err(here)?;
                 }
                 same_unit("rounds", &value, &step).map_err(here)?
             }
@@ -1221,7 +1232,10 @@ fn interpolated_key<'t>(
         None => Err(TypeErrorKind::Unknown(format!(
             "table `{table}` has no column `{key_column}`"
         ))),
-        Some(found @ (Type::Integer | Type::Number(_) | Type::Any)) => Ok(found),
+        Some(found @ (Type::Integer | Type::Number(_) | Type::Any)) => {
+            averaged(found)?;
+            Ok(found)
+        }
         Some(other) => Err(TypeErrorKind::NotNumeric(other.clone())),
     }
 }
@@ -1231,7 +1245,10 @@ fn interpolated_key<'t>(
 fn interpolated(declared: Type) -> Result<Type, TypeErrorKind> {
     match declared {
         Type::Integer => Ok(Type::NUMBER),
-        Type::Number(_) | Type::Any => Ok(declared),
+        Type::Number(_) | Type::Any => {
+            averaged(&declared)?;
+            Ok(declared)
+        }
         other => Err(TypeErrorKind::NotNumeric(other)),
     }
 }
@@ -1260,11 +1277,25 @@ fn summed(adding: bool, left: &Type, right: &Type) -> Result<Type, TypeErrorKind
     })
 }
 
-/// Refuses a value no product, sum over members or rounding takes
+/// Refuses a value no product, negation or sum over members takes
 /// ([`Unit::scaled`]).
 fn scaled(value: &Type) -> Result<(), TypeErrorKind> {
+    defined(value, Unit::scaled)
+}
+
+/// Refuses a value not rounded to a step ([`Unit::rounded`]).
+fn rounded(value: &Type) -> Result<(), TypeErrorKind> {
+    defined(value, Unit::rounded)
+}
+
+/// Refuses a value no mean and no magnitude takes ([`Unit::logarithmic`]).
+fn averaged(value: &Type) -> Result<(), TypeErrorKind> {
+    defined(value, Unit::logarithmic)
+}
+
+fn defined(value: &Type, operation: fn(&Unit) -> Result<(), String>) -> Result<(), TypeErrorKind> {
     match value.unit() {
-        Some(unit) => unit.scaled().map_err(TypeErrorKind::Undefined),
+        Some(unit) => operation(&unit).map_err(TypeErrorKind::Undefined),
         None => Ok(()),
     }
 }

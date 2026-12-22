@@ -1821,10 +1821,10 @@ fn number(value: &Value) -> Result<(Interval, Unit), Reason> {
 }
 
 /// Refuses rounding a value of `unit` to a step of `step` where either is
-/// no number of steps ([`Unit::scaled`]).
+/// no number of steps ([`Unit::rounded`]).
 fn rounded(unit: &Unit, step: &Unit) -> Result<(), Reason> {
-    unit.scaled()
-        .and_then(|()| step.scaled())
+    unit.rounded()
+        .and_then(|()| step.rounded())
         .map_err(Reason::Mismatch)
 }
 
@@ -1889,7 +1889,10 @@ fn unary(expression: &Expression, value: Interval, unit: &Unit) -> Result<Value,
             unit.scaled().map_err(Reason::Mismatch)?;
             same(value.negate())
         }
-        Expression::Abs { .. } => same(value.abs()),
+        Expression::Abs { .. } => {
+            unit.logarithmic().map_err(Reason::Mismatch)?;
+            same(value.abs())
+        }
         Expression::Sqrt { .. } => Value::Number {
             value: value.sqrt().map_err(interval_reason)?,
             unit: unit

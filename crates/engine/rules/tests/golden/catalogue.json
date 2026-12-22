@@ -954,6 +954,31 @@
             "text": "Prozent"
           }
         ]
+      },
+      {
+        "symbol": "dB",
+        "scale": 1.0,
+        "exponents": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "level": true,
+        "label": [
+          {
+            "language": "en",
+            "text": "decibel"
+          },
+          {
+            "language": "de",
+            "text": "Dezibel"
+          }
+        ]
       }
     ],
     "dimensions": [

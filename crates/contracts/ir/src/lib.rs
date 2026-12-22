@@ -246,7 +246,8 @@ impl schemars::JsonSchema for Discipline {
 /// Physical dimension of a canonical SI quantity.
 ///
 /// The value of a quantity is always in the coherent SI unit of its
-/// dimension: metres, square metres, cubic metres, radians, and for
+/// dimension: metres, square metres, cubic metres, radians, decibels (which
+/// SI admits beside its units), and for
 /// [`QuantityDimension::Other`] the product of SI base units its exponents
 /// name (kilogram, second, kelvin, ...). Two quantities compare only when
 /// their dimensions are equal.
@@ -258,6 +259,12 @@ pub enum QuantityDimension {
     Volume,
     /// Radians. Dimensionless in SI, but never compared with a plain ratio.
     PlaneAngle,
+    /// A level in decibels (a sound pressure level, a sound power level):
+    /// ten or twenty times the logarithm of a ratio to a reference the
+    /// source does not state. It is never compared with a plain ratio or
+    /// count, and since it is logarithmic it is never added, scaled or
+    /// averaged.
+    Level,
     /// Any other dimension, as SI base-unit exponents in the order length,
     /// mass, time, electric current, temperature, amount of substance,
     /// luminous intensity. A thermal transmittance in W/(m²·K) is
@@ -271,7 +278,7 @@ impl QuantityDimension {
     /// The dimension with these SI base-unit exponents, named when it has a name.
     ///
     /// All-zero exponents are not a dimension: a dimensionless value is a
-    /// plain number, and a plane angle must be named explicitly.
+    /// plain number, and a plane angle or a level must be named explicitly.
     #[must_use]
     pub fn from_exponents(exponents: [i8; 7]) -> Option<Self> {
         Some(match exponents {
@@ -292,6 +299,7 @@ impl QuantityDimension {
             Self::Area => return "m²".into(),
             Self::Volume => return "m³".into(),
             Self::PlaneAngle => return "rad".into(),
+            Self::Level => return "dB".into(),
             Self::Other { exponents } => exponents,
         };
         let superscript = |digit: char| match digit {

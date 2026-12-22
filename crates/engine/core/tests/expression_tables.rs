@@ -599,3 +599,51 @@ fn table_cells_in_degrees_celsius_read_with_their_offset() {
         "{refused}"
     );
 }
+
+/// A table of levels is looked up as any other; a level is neither
+/// interpolated nor interpolated along.
+#[test]
+fn levels_are_looked_up_and_never_interpolated() {
+    let rows = |key: &dyn Fn(f64) -> ParameterValue, value: &dyn Fn(f64) -> ParameterValue| {
+        vec![
+            row(&[("key", key(1.0)), ("value", value(53.0))]),
+            row(&[("key", key(2.0)), ("value", value(48.0))]),
+        ]
+    };
+    let level = |value: f64| degrees(value, "dB");
+    let decibels = |value: f64| Value::Number {
+        value: Interval::point(value),
+        unit: Unit::DECIBEL,
+    };
+    // On a row its cell is read, between two it would be a mean of levels.
+    let limits = rows(&number, &level);
+    assert_eq!(
+        at(limits.clone(), Value::number(2.0), false),
+        Ok(decibels(48.0))
+    );
+    for (rows, key) in [
+        (limits, Value::number(1.5)),
+        (rows(&level, &number), decibels(1.5)),
+    ] {
+        let (reason, _) = at(rows, key, false).unwrap_err();
+        assert!(
+            matches!(&reason, Reason::Mismatch(why) if why.contains("logarithmic")),
+            "{reason:?}"
+        );
+    }
+    // An exact key in decibels matches a cell in decibels alone.
+    let mut context = Context::default();
+    context.tables.insert("t".into(), rows(&level, &number));
+    let lookup = |key: serde_json::Value| {
+        expression(json!({"kind": "lookup2", "table": "t",
+            "rowKeyColumn": "key", "rowKey": key,
+            "columnKeyColumn": "key", "columnKey": key, "column": "value"}))
+    };
+    let exact = json!({"kind": "literal", "value": {"type": "quantity", "value": 2, "unit": "dB"}});
+    assert_eq!(
+        evaluate(&lookup(exact), "v", &mut context).outcome.unwrap(),
+        Value::number(48.0)
+    );
+    let plain = json!({"kind": "literal", "value": {"type": "number", "value": 2}});
+    assert!(evaluate(&lookup(plain), "v", &mut context).outcome.is_err());
+}

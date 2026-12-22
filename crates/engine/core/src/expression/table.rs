@@ -146,6 +146,7 @@ impl Grid<'_> {
                 axis.key.kind()
             )));
         };
+        unit.logarithmic().map_err(Reason::Mismatch)?;
         let mut lines = Vec::with_capacity(self.keys.len());
         for (row, keys) in self.keys.iter().enumerate() {
             match &keys[index] {
@@ -266,6 +267,7 @@ impl Grid<'_> {
             )));
         }
         let unit = start_unit.compared(&end_unit).map_err(Reason::Mismatch)?;
+        unit.logarithmic().map_err(Reason::Mismatch)?;
         // start + (point − low) ÷ (high − low) × (end − start)
         let (point, low, high) = (
             Interval::point(point),

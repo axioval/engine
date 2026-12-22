@@ -423,6 +423,16 @@ with that type (`IFCMASSMEASURE`) and the property's locator, so its
 presence and type are judged and its value is not. A composite value (list,
 bounded, table) holding one stays refused as incomplete, as do attributes.
 
+`IfcSoundPressureLevelMeasure` and `IfcSoundPowerLevelMeasure` (IFC4 and
+later) are levels in decibels, `QuantityDimension::Level`. No scale into SI
+exists for them, so `exact_unit` maps no unit to either and the adapter
+reads the assigned one from the model: the property's own `Unit`, else the
+project's `SOUNDPRESSURELEVELUNIT` or `SOUNDPOWERLEVELUNIT`. IFC names no
+decibel among its SI units, so a unit is one when it is named `dB` or
+`decibel` and states no dimensions, or is derived from such a unit alone.
+Any other unit is refused with the reason, and a project assigning none
+states decibels.
+
 ### Presentation layers
 
 `axioval:presentation.Layer` is read from `IfcPresentationLayerAssignment`.

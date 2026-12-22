@@ -1322,6 +1322,80 @@ fn a_value_in_another_unit_than_declared_is_unreadable() {
     );
 }
 
+/// The greatest level of a group is reported; a sum or a mean of levels is
+/// refused where the column says it is in decibels, and unknown, with the
+/// reason, where only the values do. Degrees Celsius are no column unit.
+#[test]
+fn levels_are_taken_by_minimum_and_maximum_and_never_added() {
+    let level = |value: f64| PropertyValue::Quantity {
+        value,
+        dimension: QuantityDimension::Level,
+    };
+    let model = Model::default()
+        .object("w1", "wall")
+        .object("w2", "wall")
+        .value("w1", "Qto", "NetSideArea", level(52.0))
+        .value("w2", "Qto", "NetSideArea", level(48.0));
+    let taken = |extra: Value| {
+        let mut parameters = json!({"measure_1": reference(None, "t.NetSideArea")});
+        for (name, value) in extra.as_object().unwrap() {
+            parameters[name] = value.clone();
+        }
+        let takeoff = rule(
+            "levels",
+            TAKEOFF,
+            "info",
+            entity("wall"),
+            parameters,
+            json!({}),
+        );
+        check(&ruleset(vec![takeoff]), &session(model.clone()))
+    };
+    let extremes = strings(&["min", "max"]);
+    for extra in [
+        json!({"measure_1_aggregates": extremes}),
+        json!({"measure_1_aggregates": extremes, "measure_1_unit": text("dB")}),
+    ] {
+        let report = taken(extra);
+        assert!(
+            report.not_evaluated.is_empty(),
+            "{:?}",
+            report.not_evaluated
+        );
+        assert_eq!(
+            rows(&report, "levels"),
+            [row(&[], &[exact(2.0), exact(48.0), exact(52.0)])]
+        );
+    }
+    let report = taken(json!({"measure_1_aggregates": strings(&["sum", "max", "mean"])}));
+    assert_eq!(
+        rows(&report, "levels"),
+        [row(
+            &[],
+            &[
+                exact(2.0),
+                ReportValue::Unknown,
+                exact(52.0),
+                ReportValue::Unknown
+            ]
+        )]
+    );
+    assert!(report.not_evaluated[0].message.contains("logarithmic"));
+    for (extra, expected) in [
+        (json!({"measure_1_unit": text("dB")}), "logarithmic"),
+        (
+            json!({"measure_1_unit": text("dB"), "measure_1_aggregates": strings(&["mean"])}),
+            "logarithmic",
+        ),
+        (json!({"measure_1_unit": text("°C")}), "write `K`"),
+    ] {
+        let report = taken(extra);
+        assert!(report.tables().is_empty());
+        let message = &report.not_evaluated[0].message;
+        assert!(message.contains(expected), "{message}");
+    }
+}
+
 #[test]
 fn computed_columns_are_checked_when_bound() {
     let refused = |expression: &str, extra: Value| {

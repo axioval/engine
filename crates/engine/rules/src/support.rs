@@ -897,6 +897,21 @@ pub(crate) fn value_key(value: &PropertyValue, trim: bool, case_sensitive: bool)
     }
 }
 
+/// Whether a value is a level in decibels, which no sum, factor or mean
+/// takes.
+pub(crate) fn is_level(value: &PropertyValue) -> bool {
+    matches!(
+        value,
+        PropertyValue::Quantity {
+            dimension: QuantityDimension::Level,
+            ..
+        } | PropertyValue::Measured {
+            dimension: Some(QuantityDimension::Level),
+            ..
+        }
+    )
+}
+
 /// Whether a value is a date or a date-time.
 pub(crate) fn temporal(value: &PropertyValue) -> bool {
     matches!(value, PropertyValue::Date(_) | PropertyValue::DateTime(_))

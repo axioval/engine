@@ -37,6 +37,7 @@ Values distinguish null/unavailable from concrete values and preserve units wher
 A quantity is stated in the coherent SI unit of its `QuantityDimension`:
 - `Length`, `Area` and `Volume` in metres, square metres and cubic metres;
 - `PlaneAngle` in radians;
+- `Level`: a level in decibels, logarithmic, so compared but never added, scaled or averaged;
 - `Other { exponents }` for any other dimension, given as SI base-unit exponents. A thermal transmittance in W/(m²·K) is `[0, 1, -3, 0, -1, 0, 0]`.
 
 Quantities compare only when their dimensions are equal. A dimensionless measure, such as a ratio, is a plain decimal.

@@ -219,17 +219,22 @@ fn numeric(
         } else if function == F::Sum {
             // Zero of the members' typed unit, so it compares with a bound
             // in that unit; a plain zero where only a read could tell.
+            let unit = typed().unwrap_or(Unit::NONE);
+            unit.scaled()
+                .map_err(|why| Failure::Here(Reason::Mismatch(why)))?;
             Ok(Value::Number {
                 value: Interval::point(0.0),
-                unit: typed().unwrap_or(Unit::NONE),
+                unit,
             })
         } else {
             Ok(Value::Null)
         };
     };
-    if function == F::Sum {
-        unit.scaled()
-            .map_err(|why| Failure::Here(Reason::Mismatch(why)))?;
+    let refused = |why| Failure::Here(Reason::Mismatch(why));
+    match function {
+        F::Sum => unit.scaled().map_err(refused)?,
+        F::Average => unit.logarithmic().map_err(refused)?,
+        _ => {}
     }
     let overflow = |_| Failure::Here(Reason::Overflow);
     let value = match function {

@@ -807,6 +807,22 @@ stated in `°C` is refused where a difference may be meant:
 The type checker refuses what it can type, the evaluator the rest. State a
 difference in `K`: `|T₁ − T₂| ≤ 5 K`, and a limit on `T − 5 K` in kelvin.
 
+### Levels
+
+`dB` states a level in decibels, a dimension of its own: the type checker
+refuses it beside a plain number, a ratio or `%`, and any other quantity.
+Levels are compared (`compare`, `between`, `oneOf`), taken by `min`, `max`,
+`argmin` and `argmax`, rounded, and looked up in tables and catalogues. A
+level is logarithmic, so everything that adds, scales or averages is
+refused: `add`, `subtract`, `multiply`, `divide`, `negate`, `abs`, a `sum`
+or `average` over members, and interpolation along or between levels.
+
+`dB` is a whole unit, never part of one (`dB/m`). A frequency weighting says
+what was measured and is no unit: `dB(A)` is refused, and the property read
+says which level it is. Two levels to different references, a sound
+pressure level and a sound power level, are one dimension, as illuminance
+and luminance are.
+
 ### Light
 
 `lm` and `lx` count the steradian as 1, as SI does: a luminous flux in

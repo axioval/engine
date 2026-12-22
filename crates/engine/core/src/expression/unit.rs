@@ -30,6 +30,9 @@ const KELVIN: usize = 4;
 pub struct Unit {
     exponents: [i8; 8],
     currency: Option<(Code, i8)>,
+    /// A level in decibels, which is of no base unit and is part of no
+    /// other unit.
+    level: bool,
     reading: Reading,
 }
 
@@ -69,9 +72,12 @@ enum Reading {
 }
 
 impl PartialEq for Unit {
-    /// The same base units and currency, however the values were come by.
+    /// The same base units and currency, or both a level, however the
+    /// values were come by.
     fn eq(&self, other: &Self) -> bool {
-        self.exponents == other.exponents && self.currency == other.currency
+        self.exponents == other.exponents
+            && self.currency == other.currency
+            && self.level == other.level
     }
 }
 
@@ -82,6 +88,7 @@ impl Unit {
     pub const NONE: Self = Self {
         exponents: [0; 8],
         currency: None,
+        level: false,
         reading: Reading::Stated,
     };
 
@@ -89,10 +96,20 @@ impl Unit {
     pub const RADIAN: Self = Self {
         exponents: [0, 0, 0, 0, 0, 0, 0, 1],
         currency: None,
+        level: false,
         reading: Reading::Stated,
     };
 
-    /// Whether it is a plain number's: no base unit and no currency.
+    /// The decibel, the unit of a level.
+    pub const DECIBEL: Self = Self {
+        exponents: [0; 8],
+        currency: None,
+        level: true,
+        reading: Reading::Stated,
+    };
+
+    /// Whether it is a plain number's: no base unit, no currency and no
+    /// level.
     #[must_use]
     pub fn is_plain(&self) -> bool {
         *self == Self::NONE
@@ -101,6 +118,9 @@ impl Unit {
     /// The unit whose square this is, if every exponent is even.
     #[must_use]
     pub fn sqrt(&self) -> Option<Self> {
+        if self.level {
+            return None;
+        }
         let mut exponents = self.exponents;
         for exponent in &mut exponents {
             if *exponent % 2 != 0 {
@@ -116,15 +136,19 @@ impl Unit {
         Some(Self {
             exponents,
             currency,
+            level: false,
             reading: Reading::Stated,
         })
     }
 
     /// The unit of `dimension`, or of a plain number.
     pub fn of(dimension: Option<QuantityDimension>) -> Self {
+        if dimension == Some(QuantityDimension::Level) {
+            return Self::DECIBEL;
+        }
         let mut exponents = [0; 8];
         match dimension {
-            None => {}
+            None | Some(QuantityDimension::Level) => {}
             Some(QuantityDimension::Length) => exponents[0] = 1,
             Some(QuantityDimension::Area) => exponents[0] = 2,
             Some(QuantityDimension::Volume) => exponents[0] = 3,
@@ -136,6 +160,7 @@ impl Unit {
         Self {
             exponents,
             currency: None,
+            level: false,
             reading: Reading::Stated,
         }
     }
@@ -144,6 +169,9 @@ impl Unit {
     /// for a plain number or an amount of a currency, refused for a mix of
     /// a plane angle and another unit, which no dimension names.
     pub fn dimension(&self) -> Result<Option<QuantityDimension>, String> {
+        if self.level {
+            return Ok(Some(QuantityDimension::Level));
+        }
         if self.currency.is_some() {
             return Ok(None);
         }
@@ -159,7 +187,7 @@ impl Unit {
     /// Whether a plain number is a value of this unit: a dimensionless one,
     /// or one counting a currency.
     pub fn takes_plain_numbers(&self) -> bool {
-        self.currency.is_some() || self.exponents == [0; 8]
+        self.currency.is_some() || self.is_plain()
     }
 
     /// Whether a quantity of `dimension` is a value of this unit.
@@ -212,10 +240,11 @@ impl Unit {
     ///
     /// # Errors
     ///
-    /// A temperature stated with an offset added to anything but a
+    /// A level, which is logarithmic; or a temperature stated with an offset added to anything but a
     /// difference: the amount added is a difference, stated in `K`.
     pub(crate) fn added(&self, other: &Self) -> Result<Self, String> {
         use Reading::{Difference, Point, Stated};
+        self.logarithmic()?;
         let reading = match (self.reading, other.reading) {
             (Point, Difference) | (Difference, Point) => Point,
             (Point, _) | (_, Point) => {
@@ -233,9 +262,10 @@ impl Unit {
     ///
     /// # Errors
     ///
-    /// A temperature stated with an offset subtracted from a difference.
+    /// A level, or a temperature stated with an offset subtracted from a difference.
     pub(crate) fn subtracted(&self, other: &Self) -> Result<Self, String> {
         use Reading::{Difference, Point, Stated};
+        self.logarithmic()?;
         let reading = match (self.reading, other.reading) {
             (Difference, Point) => {
                 return Err(format!(
@@ -251,18 +281,44 @@ impl Unit {
     }
 
     /// Refuses a value of this unit in a product, a quotient, a sum over
-    /// members, a negation or a rounding, whose outcome depends on where
-    /// the scale has its zero.
+    /// members or a negation, whose outcome depends on where the scale has
+    /// its zero.
     ///
     /// # Errors
     ///
-    /// A temperature stated with an offset.
+    /// A level, or a temperature stated with an offset.
     pub(crate) fn scaled(&self) -> Result<(), String> {
+        self.logarithmic()?;
+        self.rounded()
+    }
+
+    /// Refuses rounding a value of this unit to a multiple of a step.
+    ///
+    /// # Errors
+    ///
+    /// A temperature stated with an offset: its steps would be the
+    /// kelvin's.
+    pub(crate) fn rounded(&self) -> Result<(), String> {
         if self.reading == Reading::Point {
             return Err(format!(
                 "a temperature stated in {OFFSET} is not scaled, summed or rounded, since its \
                  zero is not the kelvin's; state it in `K`"
             ));
+        }
+        Ok(())
+    }
+
+    /// Refuses a mean of values of this unit, or a value interpolated
+    /// between two: a weighted sum of them.
+    ///
+    /// # Errors
+    ///
+    /// A level: the mean of two levels is not the level of the mean.
+    pub(crate) fn logarithmic(&self) -> Result<(), String> {
+        if self.level {
+            return Err(
+                "a level in `dB` is logarithmic, so it is never added, scaled or averaged".into(),
+            );
         }
         Ok(())
     }
@@ -303,6 +359,7 @@ impl Unit {
         Ok(Self {
             exponents,
             currency: currency.filter(|(_, exponent)| *exponent != 0),
+            level: false,
             // A share of a difference is one.
             reading: match (self.is_plain(), other.is_plain()) {
                 (false, true) => self.reading,
@@ -325,7 +382,9 @@ impl std::fmt::Display for Unit {
                 parts.push(power(base, exponent));
             }
         }
-        if parts.is_empty() {
+        if self.level {
+            f.write_str("dB")
+        } else if parts.is_empty() {
             f.write_str("1")
         } else {
             f.write_str(&parts.join("·"))
@@ -375,6 +434,11 @@ pub struct UnitSymbol {
     pub offset: f64,
     /// Exponents of `m`, `kg`, `s`, `A`, `K`, `mol`, `cd` and `rad`.
     pub exponents: [i8; 8],
+    /// Whether it states a level (`dB`), a dimension of its own beside the
+    /// base units: such a symbol is a whole unit, never part of one, and
+    /// its values are never compared with a plain number.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub level: bool,
     pub label: &'static [axioval_ir::measured::LocalizedText],
 }
 
@@ -400,6 +464,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1.0,
         offset: 0.0,
         exponents: e(1, 0, 0, 0, 0, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("metre", "Meter"),
     },
     UnitSymbol {
@@ -408,6 +473,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1e-2,
         offset: 0.0,
         exponents: e(1, 0, 0, 0, 0, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("centimetre", "Zentimeter"),
     },
     UnitSymbol {
@@ -416,6 +482,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1e-3,
         offset: 0.0,
         exponents: e(1, 0, 0, 0, 0, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("millimetre", "Millimeter"),
     },
     UnitSymbol {
@@ -424,6 +491,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1e3,
         offset: 0.0,
         exponents: e(1, 0, 0, 0, 0, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("kilometre", "Kilometer"),
     },
     UnitSymbol {
@@ -432,6 +500,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1e-3,
         offset: 0.0,
         exponents: e(3, 0, 0, 0, 0, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("litre", "Liter"),
     },
     UnitSymbol {
@@ -440,6 +509,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1e-3,
         offset: 0.0,
         exponents: e(0, 1, 0, 0, 0, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("gram", "Gramm"),
     },
     UnitSymbol {
@@ -448,6 +518,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1.0,
         offset: 0.0,
         exponents: e(0, 1, 0, 0, 0, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("kilogram", "Kilogramm"),
     },
     UnitSymbol {
@@ -456,6 +527,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1e3,
         offset: 0.0,
         exponents: e(0, 1, 0, 0, 0, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("tonne", "Tonne"),
     },
     UnitSymbol {
@@ -464,6 +536,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1.0,
         offset: 0.0,
         exponents: e(0, 0, 1, 0, 0, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("second", "Sekunde"),
     },
     UnitSymbol {
@@ -472,6 +545,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 60.0,
         offset: 0.0,
         exponents: e(0, 0, 1, 0, 0, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("minute", "Minute"),
     },
     UnitSymbol {
@@ -480,6 +554,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 3600.0,
         offset: 0.0,
         exponents: e(0, 0, 1, 0, 0, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("hour", "Stunde"),
     },
     UnitSymbol {
@@ -488,6 +563,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1.0,
         offset: 0.0,
         exponents: e(0, 0, 0, 1, 0, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("ampere", "Ampere"),
     },
     UnitSymbol {
@@ -496,6 +572,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1.0,
         offset: 0.0,
         exponents: e(0, 0, 0, 0, 1, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("kelvin", "Kelvin"),
     },
     UnitSymbol {
@@ -504,6 +581,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1.0,
         offset: 273.15,
         exponents: e(0, 0, 0, 0, 1, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("degree Celsius", "Grad Celsius"),
     },
     UnitSymbol {
@@ -512,6 +590,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1.0,
         offset: 0.0,
         exponents: [0, 0, 0, 0, 0, 1, 0, 0],
+        level: false,
         label: &axioval_ir::measured::en_de("mole", "Mol"),
     },
     UnitSymbol {
@@ -520,6 +599,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1.0,
         offset: 0.0,
         exponents: [0, 0, 0, 0, 0, 0, 1, 0],
+        level: false,
         label: &axioval_ir::measured::en_de("candela", "Candela"),
     },
     // The steradian counts as 1, as SI counts it, so a luminous flux is
@@ -530,6 +610,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1.0,
         offset: 0.0,
         exponents: [0, 0, 0, 0, 0, 0, 1, 0],
+        level: false,
         label: &axioval_ir::measured::en_de("lumen", "Lumen"),
     },
     UnitSymbol {
@@ -538,6 +619,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1.0,
         offset: 0.0,
         exponents: [-2, 0, 0, 0, 0, 0, 1, 0],
+        level: false,
         label: &axioval_ir::measured::en_de("lux", "Lux"),
     },
     UnitSymbol {
@@ -546,6 +628,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1.0,
         offset: 0.0,
         exponents: e(0, 0, 0, 0, 0, 1),
+        level: false,
         label: &axioval_ir::measured::en_de("radian", "Radiant"),
     },
     UnitSymbol {
@@ -554,6 +637,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: std::f64::consts::PI / 180.0,
         offset: 0.0,
         exponents: e(0, 0, 0, 0, 0, 1),
+        level: false,
         label: &axioval_ir::measured::en_de("degree", "Grad"),
     },
     UnitSymbol {
@@ -562,6 +646,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1.0,
         offset: 0.0,
         exponents: e(1, 1, -2, 0, 0, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("newton", "Newton"),
     },
     UnitSymbol {
@@ -570,6 +655,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1e3,
         offset: 0.0,
         exponents: e(1, 1, -2, 0, 0, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("kilonewton", "Kilonewton"),
     },
     UnitSymbol {
@@ -578,6 +664,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1.0,
         offset: 0.0,
         exponents: e(-1, 1, -2, 0, 0, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("pascal", "Pascal"),
     },
     UnitSymbol {
@@ -586,6 +673,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1e3,
         offset: 0.0,
         exponents: e(-1, 1, -2, 0, 0, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("kilopascal", "Kilopascal"),
     },
     UnitSymbol {
@@ -594,6 +682,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1e6,
         offset: 0.0,
         exponents: e(-1, 1, -2, 0, 0, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("megapascal", "Megapascal"),
     },
     UnitSymbol {
@@ -602,6 +691,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1.0,
         offset: 0.0,
         exponents: e(2, 1, -2, 0, 0, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("joule", "Joule"),
     },
     UnitSymbol {
@@ -610,6 +700,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 3.6e6,
         offset: 0.0,
         exponents: e(2, 1, -2, 0, 0, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("kilowatt-hour", "Kilowattstunde"),
     },
     UnitSymbol {
@@ -618,6 +709,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1.0,
         offset: 0.0,
         exponents: e(2, 1, -3, 0, 0, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("watt", "Watt"),
     },
     UnitSymbol {
@@ -626,6 +718,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1e3,
         offset: 0.0,
         exponents: e(2, 1, -3, 0, 0, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("kilowatt", "Kilowatt"),
     },
     UnitSymbol {
@@ -634,7 +727,17 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         scale: 1e-2,
         offset: 0.0,
         exponents: e(0, 0, 0, 0, 0, 0),
+        level: false,
         label: &axioval_ir::measured::en_de("percent", "Prozent"),
+    },
+    UnitSymbol {
+        symbol: "dB",
+        aliases: &[],
+        scale: 1.0,
+        offset: 0.0,
+        exponents: [0; 8],
+        level: true,
+        label: &axioval_ir::measured::en_de("decibel", "Dezibel"),
     },
 ];
 
@@ -686,6 +789,7 @@ pub fn parse_whole_unit(text: &str) -> Result<WrittenUnit, String> {
             unit: Unit {
                 exponents: symbol.exponents,
                 currency: None,
+                level: false,
                 reading: Reading::Point,
             },
         });
@@ -713,6 +817,9 @@ pub fn parse_whole_unit(text: &str) -> Result<WrittenUnit, String> {
 /// factor      := symbol [ exponent ]
 /// ```
 ///
+/// A level's unit (`dB`) is only a whole unit, since a level is logarithmic,
+/// and a frequency weighting written after it (`dB(A)`) is no unit.
+///
 /// A unit with an offset is no scale and is refused, alone, in a compound
 /// unit and in a power, naming the unit to write instead;
 /// [`parse_whole_unit`] reads it where a value is stated.
@@ -725,6 +832,15 @@ pub fn parse_unit(text: &str) -> Result<(f64, Unit), String> {
     let text = text.trim();
     if text == "1" {
         return Ok((1.0, Unit::NONE));
+    }
+    if let Some(symbol) = symbol(text).filter(|symbol| symbol.level) {
+        return Ok((symbol.scale, Unit::DECIBEL));
+    }
+    if let Some(weighting) = weighting(text) {
+        return Err(format!(
+            "unit `{text}`: `{weighting}` is a frequency weighting, which says what was \
+             measured and is no part of a unit; write `dB`"
+        ));
     }
     let (numerator, denominator) =
         split_unit(text).map_err(|why| format!("unit `{text}`: {why}"))?;
@@ -751,6 +867,16 @@ pub fn parse_unit(text: &str) -> Result<(f64, Unit), String> {
         }
     }
     Ok((scale, unit))
+}
+
+/// The frequency weighting written after a level's unit, as in `dB(A)`.
+fn weighting(text: &str) -> Option<&str> {
+    UNIT_SYMBOLS
+        .iter()
+        .filter(|symbol| symbol.level)
+        .find_map(|symbol| text.strip_prefix(symbol.symbol))
+        .map(str::trim)
+        .filter(|rest| rest.starts_with('(') && rest.ends_with(')'))
 }
 
 /// A unit's numerator and, if it divides, its denominator, without the
@@ -838,6 +964,12 @@ fn factor_unit(factor: &str) -> Result<(f64, Unit), String> {
                  for a difference"
             ));
         }
+        Some(found) if found.level => {
+            return Err(format!(
+                "`{name}` states a level, which is logarithmic, so it is only a whole unit, \
+                 never part of one or raised to a power"
+            ));
+        }
         Some(found) => (found.scale, found.exponents),
         None => {
             let code = Code::parse(name)
@@ -852,6 +984,7 @@ fn factor_unit(factor: &str) -> Result<(f64, Unit), String> {
     let unit = Unit {
         exponents,
         currency: None,
+        level: false,
         reading: Reading::Stated,
     }
     .pow(exponent)?;
@@ -863,8 +996,9 @@ impl Unit {
     ///
     /// # Errors
     ///
-    /// An exponent overflowing.
+    /// An exponent overflowing, or a value no product takes.
     pub fn pow(&self, exponent: i8) -> Result<Self, String> {
+        self.scaled()?;
         let overflow = || "a unit exponent overflows".to_owned();
         let mut exponents = self.exponents;
         for value in &mut exponents {
@@ -877,6 +1011,7 @@ impl Unit {
         Ok(Self {
             exponents,
             currency,
+            level: false,
             reading: Reading::Stated,
         })
     }
@@ -1015,6 +1150,49 @@ mod tests {
         let metre = parse_unit("m").unwrap().1;
         let left = metre.subtracted(&metre).unwrap();
         assert!(left.compared(&metre).is_ok() && left.scaled().is_ok());
+    }
+
+    #[test]
+    fn a_level_is_a_dimension_of_its_own() {
+        let (scale, level) = parse_unit("dB").unwrap();
+        assert_eq!((scale, &level), (1.0, &super::Unit::DECIBEL));
+        assert_eq!(parse_whole_unit("dB").unwrap().coherent(52.5), 52.5);
+        assert_eq!(level.to_string(), "dB");
+        assert_eq!(level.dimension(), Ok(Some(QuantityDimension::Level)));
+        assert_eq!(super::Unit::of(Some(QuantityDimension::Level)), level);
+        assert!(level.takes(QuantityDimension::Level));
+        // No plain number, ratio or percentage.
+        let plain = super::Unit::NONE;
+        assert_ne!(level, plain);
+        assert_ne!(level, parse_unit("%").unwrap().1);
+        assert!(!level.is_plain() && !level.takes_plain_numbers());
+        assert!(!plain.takes(QuantityDimension::Level));
+        // Compared and rounded, never added, scaled or averaged.
+        assert!(level.compared(&level).is_ok() && level.rounded().is_ok());
+        for refused in [
+            level.added(&level).map(drop),
+            level.subtracted(&level).map(drop),
+            level.scaled(),
+            level.logarithmic(),
+            level.times(&plain, 1).map(drop),
+            plain.times(&level, -1).map(drop),
+            level.pow(2).map(drop),
+        ] {
+            assert!(refused.unwrap_err().contains("logarithmic"));
+        }
+        assert!(level.sqrt().is_none());
+        for (text, expected) in [
+            ("dB/m", "only a whole unit"),
+            ("dB²", "only a whole unit"),
+            ("1/dB", "only a whole unit"),
+            ("dB(A)", "`(A)` is a frequency weighting"),
+            ("dB (C)", "`(C)` is a frequency weighting"),
+            ("dBA", "is no unit symbol"),
+            ("db", "is no unit symbol"),
+        ] {
+            let why = parse_unit(text).unwrap_err();
+            assert!(why.contains(expected), "{text}: {why}");
+        }
     }
 
     #[test]

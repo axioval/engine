@@ -156,6 +156,7 @@ impl MeasuredDescriptor {
             Some(QuantityDimension::Area) => "m2",
             Some(QuantityDimension::Volume) => "m3",
             Some(QuantityDimension::PlaneAngle) => "rad",
+            Some(QuantityDimension::Level) => "dB",
             Some(QuantityDimension::Other { .. }) | None => "1",
         }
     }

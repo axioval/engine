@@ -553,6 +553,55 @@ fn existential_aggregate_keeps_all_property_proof() {
     assert!(locators.contains(&"target"));
 }
 
+/// A level in decibels is compared as stated; the rule's factor of two and
+/// a sum of compared levels are refused, since a level is logarithmic.
+#[test]
+fn a_level_is_compared_and_never_scaled_or_summed() {
+    let checked = object("checked", "level");
+    let project = Project::new(vec![checked.clone()]).unwrap();
+    let level = |name: &str, value: f64| {
+        let dimension = QuantityDimension::Level;
+        property(
+            "Pset",
+            name,
+            PropertyValue::Quantity { value, dimension },
+            name,
+        )
+    };
+    let judged = |quantifier: &str, factor: f64| {
+        let mut values = Properties::default();
+        values.values.insert(
+            checked.id.clone(),
+            vec![level("Target", 53.0), level("Compared", 53.0)],
+        );
+        let mut rule = rule("checked", quantifier);
+        rule.parameters
+            .insert("factor".into(), ParameterValue::Number { value: factor });
+        rule.parameters.insert(
+            "compared_selector".into(),
+            ParameterValue::Selector {
+                value: Box::new(Selector::All),
+            },
+        );
+        evaluate(&project, &rule, values, None)
+    };
+    let held = judged("each", 1.0);
+    assert!(held.not_evaluated_outcomes().is_empty(), "{held:?}");
+    for (outcome, expected) in [
+        (judged("each", 2.0), "a factor does not apply to a level"),
+        (judged("sum", 1.0), "are not added"),
+    ] {
+        assert!(outcome.findings().is_empty(), "{outcome:?}");
+        let open = outcome.not_evaluated_outcomes();
+        assert_eq!(open.len(), 1);
+        assert!(
+            open[0].message().contains(expected),
+            "{}",
+            open[0].message()
+        );
+    }
+}
+
 #[test]
 fn quantity_target_factor_overflow_is_not_evaluated() {
     let checked = object("checked", "overflow");

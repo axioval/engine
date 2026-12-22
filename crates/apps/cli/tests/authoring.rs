@@ -228,6 +228,30 @@ fn a_definition_may_leave_out_an_optional_parameter() {
     );
 }
 
+/// A definition may require what its capability leaves optional: a rule
+/// stating it is executable, one leaving it out is refused.
+#[test]
+fn a_definition_may_require_an_optional_parameter() {
+    let case = Case::new("stricter");
+    let definitions = definitions(
+        "IfcSpace",
+        &[("ex:width", "Width", "number")],
+        &definition(
+            "selector-conformance",
+            &[
+                ("requirement", "selector", true),
+                ("message", "string", true),
+            ],
+        ),
+    );
+    let stated = width_rule(&json!({"message": {"type": "string", "value": "too narrow"}}));
+    let output = case.validate(&definitions, &[stated]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let output = case.validate(&definitions, &[width_rule(&json!({}))]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(stderr(&output).contains("`message`"), "{}", stderr(&output));
+}
+
 #[test]
 fn a_definition_of_other_parameters_is_refused_naming_rule_capability_and_parameters() {
     let case = Case::new("names");
@@ -250,11 +274,8 @@ fn a_definition_of_other_parameters_is_refused_naming_rule_capability_and_parame
              `requirements`, which the capability does not have",
         ),
         (
-            vec![
-                ("requirement", "selector", true),
-                ("message", "string", true),
-            ],
-            "parameter `message` must be declared optional",
+            vec![("requirement", "selector", false)],
+            "parameter `requirement` must be declared required",
         ),
         (
             vec![("requirement", "string", true)],

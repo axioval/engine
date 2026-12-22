@@ -19,7 +19,7 @@ Each descriptor declares:
 
 Compilation rejects unknown capabilities, duplicate registrations, missing/extra parameters, invalid values and unsatisfied static contracts.
 
-A definition declares its capability's parameters: every required one, no other name (an `expression` definition may add its own), each of the capability's kind and requirement. It may leave out an optional one, which its rules then cannot state and the capability takes as absent. A refusal names the rule, the definition, the capability and each parameter that is missing or extra.
+A definition declares its capability's parameters: every required one, no other name (an `expression` definition may add its own), each of the capability's kind. A required one is declared required; an optional one may be declared required too, and the definition's rules must then state it. It may leave out an optional one, which its rules then cannot state and the capability takes as absent. A refusal names the rule, the definition, the capability and each parameter that is missing or extra.
 
 Execution is also fallible. `Runtime::run` rejects a plan if its runtime registry no longer contains every compiled capability; registry drift can never turn a rule into an implicit pass.
 

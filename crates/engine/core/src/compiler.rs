@@ -1800,19 +1800,14 @@ fn validate_signature(
         let Some(parameter) = parameters.get(&descriptor.name) else {
             continue;
         };
-        if descriptor.required != parameter.required {
+        // A definition may ask more of its rules than the capability does,
+        // so one that requires an optional parameter stays valid when a
+        // capability stops requiring it (#484).
+        if descriptor.required && !parameter.required {
             return contract_error(
                 definition_id,
                 capability_id,
-                &format!(
-                    "parameter `{}` must be declared {}",
-                    descriptor.name,
-                    if descriptor.required {
-                        "required"
-                    } else {
-                        "optional"
-                    }
-                ),
+                &format!("parameter `{}` must be declared required", descriptor.name),
             );
         }
         if !same_type(descriptor.parameter_type, &parameter.kind) {

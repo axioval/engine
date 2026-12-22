@@ -32,8 +32,8 @@ All notable changes are documented here. This project follows Semantic Versionin
   `missing value:` finding at the source, one whose range is no length is not
   evaluated, and either may cover any element. New:
   `CoverageRequest::with_ranges`, `has_ranges` and `range_of`, and the
-  measured list `effective_ranges`. **Breaking**: `range` is no longer
-  required, one of the two is, so a definition must declare it optional
+  measured list `effective_ranges`. `range` is no longer required, one of
+  the two is; a definition that still requires `range` stays valid
   ([#484](https://github.com/axioval/engine/issues/484)).
 - `effective-coverage` has the mode `disc`: a source covers the disc of its
   range about its placement point, whatever its body is. New:
@@ -243,6 +243,10 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Changed
 
+- A definition may declare a parameter required that its capability leaves
+  optional; its rules must then state it. It was refused, so a capability
+  making a parameter optional broke every package that declared it
+  ([#486](https://github.com/axioval/engine/issues/486)).
 - **Breaking:** `EnvelopeMembershipError` has a new variant, `Unbounded`,
   naming the object nothing bounds, and is no longer `Copy`
   ([#509](https://github.com/axioval/engine/issues/509)).

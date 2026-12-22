@@ -42,6 +42,17 @@ All notable changes are documented here. This project follows Semantic Versionin
   model in millimetres to a map in metres, places context zones, the terrain
   and city models; it was refused before
   ([#192](https://github.com/axioval/engine/issues/192)).
+- An open [binary interchange format](docs/src/binary.md) for rule packages,
+  reports, tables and meshes, lossless for everything the JSON contracts
+  carry: deterministic CBOR in their own `serde` form and aligned
+  little-endian mesh arrays in one checksummed container, of which a
+  report's summary or one mesh is read alone. `check --binary FILE` and
+  `compare --binary FILE` write the result (`--binary-meshes` adds the
+  meshed bodies), `report`, `decide` and `bcf` read it, `axioval binary`
+  lists a file and converts to and from JSON, and `export --profile
+  axioval-binary` writes rule packages. New crates `axioval-binary` (also
+  `axioval::binary`, feature `binary`) and `axioval-cbor`
+  ([#201](https://github.com/axioval/engine/issues/201)).
 - `axioval:capability.reach-overlap`: objects whose reaches overlap in plan
   keep a least difference in elevation, such as tower cranes whose jibs
   cross. A reach is the disc of a stated radius about the placement point,

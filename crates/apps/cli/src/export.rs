@@ -4,6 +4,7 @@
 
 use std::{error::Error, path::PathBuf};
 
+use axioval::binary::BinaryProfile;
 use axioval::{icdd::IcddProfile, ir::RuleSetPackage};
 use axioval_export::{ExportProfile, LossKind};
 use axioval_ids::IdsProfile;
@@ -11,13 +12,18 @@ use clap::Args;
 
 /// The profiles this frontend offers, by id.
 fn profiles() -> Vec<Box<dyn ExportProfile>> {
-    vec![Box::new(IdsProfile), Box::new(IcddProfile::new("axioval"))]
+    vec![
+        Box::new(IdsProfile),
+        Box::new(IcddProfile::new("axioval")),
+        Box::new(BinaryProfile),
+    ]
 }
 
 #[derive(Args)]
 pub(crate) struct ProfileExportArgs {
-    /// The export profile, by id: `ids` (a buildingSMART IDS 1.0 document)
-    /// or `icdd` (an ISO 21597-1 container of the packages, whole).
+    /// The export profile, by id: `ids` (a buildingSMART IDS 1.0
+    /// document), `icdd` (an ISO 21597-1 container of the packages, whole)
+    /// or `axioval-binary` (the open binary interchange format, whole).
     #[arg(long, value_name = "ID")]
     profile: String,
     #[command(flatten)]

@@ -31,8 +31,10 @@ There is deliberately no combined OpenBIM–Axiolid adapter. `axioval-ifc` maps 
 | `axioval-ids` | Rule packages from buildingSMART IDS documents |
 | `axioval-export` | Export profiles: rule packages written as other formats, every loss stated |
 | `axioval-mcs` | MCS package archives (`.mcs`), rule sets and template libraries, read fail closed |
+| `axioval-binary` | Open binary interchange files of rule packages, reports, tables and meshes, lossless and checked |
+| `axioval-cbor` | Deterministic CBOR of the JSON data model for serde, strict and bounded reading |
 | `axioval-java-stream` | Java object serialization stream codec, byte-exact round trips |
-| `axioval` | Batteries-included facade; feature `mcs` re-exports `axioval-mcs` as `axioval::mcs` |
+| `axioval` | Batteries-included facade; features `mcs` and `binary` re-export `axioval-mcs` and `axioval-binary` as `axioval::mcs` and `axioval::binary` |
 | `axioval-cli` | Portable command-line runner |
 
 ## Usage

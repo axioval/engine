@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 EXPECTED = {
     "axioval",
     "axioval-axiolid",
+    "axioval-binary",
+    "axioval-cbor",
     "axioval-bcf",
     "axioval-bcf-api",
     "axioval-bcf-snapshot",

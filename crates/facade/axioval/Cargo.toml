@@ -24,6 +24,7 @@ axioval-xlsx = { workspace = true, optional = true }
 axioval-html = { workspace = true, optional = true }
 axioval-host-ifc-axiolid = { workspace = true, optional = true }
 axioval-mcs = { workspace = true, optional = true }
+axioval-binary = { workspace = true, optional = true }
 
 [dev-dependencies]
 # The implementations templates replaced, held to them in tests.
@@ -60,6 +61,9 @@ html = ["dep:axioval-html"]
 # The facade pins the `axioval-ir` version the archive's types come from, so a
 # host takes this one feature and cannot drift from it.
 mcs = ["dep:axioval-mcs"]
+# The binary interchange format of packages, reports, tables and meshes, for
+# the same reason.
+binary = ["dep:axioval-binary"]
 # Host compositions are features too, named for what they give a host. IFC
 # bodies meshed and registered as the Axiolid geometry services
 # (`axioval-host-ifc-axiolid`, the bridge `check --geometry` runs), with the

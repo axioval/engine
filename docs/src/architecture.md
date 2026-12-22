@@ -16,7 +16,8 @@ crates/
                                one writer per exchange or report format
   packages/export              the export framework every target shares
   packages/ids                 one importer per rule format
-  codecs/java-stream           one standalone codec per wire format
+  packages/binary              the binary interchange format, both ways
+  codecs/{cbor,java-stream}    one standalone codec per wire format
   facade/axioval               feature-gated re-exports
   hosts/ifc-axiolid            compositions of adapters, for every host
   apps/cli                     executables
@@ -48,7 +49,9 @@ contracts/ir  <-  packages/export
 
 contracts/ir, engine/core, engine/rules, packages/export  <-  packages/ids
 
-codecs/java-stream           (depends on nothing in this tree)
+contracts/ir, packages/export, codecs/cbor  <-  packages/binary
+
+codecs/{cbor, java-stream}   (depend on nothing in this tree)
 ```
 
 A host composes adapters. Meshing IFC bodies with `ifc-geometry` and
@@ -71,19 +74,25 @@ manifest, checked fail closed, and the normalized packages it carries as the
 IR's. It is a packages crate, not part of the IR or the engine, so the core
 crates stay free of any container format; it reads packages, never a model.
 
+`axioval-binary` writes and reads the [binary interchange
+format](./binary.md), in which applications pass packages, reports, tables and
+meshes to each other. It is a packages crate too: it knows the IR's contracts
+and neither a model nor a kernel. Its encoding is the codec `axioval-cbor`.
+
 An exporter writes packages back as another format through an
 [export profile](./export.md). The profile trait, the loss kinds and the
 rule comparator live in `axioval-export`, which depends on the IR alone and
 names no format; each target implements the profile, in this workspace
-(`axioval-ids`) or in a host's own crate. A difference that would change a
+(`axioval-ids`, `axioval-binary`) or in a host's own crate. A difference that would change a
 check's result is always a refused loss, never a degraded one.
 
 A codec reads and writes one wire format, byte for byte, and depends on no
 crate of this tree. It knows the format's grammar, not the classes or
 records an application stores in it; the application that owns those binds
-them on top ([Java serialization streams](./java-stream.md)).
+them on top ([Java serialization streams](./java-stream.md), the CBOR of
+[binary interchange files](./binary.md#documents)).
 
-`axioval-ir`, `axioval-export`, `axioval-mcs`, `axioval-engine`, and `axioval-rules` may not import source formats, federation containers, geometry kernels, or vendor types. Adapters depend inward; core never depends outward.
+`axioval-ir`, `axioval-export`, `axioval-mcs`, `axioval-binary`, `axioval-engine`, and `axioval-rules` may not import source formats, federation containers, geometry kernels, or vendor types. Adapters depend inward; core never depends outward.
 
 ## Host compositions
 
@@ -111,6 +120,7 @@ Hosts that run `.mcs` packages take `axioval-mcs` through the facade's `mcs`
 feature (`axioval::mcs::read`), so the archive's rule set and definitions are
 built on the same `axioval-ir` the facade's engine compiles; a separate
 `axioval-mcs` dependency could drift and `compile` would refuse its types.
+The feature `binary` (`axioval::binary`) is there for the same reason.
 
 A host may also declare that one source was derived from another
 (`Options::with_derived_from`, #390): a discipline model exported from

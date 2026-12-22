@@ -1,0 +1,36 @@
+[package]
+name = "axioval-binary"
+description = "Open binary interchange of Axioval rule packages, reports and meshes: deterministic CBOR and aligned arrays in one checked container"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories = ["encoding"]
+
+[dependencies]
+# The contracts carried, in the serde form their JSON has.
+axioval-ir.workspace = true
+# The encoding of everything that is not an array of coordinates or indices.
+axioval-cbor.workspace = true
+# The `axioval-binary` export profile.
+axioval-export.workspace = true
+# Section checksums.
+crc32fast.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+# Compared with JSON as the engine reads it: every bit of a double.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+# Size and time against JSON; run with `cargo bench -p axioval-binary`.
+[[bench]]
+name = "against_json"
+harness = false
+
+[lints]
+workspace = true

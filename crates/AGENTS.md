@@ -77,6 +77,10 @@ of `scripts/architecture.py` are exempted, and only for that crate.
 - `ids` (`axioval-ids`) — rule packages from buildingSMART IDS documents, and exported back to them (the `ids` export profile).
 - `mcs` (`axioval-mcs`) — MCS package archives (`.mcs`) of both kinds,
   read fail closed into the IR's packages; the engine's own transport.
+- `binary` (`axioval-binary`) — the open binary interchange format: rule
+  packages, reports, tables and meshes, written and read, and the
+  `axioval-binary` export profile. One crate for all of them, because one
+  file holds them all; its encoding is the codec `axioval-cbor`.
 
 `axioval-spec` is retired: its notice lives in `attic/axioval-spec-notice`.
 
@@ -87,6 +91,8 @@ for byte and depends on no crate of this tree: it knows the format's
 grammar, never an application's classes, and is core to the architecture
 gate with no exemption. See `codecs/AGENTS.md`.
 
+- `cbor` (`axioval-cbor`) — deterministic CBOR of the JSON data model, for
+  `serde`.
 - `java-stream` (`axioval-java-stream`) — Java object serialization
   streams, from the public specification.
 

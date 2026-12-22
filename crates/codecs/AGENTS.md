@@ -20,4 +20,5 @@ Standalone codecs for wire formats. One subdirectory per format.
 
 ## Direct children
 
+- `cbor/` (`axioval-cbor`) — deterministic CBOR of the JSON data model.
 - `java-stream/` (`axioval-java-stream`) — Java object serialization streams.

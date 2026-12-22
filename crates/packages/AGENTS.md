@@ -2,8 +2,9 @@
 
 Importers that write Axioval rule packages (definition packages and
 rulesets) from other rule formats, one subdirectory per format,
-`export/`, the framework every export target shares, and `mcs/`, the
-reader of the packages' own `.mcs` transport.
+`export/`, the framework every export target shares, `mcs/`, the
+reader of the packages' own `.mcs` transport, and `binary/`, the binary
+interchange format.
 
 - An importer never reads a model and adapts no source: it depends on
   `axioval-ir`, the engine's capability descriptors and `axioval-rules`
@@ -26,6 +27,7 @@ reader of the packages' own `.mcs` transport.
 
 ## Direct children
 
+- `binary/` (`axioval-binary`) — the binary interchange format of packages, reports, tables and meshes.
 - `export/` (`axioval-export`) — export profiles, losses and the shared rule comparator.
 - `ids/` (`axioval-ids`) — rule packages from buildingSMART IDS documents, and exported back to them.
 - `mcs/` (`axioval-mcs`) — MCS package archives (`.mcs`), rule sets and definitions packages, read fail closed.

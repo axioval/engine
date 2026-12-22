@@ -1,0 +1,24 @@
+[package]
+name = "axioval-cbor"
+description = "Deterministic CBOR (RFC 8949) of the JSON data model for serde: one encoding per value, strict and bounded reading"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords = ["cbor", "serde", "deterministic", "codec"]
+categories = ["encoding", "parser-implementations"]
+
+# A codec alone: it knows no contract of the engine and depends on nothing in
+# this tree.
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

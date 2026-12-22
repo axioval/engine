@@ -22,6 +22,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+mod binary;
 mod bounds;
 mod compare;
 mod digest;
@@ -128,7 +129,8 @@ enum Command {
     /// A rule is exported only when the format states exactly what decides
     /// it; every other rule is listed on stderr with why it is not
     /// exported, and any structure or presentation the format reduces is
-    /// listed as degraded. Profiles: `ids` (as `ids export`) and `icdd`. Exit status:
+    /// listed as degraded. Profiles: `ids` (as `ids export`), `icdd` and
+    /// `axioval-binary`. Exit status:
     /// 0 nothing lost, 4 the document was written with the losses listed, 1
     /// nothing written (no rule exportable, an unknown profile, an
     /// unreadable package), 2 invalid usage.
@@ -157,6 +159,12 @@ enum Command {
     Icdd {
         #[command(subcommand)]
         command: icdd::IcddCommand,
+    },
+    /// Work with files of the open binary interchange format, as `check
+    /// --binary` writes them: list one, or convert to and from JSON.
+    Binary {
+        #[command(subcommand)]
+        command: binary::BinaryCommand,
     },
 }
 
@@ -566,6 +574,9 @@ struct OutputArgs {
     /// How the result is written as an ICDD container.
     #[command(flatten)]
     icdd: icdd::IcddArgs,
+    /// How the result is written in the binary interchange format.
+    #[command(flatten)]
+    binary: binary::BinaryArgs,
     /// Also write the findings, not-evaluated outcomes and report tables as
     /// a spreadsheet workbook (xlsx): a `Findings` sheet and one sheet per
     /// table, numbers as numeric cells with their units in the header, an
@@ -611,6 +622,11 @@ struct OutputArgs {
 }
 
 impl OutputArgs {
+    /// Whether meshed bodies are drawn or written, so every one is kept.
+    fn keeps_meshes(&self) -> bool {
+        self.bcf_view.snapshots || self.binary.binary_meshes
+    }
+
     /// Whether a BCF archive is written, itself or in a container.
     fn writes_issues(&self) -> bool {
         self.bcf.is_some() || self.icdd.path.is_some()
@@ -957,9 +973,12 @@ impl Outcome {
 }
 
 /// The result saved at `path`: the JSON `check --report` wrote, or the one
-/// an ICDD container `check --icdd` wrote holds.
+/// an ICDD container `check --icdd` or a file `check --binary` wrote holds.
 pub(crate) fn load_result(path: &Path) -> Result<CheckOutput, Box<dyn Error>> {
-    parse(path, &icdd::result_bytes(path)?)
+    match binary::result(path)? {
+        Some(result) => Ok(result),
+        None => parse(path, &icdd::result_bytes(path)?),
+    }
 }
 
 fn load<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, Box<dyn Error>> {
@@ -1143,6 +1162,11 @@ fn run() -> Result<Outcome, Box<dyn Error>> {
         } else {
             Outcome::Incomplete
         }),
+        Command::Binary { command } => Ok(if binary::run(&command)? {
+            Outcome::Passed
+        } else {
+            Outcome::Incomplete
+        }),
     }
 }
 
@@ -1299,7 +1323,7 @@ fn geometry_options(
     args: &CheckArgs,
     session: &EvidenceSession,
 ) -> Result<geometry::Options, Box<dyn Error>> {
-    let mut options = geometry::Options::meshes(args.output.bcf_view.snapshots)
+    let mut options = geometry::Options::meshes(args.output.keeps_meshes())
         .with_exact_boundaries(!args.no_exact_boundaries)
         .with_declared_shared_frame(args.declare_shared_frame)
         .with_timings(args.timings)
@@ -1414,9 +1438,10 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
         integrity.extend(model_data_records(std::mem::take(&mut report.model_data)));
     }
 
-    let bodies = meshed
-        .as_mut()
-        .map(|report| snapshot_meshes(std::mem::take(&mut report.meshes)));
+    let bodies = meshed.as_mut().map(|report| {
+        ran.keep_meshes(&args.output, report);
+        snapshot_meshes(std::mem::take(&mut report.meshes))
+    });
     let geometry = meshed.map(geometry_record);
     let output = CheckOutput::new(result, integrity, geometry, session.project())
         .with_sources(source_infos(&session))
@@ -1466,7 +1491,7 @@ fn with_disciplines(session: EvidenceSession, args: &CheckArgs) -> EvidenceSessi
 /// What `check --geometry` meshes for `plan` over `session` (#410): every
 /// body when asked (`--mesh-all`), when spaces are located from bodies,
 /// when a derived model is compared with its original, when BCF
-/// snapshots draw the model or when context zones are placed against the
+/// snapshots draw the model or a binary file takes its meshes, or when context zones are placed against the
 /// model's extent; otherwise only what the plan's rules can ask
 /// about ([`axioval::engine::geometry_demand`]).
 fn demand(
@@ -1478,7 +1503,7 @@ fn demand(
     if args.mesh_all
         || args.locate == Locate::Geometry
         || !args.derived_from.is_empty()
-        || args.output.bcf_view.snapshots
+        || args.output.keeps_meshes()
         || !plan.context_zones().files().is_empty()
     {
         return GeometryDemand::Everything;
@@ -2042,9 +2067,19 @@ pub(crate) struct Ran {
     rulesets: Vec<html::Input>,
     /// What an ICDD container holds beside the result; empty without one.
     pub(crate) parts: icdd::Parts,
+    /// The meshes a binary file holds beside the result.
+    pub(crate) meshes: Vec<axioval::binary::Mesh>,
 }
 
 impl Ran {
+    /// Adds the meshes of `report` a binary file is to hold; what snapshots
+    /// are drawn from stays in it.
+    pub(crate) fn keep_meshes(&mut self, args: &OutputArgs, report: &mut geometry::GeometryReport) {
+        let drawn = args.bcf_view.snapshots;
+        self.meshes
+            .extend(args.binary.meshes(&mut report.meshes, drawn));
+    }
+
     /// Of a check with `rulesets`; ones translated from an IDS document
     /// stand for the document the result's `ids` record names, so they are
     /// not listed as rulesets.
@@ -2071,6 +2106,7 @@ impl Ran {
                 rulesets,
                 args.ids.as_deref(),
             )?,
+            meshes: Vec::new(),
         })
     }
 }
@@ -2239,6 +2275,7 @@ pub(crate) fn emit(
 ) -> Result<(), Box<dyn Error>> {
     let json = serde_json::to_string_pretty(output)? + "\n";
     let documents = documents(output, project, ran.rulesets, args)?;
+    let binary = args.binary.build(output, ran.meshes)?;
     let archive = args
         .writes_issues()
         .then(|| issues(output, project, (bounds, meshes), ran.labels, args))
@@ -2285,7 +2322,7 @@ pub(crate) fn emit(
             );
         }
     }
-    for (path, bytes) in &documents {
+    for (path, bytes) in documents.iter().chain(&binary) {
         write(path, bytes)?;
     }
     let unanchored: Vec<_> = archive

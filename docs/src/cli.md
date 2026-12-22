@@ -99,6 +99,7 @@ axioval check --model building.ifc[:DISCIPLINE] [--model other.ifc[:DISCIPLINE] 
   [--decisions decisions.json | --decisions-from reviewed.bcfzip] \
   [--summary [--top N]] [--bcf issues.bcfzip] [--xlsx report.xlsx] \
   [--icdd check.icdd [--icdd-publisher NAME] [--icdd-ontologies DIR]] \
+  [--binary check.axb [--binary-meshes]] \
   [--html report.html [--html-template template.html] [--html-title TEXT] [--html-date TEXT]] \
   [--bcf-author NAME] [--bcf-date 2026-09-26T10:00:00Z] [--bcf-version 2.1|3.0] \
   [--bcf-subject-color HEX] [--bcf-related-color HEX] [--bcf-no-color] \
@@ -920,6 +921,18 @@ or other file fails the run before any work. Objects without a valid unique
 GlobalId are counted on stderr: their findings are linked to the model
 alone. `compare --icdd` holds both revisions.
 
+#### Binary interchange files
+
+`--binary FILE` also writes the result in the open [binary interchange
+format](./binary.md), for another application to read quickly: exactly what
+the JSON result holds, with a summary readable on its own. `--binary-meshes`
+adds every meshed body, its vertices in model metres and its triangles; it
+needs `--geometry` and meshes the whole model, as `--mesh-all` does. How far
+such a mesh is from the body is not known here and stated as `unstated`. The
+same inputs write the same bytes. `compare --binary` does the same, with the
+meshes of both revisions. `axioval report`, `decide` and `bcf` read the
+result out of such a file.
+
 Everything is built before anything is written: a failing run leaves no
 partial report or archive behind.
 
@@ -970,7 +983,9 @@ Writes a ruleset as another format through an [export
 profile](./export.md), chosen by its id. The CLI registers `ids`, which is
 [`ids export`](#axioval-ids-export) by another name: same output, same
 document, same exit status; and `icdd`, which writes the ruleset and its
-definition packages whole as an [ICDD container](./icdd.md), undated. A
+definition packages whole as an [ICDD container](./icdd.md), undated; and
+`axioval-binary`, which writes them whole as a [binary interchange
+file](./binary.md). A
 rule the format cannot state exactly is listed on stderr as not exported; structure or presentation a format reduces
 without changing a verdict is listed as degraded
 (`<id>: ruleset.json: <path> is degraded: <why>`). An unknown profile exits 1
@@ -1105,6 +1120,31 @@ byte as `--report` wrote it. No other file is written from a container.
 | 0 | Read, and everything in it was understood |
 | 4 | Read, with what was not understood listed |
 | 1 | Refused (damaged, contradictory, too large, unsafe names), or `--result` and it holds no result |
+| 2 | Invalid command-line usage |
+
+## `axioval binary`
+
+```bash
+axioval binary read check.axb
+axioval binary to-json check.axb --out json/
+axioval binary from-json [--result result.json] [--definitions definitions.json ...] \
+  [--ruleset ruleset.json ...] --out check.axb
+```
+
+Works with files of the [binary interchange format](./binary.md). `read`
+checks every byte of one and lists what it holds. `to-json` writes each
+document as a JSON file into a directory: `result.json` byte for byte as
+`--report` wrote it (`report.json` for a report without a check record),
+`<id>.definitions.json`, `<id>.ruleset.json` and `tables.json`. `from-json`
+is the way back, and takes packages as `check` does, archives included. A
+member of the JSON result that this version does not know, or states in
+another form than it writes, is refused by its path, never dropped.
+
+| Status | Meaning |
+|---|---|
+| 0 | Everything was understood, or written |
+| 4 | `read`: the file holds sections this version does not know, which are listed. `to-json`: the JSON is written, without the meshes or unknown sections listed on stderr |
+| 1 | Refused (damaged, malformed, too large, a newer major version), and nothing written |
 | 2 | Invalid command-line usage |
 
 ## `axioval compare`
@@ -1248,7 +1288,7 @@ Everything is built before anything is written.
 
 A full result grows with the model: one entry per finding, and a real model has
 thousands. `axioval report` reads a result saved by `check --report` or
-`compare --report`, or the one in a container `--icdd` wrote, without
+`compare --report`, or the one in a file `--icdd` or `--binary` wrote, without
 re-running it, in two views sized for a reader with a budget, such as a
 person at a terminal or an LLM agent paying per token.
 

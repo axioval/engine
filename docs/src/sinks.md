@@ -3,7 +3,8 @@
 A sink turns a finished `Report` into a format other tools read: BCF
 issue archives, [spreadsheets](#spreadsheets), [HTML
 reports](#html-reports). A report travels with its models, rules and issues
-in an [ICDD container](./icdd.md). Sinks depend
+in an [ICDD container](./icdd.md), and between applications in
+the [binary interchange format](./binary.md). Sinks depend
 on `axioval-ir` alone: they see findings, not-evaluated outcomes and the
 project the report was computed over, never the engine or a source adapter.
 

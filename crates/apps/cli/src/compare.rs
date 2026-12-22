@@ -197,9 +197,11 @@ pub fn compare(mut args: CompareArgs) -> Result<Outcome, Box<dyn Error>> {
     let mut records = integrity(&base)?;
     records.extend(integrity(&revised)?);
 
+    // A comparison runs no ruleset, so its topics have no rule labels.
+    let mut ran = crate::Ran::default();
     let (base, revised, meshed) = if args.geometry {
         // Only the surface distance reads exact boundaries: bounds never do.
-        let keep = geometry::Options::meshes(args.output.bcf_view.snapshots)
+        let keep = geometry::Options::meshes(args.output.keeps_meshes())
             .with_exact_boundaries(args.geometry_mode == "mesh" && !args.no_exact_boundaries)
             // Bounds and surfaces are compared across the two sessions, so
             // both are measured in model coordinates, never about origins
@@ -215,6 +217,9 @@ pub fn compare(mut args: CompareArgs) -> Result<Outcome, Box<dyn Error>> {
         records.extend(crate::model_data_records(std::mem::take(
             &mut after.model_data,
         )));
+        for report in [&mut before, &mut after] {
+            ran.keep_meshes(&args.output, report);
+        }
         (base, revised, Some(combined(before, after)))
     } else {
         (base, revised, None)
@@ -237,8 +242,6 @@ pub fn compare(mut args: CompareArgs) -> Result<Outcome, Box<dyn Error>> {
     let bounds = args
         .geometry
         .then(|| crate::bounds::bounds(&[&base, &revised], &output.report));
-    // A comparison runs no ruleset, so its topics have no rule labels.
-    let mut ran = crate::Ran::default();
     for (side, models) in [("base", base_bytes), ("revised", revised_bytes)] {
         ran.parts.add_models(&args.output.icdd, Some(side), models);
     }

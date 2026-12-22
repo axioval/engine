@@ -51,6 +51,8 @@ axioval-html = { path = "crates/sinks/html", version = "0.10.0" }
 axioval-ids = { path = "crates/packages/ids", version = "0.10.0" }
 axioval-export = { path = "crates/packages/export", version = "0.10.0" }
 axioval-mcs = { path = "crates/packages/mcs", version = "0.10.0" }
+axioval-cbor = { path = "crates/codecs/cbor", version = "0.10.0" }
+axioval-binary = { path = "crates/packages/binary", version = "0.10.0" }
 axioval-java-stream = { path = "crates/codecs/java-stream", version = "0.10.0" }
 axioval-host-ifc-axiolid = { path = "crates/hosts/ifc-axiolid", version = "0.10.0" }
 serde = { version = "1.0.219", features = ["derive"] }
@@ -333,6 +335,8 @@ zip = { version = "9.10", default-features = false }
 # its terms. No triple store and no other serialisation.
 oxrdf = "0.3.6"
 oxrdfxml = "0.2.6"
+# Section checksums of the binary interchange files `axioval-binary` writes.
+crc32fast = "1.5.0"
 # Raw deflate members of `.mcs` archives, read by `axioval-mcs` through the
 # zlib-rs backend `zip` already builds.
 flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs"] }

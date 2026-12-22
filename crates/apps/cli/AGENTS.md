@@ -78,6 +78,14 @@ CLI output and exit codes are public automation contracts. Parse packages fail c
   is ever written from a container. `tests/icdd.rs` covers it, the evidence
   locators' form (which `axioval-icdd` reads without knowing the IFC
   adapter) included.
+- `--binary` and `--binary-meshes` (shared through `OutputArgs`,
+  `src/binary.rs`) write `axioval-binary`'s file: `Contents::of_result` over
+  the very `CheckOutput` `--report` writes, so `binary to-json` gives that
+  file back byte for byte (`tests/binary.rs`). `load_result` reads a result
+  out of one. The bridge's meshes are kept on `Ran::meshes` before the
+  snapshot renderer takes them. `binary from-json` refuses a member
+  `CheckOutput` does not keep; never convert through `load_result` alone,
+  which ignores it.
 - `--html` (shared through `OutputArgs`) renders `axioval-html`'s report,
   dated by `--html-date` or `SOURCE_DATE_EPOCH` and otherwise undated: it
   never reads the clock. `Ran` and `html_inputs` name the rulesets and

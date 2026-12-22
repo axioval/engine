@@ -12,5 +12,7 @@ Generated rustdoc is deployed under this book:
 - [`axioval_html`](./api/axioval_html/index.html)
 - [`axioval_export`](./api/axioval_export/index.html)
 - [`axioval_mcs`](./api/axioval_mcs/index.html)
+- [`axioval_binary`](./api/axioval_binary/index.html)
+- [`axioval_cbor`](./api/axioval_cbor/index.html)
 - [`axioval_host_ifc_axiolid`](./api/axioval_host_ifc_axiolid/index.html)
 - [`axioval`](./api/axioval/index.html)

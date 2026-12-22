@@ -4,10 +4,12 @@ Rule packages reach other formats through export profiles. A target format
 can hold only part of what a package expresses, so every export returns the
 artifact together with what it left out or reduced. `axioval-export`
 (`crates/packages/export`) holds the framework every target shares; each
-target implements it once: `ids` ([IDS export](./ids.md#export)) and `icdd`
-([ICDD containers](./icdd.md)). The `icdd` profile carries the packages whole,
+target implements it once: `ids` ([IDS export](./ids.md#export)), `icdd`
+([ICDD containers](./icdd.md)) and `axioval-binary` ([binary interchange
+format](./binary.md)). The `icdd` profile carries the packages whole,
 so it loses nothing; its report export has no `GlobalId`s to link by, which
-it states as degraded.
+it states as degraded. `axioval-binary` carries packages, reports and takeoff
+tables whole and reads them back equal.
 
 ## Profiles
 
@@ -173,4 +175,5 @@ Refused rules are listed on stderr as not exported, degraded items as
 degraded; the command exits 0 when nothing was lost, 4 when the artifact
 was written with losses, and 1 when nothing could be written.
 `axioval ids export` is `export --profile ids`; `--profile icdd` writes the
-packages as an [ICDD container](./icdd.md).
+packages as an [ICDD container](./icdd.md) and `--profile axioval-binary` as a
+[binary interchange file](./binary.md).

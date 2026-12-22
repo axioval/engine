@@ -7,7 +7,8 @@
 //! for BCF API servers, `bcf_snapshot` for viewpoint images, `xlsx` for
 //! spreadsheet workbooks, and `html` for HTML reports). Package archives
 //! are read through `mcs` (`.mcs` rule sets and template libraries), which
-//! shares the facade's `axioval-ir` types. Host compositions
+//! shares the facade's `axioval-ir` types, as does `binary`, the binary
+//! interchange format of packages, reports, tables and meshes. Host compositions
 //! of several adapters come from the host layer: `ifc_geometry` (feature
 //! `ifc-geometry`) meshes IFC bodies and registers them as the Axiolid
 //! geometry services of an IFC session, with `CityJSON` city models
@@ -26,6 +27,8 @@ pub use axioval_bcf as bcf;
 pub use axioval_bcf_api as bcf_api;
 #[cfg(feature = "bcf-snapshot")]
 pub use axioval_bcf_snapshot as bcf_snapshot;
+#[cfg(feature = "binary")]
+pub use axioval_binary as binary;
 #[cfg(feature = "cityjson")]
 pub use axioval_cityjson as cityjson;
 #[cfg(feature = "ifc-geometry")]

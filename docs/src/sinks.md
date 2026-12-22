@@ -8,6 +8,13 @@ the [binary interchange format](./binary.md). Sinks depend
 on `axioval-ir` alone: they see findings, not-evaluated outcomes and the
 project the report was computed over, never the engine or a source adapter.
 
+Every sink shows a message as `shown_message()` answers it: in the language
+the report was worded in (`Report::word`), else in English. The words a sink
+writes itself follow its `Options::locale` (`Locale::En` by default): HTML
+headings, labels and legends, spreadsheet names and headings, and the lines
+of a BCF description. A BCF topic's type, priority, status and labels stay
+English, because other tools filter by them and an import reads them back.
+
 ## BCF
 
 `axioval-bcf` writes BCF 2.1 or 3.0 archives through `openbim-bcf`.
@@ -437,6 +444,7 @@ and the sink executes no code from a template or a rule package.
 | Placeholder | Content |
 |---|---|
 | `{{title}}`, `{{date}}` | `Options::title` and `Options::date`, escaped; may repeat; an empty date writes nothing |
+| `{{lang}}` | the tag of `Options::locale`, `en` or `de`, for `<html lang>`; may repeat |
 | `{{style}}` | the built-in style sheet (`DEFAULT_STYLE`), for inside `<style>`; may repeat |
 | `{{cover}}` | title, date, overall status (not passed, incomplete or passed, as the CLI's exit status) with the findings and everything left open counted together, the sources, and the inputs the host states (`Options::inputs`: rulesets with their versions, supplied files with their digests) |
 | `{{summary}}` | findings by severity, not-evaluated outcomes, rules, tables, decisions and stale decisions, counted |

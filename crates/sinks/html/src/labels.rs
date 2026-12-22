@@ -1,12 +1,12 @@
 //! Every word the sink writes itself, in one place.
 //!
-//! English, as every sink's output is. Text of the report (messages, names,
-//! reasons in a message) is never here: it is copied as the report states
-//! it. A translation replaces this module and the template's `lang`, and
-//! touches no rendering code.
+//! English, and in German through [`say`] and the `locale` each sentence
+//! takes. Text of the report (messages, names, reasons in a message) is
+//! never here: it is copied as the report states it.
 
 use crate::InputRole;
-use axioval_ir::{NotEvaluatedReason, RuleStatus, Severity};
+use axioval_ir::wording::Locale;
+use axioval_ir::{DecisionStatus, NotEvaluatedReason, RuleStatus, Severity};
 
 pub const SUMMARY: &str = "Summary";
 pub const RULES: &str = "Rules";
@@ -76,55 +76,115 @@ pub const TABLES_LEGEND: &str = "A shaded value <em>a – b</em> is known only t
 
 /// The overall status: findings fail the run, anything open leaves it
 /// incomplete, and both are always counted together.
-pub fn status(findings: usize, open: usize, not_run: usize) -> String {
+pub fn status(locale: Locale, findings: usize, open: usize, not_run: usize) -> String {
+    let german = locale == Locale::De;
     let mut left = Vec::new();
     if open > 0 {
-        left.push(format!("{open} outcome(s) not evaluated"));
+        left.push(if german {
+            format!(
+                "{open} {} nicht ausgewertet",
+                plural(open, "Ergebnis", "Ergebnisse")
+            )
+        } else {
+            format!("{open} outcome(s) not evaluated")
+        });
     }
     if not_run > 0 {
-        left.push(format!("{not_run} part(s) of the check not run"));
+        left.push(if german {
+            format!(
+                "{not_run} {} der Prüfung nicht ausgeführt",
+                plural(not_run, "Teil", "Teile")
+            )
+        } else {
+            format!("{not_run} part(s) of the check not run")
+        });
     }
-    match (findings, left.is_empty()) {
-        (0, true) => "Passed: everything was evaluated and nothing was found".to_owned(),
-        (0, false) => format!("Incomplete: nothing found, but {}", left.join(" and ")),
-        (_, true) => format!("Not passed: {findings} finding(s)"),
-        (_, false) => format!(
-            "Not passed: {findings} finding(s), and {}",
-            left.join(" and ")
-        ),
+    let left = (!left.is_empty()).then(|| left.join(if german { " und " } else { " and " }));
+    let found = if german {
+        format!("{findings} {}", plural(findings, "Befund", "Befunde"))
+    } else {
+        format!("{findings} finding(s)")
+    };
+    match (findings, left, german) {
+        (0, None, false) => "Passed: everything was evaluated and nothing was found".to_owned(),
+        (0, None, true) => "Bestanden: alles ausgewertet, kein Befund".to_owned(),
+        (0, Some(left), false) => format!("Incomplete: nothing found, but {left}"),
+        (0, Some(left), true) => format!("Unvollständig: kein Befund, aber {left}"),
+        (_, None, false) => format!("Not passed: {found}"),
+        (_, None, true) => format!("Nicht bestanden: {found}"),
+        (_, Some(left), false) => format!("Not passed: {found}, and {left}"),
+        (_, Some(left), true) => format!("Nicht bestanden: {found}, und {left}"),
     }
 }
 
+fn plural(count: usize, one: &'static str, other: &'static str) -> &'static str {
+    if count == 1 { one } else { other }
+}
+
 /// What a passed run's rules did not check, beside the status.
-pub fn vacuous(skipped: usize, nothing_selected: usize) -> Option<String> {
+pub fn vacuous(locale: Locale, skipped: usize, nothing_selected: usize) -> Option<String> {
     let mut parts = Vec::new();
     if skipped > 0 {
-        parts.push(format!("{skipped} rule(s) were skipped"));
+        parts.push(match locale {
+            Locale::En => format!("{skipped} rule(s) were skipped"),
+            Locale::De => format!(
+                "{skipped} {} übersprungen",
+                plural(skipped, "Regel", "Regeln")
+            ),
+        });
     }
     if nothing_selected > 0 {
-        parts.push(format!("{nothing_selected} rule(s) selected no object"));
+        parts.push(match locale {
+            Locale::En => format!("{nothing_selected} rule(s) selected no object"),
+            Locale::De => format!(
+                "{nothing_selected} {} kein Objekt aus",
+                plural(nothing_selected, "Regel wählte", "Regeln wählten")
+            ),
+        });
     }
     (!parts.is_empty()).then(|| format!("{}.", parts.join("; ")))
 }
 
-pub fn decided(status: &str, author: &str, date: &str) -> String {
-    format!("<strong>{status}</strong> by {author}, {date}")
+pub fn decided(locale: Locale, status: DecisionStatus, author: &str, date: &str) -> String {
+    match locale {
+        Locale::En => format!("<strong>{}</strong> by {author}, {date}", status.as_str()),
+        Locale::De => {
+            let status = match status {
+                DecisionStatus::Open => "offen",
+                DecisionStatus::Accepted => "akzeptiert",
+                DecisionStatus::Rejected => "abgelehnt",
+            };
+            format!("<strong>{status}</strong> von {author}, {date}")
+        }
+    }
 }
 
-pub fn assigned_to(name: &str) -> String {
-    format!("assigned to {name}")
+pub fn assigned_to(locale: Locale, name: &str) -> String {
+    match locale {
+        Locale::En => format!("assigned to {name}"),
+        Locale::De => format!("zugewiesen an {name}"),
+    }
 }
 
-pub fn due(date: &str) -> String {
-    format!("due {date}")
+pub fn due(locale: Locale, date: &str) -> String {
+    match locale {
+        Locale::En => format!("due {date}"),
+        Locale::De => format!("fällig {date}"),
+    }
 }
 
-pub fn priority(priority: &str) -> String {
-    format!("priority {priority}")
+pub fn priority(locale: Locale, priority: &str) -> String {
+    match locale {
+        Locale::En => format!("priority {priority}"),
+        Locale::De => format!("Priorität {priority}"),
+    }
 }
 
-pub fn labelled(labels: &str) -> String {
-    format!("labels {labels}")
+pub fn labelled(locale: Locale, labels: &str) -> String {
+    match locale {
+        Locale::En => format!("labels {labels}"),
+        Locale::De => format!("Kennzeichnungen {labels}"),
+    }
 }
 
 pub fn severity(severity: &Severity) -> &'static str {
@@ -167,5 +227,171 @@ pub fn input_role(role: InputRole) -> &'static str {
         InputRole::Zones => "Context zones",
         InputRole::Terrain => "Terrain",
         InputRole::PointCloud => "Point clouds",
+    }
+}
+
+/// A label of this module in the report's language; one it does not know
+/// stays as it is.
+pub fn say(locale: Locale, label: &'static str) -> &'static str {
+    match locale {
+        Locale::En => label,
+        Locale::De => GERMAN
+            .iter()
+            .find(|(english, _)| *english == label)
+            .map_or(label, |(_, german)| german),
+    }
+}
+
+const GERMAN: &[(&str, &str)] = &[
+    ("Summary", "Zusammenfassung"),
+    ("Rules", "Regeln"),
+    ("Categories", "Kategorien"),
+    ("Findings", "Befunde"),
+    ("Not evaluated", "Nicht ausgewertet"),
+    ("Stale decisions", "Veraltete Entscheidungen"),
+    ("Tables", "Tabellen"),
+    ("Not run", "Nicht ausgeführt"),
+    ("Superseded objects", "Ersetzte Objekte"),
+    ("Sources", "Quellen"),
+    ("none", "keine"),
+    ("Rule", "Regel"),
+    ("Status", "Status"),
+    ("Checked", "Geprüft"),
+    ("Category", "Kategorie"),
+    ("No.", "Nr."),
+    ("Severity", "Schweregrad"),
+    ("Object", "Objekt"),
+    ("Finding", "Befund"),
+    ("Location", "Ort"),
+    ("Decision", "Entscheidung"),
+    ("Reason", "Grund"),
+    ("Message", "Meldung"),
+    ("Scope", "Geltungsbereich"),
+    ("By", "Von"),
+    ("At", "Am"),
+    ("Evaluated in its place", "Stattdessen ausgewertet"),
+    ("Part of the check", "Teil der Prüfung"),
+    ("Errors", "Fehler"),
+    ("Warnings", "Warnungen"),
+    ("Information", "Hinweise"),
+    (
+        "Rules with outcomes or tables",
+        "Regeln mit Ergebnissen oder Tabellen",
+    ),
+    ("Report tables", "Berichtstabellen"),
+    ("Findings accepted", "Befunde akzeptiert"),
+    ("Findings rejected", "Befunde abgelehnt"),
+    (
+        "Findings open or undecided",
+        "Befunde offen oder ohne Entscheidung",
+    ),
+    ("Related", "Weitere Objekte"),
+    ("Evidence", "Nachweis"),
+    ("exact", "exakt"),
+    ("not exact", "nicht exakt"),
+    ("Id", "Kennung"),
+    ("Storey", "Geschoss"),
+    ("Space", "Raum"),
+    ("unresolved", "nicht bestimmt"),
+    ("undecided", "ohne Entscheidung"),
+    (
+        "changed since the decision",
+        "seit der Entscheidung geändert",
+    ),
+    ("not evaluated", "nicht ausgewertet"),
+    ("reported a table", "Tabelle erstellt"),
+    ("version", "Version"),
+    (
+        "No rule reported an outcome or a table.",
+        "Keine Regel meldete ein Ergebnis oder eine Tabelle.",
+    ),
+    (
+        "No finding is categorised.",
+        "Kein Befund hat eine Kategorie.",
+    ),
+    ("No finding.", "Kein Befund."),
+    (
+        "Every outcome was evaluated.",
+        "Alle Ergebnisse wurden ausgewertet.",
+    ),
+    (
+        "Every decision carried over names a finding of this run.",
+        "Jede übernommene Entscheidung gehört zu einem Befund dieses Laufs.",
+    ),
+    (
+        "No rule reported a table.",
+        "Keine Regel erstellte eine Tabelle.",
+    ),
+    (
+        "This run recorded no rule statuses: a rule that reported nothing is not listed, and this report does not say whether it checked anything.",
+        "Dieser Lauf hat keinen Regelstatus aufgezeichnet: Eine Regel ohne Meldung ist nicht aufgeführt, und dieser Bericht sagt nicht, ob sie etwas geprüft hat.",
+    ),
+    (
+        "These were neither passed nor found: the run did not decide them, and the model has not passed them.",
+        "Diese Prüfungen sind weder bestanden noch Befunde: Der Lauf hat sie nicht entschieden, und das Modell hat sie nicht bestanden.",
+    ),
+    (
+        "These parts of the check did not run at all, so nothing in this report speaks for them.",
+        "Diese Teile der Prüfung liefen gar nicht; dieser Bericht sagt nichts über sie aus.",
+    ),
+    (
+        "These objects were not evaluated on their own: each was declared superseded by the object evaluated in its place.",
+        "Diese Objekte wurden nicht für sich ausgewertet: Jedes wurde als ersetzt durch das stattdessen ausgewertete Objekt erklärt.",
+    ),
+    (
+        "A shaded value <em>a – b</em> is known only to lie between its bounds; <em>not evaluated</em> was not measured, and the rule's not-evaluated outcomes say why.",
+        "Ein schattierter Wert <em>a – b</em> liegt bekanntermaßen nur zwischen seinen Grenzen; <em>nicht ausgewertet</em> wurde nicht gemessen, den Grund nennen die nicht ausgewerteten Ergebnisse der Regel.",
+    ),
+    ("error", "Fehler"),
+    ("warning", "Warnung"),
+    ("info", "Hinweis"),
+    ("missing service", "fehlender Dienst"),
+    ("backend unavailable", "Rechenkern nicht verfügbar"),
+    ("incomplete evidence", "unvollständiger Nachweis"),
+    ("invalid evidence", "ungültiger Nachweis"),
+    ("invalid declaration", "ungültige Deklaration"),
+    ("resource limit", "Ressourcengrenze"),
+    ("unbound concept", "nicht zugeordnetes Konzept"),
+    ("not recorded", "nicht erfasst"),
+    ("passed", "bestanden"),
+    ("failed", "nicht bestanden"),
+    ("nothing selected", "nichts ausgewählt"),
+    ("skipped", "übersprungen"),
+    ("Rulesets", "Regelwerke"),
+    ("Requirements", "Anforderungen"),
+    ("Catalogue entries", "Katalogeinträge"),
+    ("Relation pairs", "Beziehungspaare"),
+    ("Context zones", "Kontextzonen"),
+    ("Terrain", "Gelände"),
+    ("Point clouds", "Punktwolken"),
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every label of this module has a German one.
+    #[test]
+    fn every_label_is_translated() {
+        let source = include_str!("labels.rs");
+        let labels = source.split("const GERMAN").next().unwrap();
+        let mut checked = 0;
+        for line in labels.lines().map(str::trim) {
+            let text = line
+                .strip_prefix("pub const ")
+                .and_then(|line| line.split_once(": &str = \""))
+                .or_else(|| line.split_once("=> \""))
+                .and_then(|(_, text)| text.split_once('"'));
+            if let Some((text, _)) = text
+                && !text.is_empty()
+                && (line.starts_with("pub const ") || line.contains("::"))
+                && !line.contains("Locale::")
+                && !line.contains("DecisionStatus::")
+            {
+                checked += 1;
+                assert!(GERMAN.iter().any(|(english, _)| *english == text), "{text}");
+            }
+        }
+        assert!(checked > 70, "{checked}");
     }
 }

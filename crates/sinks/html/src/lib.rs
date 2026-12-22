@@ -37,6 +37,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
+use axioval_ir::wording::Locale;
 use axioval_ir::{
     DecisionStatus, Evidence, EvidenceCheck, Finding, FindingDecision, Location, NotEvaluated,
     ObjectId, Project, Report, ReportColumnKind, ReportTable, ReportValue, RuleStatus, Scope,
@@ -59,6 +60,8 @@ pub enum Slot {
     Title,
     /// `{{date}}`: [`Options::date`], escaped; nothing when it is empty.
     Date,
+    /// `{{lang}}`: the language tag of [`Options::locale`], such as `en`.
+    Language,
     /// `{{style}}`: [`DEFAULT_STYLE`], for inside a `<style>` element.
     Style,
     /// `{{cover}}`: title, date, overall status with its counts, the
@@ -86,9 +89,10 @@ pub enum Slot {
 
 impl Slot {
     /// Every slot, in the order the default template places them.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Title,
         Self::Date,
+        Self::Language,
         Self::Style,
         Self::Cover,
         Self::Summary,
@@ -120,6 +124,7 @@ impl Slot {
         match self {
             Self::Title => "title",
             Self::Date => "date",
+            Self::Language => "lang",
             Self::Style => "style",
             Self::Cover => "cover",
             Self::Summary => "summary",
@@ -310,6 +315,10 @@ pub struct Options {
     /// The parts of the check that did not run. With any, the report never
     /// reads as passed.
     pub not_run: Vec<NotRun>,
+    /// The language of the headings, labels and legends, and of `{{lang}}`.
+    /// The messages follow the report's own wordings
+    /// ([`axioval_ir::Report::word`]).
+    pub locale: Locale,
 }
 
 impl Options {
@@ -323,6 +332,7 @@ impl Options {
             external_id_scheme: None,
             inputs: Vec::new(),
             not_run: Vec::new(),
+            locale: Locale::En,
         }
     }
 }
@@ -424,12 +434,12 @@ fn legend(html: &mut String, text: &str) {
 }
 
 /// A rule's heading, the target of the rules table's links.
-fn rule_heading(html: &mut String, slot: Slot, rule: &str) {
+fn rule_heading(locale: Locale, html: &mut String, slot: Slot, rule: &str) {
     let _ = writeln!(
         html,
         "<h3 id=\"{}\">{} <code>{}</code></h3>",
         anchor(slot.name(), &[rule]),
-        labels::RULE,
+        labels::say(locale, labels::RULE),
         escape(rule)
     );
 }
@@ -465,6 +475,7 @@ impl View<'_> {
         match slot {
             Slot::Title => html.push_str(&escape(&self.options.title)),
             Slot::Date => html.push_str(&escape(&self.options.date)),
+            Slot::Language => html.push_str(self.options.locale.tag()),
             Slot::Style => html.push_str(DEFAULT_STYLE),
             Slot::Cover => self.cover(html),
             Slot::Summary => self.summary(html),
@@ -495,7 +506,7 @@ impl View<'_> {
         let _ = writeln!(
             html,
             "<p class=\"status status-{class}\">{}</p>",
-            labels::status(findings, open, not_run)
+            labels::status(self.options.locale, findings, open, not_run)
         );
         let having = |status: RuleStatus| {
             self.report
@@ -505,6 +516,7 @@ impl View<'_> {
                 .count()
         };
         if let Some(note) = labels::vacuous(
+            self.options.locale,
             having(RuleStatus::Skipped),
             having(RuleStatus::NothingSelected),
         ) {
@@ -541,10 +553,14 @@ impl View<'_> {
             let _ = writeln!(html, "<p class=\"date\">{}</p>", escape(&self.options.date));
         }
         self.status(html);
-        let _ = write!(html, "<dl>\n<dt>{}</dt>\n<dd>", labels::SOURCES);
+        let _ = write!(
+            html,
+            "<dl>\n<dt>{}</dt>\n<dd>",
+            labels::say(self.options.locale, labels::SOURCES)
+        );
         let sources = self.sources();
         if sources.is_empty() {
-            html.push_str(labels::NONE);
+            html.push_str(labels::say(self.options.locale, labels::NONE));
         }
         for source in sources {
             let _ = write!(html, "<p><code>{}</code></p>", escape(&source.to_string()));
@@ -553,7 +569,11 @@ impl View<'_> {
         let roles: BTreeSet<InputRole> =
             self.options.inputs.iter().map(|input| input.role).collect();
         for role in roles {
-            let _ = write!(html, "<dt>{}</dt>\n<dd>", labels::input_role(role));
+            let _ = write!(
+                html,
+                "<dt>{}</dt>\n<dd>",
+                labels::say(self.options.locale, labels::input_role(role))
+            );
             for input in self
                 .options
                 .inputs
@@ -562,7 +582,12 @@ impl View<'_> {
             {
                 let _ = write!(html, "<p><code>{}</code>", escape(&input.name));
                 if let Some(version) = &input.version {
-                    let _ = write!(html, " {} {}", labels::VERSION, escape(version));
+                    let _ = write!(
+                        html,
+                        " {} {}",
+                        labels::say(self.options.locale, labels::VERSION),
+                        escape(version)
+                    );
                 }
                 if let Some(digest) = &input.digest {
                     let _ = write!(html, "<br><code class=\"muted\">{}</code>", escape(digest));
@@ -572,8 +597,14 @@ impl View<'_> {
             html.push_str("</dd>\n");
         }
         for (label, count) in [
-            (labels::FINDINGS, self.report.findings().len()),
-            (labels::NOT_EVALUATED, self.report.not_evaluated().len()),
+            (
+                labels::say(self.options.locale, labels::FINDINGS),
+                self.report.findings().len(),
+            ),
+            (
+                labels::say(self.options.locale, labels::NOT_EVALUATED),
+                self.report.not_evaluated().len(),
+            ),
         ] {
             let _ = write!(html, "<dt>{label}</dt>\n<dd>{count}</dd>\n");
         }
@@ -596,41 +627,77 @@ impl View<'_> {
         };
         // The two counts that decide the status carry the same weight.
         let rows: [(&str, usize, bool); 13] = [
-            (labels::FINDINGS, findings.len(), true),
-            (labels::ERRORS, by(Severity::Error), false),
-            (labels::WARNINGS, by(Severity::Warning), false),
-            (labels::INFORMATION, by(Severity::Info), false),
             (
-                labels::NOT_EVALUATED,
+                labels::say(self.options.locale, labels::FINDINGS),
+                findings.len(),
+                true,
+            ),
+            (
+                labels::say(self.options.locale, labels::ERRORS),
+                by(Severity::Error),
+                false,
+            ),
+            (
+                labels::say(self.options.locale, labels::WARNINGS),
+                by(Severity::Warning),
+                false,
+            ),
+            (
+                labels::say(self.options.locale, labels::INFORMATION),
+                by(Severity::Info),
+                false,
+            ),
+            (
+                labels::say(self.options.locale, labels::NOT_EVALUATED),
                 self.report.not_evaluated().len(),
                 true,
             ),
-            (labels::NOT_RUN, self.options.not_run.len(), true),
-            (labels::RULES_LISTED, self.rule_counts().len(), false),
-            (labels::REPORT_TABLES, self.report.tables().len(), false),
             (
-                labels::ACCEPTED,
+                labels::say(self.options.locale, labels::NOT_RUN),
+                self.options.not_run.len(),
+                true,
+            ),
+            (
+                labels::say(self.options.locale, labels::RULES_LISTED),
+                self.rule_counts().len(),
+                false,
+            ),
+            (
+                labels::say(self.options.locale, labels::REPORT_TABLES),
+                self.report.tables().len(),
+                false,
+            ),
+            (
+                labels::say(self.options.locale, labels::ACCEPTED),
                 decided(Some(DecisionStatus::Accepted)),
                 false,
             ),
             (
-                labels::REJECTED,
+                labels::say(self.options.locale, labels::REJECTED),
                 decided(Some(DecisionStatus::Rejected)),
                 false,
             ),
             (
-                labels::UNDECIDED_FINDINGS,
+                labels::say(self.options.locale, labels::UNDECIDED_FINDINGS),
                 decided(Some(DecisionStatus::Open)) + decided(None),
                 false,
             ),
             (
-                labels::STALE_DECISIONS,
+                labels::say(self.options.locale, labels::STALE_DECISIONS),
                 self.report.stale_decisions().len(),
                 false,
             ),
-            (labels::SUPERSEDED, self.report.superseded().len(), false),
+            (
+                labels::say(self.options.locale, labels::SUPERSEDED),
+                self.report.superseded().len(),
+                false,
+            ),
         ];
-        open_section(html, Slot::Summary, labels::SUMMARY);
+        open_section(
+            html,
+            Slot::Summary,
+            labels::say(self.options.locale, labels::SUMMARY),
+        );
         self.status(html);
         html.push_str("<table class=\"counts\">\n<tbody>\n");
         for (label, count, main) in rows {
@@ -675,12 +742,16 @@ impl View<'_> {
             .map(|summary| (summary.rule_id.to_string(), summary))
             .collect();
         let counts = self.rule_counts();
-        open_section(html, Slot::Rules, labels::RULES);
+        open_section(
+            html,
+            Slot::Rules,
+            labels::say(self.options.locale, labels::RULES),
+        );
         if self.report.rules().is_empty() {
-            legend(html, labels::RULES_LEGEND);
+            legend(html, labels::say(self.options.locale, labels::RULES_LEGEND));
         }
         if counts.is_empty() {
-            empty(html, labels::NO_RULE);
+            empty(html, labels::say(self.options.locale, labels::NO_RULE));
             html.push_str(END_SECTION);
             return;
         }
@@ -688,12 +759,15 @@ impl View<'_> {
         header(
             html,
             &[
-                (labels::RULE, ""),
-                (labels::STATUS, ""),
-                (labels::CHECKED, "number"),
-                (labels::FINDINGS, "number"),
-                (labels::NOT_EVALUATED, "number"),
-                (labels::TABLES, "number"),
+                (labels::say(self.options.locale, labels::RULE), ""),
+                (labels::say(self.options.locale, labels::STATUS), ""),
+                (labels::say(self.options.locale, labels::CHECKED), "number"),
+                (labels::say(self.options.locale, labels::FINDINGS), "number"),
+                (
+                    labels::say(self.options.locale, labels::NOT_EVALUATED),
+                    "number",
+                ),
+                (labels::say(self.options.locale, labels::TABLES), "number"),
             ],
         );
         for (rule, count) in &counts {
@@ -710,7 +784,10 @@ impl View<'_> {
                 Some(RuleStatus::Passed) => "state-passed",
                 Some(RuleStatus::NothingSelected | RuleStatus::Skipped) | None => "muted",
             };
-            let status = status.map_or(labels::REPORTED_TABLE, labels::rule_status);
+            let status = labels::say(
+                self.options.locale,
+                status.map_or(labels::REPORTED_TABLE, labels::rule_status),
+            );
             let checked =
                 summary.map_or_else(|| "–".to_owned(), |summary| summary.checked.to_string());
             let open = if count.not_evaluated > 0 {
@@ -740,9 +817,13 @@ impl View<'_> {
                     .or_default() += 1;
             }
         }
-        open_section(html, Slot::Categories, labels::CATEGORIES);
+        open_section(
+            html,
+            Slot::Categories,
+            labels::say(self.options.locale, labels::CATEGORIES),
+        );
         if counts.is_empty() {
-            empty(html, labels::NO_CATEGORY);
+            empty(html, labels::say(self.options.locale, labels::NO_CATEGORY));
             html.push_str(END_SECTION);
             return;
         }
@@ -750,9 +831,9 @@ impl View<'_> {
         header(
             html,
             &[
-                (labels::RULE, ""),
-                (labels::CATEGORY, ""),
-                (labels::FINDINGS, "number"),
+                (labels::say(self.options.locale, labels::RULE), ""),
+                (labels::say(self.options.locale, labels::CATEGORY), ""),
+                (labels::say(self.options.locale, labels::FINDINGS), "number"),
             ],
         );
         for ((rule, categories), count) in &counts {
@@ -796,31 +877,51 @@ impl View<'_> {
 
     fn findings(&self, html: &mut String) {
         let findings = self.report.findings();
-        open_section(html, Slot::Findings, labels::FINDINGS);
+        open_section(
+            html,
+            Slot::Findings,
+            labels::say(self.options.locale, labels::FINDINGS),
+        );
         if findings.is_empty() {
-            empty(html, labels::NO_FINDING);
+            empty(html, labels::say(self.options.locale, labels::NO_FINDING));
         }
         // A column no finding fills is left out, so the others get its room.
         let located = findings.iter().any(|finding| finding.location.is_some());
         let decided = findings.iter().any(|finding| finding.decision.is_some());
         let mut columns = vec![
-            (labels::NUMBER, "col-number"),
-            (labels::SEVERITY, "col-severity"),
-            (labels::OBJECT, "col-object"),
-            (labels::FINDING, ""),
+            (
+                labels::say(self.options.locale, labels::NUMBER),
+                "col-number",
+            ),
+            (
+                labels::say(self.options.locale, labels::SEVERITY),
+                "col-severity",
+            ),
+            (
+                labels::say(self.options.locale, labels::OBJECT),
+                "col-object",
+            ),
+            (labels::say(self.options.locale, labels::FINDING), ""),
         ];
         if located {
-            columns.push((labels::LOCATION, "col-location"));
+            columns.push((
+                labels::say(self.options.locale, labels::LOCATION),
+                "col-location",
+            ));
         }
         if decided {
-            columns.push((labels::DECISION, "col-decision"));
+            columns.push((
+                labels::say(self.options.locale, labels::DECISION),
+                "col-decision",
+            ));
         }
         for (rule, findings) in by_rule(findings, |finding| finding.rule_id.to_string()) {
-            rule_heading(html, Slot::Findings, &rule);
+            rule_heading(self.options.locale, html, Slot::Findings, &rule);
             html.push_str("<table class=\"fixed\">\n");
             header(html, &columns);
             for (number, finding) in findings {
-                let severity = labels::severity(&finding.severity);
+                let severity =
+                    labels::say(self.options.locale, labels::severity(&finding.severity));
                 let _ = write!(
                     html,
                     "<tr><td>{number}</td><td class=\"severity-{severity}\">{severity}</td><td>{}</td><td>",
@@ -829,13 +930,17 @@ impl View<'_> {
                 self.finding(html, finding);
                 html.push_str("</td>");
                 if located {
-                    let _ = write!(html, "<td>{}</td>", location(finding.location.as_ref()));
+                    let _ = write!(
+                        html,
+                        "<td>{}</td>",
+                        location(self.options.locale, finding.location.as_ref())
+                    );
                 }
                 if decided {
                     let _ = write!(
                         html,
                         "<td class=\"decision\">{}</td>",
-                        decision(finding.decision.as_ref())
+                        decision(self.options.locale, finding.decision.as_ref())
                     );
                 }
                 html.push_str("</tr>\n");
@@ -855,21 +960,30 @@ impl View<'_> {
                 escape(&finding.categories.join(" / "))
             );
         }
-        html.push_str(&escape(&finding.message));
+        html.push_str(&escape(finding.shown_message()));
         html.push_str(&explanation(finding.explanation.as_ref()));
         if !finding.related.is_empty() {
-            let _ = write!(html, "<p class=\"note\">{}:", labels::RELATED);
+            let _ = write!(
+                html,
+                "<p class=\"note\">{}:",
+                labels::say(self.options.locale, labels::RELATED)
+            );
             for id in &finding.related {
                 let _ = write!(html, "<br>{}", self.object(id));
             }
             html.push_str("</p>");
         }
-        evidence(html, &finding.evidence, finding.scope.source());
+        evidence(
+            self.options.locale,
+            html,
+            &finding.evidence,
+            finding.scope.source(),
+        );
         if let Some(id) = &finding.id {
             let _ = write!(
                 html,
                 "<p class=\"note\">{}: <code>{id}</code></p>",
-                labels::FINDING_ID
+                labels::say(self.options.locale, labels::FINDING_ID)
             );
         }
     }
@@ -877,12 +991,29 @@ impl View<'_> {
     fn not_evaluated(&self, html: &mut String) {
         let outcomes = self.report.not_evaluated();
         let not_run = &self.options.not_run;
-        open_section(html, Slot::NotEvaluated, labels::NOT_EVALUATED);
+        open_section(
+            html,
+            Slot::NotEvaluated,
+            labels::say(self.options.locale, labels::NOT_EVALUATED),
+        );
         if !not_run.is_empty() {
-            let _ = writeln!(html, "<h3>{}</h3>", labels::NOT_RUN);
-            legend(html, labels::NOT_RUN_LEGEND);
+            let _ = writeln!(
+                html,
+                "<h3>{}</h3>",
+                labels::say(self.options.locale, labels::NOT_RUN)
+            );
+            legend(
+                html,
+                labels::say(self.options.locale, labels::NOT_RUN_LEGEND),
+            );
             html.push_str("<table>\n");
-            header(html, &[(labels::PART, ""), (labels::REASON, "")]);
+            header(
+                html,
+                &[
+                    (labels::say(self.options.locale, labels::PART), ""),
+                    (labels::say(self.options.locale, labels::REASON), ""),
+                ],
+            );
             for part in not_run {
                 let reasons: Vec<String> =
                     part.reasons.iter().map(|reason| escape(reason)).collect();
@@ -898,38 +1029,60 @@ impl View<'_> {
         if outcomes.is_empty() {
             // Said only when it is true of the whole check.
             if not_run.is_empty() {
-                empty(html, labels::ALL_EVALUATED);
+                empty(
+                    html,
+                    labels::say(self.options.locale, labels::ALL_EVALUATED),
+                );
             }
         } else {
-            legend(html, labels::NOT_EVALUATED_LEGEND);
+            legend(
+                html,
+                labels::say(self.options.locale, labels::NOT_EVALUATED_LEGEND),
+            );
         }
         let located = outcomes.iter().any(|outcome| outcome.location.is_some());
         let mut columns = vec![
-            (labels::NUMBER, "col-number"),
-            (labels::REASON, "col-reason"),
-            (labels::OBJECT, "col-object"),
-            (labels::MESSAGE, ""),
+            (
+                labels::say(self.options.locale, labels::NUMBER),
+                "col-number",
+            ),
+            (
+                labels::say(self.options.locale, labels::REASON),
+                "col-reason",
+            ),
+            (
+                labels::say(self.options.locale, labels::OBJECT),
+                "col-object",
+            ),
+            (labels::say(self.options.locale, labels::MESSAGE), ""),
         ];
         if located {
-            columns.push((labels::LOCATION, "col-location"));
+            columns.push((
+                labels::say(self.options.locale, labels::LOCATION),
+                "col-location",
+            ));
         }
         for (rule, outcomes) in by_rule(outcomes, |outcome: &NotEvaluated| {
             outcome.rule_id.to_string()
         }) {
-            rule_heading(html, Slot::NotEvaluated, &rule);
+            rule_heading(self.options.locale, html, Slot::NotEvaluated, &rule);
             html.push_str("<table class=\"fixed\">\n");
             header(html, &columns);
             for (number, outcome) in outcomes {
                 let _ = write!(
                     html,
                     "<tr><td>{number}</td><td class=\"reason\">{}</td><td>{}</td><td>{}{}</td>",
-                    labels::reason(&outcome.reason),
+                    labels::say(self.options.locale, labels::reason(&outcome.reason)),
                     self.subject(&outcome.scope),
-                    escape(&outcome.message),
+                    escape(outcome.shown_message()),
                     explanation(outcome.explanation.as_ref()),
                 );
                 if located {
-                    let _ = write!(html, "<td>{}</td>", location(outcome.location.as_ref()));
+                    let _ = write!(
+                        html,
+                        "<td>{}</td>",
+                        location(self.options.locale, outcome.location.as_ref())
+                    );
                 }
                 html.push_str("</tr>\n");
             }
@@ -946,15 +1099,22 @@ impl View<'_> {
         if superseded.is_empty() {
             return;
         }
-        let _ = writeln!(html, "<h3>{}</h3>", labels::SUPERSEDED);
-        legend(html, labels::SUPERSEDED_LEGEND);
+        let _ = writeln!(
+            html,
+            "<h3>{}</h3>",
+            labels::say(self.options.locale, labels::SUPERSEDED)
+        );
+        legend(
+            html,
+            labels::say(self.options.locale, labels::SUPERSEDED_LEGEND),
+        );
         html.push_str("<table class=\"fixed\">\n");
         header(
             html,
             &[
-                (labels::OBJECT, ""),
-                (labels::SUPERSEDED_BY, ""),
-                (labels::REASON, ""),
+                (labels::say(self.options.locale, labels::OBJECT), ""),
+                (labels::say(self.options.locale, labels::SUPERSEDED_BY), ""),
+                (labels::say(self.options.locale, labels::REASON), ""),
             ],
         );
         for entry in superseded {
@@ -970,10 +1130,14 @@ impl View<'_> {
     }
 
     fn stale_decisions(&self, html: &mut String) {
-        open_section(html, Slot::StaleDecisions, labels::STALE_DECISIONS);
+        open_section(
+            html,
+            Slot::StaleDecisions,
+            labels::say(self.options.locale, labels::STALE_DECISIONS),
+        );
         let stale = self.report.stale_decisions();
         if stale.is_empty() {
-            empty(html, labels::NO_STALE);
+            empty(html, labels::say(self.options.locale, labels::NO_STALE));
             html.push_str(END_SECTION);
             return;
         }
@@ -981,10 +1145,10 @@ impl View<'_> {
         header(
             html,
             &[
-                (labels::FINDING, ""),
-                (labels::DECISION, ""),
-                (labels::DECIDED_BY, ""),
-                (labels::DECIDED_AT, ""),
+                (labels::say(self.options.locale, labels::FINDING), ""),
+                (labels::say(self.options.locale, labels::DECISION), ""),
+                (labels::say(self.options.locale, labels::DECIDED_BY), ""),
+                (labels::say(self.options.locale, labels::DECIDED_AT), ""),
             ],
         );
         for decision in stale {
@@ -1002,11 +1166,18 @@ impl View<'_> {
     }
 
     fn tables(&self, html: &mut String) {
-        open_section(html, Slot::Tables, labels::TABLES);
+        open_section(
+            html,
+            Slot::Tables,
+            labels::say(self.options.locale, labels::TABLES),
+        );
         if self.report.tables().is_empty() {
-            empty(html, labels::NO_TABLE);
+            empty(html, labels::say(self.options.locale, labels::NO_TABLE));
         } else {
-            legend(html, labels::TABLES_LEGEND);
+            legend(
+                html,
+                labels::say(self.options.locale, labels::TABLES_LEGEND),
+            );
         }
         for table in self.report.tables() {
             self.table(html, table);
@@ -1026,7 +1197,7 @@ impl View<'_> {
         let _ = write!(
             html,
             "<div class=\"wide\">\n<table>\n<thead><tr><th scope=\"col\">{}</th>",
-            labels::SCOPE
+            labels::say(self.options.locale, labels::SCOPE)
         );
         for group in table.group_by() {
             let _ = write!(html, "<th scope=\"col\">{}</th>", escape(group));
@@ -1054,7 +1225,7 @@ impl View<'_> {
                 let _ = write!(html, "<td>{}</td>", escape(group));
             }
             for value in row.values() {
-                html.push_str(&cell(value));
+                html.push_str(&cell(self.options.locale, value));
             }
             html.push_str("</tr>\n");
         }
@@ -1065,20 +1236,24 @@ impl View<'_> {
 
 /// Where the evidence lies and whether it is exact; its source is named
 /// when it is not the subject's own.
-fn evidence(html: &mut String, evidence: &[Evidence], subject: Option<&SourceId>) {
+fn evidence(locale: Locale, html: &mut String, evidence: &[Evidence], subject: Option<&SourceId>) {
     if evidence.is_empty() {
         return;
     }
-    let _ = write!(html, "<p class=\"note\">{}:", labels::EVIDENCE);
+    let _ = write!(
+        html,
+        "<p class=\"note\">{}:",
+        labels::say(locale, labels::EVIDENCE)
+    );
     for entry in evidence {
         html.push_str("<br>");
         if subject != Some(&entry.source) {
             let _ = write!(html, "<code>{}</code> ", escape(&entry.source.to_string()));
         }
         let exactness = if entry.exact {
-            labels::EXACT
+            labels::say(locale, labels::EXACT)
         } else {
-            labels::INEXACT
+            labels::say(locale, labels::INEXACT)
         };
         let _ = write!(
             html,
@@ -1091,7 +1266,7 @@ fn evidence(html: &mut String, evidence: &[Evidence], subject: Option<&SourceId>
 
 /// One table cell: an exact number, an interval as both its bounds, text,
 /// or `not evaluated`.
-fn cell(value: &ReportValue) -> String {
+fn cell(locale: Locale, value: &ReportValue) -> String {
     match value {
         ReportValue::Exact { value } => {
             format!("<td class=\"number exact\">{}</td>", number(*value))
@@ -1102,20 +1277,23 @@ fn cell(value: &ReportValue) -> String {
             number(*upper)
         ),
         ReportValue::Text { value } => format!("<td>{}</td>", escape(value)),
-        ReportValue::Unknown => format!("<td class=\"unknown\">{}</td>", labels::UNKNOWN),
+        ReportValue::Unknown => format!(
+            "<td class=\"unknown\">{}</td>",
+            labels::say(locale, labels::UNKNOWN)
+        ),
     }
 }
 
 /// Storeys and spaces, each by name else by id, and why the location is
 /// incomplete.
-fn location(location: Option<&Location>) -> String {
+fn location(locale: Locale, location: Option<&Location>) -> String {
     let Some(location) = location else {
         return String::new();
     };
     let mut lines = Vec::new();
     for (label, places) in [
-        (labels::STOREY, &location.storeys),
-        (labels::SPACE, &location.spaces),
+        (labels::say(locale, labels::STOREY), &location.storeys),
+        (labels::say(locale, labels::SPACE), &location.spaces),
     ] {
         for place in places {
             let name = place.name.clone().unwrap_or_else(|| place.id.to_string());
@@ -1125,7 +1303,7 @@ fn location(location: Option<&Location>) -> String {
     if let Some(unresolved) = &location.unresolved {
         lines.push(format!(
             "<span class=\"muted\">{}: {}</span>",
-            labels::UNRESOLVED,
+            labels::say(locale, labels::UNRESOLVED),
             escape(unresolved)
         ));
     }
@@ -1134,33 +1312,44 @@ fn location(location: Option<&Location>) -> String {
 
 /// A finding's decision: status, by whom and when, assignment, and its
 /// thread.
-fn decision(decision: Option<&FindingDecision>) -> String {
+fn decision(locale: Locale, decision: Option<&FindingDecision>) -> String {
     let Some(decision) = decision else {
-        return format!("<span class=\"muted\">{}</span>", labels::UNDECIDED);
+        return format!(
+            "<span class=\"muted\">{}</span>",
+            labels::say(locale, labels::UNDECIDED)
+        );
     };
     let mut html = format!(
         "<p>{}</p>",
         labels::decided(
-            decision.status.as_str(),
+            locale,
+            decision.status,
             &escape(&decision.author),
             &decision.date.to_string()
         )
     );
     if decision.evidence == EvidenceCheck::Changed {
-        let _ = write!(html, "<p class=\"changed\">{}</p>", labels::CHANGED);
+        let _ = write!(
+            html,
+            "<p class=\"changed\">{}</p>",
+            labels::say(locale, labels::CHANGED)
+        );
     }
     let mut facts = Vec::new();
     if let Some(assignee) = &decision.assigned_to {
-        facts.push(labels::assigned_to(&escape(assignee)));
+        facts.push(labels::assigned_to(locale, &escape(assignee)));
     }
     if let Some(due) = &decision.due_date {
-        facts.push(labels::due(&due.to_string()));
+        facts.push(labels::due(locale, &due.to_string()));
     }
     if let Some(priority) = &decision.priority {
-        facts.push(labels::priority(&escape(priority)));
+        facts.push(labels::priority(locale, &escape(priority)));
     }
     if !decision.labels.is_empty() {
-        facts.push(labels::labelled(&escape(&decision.labels.join(", "))));
+        facts.push(labels::labelled(
+            locale,
+            &escape(&decision.labels.join(", ")),
+        ));
     }
     if !facts.is_empty() {
         let _ = write!(html, "<p class=\"muted\">{}</p>", facts.join("; "));

@@ -113,6 +113,7 @@ use std::fmt::{self, Write as _};
 use std::str::FromStr;
 
 use axioval_ir::contract::{RuleFolder, RuleSetPackage};
+use axioval_ir::wording::Locale;
 use axioval_ir::{
     DecisionStatus, EvidenceCheck, Finding, FindingDecision, IdentityError, Location, NotEvaluated,
     NotEvaluatedReason, ObjectId, Place, Project, Report, Scope, Severity, Witness, WitnessPoint,
@@ -367,6 +368,12 @@ pub struct Options {
     /// witness are framed as before. `false` writes every topic exactly as
     /// before witnesses existed.
     pub frame_witness: bool,
+    /// The language of the words the sink writes into a topic's
+    /// description. The topic's type, priority, status and labels are a
+    /// vocabulary other tools filter by and an import reads back, so they
+    /// stay English. The messages follow the report's own wordings
+    /// ([`axioval_ir::Report::word`]).
+    pub locale: Locale,
 }
 
 impl Options {
@@ -384,6 +391,7 @@ impl Options {
             isolate: false,
             section_box: false,
             frame_witness: false,
+            locale: Locale::En,
         }
     }
 }
@@ -522,12 +530,18 @@ fn export_with(
     let mut entries = Vec::new();
     let ids = finding_ids(report, project, IFC_GLOBAL_ID_SCHEME).map_err(unknown)?;
     for (finding, id) in report.findings().iter().zip(ids) {
-        entries.push((Entry::finding(finding, (report, project))?, id.uuid()));
+        entries.push((
+            Entry::finding(finding, (report, project), options.locale)?,
+            id.uuid(),
+        ));
     }
     if options.include_not_evaluated {
         let ids = not_evaluated_ids(report, project, IFC_GLOBAL_ID_SCHEME).map_err(unknown)?;
         for (outcome, id) in report.not_evaluated().iter().zip(ids) {
-            entries.push((Entry::not_evaluated(outcome, (report, project))?, id));
+            entries.push((
+                Entry::not_evaluated(outcome, (report, project), options.locale)?,
+                id,
+            ));
         }
     }
 
@@ -606,10 +620,60 @@ enum Uncamered {
     Unbounded(ObjectId),
 }
 
+/// Words of a description, in the options' language.
+fn say(locale: Locale, words: &'static str) -> &'static str {
+    match locale {
+        Locale::En => words,
+        Locale::De => GERMAN
+            .iter()
+            .find(|(english, _)| *english == words)
+            .map_or(words, |(_, german)| german),
+    }
+}
+
+const GERMAN: &[(&str, &str)] = &[
+    ("Rule:", "Regel:"),
+    ("Object:", "Objekt:"),
+    ("Source:", "Quelle:"),
+    ("; no single object", "; kein einzelnes Objekt"),
+    (
+        "Project: no single object or source",
+        "Projekt: kein einzelnes Objekt, keine einzelne Quelle",
+    ),
+    ("Related:", "Weitere Objekte:"),
+    ("exact", "exakt"),
+    ("inexact", "nicht exakt"),
+    ("Evidence", "Nachweis"),
+    ("Why:", "Begründung:"),
+    ("Reason:", "Grund:"),
+    (
+        "; the rule was not evaluated for this source",
+        "; die Regel wurde für diese Quelle nicht ausgewertet",
+    ),
+    (
+        "Object: none; the whole rule was not evaluated",
+        "Objekt: keines; die ganze Regel wurde nicht ausgewertet",
+    ),
+    ("Witness", "Messstelle"),
+    ("to", "bis"),
+    (
+        "; shared region within",
+        "; gemeinsamer Bereich innerhalb von",
+    ),
+    ("missing service", "fehlender Dienst"),
+    ("backend unavailable", "Rechenkern nicht verfügbar"),
+    ("incomplete evidence", "unvollständiger Nachweis"),
+    ("invalid evidence", "ungültiger Nachweis"),
+    ("invalid declaration", "ungültige Deklaration"),
+    ("unbound concept", "nicht zugeordnetes Konzept"),
+    ("not recorded", "nicht erfasst"),
+    ("resource limit", "Ressourcengrenze"),
+];
+
 /// A witness as one description line: what its points stand for, each
 /// point in model coordinates with its deviation, and the outer box of the
 /// shared region.
-fn witness_line(witness: &Witness) -> String {
+fn witness_line(locale: Locale, witness: &Witness) -> String {
     let point = |point: WitnessPoint| {
         let [x, y, z] = point.metres();
         let deviation = point.deviation_metres();
@@ -620,9 +684,11 @@ fn witness_line(witness: &Witness) -> String {
         }
     };
     let mut line = format!(
-        "Witness ({}): {} to {}",
+        "{} ({}): {} {} {}",
+        say(locale, "Witness"),
         witness.kind().name(),
         point(witness.point_a()),
+        say(locale, "to"),
         point(witness.point_b())
     );
     if let Some(extent) = witness.extent() {
@@ -630,7 +696,9 @@ fn witness_line(witness: &Witness) -> String {
         let [x1, y1, z1] = extent.outer().max();
         let _ = write!(
             line,
-            "; shared region within ({x0:.4}, {y0:.4}, {z0:.4}) to ({x1:.4}, {y1:.4}, {z1:.4})"
+            "{} ({x0:.4}, {y0:.4}, {z0:.4}) {} ({x1:.4}, {y1:.4}, {z1:.4})",
+            say(locale, "; shared region within"),
+            say(locale, "to")
         );
     }
     line
@@ -638,11 +706,15 @@ fn witness_line(witness: &Witness) -> String {
 
 /// The deciding path of an expression rule's explanation, one line per
 /// step, after a heading.
-fn explain(description: &mut Vec<String>, explanation: Option<&axioval_ir::Explanation>) {
+fn explain(
+    locale: Locale,
+    description: &mut Vec<String>,
+    explanation: Option<&axioval_ir::Explanation>,
+) {
     let Some(explanation) = explanation else {
         return;
     };
-    description.push("Why:".to_owned());
+    description.push(say(locale, "Why:").to_owned());
     description.extend(
         explanation
             .deciding()
@@ -651,27 +723,43 @@ fn explain(description: &mut Vec<String>, explanation: Option<&axioval_ir::Expla
 }
 
 impl Entry {
-    fn finding(finding: &Finding, known: (&Report, &Project)) -> Result<Self, ExportError> {
+    fn finding(
+        finding: &Finding,
+        known: (&Report, &Project),
+        locale: Locale,
+    ) -> Result<Self, ExportError> {
         let subject = finding.object_id();
         let mut objects: Vec<&ObjectId> = subject.into_iter().collect();
         objects.extend(&finding.related);
         let resolved = Resolved::new(&objects, subject.is_some(), known)?;
         let mut description = vec![
-            finding.message.trim().to_owned(),
-            format!("Rule: {}", finding.rule_id),
+            finding.shown_message().trim().to_owned(),
+            format!("{} {}", say(locale, "Rule:"), finding.rule_id),
             match &finding.scope {
-                Scope::Object(object) => format!("Object: {object}"),
-                Scope::Source(source) => format!("Source: {source}; no single object"),
-                Scope::Project => "Project: no single object or source".to_owned(),
+                Scope::Object(object) => format!("{} {object}", say(locale, "Object:")),
+                Scope::Source(source) => format!(
+                    "{} {source}{}",
+                    say(locale, "Source:"),
+                    say(locale, "; no single object")
+                ),
+                Scope::Project => say(locale, "Project: no single object or source").to_owned(),
             },
         ];
         if !finding.related.is_empty() {
-            description.push(format!("Related: {}", join(&finding.related)));
+            description.push(format!(
+                "{} {}",
+                say(locale, "Related:"),
+                join(&finding.related)
+            ));
         }
-        explain(&mut description, finding.explanation.as_ref());
+        explain(locale, &mut description, finding.explanation.as_ref());
         for evidence in &finding.evidence {
-            let exactness = if evidence.exact { "exact" } else { "inexact" };
-            description.push(format!("Evidence ({exactness}): {}", evidence.locator));
+            let exactness = say(locale, if evidence.exact { "exact" } else { "inexact" });
+            description.push(format!(
+                "{} ({exactness}): {}",
+                say(locale, "Evidence"),
+                evidence.locator
+            ));
         }
         let witnesses: Vec<&Witness> = finding
             .evidence
@@ -689,7 +777,7 @@ impl Entry {
             })
             .reduce(|union, frame| union.union(&frame));
         Ok(Self {
-            title: title(&finding.message, &finding.rule_id.to_string()),
+            title: title(finding.shown_message(), &finding.rule_id.to_string()),
             topic_type: severity(&finding.severity).to_owned(),
             priority: Some(priority(&finding.severity)),
             labels: finding_labels(finding),
@@ -698,7 +786,10 @@ impl Entry {
             selection: resolved.selection,
             framed: objects.into_iter().cloned().collect(),
             witness,
-            witness_lines: witnesses.into_iter().map(witness_line).collect(),
+            witness_lines: witnesses
+                .into_iter()
+                .map(|witness| witness_line(locale, witness))
+                .collect(),
             unanchored: resolved.unanchored,
         })
     }
@@ -706,27 +797,33 @@ impl Entry {
     fn not_evaluated(
         outcome: &NotEvaluated,
         known: (&Report, &Project),
+        locale: Locale,
     ) -> Result<Self, ExportError> {
         let objects: Vec<&ObjectId> = outcome.object_id().into_iter().collect();
         let resolved = Resolved::new(&objects, true, known)?;
-        let reason = reason(&outcome.reason);
+        let reason = say(locale, reason(&outcome.reason));
         let mut description = vec![
-            outcome.message.trim().to_owned(),
-            format!("Rule: {}", outcome.rule_id),
-            format!("Reason: {reason}"),
+            outcome.shown_message().trim().to_owned(),
+            format!("{} {}", say(locale, "Rule:"), outcome.rule_id),
+            format!("{} {reason}", say(locale, "Reason:")),
         ];
         match &outcome.scope {
-            Scope::Object(object) => description.push(format!("Object: {object}")),
+            Scope::Object(object) => {
+                description.push(format!("{} {object}", say(locale, "Object:")));
+            }
             Scope::Source(source) => description.push(format!(
-                "Source: {source}; the rule was not evaluated for this source"
+                "{} {source}{}",
+                say(locale, "Source:"),
+                say(locale, "; the rule was not evaluated for this source")
             )),
             Scope::Project => {
-                description.push("Object: none; the whole rule was not evaluated".to_owned());
+                description
+                    .push(say(locale, "Object: none; the whole rule was not evaluated").to_owned());
             }
         }
-        explain(&mut description, outcome.explanation.as_ref());
+        explain(locale, &mut description, outcome.explanation.as_ref());
         Ok(Self {
-            title: title(&outcome.message, &outcome.rule_id.to_string()),
+            title: title(outcome.shown_message(), &outcome.rule_id.to_string()),
             topic_type: NOT_EVALUATED_TOPIC_TYPE.to_owned(),
             // No severity was decided, so none is claimed.
             priority: None,

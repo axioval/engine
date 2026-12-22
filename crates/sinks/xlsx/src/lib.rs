@@ -39,6 +39,7 @@
 
 use std::collections::BTreeSet;
 
+use axioval_ir::wording::Locale;
 use axioval_ir::{
     EvidenceCheck, Finding, Location, NotEvaluated, NotEvaluatedReason, ObjectId, Project, Report,
     ReportColumn, ReportColumnKind, ReportTable, ReportValue, Scope, Severity,
@@ -88,6 +89,10 @@ pub struct Options {
     pub external_id_scheme: Option<String>,
     /// The workbook's title property.
     pub title: String,
+    /// The language of the sheet name, the headings and the words the sink
+    /// writes itself. The messages follow the report's own wordings
+    /// ([`axioval_ir::Report::word`]).
+    pub locale: Locale,
 }
 
 impl Options {
@@ -99,6 +104,7 @@ impl Options {
             created,
             external_id_scheme: None,
             title: "Check report".to_owned(),
+            locale: Locale::En,
         }
     }
 }
@@ -148,7 +154,7 @@ pub fn export(
     );
     let formats = Formats::new();
     workbook.push_worksheet(findings_sheet(report, project, options, &formats)?);
-    let names = sheet_names(report.tables());
+    let names = sheet_names_beside(report.tables(), say(options.locale, FINDINGS_SHEET));
     for (table, name) in report.tables().iter().zip(names) {
         workbook.push_worksheet(table_sheet(
             report, project, options, &formats, table, &name,
@@ -163,7 +169,12 @@ pub fn export(
 /// among themselves and the [`FINDINGS_SHEET`].
 #[must_use]
 pub fn sheet_names(tables: &[ReportTable]) -> Vec<String> {
-    let mut taken: BTreeSet<String> = BTreeSet::from([FINDINGS_SHEET.to_lowercase()]);
+    sheet_names_beside(tables, FINDINGS_SHEET)
+}
+
+/// [`sheet_names`] beside a findings sheet of the name `findings`.
+fn sheet_names_beside(tables: &[ReportTable], findings: &str) -> Vec<String> {
+    let mut taken: BTreeSet<String> = BTreeSet::from([findings.to_lowercase()]);
     tables
         .iter()
         .map(|table| {
@@ -256,6 +267,67 @@ fn finish(
     Ok(())
 }
 
+/// A word this sink writes, in the workbook's language.
+fn say(locale: Locale, word: &'static str) -> &'static str {
+    match locale {
+        Locale::En => word,
+        Locale::De => GERMAN
+            .iter()
+            .find(|(english, _)| *english == word)
+            .map_or(word, |(_, german)| german),
+    }
+}
+
+const GERMAN: &[(&str, &str)] = &[
+    ("Findings", "Befunde"),
+    ("finding", "Befund"),
+    ("not evaluated", "nicht ausgewertet"),
+    ("exact", "exakt"),
+    ("bounded", "begrenzt"),
+    ("outcome", "Ergebnis"),
+    ("id", "Kennung"),
+    ("rule", "Regel"),
+    ("severity", "Schweregrad"),
+    ("reason", "Grund"),
+    ("scope", "Geltungsbereich"),
+    ("kind", "Art"),
+    ("categories", "Kategorien"),
+    ("message", "Meldung"),
+    ("related", "weitere Objekte"),
+    ("storeys", "Geschosse"),
+    ("spaces", "Räume"),
+    ("location unresolved", "Ort nicht bestimmt"),
+    ("decision", "Entscheidung"),
+    ("decided by", "entschieden von"),
+    ("decided at", "entschieden am"),
+    ("assigned to", "zugewiesen an"),
+    ("due", "fällig"),
+    ("priority", "Priorität"),
+    ("labels", "Kennzeichnungen"),
+    ("since the decision", "seit der Entscheidung"),
+    ("error", "Fehler"),
+    ("warning", "Warnung"),
+    ("info", "Hinweis"),
+    ("missing_service", "fehlender Dienst"),
+    ("backend_unavailable", "Rechenkern nicht verfügbar"),
+    ("incomplete_evidence", "unvollständiger Nachweis"),
+    ("invalid_evidence", "ungültiger Nachweis"),
+    ("invalid_declaration", "ungültige Deklaration"),
+    ("resource_limit", "Ressourcengrenze"),
+    ("unbound_concept", "nicht zugeordnetes Konzept"),
+    ("not_recorded", "nicht erfasst"),
+    ("open", "offen"),
+    ("accepted", "akzeptiert"),
+    ("rejected", "abgelehnt"),
+    ("unchanged", "unverändert"),
+    ("changed", "geändert"),
+    ("unknown", "unbekannt"),
+    ("undecided", "ohne Entscheidung"),
+    ("lower", "untere Grenze"),
+    ("upper", "obere Grenze"),
+    ("exactness", "Genauigkeit"),
+];
+
 fn findings_sheet(
     report: &Report,
     project: &Project,
@@ -263,11 +335,11 @@ fn findings_sheet(
     formats: &Formats,
 ) -> Result<Worksheet, ExportError> {
     let mut sheet = Worksheet::new();
-    sheet.set_name(FINDINGS_SHEET)?;
+    sheet.set_name(say(options.locale, FINDINGS_SHEET))?;
     let mut header: Vec<String> = [
         "outcome", "id", "rule", "severity", "reason", "scope", "kind",
     ]
-    .map(str::to_owned)
+    .map(|text| say(options.locale, text).to_owned())
     .to_vec();
     if let Some(scheme) = &options.external_id_scheme {
         header.push(scheme.clone());
@@ -289,7 +361,7 @@ fn findings_sheet(
             "labels",
             "since the decision",
         ]
-        .map(str::to_owned),
+        .map(|text| say(options.locale, text).to_owned()),
     );
     text_row(&mut sheet, 0, &header, Some(&formats.header))?;
     let mut row = 0;
@@ -390,20 +462,20 @@ fn finding_cells(
     finding: &Finding,
 ) -> Vec<String> {
     let mut cells = vec![
-        FINDING.to_owned(),
+        say(options.locale, FINDING).to_owned(),
         finding.id.map(|id| id.to_string()).unwrap_or_default(),
         finding.rule_id.to_string(),
-        severity(&finding.severity).to_owned(),
+        say(options.locale, severity(&finding.severity)).to_owned(),
         String::new(),
     ];
     cells.extend(subject(report, project, options, &finding.scope));
     cells.push(finding.categories.join(" / "));
-    cells.push(finding.message.clone());
+    cells.push(finding.shown_message().to_owned());
     cells.push(objects(&finding.related));
     cells.extend(location(finding.location.as_ref()));
     match &finding.decision {
         Some(decision) => cells.extend([
-            decision.status.as_str().to_owned(),
+            say(options.locale, decision.status.as_str()).to_owned(),
             decision.author.clone(),
             decision.date.to_string(),
             decision.assigned_to.clone().unwrap_or_default(),
@@ -414,14 +486,17 @@ fn finding_cells(
                 .unwrap_or_default(),
             decision.priority.clone().unwrap_or_default(),
             decision.labels.join(", "),
-            match decision.evidence {
-                EvidenceCheck::Unchanged => "unchanged",
-                EvidenceCheck::Changed => "changed",
-                EvidenceCheck::Unknown => "unknown",
-            }
+            say(
+                options.locale,
+                match decision.evidence {
+                    EvidenceCheck::Unchanged => "unchanged",
+                    EvidenceCheck::Changed => "changed",
+                    EvidenceCheck::Unknown => "unknown",
+                },
+            )
             .to_owned(),
         ]),
-        None => cells.push("undecided".to_owned()),
+        None => cells.push(say(options.locale, "undecided").to_owned()),
     }
     cells
 }
@@ -433,22 +508,22 @@ fn not_evaluated_cells(
     outcome: &NotEvaluated,
 ) -> Vec<String> {
     let mut cells = vec![
-        NOT_EVALUATED.to_owned(),
+        say(options.locale, NOT_EVALUATED).to_owned(),
         String::new(),
         outcome.rule_id.to_string(),
         String::new(),
-        reason(&outcome.reason).to_owned(),
+        say(options.locale, reason(&outcome.reason)).to_owned(),
     ];
     cells.extend(subject(report, project, options, &outcome.scope));
     cells.push(String::new());
-    cells.push(outcome.message.clone());
+    cells.push(outcome.shown_message().to_owned());
     cells.push(String::new());
     cells.extend(location(outcome.location.as_ref()));
     cells
 }
 
 /// The header cells of one table column: one for text, three for numbers.
-fn column_header(column: &ReportColumn) -> Vec<String> {
+fn column_header(locale: Locale, column: &ReportColumn) -> Vec<String> {
     if column.kind == ReportColumnKind::Text {
         return vec![column.id.clone()];
     }
@@ -457,9 +532,9 @@ fn column_header(column: &ReportColumn) -> Vec<String> {
         .map(|unit| format!(" [{unit}]"))
         .unwrap_or_default();
     vec![
-        format!("{} lower{unit}", column.id),
-        format!("{} upper{unit}", column.id),
-        format!("{} exactness", column.id),
+        format!("{} {}{unit}", column.id, say(locale, "lower")),
+        format!("{} {}{unit}", column.id, say(locale, "upper")),
+        format!("{} {}", column.id, say(locale, "exactness")),
     ]
 }
 
@@ -476,20 +551,29 @@ fn table_sheet(
     sheet.write_string_with_format(
         0,
         0,
-        format!(
-            "Rule {} · table {} · shaded cells were not evaluated",
-            table.rule_id(),
-            table.name()
-        ),
+        match options.locale {
+            Locale::En => format!(
+                "Rule {} · table {} · shaded cells were not evaluated",
+                table.rule_id(),
+                table.name()
+            ),
+            Locale::De => format!(
+                "Regel {} · Tabelle {} · schattierte Zellen wurden nicht ausgewertet",
+                table.rule_id(),
+                table.name()
+            ),
+        },
         &formats.title,
     )?;
-    let mut header = vec!["scope".to_owned(), "kind".to_owned()];
+    let mut header = ["scope", "kind"]
+        .map(|text| say(options.locale, text).to_owned())
+        .to_vec();
     if let Some(scheme) = &options.external_id_scheme {
         header.push(scheme.clone());
     }
     header.extend(table.group_by().iter().cloned());
     for column in table.columns() {
-        header.extend(column_header(column));
+        header.extend(column_header(options.locale, column));
     }
     text_row(&mut sheet, 1, &header, Some(&formats.header))?;
     let mut row = 1;
@@ -512,13 +596,13 @@ fn table_sheet(
                 ReportValue::Exact { value } => {
                     sheet.write_number(row, column, *value)?;
                     sheet.write_number(row, column + 1, *value)?;
-                    sheet.write_string(row, column + 2, EXACT)?;
+                    sheet.write_string(row, column + 2, say(options.locale, EXACT))?;
                     column += 3;
                 }
                 ReportValue::Interval { lower, upper } => {
                     sheet.write_number(row, column, *lower)?;
                     sheet.write_number(row, column + 1, *upper)?;
-                    sheet.write_string(row, column + 2, BOUNDED)?;
+                    sheet.write_string(row, column + 2, say(options.locale, BOUNDED))?;
                     column += 3;
                 }
                 ReportValue::Unknown if numeric => {
@@ -527,7 +611,7 @@ fn table_sheet(
                     sheet.write_string_with_format(
                         row,
                         column + 2,
-                        NOT_EVALUATED,
+                        say(options.locale, NOT_EVALUATED),
                         &formats.unknown,
                     )?;
                     column += 3;

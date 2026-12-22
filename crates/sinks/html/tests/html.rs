@@ -335,6 +335,7 @@ fn full() -> (Report, Options) {
         reason: SupersessionReason::new(SupersessionKind::ById, "same id and body"),
     }];
     let options = Options {
+        locale: axioval_ir::wording::Locale::En,
         title: "Ground floor".to_owned(),
         inputs: vec![
             Input {
@@ -416,6 +417,7 @@ fn what_was_not_evaluated_is_counted_wherever_the_status_is() {
     // A part of the check that did not run: never a pass, though the
     // report itself is clean.
     let options = Options {
+        locale: axioval_ir::wording::Locale::En,
         not_run: full().1.not_run,
         ..options()
     };
@@ -541,6 +543,7 @@ fn hostile_text_stays_text_everywhere() {
         ..Report::default()
     };
     let options = Options {
+        locale: axioval_ir::wording::Locale::En,
         title: evil(),
         date: evil(),
         external_id_scheme: Some("ifc-globalid".to_owned()),

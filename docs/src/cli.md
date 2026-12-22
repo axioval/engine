@@ -1876,7 +1876,8 @@ with its curved face (a niche on the inner face, an opening through the
 whole thickness, or one a unit in the last place off it) is no longer
 refused: the exact boolean reads the coincident faces as one surface within
 tolerance (axiolid/kernel#324) and the wall is measured within its
-certified deviation (#403). Since axiolid-mesh-compile 0.3.28 a curved wall
+certified deviation (#403), a wide one where the mesh keeps skins across the
+opening (#413, below). Since axiolid-mesh-compile 0.3.28 a curved wall
 whose openings abut each other, one side reaching micrometres to just under
 a millimetre past its neighbour's, or reach just past the wall's ends, is
 no longer refused as an "exact boolean with a point too close to a face
@@ -1905,24 +1906,24 @@ axiolid/kernel#492): no part of the body lies farther from the mesh, and no
 part of the mesh farther from the body. Every measurement is widened by it,
 which holds the true value only if the mesh has no material elsewhere
 (#413). A disk swept along an ellipse, a B-spline or an elevated or banked
-curve, and one whose corner is mitred beside an arc, are certified from the
-body to the mesh only. Such a body is unmeasured by that name (`… but not
+curve, one whose corner is mitred beside an arc, and a boolean whose result
+has an elliptical or B-spline face (a wall with an elliptical window,
+axiolid/kernel#514) are certified from the body to the mesh only. Such a body is unmeasured by that name (`… but not
 how far its mesh may lie from the surface (a tube along a curve: ellipse), so
 nothing is measured on it`), and lies within its mesh's box grown by the bound, so
 only what that box reaches is left open. None of the 52,513 bodies measured in
 25 models was one.
 
-**Known gap.** A boolean whose result is curved is still declared within the
-bound of the one direction: the compiler measures its mesh against the exact
-result one way only (axiolid/kernel#348), so material the mesh might have
-and the body lacks would not show. Refusing these would leave every wall with
-a round window unmeasured, so they stay measured until the kernel certifies
-the other way.
+A width beyond the 1 mm asked for is the mesh's fault, not the body's: material
+left in a cut, such as skins where an opening's round face lies on the wall's
+and the two are divided at different angles. The body is declared within it, so
+what is read of it stays true but may be too wide to decide a rule.
 
 A boolean whose result is curved (a wall with a round window, an I-beam cut
 by round holes, a roof-clipped wall with a round window) is certified by
-measuring its mesh against the kernel's exact result of the same boolean
-(axiolid/kernel#235); its bound reads close to the 1 mm asked. Where it
+measuring its mesh against the kernel's exact result of the same boolean, both
+ways where that result has planes, cylinders, cones, spheres and tori only
+(axiolid/kernel#235, #348); its bound reads close to the 1 mm asked. Where it
 certifies none, the body is unmeasured with the paths it names, never
 declared within a tolerance nothing proves: a boolean the exact compiler
 refuses (a union; a hole a fraction of the tolerance off a turned beam's
@@ -1938,10 +1939,10 @@ the elliptical cylinder it sweeps (axiolid/kernel#280), so an oblique round
 column is measured and has an exact boundary; an oblique ellipse is
 refused by the kernel by name (`oblique ellipse extrusion`). The kernel's
 exact boolean cuts those elliptical-cylinder walls since
-axiolid-mesh-compile 0.3.19 (axiolid/kernel#287), so a slab less an
-oblique round shaft or rounded opening, cut up through it or down from
-above it, and an oblique rounded member clipped by a half-space are
-certified and measured. An extrusion whose direction lies within
+axiolid-mesh-compile 0.3.19 (axiolid/kernel#287), but the mesh of such a cut
+is certified one way only (axiolid/kernel#514): a slab less an oblique round
+shaft or rounded opening, or an oblique rounded member clipped by a
+half-space, is unmeasured by that name. An extrusion whose direction lies within
 the tolerance of its profile's plane sweeps no volume and is refused by
 the kernel by name (`extrusion direction in the profile plane`,
 axiolid/kernel#281). A round hole touching a planar face (a web

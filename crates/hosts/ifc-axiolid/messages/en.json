@@ -1,4 +1,5 @@
 {
+  "a-boolean-whose-result-has-an-elliptical-or": "a boolean whose result has an elliptical or B-spline face",
   "a-circulararc-whose-radii-differ-or-are-zero": "a CIRCULARARC whose radii differ or are zero has no curvature to read",
   "a-constantgradient-that-states-a-radius-of-m": "a CONSTANTGRADIENT that states a radius of {radius} m has no curvature to read",
   "a-copy-of-kept-by-the-derived-source": "a copy of {original} kept by the derived source `{source}`, its body the original's within {tolerance} m",

@@ -156,8 +156,7 @@ pub enum GeometryFidelity {
     /// farther than `chord_deviation_metres` from the mesh, and no point of
     /// the mesh farther from the true surface. A host declares a mesh only
     /// where both hold (#413), since every measurement is widened by the
-    /// deviation; the IFC bridge states the one gap it leaves, booleans with
-    /// a curved result.
+    /// deviation.
     Tessellated { chord_deviation_metres: f64 },
 }
 

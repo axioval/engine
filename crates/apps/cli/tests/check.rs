@@ -21422,8 +21422,11 @@ fn with_geometry_a_curved_wall_whose_opening_is_refused_is_bounded_by_its_uncut_
 /// #403: the same wall with its niche flush on the inner face is measured
 /// since the exact boolean reads the two inner faces as one surface
 /// (axiolid/kernel#324), so neither room is left undecided by it: the room
-/// inside the ring holds the circle, and the room the wall's corner cuts
-/// is decided by the wall's measured body.
+/// inside the ring holds the circle. The room the wall crosses is left open:
+/// the wall's mesh keeps skins across the niche, which the mesh compiler
+/// measures since axiolid-mesh-compile 0.3.53 (axiolid/kernel#348), so the
+/// wall is declared within the niche's depth (#413). It was decided within a
+/// bound that did not cover them, and is again once the mesh is clean.
 #[test]
 fn with_geometry_a_curved_wall_with_a_flush_niche_is_measured() {
     let case = Case::new("geometry-free-floor-flush-niche");
@@ -21437,8 +21440,8 @@ fn with_geometry_a_curved_wall_with_a_flush_niche_is_measured() {
     };
     for args in [&[][..], &["--no-exact-boundaries"][..]] {
         // Inside the ring, and x and y 2.5 to 4.5, where the wall crosses
-        // the room and leaves no 1.5 m circle: the largest lies beyond it.
-        for (centre, side, code) in [(1.5, 3.0, 0), (3.5, 2.0, 3)] {
+        // the room.
+        for (centre, side, code) in [(1.5, 3.0, 0), (3.5, 2.0, 4)] {
             let (output, result) = turning_circle(&case, &room(centre, side), args);
             assert_eq!(
                 output.status.code(),
@@ -21448,21 +21451,14 @@ fn with_geometry_a_curved_wall_with_a_flush_niche_is_measured() {
             );
             let reasons = unmeasured_reasons(&result);
             assert!(reasons.is_empty(), "{args:?} {centre}: {reasons:?}");
+            let open = not_evaluated_messages(&result);
             assert_eq!(
-                not_evaluated_messages(&result),
-                Vec::<String>::new(),
+                open.len(),
+                usize::from(code == 4),
                 "{args:?} {centre}: {result:#}"
             );
             let findings = finding_messages(&result);
-            assert!(
-                if code == 0 {
-                    findings.is_empty()
-                } else {
-                    findings.len() == 1
-                        && findings[0].1.starts_with("NO_FREE_FLOOR_SPACE_FOR_CIRCLE")
-                },
-                "{args:?} {centre}: {findings:?}"
-            );
+            assert!(findings.is_empty(), "{args:?} {centre}: {findings:?}");
         }
     }
 }
@@ -25635,7 +25631,9 @@ fn with_geometry_bodies_cut_down_against_their_profile_normal_are_certified() {
 /// 0.3.19 the exact boolean cuts the oblique elliptical-cylinder walls
 /// (axiolid/kernel#287), so the member under the half-space clip (#356)
 /// and the slab #306 less a sheared round opening, cut up through it or
-/// down from above it, are certified against it and measured. An oblique
+/// down from above it, are certified against it, but from the body to the
+/// mesh only while the result has an elliptical face (axiolid/kernel#514):
+/// they are unmeasured by that name (#413). An oblique
 /// ellipse under the clip is refused as a basis the kernel does not lower.
 /// A direction in the profile plane is refused by the mesh compiler by
 /// name (#281), alone and clipped. A sheared profile of straight edges is
@@ -25649,12 +25647,23 @@ fn with_geometry_oblique_extrusions_are_built_or_refused_by_the_kernel() {
         result
     };
     let unmeasured = |model: &str| unmeasured_reasons(&measured(model));
-    // Everything is measured, `curved` bodies (of the slab, the clipped
-    // member and the plain one) certified as tessellated; the crossing
-    // walls are planar and exact.
-    let certified = |name: &str, model: &str, curved: u64| {
+    // `curved` bodies (of the slab, the clipped member and the plain one) are
+    // certified as tessellated, `one_way` is certified one way only and
+    // unmeasured; the crossing walls are planar and exact.
+    let certified = |name: &str, model: &str, curved: u64, one_way: Option<&str>| {
         let result = measured(model);
-        assert_eq!(unmeasured_reasons(&result), BTreeMap::new(), "{name}");
+        let reasons = unmeasured_reasons(&result);
+        assert_eq!(
+            reasons.keys().map(String::as_str).collect::<Vec<_>>(),
+            Vec::from_iter(one_way),
+            "{name}: {reasons:#?}"
+        );
+        assert!(
+            reasons
+                .values()
+                .all(|reason| reason.contains("an elliptical or B-spline face")),
+            "{name}: {reasons:#?}"
+        );
         assert_eq!(
             result["geometry"]["tessellated"], curved,
             "{name}: {result:#}"
@@ -25667,12 +25676,16 @@ fn with_geometry_oblique_extrusions_are_built_or_refused_by_the_kernel() {
         )
     };
 
-    for (profile, curved) in [
-        ("IFCROUNDEDRECTANGLEPROFILEDEF(.AREA.,$,#342,1.,0.6,0.1)", 3),
-        ("IFCCIRCLEPROFILEDEF(.AREA.,$,#342,0.3)", 3),
-        ("IFCRECTANGLEPROFILEDEF(.AREA.,$,#342,1.,0.6)", 1),
+    for (profile, curved, one_way) in [
+        (
+            "IFCROUNDEDRECTANGLEPROFILEDEF(.AREA.,$,#342,1.,0.6,0.1)",
+            2,
+            Some("#356"),
+        ),
+        ("IFCCIRCLEPROFILEDEF(.AREA.,$,#342,0.3)", 2, Some("#356")),
+        ("IFCRECTANGLEPROFILEDEF(.AREA.,$,#342,1.,0.6)", 1, None),
     ] {
-        certified(profile, &member(profile), curved);
+        certified(profile, &member(profile), curved, one_way);
     }
     let ellipse = unmeasured(&member("IFCELLIPSEPROFILEDEF(.AREA.,$,#342,0.4,0.2)"));
     assert_eq!(
@@ -25703,8 +25716,8 @@ fn with_geometry_oblique_extrusions_are_built_or_refused_by_the_kernel() {
             "IFCDIRECTION((0.3,-0.2,1.))",
             "IFCDIRECTION((0.3,-0.2,-1.))",
         );
-    certified("opening up", &up, 3);
-    certified("opening down", &down, 3);
+    certified("opening up", &up, 2, Some("#306"));
+    certified("opening down", &down, 2, Some("#306"));
 
     let in_plane = unmeasured(&cut_down_bodies("(1.,0.,0.)"));
     let refused = "mesh compilation refused: backend `scalar-generate` cannot apply Sweep to \

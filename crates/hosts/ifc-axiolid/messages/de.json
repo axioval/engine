@@ -1,4 +1,5 @@
 {
+  "a-boolean-whose-result-has-an-elliptical-or": "eine boolesche Operation, deren Ergebnis eine elliptische oder B-Spline-Fläche hat",
   "a-circulararc-whose-radii-differ-or-are-zero": "ein CIRCULARARC, dessen Radien verschieden oder null sind, hat keine lesbare Krümmung",
   "a-constantgradient-that-states-a-radius-of-m": "ein CONSTANTGRADIENT mit angegebenem Radius von {radius} m hat keine lesbare Krümmung",
   "a-copy-of-kept-by-the-derived-source": "eine Kopie von {original} in der abgeleiteten Quelle `{source}`; ihr Körper stimmt auf {tolerance} m mit dem des Originals überein",

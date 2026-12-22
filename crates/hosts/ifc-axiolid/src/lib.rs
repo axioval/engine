@@ -168,7 +168,9 @@ use axiolid_mesh_compile::{
     DeviationBound, DeviationContribution, DeviationPath, DeviationReport, ReferenceMeshCompiler,
 };
 use axiolid_mesh_compile_contract::MeshCompiler;
-use axiolid_model::{GeometryGraph, GeometryNode, NodeId, SolidOperation, SurfaceRelation};
+use axiolid_model::{
+    GeometryGraph, GeometryGraphBuilder, GeometryNode, NodeId, SolidOperation, SurfaceRelation,
+};
 use axiolid_primitive::Primitive;
 use axiolid_profile::{Profile, SectionProfile};
 use axiolid_surface::Surface;
@@ -4386,8 +4388,8 @@ enum Fit {
     Exact,
     /// Curved: every point of the true surface lies within this many
     /// metres of the mesh, and every point of the mesh within as many of the
-    /// true surface, as the compiler certifies it both ways. A boolean with
-    /// a curved result is certified the first way only ([`declared_width`]).
+    /// true surface, as the compiler certifies it both ways
+    /// ([`declared_width`]).
     Within(f64),
 }
 
@@ -4413,8 +4415,7 @@ enum Certified {
 /// as returned, and both ways (`DeviationReport::two_sided`, #413): a
 /// service widens what it reads of the mesh by the deviation, which holds
 /// the true value only where the mesh has no material farther off either. A
-/// mesh certified one way only is refused by name, but for a boolean with a
-/// curved result ([`declared_width`]). A boolean is certified by measuring
+/// mesh certified one way only is refused by name ([`declared_width`]). A boolean is certified by measuring
 /// its mesh against the exact compiler's result (#235: a wall with a round window, a beam cut by
 /// round holes, a wall clipped by its roof), which costs time per curved
 /// boolean. A mesh it cannot bound (`Unbounded`: a boolean the exact
@@ -4607,6 +4608,15 @@ fn compile_unplaced(
         };
         return Ok((outcome.mesh, Certified::Fit(fit)));
     }
+    // No operand is warped here, so a faceted one is its triangles.
+    let meshed = if leaves.under_boolean.is_empty() || leaves.outside_boolean {
+        None
+    } else {
+        faceted_as_meshes(backend, graph, root, &options)
+    };
+    let (graph, root) = meshed
+        .as_ref()
+        .map_or((graph, root), |(graph, root)| (graph, *root));
     let (outcome, report) = backend
         .compile_mesh_with_deviation(graph, root, &options)
         .map_err(|error| compilation_refused(&error))?;
@@ -4646,14 +4656,11 @@ struct Undeclared {
 /// true value only if the mesh has no material farther from the body
 /// either (#413). Where the compiler certifies one direction only, the
 /// width is refused by the name of the part without the other: a tube along
-/// an ellipse, a B-spline or an elevated or banked curve, and a corner
-/// mitred beside an arc.
-///
-/// **Known gap:** a boolean whose exact result has a curved face (a round
-/// window, a beam's round hole, a curved wall's opening) is still declared
-/// within its one-sided bound ([`curved_boolean`]). Its mesh is measured
-/// against the exact result one way only until axiolid/kernel#348, and
-/// refusing it would leave many ordinary elements unmeasured.
+/// an ellipse, a B-spline or an elevated or banked curve, a corner mitred
+/// beside an arc, and a boolean whose exact result has an elliptical or
+/// B-spline face (axiolid/kernel#514). One with cylinders, cones, spheres
+/// and tori among its faces, a round window or a beam's round hole, is
+/// measured both ways (axiolid/kernel#348).
 fn declared_width(report: &DeviationReport) -> Result<f64, Undeclared> {
     let certified = |bound: Option<f64>| bound.filter(|bound| bound.is_finite() && *bound >= 0.0);
     if let Some(width) = certified(report.two_sided) {
@@ -4665,20 +4672,10 @@ fn declared_width(report: &DeviationReport) -> Result<f64, Undeclared> {
             why: uncertified(report),
         });
     };
-    let one_way: Vec<_> = report
+    let parts: BTreeSet<String> = report
         .contributions
         .iter()
         .filter(|contribution| contribution.mesh_to_exact.is_none())
-        .collect();
-    if one_way
-        .iter()
-        .all(|contribution| curved_boolean(contribution))
-    {
-        return Ok(near);
-    }
-    let parts: BTreeSet<String> = one_way
-        .into_iter()
-        .filter(|contribution| !curved_boolean(contribution))
         .map(part_name)
         .collect();
     Err(Undeclared {
@@ -4691,16 +4688,7 @@ fn declared_width(report: &DeviationReport) -> Result<f64, Undeclared> {
     })
 }
 
-/// Whether a part certified one way only is a boolean whose exact result
-/// has a curved face, the known gap of [`declared_width`]: a boolean with an
-/// all-planar result is measured both ways, and one that is not measured
-/// has no bound at all. Once axiolid/kernel#348 certifies the other
-/// direction none is left, and this function goes.
-fn curved_boolean(contribution: &DeviationContribution) -> bool {
-    contribution.path == DeviationPath::Boolean
-}
-
-/// A part of a report as a reason names it.
+/// A part of a report certified one way only, as a reason names it.
 fn part_name(contribution: &DeviationContribution) -> String {
     let path = match contribution.path {
         DeviationPath::SweptDisk => "a tube along a curve",
@@ -4708,6 +4696,10 @@ fn part_name(contribution: &DeviationContribution) -> String {
         DeviationPath::SurfaceCurveSweep => "a profile swept along a surface",
         DeviationPath::StationedSpine | DeviationPath::SectionedSpine => "sections along a curve",
         DeviationPath::BRepFace => "a face of a boundary representation",
+        // The detail says how it was measured, not what is curved.
+        DeviationPath::Boolean => {
+            return "a boolean whose result has an elliptical or B-spline face".to_owned();
+        }
         _ => "a curved part",
     };
     if contribution.detail.is_empty() {
@@ -4746,6 +4738,11 @@ fn warped_boolean(
     let options = ExecutionOptions::new(TOLERANCE);
     let reach = warped::reach(backend, graph, root, warped, &options)?;
     let chord = (4.0 * width).clamp(LEAST_CHORD, TOLERANCE.linear());
+    let meshed = faceted_as_meshes(backend, graph, root, &options);
+    let flattened = if meshed.is_some() { width } else { 0.0 };
+    let (graph, root) = meshed
+        .as_ref()
+        .map_or((graph, root), |(graph, root)| (graph, *root));
     let (outcome, report) = backend
         .compile_mesh_with_deviation(
             graph,
@@ -4768,7 +4765,112 @@ fn warped_boolean(
             })
             .unwrap_or("the mesh compiler bounds the boolean one way only")
     })?;
-    Ok((outcome.mesh, Fit::Within((reach + measured).next_up())))
+    Ok((
+        outcome.mesh,
+        Fit::Within((reach + measured + flattened).next_up()),
+    ))
+}
+
+/// The part of `graph` under `root` with every planar B-rep replaced by the
+/// triangles the compiler makes of it, and its root there. `None` where none
+/// is to be replaced, or a node is of a kind not copied here.
+///
+/// The exact compiler, which a report measures booleans against, reads a
+/// faceted operand as those triangles itself. Since axiolid-mesh-compile
+/// 0.3.52 it refuses one whose plane faces it reports a rounding error off
+/// their planes (5e-17 m for a box whose corners are no binary fractions) as
+/// neither plane nor warped, so the operand is handed over as the mesh. The
+/// report then lacks the operand's own bound: the caller adds the width of
+/// its warped faces.
+fn faceted_as_meshes(
+    backend: &Compiler,
+    graph: &GeometryGraph,
+    root: NodeId,
+    options: &ExecutionOptions,
+) -> Option<(GeometryGraph, NodeId)> {
+    let mut copy = FacetedCopy {
+        backend,
+        graph,
+        options,
+        builder: GeometryGraphBuilder::new(),
+        copied: BTreeMap::new(),
+        replaced: false,
+        budget: NODE_BUDGET,
+    };
+    let root = copy.node(root)?;
+    let graph = copy.builder.finish(vec![root]).ok()?;
+    copy.replaced.then_some((graph, root))
+}
+
+struct FacetedCopy<'a> {
+    backend: &'a Compiler,
+    graph: &'a GeometryGraph,
+    options: &'a ExecutionOptions,
+    builder: GeometryGraphBuilder,
+    copied: BTreeMap<usize, NodeId>,
+    replaced: bool,
+    budget: usize,
+}
+
+impl FacetedCopy<'_> {
+    fn node(&mut self, id: NodeId) -> Option<NodeId> {
+        if let Some(copied) = self.copied.get(&id.index()) {
+            return Some(*copied);
+        }
+        self.budget = self.budget.checked_sub(1)?;
+        let mut node = self.graph.get(id)?.clone();
+        match &mut node {
+            GeometryNode::BRep(_) if planar(self.graph, id, &mut NODE_BUDGET.clone()) => {
+                self.replaced = true;
+                node = GeometryNode::TriMesh(
+                    self.backend
+                        .compile_mesh(self.graph, id, self.options)
+                        .ok()?,
+                );
+            }
+            GeometryNode::TriMesh(_)
+            | GeometryNode::PolygonMesh(_)
+            | GeometryNode::BoundingBox(_)
+            | GeometryNode::HalfSpace(_)
+            | GeometryNode::Primitive(_)
+            | GeometryNode::Curve2(_)
+            | GeometryNode::Profile(_) => {}
+            GeometryNode::Instance(instance) => instance.source = self.node(instance.source)?,
+            GeometryNode::Collection(children) => {
+                for child in children {
+                    *child = self.node(*child)?;
+                }
+            }
+            GeometryNode::SolidOperation(
+                SolidOperation::Extrusion { profile, .. }
+                | SolidOperation::Revolution { profile, .. },
+            ) => *profile = self.node(*profile)?,
+            GeometryNode::SolidOperation(
+                SolidOperation::Boolean {
+                    left: one,
+                    right: other,
+                    ..
+                }
+                | SolidOperation::BoundedHalfSpace {
+                    half_space: one,
+                    boundary: other,
+                    ..
+                }
+                | SolidOperation::BoundedHalfSpaceAlongZ {
+                    half_space: one,
+                    boundary: other,
+                    ..
+                },
+            ) => {
+                *one = self.node(*one)?;
+                *other = self.node(*other)?;
+            }
+            _ => return None,
+        }
+        let copied = self.builder.push(node).ok()?;
+        self.copied.insert(id.index(), copied);
+        Some(copied)
+    }
 }
 
 /// A length well below a metre, in the unit that shows it to three digits:
@@ -7038,10 +7140,12 @@ mod tests {
         (builder.finish(vec![root]).unwrap(), root)
     }
 
-    /// A plate of 1 m by 1 m by 0.2 m less a round hole of radius 0.25 m.
-    fn plate_with_a_round_hole() -> (axiolid_model::GeometryGraph, axiolid_model::NodeId) {
+    /// A plate of 1 m by 1 m by 0.2 m less `hole` through it.
+    fn plate_with_a_hole(
+        hole: axiolid_profile::Profile,
+    ) -> (axiolid_model::GeometryGraph, axiolid_model::NodeId) {
         use axiolid_model::{GeometryGraphBuilder, GeometryNode, SolidOperation};
-        use axiolid_profile::{CircleProfile, Profile, RectangleProfile};
+        use axiolid_profile::{Profile, RectangleProfile};
         let mut builder = GeometryGraphBuilder::new();
         let mut extruded = |profile, depth| {
             let profile = builder.push(GeometryNode::Profile(profile)).unwrap();
@@ -7063,13 +7167,7 @@ mod tests {
             }),
             0.2,
         );
-        let right = extruded(
-            Profile::Circle(CircleProfile {
-                radius: 0.25,
-                thickness: None,
-            }),
-            0.2,
-        );
+        let right = extruded(hole, 0.2);
         let root = builder
             .push(GeometryNode::SolidOperation(SolidOperation::Boolean {
                 left,
@@ -7133,30 +7231,46 @@ mod tests {
         assert!((0..2).all(|axis| min[axis] - near <= end[axis] && end[axis] <= max[axis] + near));
     }
 
-    /// The known gap of #413: a boolean with a curved result is declared
-    /// within a bound certified one way until axiolid/kernel#348. When this
-    /// fails because the report certifies both ways, `curved_boolean` and
-    /// what the documentation says of it go.
+    /// A boolean with a round cut is certified both ways
+    /// (axiolid/kernel#348) and declared; one with an elliptical cut is
+    /// certified one way (axiolid/kernel#514) and refused by name, and so is
+    /// a whole with such a part beside one certified both ways.
     #[test]
-    fn a_curved_boolean_is_declared_within_its_one_sided_bound() {
+    fn a_boolean_with_an_elliptical_cut_is_not_measured_and_a_round_one_is() {
+        use axiolid_profile::{CircleProfile, EllipseProfile, Profile};
         let backend = ifc_geometry::compile::default_backend();
-        let (graph, root) = plate_with_a_round_hole();
-        let (_, report) = backend
+        let round = Profile::Circle(CircleProfile {
+            radius: 0.25,
+            thickness: None,
+        });
+        let (graph, root) = plate_with_a_hole(round);
+        assert!(matches!(
+            super::compile(&backend, &graph, root, 0.0),
+            Ok((_, super::Fit::Within(width))) if width <= 2.0 * super::TOLERANCE.linear()
+        ));
+        let (_, mut beside) = backend
             .compile_mesh_with_deviation(
                 &graph,
                 root,
                 &super::ExecutionOptions::new(super::TOLERANCE),
             )
             .unwrap();
-        assert_eq!(report.two_sided, None, "{report:?}");
-        assert_eq!(super::declared_width(&report).ok(), report.bound);
-        // Beside a part that is certified one way for another reason, the
-        // whole is refused, naming that part alone.
-        let mut beside = report;
+        let elliptical = Profile::Ellipse(EllipseProfile {
+            semi_axis_x: 0.3,
+            semi_axis_y: 0.2,
+        });
+        let (graph, root) = plate_with_a_hole(elliptical);
+        let refused = super::compile(&backend, &graph, root, 0.0).unwrap_err();
+        assert!(
+            refused.contains("(a boolean whose result has an elliptical or B-spline face)"),
+            "{refused}"
+        );
         let mut tube = beside.contributions[0];
         tube.path = axiolid_mesh_compile::DeviationPath::SweptDisk;
         tube.detail = "";
+        tube.mesh_to_exact = None;
         beside.contributions.push(tube);
+        beside.two_sided = None;
         let refused = super::declared_width(&beside).unwrap_err();
         assert_eq!(refused.near, beside.bound);
         assert!(
@@ -7387,16 +7501,25 @@ mod tests {
     /// surface within tolerance, reports that move, and the wall is
     /// measured within a certified bound. Its volume, within the surface
     /// that bound allows, holds the annular sectors' closed form.
+    ///
+    /// Two of the three meshes keep skins across the opening, no thicker
+    /// than a chord's sag, where the operands' facets differ: the arcs'
+    /// centres, read back from three points each, agree to 4e-14 m, just
+    /// past the 16 machine epsilons the compiler takes for rounding there.
+    /// Since 0.3.53 it measures the mesh against the exact wall too
+    /// (axiolid/kernel#348), so those walls are declared within half the
+    /// opening's width and the niche's depth, and what is read of them holds
+    /// the true value. Once their meshes are clean they join the other.
     #[test]
     fn a_curved_wall_with_a_flush_opening_is_measured_within_a_certified_bound() {
         let ring = |outer: f64, inner: f64, sweep: f64, height: f64| {
             0.5 * sweep * (outer * outer - inner * inner) * height
         };
         let wall = ring(5.0, 4.8, std::f64::consts::FRAC_PI_2, 3.0);
-        for (name, outer, inner) in [
-            ("through", 5.0, 4.8),
-            ("flush niche", 4.9, 4.8),
-            ("niche an ulp inside", 4.9, 4.8_f64.next_down()),
+        for (name, outer, inner, within) in [
+            ("through", 5.0, 4.8, 0.5),
+            ("flush niche", 4.9, 4.8, super::TOLERANCE.linear()),
+            ("niche an ulp inside", 4.9, 4.8_f64.next_down(), 0.15),
         ] {
             let model =
                 axioval_ifc::read_ifc_step(curved_wall_with_an_opening(outer, inner).as_bytes())
@@ -7417,10 +7540,7 @@ mod tests {
             let super::Fit::Within(bound) = body.fit else {
                 panic!("{name}: a curved wall measured as exact");
             };
-            assert!(
-                bound > 0.0 && bound <= super::TOLERANCE.linear(),
-                "{name}: {bound}"
-            );
+            assert!(bound > 0.0 && bound <= within, "{name}: {bound}");
             let exact = wall - ring(outer, inner.max(4.8), 10.0_f64.to_radians(), 1.0);
             let (volume, area) = enclosed_volume_and_area(&body.mesh);
             let slack = area * bound + 1e-9;
@@ -7430,7 +7550,7 @@ mod tests {
             );
             // Cut, not the uncut wall.
             assert!(
-                wall - volume > slack,
+                wall - volume > slack || within > super::TOLERANCE.linear(),
                 "{name}: {volume} m3, {wall} m3 uncut"
             );
         }

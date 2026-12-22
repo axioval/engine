@@ -248,10 +248,14 @@ All notable changes are documented here. This project follows Semantic Versionin
   an arc, are certified one way and are now unmeasured by that name, within
   the box of their mesh. A surface model's planar face whose lobes' areas
   cancel, which the mesh lacks, no longer passes unnoticed; the body is
-  unmeasured too. A cut element with a warped face is also measured where the exact
-  compiler settled its boolean. Booleans with a curved result keep their
-  one-sided bound until the kernel certifies the other way. Moves to
-  axiolid-mesh-compile 0.3.51
+  unmeasured too. A cut element with a warped face is also measured where the
+  exact compiler settled its boolean. Booleans with a round result, a round
+  window or a beam's hole, are certified both ways, those with an elliptical or
+  B-spline face (an elliptical window, a slab's oblique round shaft) one way
+  and unmeasured. A mesh that keeps material in a round cut, such as skins
+  across a niche flush with a curved wall's face, is declared within it.
+  Moves to axiolid-mesh-compile 0.3.53, axiolid-construct 0.4.1 and
+  axiolid-overlay 0.4.3
   ([#413](https://github.com/axioval/engine/issues/413)).
 - `component-visibility` no longer takes a target as hidden by a convex
   blocker standing behind it: the kernel's `line_of_sight` counts a target

@@ -32,7 +32,7 @@ pub(crate) const AXIOLID_MESH: Kernel = Kernel {
 };
 pub(crate) const AXIOLID_OVERLAY: Kernel = Kernel {
     name: "axiolid-overlay",
-    version: "0.4.2",
+    version: "0.4.3",
 };
 pub(crate) const AXIOLID_RAY_MESH: Kernel = Kernel {
     name: "axiolid-ray-mesh",
@@ -40,7 +40,7 @@ pub(crate) const AXIOLID_RAY_MESH: Kernel = Kernel {
 };
 pub(crate) const AXIOLID_SPATIAL: Kernel = Kernel {
     name: "axiolid-spatial",
-    version: "0.3.6",
+    version: "0.3.7",
 };
 
 /// A value's state, compared and hashed by its address: two keys over one

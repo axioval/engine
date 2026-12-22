@@ -2284,7 +2284,7 @@ its unit written right after it (`42.5 EUR/m²`, `2 m`, `0.5 m2`; a unit runs
 to the next space or operator, and every factor after its `/` divides).
 Units are the SI units and their common multiples (`mm`, `cm`, `km`, `l`,
 `g`, `t`, `min`, `h`, `deg`, `N`, `kN`, `Pa`, `kPa`, `MPa`, `J`, `kWh`, `W`,
-`kW`) and a currency, three capital letters (`EUR`). Being an expression,
+`kW`, `lm`, `lx`) and a currency, three capital letters (`EUR`). Being an expression,
 a column may also branch and read the member itself: `if(…, …, …)`,
 comparisons, `and`/`or`/`not`, and, as the expression tree, the member's
 properties (derived classes included), derived values and aggregates. Doubling

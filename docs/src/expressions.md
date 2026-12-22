@@ -782,3 +782,12 @@ symbol and an exponent of zero are refused too, as are two different
 currencies in one unit. The [text form](#text-form) reads no parenthesis
 in a number's unit, since `(` there groups an expression: write a unit
 there without one (`0.04 W/m·K`).
+
+### Light
+
+`lm` and `lx` count the steradian as 1, as SI does: a luminous flux in
+`lm` and a luminous intensity in `cd` are one dimension, and so are an
+illuminance in `lx` (`lm/m²`) and a luminance in `cd/m²`. The type checker
+therefore does not refuse a rule comparing one with the other; the unit
+written says which is meant. A value is reported in base units
+(`500 m⁻²·cd`) unless `inUnit` restates it (`500 lx`).

@@ -332,3 +332,99 @@ fn a_measured_value_without_one_of_its_alternatives_is_refused_when_validated() 
         assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     }
 }
+
+/// `property` of `Ex_RoomData` compared with `limit`.
+fn compared(operator: &str, property: &str, limit: &Value) -> Value {
+    json!({
+        "kind": "compare", "operator": operator,
+        "left": {"kind": "property", "propertySet": "ex:room-data", "property": property},
+        "right": {"kind": "literal", "value": limit},
+    })
+}
+
+fn quantity(value: f64, unit: &str) -> Value {
+    json!({"type": "quantity", "value": value, "unit": unit})
+}
+
+/// What the check says of the room in the first rule's finding.
+fn first_finding(output: &Output) -> String {
+    report(output)["findings"][0]["message"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// Why the check left the room not evaluated, for each rule doing so.
+fn open(output: &Output) -> Vec<String> {
+    report(output)["not_evaluated"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|outcome| outcome["message"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn an_illuminance_limit_is_written_in_lux() {
+    let case = Case::new("lux");
+    let definitions = definitions(
+        "IfcSpace",
+        &[("ex:illuminance", "Illuminance", "quantity")],
+        &requirement(),
+    );
+    let model = |value: &str| {
+        room(
+            "Illuminance",
+            &format!("IFCILLUMINANCEMEASURE({value})"),
+            &["IFCSIUNIT(*,.ILLUMINANCEUNIT.,$,.LUX.)"],
+        )
+    };
+    let rules: Vec<Value> = ["lx", "lm/m²", "cd/m²"]
+        .iter()
+        .enumerate()
+        .map(|(index, unit)| {
+            let limit = quantity(300.0, unit);
+            expression_rule(
+                &format!("limit-{index}"),
+                &compared("greaterThanOrEquals", "ex:illuminance", &limit),
+            )
+        })
+        .collect();
+    let output = case.check(&model("500."), &definitions, &rules);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(statuses(&output), ["passed"; 3]);
+    let output = case.check(&model("250."), &definitions, &rules);
+    assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
+    assert_eq!(statuses(&output), ["failed"; 3]);
+    // Restated, the value reads in lux.
+    let mut restated = compared(
+        "greaterThanOrEquals",
+        "ex:illuminance",
+        &quantity(300.0, "lx"),
+    );
+    restated["left"] = json!({
+        "kind": "inUnit", "unit": "lx", "label": "stated", "operand": restated["left"].clone(),
+    });
+    let mut restated = expression_rule("restated", &restated);
+    restated["parameters"]["message"] = json!({"type": "string", "value": "only {stated}"});
+    let output = case.check(&model("250."), &definitions, &[restated]);
+    let finding = first_finding(&output);
+    assert!(finding.contains("only 250 lx"), "{finding}");
+    // An illuminance is no luminous flux.
+    let flux = compared(
+        "greaterThanOrEquals",
+        "ex:illuminance",
+        &quantity(300.0, "lm"),
+    );
+    let output = case.check(
+        &model("500."),
+        &definitions,
+        &[expression_rule("flux", &flux)],
+    );
+    assert_eq!(output.status.code(), Some(4), "{}", stderr(&output));
+    assert!(
+        open(&output)[0].contains("which differ"),
+        "{:?}",
+        open(&output)
+    );
+}

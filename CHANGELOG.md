@@ -17,6 +17,10 @@ All notable changes are documented here. This project follows Semantic Versionin
 - `FacadeFace::with_undecided_by` and `undecided_by` name the unmeasured
   objects that leave open whether a face looks outside
   ([#507](https://github.com/axioval/engine/issues/507)).
+- `lx` and `lm` are unit symbols, so a rule states an illuminance limit as
+  `300 lx` or `300 lm/m²`, and `inUnit` restates one in `lx`. The steradian
+  counts as 1, so an illuminance and a luminance stay one dimension
+  ([#500](https://github.com/axioval/engine/issues/500)).
 - The catalogue (1.9.0) states the one-of parameter groups of measured
   values and member lists as `oneOf`, such as `[["direction"], ["face"]]`
   of `thickness`, and `validate` refuses a request that states none or

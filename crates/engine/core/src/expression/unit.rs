@@ -317,6 +317,22 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         exponents: [0, 0, 0, 0, 0, 0, 1, 0],
         label: &axioval_ir::measured::en_de("candela", "Candela"),
     },
+    // The steradian counts as 1, as SI counts it, so a luminous flux is
+    // `cd` and an illuminance `cd/m²`, the dimension of a luminance.
+    UnitSymbol {
+        symbol: "lm",
+        aliases: &[],
+        scale: 1.0,
+        exponents: [0, 0, 0, 0, 0, 0, 1, 0],
+        label: &axioval_ir::measured::en_de("lumen", "Lumen"),
+    },
+    UnitSymbol {
+        symbol: "lx",
+        aliases: &[],
+        scale: 1.0,
+        exponents: [-2, 0, 0, 0, 0, 0, 1, 0],
+        label: &axioval_ir::measured::en_de("lux", "Lux"),
+    },
     UnitSymbol {
         symbol: "rad",
         aliases: &[],
@@ -634,6 +650,20 @@ mod tests {
         assert!(parse_unit("m/s/s").is_err());
         assert!(parse_unit("EUR·USD").is_err());
         assert!(parse_unit("rad·m").unwrap().1.dimension().is_err());
+    }
+
+    #[test]
+    fn lux_is_lumen_and_candela_per_square_metre() {
+        let lux = parse_unit("lx").unwrap();
+        assert_eq!(lux.0, 1.0);
+        assert_eq!(lux.1.to_string(), "m⁻²·cd");
+        assert_eq!(parse_unit("lm/m²").unwrap(), lux);
+        assert_eq!(parse_unit("cd/m²").unwrap(), lux);
+        assert_eq!(parse_unit("lx·m²").unwrap(), parse_unit("lm").unwrap());
+        assert_eq!(parse_unit("lm").unwrap(), parse_unit("cd").unwrap());
+        assert_ne!(lux, parse_unit("lm").unwrap());
+        // No prefix is implied.
+        assert!(parse_unit("klx").is_err());
     }
 
     #[test]

@@ -589,6 +589,54 @@
         ]
       },
       {
+        "symbol": "lm",
+        "scale": 1.0,
+        "exponents": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "label": [
+          {
+            "language": "en",
+            "text": "lumen"
+          },
+          {
+            "language": "de",
+            "text": "Lumen"
+          }
+        ]
+      },
+      {
+        "symbol": "lx",
+        "scale": 1.0,
+        "exponents": [
+          -2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "label": [
+          {
+            "language": "en",
+            "text": "lux"
+          },
+          {
+            "language": "de",
+            "text": "Lux"
+          }
+        ]
+      },
+      {
         "symbol": "rad",
         "scale": 1.0,
         "exponents": [

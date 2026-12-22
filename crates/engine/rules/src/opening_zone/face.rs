@@ -10,6 +10,10 @@ use super::outline::Polygon;
 use crate::body_facts::BodyFacts;
 use crate::support::{Unavailable, invalid};
 
+mod plate;
+
+pub(crate) use plate::{Face, read_face};
+
 /// How far composed placements may be off in binary arithmetic.
 pub(crate) const ROUNDING: f64 = 1e-9;
 
@@ -552,6 +556,11 @@ impl Solid {
         }
     }
 
+    /// Whether the section is a circle, which its extents alone place.
+    pub(crate) fn is_circle(&self) -> bool {
+        matches!(self.outline, Outline::Exact(Shape::Circle { .. })) && self.family == "circle"
+    }
+
     pub(crate) fn family(&self) -> &str {
         &self.family
     }
@@ -575,16 +584,36 @@ pub(super) fn unswept(body: &mut BodyFacts<'_>, role: &str) -> Result<Option<Str
             )));
         }
     }
+    not_extruded(body, &format!("the {role}'s body"))
+}
+
+/// Why the item the facts are read of, named `what`, is no straight
+/// extrusion; `None` where it is one.
+fn not_extruded(body: &mut BodyFacts<'_>, what: &str) -> Result<Option<String>, Unavailable> {
     let kind = body.text("Kind")?.unwrap_or_else(|| "unstated".to_owned());
-    Ok((kind != "extrusion")
-        .then(|| format!("the {role}'s body is a `{kind}`, not a straight extrusion")))
+    Ok((kind != "extrusion").then(|| format!("{what} is a `{kind}`, not a straight extrusion")))
 }
 
 /// Reads a straight extrusion of one item and its section frame.
 fn swept(body: &mut BodyFacts<'_>, role: &str) -> Result<Swept, Unavailable> {
-    if let Some(why) = unswept(body, role)? {
-        return Err((NotEvaluatedReason::IncompleteEvidence, why));
+    match unswept(body, role)? {
+        Some(why) => Err((NotEvaluatedReason::IncompleteEvidence, why)),
+        None => frame(body),
     }
+}
+
+/// [`swept`] of the item the facts are read of, named `what`, whatever else
+/// the body holds.
+fn swept_item(body: &mut BodyFacts<'_>, what: &str) -> Result<Swept, Unavailable> {
+    match not_extruded(body, what)? {
+        Some(why) => Err((NotEvaluatedReason::IncompleteEvidence, why)),
+        None => frame(body),
+    }
+}
+
+/// The section frame and the extrusion of an item known to be a straight
+/// one.
+fn frame(body: &mut BodyFacts<'_>) -> Result<Swept, Unavailable> {
     let origin = body.point("Placement.Origin")?;
     let x = body.vector("Placement.XAxis")?;
     let y = body.vector("Placement.YAxis")?;

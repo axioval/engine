@@ -1,7 +1,7 @@
 //! The `empty-host` implementation the template replaced, kept as the
 //! template's parity reference.
 
-use super::face_area;
+use super::middle_area;
 use crate::counts::Population;
 use crate::opening_area::reference::{area_tolerance, square_metres};
 use crate::opening_area::{Openings, Picks, voided};
@@ -75,7 +75,7 @@ impl RuleCapability for EmptyHost {
                 if void.counted.is_empty() {
                     return Ok(None);
                 }
-                let face = face_area(&void.face, openings.axes)?;
+                let face = middle_area(&void.face, openings.axes)?.0;
                 let slack = tolerance + ROUNDING * (1.0 + face + void.sum);
                 if void.sum < face - slack {
                     return Ok(None);

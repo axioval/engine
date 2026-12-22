@@ -854,3 +854,63 @@ fn a_reference_describes_no_product_but_a_bodiless_opening() {
     assert_ne!(wall, DATA);
     assert_eq!(value_in("IFC4", &wall, "#50", "Count"), None);
 }
+
+/// Wall #110 with only an axis, of layer parts #120 and #130, the second
+/// a whole of parts itself (#140 with a body); storey #150 of space #151.
+const LAYERED: &str = "\
+#110=IFCWALL('0000000000000000000110',$,'W2',$,$,#57,#112,$,.STANDARD.);
+#111=IFCSHAPEREPRESENTATION(#5,'Axis','Curve2D',(#88));
+#112=IFCPRODUCTDEFINITIONSHAPE($,$,(#111));
+#113=IFCRELAGGREGATES('0000000000000000000113',$,$,$,#110,(#130,#120));
+#120=IFCBUILDINGELEMENTPART('0000000000000000000120',$,'L1',$,$,#57,#56,$,$);
+#130=IFCBUILDINGELEMENTPART('0000000000000000000130',$,'L2',$,$,#57,$,$,$);
+#131=IFCRELAGGREGATES('0000000000000000000131',$,$,$,#130,(#140));
+#140=IFCBUILDINGELEMENTPART('0000000000000000000140',$,'L3',$,$,#57,#69,$,$);
+#150=IFCBUILDINGSTOREY('0000000000000000000150',$,'S',$,$,#57,$,$,$,0.);
+#151=IFCSPACE('0000000000000000000151',$,'R',$,$,#57,#56,$,$,$,$);
+#152=IFCRELAGGREGATES('0000000000000000000152',$,$,$,#150,(#151));
+";
+
+/// #508: an element with no body of its own states its parts' items under
+/// `Parts.`, in the file's order and through parts that have none
+/// themselves; it still has no body.
+#[test]
+fn an_element_without_a_body_states_the_items_of_its_parts() {
+    let data = format!("{DATA}{LAYERED}");
+    let read = |local: &str, name: &str| value_in("IFC4", &data, local, name);
+    assert_eq!(read("#110", "Count"), None);
+    assert_eq!(read("#110", "Parts.Count"), Some(PropertyValue::Integer(2)));
+    let family = |name: &str| read("#110", name);
+    let rectangle = Some(PropertyValue::String("rectangle".into()));
+    assert_eq!(family("Parts.Item1.Profile.Type"), rectangle);
+    assert_eq!(family("parts.item2.profile.type"), rectangle);
+    let metres = |name: &str| match read("#110", name) {
+        Some(PropertyValue::Quantity { value, .. }) => value,
+        other => panic!("{name}: {other:?}"),
+    };
+    // The nested part's opening-sized box comes first, as stated.
+    close(metres("Parts.Item1.Profile.XDim"), 1.0);
+    close(metres("Parts.Item2.Profile.XDim"), 5.0);
+    close(metres("Parts.Item2.Extrusion.Depth"), 3.0);
+    assert_eq!(read("#110", "Parts.Item3.Kind"), None);
+    match resolve_in("IFC4", &data, "#110", "Parts.Item2.Kind").unwrap() {
+        PropertyResolution::Present(resolved) => {
+            let locator = &resolved.property().evidence.as_ref().unwrap().locator;
+            assert!(locator.contains("part:#120"), "{locator}");
+        }
+        PropertyResolution::Absent(_) => panic!("the second part has a body"),
+    }
+    // One with a body of its own states only that, and a storey is no body
+    // of its spaces'.
+    assert_eq!(read("#50", "Parts.Count"), None);
+    assert_eq!(read("#120", "Parts.Count"), None);
+    assert_eq!(read("#150", "Parts.Count"), None);
+    // A part that states neither a body nor parts leaves them all unknown.
+    let bare = data.replace("#130,(#140))", "#130,(#95))");
+    match resolve_in("IFC4", &bare, "#110", "Parts.Count") {
+        Err(PropertyResolutionError::Incomplete(message)) => {
+            assert!(message.contains("part #95 of #110"), "{message}");
+        }
+        other => panic!("{other:?}"),
+    }
+}

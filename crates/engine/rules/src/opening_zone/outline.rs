@@ -71,6 +71,11 @@ impl Polygon {
         Ok(polygon)
     }
 
+    /// The outer ring, then each void.
+    pub(crate) fn rings(&self) -> &[Vec<Point>] {
+        &self.rings
+    }
+
     /// Each edge with its ring, its index in the ring and its end points.
     fn indexed_edges(&self) -> impl Iterator<Item = (usize, usize, Point, Point)> + '_ {
         self.rings.iter().enumerate().flat_map(|(ring, vertices)| {

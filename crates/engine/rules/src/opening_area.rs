@@ -6,13 +6,15 @@ use std::sync::LazyLock;
 use axioval_engine::template::Template;
 use axioval_engine::{
     CapabilityEvaluation, CompiledRule, NotEvaluatedReason, ParameterDescriptor, ParameterType,
-    RuleCapability, RuleContext,
+    RelationshipKind, RuleCapability, RuleContext,
 };
 use axioval_ir::contract::Selector;
 use axioval_ir::{Evidence, Object, ObjectId, QuantityDimension};
 
 use crate::counts::Population;
-use crate::opening_zone::face::{FaceAxes, Host, ROUNDING, Solid, Span, read_host, separation};
+use crate::opening_zone::face::{
+    FLUSH, Face, FaceAxes, ROUNDING, Solid, Span, Vector, read_face, separation,
+};
 use crate::support::{Parameters, Traversal, Unavailable, invalid};
 
 #[cfg(feature = "parity-reference")]
@@ -35,7 +37,11 @@ mod template;
 /// rectangle, rounded rectangle, circle, ellipse or free polygon (its voids
 /// subtracted) lying in the face, wholly within the host's face and clear
 /// of the other openings. A host of a free outline must hold the opening
-/// inside that outline, not only inside the box around it. An opening
+/// inside that outline, not only inside the box around it. A host of several
+/// straight extrusions (the layers of a wall with no body of its own, or a
+/// body's several items) is one plate where they hold the opening's whole
+/// section at every depth, its middle plane halfway through them all; the
+/// opening counts once, not once a layer. An opening
 /// whose area in the face is below `minimum_opening_area` is left out, as
 /// quantity rules leave small openings out of the net area.
 ///
@@ -117,6 +123,22 @@ impl<'a> Openings<'a> {
         })
     }
 
+    /// Whether `area` is below the minimum an opening counts from.
+    fn below(&self, area: f64) -> bool {
+        self.minimum_area
+            .is_some_and(|minimum| area < minimum - ROUNDING)
+    }
+
+    /// Whether an opening is smaller than the minimum even over the whole
+    /// box it spans in the face.
+    fn small(&self, host: &Face, solid: &Solid) -> bool {
+        let span = |axis| {
+            let extent = solid.extent(host.origin(), host.axis(axis).0).outer;
+            extent.1 - extent.0
+        };
+        self.below(span(self.axes.length) * span(self.axes.height))
+    }
+
     /// The path from a host to its openings.
     pub(crate) fn path(&self) -> &Traversal {
         &self.path
@@ -184,7 +206,7 @@ pub(crate) struct Voided {
     /// The host's face, which the replaced `empty-host` measured from;
     /// `middle_face_area` measures it for the template.
     #[cfg(feature = "parity-reference")]
-    pub(crate) face: Host,
+    pub(crate) face: Face,
 }
 
 /// Places and sums the openings of `host`, leaving out those below the
@@ -210,8 +232,8 @@ pub(crate) fn voided(
             format!("whether {undecided} is one of its openings is undecided"),
         ));
     }
-    let face = read_host(context, &host.id)?;
-    evidence.extend(face.evidence.iter().cloned());
+    let face = read_face(context, &host.id, openings.axes)?;
+    evidence.extend(face.evidence().iter().cloned());
     let mut placed: Vec<(ObjectId, [Span; 2])> = Vec::new();
     let mut sum = 0.0;
     for id in &reached {
@@ -241,6 +263,18 @@ pub(crate) fn voided(
             sum += area;
         }
     }
+    if let Face::Plate(plate) = &face
+        && plate.of_parts()
+    {
+        parts_voided_too(
+            context,
+            openings,
+            population,
+            (host, &face),
+            &reached,
+            evidence,
+        )?;
+    }
     Ok(Voided {
         sum,
         reached,
@@ -250,13 +284,109 @@ pub(crate) fn voided(
     })
 }
 
+/// Checks that no part of `host`, a whole measured through its parts, is
+/// voided by an opening the path did not reach: a file may void each layer
+/// of a wall instead of the wall, or beside it, and the area the reached
+/// ones take is then not all that is taken (#538). An opening of a part is
+/// no more where a reached one takes in all of it, as where a file cuts one
+/// window from the wall and from each of its layers; below the minimum area
+/// it is left out as any other; and one the rule does not count as an
+/// opening is not looked at. Any other leaves the host open, by the name of
+/// the part and the opening.
+fn parts_voided_too(
+    context: &RuleContext<'_>,
+    openings: &Openings<'_>,
+    population: Picks<'_>,
+    (host, face): (&Object, &Face),
+    reached: &[ObjectId],
+    evidence: &mut Vec<Evidence>,
+) -> Result<(), Unavailable> {
+    let step =
+        |kind: RelationshipKind, taken: &str| format!("{}:{taken}", kind.relationship().as_str());
+    let universe: Vec<&Object> = context.project.objects().collect();
+    let below = step(RelationshipKind::Aggregation, "forward+");
+    let (parts, cited) = Traversal::path(&[below])?.related(context, &host.id, &universe)?;
+    evidence.extend(cited);
+    let voids = Traversal::path(&[step(RelationshipKind::Voids, "forward")])?;
+    let solid = |id: &ObjectId| {
+        let object = context
+            .project
+            .object(id)
+            .ok_or_else(|| invalid(format!("opening {id} is not in the project")))?;
+        Solid::opening(context, object)
+    };
+    let mut whole: Option<Vec<Solid>> = None;
+    for part in parts {
+        let (own, cited) = voids.related(context, &part, &universe)?;
+        evidence.extend(cited);
+        for id in own {
+            if reached.contains(&id) || !population.contains(&id) {
+                continue;
+            }
+            // The reached ones were all read when they were placed.
+            let whole = match &whole {
+                Some(whole) => whole,
+                None => whole.insert(reached.iter().map(solid).collect::<Result<_, _>>()?),
+            };
+            let unknown = |why: &str| {
+                (
+                    NotEvaluatedReason::IncompleteEvidence,
+                    format!(
+                        "its part {part} is voided by {id}, which is no opening of the whole, \
+                         and {why}, so what is taken from its face is not known"
+                    ),
+                )
+            };
+            let void = solid(&id).map_err(|(_, why)| unknown(&why))?;
+            if openings.small(face, &void)
+                || whole
+                    .iter()
+                    .any(|other| takes_in(face, openings.axes, other, &void))
+            {
+                continue;
+            }
+            return Err(unknown("no opening of the whole takes it in"));
+        }
+    }
+    Ok(())
+}
+
+/// Whether what `whole` takes from the host surely holds what `part` takes:
+/// its extents hold the other's, and it fills them, or both are one circle.
+fn takes_in(host: &Face, axes: FaceAxes, whole: &Solid, part: &Solid) -> bool {
+    let (through, bounds) = host.axis(axes.through());
+    let along = |solid: &Solid, axis: Vector| solid.extent(host.origin(), axis).outer;
+    let near = |a: f64, b: f64| (a - b).abs() <= FLUSH;
+    let [length, height] = [axes.length, axes.height].map(|axis| host.axis(axis).0);
+    let holds = |axis| {
+        let (outer, inner) = (along(whole, axis), along(part, axis));
+        outer.0 <= inner.0 + FLUSH && inner.1 <= outer.1 + FLUSH
+    };
+    let same = |axis| {
+        let (one, other) = (along(whole, axis), along(part, axis));
+        near(one.0, other.0) && near(one.1, other.1)
+    };
+    let (outer, inner) = (along(whole, through), along(part, through));
+    whole.extruded_along(through)
+        && holds(length)
+        && holds(height)
+        && outer.0.max(bounds.0) <= inner.0.max(bounds.0) + FLUSH
+        && inner.1.min(bounds.1) <= outer.1.min(bounds.1) + FLUSH
+        && (whole.aligned_rectangle(length, height)
+            || same(length)
+                && same(height)
+                && part.extruded_along(through)
+                && whole.is_circle()
+                && part.is_circle())
+}
+
 /// The area an opening takes from its host's middle plane, and its extents
 /// in the face; `None` for an opening below the minimum area, which is left
 /// out.
 pub(crate) fn opening_area(
     context: &RuleContext<'_>,
     openings: &Openings<'_>,
-    host: &Host,
+    host: &Face,
     opening: &Object,
     evidence: &mut Vec<Evidence>,
 ) -> Result<Option<(f64, [Span; 2])>, Unavailable> {
@@ -267,15 +397,10 @@ pub(crate) fn opening_area(
     let (length_axis, length_bounds) = host.axis(axes.length);
     let (height_axis, height_bounds) = host.axis(axes.height);
     let (through, through_bounds) = host.axis(axes.through());
-    let length = solid.extent(host.origin, length_axis).outer;
-    let height = solid.extent(host.origin, height_axis).outer;
-    // Smaller than the minimum even over the whole box it spans.
-    let below = |area: f64| {
-        openings
-            .minimum_area
-            .is_some_and(|minimum| area < minimum - ROUNDING)
-    };
-    if below((length.1 - length.0) * (height.1 - height.0)) {
+    let length = solid.extent(host.origin(), length_axis).outer;
+    let height = solid.extent(host.origin(), height_axis).outer;
+    let below = |area: f64| openings.below(area);
+    if openings.small(host, &solid) {
         return Ok(None);
     }
     if !solid.extruded_along(through) {
@@ -304,17 +429,19 @@ pub(crate) fn opening_area(
                 .to_owned(),
         ));
     }
-    let depth = solid.extent(host.origin, through).outer;
-    if let Some(outline) = &host.outline
-        && outline
-            .clearance(host.section_rect(axes, length, height, depth), 0)
-            .is_none()
-    {
-        return Err(incomplete(
-            "it may reach past its host's outline, so the part of it the side area loses is \
-             not known"
+    let depth = solid.extent(host.origin(), through).outer;
+    if !host.holds(axes, length, height, depth) {
+        return Err(incomplete(match host {
+            Face::One(_) => {
+                "it may reach past its host's outline, so the part of it the side area \
+                             loses is not known"
+                    .to_owned()
+            }
+            Face::Plate(_) => "its host's items do not hold its whole section at every depth, so \
+                               they are no one plate there and the part of it the side area loses \
+                               is not known"
                 .to_owned(),
-        ));
+        }));
     }
     let middle = f64::midpoint(through_bounds.0, through_bounds.1);
     if depth.1 < middle - ROUNDING || depth.0 > middle + ROUNDING {

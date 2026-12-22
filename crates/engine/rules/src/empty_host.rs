@@ -12,7 +12,7 @@ use axioval_engine::{
 pub(crate) mod reference;
 pub(crate) mod template;
 
-use crate::opening_zone::face::{Axis, FaceAxes, Host};
+use crate::opening_zone::face::{Axis, Face, FaceAxes, Host};
 use crate::support::Unavailable;
 
 /// Reports each selected host whose openings void its whole face, less
@@ -71,8 +71,16 @@ impl RuleCapability for EmptyHost {
     }
 }
 
-/// The area of the host's face on its middle plane.
-pub(crate) fn face_area(host: &Host, axes: FaceAxes) -> Result<f64, Unavailable> {
+/// The area of the host's face on its middle plane, lower bound first.
+pub(crate) fn middle_area(face: &Face, axes: FaceAxes) -> Result<(f64, f64), Unavailable> {
+    match face {
+        Face::One(host) => face_area(host, axes).map(|area| (area, area)),
+        Face::Plate(plate) => plate.middle_area(),
+    }
+}
+
+/// The area of the face of a host of one extrusion on its middle plane.
+fn face_area(host: &Host, axes: FaceAxes) -> Result<f64, Unavailable> {
     let (_, length) = host.axis(axes.length);
     let (_, height) = host.axis(axes.height);
     let through = axes.through();

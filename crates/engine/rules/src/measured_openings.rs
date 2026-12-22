@@ -20,10 +20,10 @@ use axioval_ir::contract::{ParameterValue, Selector, Severity};
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
 use axioval_ir::{Evidence, ObjectId, QuantityDimension, RuleId};
 
-use crate::empty_host::face_area;
+use crate::empty_host::middle_area;
 use crate::measured_kinds::{refused, selection_cow};
 use crate::opening_area::{Openings, Picks, voided};
-use crate::opening_zone::face::{FaceAxes, read_host};
+use crate::opening_zone::face::{FaceAxes, read_face};
 use crate::support::{Parameters, Unavailable};
 
 /// The name measured.
@@ -50,11 +50,11 @@ fn middle_face(
     let key = FaceKey(host.clone(), format!("{length};{height}"));
     let (area, exact) = MeasuredMemo::of(context.services, key, || {
         let axes = FaceAxes::parse(length, height)?;
-        let face = read_host(context, host)?;
-        Ok::<_, Unavailable>((face_area(&face, axes)?, exact(&face.evidence)))
+        let face = read_face(context, host, axes)?;
+        Ok::<_, Unavailable>((middle_area(&face, axes)?, exact(face.evidence())))
     })?;
     Ok(crate::measured_kinds::interval(
-        (area, area),
+        area,
         Some(QuantityDimension::Area),
         exact,
         format!("{MIDDLE_FACE_AREA}:{host}"),
@@ -345,14 +345,14 @@ fn section(
             ))
         };
     };
-    let face = crate::opening_zone::face::read_host(context, host)?;
+    let face = read_face(context, host, openings.axes)?;
     let mut evidence = Vec::new();
     // `None` is an opening surely below the declared minimum, which takes
     // nothing from the plane as `opening-area` counts it: a decided zero,
     // not a missing area (an area that cannot be measured is an error).
     let area = crate::opening_area::opening_area(context, openings, &face, opening, &mut evidence)?
         .map_or(0.0, |(area, _)| area);
-    evidence.extend(face.evidence.iter().cloned());
+    evidence.extend(face.evidence().iter().cloned());
     Ok(crate::measured_kinds::interval(
         (area, area),
         Some(QuantityDimension::Area),

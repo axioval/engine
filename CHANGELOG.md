@@ -139,6 +139,20 @@ All notable changes are documented here. This project follows Semantic Versionin
   specification with its reasons. A failed run's status line counts the
   outcomes not evaluated beside its findings
   ([#178](https://github.com/axioval/engine/issues/178)).
+- `opening_area`, `opening_count`, `opening_section_area` and
+  `middle_face_area`, and with them `opening-area` and `empty-host`, measure
+  a host made of several straight extrusions: the layer parts of a wall with
+  no body of its own, or a body of several items. They were not evaluated
+  ("the host has no body", "the host's body has 3 items"). The items are read
+  as one plate, its middle plane halfway through their combined thickness,
+  and an opening voiding the whole counts once. Items turned against one
+  another, a gap between layers, an opening some layer does not hold whole,
+  and for the face's area layers that end apart are refused by name. So is a
+  part voided by an opening of its own that no opening of the whole takes in,
+  which would otherwise read as no opening
+  ([#538](https://github.com/axioval/engine/issues/538)). The IFC
+  adapter states the items of such a wall's parts as `axioval:body.Parts.`
+  facts ([#508](https://github.com/axioval/engine/issues/508)).
 - Envelope membership (`on_envelope`, `envelope_size`,
   `external-wall-validation`) is derived per object: a curved or unmeasured
   body, a footprint that cannot be computed or the overlay budget leaves

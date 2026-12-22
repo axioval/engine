@@ -18,8 +18,15 @@
 //!
 //! The description is all or nothing: an item it cannot read exactly refuses
 //! the whole body rather than answering for part of it.
+//!
+//! An element with no body of its own whose parts (`IfcRelAggregates`)
+//! carry one, as layered walls are exported, states theirs under `Parts.`
+//! (#508): the items of every part, in the order the file lists the parts,
+//! through parts that are such wholes themselves. It still has no body: its
+//! `Count` stays absent. A part with neither a body nor parts, or whose body
+//! is refused, refuses them all by its name.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use axioval_engine::PropertyResolutionError;
@@ -33,6 +40,7 @@ use ifc_model::{EntityId, Model};
 use ifc_properties::exact_unit;
 
 use crate::attributes::AttributeValue;
+use crate::relationships::{EdgeIndex, build_index};
 use crate::release::Release;
 
 /// One fact: its value and the locator detail that proves it, or why it is
@@ -57,7 +65,14 @@ pub(crate) struct Bodies {
     /// from the model alone, it is the same for every check of it.
     units: OnceLock<Result<Units, String>>,
     cache: Mutex<BTreeMap<EntityId, Arc<Read>>>,
+    /// Each element's parts, and the facts of the parts of each element
+    /// with no body of its own.
+    parts: OnceLock<Result<EdgeIndex, String>>,
+    wholes: Mutex<BTreeMap<EntityId, Arc<Read>>>,
 }
+
+/// What the names of the parts' facts start with, lower-cased.
+const PARTS: &str = "parts.";
 
 /// The project's units as exactly as they resolve.
 #[derive(Clone)]
@@ -73,6 +88,8 @@ impl Bodies {
             release,
             units: OnceLock::new(),
             cache: Mutex::new(BTreeMap::new()),
+            parts: OnceLock::new(),
+            wholes: Mutex::new(BTreeMap::new()),
         }
     }
 
@@ -83,11 +100,15 @@ impl Bodies {
         object: EntityId,
         name: &str,
     ) -> Result<Option<AttributeValue>, PropertyResolutionError> {
-        let facts = self.facts(model, object)?;
+        let key = name.to_ascii_lowercase();
+        let facts = if key.starts_with(PARTS) {
+            self.part_facts(model, object)?
+        } else {
+            self.facts(model, object)?
+        };
         let Some(facts) = facts.as_ref().as_ref().map_err(Clone::clone)? else {
             return Ok(None);
         };
-        let key = name.to_ascii_lowercase();
         if let Some(fact) = facts.facts.get(&key) {
             let (value, detail) = fact.clone()?;
             return Ok(Some(AttributeValue { value, detail }));
@@ -114,11 +135,49 @@ impl Bodies {
         Ok(facts)
     }
 
+    /// The facts of the parts making up `object`, `None` where it has a body
+    /// of its own or no parts.
+    fn part_facts(
+        &self,
+        model: &Model,
+        object: EntityId,
+    ) -> Result<Arc<Read>, PropertyResolutionError> {
+        let mut cache = self.wholes.lock().map_err(|_| {
+            PropertyResolutionError::Unavailable("body cache lock is poisoned".into())
+        })?;
+        if let Some(known) = cache.get(&object) {
+            return Ok(known.clone());
+        }
+        let facts = Arc::new(self.read_parts(model, object));
+        cache.insert(object, facts.clone());
+        Ok(facts)
+    }
+
     fn read(
         &self,
         model: &Model,
         object: EntityId,
     ) -> Result<Option<Facts>, PropertyResolutionError> {
+        let units = self.units(model)?;
+        Ok(self
+            .describe(model, object, &units)?
+            .map(|body| Facts::of(model, object, &body, &units)))
+    }
+
+    fn units(&self, model: &Model) -> Result<Units, PropertyResolutionError> {
+        self.units
+            .get_or_init(|| units(model))
+            .clone()
+            .map_err(PropertyResolutionError::Incomplete)
+    }
+
+    /// The body `object` states, `None` without one.
+    fn describe(
+        &self,
+        model: &Model,
+        object: EntityId,
+        units: &Units,
+    ) -> Result<Option<BodyDescription>, PropertyResolutionError> {
         let entity = model
             .get(object)
             .ok_or(PropertyResolutionError::InvalidRequest)?;
@@ -126,11 +185,6 @@ impl Bodies {
             // Only products carry a shape.
             return Ok(None);
         }
-        let units = self
-            .units
-            .get_or_init(|| units(model))
-            .clone()
-            .map_err(PropertyResolutionError::Incomplete)?;
         let refused = |error| geometry_error(error, units.angle.as_deref());
         let body = match body_description(model, &units.scale, object).map_err(refused)? {
             Some(body) => body,
@@ -164,7 +218,7 @@ impl Bodies {
                 item.item, item.type_name
             )));
         }
-        Ok(Some(Facts::of(model, object, &body, &units)))
+        Ok(Some(body))
     }
 
     /// Whether `object`, which has no `Body`, is an opening whose one
@@ -174,6 +228,111 @@ impl Bodies {
     fn references_its_void(&self, model: &Model, object: EntityId, type_name: &str) -> bool {
         self.release.schema.is_a(type_name, "IFCOPENINGELEMENT")
             && references(model, object) == Some(1)
+    }
+
+    /// Whether `id` is an element: a wall, a slab, a layer of either. A
+    /// storey is made of its spaces, but is no body made of theirs.
+    fn is_element(&self, model: &Model, id: EntityId) -> bool {
+        model
+            .get(id)
+            .is_some_and(|entity| self.release.schema.is_a(&entity.type_name, "IFCELEMENT"))
+    }
+
+    fn read_parts(
+        &self,
+        model: &Model,
+        object: EntityId,
+    ) -> Result<Option<Facts>, PropertyResolutionError> {
+        let units = self.units(model)?;
+        if !self.is_element(model, object) || self.describe(model, object, &units)?.is_some() {
+            return Ok(None);
+        }
+        let parts = self
+            .parts
+            .get_or_init(|| {
+                let index = build_index(self.release, model, "IfcRelAggregates")
+                    .map_err(|error| error.to_string())?;
+                match index.absent.first() {
+                    None => Ok(index),
+                    Some(absent) => Err(format!(
+                        "{} {} has no `{}`, so an element's parts are not known",
+                        absent.type_name, absent.instance, absent.attribute
+                    )),
+                }
+            })
+            .as_ref()
+            .map_err(|message| PropertyResolutionError::Incomplete(message.clone()))?;
+        let members = |whole: EntityId| parts.forward.get(&whole).map(Vec::as_slice);
+        let Some(stated) = members(object) else {
+            return Ok(None);
+        };
+        let mut facts = BTreeMap::new();
+        let mut count = 0;
+        // Depth first, in the file's order; an element is met once.
+        let mut seen = BTreeSet::from([object]);
+        let mut open: Vec<EntityId> = stated.iter().rev().map(|(part, _)| *part).collect();
+        while let Some(part) = open.pop() {
+            if !seen.insert(part) {
+                return Err(PropertyResolutionError::Conflicting(format!(
+                    "{part} is a part of {object} more than once"
+                )));
+            }
+            let body = self
+                .describe(model, part, &units)
+                .map_err(|error| naming(part, error))?;
+            if let Some(body) = body {
+                let detail = format!("body:{object}:part:{part}:{}", body.representation);
+                let mut root = Writer {
+                    model,
+                    facts: &mut facts,
+                    units: &units,
+                    prefix: "Parts.".into(),
+                    detail,
+                };
+                for item in &body.items {
+                    count += 1;
+                    write_item(&mut root.numbered(count, item), item);
+                }
+            } else if let Some(stated) = members(part) {
+                open.extend(stated.iter().rev().map(|(part, _)| *part));
+            } else {
+                return Err(PropertyResolutionError::Incomplete(format!(
+                    "part {part} of {object} states neither a body nor parts, so the body they \
+                     make up is not known whole"
+                )));
+            }
+        }
+        Writer {
+            model,
+            facts: &mut facts,
+            units: &units,
+            prefix: "Parts.".into(),
+            detail: format!("body:{object}:parts"),
+        }
+        .integer("Count", count);
+        Ok(Some(Facts {
+            facts,
+            // `Parts.Kind` names no one item of several, and none is ever
+            // answered without its number.
+            items: 0,
+        }))
+    }
+}
+
+/// `error` as a refusal of the whole `part` belongs to.
+fn naming(part: EntityId, error: PropertyResolutionError) -> PropertyResolutionError {
+    let named = |message: String| format!("part {part}: {message}");
+    match error {
+        PropertyResolutionError::Unavailable(message) => {
+            PropertyResolutionError::Unavailable(named(message))
+        }
+        PropertyResolutionError::Incomplete(message) => {
+            PropertyResolutionError::Incomplete(named(message))
+        }
+        PropertyResolutionError::Conflicting(message) => {
+            PropertyResolutionError::Conflicting(named(message))
+        }
+        other => other,
     }
 }
 
@@ -292,6 +451,16 @@ impl Writer<'_> {
             prefix: format!("{}{prefix}", self.prefix),
             detail,
         }
+    }
+
+    /// The facts of the item numbered `number`, from 1.
+    fn numbered(&mut self, number: usize, item: &BodyItem) -> Writer<'_> {
+        let via = item
+            .mapped_by
+            .iter()
+            .fold(String::new(), |via, mapped| format!("{via}{mapped}>"));
+        let detail = format!("{}:{via}{}", self.detail, item.item);
+        self.nested(&format!("Item{number}."), detail)
     }
 
     fn put(&mut self, name: &str, fact: Result<PropertyValue, PropertyResolutionError>) {
@@ -417,15 +586,10 @@ impl Facts {
             root.put("Kinds", fact);
         }
         for (index, item) in body.items.iter().enumerate() {
-            let via = item
-                .mapped_by
-                .iter()
-                .fold(String::new(), |via, mapped| format!("{via}{mapped}>"));
-            let item_detail = format!("{detail}:{via}{}", item.item);
-            let numbered = format!("Item{}.", index + 1);
-            write_item(&mut root.nested(&numbered, item_detail.clone()), item);
+            write_item(&mut root.numbered(index + 1, item), item);
             if body.items.len() == 1 {
-                write_item(&mut root.nested("", item_detail), item);
+                let detail = root.numbered(1, item).detail;
+                write_item(&mut root.nested("", detail), item);
             }
         }
         Self {

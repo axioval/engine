@@ -19,6 +19,8 @@ pub(crate) struct BodyFacts<'a> {
     service: &'a PropertyResolutionServiceHandle,
     object: &'a Object,
     evidence: Vec<Evidence>,
+    /// Put before every name asked for: `Item2.` for one of several items.
+    prefix: String,
 }
 
 impl<'a> BodyFacts<'a> {
@@ -36,7 +38,14 @@ impl<'a> BodyFacts<'a> {
             service,
             object,
             evidence: Vec::new(),
+            prefix: String::new(),
         })
+    }
+
+    /// Reads the names under `prefix` from here on, such as `Item2.` or
+    /// `Parts.Item1.`; none reads the body's own again.
+    pub(crate) fn enter(&mut self, prefix: &str) {
+        prefix.clone_into(&mut self.prefix);
     }
 
     /// The facts cited so far.
@@ -51,6 +60,7 @@ impl<'a> BodyFacts<'a> {
 
     /// `name`'s value, `None` when exactly absent.
     pub(crate) fn value(&mut self, name: &str) -> Result<Option<PropertyValue>, Unavailable> {
+        let name = &format!("{}{name}", self.prefix);
         let request =
             PropertyRequest::try_new(self.object.id.clone(), Some(BODY_SET.to_owned()), name)
                 .map_err(|error| invalid(error.to_string()))?;

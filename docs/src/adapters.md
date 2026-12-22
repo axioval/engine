@@ -535,7 +535,8 @@ openbimrs/ifc#147), the same reader the geometry lowering is built from, so
 the facts and the meshed body cannot disagree. Each geometric item is one
 entry, `IfcMappedItem`s resolved: a column placed from its type's shared
 geometry reads as if its extrusion were authored in place, and `Mapped`
-says it was not. For every swept-area solid the adapter states its profile
+says it was not. An element with no body of its own states the items of its
+parts' bodies under `Parts.` instead (#508). For every swept-area solid the adapter states its profile
 (`IfcProfileDef` families from rectangle to Z shape, with the IFC attribute
 names as dimension names), the solid's placement in world coordinates, and
 for an `IfcExtrudedAreaSolid` its depth and world direction. An

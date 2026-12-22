@@ -19767,6 +19767,204 @@ fn with_geometry_a_wall_with_an_opening_and_a_warped_face_is_measured() {
     }
 }
 
+/// Wall #30 of the three layers of engine#508, 0.015, 0.3 and 0.05 m thick,
+/// 6 m long and 3 m high, each extruded along the wall's axis: parts #400,
+/// #410 and #420 of a wall that states only its axis (`parts`), or the
+/// items of its body. Two windows of 1.25 m by 1.40 m void it.
+fn layered_wall_with_windows(degrees: f64, parts: bool) -> String {
+    turned_wall(degrees, &layered_wall_lines(parts, &["#30"]))
+}
+
+/// The instances of [`layered_wall_with_windows`], each of `voided` voided
+/// by windows of its own.
+fn layered_wall_lines(parts: bool, voided: &[&str]) -> String {
+    let mut lines = "#40=IFCDIRECTION((1.,0.,0.));\n#41=IFCDIRECTION((0.,1.,0.));\n\
+                     #42=IFCDIRECTION((0.,-1.,0.));\n"
+        .to_owned();
+    let mut solids = Vec::new();
+    for (at, (middle, thick)) in
+        (400..)
+            .step_by(10)
+            .zip([(0.0075, 0.015), (0.165, 0.3), (0.34, 0.05)])
+    {
+        writeln!(
+            lines,
+            "#{}=IFCCARTESIANPOINT((0.,{middle:?},1.5));\n\
+             #{}=IFCAXIS2PLACEMENT3D(#{},#40,#41);\n\
+             #{}=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,{thick:?},3.);\n\
+             #{}=IFCEXTRUDEDAREASOLID(#{},#{},#4,6.);",
+            at + 1,
+            at + 2,
+            at + 1,
+            at + 3,
+            at + 4,
+            at + 3,
+            at + 2,
+        )
+        .unwrap();
+        solids.push(format!("#{}", at + 4));
+        if parts {
+            writeln!(
+                lines,
+                "#{}=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#{}));\n\
+                 #{}=IFCPRODUCTDEFINITIONSHAPE($,$,(#{}));\n\
+                 #{at}=IFCBUILDINGELEMENTPART('0000000000000000000{at}',$,$,$,$,#3,#{},$,$);",
+                at + 5,
+                at + 4,
+                at + 6,
+                at + 5,
+                at + 6,
+            )
+            .unwrap();
+        }
+    }
+    if parts {
+        lines += "#50=IFCCARTESIANPOINT((0.,0.));\n#51=IFCCARTESIANPOINT((6.,0.));\n\
+                  #52=IFCPOLYLINE((#50,#51));\n\
+                  #53=IFCSHAPEREPRESENTATION(#5,'Axis','Curve2D',(#52));\n\
+                  #55=IFCRELAGGREGATES('0000000000000000000055',$,$,$,#30,(#400,#410,#420));\n";
+    } else {
+        writeln!(
+            lines,
+            "#53=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',({}));",
+            solids.join(",")
+        )
+        .unwrap();
+    }
+    lines += "#54=IFCPRODUCTDEFINITIONSHAPE($,$,(#53));\n\
+              #30=IFCWALL('0000000000000000000030',$,$,$,$,#3,#54,$,$);\n";
+    for (index, host) in voided.iter().enumerate() {
+        for (at, x) in [(500 + 20 * index, 1.5), (510 + 20 * index, 4.0)] {
+            writeln!(
+                lines,
+                "#{}=IFCCARTESIANPOINT(({x:?},0.4,1.6));\n\
+             #{}=IFCAXIS2PLACEMENT3D(#{},#42,#40);\n\
+             #{}=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,1.25,1.4);\n\
+             #{}=IFCEXTRUDEDAREASOLID(#{},#{},#4,0.5);\n\
+             #{}=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#{}));\n\
+             #{}=IFCPRODUCTDEFINITIONSHAPE($,$,(#{}));\n\
+             #{at}=IFCOPENINGELEMENT('0000000000000000000{at}',$,$,$,$,#3,#{},$,$);\n\
+             #{}=IFCRELVOIDSELEMENT('0000000000000000000{}',$,$,$,{host},#{at});",
+                at + 1,
+                at + 2,
+                at + 1,
+                at + 3,
+                at + 4,
+                at + 3,
+                at + 2,
+                at + 5,
+                at + 4,
+                at + 6,
+                at + 5,
+                at + 6,
+                at + 7,
+                at + 7,
+            )
+            .unwrap();
+        }
+    }
+    lines
+}
+
+/// engine#508: the openings of a wall of layers, parts of a whole with no
+/// body of its own or items of one body, take their area from its middle
+/// plane once, as from one solid.
+#[test]
+fn with_geometry_the_openings_of_a_layered_wall_are_measured_once() {
+    let area = |value: f64| {
+        json!({"kind": "literal",
+               "value": {"type": "quantity", "value": value, "unit": "m2"}})
+    };
+    let count =
+        |value: i64| json!({"kind": "literal", "value": {"type": "integer", "value": value}});
+    for degrees in [0.0, 30.0] {
+        for parts in [true, false] {
+            let model = layered_wall_with_windows(degrees, parts);
+            for (index, (property, low, high)) in [
+                (
+                    "opening_area;path=IfcRelVoidsElement:forward",
+                    area(3.5 - 1e-6),
+                    area(3.5 + 1e-6),
+                ),
+                (
+                    "opening_count;path=IfcRelVoidsElement:forward",
+                    count(2),
+                    count(2),
+                ),
+                ("middle_face_area", area(18.0 - 1e-6), area(18.0 + 1e-6)),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let label = format!("{property} at {degrees}, parts {parts}");
+                let (_, result) = Case::new(&format!("geometry-layers-{degrees}-{parts}-{index}"))
+                    .geometry_rule(
+                        &model,
+                        &[("wall", "IfcWall")],
+                        "axioval:capability.expression",
+                        &registry_signature("axioval:capability.expression"),
+                        entity("wall"),
+                        json!({"requirement": {"type": "expression", "value":
+                            {"kind": "between",
+                             "operand": {"kind": "property",
+                                         "propertySet": "axioval:measured",
+                                         "property": property},
+                             "low": low, "high": high}}}),
+                    );
+                assert_eq!(
+                    result["report"]["findings"],
+                    json!([]),
+                    "{label}: {result:#}"
+                );
+                assert_eq!(
+                    result["report"]["not_evaluated"],
+                    json!([]),
+                    "{label}: {result:#}"
+                );
+            }
+        }
+    }
+}
+
+/// engine#538: the same wall with its windows cut from its layers alone is
+/// not said to have none: its opening area is not evaluated, naming a layer
+/// and its opening. Cut from the wall and from each layer, they count once.
+#[test]
+fn with_geometry_openings_of_a_walls_layers_alone_are_not_passed_over() {
+    let read = |name: &str, voided: &[&str]| {
+        let area = |value: f64| {
+            json!({"kind": "literal",
+                   "value": {"type": "quantity", "value": value, "unit": "m2"}})
+        };
+        let (_, result) = Case::new(name).geometry_rule(
+            &turned_wall(30.0, &layered_wall_lines(true, voided)),
+            &[("wall", "IfcWall")],
+            "axioval:capability.expression",
+            &registry_signature("axioval:capability.expression"),
+            entity("wall"),
+            json!({"requirement": {"type": "expression", "value":
+                {"kind": "between",
+                 "operand": {"kind": "property", "propertySet": "axioval:measured",
+                             "property": "opening_area;path=IfcRelVoidsElement:forward"},
+                 "low": area(3.5 - 1e-6), "high": area(3.5 + 1e-6)}}}),
+        );
+        result["report"].clone()
+    };
+    let alone = read("geometry-layers-voided", &["#400", "#410", "#420"]);
+    assert_eq!(alone["findings"], json!([]), "{alone:#}");
+    let message = alone["not_evaluated"][0]["message"].as_str().unwrap();
+    assert!(
+        message.contains("/#400 is voided by") && message.contains("/#500"),
+        "{message}"
+    );
+    let both = read(
+        "geometry-wall-and-layers-voided",
+        &["#30", "#400", "#410", "#420"],
+    );
+    assert_eq!(both["findings"], json!([]), "{both:#}");
+    assert_eq!(both["not_evaluated"], json!([]), "{both:#}");
+}
+
 /// engine#372: the #303 wall placed 5600 km out. Measured in model
 /// coordinates its mesh's coordinates round to about 1e-9 m there, so it is
 /// not the solid however exact its construction (engine#368: its volume

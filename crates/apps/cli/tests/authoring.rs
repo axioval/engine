@@ -1,0 +1,280 @@
+//! Rule packages as an author writes them, validated and checked end to end
+//! through the real binary: what is refused says what to change.
+#![allow(missing_docs)]
+
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+use serde_json::{Value, json};
+
+const IFC4: &str = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4";
+
+/// The files of one invented case.
+struct Case(PathBuf);
+
+impl Case {
+    fn new(name: &str) -> Self {
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("authoring-{name}"));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        Self(dir)
+    }
+
+    fn write(&self, name: &str, contents: &str) -> PathBuf {
+        let path = self.0.join(name);
+        std::fs::write(&path, contents).unwrap();
+        path
+    }
+
+    fn packages(&self, definitions: &Value, rules: &[Value]) -> (PathBuf, PathBuf) {
+        let ruleset = json!({
+            "schemaVersion": "0.1.0",
+            "package": package("ex:rules"),
+            "definitionPackages": ["ex:definitions"],
+            "root": {"id": "root", "name": text("Rules"), "rules": rules, "folders": []},
+        });
+        (
+            self.write("definitions.json", &definitions.to_string()),
+            self.write("ruleset.json", &ruleset.to_string()),
+        )
+    }
+
+    fn validate(&self, definitions: &Value, rules: &[Value]) -> Output {
+        let (definitions, ruleset) = self.packages(definitions, rules);
+        Command::new(env!("CARGO_BIN_EXE_axioval"))
+            .arg("validate")
+            .arg("--definitions")
+            .arg(definitions)
+            .arg("--ruleset")
+            .arg(ruleset)
+            .output()
+            .unwrap()
+    }
+
+    fn check(&self, model: &str, definitions: &Value, rules: &[Value]) -> Output {
+        let model = self.write("model.ifc", model);
+        let (definitions, ruleset) = self.packages(definitions, rules);
+        Command::new(env!("CARGO_BIN_EXE_axioval"))
+            .arg("check")
+            .arg("--model")
+            .arg(model)
+            .arg("--definitions")
+            .arg(definitions)
+            .arg("--ruleset")
+            .arg(ruleset)
+            .arg("--rule-status")
+            .output()
+            .unwrap()
+    }
+}
+
+fn text(value: &str) -> Value {
+    json!({"default": value, "translations": {}})
+}
+
+fn package(id: &str) -> Value {
+    json!({
+        "id": id, "name": text(id), "version": "0.1.0", "description": text(id), "authors": [],
+    })
+}
+
+fn concept(id: &str, name: &str) -> Value {
+    json!({
+        "id": id, "name": text(name), "externalNames": [{"typeSystem": IFC4, "name": name}],
+    })
+}
+
+/// A definition `ex:requirement` of `capability` with `parameters`, each a
+/// name, a kind and whether it is required.
+fn definition(capability: &str, parameters: &[(&str, &str, bool)]) -> Value {
+    let parameters: serde_json::Map<String, Value> = parameters
+        .iter()
+        .map(|(name, kind, required)| {
+            (
+                (*name).to_owned(),
+                json!({"id": name, "name": text(name), "kind": kind, "required": required}),
+            )
+        })
+        .collect();
+    json!({
+        "id": "ex:requirement", "name": text("Requirement"), "description": text("Requirement"),
+        "capability": format!("axioval:capability.{capability}"), "parameters": parameters,
+    })
+}
+
+/// A definition package of the class `ex:object` (the IFC class `class`),
+/// the property set `ex:room-data` and `properties` (id, name and kind).
+fn definitions(class: &str, properties: &[(&str, &str, &str)], definition: &Value) -> Value {
+    let properties: serde_json::Map<String, Value> = properties
+        .iter()
+        .map(|(id, name, kind)| {
+            let mut property = concept(id, name);
+            property["valueKind"] = json!(kind);
+            ((*id).to_owned(), property)
+        })
+        .collect();
+    json!({
+        "schemaVersion": "0.1.0",
+        "package": package("ex:definitions"),
+        "objectTypes": {"ex:object": concept("ex:object", class)},
+        "propertySets": {"ex:room-data": concept("ex:room-data", "Ex_RoomData")},
+        "properties": properties,
+        "definitions": {"ex:requirement": definition},
+    })
+}
+
+fn rule(id: &str, parameters: &Value) -> Value {
+    json!({
+        "id": id, "definitionId": "ex:requirement", "name": text(id), "severity": "error",
+        "applicability": {"kind": "entityType", "objectType": "ex:object",
+                          "includeSubtypes": true},
+        "parameters": parameters,
+    })
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+fn report(output: &Output) -> Value {
+    serde_json::from_slice::<Value>(&output.stdout).unwrap()["report"].clone()
+}
+
+/// The status of each rule, by rule id.
+fn statuses(output: &Output) -> Vec<String> {
+    report(output)["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|rule| rule["status"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// An IFC4 model of one room carrying `Ex_RoomData` with the property
+/// `name` of `value`, the project assigning the length unit and `units`.
+fn room(name: &str, value: &str, units: &[&str]) -> String {
+    let mut assigned = String::from("#6");
+    let mut lines = String::new();
+    for (index, unit) in units.iter().enumerate() {
+        let id = 20 + index;
+        write!(assigned, ",#{id}").unwrap();
+        writeln!(lines, "#{id}={unit};").unwrap();
+    }
+    format!(
+        "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\n\
+         FILE_NAME('m','2026-12-08T00:00:00',(''),(''),'','','');\nFILE_SCHEMA(('IFC4'));\n\
+         ENDSEC;\nDATA;\n\
+         #1=IFCCARTESIANPOINT((0.,0.,0.));\n#2=IFCAXIS2PLACEMENT3D(#1,$,$);\n\
+         #3=IFCLOCALPLACEMENT($,#2);\n\
+         #5=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#2,$);\n\
+         #6=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n{lines}\
+         #8=IFCUNITASSIGNMENT(({assigned}));\n\
+         #9=IFCPROJECT('0000000000000000000009',$,'Example',$,$,$,$,(#5),#8);\n\
+         #100=IFCSPACE('0000000000000000000100',$,'Room',$,$,#3,$,$,.ELEMENT.,.SPACE.,$);\n\
+         #101=IFCPROPERTYSINGLEVALUE('{name}',$,{value},$);\n\
+         #110=IFCPROPERTYSET('0000000000000000000110',$,'Ex_RoomData',$,(#101));\n\
+         #111=IFCRELDEFINESBYPROPERTIES('0000000000000000000111',$,$,$,(#100),#110);\n\
+         ENDSEC;\nEND-ISO-10303-21;\n"
+    )
+}
+
+/// A rule of `selector-conformance` asking for a width of at least 1.
+fn width_rule(extra: &Value) -> Value {
+    let mut parameters = json!({"requirement": {"type": "selector", "value": {
+        "kind": "property", "propertySet": "ex:room-data", "property": "ex:width",
+        "operator": "greaterThanOrEquals", "value": {"type": "number", "value": 1},
+    }}});
+    for (name, value) in extra.as_object().unwrap() {
+        parameters[name] = value.clone();
+    }
+    rule("escape-route-width", &parameters)
+}
+
+#[test]
+fn a_definition_may_leave_out_an_optional_parameter() {
+    let case = Case::new("optional");
+    let definitions = definitions(
+        "IfcSpace",
+        &[("ex:width", "Width", "number")],
+        &definition("selector-conformance", &[("requirement", "selector", true)]),
+    );
+    let output = case.validate(&definitions, &[width_rule(&json!({}))]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    for (width, code, status) in [("1.2", 0, "passed"), ("0.8", 3, "failed")] {
+        let output = case.check(
+            &room("Width", &format!("IFCREAL({width})"), &[]),
+            &definitions,
+            &[width_rule(&json!({}))],
+        );
+        assert_eq!(output.status.code(), Some(code), "{}", stderr(&output));
+        assert_eq!(statuses(&output), [status]);
+    }
+    // What the definition leaves out, its rules cannot state.
+    let output = case.validate(
+        &definitions,
+        &[width_rule(
+            &json!({"message": {"type": "string", "value": "too narrow"}}),
+        )],
+    );
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).contains(
+            "rule `escape-route-width` states the parameter `message`, which the definition \
+             does not declare"
+        ),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn a_definition_of_other_parameters_is_refused_naming_rule_capability_and_parameters() {
+    let case = Case::new("names");
+    for (parameters, expected) in [
+        (
+            vec![("message", "string", false)],
+            "it leaves out the required parameter `requirement`",
+        ),
+        (
+            vec![
+                ("requirement", "selector", true),
+                ("massage", "string", false),
+                ("note", "string", false),
+            ],
+            "it declares the parameters `massage`, `note`, which the capability does not have",
+        ),
+        (
+            vec![("requirements", "selector", true)],
+            "it leaves out the required parameter `requirement`; it declares the parameter \
+             `requirements`, which the capability does not have",
+        ),
+        (
+            vec![
+                ("requirement", "selector", true),
+                ("message", "string", true),
+            ],
+            "parameter `message` must be declared optional",
+        ),
+        (
+            vec![("requirement", "string", true)],
+            "parameter `requirement` is of another kind",
+        ),
+    ] {
+        let definitions = definitions(
+            "IfcSpace",
+            &[("ex:width", "Width", "number")],
+            &definition("selector-conformance", &parameters),
+        );
+        let output = case.validate(&definitions, &[width_rule(&json!({}))]);
+        assert_eq!(output.status.code(), Some(1));
+        assert_eq!(
+            stderr(&output).trim_end(),
+            format!(
+                "axioval: definition `ex:requirement` conflicts with capability \
+                 `axioval:capability.selector-conformance`: {expected} (used by rule \
+                 `escape-route-width`)"
+            )
+        );
+    }
+}

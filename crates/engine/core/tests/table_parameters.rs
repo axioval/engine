@@ -131,7 +131,10 @@ fn row_error(rows: Vec<Value>) -> (usize, String) {
 
 fn contract_error(parameter: &Value) -> String {
     match bind(parameter, Some(vec![row("Office*", 10.0)])).unwrap_err() {
-        EngineError::CapabilityContract { detail, .. } => detail,
+        EngineError::CapabilityContract { detail, .. } => detail
+            .strip_suffix(" (used by rule `wall-reference-required`)")
+            .expect("the refusal names the rule")
+            .to_owned(),
         other => panic!("expected a contract error, got {other:?}"),
     }
 }
@@ -387,7 +390,7 @@ fn only_a_table_declares_columns_and_a_table_has_no_allowed_values() {
     );
     assert_eq!(
         contract_error(&json!({ "kind": "stringList" })),
-        "parameter signature differs"
+        "parameter `limits` is of another kind"
     );
     let (definitions, ruleset) = serde_json::from_str::<Value>(include_str!(
         "../../../../fixtures/schema-v0.1.0/definitions.json"
@@ -409,7 +412,8 @@ fn only_a_table_declares_columns_and_a_table_has_no_allowed_values() {
     assert!(matches!(
         compile(&registry, &[definitions], &ruleset),
         Err(EngineError::CapabilityContract { detail, .. })
-            if detail == "only a table parameter declares columns, not `property`"
+            if detail == "only a table parameter declares columns, not `property` \
+                          (used by rule `wall-reference-required`)"
     ));
 }
 

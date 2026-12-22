@@ -1078,6 +1078,47 @@ pub(crate) fn bound_capability(
     Ok((descriptors, authored))
 }
 
+/// A definition's contract refusal, with the rule that uses the definition.
+fn naming_rule(error: EngineError, rule: &str) -> EngineError {
+    match error {
+        EngineError::CapabilityContract {
+            definition,
+            capability,
+            detail,
+        } => EngineError::CapabilityContract {
+            definition,
+            capability,
+            detail: format!("{detail} (used by rule `{rule}`)"),
+        },
+        other => other,
+    }
+}
+
+/// Refuses a rule stating an optional parameter of the capability (`known`)
+/// that its definition leaves out.
+fn refuse_undeclared(
+    rule: &RuleInstance,
+    definition: &RuleDefinition,
+    known: &BTreeMap<&str, &ParameterDescriptor>,
+    parameters: &BTreeMap<String, ParameterValue>,
+) -> Result<(), EngineError> {
+    let undeclared = parameters.keys().find(|name| {
+        known.contains_key(name.as_str()) && !definition.parameters.contains_key(*name)
+    });
+    match undeclared {
+        None => Ok(()),
+        Some(undeclared) => contract_error(
+            &rule.definition_id,
+            &definition.capability,
+            &format!(
+                "rule `{}` states the parameter `{undeclared}`, which the definition does not \
+                 declare",
+                rule.id
+            ),
+        ),
+    }
+}
+
 /// Binds a rule's parameters to its definition and to the trusted capability.
 ///
 /// Applies declared defaults, then checks every binding against the
@@ -1087,7 +1128,8 @@ fn bind_parameters(
     rule: &RuleInstance,
     definition: &RuleDefinition,
 ) -> Result<BTreeMap<String, ParameterValue>, EngineError> {
-    let (descriptors, authored) = bound_capability(registry, &rule.definition_id, definition)?;
+    let (descriptors, authored) = bound_capability(registry, &rule.definition_id, definition)
+        .map_err(|error| naming_rule(error, &rule.id))?;
     // A fixed parameter takes its definition's default. An instance that
     // states its own would replace the template's logic, which only a new
     // definition may do.
@@ -1121,6 +1163,7 @@ fn bind_parameters(
         .iter()
         .map(|item| (item.name.as_str(), item))
         .collect();
+    refuse_undeclared(rule, definition, &known, &parameters)?;
     for (name, value) in &mut parameters {
         if let (Some(descriptor), ParameterValue::TableFile(_)) =
             (known.get(name.as_str()), &*value)
@@ -1676,24 +1719,24 @@ fn flatten<'a>(
     }
 }
 
-fn validate_signature(
+/// The parameters a definition adds to its capability's: each a scalar
+/// value, a string list, a selector or a table of distinct columns.
+fn validate_authored(
     definition_id: &str,
     capability_id: &str,
     descriptors: &[ParameterDescriptor],
     parameters: &BTreeMap<String, axioval_ir::contract::ParameterDefinition>,
-    authored: bool,
 ) -> Result<(), EngineError> {
-    if authored {
-        for (name, parameter) in parameters {
-            if descriptors
-                .iter()
-                .any(|descriptor| descriptor.name == *name)
-            {
-                continue;
-            }
-            let scalar = matches!(
-                parameter.kind,
-                ParameterKind::String
+    for (name, parameter) in parameters {
+        if descriptors
+            .iter()
+            .any(|descriptor| descriptor.name == *name)
+        {
+            continue;
+        }
+        let scalar = matches!(
+            parameter.kind,
+            ParameterKind::String
                     | ParameterKind::Boolean
                     | ParameterKind::Integer
                     | ParameterKind::Number
@@ -1705,47 +1748,79 @@ fn validate_signature(
                     // What a measured value's `@name` binds (the objects it
                     // picks); no expression reads it as a value.
                     | ParameterKind::Selector
-            );
-            let table = parameter.kind == ParameterKind::Table;
-            if !(scalar || table) {
-                return contract_error(
-                    definition_id,
-                    capability_id,
-                    &format!(
-                        "authored parameter `{name}` must be a scalar value, a string list, a \
+        );
+        let table = parameter.kind == ParameterKind::Table;
+        if !(scalar || table) {
+            return contract_error(
+                definition_id,
+                capability_id,
+                &format!(
+                    "authored parameter `{name}` must be a scalar value, a string list, a \
                          selector or a table"
-                    ),
-                );
-            }
-            let mut ids: Vec<_> = parameter.columns.iter().map(|column| &column.id).collect();
-            ids.sort_unstable();
-            ids.dedup();
-            if table && (ids.is_empty() || ids.len() != parameter.columns.len()) {
-                return contract_error(
-                    definition_id,
-                    capability_id,
-                    &format!("table parameter `{name}` needs distinct columns"),
-                );
-            }
-            if !table && !parameter.columns.is_empty() {
-                return contract_error(
-                    definition_id,
-                    capability_id,
-                    &format!("only a table parameter declares columns, not `{name}`"),
-                );
-            }
+                ),
+            );
         }
-    } else if descriptors.len() != parameters.len() {
-        return contract_error(definition_id, capability_id, "parameter count differs");
+        let mut ids: Vec<_> = parameter.columns.iter().map(|column| &column.id).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        if table && (ids.is_empty() || ids.len() != parameter.columns.len()) {
+            return contract_error(
+                definition_id,
+                capability_id,
+                &format!("table parameter `{name}` needs distinct columns"),
+            );
+        }
+        if !table && !parameter.columns.is_empty() {
+            return contract_error(
+                definition_id,
+                capability_id,
+                &format!("only a table parameter declares columns, not `{name}`"),
+            );
+        }
+    }
+    Ok(())
+}
+
+fn validate_signature(
+    definition_id: &str,
+    capability_id: &str,
+    descriptors: &[ParameterDescriptor],
+    parameters: &BTreeMap<String, axioval_ir::contract::ParameterDefinition>,
+    authored: bool,
+) -> Result<(), EngineError> {
+    if authored {
+        validate_authored(definition_id, capability_id, descriptors, parameters)?;
+    }
+    if let Some(detail) = differing_names(descriptors, parameters, authored) {
+        return contract_error(definition_id, capability_id, &detail);
     }
     for descriptor in descriptors {
+        // Only an optional parameter is absent here: `differing_names`
+        // refused every other one.
         let Some(parameter) = parameters.get(&descriptor.name) else {
-            return contract_error(definition_id, capability_id, "parameter name differs");
+            continue;
         };
-        if descriptor.required != parameter.required
-            || !same_type(descriptor.parameter_type, &parameter.kind)
-        {
-            return contract_error(definition_id, capability_id, "parameter signature differs");
+        if descriptor.required != parameter.required {
+            return contract_error(
+                definition_id,
+                capability_id,
+                &format!(
+                    "parameter `{}` must be declared {}",
+                    descriptor.name,
+                    if descriptor.required {
+                        "required"
+                    } else {
+                        "optional"
+                    }
+                ),
+            );
+        }
+        if !same_type(descriptor.parameter_type, &parameter.kind) {
+            return contract_error(
+                definition_id,
+                capability_id,
+                &format!("parameter `{}` is of another kind", descriptor.name),
+            );
         }
         match descriptor.parameter_type {
             ParameterType::Table(columns) => {
@@ -1781,6 +1856,49 @@ fn validate_signature(
         }
     }
     Ok(())
+}
+
+/// How a definition's parameter names differ from the capability's, naming
+/// each: a required one the definition leaves out, or, unless the capability
+/// takes authored parameters, one the capability does not have. An optional
+/// one left out is no difference: no rule of the definition can state it, so
+/// it is absent, which the capability accepts.
+fn differing_names(
+    descriptors: &[ParameterDescriptor],
+    parameters: &BTreeMap<String, axioval_ir::contract::ParameterDefinition>,
+    authored: bool,
+) -> Option<String> {
+    let quoted = |names: Vec<&str>| {
+        let quoted: Vec<String> = names.iter().map(|name| format!("`{name}`")).collect();
+        let plural = if quoted.len() == 1 { "" } else { "s" };
+        format!("parameter{plural} {}", quoted.join(", "))
+    };
+    let missing: Vec<&str> = descriptors
+        .iter()
+        .filter(|descriptor| descriptor.required && !parameters.contains_key(&descriptor.name))
+        .map(|descriptor| descriptor.name.as_str())
+        .collect();
+    let extra: Vec<&str> = parameters
+        .keys()
+        .filter(|name| {
+            !authored
+                && !descriptors
+                    .iter()
+                    .any(|descriptor| descriptor.name == **name)
+        })
+        .map(String::as_str)
+        .collect();
+    let mut differences = Vec::new();
+    if !missing.is_empty() {
+        differences.push(format!("it leaves out the required {}", quoted(missing)));
+    }
+    if !extra.is_empty() {
+        differences.push(format!(
+            "it declares the {}, which the capability does not have",
+            quoted(extra)
+        ));
+    }
+    (!differences.is_empty()).then(|| differences.join("; "))
 }
 
 /// Whether a definition's columns are the descriptor's, in any order.

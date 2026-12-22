@@ -117,6 +117,11 @@ All notable changes are documented here. This project follows Semantic Versionin
   states), and its goings, widths, landings and handrails widen by that bound,
   so none is exact and a tread skewed by more still has no width
   ([#516](https://github.com/axioval/engine/issues/516)).
+- A rule definition may leave out an optional parameter of its capability,
+  such as `message` of `selector-conformance`; it was refused with
+  `parameter count differs`. A definition whose parameters do differ is
+  refused naming the rule, the capability and each missing or extra
+  parameter ([#486](https://github.com/axioval/engine/issues/486)).
 - `levels_above`, `levels_below` and `storey_end` (and `slab-contact`'s
   storey skipping) read the storeys' `Elevation` attribute through the
   property concept whose external name is `Elevation`, as rule properties

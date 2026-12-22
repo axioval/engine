@@ -125,6 +125,13 @@
       {
         "expressionText": false,
         "kind": "number",
+        "name": "surface_step_metres",
+        "perObject": false,
+        "required": false
+      },
+      {
+        "expressionText": false,
+        "kind": "number",
         "name": "passing_width_metres",
         "perObject": false,
         "required": false

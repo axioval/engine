@@ -741,6 +741,10 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   A slab selected as an obstacle too obstructs every surface but itself
   (`hanging`, #531): surely only where it reaches through the band's upper
   end, since a body may stand on one ending inside it.
+  `with_surface_step` (#532) drops a pair from `touches` before anything is
+  grouped or split; a portal is closed by it only through `Faced::parted`,
+  which gives up wherever a face may be reached from anything but its listed
+  floors. Without a limit keep every join as it was and state the step.
   A surface that reading refuses (a tessellation, an open mesh, a
   stepped floor) or that is only bounded is `undecided`
   (`src/walkability/undecided.rs`, #514): one region with passages from zero

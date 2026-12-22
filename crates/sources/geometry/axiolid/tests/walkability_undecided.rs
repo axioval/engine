@@ -327,6 +327,7 @@ struct Building {
     slabs_obstruct: bool,
     walls_obstruct: bool,
     request: (f64, Option<f64>, f64, f64),
+    step: Option<f64>,
 }
 
 impl Building {
@@ -350,6 +351,7 @@ impl Building {
                 dice.pick(&[0.0, 0.0, 0.08]),
                 dice.pick(gaps),
             ),
+            step: dice.pick(&[None, None, Some(0.02), Some(0.1), Some(0.5)]),
         };
         let (dx, dy) = (4.0, dice.pick(&[1.2, 3.0]));
         for storey in 0..2 {
@@ -553,6 +555,10 @@ impl Building {
         .unwrap()
         .with_surface_gap(gap)
         .unwrap();
+        let request = match self.step {
+            Some(step) => request.with_surface_step(step).unwrap(),
+            None => request,
+        };
         WalkabilityServiceHandle::new(Arc::new(service))
             .snapshot(&request)
             .ok()
@@ -590,7 +596,8 @@ impl Grid<'_> {
 
     fn joined(&self, (low, high): (f64, f64), other: usize) -> bool {
         let (z, top) = self.heights(other);
-        z < high - 1e-9 && low < top - 1e-9
+        let near = |step: f64| (z - low).abs() <= step + 1e-9;
+        z < high - 1e-9 && low < top - 1e-9 && self.building.step.is_none_or(near)
     }
 
     /// Whether two surfaces meet in plan.
@@ -616,7 +623,8 @@ impl Grid<'_> {
             .iter()
             .filter(|(_, shape, volume)| {
                 // One ending inside the headroom is a step up, not a block.
-                self.building.slabs_obstruct && !volume && shape.1[2] >= high - 1e-9
+                let reach = self.building.step.map_or(high, |step| low + step + 2e-9);
+                self.building.slabs_obstruct && !volume && shape.1[2] >= high.min(reach) - 1e-9
             })
             .map(|(_, shape, _)| shape);
         self.building

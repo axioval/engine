@@ -87,7 +87,7 @@ use axiolid_overlay::{Polygon, Region, Ring};
 use axioval_engine::{
     FreeSpaceError, LengthInterval, StretchLimit, SweptDoor, VerifiedWalkablePassage,
     VerticalConnector, VerticalConnectorKind, WalkabilityError, WalkabilityRegion,
-    WalkabilityRegionId, WalkabilityRequest, WalkabilityService, WalkabilitySnapshot,
+    WalkabilityRegionId, WalkabilityRequest, WalkabilityService, WalkabilitySnapshot, WalkableRise,
     WalkableStretch,
 };
 use axioval_ir::{Evidence, ObjectId, SourceId};
@@ -1038,6 +1038,7 @@ impl AxiolidWalkabilityService {
             }
         }
         let gap = request.surface_gap_metres();
+        let step = request.surface_step_metres();
         let frames: Vec<PortalFrame> = request
             .entrances()
             .iter()
@@ -1049,7 +1050,8 @@ impl AxiolidWalkabilityService {
             let area = grown(&floor.bounds, gap);
             let mut blockers = obstructions(&obstacles, &area, lo, hi)?;
             let others = decks.iter().filter(|(own, _)| *own != index);
-            blockers.extend(hanging(others, &floors, &area, lo, hi)?);
+            let reach = step.map_or(hi, |step| hi.min(floor.z0 + step + ON_SURFACE));
+            blockers.extend(hanging(others, &floors, &area, (lo, hi), reach)?);
             let mut may = bounded_obstructions(&bounded, &area, lo, hi)?;
             may.extend(underfoot(&area, lo, hi));
             possible.extend(may.iter().map(|blocker| blocker.id.clone()));
@@ -1087,7 +1089,7 @@ impl AxiolidWalkabilityService {
             };
             let mut blocked = obstruction(&obstacles, &bounds, lo, hi)?;
             let mut stood = Vec::new();
-            for deck in hanging(decks.iter(), &floors, &bounds, lo, hi)? {
+            for deck in hanging(decks.iter(), &floors, &bounds, (lo, hi), hi)? {
                 if deck.possible {
                     stood.push(deck);
                 } else {
@@ -1113,7 +1115,8 @@ impl AxiolidWalkabilityService {
                 .clearance(entrance)?
                 .with_stated(request.stated_clear_width(entrance));
             let nearest = sides;
-            let (contested, may_open) = contests(&frame, &nearest, &floors, &undecided);
+            let (contested, may_open) =
+                contests(&frame, &nearest, (&floors, step.is_some()), &undecided);
             let mut sides = nearest.clone();
             for slot in 0..2 {
                 if contested[slot] {
@@ -1172,7 +1175,7 @@ impl AxiolidWalkabilityService {
             if let Some((u, _)) = mid {
                 for (slot, side) in portal.sides.iter().enumerate() {
                     let Some(side) = side else { continue };
-                    if sill_doubt(frame, &floors[side.floor], side.gap, gap).is_some() {
+                    if sill_doubt(frame, &floors[side.floor], side.gap, (gap, step)).is_some() {
                         continue;
                     }
                     let sign = if slot == 0 { -1.0 } else { 1.0 };
@@ -1212,7 +1215,10 @@ impl AxiolidWalkabilityService {
         // Surfaces that touch, or lie within the surface gap, and those a
         // connector joins, stay one region: a body may stand across their
         // shared boundary, or the gap between them.
+        // Those a step higher than the stated one parts are not joined
+        // (#532), and a passage no body passes says so.
         let mut touches = Vec::new();
+        let mut stepped = Vec::new();
         for a in 0..floors.len() {
             for b in a + 1..floors.len() {
                 let (first, second) = (&floors[a], &floors[b]);
@@ -1220,6 +1226,10 @@ impl AxiolidWalkabilityService {
                     || second.z0 >= first.top - ON_SURFACE
                     || !within(&first.footprint, &second.footprint, gap)?
                 {
+                    continue;
+                }
+                if step.is_some_and(|step| level_apart(first, second) > step + ON_SURFACE) {
+                    stepped.push((a, b));
                     continue;
                 }
                 let bridged = gap > 0.0 && !touching(&first.footprint, &second.footprint)?;
@@ -1230,7 +1240,11 @@ impl AxiolidWalkabilityService {
         let mut may_touch: Vec<(usize, usize)> = Vec::new();
         for (index, surface) in undecided.iter().enumerate() {
             for (at, floor) in floors.iter().enumerate() {
-                if surface.may_join(floor) && within(&floor.footprint, &surface.plan, gap)? {
+                if surface.may_join(floor)
+                    && step
+                        .is_none_or(|step| surface.may_lie(floor.z0, floor.z0, step + ON_SURFACE))
+                    && within(&floor.footprint, &surface.plan, gap)?
+                {
                     may_touch.push((index, at));
                 }
             }
@@ -1248,7 +1262,12 @@ impl AxiolidWalkabilityService {
         let mut may_meet: Vec<(usize, usize)> = Vec::new();
         for (i, first) in undecided.iter().enumerate() {
             for (j, second) in undecided.iter().enumerate().skip(i + 1) {
-                if first.may_join_other(second) && within(&first.plan, &second.plan, gap)? {
+                if first.may_join_other(second)
+                    && step.is_none_or(|step| {
+                        first.may_lie(second.level.0, second.level.1, step + ON_SURFACE)
+                    })
+                    && within(&first.plan, &second.plan, gap)?
+                {
                     may_meet.push((i, j));
                 }
             }
@@ -1388,7 +1407,8 @@ impl AxiolidWalkabilityService {
             .map_err(|e| e.to_string())
         };
 
-        // Spokes and crossings.
+        // Spokes, and what is proven of each crossing.
+        let mut crossings = Vec::new();
         for (index, portal) in portals.iter().enumerate() {
             let frame = &portal.frame;
             let id = &frame.id;
@@ -1492,26 +1512,7 @@ impl AxiolidWalkabilityService {
                 }
                 _ => false,
             };
-            let mut crossing = passage(
-                id,
-                face_region(id, 0),
-                face_region(id, 1),
-                Some(id.clone()),
-                if proven { required } else { 0.0 },
-                upper,
-                format!(
-                    "crossing:{id}:mid-line-width<={:.6}:clearance={}:sweep={}",
-                    crossing_bounds[index],
-                    portal.clearance.label(),
-                    if proven { "proven" } else { "unproven" }
-                ),
-            )?;
-            for side in portal.sides.iter().flatten() {
-                if let Some(doubt) = sill_doubt(frame, &floors[side.floor], side.gap, gap) {
-                    crossing = crossing.with_doubt(doubt);
-                }
-            }
-            passages.push(crossing);
+            crossings.push((index, proven, upper));
         }
 
         // Surfaces touching surfaces, or across a gap within the surface
@@ -1524,11 +1525,14 @@ impl AxiolidWalkabilityService {
                 // edge: the walk is proven only without leaving the room.
                 (Some(from), Some(to)) if first.solid != second.solid => {
                     let domain = intersect(&grounds[a].free, &grounds[b].free)?;
-                    level_apart(first, second) <= LANDING_REACH
+                    level_apart(first, second)
+                        <= step.map_or(LANDING_REACH, |step| step + ON_SURFACE)
                         && witness(&domain, from, to, radius)?.is_some()
                 }
                 (Some(from), Some(to))
-                    if !first.solid || level_with(first, (second.z0, second.base, second.z0)) =>
+                    if step.is_some()
+                        || !first.solid
+                        || level_with(first, (second.z0, second.base, second.z0)) =>
                 {
                     let mut domain = join(&grounds[a].free, &grounds[b].free)?;
                     if bridged {
@@ -1550,7 +1554,10 @@ impl AxiolidWalkabilityService {
                 )
             };
             let doubt = match (first.solid, second.solid) {
-                (true, true) if !level_with(first, (second.z0, second.base, second.z0)) => {
+                (true, true)
+                    if step.is_none()
+                        && !level_with(first, (second.z0, second.base, second.z0)) =>
+                {
                     Some(format!(
                         "the floors of {} and {} lie {:.6} m apart",
                         first.id,
@@ -1573,7 +1580,7 @@ impl AxiolidWalkabilityService {
                     if proven { required } else { 0.0 },
                     UNBOUNDED,
                     format!(
-                        "{}:{}<->{}:sweep={}",
+                        "{}:{}<->{}:sweep={}{}",
                         if bridged {
                             format!("gap<={gap:.6}")
                         } else {
@@ -1581,13 +1588,43 @@ impl AxiolidWalkabilityService {
                         },
                         first.id,
                         second.id,
-                        if proven { "proven" } else { "unproven" }
+                        if proven { "proven" } else { "unproven" },
+                        step_text(first, second)
                     ),
                 )?;
+                if let Some(step) = step_between(first, second)? {
+                    touch = touch.with_step(step);
+                }
                 if let (false, Some(doubt)) = (proven, &doubt) {
                     touch = touch.with_doubt(doubt.clone());
                 }
                 passages.push(touch);
+            }
+        }
+
+        for (a, b) in stepped {
+            let (first, second) = (&floors[a], &floors[b]);
+            let Some(step) = step_between(first, second)? else {
+                continue;
+            };
+            for one in parts[a].names(&first.id) {
+                for other in parts[b].names(&second.id) {
+                    let blocked = passage(
+                        &first.id,
+                        one.clone(),
+                        other,
+                        None,
+                        0.0,
+                        0.0,
+                        format!(
+                            "step:{}<->{}{}",
+                            first.id,
+                            second.id,
+                            step_text(first, second)
+                        ),
+                    )?;
+                    passages.push(blocked.with_step(step.clone()));
+                }
             }
         }
 
@@ -1728,25 +1765,59 @@ impl AxiolidWalkabilityService {
             beside.push(near);
         }
         let mut linked: BTreeSet<(String, String)> = BTreeSet::new();
+        let mut faces: Vec<[Faced; 2]> = portals
+            .iter()
+            .map(|portal| {
+                [0, 1].map(|slot| Faced {
+                    floors: portal.sides[slot].iter().map(|side| side.floor).collect(),
+                    more: portal.contested[slot] || !portal.may_open[slot].is_empty(),
+                })
+            })
+            .collect();
         for (((index, slot, half), beside), zone) in halves.iter().zip(&beside).zip(&zones) {
             let portal = &portals[*index];
             let own = portal.sides[*slot].as_ref().map(|side| side.floor);
+            // A side a step too far off the sill may not be what the portal
+            // opens onto: any floor in reach near the sill may be. So may a
+            // slab beginning so near its face that a body steps over the
+            // stretch between, whatever lies in it.
+            let frame = &portal.frame;
+            let at_sill = |floor: &Floor| {
+                step.is_some_and(|step| (floor.z0 - frame.z0).abs() <= step + ON_SURFACE)
+            };
+            let missed = step.is_some() && own.is_none_or(|own| !at_sill(&floors[own]));
+            let sign = if *slot == 0 { -1.0 } else { 1.0 };
+            let front = frame.point(0.0, sign * frame.half);
             for (other, floor) in floors.iter().enumerate() {
-                if Some(other) == own
-                    || floor.z0 >= portal.frame.z1
-                    || floor.top <= portal.frame.z0
-                    || !(parts[other].grouped() && beside.contains(&other)
-                        || touching(half, &floor.footprint)?)
+                if Some(other) == own || floor.z0 >= frame.z1 || floor.top <= frame.z0 {
+                    continue;
+                }
+                let ahead = entry(&floor.footprint, front, frame.normal * sign, REACH)
+                    .filter(|gap| at_sill(floor) && (missed || floor.solid && *gap <= radius));
+                if !(ahead.is_some()
+                    || parts[other].grouped() && beside.contains(&other)
+                    || touching(half, &floor.footprint)?)
                 {
                     continue;
                 }
                 let face = face_region(&portal.frame.id, *slot);
+                faces[*index][*slot].floors.push(other);
                 let swing = grounds[other].swing_of(&portal.frame.id);
                 let zone = || match zone {
                     Some((zone, _)) => Ok(zone.clone()),
                     None => Parts::zone(Some(half), swing, radius),
                 };
-                for piece in parts[other].meeting(&floor.id, zone)? {
+                let mut met = parts[other].meeting(&floor.id, zone)?;
+                if let Some(gap) = ahead {
+                    let strip = |far: f64| frame.band((sign * far).min(0.0), (sign * far).max(0.0));
+                    let strip = union(strip(frame.half + gap).into_iter().collect())?;
+                    let more = parts[other]
+                        .meeting(&floor.id, || Parts::zone(Some(&strip), swing, radius))?;
+                    met.extend(more);
+                    met.sort_unstable();
+                    met.dedup();
+                }
+                for piece in met {
                     let name = parts[other].name(&floor.id, piece);
                     if linked.insert((name.clone(), face.clone())) {
                         passages.push(passage(
@@ -1771,6 +1842,7 @@ impl AxiolidWalkabilityService {
                 if !joins {
                     continue;
                 }
+                faces[*index][*slot].more = true;
                 let face = face_region(&portal.frame.id, *slot);
                 passages.push(passage(
                     &portal.frame.id,
@@ -1835,6 +1907,8 @@ impl AxiolidWalkabilityService {
                 if !near && !touching(a_half, b_half)? {
                     continue;
                 }
+                faces[*a_index][*a_slot].more = true;
+                faces[*b_index][*b_slot].more = true;
                 let (first, second) = (
                     face_region(&a.frame.id, *a_slot),
                     face_region(&b.frame.id, *b_slot),
@@ -1851,6 +1925,42 @@ impl AxiolidWalkabilityService {
                     )?);
                 }
             }
+        }
+
+        // Crossings, once it is known which floors each face opens onto.
+        for (index, proven, mut upper) in crossings {
+            let portal = &portals[index];
+            let (frame, id) = (&portal.frame, &portal.frame.id);
+            let across = Faced::across(&faces[index], &floors);
+            if step.is_some_and(|step| Faced::parted(&faces[index], &floors, frame.z0, step)) {
+                upper = 0.0;
+            }
+            let mut crossing = passage(
+                id,
+                face_region(id, 0),
+                face_region(id, 1),
+                Some(id.clone()),
+                if proven { required } else { 0.0 },
+                upper,
+                format!(
+                    "crossing:{id}:mid-line-width<={:.6}:clearance={}:sweep={}{}",
+                    crossing_bounds[index],
+                    portal.clearance.label(),
+                    if proven { "proven" } else { "unproven" },
+                    across.map_or_else(String::new, |(one, other)| step_text(one, other))
+                ),
+            )?;
+            if let Some((one, other)) = across
+                && let Some(step) = step_between(one, other)?
+            {
+                crossing = crossing.with_step(step);
+            }
+            for side in portal.sides.iter().flatten() {
+                if let Some(doubt) = sill_doubt(frame, &floors[side.floor], side.gap, (gap, step)) {
+                    crossing = crossing.with_doubt(doubt);
+                }
+            }
+            passages.push(crossing);
         }
 
         // Vertical connectors: a measured climb or ride between two hubs,
@@ -2305,8 +2415,9 @@ impl AxiolidWalkabilityService {
 /// What the slabs `decks` occupy in the band `lo < z < hi` over `area`
 /// (#531). One whose top lies in the band may be stood on there instead, so
 /// it is only a possible blocker; one reaching through the band's upper end
-/// surely blocks it. A top level with `lo`, a room's floor on the slab, does
-/// not reach into the band.
+/// surely blocks it, and so does one whose top lies above `reach`, where no
+/// step takes the body. A top level with `lo`, a room's floor on the slab,
+/// does not reach into the band.
 ///
 /// # Errors
 ///
@@ -2315,17 +2426,60 @@ fn hanging<'d, 'g: 'd>(
     decks: impl Iterator<Item = &'d (usize, Obstacle<'g>)>,
     floors: &[Floor],
     area: &Bounds2,
-    lo: f64,
-    hi: f64,
+    (lo, hi): (f64, f64),
+    reach: f64,
 ) -> Result<Vec<Blocker>, String> {
     let mut found = Vec::new();
     for (index, deck) in decks {
         for mut blocker in obstructions(std::slice::from_ref(deck), area, lo, hi)? {
-            blocker.possible = floors[*index].z0 < hi - ON_SURFACE;
+            let top = floors[*index].z0;
+            blocker.possible = top < hi - ON_SURFACE && top <= reach;
             found.push(blocker);
         }
     }
     Ok(found)
+}
+
+/// How far apart the levels of two floors lie, in metres.
+fn level_apart(first: &Floor, second: &Floor) -> f64 {
+    (first.z0 - second.z0).abs()
+}
+
+/// The floors a portal's face opens onto, its side first.
+struct Faced {
+    floors: Vec<usize>,
+    /// Whether a body may come to it from anything else: an undecided
+    /// surface or another portal's face.
+    more: bool,
+}
+
+impl Faced {
+    /// The two floors a portal's faces open onto first.
+    fn across<'f>(faces: &[Self; 2], floors: &'f [Floor]) -> Option<(&'f Floor, &'f Floor)> {
+        let [one, other] = faces;
+        Some((
+            &floors[*one.floors.first()?],
+            &floors[*other.floors.first()?],
+        ))
+    }
+
+    /// Whether no step of at most `step` takes a body from any floor on one
+    /// side to any on the other: neither straight across, where a floor runs
+    /// on through the doorway, nor over the `sill`.
+    fn parted(faces: &[Self; 2], floors: &[Floor], sill: f64, step: f64) -> bool {
+        let [one, other] = faces;
+        let near = |a: f64, b: f64| (a - b).abs() <= step + ON_SURFACE;
+        !one.more
+            && !other.more
+            && !one.floors.is_empty()
+            && !other.floors.is_empty()
+            && one.floors.iter().all(|a| {
+                other.floors.iter().all(|b| {
+                    let (a, b) = (floors[*a].z0, floors[*b].z0);
+                    !(near(a, b) || near(a, sill) && near(sill, b))
+                })
+            })
+    }
 }
 
 /// How far the polygons of a portal's own swing reach from its centre.
@@ -2337,9 +2491,26 @@ fn swung(swings: &[Polygon], frame: &PortalFrame) -> f64 {
         .fold(0.0, f64::max)
 }
 
-/// How far apart the levels of two floors lie, in metres.
-fn level_apart(first: &Floor, second: &Floor) -> f64 {
-    (first.z0 - second.z0).abs()
+/// The step between two floors, `None` where they lie level.
+fn step_between(first: &Floor, second: &Floor) -> Result<Option<WalkableRise>, String> {
+    let height = level_apart(first, second);
+    if height <= ON_SURFACE || first.id == second.id {
+        return Ok(None);
+    }
+    WalkableRise::try_new([first.id.clone(), second.id.clone()], height)
+        .map(Some)
+        .map_err(|error| error.to_string())
+}
+
+/// The locator suffix stating the step between two floors; empty where they
+/// lie level.
+fn step_text(first: &Floor, second: &Floor) -> String {
+    let height = level_apart(first, second);
+    if height <= ON_SURFACE {
+        String::new()
+    } else {
+        format!(":step={height:.6}")
+    }
 }
 
 /// Whether a walk between a floor and something else at `level`, whose body
@@ -2358,12 +2529,21 @@ fn level_with(floor: &Floor, (level, low, high): (f64, f64, f64)) -> bool {
 
 /// Why a portal does not open for certain onto the slab `floor` beginning
 /// `off` before its face: its sill lies off the slab's level
-/// ([`level_with`]), or nothing carries a body over the stretch between,
+/// ([`level_with`]), or off any floor by more than the stated `step`, or
+/// nothing carries a body over the stretch between,
 /// which only a stated surface gap (`joined`) bridges. A room needs neither:
 /// it states the space in front of the portal, floor included.
-fn sill_doubt(frame: &PortalFrame, floor: &Floor, off: f64, joined: f64) -> Option<String> {
-    // The sill itself, or one sunk into the slab.
-    if !level_with(floor, (frame.z0, frame.z0, frame.z0 + 2.0 * ON_SURFACE)) {
+fn sill_doubt(
+    frame: &PortalFrame,
+    floor: &Floor,
+    off: f64,
+    (joined, step): (f64, Option<f64>),
+) -> Option<String> {
+    let off_level = step.map_or_else(
+        || !level_with(floor, (frame.z0, frame.z0, frame.z0 + 2.0 * ON_SURFACE)),
+        |step| (floor.z0 - frame.z0).abs() > step + ON_SURFACE,
+    );
+    if off_level {
         return Some(format!(
             "the sill of {} lies {:.6} m off the floor of {}",
             frame.id,
@@ -2386,11 +2566,13 @@ fn sill_doubt(frame: &PortalFrame, floor: &Floor, off: f64, joined: f64) -> Opti
 /// The probe a side is found with meets an undecided surface's enclosing
 /// plan no later than the surface itself, so one entered after the nearest
 /// decided side cannot take its place. A slab never takes a room's place,
-/// and a room always takes a slab's.
+/// and a room always takes a slab's. Where steps are `limited`, the nearest
+/// side may lie a step too far off for the portal, so any in reach may be
+/// what it opens onto.
 fn contests(
     frame: &PortalFrame,
     sides: &[Option<Side>; 2],
-    floors: &[Floor],
+    (floors, limited): (&[Floor], bool),
     undecided: &[Undecided],
 ) -> ([bool; 2], [Vec<usize>; 2]) {
     let mut contested = [false; 2];
@@ -2413,7 +2595,7 @@ fn contests(
                 }
             });
             contested[slot] |= takes;
-            if takes || sides[slot].as_ref().is_none_or(nearer) {
+            if takes || limited || sides[slot].as_ref().is_none_or(nearer) {
                 may_open[slot].push(index);
             }
         }

@@ -719,6 +719,11 @@ pub(crate) const CAPABILITY_TEXTS: &[CapabilityText] = &[
                 "Route spaces at most this far apart, in metres, are joined across the gap; 0 by default.",
                 "Wegeräume, die höchstens so weit auseinanderliegen (Meter), werden über die Lücke verbunden; standardmäßig 0.",
             ),
+            param!(
+                "surface_step_metres",
+                "The highest step in metres between the floors of two route spaces that touch or that a portal joins; a higher one is passed only by a stair, ramp or lift. Unlimited by default.",
+                "Höchste Stufe in Metern zwischen den Böden zweier Wegeräume, die sich berühren oder die ein Durchgang verbindet; eine höhere überwindet nur eine Treppe, Rampe oder ein Aufzug. Standardmäßig unbegrenzt.",
+            ),
             PASSING_WIDTH_METRES,
             PASSING_LENGTH_METRES,
             PASSING_SPACING_METRES,

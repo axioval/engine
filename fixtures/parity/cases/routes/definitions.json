@@ -662,6 +662,15 @@
           "kind": "number",
           "required": false
         },
+        "surface_step_metres": {
+          "id": "surface_step_metres",
+          "name": {
+            "default": "surface_step_metres",
+            "translations": {}
+          },
+          "kind": "number",
+          "required": false
+        },
         "passing_width_metres": {
           "id": "passing_width_metres",
           "name": {

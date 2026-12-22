@@ -135,6 +135,18 @@ All notable changes are documented here. This project follows Semantic Versionin
   default leaves a kind open, so an adapter without it is refused nothing
   its `nature` does not rule out
   ([#501](https://github.com/axioval/engine/issues/501)).
+- `accessible-route` takes `surface_step_metres`, the highest step between
+  the floors of two route spaces that touch or that a portal joins; a higher
+  one is passed only by a stair, ramp or lift, and a finding names both
+  floors and the step. **The parameter is optional and additive: without it
+  a step of any height joins them, as before**, and the passage's evidence
+  states the step (`:step=`). A definition package declaring
+  `accessible-route` must declare the parameter too: a definition states its
+  capability's whole signature, and one that does not is refused
+  (`parameter count differs`). The measured list `route_verdicts` takes it
+  too. New: `WalkabilityRequest::with_surface_step`, `WalkableRise` and
+  `VerifiedWalkablePassage::step`
+  ([#532](https://github.com/axioval/engine/issues/532)).
 
 ### Fixed
 

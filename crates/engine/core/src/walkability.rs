@@ -53,6 +53,10 @@ pub enum WalkabilityError {
     /// than the request's width, or names an object the request does not.
     #[error("a narrow stretch does not fit its passage or the request")]
     InvalidStretch,
+    /// A step has no positive height, joins a surface to itself or names an
+    /// object that is not a requested surface.
+    #[error("a step between surfaces does not fit the request")]
+    InvalidStep,
     /// The backend refused: evidence it would need is missing, approximate
     /// or outside what it can measure. Never a negative verdict.
     #[error("walkability unavailable: {0}")]
@@ -110,6 +114,7 @@ pub struct WalkabilityRequest {
     swept: Vec<SweptDoor>,
     obstruction_depth: f64,
     surface_gap: f64,
+    surface_step: Option<f64>,
 }
 impl WalkabilityRequest {
     pub fn try_new(
@@ -143,6 +148,7 @@ impl WalkabilityRequest {
             swept: Vec::new(),
             obstruction_depth: 0.0,
             surface_gap: 0.0,
+            surface_step: None,
         })
     }
     /// Tolerates obstacles intruding up to `metres` into a surface from its
@@ -179,6 +185,25 @@ impl WalkabilityRequest {
     /// The widest gap, in metres, joined between surfaces.
     pub fn surface_gap_metres(&self) -> f64 {
         self.surface_gap
+    }
+    /// Limits the step a body takes between two surfaces to `metres`: where
+    /// the floors of two that touch, or that a portal joins, lie further
+    /// apart in height, only a vertical connector joins them. Without a
+    /// limit, the default, a step of any height joins them, and the passage
+    /// states it ([`VerifiedWalkablePassage::step`]).
+    ///
+    /// # Errors
+    ///
+    /// [`WalkabilityError::InvalidTolerance`] when `metres` is not finite
+    /// and non-negative.
+    pub fn with_surface_step(mut self, metres: f64) -> Result<Self, WalkabilityError> {
+        self.surface_step = Some(tolerance(metres)?);
+        Ok(self)
+    }
+    /// The highest step, in metres, between two joined surfaces; `None`
+    /// without a limit.
+    pub fn surface_step_metres(&self) -> Option<f64> {
+        self.surface_step
     }
     /// Counts the sectors `swept` doors sweep as obstacles on the surfaces
     /// they stand on (see [`SweptDoor`]): a definite passage stays clear of
@@ -382,6 +407,35 @@ impl WalkableStretch {
         self.headroom
     }
 }
+/// The step between the floors of two walkable surfaces a passage joins.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WalkableRise {
+    surfaces: [ObjectId; 2],
+    height: f64,
+}
+impl WalkableRise {
+    /// A step of `height` metres between the floors of two surfaces.
+    ///
+    /// # Errors
+    ///
+    /// [`WalkabilityError::InvalidStep`] when the height is not finite and
+    /// positive or both surfaces are the same.
+    pub fn try_new(mut surfaces: [ObjectId; 2], height: f64) -> Result<Self, WalkabilityError> {
+        if !height.is_finite() || height <= 0.0 || surfaces[0] == surfaces[1] {
+            return Err(WalkabilityError::InvalidStep);
+        }
+        surfaces.sort();
+        Ok(Self { surfaces, height })
+    }
+    /// The two surfaces, sorted.
+    pub fn surfaces(&self) -> &[ObjectId; 2] {
+        &self.surfaces
+    }
+    /// How far apart their floors lie in height, metres.
+    pub fn height_metres(&self) -> f64 {
+        self.height
+    }
+}
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct WalkabilityRegionId(String);
 impl WalkabilityRegionId {
@@ -423,6 +477,7 @@ pub struct VerifiedWalkablePassage {
     connector: Option<VerticalConnector>,
     stretch: Option<WalkableStretch>,
     doubt: Option<String>,
+    step: Option<WalkableRise>,
     clear_width: LengthInterval,
     evidence: Evidence,
 }
@@ -450,6 +505,7 @@ impl VerifiedWalkablePassage {
             connector: None,
             stretch: None,
             doubt: None,
+            step: None,
             clear_width,
             evidence,
         })
@@ -496,6 +552,17 @@ impl VerifiedWalkablePassage {
         self.doubt = Some(reason.into());
         self
     }
+    /// States the step between the floors this passage joins.
+    #[must_use]
+    pub fn with_step(mut self, step: WalkableRise) -> Self {
+        self.step = Some(step);
+        self
+    }
+    /// The step between the floors this passage joins; `None` where they
+    /// lie level or the passage is no single step (a connector, a stretch).
+    pub fn step(&self) -> Option<&WalkableRise> {
+        self.step.as_ref()
+    }
     /// Why this passage is not proven ([`Self::with_doubt`]).
     pub fn doubt(&self) -> Option<&str> {
         self.doubt.as_deref()
@@ -531,6 +598,7 @@ pub struct WalkabilitySnapshot {
     undecided_surfaces: BTreeMap<ObjectId, String>,
 }
 impl WalkabilitySnapshot {
+    #[allow(clippy::too_many_lines)]
     pub fn try_new(
         request: WalkabilityRequest,
         mut regions: Vec<WalkabilityRegion>,
@@ -593,6 +661,15 @@ impl WalkabilitySnapshot {
             })
         }) {
             return Err(WalkabilityError::InvalidStretch);
+        }
+        if passages.iter().any(|passage| {
+            passage.step.as_ref().is_some_and(|step| {
+                step.surfaces
+                    .iter()
+                    .any(|surface| request.surfaces.binary_search(surface).is_err())
+            })
+        }) {
+            return Err(WalkabilityError::InvalidStep);
         }
         let key = |p: &VerifiedWalkablePassage| {
             (

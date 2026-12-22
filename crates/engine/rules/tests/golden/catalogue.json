@@ -1370,6 +1370,23 @@
           ]
         },
         {
+          "name": "surface_step_metres",
+          "kind": "number",
+          "required": false,
+          "perObject": false,
+          "expressionText": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The highest step in metres between the floors of two route spaces that touch or that a portal joins; a higher one is passed only by a stair, ramp or lift. Unlimited by default."
+            },
+            {
+              "language": "de",
+              "text": "Höchste Stufe in Metern zwischen den Böden zweier Wegeräume, die sich berühren oder die ein Durchgang verbindet; eine höhere überwindet nur eine Treppe, Rampe oder ein Aufzug. Standardmäßig unbegrenzt."
+            }
+          ]
+        },
+        {
           "name": "passing_width_metres",
           "kind": "number",
           "required": false,
@@ -1444,7 +1461,7 @@
           {
             "kind": "arguments",
             "when": [],
-            "value": "route_verdicts;route_selector=@route_selector;start_selector=@start_selector;portal_selector=@portal_selector;lift_selector=@lift_selector;ramp_selector=@ramp_selector;stair_selector=@stair_selector;obstacle_selector=@obstacle_selector;subtract_door_swings=@subtract_door_swings;width_metres=@width_metres;clear_height_metres=@clear_height_metres;door_width_metres=@door_width_metres;ramp_width_metres=@ramp_width_metres;stair_width_metres=@stair_width_metres;forbid_stairs=@forbid_stairs;clear_width_property=@clear_width_property;obstruction_depth_metres=@obstruction_depth_metres;surface_gap_metres=@surface_gap_metres;passing_width_metres=@passing_width_metres;passing_length_metres=@passing_length_metres;passing_spacing_metres=@passing_spacing_metres;passing_reach_metres=@passing_reach_metres;selection=@selection"
+            "value": "route_verdicts;route_selector=@route_selector;start_selector=@start_selector;portal_selector=@portal_selector;lift_selector=@lift_selector;ramp_selector=@ramp_selector;stair_selector=@stair_selector;obstacle_selector=@obstacle_selector;subtract_door_swings=@subtract_door_swings;width_metres=@width_metres;clear_height_metres=@clear_height_metres;door_width_metres=@door_width_metres;ramp_width_metres=@ramp_width_metres;stair_width_metres=@stair_width_metres;forbid_stairs=@forbid_stairs;clear_width_property=@clear_width_property;obstruction_depth_metres=@obstruction_depth_metres;surface_gap_metres=@surface_gap_metres;surface_step_metres=@surface_step_metres;passing_width_metres=@passing_width_metres;passing_length_metres=@passing_length_metres;passing_spacing_metres=@passing_spacing_metres;passing_reach_metres=@passing_reach_metres;selection=@selection"
           }
         ],
         "forms": [
@@ -1476,7 +1493,7 @@
                 "decision": {
                   "kind": "items",
                   "applies": {},
-                  "list": "route_verdicts;route_selector=@route_selector;start_selector=@start_selector;portal_selector=@portal_selector;lift_selector=@lift_selector;ramp_selector=@ramp_selector;stair_selector=@stair_selector;obstacle_selector=@obstacle_selector;subtract_door_swings=@subtract_door_swings;width_metres=@width_metres;clear_height_metres=@clear_height_metres;door_width_metres=@door_width_metres;ramp_width_metres=@ramp_width_metres;stair_width_metres=@stair_width_metres;forbid_stairs=@forbid_stairs;clear_width_property=@clear_width_property;obstruction_depth_metres=@obstruction_depth_metres;surface_gap_metres=@surface_gap_metres;passing_width_metres=@passing_width_metres;passing_length_metres=@passing_length_metres;passing_spacing_metres=@passing_spacing_metres;passing_reach_metres=@passing_reach_metres;selection=@selection",
+                  "list": "route_verdicts;route_selector=@route_selector;start_selector=@start_selector;portal_selector=@portal_selector;lift_selector=@lift_selector;ramp_selector=@ramp_selector;stair_selector=@stair_selector;obstacle_selector=@obstacle_selector;subtract_door_swings=@subtract_door_swings;width_metres=@width_metres;clear_height_metres=@clear_height_metres;door_width_metres=@door_width_metres;ramp_width_metres=@ramp_width_metres;stair_width_metres=@stair_width_metres;forbid_stairs=@forbid_stairs;clear_width_property=@clear_width_property;obstruction_depth_metres=@obstruction_depth_metres;surface_gap_metres=@surface_gap_metres;surface_step_metres=@surface_step_metres;passing_width_metres=@passing_width_metres;passing_length_metres=@passing_length_metres;passing_spacing_metres=@passing_spacing_metres;passing_reach_metres=@passing_reach_metres;selection=@selection",
                   "refused": "{why}",
                   "checks": [
                     {
@@ -1510,7 +1527,7 @@
                   "function": "none",
                   "over": {
                     "kind": "measured",
-                    "name": "route_verdicts;route_selector=@route_selector;start_selector=@start_selector;portal_selector=@portal_selector;lift_selector=@lift_selector;ramp_selector=@ramp_selector;stair_selector=@stair_selector;obstacle_selector=@obstacle_selector;subtract_door_swings=@subtract_door_swings;width_metres=@width_metres;clear_height_metres=@clear_height_metres;door_width_metres=@door_width_metres;ramp_width_metres=@ramp_width_metres;stair_width_metres=@stair_width_metres;forbid_stairs=@forbid_stairs;clear_width_property=@clear_width_property;obstruction_depth_metres=@obstruction_depth_metres;surface_gap_metres=@surface_gap_metres;passing_width_metres=@passing_width_metres;passing_length_metres=@passing_length_metres;passing_spacing_metres=@passing_spacing_metres;passing_reach_metres=@passing_reach_metres;selection=@selection"
+                    "name": "route_verdicts;route_selector=@route_selector;start_selector=@start_selector;portal_selector=@portal_selector;lift_selector=@lift_selector;ramp_selector=@ramp_selector;stair_selector=@stair_selector;obstacle_selector=@obstacle_selector;subtract_door_swings=@subtract_door_swings;width_metres=@width_metres;clear_height_metres=@clear_height_metres;door_width_metres=@door_width_metres;ramp_width_metres=@ramp_width_metres;stair_width_metres=@stair_width_metres;forbid_stairs=@forbid_stairs;clear_width_property=@clear_width_property;obstruction_depth_metres=@obstruction_depth_metres;surface_gap_metres=@surface_gap_metres;surface_step_metres=@surface_step_metres;passing_width_metres=@passing_width_metres;passing_length_metres=@passing_length_metres;passing_spacing_metres=@passing_spacing_metres;passing_reach_metres=@passing_reach_metres;selection=@selection"
                   },
                   "value": {
                     "kind": "not",
@@ -1578,6 +1595,7 @@
                               "start_selector": "@start_selector",
                               "subtract_door_swings": "@subtract_door_swings",
                               "surface_gap_metres": "@surface_gap_metres",
+                              "surface_step_metres": "@surface_step_metres",
                               "width_metres": "@width_metres"
                             }
                           }
@@ -116555,6 +116573,25 @@
             {
               "language": "de",
               "text": "Der Parameter `surface_gap_metres` der Regel, wie `accessible-route` ihn liest."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "surface_step_metres",
+          "kind": {
+            "type": "length",
+            "minimum": null
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The rule's `surface_step_metres`, as `accessible-route` reads it."
+            },
+            {
+              "language": "de",
+              "text": "Der Parameter `surface_step_metres` der Regel, wie `accessible-route` ihn liest."
             }
           ],
           "references": "length"

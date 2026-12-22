@@ -1444,7 +1444,7 @@ pub use walkability::{
     PassageAdmission, StretchLimit, VerifiedWalkablePassage, VerticalConnector,
     VerticalConnectorKind, WalkabilityError, WalkabilityRegion, WalkabilityRegionId,
     WalkabilityRequest, WalkabilityRouteOutcome, WalkabilityService, WalkabilityServiceHandle,
-    WalkabilitySnapshot, WalkableStretch,
+    WalkabilitySnapshot, WalkableRise, WalkableStretch,
 };
 pub use walking_surface::{
     Arrival, ClearWidthEvidence, ClearWidthRequest, ClearanceBelow, ClearanceBelowRequest,

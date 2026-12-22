@@ -540,6 +540,39 @@ fn a_two_storey_route_through_a_lift_passes() {
     assert_eq!(found[0].0, "l1", "{found:#?}");
 }
 
+/// Room `b` lies 0.3 m above the lobby it touches (#532): reached without a
+/// step limit, as before the parameter, and with one of 0.3 m; a limit of
+/// 0.02 m finds the step by name.
+#[test]
+fn a_step_higher_than_the_rule_allows_is_found_by_name() {
+    let check = |step: Option<f64>| {
+        let mut scene = Scene::empty();
+        for (local, kind, min, max) in [
+            ("a", "lobby", [0.0, 0.0, 0.0], [4.0, 4.0, 3.0]),
+            ("b", "room", [4.0, 0.0, 0.3], [8.0, 4.0, 3.0]),
+        ] {
+            scene = scene.body(local, kind, cuboid(min, max));
+        }
+        let limit = step.map(|step| ("surface_step_metres", number(step)));
+        let outcome = scene.check(limit.as_slice());
+        assert!(unevaluated(&outcome).is_empty(), "{outcome:#?}");
+        findings(&outcome)
+    };
+    assert!(check(None).is_empty());
+    assert!(check(Some(0.3)).is_empty());
+    let found = check(Some(0.02));
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert_eq!(found[0].0, "b");
+    assert_eq!(found[0].1, vec!["a".to_owned()]);
+    assert!(
+        found[0].2.contains(
+            "the floors of cad:model/a and cad:model/b lie 0.3 m apart in height, more than the \
+             0.02 m step allowed"
+        ),
+        "{found:#?}"
+    );
+}
+
 #[test]
 fn a_continuous_route_passes_and_a_narrow_door_and_a_stair_block() {
     let outcome = Scene::new().check(&[]);

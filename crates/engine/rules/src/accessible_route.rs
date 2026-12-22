@@ -22,7 +22,9 @@
 //!
 //! `obstruction_depth_metres` tolerates obstacles within that distance of
 //! a route space's boundary (a skirting), and `surface_gap_metres` joins
-//! route spaces at most that far apart; both go into the request. A block
+//! route spaces at most that far apart; `surface_step_metres` limits the
+//! step between the floors of two joined ones, unlimited when absent. All
+//! three go into the request. A block
 //! inside one route space names where it lies and whether the space is too
 //! narrow there, obstructed, or too low.
 //!
@@ -101,6 +103,7 @@ struct Declaration<'a> {
     passing: Option<PassingSpaces>,
     obstruction_depth: f64,
     surface_gap: f64,
+    surface_step: Option<f64>,
 }
 
 fn length(parameters: &Parameters<'_>, name: &str) -> Result<Option<f64>, Unavailable> {
@@ -148,6 +151,10 @@ fn declaration(rule: &CompiledRule) -> Result<Declaration<'_>, Unavailable> {
         passing: PassingSpaces::parse(&parameters, clear_height)?,
         obstruction_depth: tolerance(&parameters, "obstruction_depth_metres")?,
         surface_gap: tolerance(&parameters, "surface_gap_metres")?,
+        surface_step: match parameters.number("surface_step_metres")? {
+            None => None,
+            Some(_) => Some(tolerance(&parameters, "surface_step_metres")?),
+        },
     })
 }
 
@@ -171,6 +178,7 @@ pub(crate) fn parameters() -> Vec<ParameterDescriptor> {
         ParameterDescriptor::optional("clear_width_property", ParameterType::PropertyReference),
         ParameterDescriptor::optional("obstruction_depth_metres", ParameterType::Number),
         ParameterDescriptor::optional("surface_gap_metres", ParameterType::Number),
+        ParameterDescriptor::optional("surface_step_metres", ParameterType::Number),
     ];
     parameters.extend(passing_spaces::parameters());
     parameters
@@ -583,6 +591,10 @@ impl Scene {
         .and_then(|request| request.with_swept_doors(self.swept.clone()))
         .and_then(|request| request.with_obstruction_depth(declared.obstruction_depth))
         .and_then(|request| request.with_surface_gap(declared.surface_gap))
+        .and_then(|request| match declared.surface_step {
+            Some(step) => request.with_surface_step(step),
+            None => Ok(request),
+        })
         .map_err(|error| invalid(format!("walkability request: {error}")))
     }
 }
@@ -721,7 +733,7 @@ impl Judge<'_> {
         to: &ObjectId,
     ) -> Judgement {
         let (a, b) = passage.endpoints();
-        let mut judged = Judgement::admitted();
+        let mut judged = self.step(passage);
         for object in [a, b]
             .into_iter()
             .flat_map(|region| self.regions.get(region).copied().unwrap_or_default())
@@ -735,6 +747,32 @@ impl Judge<'_> {
             judged = judged.worst(self.connector(connector));
         }
         judged
+    }
+
+    /// Whether the step a passage takes between two floors is one the rule
+    /// allows; the backend already keeps a body from taking a higher one, so
+    /// this names it.
+    fn step(&self, passage: &VerifiedWalkablePassage) -> Judgement {
+        let (Some(step), Some(allowed)) = (passage.step(), self.declared.surface_step) else {
+            return Judgement::admitted();
+        };
+        if passage.clear_width().upper_metres() > 0.0 {
+            return Judgement::admitted();
+        }
+        let [one, other] = step.surfaces();
+        Judgement {
+            admission: PassageAdmission::Refused,
+            element: Some(one.clone()),
+            reason: Some(format!(
+                "the floors of {one} and {other} lie {} m apart in height, more than the {} m \
+                 step allowed",
+                metres(step.height_metres()),
+                metres(allowed)
+            )),
+            evidence: vec![passage.evidence().clone()],
+            stairs_only: false,
+            others: vec![other.clone()],
+        }
     }
 
     /// Whether a route may cross `object`'s region.
@@ -957,7 +995,10 @@ impl Judge<'_> {
         let mut judged = Judgement::admitted();
         for crossing in &crossings {
             let bound = crossing.clear_width();
-            let own = if bound.upper_metres() < width {
+            let step = self.step(crossing);
+            let own = if step.admission == PassageAdmission::Refused {
+                step
+            } else if bound.upper_metres() < width {
                 Judgement {
                     admission: PassageAdmission::Refused,
                     element: Some(object.clone()),

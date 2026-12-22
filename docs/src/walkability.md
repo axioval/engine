@@ -28,7 +28,10 @@ The request supplies deterministic source-qualified sets of:
   plans lie at most that far apart at overlapping heights are joined as if
   they touched, the gap walkable unless an obstacle fills it. Both
   tolerances default to zero and must be finite and non-negative
-  (`InvalidTolerance`).
+  (`InvalidTolerance`);
+- optionally, a surface step (`with_surface_step`, metres): the highest step
+  a body takes between the floors of two surfaces that touch or that a
+  portal joins. Without one, the default, a step of any height joins them.
 
 Semantic selectors run before this service. IFC placements, meshes, B-reps, and native kernel types never enter the request.
 
@@ -248,6 +251,19 @@ counts, and a stated width bounds even an opening's void from above.
   occupies there (obstacles are gathered over each floor grown by the gap,
   nothing tolerated) and every circumscribed swing; the passage's locator
   says `gap<=`.
+- **Steps.** A passage between two floors at different levels states the step
+  (`VerifiedWalkablePassage::step`, `:step=<metres>` in its locator), with or
+  without a limit (#532). Two surfaces further apart in height than the
+  request's step are not joined: a passage of width zero names them, and only
+  a connector joins them. A portal is crossed for certain where its sill lies
+  within the step of the floor on each side, and surely not where no floor on
+  one side lies within it of any on the other, directly or over the sill
+  (where the nearest side lies a step too far off the sill, every floor within
+  1 m and a step of the sill counts); in
+  between, or where an undecided surface or another portal reaches the face,
+  the crossing stays open. A slab selected as an obstacle too surely
+  obstructs a floor it rises above by more than the step. Heights compare
+  within 1 nm.
 - **Bounded obstacles.** An obstacle that could not be measured (a face
   whose boundary crosses itself, say) but whose body the host bounds, by a
   closed solid it lies within or by boxes it lies within the union of, is

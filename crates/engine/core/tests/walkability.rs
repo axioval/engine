@@ -3,7 +3,7 @@ use axioval_engine::{
     LengthInterval, PassageAdmission, ServiceRegistry, StretchLimit, VerifiedWalkablePassage,
     VerticalConnector, VerticalConnectorKind, WalkabilityError, WalkabilityRegion,
     WalkabilityRegionId, WalkabilityRequest, WalkabilityRouteOutcome, WalkabilityService,
-    WalkabilityServiceHandle, WalkabilitySnapshot, WalkableStretch,
+    WalkabilityServiceHandle, WalkabilitySnapshot, WalkableRise, WalkableStretch,
 };
 use axioval_ir::{Evidence, ObjectId, SourceId};
 use std::sync::Arc;
@@ -134,6 +134,39 @@ fn undecided_surfaces_are_requested_and_named_where_a_route_could_use_them() {
             .with_undecided_surfaces([(oid("cad", "wall"), String::new())])
             .map(|_| ()),
         Err(WalkabilityError::UnexpectedMappedObject)
+    );
+}
+/// A surface step limit is absent unless stated, and a passage's step joins
+/// two different requested surfaces (#532).
+#[test]
+fn a_surface_step_is_a_limit_on_the_request_and_a_fact_of_a_passage() {
+    assert_eq!(req("cad").surface_step_metres(), None);
+    let limited = req("cad").with_surface_step(0.0).unwrap();
+    assert_eq!(limited.surface_step_metres(), Some(0.0));
+    for bad in [-0.01, f64::NAN, f64::INFINITY] {
+        assert_eq!(
+            req("cad").with_surface_step(bad),
+            Err(WalkabilityError::InvalidTolerance)
+        );
+    }
+    let (space, wall) = (oid("cad", "space"), oid("cad", "wall"));
+    for (other, height) in [(&space, 0.1), (&wall, 0.0), (&wall, f64::NAN)] {
+        assert_eq!(
+            WalkableRise::try_new([space.clone(), other.clone()], height),
+            Err(WalkabilityError::InvalidStep)
+        );
+    }
+    // A wall is no requested surface.
+    let step = WalkableRise::try_new([wall.clone(), space.clone()], 0.1).unwrap();
+    assert_eq!(step.surfaces(), &[space, wall]);
+    assert_eq!(
+        WalkabilitySnapshot::try_new(
+            req("cad"),
+            vec![region("a", vec![]), region("b", vec![])],
+            vec![edge("a", "b", 0.0, 1.0).with_step(step)],
+            ev("complete"),
+        ),
+        Err(WalkabilityError::InvalidStep)
     );
 }
 /// A doubt is named where an unproven passage could carry the route (#530).

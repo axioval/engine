@@ -20,6 +20,7 @@ const CHECKS: &str = "route_verdicts;route_selector=@route_selector;\
                       clear_width_property=@clear_width_property;\
                       obstruction_depth_metres=@obstruction_depth_metres;\
                       surface_gap_metres=@surface_gap_metres;\
+                      surface_step_metres=@surface_step_metres;\
                       passing_width_metres=@passing_width_metres;\
                       passing_length_metres=@passing_length_metres;\
                       passing_spacing_metres=@passing_spacing_metres;\

@@ -1850,7 +1850,7 @@ pub(super) const CLEARANCE_CHECKS: MemberDescriptor = MemberDescriptor {
     ],
 };
 
-const ROUTE_VERDICTS_PARAMETERS: [MeasuredParameter; 22] = [
+const ROUTE_VERDICTS_PARAMETERS: [MeasuredParameter; 23] = [
     MeasuredParameter {
         key: "route_selector",
         kind: MeasuredParameterKind::Objects,
@@ -2033,6 +2033,18 @@ const ROUTE_VERDICTS_PARAMETERS: [MeasuredParameter; 22] = [
         help: &en_de(
             "The rule's `surface_gap_metres`, as `accessible-route` reads it.",
             "Der Parameter `surface_gap_metres` der Regel, wie `accessible-route` ihn liest.",
+        ),
+    },
+    MeasuredParameter {
+        key: "surface_step_metres",
+        kind: MeasuredParameterKind::Length {
+            minimum: f64::NEG_INFINITY,
+        },
+        required: false,
+        default: None,
+        help: &en_de(
+            "The rule's `surface_step_metres`, as `accessible-route` reads it.",
+            "Der Parameter `surface_step_metres` der Regel, wie `accessible-route` ihn liest.",
         ),
     },
     MeasuredParameter {

@@ -409,18 +409,26 @@ fn the_obstruction_depth_and_surface_gap_go_into_the_request() {
         vec![
             ("obstruction_depth_metres", number(0.01)),
             ("surface_gap_metres", number(0.05)),
+            ("surface_step_metres", number(0.02)),
         ],
     );
     let request = graph.seen.lock().unwrap().clone().unwrap();
     assert_eq!(request.obstruction_depth_metres(), 0.01);
     assert_eq!(request.surface_gap_metres(), 0.05);
+    assert_eq!(request.surface_step_metres(), Some(0.02));
     // Without them, nothing is tolerated.
     let graph = house();
     run(model(), &graph, vec![]);
     let request = graph.seen.lock().unwrap().clone().unwrap();
     assert_eq!(request.obstruction_depth_metres(), 0.0);
     assert_eq!(request.surface_gap_metres(), 0.0);
-    for name in ["obstruction_depth_metres", "surface_gap_metres"] {
+    // No step limit is not a limit of zero.
+    assert_eq!(request.surface_step_metres(), None);
+    for name in [
+        "obstruction_depth_metres",
+        "surface_gap_metres",
+        "surface_step_metres",
+    ] {
         let invalid = run(model(), &house(), vec![(name, number(-0.01))]);
         assert_eq!(
             unevaluated(&invalid),

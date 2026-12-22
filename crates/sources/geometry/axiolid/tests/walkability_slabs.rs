@@ -60,6 +60,7 @@ struct Scene {
     surfaces: Vec<ObjectId>,
     height: Option<f64>,
     gap: f64,
+    step: Option<f64>,
 }
 
 impl Scene {
@@ -74,6 +75,7 @@ impl Scene {
             surfaces: ["a", "b", "slab"].map(id).to_vec(),
             height: Some(2.0),
             gap: 0.0,
+            step: None,
         }
         .wall("west", -0.2, Some(0.85))
         .wall("door", 4.0, Some(0.85))
@@ -127,6 +129,10 @@ impl Scene {
         .unwrap()
         .with_surface_gap(self.gap)
         .unwrap();
+        let request = match self.step {
+            Some(step) => request.with_surface_step(step).unwrap(),
+            None => request,
+        };
         WalkabilityServiceHandle::new(Arc::new(service))
             .snapshot(&request)
             .unwrap()
@@ -218,6 +224,79 @@ fn slabs_join_by_their_tops() {
     assert_eq!(beside(0.3, 0.5), '?');
     // Out of its headroom.
     assert_eq!(beside(2.5, 2.7), 'u');
+}
+
+/// The step between two slabs, `next` 0.3 m below `slab` (#532): a limit
+/// below it parts them, naming the step; one reaching it joins them for
+/// certain, though without a limit their bodies do not meet.
+#[test]
+fn a_step_limit_decides_whether_two_slabs_are_joined() {
+    let stepped = |step: Option<f64>| {
+        let mut scene = Scene::new().body("next", cuboid([-8.0, 0.0, -0.5], [-4.0, 4.0, -0.3]));
+        scene.surfaces.push(id("next"));
+        scene.step = step;
+        scene.snapshot()
+    };
+    let step = |snapshot: &WalkabilitySnapshot| {
+        let passage = snapshot
+            .passages()
+            .iter()
+            .find(|passage| {
+                passage
+                    .step()
+                    .is_some_and(|step| step.surfaces() == &[id("next"), id("slab")])
+            })
+            .unwrap();
+        let locator = &passage.evidence().locator;
+        assert!(locator.contains(":step=0.300000"), "{locator}");
+        let step = passage.step().unwrap();
+        assert!((step.height_metres() - 0.3).abs() < 1e-9);
+        passage.clear_width().upper_metres()
+    };
+    let parted = stepped(Some(0.02));
+    assert_eq!(verdict(&parted, "next", "a"), 'u');
+    assert!(step(&parted) <= 0.0);
+    // The door's own level floors stay joined.
+    assert_eq!(verdict(&parted, "slab", "b"), 'r');
+    let joined = stepped(Some(0.3));
+    assert_eq!(verdict(&joined, "next", "a"), 'r');
+    assert!(step(&joined) > 1.0);
+    let unlimited = stepped(None);
+    assert_eq!(verdict(&unlimited, "next", "a"), '?');
+    assert!(step(&unlimited) > 1.0);
+}
+
+/// Rooms touching at different levels, and a door between floors that lie
+/// 0.1 m apart: joined without a limit, as ever, and by one of 0.1 m, parted
+/// by a lower one unless the sill halves the step.
+#[test]
+fn a_step_limit_parts_rooms_at_different_levels() {
+    let across = |sill: f64, step: Option<f64>| {
+        let mut scene = Scene::new()
+            .body("a", cuboid([0.0, 0.0, -0.1], [4.0, 4.0, 2.7]))
+            .body("door", cuboid([4.05, 1.0, sill], [4.15, 1.9, 2.1]));
+        scene.surfaces.retain(|surface| *surface != id("slab"));
+        scene.step = step;
+        scene.verdict("a", "b")
+    };
+    assert_eq!(across(0.0, None), 'r');
+    assert_eq!(across(0.0, Some(0.1)), 'r');
+    assert_eq!(across(0.0, Some(0.05)), 'u');
+    assert_eq!(across(-0.05, Some(0.05)), 'r');
+    // A threshold higher than the step above one of them is not proven.
+    assert_eq!(across(0.1, Some(0.1)), '?');
+
+    let beside = |step: Option<f64>| {
+        let mut scene = Scene::new().body("b", cuboid([4.0, 0.0, 0.1], [8.0, 4.0, 2.7]));
+        scene.surfaces.retain(|surface| *surface != id("slab"));
+        scene.walls.clear();
+        scene.doors.clear();
+        scene.step = step;
+        scene.verdict("a", "b")
+    };
+    assert_eq!(beside(None), 'r');
+    assert_eq!(beside(Some(0.1)), 'r');
+    assert_eq!(beside(Some(0.09)), 'u');
 }
 
 /// A slab thinning over a recess has one flat top, so it is decided (#514's

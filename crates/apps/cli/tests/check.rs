@@ -28746,3 +28746,127 @@ fn with_geometry_a_flight_exported_with_nanometre_rounding_keeps_its_width() {
         "{open:#}"
     );
 }
+
+/// Stair #900 "Stair-02" without a body of its own, on storey #911 (its
+/// floor at 0.03 m), made of building element parts: ten separate treads
+/// 0.17 m apart from 0 m, with 0.28 m goings, 1.2 m wide and 0.02 m over
+/// each other, #2009, #2019, ..., and the stringers #308 and #408 beside
+/// them. The second tread is `second` high. With `slab`, floor #509 has its
+/// top at 0 m.
+fn a_stair_of_parts(second: f64, slab: bool) -> String {
+    let part = "IFCBUILDINGELEMENTPART('GID',$,$,$,$,PL,REP,$,$)";
+    let mut text = String::new();
+    let mut parts = vec!["#308".to_owned(), "#408".to_owned()];
+    for k in 0..10_u32 {
+        let (front, top) = (0.28 * f64::from(k), 0.17 * f64::from(k + 1));
+        let top = if k == 1 { second } else { top };
+        let first = 2000 + 10 * k;
+        text.push_str(&placed_box(
+            first,
+            [front + 0.15, 0.6, top - 0.04],
+            [0.3, 1.2, 0.04],
+            part,
+        ));
+        parts.push(format!("#{}", first + 9));
+    }
+    let stringer = [[0.0, 0.0], [0.3, 0.0], [2.8, 1.5], [2.8, 1.7], [0.0, 0.01]];
+    text.push_str(&swept(300, [0.0, 0.0, 0.0], &stringer, 0.05, part));
+    text.push_str(&swept(400, [0.0, 1.25, 0.0], &stringer, 0.05, part));
+    if slab {
+        text.push_str(&placed_box(
+            500,
+            [1.0, 0.5, -0.2],
+            [8.0, 6.0, 0.2],
+            "IFCSLAB('GID',$,$,$,$,PL,REP,$,.FLOOR.)",
+        ));
+    }
+    format!(
+        "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('n','t',(''),(''),'p','o','a');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n\
+         #1=IFCCARTESIANPOINT((0.,0.,0.));\n\
+         #2=IFCAXIS2PLACEMENT3D(#1,$,$);\n\
+         #3=IFCLOCALPLACEMENT($,#2);\n\
+         #4=IFCDIRECTION((0.,0.,1.));\n\
+         #5=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#2,$);\n\
+         #6=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n\
+         #7=IFCUNITASSIGNMENT((#6));\n\
+         #8=IFCPROJECT('0000000000000000000008',$,'P',$,$,$,$,(#5),#7);\n\
+         #9=IFCDIRECTION((0.,-1.,0.));\n\
+         #10=IFCDIRECTION((1.,0.,0.));\n\
+         {text}\
+         #900=IFCSTAIR('0000000000000000000900',$,'Stair-02',$,$,#3,$,$,.STRAIGHT_RUN_STAIR.);\n\
+         #901=IFCRELAGGREGATES('0000000000000000000901',$,$,$,#900,({}));\n\
+         #907=IFCCARTESIANPOINT((0.,0.,0.03));\n\
+         #908=IFCAXIS2PLACEMENT3D(#907,$,$);\n\
+         #909=IFCLOCALPLACEMENT($,#908);\n\
+         #910=IFCBUILDING('0000000000000000000910',$,$,$,$,#3,$,$,.ELEMENT.,$,$,$);\n\
+         #911=IFCBUILDINGSTOREY('0000000000000000000911',$,'0',$,$,#909,$,$,.ELEMENT.,0.03);\n\
+         #912=IFCRELAGGREGATES('0000000000000000000912',$,$,$,#8,(#910));\n\
+         #913=IFCRELAGGREGATES('0000000000000000000913',$,$,$,#910,(#911));\n\
+         #914=IFCRELCONTAINEDINSPATIALSTRUCTURE('0000000000000000000914',$,$,$,(#900),#911);\n\
+         ENDSEC;\nEND-ISO-10303-21;\n",
+        parts.join(",")
+    )
+}
+
+#[test]
+fn with_geometry_a_stair_made_of_parts_is_measured_from_its_floor() {
+    let case = Case::new("geometry-stair-of-parts");
+    let steps = |model: &str| {
+        let (output, result) = case.geometry_rule(
+            model,
+            &[("stair", "IfcStair")],
+            "axioval:capability.stair-geometry",
+            &registry_signature("axioval:capability.stair-geometry"),
+            entity("stair"),
+            json!({
+                "riser_minimum": {"type": "quantity", "value": 0.15, "unit": "m"},
+                "riser_maximum": {"type": "quantity", "value": 0.17, "unit": "m"},
+                "going_minimum": {"type": "quantity", "value": 0.28, "unit": "m"},
+                "width_minimum": {"type": "quantity", "value": 1.2, "unit": "m"},
+                "forbid_open_risers": {"type": "boolean", "value": false},
+            }),
+        );
+        assert_eq!(
+            result["report"]["not_evaluated"],
+            json!([]),
+            "{}{result:#}",
+            stderr(&output)
+        );
+        (finding_messages(&result), result)
+    };
+    // Every step measures as designed from the slab.
+    let (findings, _) = steps(&a_stair_of_parts(0.34, true));
+    assert_eq!(findings, vec![]);
+    // One tread too high is found on the stair.
+    let (findings, result) = steps(&a_stair_of_parts(0.36, true));
+    assert_eq!(
+        findings,
+        [(
+            "#900".to_owned(),
+            "riser 2 of 10 is 0.19 m; 0.15 m to 0.17 m required".to_owned()
+        )],
+        "{result:#}"
+    );
+    let cited = result.to_string();
+    assert!(
+        cited.contains(":first-riser-from=floor:ifc-step:model.ifc/#509"),
+        "{result:#}"
+    );
+    // Without a slab the first riser starts at the storey, 0.03 m up, and
+    // the evidence says so.
+    let (findings, result) = steps(&a_stair_of_parts(0.34, false));
+    assert_eq!(
+        findings,
+        [(
+            "#900".to_owned(),
+            "riser 1 of 10 is 0.14 m; 0.15 m to 0.17 m required".to_owned()
+        )],
+        "{result:#}"
+    );
+    assert!(
+        result
+            .to_string()
+            .contains(":first-riser-from=storey-elevation:ifc-step:model.ifc/#911"),
+        "{result:#}"
+    );
+}

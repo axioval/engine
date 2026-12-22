@@ -86,6 +86,29 @@ All notable changes are documented here. This project follows Semantic Versionin
   certified bound stays behind the object, outside the sector or below the
   greatest angle measured; one that may rise higher is still refused by
   name ([#507](https://github.com/axioval/engine/issues/507)).
+- `stair-geometry` and the flight measured values read a stair in several
+  pieces (one decomposed into tread, stringer and landing parts). The level
+  faces wide enough to walk on are its treads, told from stringers, riser
+  boards, rails and posts by geometry; anything that may be either refuses by
+  name. The first riser starts at the slab or space floor under the lowest
+  tread, else at the storey's elevation, and the evidence says which
+  (`:first-riser-from=floor:…`, `:first-riser-from=storey-elevation:…`); floors
+  that disagree, or none, refuse. Such a stair's headroom counts from its
+  treads, no longer from its rails, and a landing its parts do not reach
+  refuses instead of being called missing. A step from the last tread up to a
+  floor beyond is not carried by the parts and not counted.
+  `AxiolidWalkingSurfaceService` gains `with_slab`, `with_space` and
+  `with_storey_elevation`, which the IFC host fills; a check of such stairs
+  meshes the model's slabs and spaces
+  ([#517](https://github.com/axioval/engine/issues/517)).
+
+### Fixed
+
+- A turning flight's walking line runs midway across a winder whose mesh is
+  split along the very chord it is measured on. Which of the two triangles the
+  chord lay in was lost in rounding, so its vertex, and the goings beside it,
+  could be off by centimetres (found with
+  [#517](https://github.com/axioval/engine/issues/517)).
 - A stair flight whose mesh carries rounding of a few nanometres keeps its
   width, and one whose treads are off level by it keeps every measure. Where
   the strict reading refuses the flight or leaves a tread without sides, it is

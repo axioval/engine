@@ -1360,9 +1360,10 @@ pub fn attach(
     let parts = decompositions(relationships, &kinds);
     // Every object some rule may ask about, with what measuring it as
     // among all the others needs (#410); `None` for every object.
-    let wanted = only.as_ref().map(|only| {
+    let wanted = only.map(|mut only| {
+        only.extend(floors_under(&only, parts.as_ref().ok(), &kinds, &is_a));
         wanted(
-            only,
+            &only,
             parts.as_ref().ok(),
             &voiding(relationships, &kinds),
             &parsed,
@@ -1640,6 +1641,7 @@ pub fn attach(
         }
     }
 
+    let holding = wholes_of(parts.as_ref().ok());
     let (composed, model_data_wholes) = Composer {
         geometry,
         parts,
@@ -1690,6 +1692,7 @@ pub fn attach(
         boundary_service(&backend, &parsed, &geometry, &kinds, &is_a),
         plan_area_service(&geometry, &source, &voids),
     );
+    let walking = walking_service(&parsed, &geometry, &kinds, &holding, &is_a);
     clock.lap("geometry: space services");
     let routes = route_services(&geometry, &source, &kinds, &is_a, &voids);
     clock.lap("geometry: route services");
@@ -1715,7 +1718,7 @@ pub fn attach(
         session,
         &snapshots,
         (geometry, options.reuse),
-        space,
+        (space, walking),
         envelope,
         routes,
     )?
@@ -1946,6 +1949,51 @@ fn decompositions(
             .push(edge.related.clone());
     }
     Ok(parts)
+}
+
+/// Each part's wholes, from [`decompositions`].
+fn wholes_of(
+    parts: Option<&BTreeMap<ObjectId, Vec<ObjectId>>>,
+) -> BTreeMap<ObjectId, Vec<ObjectId>> {
+    let mut wholes: BTreeMap<ObjectId, Vec<ObjectId>> = BTreeMap::new();
+    for (whole, parts) in parts.into_iter().flatten() {
+        for part in parts {
+            wholes.entry(part.clone()).or_default().push(whole.clone());
+        }
+    }
+    wholes
+}
+
+/// Whether an object is a stair or a flight of one.
+fn is_stair(id: &ObjectId, is_a: &impl Fn(&ObjectId, &str) -> bool) -> bool {
+    is_a(id, "IfcStair") || is_a(id, "IfcStairFlight")
+}
+
+/// The slabs and spaces whose floors a stair of `only` made of parts may
+/// start its first riser from (#517): every one where there is such a
+/// stair, since which lies under it is known only once they are meshed. A
+/// stair whose own body comes in several pieces asks for them too; the
+/// watch over the objects left out then has the host measure again.
+fn floors_under(
+    only: &BTreeSet<ObjectId>,
+    parts: Option<&BTreeMap<ObjectId, Vec<ObjectId>>>,
+    kinds: &BTreeMap<ObjectId, String>,
+    is_a: &impl Fn(&ObjectId, &str) -> bool,
+) -> BTreeSet<ObjectId> {
+    let decomposed = only.iter().any(|id| {
+        is_stair(id, is_a)
+            && parts
+                .and_then(|parts| parts.get(id))
+                .is_some_and(|parts| parts.iter().any(|part| bodied(part, is_a)))
+    });
+    if !decomposed {
+        return BTreeSet::new();
+    }
+    kinds
+        .keys()
+        .filter(|id| is_a(id, "IfcSlab") || is_a(id, "IfcSpace"))
+        .cloned()
+        .collect()
 }
 
 /// Measures every physical product with no body of its own through its
@@ -3508,11 +3556,14 @@ fn register(
     session: EvidenceSession,
     snapshots: &[SourceSnapshot],
     (geometry, reuse): (AxiolidGeometry, bool),
-    (space, shelves, boundaries, plan_areas): (
-        AxiolidSpaceService,
-        AxiolidLinearQuantityService,
-        AxiolidBoundaryCoverageService,
-        AxiolidPlanAreaService,
+    ((space, shelves, boundaries, plan_areas), walking): (
+        (
+            AxiolidSpaceService,
+            AxiolidLinearQuantityService,
+            AxiolidBoundaryCoverageService,
+            AxiolidPlanAreaService,
+        ),
+        AxiolidWalkingSurfaceService,
     ),
     envelope: LazyEnvelope,
     (walkability, routing): (AxiolidWalkabilityService, AxiolidMetricRoutingService),
@@ -3579,13 +3630,9 @@ fn register(
             bound,
         )?
         // Treads, ramp runs and headroom from the same meshes; obstacles are
-        // the rule's selection, carried in each request.
-        .with_host_service(
-            WalkingSurfaceServiceHandle::new(Arc::new(AxiolidWalkingSurfaceService::new(
-                geometry.clone(),
-            ))),
-            bound,
-        )?
+        // the rule's selection, carried in each request, while the floors a
+        // stair in several pieces may start from are IFC facts.
+        .with_host_service(WalkingSurfaceServiceHandle::new(Arc::new(walking)), bound)?
         // Eyes, targets and blockers are the visibility rule's selection,
         // carried in each request.
         .with_host_service(
@@ -5196,40 +5243,41 @@ fn polygonal(profile: &Profile) -> bool {
     }
 }
 
-/// Space validation needs roles and storeys, which are IFC facts.
+/// Each source's spatial tree, with what it places twice.
 ///
 /// Storeys come from each source's own spatial tree, so an object's storey
 /// is always one of its own model's. An element the file places twice, or
 /// anything under a structure aggregated twice, gets no storey: the tree
 /// keeps one of the two parents, and a guessed storey would move floor area
 /// between storeys without saying so.
-fn space_service(
-    parsed: &BTreeMap<SourceId, Parsed>,
-    geometry: &AxiolidGeometry,
-    source: &SourceId,
-    kinds: &BTreeMap<ObjectId, String>,
-    is_a: &impl Fn(&ObjectId, &str) -> bool,
-) -> AxiolidSpaceService {
-    let trees: BTreeMap<&SourceId, (SpatialTree, BTreeSet<EntityId>)> = parsed
-        .iter()
-        .map(|(source, Parsed { model, .. })| {
-            let tree = SpatialTree::build(model);
-            let ambiguous: BTreeSet<EntityId> = tree
-                .anomalies()
+struct Trees<'p>(BTreeMap<&'p SourceId, (SpatialTree, BTreeSet<EntityId>)>);
+
+impl<'p> Trees<'p> {
+    fn new(parsed: &'p BTreeMap<SourceId, Parsed>) -> Self {
+        Self(
+            parsed
                 .iter()
-                .filter_map(|anomaly| match anomaly {
-                    SpatialAnomaly::ContainedTwice { element, .. } => Some(*element),
-                    SpatialAnomaly::AggregatedTwice { child, .. } => Some(*child),
-                    _ => None,
+                .map(|(source, Parsed { model, .. })| {
+                    let tree = SpatialTree::build(model);
+                    let ambiguous: BTreeSet<EntityId> = tree
+                        .anomalies()
+                        .iter()
+                        .filter_map(|anomaly| match anomaly {
+                            SpatialAnomaly::ContainedTwice { element, .. } => Some(*element),
+                            SpatialAnomaly::AggregatedTwice { child, .. } => Some(*child),
+                            _ => None,
+                        })
+                        .collect();
+                    (source, (tree, ambiguous))
                 })
-                .collect();
-            (source, (tree, ambiguous))
-        })
-        .collect();
-    let storey_of = |tree: &SpatialTree,
-                     ambiguous: &BTreeSet<EntityId>,
-                     entity: EntityId|
-     -> Option<EntityId> {
+                .collect(),
+        )
+    }
+
+    /// The storey `id` is on, if the tree places it on one, once.
+    fn storey_of(&self, id: &ObjectId) -> Option<ObjectId> {
+        let entity = entity_id(id)?;
+        let (tree, ambiguous) = self.0.get(&id.source)?;
         let mut chain = vec![entity];
         chain.extend(tree.container_of(entity));
         let start = *chain.last()?;
@@ -5237,15 +5285,75 @@ fn space_service(
         if chain.iter().any(|link| ambiguous.contains(link)) {
             return None;
         }
-        chain.into_iter().skip(1).find(|link| {
-            tree.node(*link)
-                .is_some_and(|node| node.kind == SpatialKind::Storey)
-        })
-    };
+        chain
+            .into_iter()
+            .skip(1)
+            .find(|link| {
+                tree.node(*link)
+                    .is_some_and(|node| node.kind == SpatialKind::Storey)
+            })
+            .map(|storey| ObjectId {
+                source: id.source.clone(),
+                local_id: storey.to_string(),
+            })
+    }
+}
 
+/// Walking surfaces over `geometry`, with the floors a stair in several
+/// pieces may start its first riser from (#517): every slab and space, and
+/// each stair's and flight's storey with its elevation as `spans-level`
+/// reads it. A flight is on the storey of the stair it is a part of; one of
+/// several wholes is on none.
+fn walking_service(
+    parsed: &BTreeMap<SourceId, Parsed>,
+    geometry: &AxiolidGeometry,
+    kinds: &BTreeMap<ObjectId, String>,
+    holding: &BTreeMap<ObjectId, Vec<ObjectId>>,
+    is_a: &impl Fn(&ObjectId, &str) -> bool,
+) -> AxiolidWalkingSurfaceService {
+    /// Wholes climbed from a part before giving up on a cyclic model.
+    const MOST_WHOLES: usize = 8;
+    let trees = Trees::new(parsed);
+    let mut service = AxiolidWalkingSurfaceService::new(geometry.clone());
+    for id in kinds.keys() {
+        if is_a(id, "IfcSlab") {
+            service = service.with_slab(id.clone());
+        } else if is_a(id, "IfcSpace") {
+            service = service.with_space(id.clone());
+        } else if is_stair(id, is_a) {
+            let mut at = id;
+            let mut storey = trees.storey_of(at);
+            for _ in 0..MOST_WHOLES {
+                let (None, Some([whole])) = (&storey, holding.get(at).map(Vec::as_slice)) else {
+                    break;
+                };
+                at = whole;
+                storey = trees.storey_of(at);
+            }
+            let Some(storey) = storey else { continue };
+            let Some((entity, source)) = entity_id(&storey).zip(parsed.get(&id.source)) else {
+                continue;
+            };
+            let height = storey_height(source, entity);
+            service = service.with_storey_elevation(id.clone(), storey, height);
+        }
+    }
+    service
+}
+
+/// Space validation needs roles and storeys ([`Trees`]), which are IFC
+/// facts.
+fn space_service(
+    parsed: &BTreeMap<SourceId, Parsed>,
+    geometry: &AxiolidGeometry,
+    source: &SourceId,
+    kinds: &BTreeMap<ObjectId, String>,
+    is_a: &impl Fn(&ObjectId, &str) -> bool,
+) -> AxiolidSpaceService {
+    let trees = Trees::new(parsed);
     let mut service = AxiolidSpaceService::new(geometry.clone(), source.clone());
     for id in kinds.keys() {
-        let (Some(entity), Some((tree, ambiguous))) = (entity_id(id), trees.get(&id.source)) else {
+        let (Some(entity), Some((tree, _))) = (entity_id(id), trees.0.get(&id.source)) else {
             continue;
         };
         if is_a(id, "IfcSpace") {
@@ -5260,12 +5368,8 @@ fn space_service(
         let is_structure = tree.node(entity).is_some();
         if (!is_structure || is_a(id, "IfcSpace"))
             && !geometry.has_no_body(id)
-            && let Some(storey) = storey_of(tree, ambiguous, entity)
+            && let Some(storey) = trees.storey_of(id)
         {
-            let storey = ObjectId {
-                source: id.source.clone(),
-                local_id: storey.to_string(),
-            };
             service = service.with_storey(id.clone(), storey);
         }
     }

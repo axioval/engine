@@ -50,6 +50,10 @@
 //!   plane of the first nosing cover the strip below it down to the base;
 //!   otherwise it is not measured, since a riser set back behind a nosing
 //!   leaves the same strip uncovered as an open one.
+//! - A flight in **several pieces** (separate treads) is walked on the level
+//!   faces `walking_surface::separate` picks among them, from the floor it
+//!   finds under the lowest; its last tread is its top, and its risers are
+//!   read between the pieces rather than along one body's edges.
 //! - A flight is read **strictly** first: its corners are where the mesh
 //!   puts them, up to its declared deviation. Where that refuses the flight
 //!   or leaves a tread without sides, it is read again as a body whose
@@ -78,6 +82,7 @@ use axioval_engine::{
 use axioval_ir::{Evidence, ObjectId};
 
 use crate::geometry::Triangle;
+use crate::walking_surface::separate::{FIRST_RISER, Separate};
 use crate::walking_surface::{
     LEVEL_TOLERANCE, PlanFrame, Projection, STRAIGHT_TOLERANCE, Solid, coordinate_rounding,
     plan_cross, plan_direction, rectangle,
@@ -200,19 +205,20 @@ pub(crate) fn measure(
     request: &TreadFlightRequest,
     solid: &Solid<'_>,
 ) -> Result<TreadFlight, WalkingSurfaceError> {
-    measure_framed(request, solid).map(|(flight, _)| flight)
+    measure_framed(request, solid, None).map(|(flight, _)| flight)
 }
 
-/// The stair flight of a closed, outward, one-piece body, and each tread's
-/// rectangle where it fills one along its walking direction.
+/// The stair flight of a closed, outward body, in one piece or, with
+/// `separate`, in several, and each tread's rectangle where it fills one along its walking direction.
 ///
 /// Read strictly, and as a body of rounded corners where that measures more
 /// (see the module's documentation).
 pub(crate) fn measure_framed(
     request: &TreadFlightRequest,
     solid: &Solid<'_>,
+    separate: Option<&Separate<'_>>,
 ) -> Result<Framed, WalkingSurfaceError> {
-    let strict = read(request, solid, 0.0);
+    let strict = read(request, solid, separate, 0.0);
     let sided = |(_, frames): &Framed| frames.iter().flatten().count();
     if let Ok(framed) = &strict
         && sided(framed) == framed.1.len()
@@ -225,7 +231,7 @@ pub(crate) fn measure_framed(
         soup: solid.soup.clone(),
         deviation: solid.deviation + rounding,
     };
-    match (&strict, read(request, &rounded, rounding)) {
+    match (&strict, read(request, &rounded, separate, rounding)) {
         (Ok(framed), Ok(more)) if sided(&more) > sided(framed) => {
             Ok((with_levels(more.0, &framed.0)?, more.1))
         }
@@ -286,6 +292,7 @@ type Framed = (TreadFlight, Vec<Option<TreadFrame>>);
 fn read(
     request: &TreadFlightRequest,
     solid: &Solid<'_>,
+    separate: Option<&Separate<'_>>,
     rounding: f64,
 ) -> Result<Framed, WalkingSurfaceError> {
     let object = request.object();
@@ -294,7 +301,14 @@ fn read(
         scale.max(p.x.abs()).max(p.y.abs()).max(p.z.abs())
     });
     let tolerance = LEVEL_TOLERANCE.mul_add(scale, 2.0 * deviation);
-    let regions = treads(object, solid, tolerance)?;
+    let regions = match separate {
+        None => treads(object, solid, tolerance)?,
+        Some(separate) => separate
+            .levels(object, solid, tolerance)?
+            .into_iter()
+            .map(|(low, high, members)| region(solid, low, high, members))
+            .collect(),
+    };
     if regions.is_empty() {
         return Err(unsupported(format!(
             "{object} has no horizontal face looking up, so no tread"
@@ -306,21 +320,51 @@ fn read(
         )));
     }
     let straight = follows_a_line(&regions, STRAIGHT_TOLERANCE + 2.0 * deviation);
-    let (line, walks, exact) = if straight {
+    let (line, mut walks, mut exact) = if straight {
         straight_walk(solid, &regions, rounding)?
     } else {
         turning_walk(object, request, &regions, scale, (deviation, rounding))?
     };
     let edges = edge_map(solid.mesh);
-    let (base, top) = solid
-        .soup
-        .iter()
-        .flatten()
-        .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), point| {
-            (low.min(point.z), high.max(point.z))
-        });
+    // Where the first riser starts and the flight ends: the body's lowest
+    // and highest point, or for separate pieces, whose rails and stringers
+    // reach past the treads, the floor below them and the last tread.
+    let (base, top, from) = match separate {
+        None => {
+            let (base, top) = solid
+                .soup
+                .iter()
+                .flatten()
+                .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), point| {
+                    (low.min(point.z), high.max(point.z))
+                });
+            (
+                interval(base - deviation, base + deviation)?,
+                interval(top - deviation, top + deviation)?,
+                String::new(),
+            )
+        }
+        Some(separate) => {
+            let (first, last) = (&regions[0], &regions[regions.len() - 1]);
+            let members: Vec<usize> = first.members.iter().copied().collect();
+            let (base, from) = separate.ground(object, solid, (first.low, first.high, &members))?;
+            (
+                base,
+                interval(last.low - deviation, last.high + deviation)?,
+                format!("{FIRST_RISER}{from}"),
+            )
+        }
+    };
     let linear = MARGIN.mul_add(scale, 2.0 * deviation);
     let reach = plan_diagonal(solid.soup.iter().flatten());
+    let closures = match separate {
+        None => Vec::new(),
+        Some(separate) => {
+            let closures = between_pieces(solid, separate, &regions, &mut walks, linear)?;
+            exact &= closures.iter().all(|(_, moved)| !moved);
+            closures
+        }
+    };
     let mut treads = Vec::with_capacity(regions.len());
     let mut frames = Vec::with_capacity(regions.len());
     for (index, (region, walk)) in regions.iter().zip(&walks).enumerate() {
@@ -367,24 +411,27 @@ fn read(
         }
         let riser = if index == 0 {
             nosing.map_or(RiserClosure::NotMeasured, |nosing| {
-                first_riser(solid, &nosing, base, region.low, linear)
+                first_riser(solid, &nosing, base.lower_metres(), region.low, linear)
             })
         } else {
             let below = &regions[index - 1];
-            walks[index - 1]
-                .exit
-                .map_or(RiserClosure::NotMeasured, |exit| {
-                    riser_between(solid.mesh, &edges, below, exit, tolerance, linear)
-                })
+            match closures.get(index - 1) {
+                Some((closure, _)) => *closure,
+                None => walks[index - 1]
+                    .exit
+                    .map_or(RiserClosure::NotMeasured, |exit| {
+                        riser_between(solid.mesh, &edges, below, exit, tolerance, linear)
+                    }),
+            }
         };
         treads.push(tread.with_riser_below(riser));
     }
     let evidence = Evidence {
         source: object.source.clone(),
         locator: if rounding > 0.0 {
-            format!("tread-flight:{object}:coordinates-rounded-within={rounding:.1e}m")
+            format!("tread-flight:{object}{from}:coordinates-rounded-within={rounding:.1e}m")
         } else {
-            format!("tread-flight:{object}")
+            format!("tread-flight:{object}{from}")
         },
         exact: exact && deviation == 0.0,
         witness: None,
@@ -394,16 +441,56 @@ fn read(
     let final_riser = walks[last].exit.map_or(RiserClosure::NotMeasured, |exit| {
         riser_between(solid.mesh, &edges, &regions[last], exit, tolerance, linear)
     });
-    let flight = TreadFlight::try_new(
-        request.clone(),
-        line,
-        interval(base - deviation, base + deviation)?,
-        interval(top - deviation, top + deviation)?,
-        treads,
-        evidence,
-    )?
-    .with_final_riser(final_riser);
+    let flight = TreadFlight::try_new(request.clone(), line, base, top, treads, evidence)?
+        .with_final_riser(final_riser);
     Ok((flight, frames))
+}
+
+/// Whether the riser above each tread but the last closes the step, read
+/// between a flight's separate pieces, and whether it ends the tread below
+/// short of its own back edge: a riser board standing on a tread takes the
+/// strip behind it from the tread, as in one body, where the board's face
+/// is the tread's back edge.
+fn between_pieces(
+    solid: &Solid<'_>,
+    separate: &Separate<'_>,
+    regions: &[Region],
+    walks: &mut [Walk],
+    linear: f64,
+) -> Result<Vec<(RiserClosure, bool)>, WalkingSurfaceError> {
+    let mut closures = Vec::with_capacity(regions.len());
+    for index in 1..regions.len() {
+        let (below, region) = (&regions[index - 1], &regions[index]);
+        let nosing = walks[index]
+            .entry
+            .and_then(|entry| on_line(region, entry.edge, linear).map(|line| (entry, line)));
+        let Some((entry, (_, from, to))) = nosing else {
+            closures.push((RiserClosure::NotMeasured, false));
+            continue;
+        };
+        let (closure, stands) = separate.riser(
+            solid,
+            below.high,
+            (region.low, &region.members),
+            (from, to),
+            (region.centroid, linear),
+        );
+        let mut moved = false;
+        if let Some((first, last)) = stands {
+            // Behind the nosing across it; along the line farther by the
+            // sine it crosses it at.
+            let front = walks[index].front;
+            let back = walks[index - 1].back;
+            let low = front.lower_metres() + first - linear;
+            let high = front.upper_metres() + last / entry.sine.max(GRAZING) + linear;
+            if low < back.lower_metres() {
+                walks[index - 1].back = interval(low, high.min(back.upper_metres()).max(low))?;
+                moved = true;
+            }
+        }
+        closures.push((closure, moved));
+    }
+    Ok(closures)
 }
 
 /// The upward level planes of the body, grouped by elevation, lowest
@@ -575,10 +662,16 @@ fn chord(
         let mut empty = false;
         for k in 0..3 {
             let (p, q) = (corners[k], corners[(k + 1) % 3]);
-            let edge = sub(q, p);
+            // Read from the same end whichever triangle an edge is read
+            // for, so the two sharing it are left and entered at one place:
+            // along an edge the line all but runs on, that place is lost in
+            // rounding, and two readings of it would leave a gap.
+            let swap = p[0].total_cmp(&q[0]).then(p[1].total_cmp(&q[1])).is_gt();
+            let (start, end, sign) = if swap { (q, p, -1.0) } else { (p, q, 1.0) };
+            let edge = sub(end, start);
             // Inside the counter-clockwise triangle: left of every edge.
-            let alpha = cross(edge, sub(origin, p));
-            let beta = cross(edge, direction);
+            let alpha = sign * cross(edge, sub(origin, start));
+            let beta = sign * cross(edge, direction);
             let length = edge[0].hypot(edge[1]);
             let crossing = |t: f64| Crossing {
                 t,

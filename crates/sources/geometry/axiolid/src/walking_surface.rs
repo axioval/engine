@@ -16,10 +16,12 @@
 //!   (plus twice a tessellation's chord deviation) makes the flight a
 //!   turning one. A tessellated flight is measured as intervals widened by
 //!   its chord deviation, never exactly.
-//! - A flight must be **one piece**: its lowest point is where its first
-//!   riser starts. A flight in several pieces (separate treads) does not
-//!   carry the floor it starts from, and is refused; open risers on
-//!   stringers are one piece.
+//! - A flight in **one piece** starts its first riser at its lowest point.
+//!   One in several pieces (separate treads on stringers) does not carry the
+//!   floor it starts from: it is walked on the level faces the `separate`
+//!   module tells from the edges of stringers and rails, from the slab or
+//!   space floor under its lowest tread, or its storey's elevation, which
+//!   the host states ([`AxiolidWalkingSurfaceService::with_slab`]).
 //! - A ramp's **runs** are the connected sets of upward-facing sloped faces
 //!   flatter than 45°; each must be planar within [`PLANAR_TOLERANCE`], and
 //!   its direction is its plane's steepest ascent. Horizontal faces between
@@ -55,6 +57,7 @@ use std::collections::BTreeMap;
 
 mod clear_width;
 mod handrail;
+pub(crate) mod separate;
 
 use axiolid_core::{Point3, Tolerance};
 use axiolid_mesh::{TriMesh, TriangleMeshView, audit_mesh, component_count};
@@ -161,6 +164,7 @@ type Rectangle = [(ElevationInterval, ElevationInterval); 2];
 #[derive(Debug)]
 pub struct AxiolidWalkingSurfaceService {
     geometry: AxiolidGeometry,
+    floors: separate::Floors,
 }
 
 impl AxiolidWalkingSurfaceService {
@@ -168,7 +172,73 @@ impl AxiolidWalkingSurfaceService {
     /// sources: each measurement cites the measured object's own source.
     #[must_use]
     pub fn new(geometry: AxiolidGeometry) -> Self {
-        Self { geometry }
+        Self {
+            geometry,
+            floors: separate::Floors::default(),
+        }
+    }
+
+    /// Declares an object a slab, whose top a stair in several pieces may
+    /// stand on.
+    #[must_use]
+    pub fn with_slab(mut self, slab: ObjectId) -> Self {
+        self.floors.slabs.insert(slab);
+        self
+    }
+
+    /// Declares an object a space, whose floor a stair in several pieces may
+    /// stand on.
+    #[must_use]
+    pub fn with_space(mut self, space: ObjectId) -> Self {
+        self.floors.spaces.insert(space);
+        self
+    }
+
+    /// States the storey a stair belongs to and its elevation, in metres in
+    /// the frame the meshes are in, or why that is unknown: where the first
+    /// riser of a stair in several pieces starts when no slab or space
+    /// floor lies under it.
+    #[must_use]
+    pub fn with_storey_elevation(
+        mut self,
+        stair: ObjectId,
+        storey: ObjectId,
+        elevation: Result<f64, String>,
+    ) -> Self {
+        let elevation = elevation.and_then(|elevation| {
+            if elevation.is_finite() {
+                Ok(elevation)
+            } else {
+                Err("it is not finite".to_owned())
+            }
+        });
+        self.floors.storeys.insert(stair, (storey, elevation));
+        self
+    }
+
+    /// The pieces of a body in several, `None` for one in one piece.
+    fn separate(&self, solid: &Solid<'_>) -> Option<separate::Separate<'_>> {
+        (component_count(solid.mesh) != 1)
+            .then(|| separate::Separate::new(&self.geometry, &self.floors, solid))
+    }
+
+    /// The faces a stair in several pieces is walked on; `None` for a body
+    /// in one piece.
+    fn walked(
+        &self,
+        object: &ObjectId,
+        solid: &Solid<'_>,
+    ) -> Result<Option<Vec<Triangle>>, WalkingSurfaceError> {
+        let Some(separate) = self.separate(solid) else {
+            return Ok(None);
+        };
+        let levels = separate.levels(object, solid, level_tolerance(solid))?;
+        Ok(Some(
+            levels
+                .iter()
+                .flat_map(|(_, _, members)| members.iter().map(|index| solid.soup[*index]))
+                .collect(),
+        ))
     }
 }
 
@@ -292,6 +362,20 @@ pub(crate) fn tread_flight(
     crate::flight::measure(&TreadFlightRequest::new(object.clone()), &solid)
 }
 
+/// How far a level face's corners may differ in elevation where only which
+/// faces are walked on is asked: the placement's rounding, the body's
+/// deviation and the rounding of its coordinates.
+fn level_tolerance(solid: &Solid<'_>) -> f64 {
+    let points = || solid.soup.iter().flatten();
+    let scale = points().fold(1.0_f64, |scale, p| {
+        scale.max(p.x.abs()).max(p.y.abs()).max(p.z.abs())
+    });
+    LEVEL_TOLERANCE.mul_add(
+        scale,
+        2.0 * (solid.deviation + coordinate_rounding(points())),
+    )
+}
+
 /// The sloped runs of `object`, measured from a geometry set: as
 /// [`WalkingSurfaceService::measure_sloped_runs`] does.
 pub(crate) fn sloped_runs(
@@ -411,6 +495,16 @@ pub(crate) fn headroom(
             "{subject} has no walking face looking up"
         )));
     }
+    headroom_over(geometry, request, &walking)
+}
+
+/// The headroom above the faces `walking` of the request's subject.
+fn headroom_over(
+    geometry: &AxiolidGeometry,
+    request: &HeadroomRequest,
+    walking: &[Triangle],
+) -> Result<Headroom, WalkingSurfaceError> {
+    let subject = request.subject();
     let reach = plan_box(walking.iter());
     let reach_bottom = walking
         .iter()
@@ -453,7 +547,7 @@ pub(crate) fn headroom(
             )));
         }
         let faces = triangles(mesh);
-        let Some((low, high, margin)) = gaps(&walking, &faces) else {
+        let Some((low, high, margin)) = gaps(walking, &faces) else {
             continue;
         };
         if high <= margin {
@@ -569,13 +663,11 @@ impl AxiolidWalkingSurfaceService {
         object: &ObjectId,
     ) -> Result<(TreadFlight, Vec<Option<TreadFrame>>), WalkingSurfaceError> {
         let solid = self.body(object, true)?;
-        if component_count(solid.mesh) != 1 {
-            return Err(WalkingSurfaceError::Unsupported(format!(
-                "{object} is in several pieces (separate treads); its first riser needs the \
-                 floor it starts from, which it does not carry"
-            )));
-        }
-        crate::flight::measure_framed(&TreadFlightRequest::new(object.clone()), &solid)
+        crate::flight::measure_framed(
+            &TreadFlightRequest::new(object.clone()),
+            &solid,
+            self.separate(&solid).as_ref(),
+        )
     }
 }
 
@@ -586,13 +678,8 @@ impl WalkingSurfaceService for AxiolidWalkingSurfaceService {
     ) -> Result<TreadFlight, WalkingSurfaceError> {
         let object = request.object();
         let solid = self.body(object, true)?;
-        if component_count(solid.mesh) != 1 {
-            return Err(WalkingSurfaceError::Unsupported(format!(
-                "{object} is in several pieces (separate treads); its first riser needs the \
-                 floor it starts from, which it does not carry"
-            )));
-        }
-        crate::flight::measure(request, &solid)
+        crate::flight::measure_framed(request, &solid, self.separate(&solid).as_ref())
+            .map(|(flight, _)| flight)
     }
 
     fn measure_sloped_runs(&self, object: &ObjectId) -> Result<SlopedSurface, WalkingSurfaceError> {
@@ -600,7 +687,23 @@ impl WalkingSurfaceService for AxiolidWalkingSurfaceService {
     }
 
     fn measure_headroom(&self, request: &HeadroomRequest) -> Result<Headroom, WalkingSurfaceError> {
-        headroom(&self.geometry, request)
+        let subject = request.subject();
+        let solid = self.solid(subject)?;
+        // Nobody walks on the rails and stringers of a stair in pieces.
+        match self.walked(subject, &solid) {
+            Ok(None) => headroom(&self.geometry, request),
+            Ok(Some(walking)) if !walking.is_empty() => {
+                headroom_over(&self.geometry, request, &walking)
+            }
+            Ok(Some(_)) => Err(WalkingSurfaceError::Unsupported(format!(
+                "{subject} has no walking face looking up"
+            ))),
+            // A ramp in pieces is walked on its sloped faces.
+            Err(_) if separate::slopes(subject, &solid, level_tolerance(&solid)) => {
+                headroom(&self.geometry, request)
+            }
+            Err(error) => Err(error),
+        }
     }
 
     fn measure_landing(
@@ -644,6 +747,16 @@ impl WalkingSurfaceService for AxiolidWalkingSurfaceService {
                 });
             Landing::new(carrier, extent)
         });
+        // A stair in several pieces carries neither the floor it reaches
+        // nor, where only its storey's elevation is known, the one it
+        // starts from: a landing not found there is not shown missing.
+        if landing.is_none() && end.open {
+            return Err(WalkingSurfaceError::Unsupported(format!(
+                "{subject} is in several pieces, and no candidate landing meets it at the \
+                 elevation of its last tread or stated floor; the step to a floor beyond it is \
+                 not carried by it"
+            )));
+        }
         let exact = end.edge.is_exact()
             && landing
                 .as_ref()
@@ -1157,6 +1270,9 @@ struct EndGeometry {
     /// How far `direction` may lie off the one the subject's corners stood
     /// for before they were rounded ([`TreadFrame::tilt`]).
     tilt: f64,
+    /// Whether the floor at this end is not the subject's own to state, so a
+    /// landing not found there may stand at another elevation.
+    open: bool,
 }
 
 /// The positions across a leaving direction of sides measured across the
@@ -1228,11 +1344,14 @@ impl AxiolidWalkingSurfaceService {
                 } else {
                     climbing
                 };
-                // Where the body ends along the leaving direction.
+                // Where the body ends along the leaving direction; of one in
+                // several pieces, what is walked on, never a rail.
                 let frame = PlanFrame::new(direction);
                 let solid = self.solid(subject)?;
-                let body_end = solid
-                    .soup
+                let walked = self.walked(subject, &solid)?;
+                let body_end = walked
+                    .as_ref()
+                    .unwrap_or(&solid.soup)
                     .iter()
                     .flatten()
                     .fold(f64::NEG_INFINITY, |end, p| {
@@ -1248,6 +1367,7 @@ impl AxiolidWalkingSurfaceService {
                         reach: (edge.lower_metres(), body_end),
                         across: sides_across(sides, true, subject)?,
                         tilt,
+                        open: separate::starts_at_storey(&flight),
                     })
                 } else {
                     let (edge, elevation) = if flight.ends_in_riser() {
@@ -1263,6 +1383,7 @@ impl AxiolidWalkingSurfaceService {
                         reach: (back.lower_metres(), body_end),
                         across: sides_across(sides, false, subject)?,
                         tilt,
+                        open: walked.is_some(),
                     })
                 }
             }
@@ -1293,6 +1414,7 @@ impl AxiolidWalkingSurfaceService {
                     reach: (edge.lower_metres(), edge.upper_metres()),
                     across: sides_across(run.sides(), bottom, subject)?,
                     tilt: 0.0,
+                    open: false,
                 })
             }
         }

@@ -48,7 +48,8 @@ use crate::support::{Parameters, invalid};
 ///
 /// The flight is measured through the walking-surface service: its treads
 /// are its upward-facing horizontal faces, its risers the height
-/// differences from its lowest point through the treads to its top, its
+/// differences from its lowest point (for a stair in several pieces, the
+/// floor under its lowest tread) through the treads to its top, its
 /// goings the distances between consecutive nosings along its walking line:
 /// the direction a straight flight climbs, or for a turning flight a line
 /// through its treads midway across them or `walking_line_offset` from the
@@ -130,7 +131,9 @@ impl RuleCapability for StairGeometryCheck {
     /// The bodies of its flights and of the obstacles, spaces, landings,
     /// doors, handrails, tactile objects and surfaces its selectors pick,
     /// through the walking-surface, free-space, proximity, object-frame,
-    /// vertical-extent, plan-span and plan-area services (#448).
+    /// vertical-extent, plan-span and plan-area services (#448). The floor a
+    /// stair made of parts stands on is none a selector picks: the host
+    /// meshes the slabs and spaces it may be with such a stair (#517).
     fn geometry_reach(&self, rule: &axioval_engine::CompiledRule) -> axioval_engine::GeometryReach {
         crate::reach::selected(
             rule,

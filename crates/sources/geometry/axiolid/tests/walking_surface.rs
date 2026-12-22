@@ -1224,6 +1224,12 @@ fn stepped(points: &[[f64; 2]], cells: &[(Vec<usize>, f64)]) -> TriMesh {
 /// nosings 30° apart, and three straight treads climbing along +y. The
 /// last tread is the top.
 fn quarter_turn() -> TriMesh {
+    quarter_turn_fanned([8, 9, 10, 7])
+}
+
+/// The quarter turn whose middle winder is split from the first corner of
+/// `middle`.
+fn quarter_turn_fanned(middle: [usize; 4]) -> TriMesh {
     let slope = 1.0 / 3.0_f64.sqrt();
     let points = vec![
         [0.0, 0.0],          // 0
@@ -1250,7 +1256,7 @@ fn quarter_turn() -> TriMesh {
         vec![2, 4, 5, 3],
         vec![4, 6, 7, 5],
         vec![6, 8, 7],
-        vec![8, 9, 10, 7],
+        middle.to_vec(),
         vec![10, 11, 7],
         vec![7, 11, 13, 12],
         vec![12, 13, 15, 14],
@@ -2123,4 +2129,667 @@ fn landings_and_rails_of_a_rounded_flight_are_measured_too() {
     assert!(low.landing().is_none(), "{low:?}");
     let found = landing(&stairs, WalkingEnd::FlightTop, &["skewed"]).unwrap();
     assert!(found.landing().is_some() && found.depth().is_none());
+}
+
+/// An axis-aligned box, `(min, max)`.
+type Block = ([f64; 3], [f64; 3]);
+
+/// The sizes of a stair of separate treads: how many, their rise, going and
+/// width, how far each reaches over the one below, and whether riser boards
+/// close them.
+#[derive(Clone, Copy, Debug)]
+struct Separate {
+    count: u32,
+    rise: f64,
+    going: f64,
+    width: f64,
+    nosing: f64,
+    boards: bool,
+}
+
+impl Separate {
+    const THICKNESS: f64 = 0.04;
+
+    /// The treads, a carrier under the middle of each reaching down to the
+    /// carrier below, and the riser boards, as boxes climbing along +x from
+    /// the floor at zero.
+    fn blocks(self) -> Vec<Block> {
+        let mut blocks = Vec::new();
+        for k in 0..self.count {
+            let (front, top) = (f64::from(k) * self.going, f64::from(k + 1) * self.rise);
+            let under = top - Self::THICKNESS;
+            let back = f64::from(k + 1) * self.going + self.nosing;
+            blocks.push(([front, 0.0, under], [back, self.width, top]));
+            let middle = self.width / 2.0;
+            let foot = (f64::from(k) * self.rise - Self::THICKNESS).max(0.0);
+            blocks.push((
+                [front + self.nosing, middle - 0.03, foot],
+                [front + self.going, middle + 0.03, under],
+            ));
+            if self.boards {
+                // On the tread below, flush with its back, under this one.
+                let foot = f64::from(k) * self.rise;
+                blocks.push((
+                    [front + self.nosing - 0.02, 0.0, foot],
+                    [front + self.nosing, self.width, under],
+                ));
+            }
+        }
+        blocks
+    }
+
+    /// The blocks as separate solids.
+    fn pieces(self) -> Vec<TriMesh> {
+        self.blocks()
+            .into_iter()
+            .map(|(min, max)| cuboid(min, max))
+            .collect()
+    }
+
+    /// The blocks as one closed body.
+    fn body(self) -> TriMesh {
+        let blocks = self.blocks();
+        let grid = |axis: usize| {
+            let mut cuts: Vec<f64> = blocks
+                .iter()
+                .flat_map(|(min, max)| [min[axis], max[axis]])
+                .collect();
+            cuts.sort_by(f64::total_cmp);
+            cuts.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
+            cuts
+        };
+        let (xs, ys, zs) = (grid(0), grid(1), grid(2));
+        let (cx, cy, cz) = (xs.clone(), ys.clone(), zs.clone());
+        voxels(&xs, &ys, &zs, move |i, j, k| {
+            let centre = [
+                f64::midpoint(cx[i], cx[i + 1]),
+                f64::midpoint(cy[j], cy[j + 1]),
+                f64::midpoint(cz[k], cz[k + 1]),
+            ];
+            blocks.iter().any(|(min, max)| {
+                (0..3).all(|axis| min[axis] < centre[axis] && centre[axis] < max[axis])
+            })
+        })
+    }
+}
+
+/// A geometry holding stair `stair` of `pieces` on slab `floor` (top at
+/// zero), each placed alike, and its service.
+fn separate_stair(
+    pieces: Vec<TriMesh>,
+    turn: [f64; 2],
+    offset: [f64; 3],
+) -> AxiolidWalkingSurfaceService {
+    let pieces: Vec<TriMesh> = pieces
+        .into_iter()
+        .map(|piece| placed(piece, turn, offset))
+        .collect();
+    service(
+        AxiolidGeometry::new()
+            .with_mesh(id("stair"), compose(&pieces))
+            .with_mesh(
+                id("floor"),
+                placed(cuboid([-3.0, -2.0, -0.2], [9.0, 4.0, 0.0]), turn, offset),
+            ),
+    )
+    .with_slab(id("floor"))
+}
+
+/// Whether two intervals may hold one value, up to a placement's rounding.
+fn agree(a: MeasuredInterval, b: MeasuredInterval) -> bool {
+    let slack = 1e-11;
+    a.lower() <= b.upper() + slack && b.lower() <= a.upper() + slack
+}
+
+/// Asserts that a stair measures the same in pieces as in one body.
+fn assert_agree(pieces: &TreadFlight, body: &TreadFlight, case: &str) {
+    assert_eq!(pieces.treads().len(), body.treads().len(), "{case}");
+    assert_eq!(pieces.ends_in_riser(), body.ends_in_riser(), "{case}");
+    assert_eq!(
+        pieces.walking_line().is_turning(),
+        body.walking_line().is_turning(),
+        "{case}"
+    );
+    let pairs = |a: Vec<MeasuredInterval>, b: Vec<MeasuredInterval>, what: &str| {
+        assert_eq!(a.len(), b.len(), "{case} {what}");
+        for (a, b) in a.into_iter().zip(b) {
+            assert!(agree(a, b), "{case} {what}: {a:?} {b:?}");
+        }
+    };
+    pairs(pieces.risers(), body.risers(), "risers");
+    pairs(pieces.goings(), body.goings(), "goings");
+    pairs(pieces.nosings(), body.nosings(), "nosings");
+    pairs(vec![pieces.rise()], vec![body.rise()], "rise");
+    for (index, (a, b)) in pieces.treads().iter().zip(body.treads()).enumerate() {
+        match (a.width(), b.width()) {
+            (Some(a), Some(b)) => assert!(agree(a, b), "{case} tread {index}: {a:?} {b:?}"),
+            (a, b) => assert_eq!(a, b, "{case} tread {index}"),
+        }
+    }
+    assert_eq!(pieces.riser_closures(), body.riser_closures(), "{case}");
+    for (a, b) in pieces.winder_angles().into_iter().zip(body.winder_angles()) {
+        match (a, b) {
+            (Some(a), Some(b)) => assert!(
+                a.lower() <= b.upper() + 1e-6 && b.lower() <= a.upper() + 1e-6,
+                "{case}: {a:?} {b:?}"
+            ),
+            (a, b) => assert_eq!(a, b, "{case}"),
+        }
+    }
+}
+
+#[test]
+fn a_stair_of_separate_treads_measures_as_the_same_stair_in_one_body() {
+    let mut state = 520;
+    let mut cases = 0;
+    let mut stairs = 0_usize;
+    // Each stair at one placement in turn; the whole product was swept once.
+    for count in [2, 5, 11] {
+        for (rise, going) in [(0.17, 0.28), (0.21, 0.22), (0.15, 0.35)] {
+            for width in [0.7, 1.25] {
+                for (nosing, boards) in [(0.0, false), (0.03, false), (0.03, true), (0.05, true)] {
+                    let stair = Separate {
+                        count,
+                        rise,
+                        going,
+                        width,
+                        nosing,
+                        boards,
+                    };
+                    let (turn, offset) = PLACEMENTS[stairs % PLACEMENTS.len()];
+                    stairs += 1;
+                    {
+                        for noise in [0.0, 1e-8] {
+                            let case = format!("{stair:?} {turn:?} {offset:?} {noise}");
+                            let body = walk(
+                                &service(AxiolidGeometry::new().with_mesh(
+                                    id("stair"),
+                                    placed(noisy(stair.body(), noise, &mut state), turn, offset),
+                                )),
+                                "stair",
+                            )
+                            .unwrap_or_else(|error| panic!("{case}: {error}"));
+                            let pieces = stair
+                                .pieces()
+                                .into_iter()
+                                .map(|piece| noisy(piece, noise, &mut state))
+                                .collect();
+                            let measured = walk(&separate_stair(pieces, turn, offset), "stair")
+                                .unwrap_or_else(|error| panic!("{case}: {error}"));
+                            assert!(measured.width().is_some(), "{case}");
+                            assert!(
+                                measured
+                                    .evidence()
+                                    .locator
+                                    .contains(&format!(":first-riser-from=floor:{}", id("floor"))),
+                                "{case}"
+                            );
+                            assert_agree(&measured, &body, &case);
+                            cases += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(cases, 144);
+}
+
+/// A quarter turn's treads as separate plates: their outlines (climbing
+/// order) and tops, as [`quarter_turn`] has them.
+fn quarter_turn_plates() -> Vec<TriMesh> {
+    let slope = 1.0 / 3.0_f64.sqrt();
+    let outlines: Vec<Vec<[f64; 2]>> = vec![
+        vec![[0.0, 0.0], [0.28, 0.0], [0.28, 1.0], [0.0, 1.0]],
+        vec![[0.28, 0.0], [0.56, 0.0], [0.56, 1.0], [0.28, 1.0]],
+        vec![[0.56, 0.0], [0.84, 0.0], [0.84, 1.0], [0.56, 1.0]],
+        vec![[0.84, 0.0], [0.84 + slope, 0.0], [0.84, 1.0]],
+        vec![
+            [0.84 + slope, 0.0],
+            [1.84, 0.0],
+            [1.84, 1.0 - slope],
+            [0.84, 1.0],
+        ],
+        vec![[1.84, 1.0 - slope], [1.84, 1.0], [0.84, 1.0]],
+        vec![[0.84, 1.0], [1.84, 1.0], [1.84, 1.28], [0.84, 1.28]],
+        vec![[0.84, 1.28], [1.84, 1.28], [1.84, 1.56], [0.84, 1.56]],
+        vec![[0.84, 1.56], [1.84, 1.56], [1.84, 1.84], [0.84, 1.84]],
+    ];
+    outlines
+        .iter()
+        .zip(1_u32..)
+        .map(|(outline, step)| slab(outline, 0.18 * f64::from(step), 0.04))
+        .collect()
+}
+
+#[test]
+fn a_quarter_turn_of_separate_treads_is_walked_as_in_one_body() {
+    let mut state = 521;
+    for (turn, offset) in PLACEMENTS {
+        for noise in [0.0, 5e-9, 1e-8] {
+            let case = format!("{turn:?} {offset:?} {noise}");
+            let body = walk(
+                &service(AxiolidGeometry::new().with_mesh(
+                    id("stair"),
+                    placed(noisy(quarter_turn(), noise, &mut state), turn, offset),
+                )),
+                "stair",
+            )
+            .unwrap();
+            let plates = quarter_turn_plates()
+                .into_iter()
+                .map(|plate| noisy(plate, noise, &mut state))
+                .collect();
+            let measured = walk(&separate_stair(plates, turn, offset), "stair")
+                .unwrap_or_else(|error| panic!("{case}: {error}"));
+            assert!(measured.walking_line().is_turning());
+            // The solid body closes every riser, the plates leave all open.
+            assert_eq!(measured.riser_closures()[1..], [RiserClosure::Open; 8]);
+            for (a, b) in [
+                (measured.risers(), body.risers()),
+                (measured.goings(), body.goings()),
+                (measured.nosings(), body.nosings()),
+            ] {
+                assert_eq!(a.len(), b.len(), "{case}");
+                for (a, b) in a.into_iter().zip(b) {
+                    assert!(agree(a, b), "{case}: {a:?} {b:?}");
+                }
+            }
+            let sided = |flight: &TreadFlight| -> Vec<bool> {
+                flight
+                    .treads()
+                    .iter()
+                    .map(|t| t.width().is_some())
+                    .collect()
+            };
+            assert_eq!(sided(&measured), sided(&body), "{case}");
+        }
+    }
+}
+
+/// Stringer `y` to `y + 0.05` beside a 0.17/0.28 stair of `count` treads: a
+/// sloped plate under its nosing line, its foot on the floor.
+fn stringer(count: u32, y: f64) -> TriMesh {
+    let (length, top) = (0.28 * f64::from(count), 0.17 * f64::from(count));
+    prism(
+        &[
+            [0.0, 0.0],
+            [0.3, 0.0],
+            [length, top - 0.2],
+            [length, top],
+            [0.0, 0.01],
+        ],
+        0.05,
+        0.0,
+        [0.0, y, 0.0],
+    )
+}
+
+/// Ten treads between two stringers, with a handrail on posts: the parts an
+/// authoring tool exports.
+fn furnished() -> Vec<TriMesh> {
+    let mut parts: Vec<TriMesh> = (0..10_u32)
+        .map(|k| {
+            let (front, top) = (0.28 * f64::from(k), 0.17 * f64::from(k + 1));
+            cuboid([front, 0.0, top - 0.04], [front + 0.31, 1.0, top])
+        })
+        .collect();
+    parts.push(stringer(10, -0.05));
+    parts.push(stringer(10, 1.0));
+    parts.push(rail(
+        &[[-0.3, 1.07], [0.0, 1.07], [2.52, 2.6], [2.9, 2.6]],
+        0.05,
+        1.0,
+        0.05,
+    ));
+    for x in [0.05, 2.6] {
+        parts.push(cuboid([x, 1.01, 0.3], [x + 0.04, 1.04, 1.1]));
+    }
+    parts
+}
+
+#[test]
+fn stringers_rails_and_posts_are_no_treads() {
+    let stairs = separate_stair(furnished(), [1.0, 0.0], [0.0; 3]);
+    let flight = walk(&stairs, "stair").unwrap();
+    assert!(flight.is_exact(), "{flight:?}");
+    assert_eq!(flight.treads().len(), 10);
+    assert!(!flight.ends_in_riser());
+    assert!(flight.risers().iter().all(|riser| holds(*riser, 0.17)));
+    assert!(flight.goings().iter().all(|going| holds(*going, 0.28)));
+    assert!(flight.nosings().iter().all(|nosing| holds(*nosing, 0.03)));
+    assert!(holds(flight.width().unwrap(), 1.0));
+    assert!(holds(flight.rise(), 1.7));
+    assert_eq!(flight.riser_closures()[1..], [RiserClosure::Open; 9]);
+    // Headroom counts from the treads, never from the rail above them.
+    let geometry = |z: f64| {
+        AxiolidGeometry::new()
+            .with_mesh(id("stair"), compose(&furnished()))
+            .with_mesh(id("beam"), cuboid([-1.0, -1.0, z], [4.0, 2.0, z + 0.2]))
+    };
+    let headroom = service(geometry(3.8))
+        .measure_headroom(&HeadroomRequest::new(id("stair"), [id("beam")]))
+        .unwrap();
+    assert!(
+        holds(headroom.clearance().unwrap(), 3.8 - 1.7),
+        "{headroom:?}"
+    );
+}
+
+#[test]
+fn a_landing_part_is_walked_on_as_a_tread() {
+    let mut parts: Vec<TriMesh> = Vec::new();
+    for (k, front, back) in [
+        (1_u32, 0.0, 0.28),
+        (2, 0.28, 0.56),
+        (3, 0.56, 1.76),
+        (4, 1.76, 2.04),
+        (5, 2.04, 2.32),
+    ] {
+        let top = 0.17 * f64::from(k);
+        parts.push(cuboid([front, 0.0, top - 0.05], [back, 1.0, top]));
+    }
+    let flight = walk(&separate_stair(parts, [0.6, 0.8], [5.0, 3.0, 1.0]), "stair").unwrap();
+    assert_eq!(flight.treads().len(), 5);
+    let goings = flight.goings();
+    for (going, expected) in goings.iter().zip([0.28, 0.28, 1.2, 0.28]) {
+        assert!(holds(*going, expected), "{goings:?}");
+    }
+}
+
+/// Three separate treads, 0.17 m risers from a floor at zero.
+fn three_treads() -> TriMesh {
+    compose(
+        &(0..3_u32)
+            .map(|k| {
+                let (front, top) = (0.28 * f64::from(k), 0.17 * f64::from(k + 1));
+                cuboid([front, 0.0, top - 0.04], [front + 0.3, 1.0, top])
+            })
+            .collect::<Vec<_>>(),
+    )
+}
+
+/// Three separate treads over the slabs and spaces given, in the storey
+/// `elevation` high.
+fn over(
+    slabs: &[(&str, Block)],
+    spaces: &[(&str, Block)],
+    elevation: Option<Result<f64, String>>,
+) -> AxiolidWalkingSurfaceService {
+    let mut geometry = AxiolidGeometry::new().with_mesh(id("stair"), three_treads());
+    for (local, (min, max)) in slabs.iter().chain(spaces) {
+        geometry = geometry.with_mesh(id(local), cuboid(*min, *max));
+    }
+    let mut stairs = service(geometry);
+    for (local, _) in slabs {
+        stairs = stairs.with_slab(id(local));
+    }
+    for (local, _) in spaces {
+        stairs = stairs.with_space(id(local));
+    }
+    if let Some(elevation) = elevation {
+        stairs = stairs.with_storey_elevation(id("stair"), id("storey"), elevation);
+    }
+    stairs
+}
+
+/// A box under or around the whole stair, between two elevations.
+fn layer(low: f64, high: f64) -> Block {
+    ([-1.0, -1.0, low], [3.0, 2.0, high])
+}
+
+/// The first riser and what the evidence says it starts from.
+fn first(stairs: &AxiolidWalkingSurfaceService) -> Result<(MeasuredInterval, String), String> {
+    walk(stairs, "stair")
+        .map(|flight| {
+            let from = flight.evidence().locator.clone();
+            let from = from.split_once(":first-riser-from=").unwrap().1.to_owned();
+            (flight.risers()[0], from)
+        })
+        .map_err(|error| error.to_string())
+}
+
+#[test]
+fn the_first_riser_starts_at_the_floor_the_stair_stands_on() {
+    let starts = |stairs: AxiolidWalkingSurfaceService, riser: f64, from: &str| {
+        let (measured, cited) = first(&stairs).unwrap();
+        assert!(holds(measured, riser), "{from}: {measured:?}");
+        assert_eq!(cited, from);
+    };
+    let floor = |local: &str| format!("floor:{}", id(local));
+    let ground = ("ground", layer(-0.2, 0.0));
+    let room = ("room", layer(0.0, 2.6));
+    // A slab, a room, or both agreeing; the storey's elevation then says
+    // nothing more.
+    starts(over(&[ground], &[], None), 0.17, &floor("ground"));
+    starts(over(&[], &[room], None), 0.17, &floor("room"));
+    starts(
+        over(&[ground], &[room], Some(Ok(-0.05))),
+        0.17,
+        &floor("ground"),
+    );
+    // The uppermost of two layers, and never the storey below or its room.
+    starts(
+        over(
+            &[
+                ("finish", layer(-0.05, 0.03)),
+                ground,
+                ("lower", layer(-3.2, -3.0)),
+            ],
+            &[("cellar", layer(-3.0, -0.2)), ("hall", layer(0.03, 2.6))],
+            None,
+        ),
+        0.14,
+        &floor("finish"),
+    );
+    // Nothing a step below: the storey's elevation, said to be that.
+    let storey = format!("storey-elevation:{}", id("storey"));
+    starts(over(&[], &[], Some(Ok(0.01))), 0.16, &storey);
+    starts(
+        over(&[("lower", layer(-3.2, -3.0))], &[], Some(Ok(0.0))),
+        0.17,
+        &storey,
+    );
+    // A slab beside the stair is none under it.
+    starts(
+        over(
+            &[("beside", ([-2.0, 0.0, -0.2], [0.0, 1.0, 0.05]))],
+            &[],
+            Some(Ok(0.0)),
+        ),
+        0.17,
+        &storey,
+    );
+}
+
+#[test]
+fn a_first_riser_with_no_one_floor_is_refused() {
+    let refused = |stairs: AxiolidWalkingSurfaceService, why: &str| {
+        let error = first(&stairs).unwrap_err();
+        assert!(error.contains(why), "{error}\n{why}");
+    };
+    // Neither a floor nor a storey, one unknown, too far or above.
+    refused(over(&[], &[], None), "it is in no one storey");
+    refused(
+        over(&[], &[], Some(Err("its placement is tilted".into()))),
+        "its placement is tilted",
+    );
+    refused(over(&[], &[], Some(Ok(-0.4))), "is no step below it");
+    refused(over(&[], &[], Some(Ok(0.17))), "is no step below it");
+    // Two slabs side by side at two elevations, both under the lowest tread.
+    let halves = [
+        ("low", ([-1.0, -1.0, -0.2], [0.15, 2.0, 0.0])),
+        ("high", ([0.15, -1.0, -0.2], [3.0, 2.0, 0.05])),
+    ];
+    refused(over(&halves, &[], Some(Ok(0.0))), "more than one floor");
+    // A slab and a room whose floor lies above it.
+    refused(
+        over(
+            &[("ground", layer(-0.2, 0.0))],
+            &[("room", layer(0.05, 2.6))],
+            None,
+        ),
+        "more than one floor",
+    );
+    // The lowest tread sunk into the slab.
+    refused(
+        over(&[("ground", layer(-0.2, 0.17))], &[], Some(Ok(0.0))),
+        "lies in slab",
+    );
+    // A slab that may lie there was not measured; one known to lie
+    // elsewhere is no matter.
+    let unmeasured = |bound: Option<Block>| {
+        let mut geometry = AxiolidGeometry::new()
+            .with_mesh(id("stair"), three_treads())
+            .with_unmeasured(id("broken"), "an open face set");
+        if let Some((min, max)) = bound {
+            geometry = geometry.with_unmeasured_bound(id("broken"), min, max);
+        }
+        service(geometry)
+            .with_slab(id("broken"))
+            .with_storey_elevation(id("stair"), id("storey"), Ok(0.0))
+    };
+    refused(unmeasured(None), "an open face set");
+    refused(unmeasured(Some(layer(-0.3, 0.1))), "an open face set");
+    first(&unmeasured(Some(layer(-3.3, -3.0)))).unwrap();
+    // A sloping floor has no one elevation.
+    let mut ramp = cuboid([-1.0, -1.0, -0.2], [3.0, 2.0, 0.0]);
+    for point in &mut ramp.positions {
+        if point.x > 0.0 && point.z > -0.1 {
+            point.z = 0.1;
+        }
+    }
+    refused(
+        service(
+            AxiolidGeometry::new()
+                .with_mesh(id("stair"), three_treads())
+                .with_mesh(id("ramp"), ramp),
+        )
+        .with_slab(id("ramp")),
+        "slopes",
+    );
+}
+
+#[test]
+fn pieces_that_may_or_may_not_be_treads_are_refused_by_name() {
+    let refused = |extra: TriMesh, why: &str| {
+        let mut parts = vec![three_treads()];
+        parts.push(extra);
+        let error = walk(&separate_stair(parts, [1.0, 0.0], [0.0; 3]), "stair").unwrap_err();
+        assert!(error.to_string().contains(why), "{error}\n{why}");
+    };
+    // A broad beam beside the treads, level with nothing.
+    refused(
+        cuboid([0.0, 1.0, 0.0], [0.9, 1.12, 0.25]),
+        "a tread or the edge of a stringer",
+    );
+    // A tread's other half, flush beside it.
+    refused(
+        cuboid([0.28, 1.0, 0.30], [0.58, 1.4, 0.34]),
+        "at one elevation",
+    );
+    // A tread whose top is a shallow vault of narrow strips.
+    let vault: Vec<[f64; 2]> = (0..=6_u32)
+        .rev()
+        .map(|k| {
+            let x = f64::from(k) / 6.0;
+            [0.84 + 0.3 * x, 0.66 + 0.08 * x * (1.0 - x)]
+        })
+        .chain([[0.84, 0.62], [1.14, 0.62]])
+        .collect();
+    refused(prism(&vault, 1.0, 0.0, [0.0; 3]), "without a level top");
+    // A second tread at one elevation.
+    refused(
+        cuboid([0.28, 1.0, 0.30], [0.58, 2.0, 0.34]),
+        "at one elevation",
+    );
+    // A plate far above, or a step beside the flight.
+    refused(cuboid([0.0, 0.0, 2.0], [0.9, 1.0, 2.05]), "is no step");
+    refused(
+        cuboid([0.84, 3.0, 0.63], [1.12, 4.0, 0.68]),
+        "apart in plan",
+    );
+    // A plate mostly over the last tread, but not wholly.
+    refused(
+        cuboid([0.60, 0.0, 0.51], [0.90, 1.0, 0.56]),
+        "mostly over each other",
+    );
+    // A sloped plate as wide as a ramp.
+    refused(
+        prism(
+            &[[0.86, 0.4], [1.9, 0.5], [1.9, 0.6], [0.86, 0.5]],
+            1.0,
+            0.0,
+            [0.0; 3],
+        ),
+        "sloped face looking up",
+    );
+}
+
+#[test]
+fn a_skewed_separate_tread_has_no_width() {
+    for skew in [1e-4, 1e-3, 0.02] {
+        let mut mesh = three_treads();
+        let corner = mesh
+            .positions
+            .iter()
+            .position(|p| p.x > 0.29 && p.x < 0.31 && p.y > 0.9 && p.z > 0.16)
+            .unwrap();
+        mesh.positions[corner].y += skew;
+        let flight = walk(&separate_stair(vec![mesh], [0.8, 0.6], [0.0; 3]), "stair").unwrap();
+        assert_eq!(flight.width(), None, "{skew}");
+    }
+}
+
+#[test]
+fn a_landing_a_separate_stair_does_not_meet_is_not_called_missing() {
+    let candidates = |stairs: &AxiolidWalkingSurfaceService, end: WalkingEnd, local: &str| {
+        stairs.measure_landing(&LandingRequest::new(id("stair"), end, [id(local)]))
+    };
+    let stairs = over(
+        &[
+            ("ground", layer(-0.2, 0.0)),
+            ("flush", ([0.86, 0.0, 0.3], [2.0, 1.0, 0.51])),
+            ("step", ([0.86, 0.0, 0.5], [2.0, 1.0, 0.68])),
+        ],
+        &[],
+        None,
+    );
+    let bottom = candidates(&stairs, WalkingEnd::FlightBottom, "ground").unwrap();
+    assert_eq!(bottom.landing().unwrap().carrier(), &id("ground"));
+    let top = candidates(&stairs, WalkingEnd::FlightTop, "flush").unwrap();
+    assert!(holds(top.width().unwrap(), 1.0), "{top:?}");
+    // The floor a riser above the last tread is not the stair's to show.
+    let beyond = candidates(&stairs, WalkingEnd::FlightTop, "step");
+    assert!(
+        matches!(&beyond, Err(WalkingSurfaceError::Unsupported(m)) if m.contains("several pieces")),
+        "{beyond:?}"
+    );
+}
+
+#[test]
+fn a_winder_split_along_its_own_chord_is_walked_midway_across() {
+    // The chord across the middle winder runs from the inner corner to the
+    // outer one, along the edge its two triangles share when it is split
+    // there: which triangle the line is in is lost in rounding.
+    let walked = |mesh: TriMesh| {
+        walk(
+            &service(AxiolidGeometry::new().with_mesh(id("flight"), mesh)),
+            "flight",
+        )
+        .unwrap()
+        .goings()
+    };
+    let expected = walked(quarter_turn());
+    for degrees in 0..72_u32 {
+        let (sin, cos) = (f64::from(degrees) * 5.0).to_radians().sin_cos();
+        let mesh = placed(
+            quarter_turn_fanned([7, 8, 9, 10]),
+            [cos, sin],
+            [-14.3, 8.6, 3.2],
+        );
+        for (going, expected) in walked(mesh).into_iter().zip(&expected) {
+            assert!(agree(going, *expected), "{degrees}: {going:?} {expected:?}");
+        }
+    }
 }

@@ -67,7 +67,8 @@ pub enum WalkingSurfaceError {
     #[error("walking surface unavailable: {0}")]
     Unavailable(String),
     /// The body is not a shape this service can decide, such as a winder,
-    /// a flight in several pieces or a warped ramp. Never a verdict.
+    /// a stair in several pieces without one floor under it or a warped
+    /// ramp. Never a verdict.
     #[error("walking surface unsupported: {0}")]
     Unsupported(String),
     /// A tessellation of curved faces could change the answer, so the
@@ -523,7 +524,8 @@ impl WalkingLine {
 
 /// A stair flight measured from its body.
 ///
-/// The flight rises from `base`, its body's lowest point, through its treads
+/// The flight rises from `base`, its body's lowest point or, for a stair in
+/// several pieces, the floor under its lowest tread, through its treads
 /// in ascending order, to `top`, its body's highest point. The first riser
 /// runs from the base to the first tread: the flight is taken to stand on
 /// the level it starts from. When the top lies above the last tread, the
@@ -629,7 +631,9 @@ impl TreadFlight {
         &self.walking_line
     }
 
-    /// Elevation of the body's lowest point, where the first riser starts.
+    /// Elevation where the first riser starts: the body's lowest point, or
+    /// for a stair in several pieces the floor it stands on, which the
+    /// evidence names.
     #[must_use]
     pub fn base(&self) -> ElevationInterval {
         self.base

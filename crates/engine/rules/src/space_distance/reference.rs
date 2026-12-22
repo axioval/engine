@@ -13,6 +13,7 @@ use axioval_ir::contract::Selector;
 use axioval_ir::{Evidence, Finding, Object, ObjectId};
 
 use crate::climbing::{self, Climbing};
+use crate::plan_area::longer;
 use crate::plan_area::shown;
 use crate::selection::{Selection, select_objects, selector_matches};
 use crate::space_access::{AccessDeclaration, AccessIndex, AccessType, Link, Partners};
@@ -680,7 +681,7 @@ impl Judge<'_, '_> {
         let (most, least) = (nearest.most, nearest.least);
         let how = row.measure.describe();
         if let Some(maximum) = row.maximum
-            && least > maximum
+            && longer(least, maximum)
         {
             // No reachable destination is infinitely far.
             return Ok(Some((
@@ -689,7 +690,7 @@ impl Judge<'_, '_> {
             )));
         }
         if let Some(minimum) = row.minimum
-            && most < minimum
+            && longer(minimum, most)
         {
             let (id, distance, cited) = nearest
                 .sure
@@ -712,8 +713,8 @@ impl Judge<'_, '_> {
                 Deviation::below(minimum, least, most),
             )));
         }
-        let within = row.maximum.is_none_or(|maximum| most <= maximum);
-        let beyond = row.minimum.is_none_or(|minimum| least >= minimum);
+        let within = row.maximum.is_none_or(|maximum| !longer(most, maximum));
+        let beyond = row.minimum.is_none_or(|minimum| !longer(minimum, least));
         if within && beyond {
             return Ok(None);
         }

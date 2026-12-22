@@ -6,6 +6,8 @@
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
+use axioval_engine::comparison::Tolerance;
+use axioval_engine::expression::Unit;
 use axioval_engine::template::RequirementParameters;
 use axioval_engine::{
     CapabilityEvaluation, CompiledRule, NamePattern, NotEvaluatedReason, PropertyEnumeration,
@@ -1328,6 +1330,16 @@ fn holds(condition: &Condition, value: &PropertyValue, divisor: Option<Divisor>)
     }
 }
 
+/// The rounding a value divided `per` a measured area or volume carries.
+fn rounding_of(per: Option<Per>) -> Tolerance {
+    match per {
+        Some(Per::MeasuredArea | Per::MeasuredVolume | Per::MeasuredFaceArea) => {
+            Tolerance::measured(&Unit::NONE.of_measured())
+        }
+        Some(Per::StatedArea | Per::StatedVolume) | None => Tolerance::EXACT,
+    }
+}
+
 /// Whether one number or quantity, divided by `divisor`, lies within a row's
 /// numeric range.
 fn range_holds(range: &Range, value: &PropertyValue, divisor: Option<Divisor>) -> Holds {
@@ -1395,11 +1407,12 @@ fn range_holds(range: &Range, value: &PropertyValue, divisor: Option<Divisor>) -
             }),
         )
     };
+    let rounding = rounding_of(range.per);
     let verdict = match range.decimals {
         // Bounds in canonical SI units, so an exact value is not rescaled.
         None => {
             let (minimum, maximum) = bounds(range.scale);
-            judge_bounds(lower, upper, minimum, maximum)
+            judge_bounds(lower, upper, minimum, maximum, &rounding)
         }
         // Rounding reads the value in the row's unit, where its bounds are.
         Some(decimals) => {
@@ -1409,6 +1422,7 @@ fn range_holds(range: &Range, value: &PropertyValue, divisor: Option<Divisor>) -
                 round_decimal(upper / range.scale, decimals),
                 minimum,
                 maximum,
+                &rounding,
             )
         }
     };

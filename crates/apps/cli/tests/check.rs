@@ -30802,3 +30802,196 @@ fn with_geometry_the_last_riser_to_the_upper_floor_is_judged_with_the_others() {
         assert_eq!(steps(whole, 0.0, 10).0, Vec::<String>::new(), "{whole}");
     }
 }
+
+/// Boxes 5 m by 0.2 m by 2.5 m, each side `more` longer, as walls #1000,
+/// #1010, ...: extruded about their own origin, turned and moved, a few
+/// placed below a storey, all within the reach a mesh is exact in.
+fn boxes_at_a_limit(more: f64) -> (String, usize) {
+    let mut lines = format!(
+        "#40=IFCCARTESIANPOINT((103.7,-61.3,204.15));\n#41=IFCAXIS2PLACEMENT3D(#40,#4,#6);\n\
+         #42=IFCLOCALPLACEMENT(#3,#41);\n\
+         #43=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,{:?},{:?});\n\
+         #44=IFCEXTRUDEDAREASOLID(#43,#2,#4,{:?});\n\
+         #45=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#44));\n",
+        5.0 + more,
+        0.2 + more,
+        2.5 + more,
+    );
+    let turns = [
+        0.0_f64,
+        7.3,
+        30.0,
+        45.0,
+        53.130_102_354_155_98,
+        90.0,
+        119.7,
+        211.0,
+    ];
+    let places = [
+        [0.0, 0.0, 0.0],
+        [0.1, 0.7, 0.3],
+        [12.37, -48.9, 3.15],
+        [811.13, 1433.91, 97.45],
+        [-2911.7, 1873.3, -12.6],
+        [3301.1, -3702.9, 512.35],
+    ];
+    let mut count = 0;
+    for turn in turns {
+        for [x, y, z] in places {
+            for above in ["#3", "#42"] {
+                let (sin, cos) = turn.to_radians().sin_cos();
+                let id = 1000 + 10 * count;
+                writeln!(
+                    lines,
+                    "#{a}=IFCCARTESIANPOINT(({x:?},{y:?},{z:?}));\n\
+                     #{b}=IFCDIRECTION(({cos:?},{sin:?},0.));\n\
+                     #{c}=IFCAXIS2PLACEMENT3D(#{a},#4,#{b});\n\
+                     #{d}=IFCLOCALPLACEMENT({above},#{c});\n\
+                     #{e}=IFCPRODUCTDEFINITIONSHAPE($,$,(#45));\n\
+                     #{id}=IFCWALL('{id:022}',$,$,$,$,#{d},#{e},$,$);",
+                    a = id + 1,
+                    b = id + 2,
+                    c = id + 3,
+                    d = id + 4,
+                    e = id + 5,
+                )
+                .unwrap();
+                count += 1;
+            }
+        }
+    }
+    (turned_wall(0.0, &lines), count)
+}
+
+/// engine#369: a side, height, area or volume exactly at a limit meets it,
+/// as the least allowed and as the most, however the body is turned and
+/// moved: a verdict never rests on the last digits the placement leaves.
+/// One beyond the limit by more than the rounding is always a finding, and
+/// one at a strict limit never passes it.
+#[test]
+#[allow(clippy::too_many_lines)] // One table of values and comparisons.
+fn with_geometry_a_value_at_a_limit_meets_it_however_the_body_is_placed() {
+    let selected =
+        |name: &str, model: &str, applicability: Value, (capability, parameters): (&str, Value)| {
+            let capability = format!("axioval:capability.{capability}");
+            let (output, result) = Case::new(name).geometry_rule(
+                model,
+                &[("wall", "IfcWall")],
+                &capability,
+                &registry_signature(&capability),
+                applicability,
+                parameters,
+            );
+            assert!(!result.is_null(), "{name}: {}", stderr(&output));
+            let count = |key: &str| result["report"][key].as_array().unwrap().len();
+            [count("findings"), count("not_evaluated")]
+        };
+    let judged = |name: &str, model: &str, capability: &str, parameters: Value| {
+        selected(name, model, entity("wall"), (capability, parameters))
+    };
+    let compared = |property: &str, operator: &str, limit: f64, unit: &str| {
+        json!({"requirement": {"type": "expression", "value": {
+            "kind": "compare", "operator": operator,
+            "left": {"kind": "property", "propertySet": "axioval:measured",
+                     "property": property},
+            "right": {"kind": "literal",
+                      "value": {"type": "quantity", "value": limit, "unit": unit}}}}})
+    };
+    let metres = |value: f64| json!({"type": "quantity", "value": value, "unit": "m"});
+    let (at, count) = boxes_at_a_limit(0.0);
+    // The body, and how much longer and shorter each of its sides is where
+    // the value is surely beyond the limit.
+    let lengths = [boxes_at_a_limit(1e-8).0, boxes_at_a_limit(-1e-8).0];
+    let areas = [boxes_at_a_limit(1e-6).0, boxes_at_a_limit(-1e-6).0];
+    for (property, limit, unit) in [
+        ("extent_z", 2.5, "m"),
+        ("length", 5.0, "m"),
+        ("rectangle_side;side=width", 0.2, "m"),
+        ("plan_area", 1.0, "m2"),
+        ("volume", 2.5, "m3"),
+    ] {
+        let [longer, shorter] = if unit == "m" { &lengths } else { &areas };
+        for (model, operator, expected) in [
+            (&at, "lessThanOrEquals", [0, 0]),
+            (&at, "greaterThanOrEquals", [0, 0]),
+            (&at, "lessThan", [count, 0]),
+            (&at, "greaterThan", [count, 0]),
+            (longer, "lessThanOrEquals", [count, 0]),
+            (shorter, "greaterThanOrEquals", [count, 0]),
+        ] {
+            let name = format!(
+                "geometry-limit-{}-{operator}-{}",
+                property.replace([';', '='], "-"),
+                expected[0]
+            );
+            assert_eq!(
+                judged(
+                    &name,
+                    model,
+                    "expression",
+                    compared(property, operator, limit, unit)
+                ),
+                expected,
+                "{property} {operator} {limit} {unit}"
+            );
+        }
+    }
+    // A selector picks every wall at its bound, or none past it.
+    for (operator, expected) in [
+        ("greaterThanOrEquals", count),
+        ("equals", count),
+        ("lessThan", 0),
+        ("greaterThan", 0),
+    ] {
+        let picked = json!({"kind": "allOf", "operands": [entity("wall"),
+            {"kind": "property", "propertySet": "axioval:measured", "property": "extent_z",
+             "operator": operator, "value": metres(2.5)}]});
+        let never = compared("extent_z", "greaterThan", 100.0, "m");
+        let name = format!("geometry-limit-selector-{operator}");
+        assert_eq!(
+            selected(&name, &at, picked, ("expression", never)),
+            [expected, 0],
+            "{operator}"
+        );
+    }
+    // A property comparison decides alike.
+    for (model, operator, expected) in [
+        (&at, "greater_or_equal", [0, 0]),
+        (&at, "less_or_equal", [0, 0]),
+        (&at, "greater", [count, 0]),
+        (&lengths[0], "less_or_equal", [count, 0]),
+    ] {
+        let name = format!("geometry-limit-comparison-{operator}-{}", expected[0]);
+        let parameters = json!({
+            "compared_selector": {"type": "selector", "value": entity("wall")},
+            "compared_property": {"type": "propertyReference", "property": "extent_z",
+                                  "propertySet": "axioval:measured"},
+            "operator": {"type": "string", "value": operator},
+            "target_quantity": metres(2.5),
+            "factor": {"type": "number", "value": 1.0},
+            "component_mode": {"type": "string", "value": "checked"},
+            "quantifier": {"type": "string", "value": "each"},
+        });
+        assert_eq!(
+            judged(&name, model, "property-comparison", parameters),
+            expected,
+            "{operator}"
+        );
+    }
+    // A capability's range judge decides alike.
+    let height =
+        |bound: &str| json!({"axis": {"type": "string", "value": "up"}, bound: metres(2.5)});
+    for (model, bound, expected) in [
+        (&at, "minimum", [0, 0]),
+        (&at, "maximum", [0, 0]),
+        (&lengths[0], "maximum", [count, 0]),
+        (&lengths[1], "minimum", [count, 0]),
+    ] {
+        let name = format!("geometry-limit-extent-{bound}-{}", expected[0]);
+        assert_eq!(
+            judged(&name, model, "body-extent", height(bound)),
+            expected,
+            "{bound}"
+        );
+    }
+}

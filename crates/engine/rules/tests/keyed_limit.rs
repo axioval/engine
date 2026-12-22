@@ -1025,21 +1025,21 @@ fn a_door_too_narrow_after_the_deduction_is_found() {
 
 /// A clear width is judged as derived, never moved onto a bound it lies
 /// near (#385): 1 m less 0.1 m is the decimal 0.9 m and meets 0.9 m, also
-/// with the deduction stated in millimetres, while a door a unit in the
-/// last place narrower than 1 m fails, and a stated width known only to
-/// within a rounding step of the bound is not evaluated.
+/// with the deduction stated in millimetres, while a door 10 nm narrower than
+/// 1 m, more than the rounding of a measured length (#369), fails, and a
+/// stated width known only to within that of the bound is not evaluated.
 #[test]
 fn a_clear_width_near_its_bound_is_not_taken_for_it() {
     let model = || {
         doors(&[
             ("d1", "SINGLE_SWING_LEFT", Some(1.0), None),
-            ("d2", "SINGLE_SWING_LEFT", Some(1.0_f64.next_down()), None),
+            ("d2", "SINGLE_SWING_LEFT", Some(1.0 - 1e-8), None),
             (
                 "d3",
                 "SINGLE_SWING_LEFT",
                 Some(1.0),
                 Some(PropertyValue::Measured {
-                    lower: 0.9_f64.next_down(),
+                    lower: 0.9 - 1e-8,
                     upper: 0.9,
                     dimension: Some(QuantityDimension::Length),
                 }),
@@ -1281,9 +1281,8 @@ fn a_clear_width_is_derived_from_the_lining_and_leaves() {
 /// decimals the door states (#385): 1.04 m less 2 × 0.05 m lining and a
 /// 0.04 m leaf is 0.9 m, and 1.38 m less the lining and two such leaves is
 /// 1.2 m, each meeting its bound although the binary difference holds a
-/// rounding step on either side of it. A door a unit in the last place
-/// narrower is no stated decimal: its binary difference, widened at each
-/// subtraction, reaches the bound and is not evaluated, never passed.
+/// rounding step on either side of it. A door 10 nm narrower, more than
+/// the rounding of a measured length (#369), is too narrow.
 #[test]
 fn a_clear_width_from_the_leaves_at_its_bound_meets_it() {
     use common::doors::{Doors, hinged};
@@ -1291,25 +1290,19 @@ fn a_clear_width_from_the_leaves_at_its_bound_meets_it() {
     let model = doors(&[
         ("d1", "SINGLE_SWING_LEFT", Some(1.04), None),
         ("d2", "DOUBLE_DOOR_SINGLE_SWING", Some(1.38), None),
-        ("d3", "SINGLE_SWING_LEFT", Some(1.04_f64.next_down()), None),
+        ("d3", "SINGLE_SWING_LEFT", Some(1.04 - 1e-8), None),
     ]);
     let frames = Doors::default()
         .door("d1", vec![leaf(0.94)], 1.04, Some(0.05))
         .door("d2", vec![leaf(0.64), leaf(0.64)], 1.38, Some(0.05))
-        .door("d3", vec![leaf(0.94)], 1.04_f64.next_down(), Some(0.05))
+        .door("d3", vec![leaf(0.94)], 1.04 - 1e-8, Some(0.05))
         .handle();
     let mut parameters = door_keys(None);
     parameters.push(("clear_width_from_leaves", string("passage")));
     let evaluation = model.evaluate_with(&HELD, &rule(ID, kind("door"), parameters), |services| {
         services.register(frames).unwrap();
     });
-    assert_eq!(
-        outcome(&evaluation),
-        (
-            Vec::new(),
-            vec![("d3".to_owned(), NotEvaluatedReason::IncompleteEvidence)]
-        )
-    );
+    assert_eq!(outcome(&evaluation), (vec!["d3".to_owned()], Vec::new()));
 }
 
 /// With `clear_width_from_leaves` `widest-leaf`, a door's clear width is its
@@ -1727,17 +1720,17 @@ fn a_sill_above_the_corridor_floor_is_found_from_geometry() {
 }
 
 /// A threshold step is judged as measured, never moved onto a bound it
-/// lies near (#385): a step of exactly 2 cm meets a 2 cm maximum, one a
-/// unit in the last place higher fails, and one measured only to within a
-/// rounding step of the bound is not evaluated.
+/// lies near (#385): a step of exactly 2 cm meets a 2 cm maximum, one 10 nm
+/// higher, more than the rounding of a measured length (#369), fails, and
+/// one measured only to within that of the bound is not evaluated.
 #[test]
 fn a_step_near_its_bound_is_not_taken_for_it() {
     let model = stepped(&[("d1", &["k"]), ("d2", &["k"]), ("d3", &["k"])], &[]);
     let bottoms = Bottoms::default()
         .with("k", 0.0, 0.0)
         .with("d1", 0.02, 0.0)
-        .with("d2", 0.02_f64.next_up(), 0.0)
-        .with("d3", 0.02, 1e-12);
+        .with("d2", 0.02 + 1e-8, 0.0)
+        .with("d3", 0.02, 1e-8);
     let evaluation = step(model, bottoms, Ramps::default(), step_keys(false));
     assert_eq!(
         outcome(&evaluation),
@@ -2757,9 +2750,9 @@ mod as_expressions {
             doors(&[
                 ("d1", "SINGLE_SWING_LEFT", Some(1.0), None),
                 ("d2", "SINGLE_SWING_LEFT", Some(0.9), None),
-                // A unit in the last place below 1 m: 0.1 m less is below
-                // 0.9 m.
-                ("d3", "SINGLE_SWING_LEFT", Some(1.0_f64.next_down()), None),
+                // 10 nm below 1 m: 0.1 m less is below 0.9 m by more than
+                // the rounding of a measured length.
+                ("d3", "SINGLE_SWING_LEFT", Some(1.0 - 1e-8), None),
                 // Known only to lie between 0.89 m and 0.91 m.
                 (
                     "d4",
@@ -2784,20 +2777,20 @@ mod as_expressions {
             )),
             expected
         );
-        // `keyed-limit` judges the same doors alike (#385): the door a
-        // unit in the last place short of 1 m is not taken for one.
+        // `keyed-limit` judges the same doors alike (#385): the door
+        // 10 nm short of 1 m is not taken for one.
         assert_eq!(outcome(&clear(model(), door_keys(Some(0.1)))), expected);
     }
 
     /// A door whose stated decimals leave its clear width exactly at the
     /// bound (1.04 m less 2 × 0.05 m lining and 0.04 m of leaf is 0.9 m) meets
-    /// it in an expression as in `keyed-limit`, the unit in the last place
-    /// narrower one not (#386).
+    /// it in an expression as in `keyed-limit`, the one 10 nm narrower not
+    /// (#386).
     #[test]
     fn a_leaf_derived_width_at_its_bound_meets_it_in_an_expression() {
         use common::doors::{Doors, hinged};
         let leaf = |width: f64| hinged([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], width, false);
-        let narrow = 1.04_f64.next_down();
+        let narrow = 1.04 - 1e-8;
         let model = || {
             doors(&[
                 ("d1", "SINGLE_SWING_LEFT", Some(1.04), None),
@@ -2837,13 +2830,7 @@ mod as_expressions {
                 services.register(frames()).unwrap();
             },
         ));
-        assert_eq!(
-            built_in,
-            (
-                Vec::new(),
-                vec![("d3".to_owned(), NotEvaluatedReason::IncompleteEvidence)]
-            )
-        );
+        assert_eq!(built_in, (vec!["d3".to_owned()], Vec::new()));
         assert_eq!(expression, built_in);
     }
 

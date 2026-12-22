@@ -21,6 +21,7 @@ use axioval_ir::{Evidence, Finding, Object, ObjectId, PropertyValue, Severity, T
 use crate::levels::Levels;
 use crate::selection::select_shared;
 use axioval_engine::comparison::{self as shared, Order, Pattern, TextOptions, Undecided};
+use axioval_engine::expression::{Unit, from_geometry};
 use regex::Regex;
 
 use crate::support::{
@@ -240,6 +241,26 @@ struct Config<'a> {
 }
 
 impl<'a> Config<'a> {
+    /// The declared tolerance, and beside it the rounding of the geometry
+    /// `left` or its target was measured on.
+    fn tolerance_of(&self, left: &PropertyValue) -> Tolerance {
+        let of_geometry = |property: &PropertyRef<'_>| from_geometry(property.set, property.name);
+        let bound =
+            |bound: &Bound<'_>| matches!(bound, Bound::Property(property) if of_geometry(property));
+        let measured = self.compared.as_ref().is_some_and(of_geometry)
+            || match &self.target {
+                Target::Property(property) => of_geometry(property),
+                Target::Range(low, high) => bound(low) || bound(high),
+                _ => false,
+            };
+        if !measured {
+            return self.tolerance;
+        }
+        let dimension = crate::support::quantity_bounds(left).map(|(_, _, held)| held);
+        self.tolerance
+            .and_measured(&Unit::of(dimension).of_measured())
+    }
+
     #[allow(clippy::too_many_lines)]
     fn parse(rule: &'a CompiledRule, names: &ComparedParameters) -> Result<Self, Unavailable> {
         let parameters = Parameters(rule);
@@ -972,7 +993,7 @@ fn compare_side(
             right,
             config.factor,
             operator,
-            &config.tolerance,
+            &config.tolerance_of(left),
             config.case_sensitive,
         )
     };

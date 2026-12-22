@@ -4339,7 +4339,9 @@ fn compile(
 /// keeps how its construction stands for the shape. Every model placed in
 /// local coordinates lies within it; one placed in map coordinates (a
 /// projected grid's eastings and northings, hundreds of kilometres out)
-/// does not.
+/// does not. The rounding is well within what exact evidence allows
+/// ([`axioval_engine::comparison::SURFACE_ROUNDING`]), and so is
+/// [`ON_SURFACE`], the move or warp a body keeps its exactness with.
 const EXACT_REACH: f64 = 4096.0;
 
 /// A bound on how far rounding moved a vertex of a mesh whose coordinates
@@ -6421,6 +6423,18 @@ mod tests {
             super::NetOptions::default(),
         )
         .map(|body| body.expect("a body").fit)
+    }
+
+    /// What a body keeps its exactness with is within what exact evidence
+    /// states (#369): the rounding of coordinates at the reach, and a move
+    /// or warp taken for rounding.
+    #[test]
+    fn an_exact_body_lies_within_the_rounding_exact_evidence_states() {
+        use axioval_engine::comparison::SURFACE_ROUNDING;
+        // All three coordinates of a corner may round.
+        let reach = 3.0_f64.sqrt() * super::placement_rounding(super::EXACT_REACH);
+        assert!(reach <= SURFACE_ROUNDING, "{reach}");
+        const { assert!(super::ON_SURFACE <= SURFACE_ROUNDING) };
     }
 
     /// The box's top with its corner `(1, 1)` lifted by `lift`.

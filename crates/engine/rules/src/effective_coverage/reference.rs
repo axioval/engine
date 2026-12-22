@@ -17,7 +17,7 @@ use axioval_ir::{Evidence, Object, ObjectId, QuantityDimension};
 use super::{Around, Capacity, Element, Mode, Multiplier, Services, Setting, Unmeasured};
 use crate::near::bounds;
 use crate::pairs::refuse_all;
-use crate::plan_area::{Verdict, judge, shown};
+use crate::plan_area::{Verdict, judge_share as judge, shown};
 use crate::selection::select_objects;
 use crate::space_access::AccessDeclaration;
 use crate::support::{Parameters, Unavailable, finding, invalid};

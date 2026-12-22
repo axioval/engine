@@ -7,9 +7,12 @@
 //! are read as the provider states them, and judged here against the
 //! rule's parameters in plain binary arithmetic, as the capabilities
 //! judged them: a verdict needs the whole interval on one side of a bound
-//! widened by its allowance, and one straddling it is open.
+//! widened by its allowance, and one straddling it is open. Values within the
+//! rounding of the geometry they were measured from are equal ([`rounding`]).
 
 use axioval_engine::Deviation;
+use axioval_engine::comparison::Tolerance;
+use axioval_engine::expression::Unit;
 use axioval_engine::template::{
     Allowance, Alternatives, Any, Applies, Bound, Combined, Count, Effect, End, Every, Group,
     Guard, ItemCheck, ItemTest, ItemUnit, Items, Judge, Least, On, OnNull, OpenItems, Operand,
@@ -22,7 +25,7 @@ use axioval_ir::{Evidence, NotEvaluatedReason, Object, ObjectId};
 use super::{Constant, Outcome, Plan, Read, placeholder};
 use crate::expression_leaves::ObjectLeaves;
 use crate::level_spacing::{metres, shown};
-use crate::plan_area::{Verdict, deviation, judge};
+use crate::plan_area::{Verdict, deviation, judge_measured};
 
 /// An interval of an item's number.
 type Span = (f64, f64);
@@ -314,6 +317,21 @@ fn slack(scale: f64) -> f64 {
     8.0 * f64::EPSILON * scale.abs().max(1.0)
 }
 
+/// The rounding of the geometry the number `name` of `member` was measured
+/// from, which no verdict rests on ([`Tolerance::measured`]), by the
+/// dimension the member states it in: `ItemUnit` only says how it is shown.
+fn rounding(member: &MeasuredMember, name: &str) -> Tolerance {
+    let dimension = match member.fields.get(name) {
+        Some(MemberValue::Measured(
+            Measurement::Value { dimension, .. }
+            | Measurement::Rounded { dimension, .. }
+            | Measurement::Cited { dimension, .. },
+        )) => *dimension,
+        _ => None,
+    };
+    Tolerance::measured(&Unit::of(dimension).of_measured())
+}
+
 /// An operand's interval for an item: a stated parameter, or the item's
 /// number.
 fn operand(plan: &Plan<'_>, member: Option<&MeasuredMember>, operand: Operand) -> Option<Span> {
@@ -417,6 +435,7 @@ fn ranged(
     minimum: Option<Span>,
     maximum: Option<Span>,
     allowance: f64,
+    rounding: &Tolerance,
 ) -> Ranged {
     // A bound known as one number decides as the capabilities' `judge`.
     #[allow(clippy::float_cmp)]
@@ -424,11 +443,12 @@ fn ranged(
         && maximum.is_none_or(|(low, high)| low == high);
     if points {
         let (minimum, maximum) = (minimum.map(|span| span.0), maximum.map(|span| span.0));
-        return match judge(
+        return match judge_measured(
             lower,
             upper,
             minimum.map(|bound| bound - allowance),
             maximum.map(|bound| bound + allowance),
+            rounding,
         ) {
             Verdict::Pass => Ranged::Pass,
             Verdict::Fail(_) => Ranged::Fail {
@@ -439,11 +459,12 @@ fn ranged(
         };
     }
     // The most lenient bounds, then the strictest.
-    let lenient = judge(
+    let lenient = judge_measured(
         lower,
         upper,
         minimum.map(|span| span.0 - allowance),
         maximum.map(|span| span.1 + allowance),
+        rounding,
     );
     if let Verdict::Fail(_) = lenient {
         let below = minimum.is_some_and(|span| upper < span.0 - allowance);
@@ -464,11 +485,12 @@ fn ranged(
         };
         return Ranged::Fail { below, deviation };
     }
-    match judge(
+    match judge_measured(
         lower,
         upper,
         minimum.map(|span| span.1 - allowance),
         maximum.map(|span| span.0 + allowance),
+        rounding,
     ) {
         Verdict::Pass => Ranged::Pass,
         _ => Ranged::Undecided,
@@ -483,11 +505,26 @@ fn raised_range(
     minimum: Option<Span>,
     maximum: Option<Span>,
     raised: f64,
+    rounding: &Tolerance,
 ) -> Ranged {
-    let at_least =
-        minimum.map(|bound| ranged((lower + raised, upper + raised), Some(bound), None, 0.0));
-    let at_most =
-        maximum.map(|bound| ranged((lower - raised, upper - raised), None, Some(bound), 0.0));
+    let at_least = minimum.map(|bound| {
+        ranged(
+            (lower + raised, upper + raised),
+            Some(bound),
+            None,
+            0.0,
+            rounding,
+        )
+    });
+    let at_most = maximum.map(|bound| {
+        ranged(
+            (lower - raised, upper - raised),
+            None,
+            Some(bound),
+            0.0,
+            rounding,
+        )
+    });
     let mut verdict = Ranged::Pass;
     for judged in [at_least, at_most].into_iter().flatten() {
         match judged {
@@ -1253,14 +1290,19 @@ fn test_item(
                 }
             };
             let verdict = match range.allowance {
-                Allowance::Raised { value: raised } => {
-                    raised_range(value, minimum, maximum, raised)
-                }
+                Allowance::Raised { value: raised } => raised_range(
+                    value,
+                    minimum,
+                    maximum,
+                    raised,
+                    &rounding(member, range.value),
+                ),
                 widened => ranged(
                     value,
                     minimum,
                     maximum,
                     allowance(scope.plan, &[member], widened),
+                    &rounding(member, range.value),
                 ),
             };
             match verdict {
@@ -1338,7 +1380,13 @@ fn judge_rows(
                 );
             };
             let allowance = allowance(scope.plan, &[member], column.allowance);
-            row_verdicts.push(judge(lower, upper, None, Some(limit + allowance)));
+            row_verdicts.push(judge_measured(
+                lower,
+                upper,
+                None,
+                Some(limit + allowance),
+                &rounding(member, column.value),
+            ));
             missed = worse(missed, deviation(lower, upper, None, Some(limit)));
         }
         words.push(described);
@@ -1451,7 +1499,7 @@ fn judge_every(
                     Verdict::Undecided(String::new())
                 }
             }
-            None => judge(lower, upper, low, high),
+            None => judge_measured(lower, upper, low, high, &rounding(member, range.value)),
         };
         match verdict {
             Verdict::Pass => {}
@@ -1673,8 +1721,15 @@ fn judge_spread(
     scope.named("spread", show((lower, upper), unit));
     scope.named("tolerance", point(tolerance, unit));
     let allowance = allowance(scope.plan, present, spread.allowance);
+    // Every value is of the one field, so of one dimension.
+    let numbered =
+        |member: &&&MeasuredMember| matches!(field(member, spread.value), Field::Number(_));
+    let rounding = present
+        .iter()
+        .find(numbered)
+        .map_or(Tolerance::EXACT, |member| rounding(member, spread.value));
     match (
-        judge(lower, upper, None, Some(tolerance + allowance)),
+        judge_measured(lower, upper, None, Some(tolerance + allowance), &rounding),
         unknown,
     ) {
         // A number not known only widens the spread: what the others differ
@@ -1808,7 +1863,13 @@ fn judge_least(
         return Outcome::Passed;
     };
     let allowance = least.times * slack(upper);
-    match judge(lower, upper, Some(minimum - allowance), None) {
+    match judge_measured(
+        lower,
+        upper,
+        Some(minimum - allowance),
+        None,
+        &rounding(narrowest, least.value),
+    ) {
         Verdict::Fail(_) => Outcome::Finding {
             severity: None,
             message: scope.render(least.fail),
@@ -1889,12 +1950,24 @@ mod raised_and_merged {
         let step = 1.0e-6;
         let below = 1.0 - 2.0 * step;
         assert!(matches!(
-            raised_range((below, below), Some((1.0, 1.0)), None, step),
+            raised_range(
+                (below, below),
+                Some((1.0, 1.0)),
+                None,
+                step,
+                &Tolerance::EXACT
+            ),
             Ranged::Fail { .. }
         ));
         let within = 1.0 - step / 2.0;
         assert!(matches!(
-            raised_range((within, within), Some((1.0, 1.0)), None, step),
+            raised_range(
+                (within, within),
+                Some((1.0, 1.0)),
+                None,
+                step,
+                &Tolerance::EXACT
+            ),
             Ranged::Pass
         ));
         assert!(matches!(
@@ -1902,17 +1975,24 @@ mod raised_and_merged {
                 (1.0 + step / 2.0, 1.0 + step / 2.0),
                 None,
                 Some((1.0, 1.0)),
-                step
+                step,
+                &Tolerance::EXACT
             ),
             Ranged::Pass
         ));
         assert!(matches!(
-            raised_range((0.5, 2.0), Some((1.0, 1.0)), None, step),
+            raised_range((0.5, 2.0), Some((1.0, 1.0)), None, step, &Tolerance::EXACT),
             Ranged::Undecided
         ));
         // Failing either bound fails.
         assert!(matches!(
-            raised_range((3.0, 3.0), Some((1.0, 1.0)), Some((2.0, 2.0)), step),
+            raised_range(
+                (3.0, 3.0),
+                Some((1.0, 1.0)),
+                Some((2.0, 2.0)),
+                step,
+                &Tolerance::EXACT
+            ),
             Ranged::Fail { .. }
         ));
     }

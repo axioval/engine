@@ -11,6 +11,10 @@
 //!   is undecided, never a pass or a failure. A [`Tolerance`] widens
 //!   equality (absolute and relative, or rounding to decimals); exact
 //!   comparison takes none.
+//! - **Measured numbers** carry the rounding of the coordinates they were
+//!   measured from ([`Tolerance::measured`]): two values within it are one
+//!   value, so an object exactly at a limit meets it, whether the limit is
+//!   the most or the least allowed, and passes neither a strict one.
 //! - **Integers** compare exactly ([`integers`]), and with a number only
 //!   where their binary value is exact ([`exact_f64`]).
 //! - **Text** is compared as stated, or case folded and trimmed as a rule
@@ -117,6 +121,51 @@ pub struct Tolerance {
     absolute: f64,
     relative: f64,
     decimals: Option<u32>,
+    /// The rounding of a measured value, in place of a declared tolerance.
+    measured: Option<Rounding>,
+}
+
+/// How far placed geometry's surfaces may lie from where the source puts
+/// them, in metres, and still be measured exactly.
+///
+/// A mesh in double precision whose coordinates and placements stay within
+/// 4096 m of the origin rounds by about `1.5e-11` m (16 machine epsilons of
+/// that reach); a body reaching farther is never measured exactly. Geometry
+/// adapters read two surfaces closer than this as touching.
+pub const SURFACE_ROUNDING: f64 = 1e-9;
+
+/// The kinds of rounding a measured value carries, by its unit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Rounding {
+    /// Between two surfaces.
+    Length,
+    Area,
+    Volume,
+    /// A ratio, an angle or any other unit.
+    Other,
+}
+
+impl Rounding {
+    /// How far a value of this size may lie from the exact one.
+    ///
+    /// - **Length:** both its ends lie on a surface: twice
+    ///   [`SURFACE_ROUNDING`].
+    /// - **Area:** an outline moved by [`SURFACE_ROUNDING`] sweeps its length
+    ///   times that. The area alone does not tell the length; a hundred
+    ///   times its square root is a strip 2,500 times as long as it is wide.
+    /// - **Volume:** the surface times [`SURFACE_ROUNDING`], the surface
+    ///   taken as two hundred times the volume's power of two thirds: a
+    ///   plate a thousand times as wide as it is thick.
+    /// - **Other:** a share of `1e-8`, what two lengths of 0.4 m divided by
+    ///   each other leave.
+    fn of(self, magnitude: f64) -> f64 {
+        match self {
+            Self::Length => 2.0 * SURFACE_ROUNDING,
+            Self::Area => 100.0 * SURFACE_ROUNDING * magnitude.sqrt(),
+            Self::Volume => 200.0 * SURFACE_ROUNDING * magnitude.cbrt().powi(2),
+            Self::Other => 1e-8 * magnitude,
+        }
+    }
 }
 
 /// The largest number of decimals a rule may round to.
@@ -128,6 +177,7 @@ impl Tolerance {
         absolute: 0.0,
         relative: 0.0,
         decimals: None,
+        measured: None,
     };
 
     /// A tolerance of `absolute` plus `relative` times the larger
@@ -140,6 +190,41 @@ impl Tolerance {
             absolute,
             relative,
             decimals,
+            measured: None,
+        }
+    }
+
+    /// The comparison of a value of `unit` with another: the rounding of the
+    /// geometry it was measured from where the unit marks it measured
+    /// ([`crate::expression::Unit::of_measured`]), exact otherwise.
+    ///
+    /// Exact evidence states a measured value as the number computed: no
+    /// tessellation, modelling or measuring error, only the rounding of
+    /// placed coordinates ([`SURFACE_ROUNDING`]), which a turned or moved
+    /// body has in its last digits. No verdict may rest on those digits, so
+    /// values within the rounding of each other are equal, and an equal
+    /// value meets both *at most* and *at least* and passes neither *less
+    /// than* nor *more than* (#369). The rounding widens equality only: an
+    /// interval reaching beyond it on both sides of a limit still
+    /// straddles, and a value beyond a limit by more than it never meets it.
+    #[must_use]
+    pub fn measured(unit: &crate::expression::Unit) -> Self {
+        Self::EXACT.and_measured(unit)
+    }
+
+    /// This tolerance, widened by the rounding a value of `unit` carries
+    /// where the unit marks it measured ([`Self::measured`]). Rounding to
+    /// decimals takes none.
+    #[must_use]
+    pub fn and_measured(self, unit: &crate::expression::Unit) -> Self {
+        Self {
+            measured: unit.is_measured().then(|| match unit.metres() {
+                Some(1) => Rounding::Length,
+                Some(2) => Rounding::Area,
+                Some(3) => Rounding::Volume,
+                _ => Rounding::Other,
+            }),
+            ..self
         }
     }
 
@@ -160,7 +245,7 @@ impl Tolerance {
     /// Whether this is exact comparison: no tolerance and no rounding.
     #[must_use]
     pub fn is_exact(&self) -> bool {
-        self.decimals.is_none() && self.absolute == 0.0 && self.relative == 0.0
+        *self == Self::EXACT
     }
 
     /// Whether this rounds to decimals rather than allowing a distance.
@@ -185,7 +270,8 @@ impl Tolerance {
             return self.round(left).total_cmp(&self.round(right)).is_eq();
         }
         let magnitude = left.abs().max(right.abs());
-        let bound = self.absolute + self.relative * magnitude;
+        let rounding = self.measured.map_or(0.0, |kind| kind.of(magnitude));
+        let bound = self.absolute + self.relative * magnitude + rounding;
         // Binary rounding of decimal inputs and of the bound itself; an
         // exact comparison takes none.
         let slack = if bound > 0.0 {
@@ -210,7 +296,7 @@ impl Tolerance {
         }
     }
 
-    /// How findings state the tolerance, such as `within tolerance 0.01`.
+    /// How findings state the declared tolerance, such as `within tolerance 0.01`.
     #[must_use]
     pub fn describe(&self) -> String {
         match self.decimals {
@@ -229,7 +315,12 @@ impl Tolerance {
     /// ` (<description>)` for a finding message, or nothing when exact.
     #[must_use]
     pub fn suffix(&self) -> String {
-        if self.is_exact() {
+        // The rounding of a measured value is never declared.
+        let declared = Self {
+            measured: None,
+            ..*self
+        };
+        if declared.is_exact() {
             String::new()
         } else {
             format!(" ({})", self.describe())
@@ -315,8 +406,9 @@ pub enum Undecided {
 /// right's least; a point is an interval of one value.
 ///
 /// Exact comparison orders by IEEE comparison (so `-0` equals `0`, and an
-/// infinite bound orders); under a tolerance a bound that is not finite
-/// leaves the comparison undecided.
+/// infinite bound orders), and so does a measured one
+/// ([`Tolerance::measured`]) of an infinite bound; under a declared
+/// tolerance a bound that is not finite leaves the comparison undecided.
 ///
 /// # Errors
 ///
@@ -328,7 +420,8 @@ pub fn numbers(
     tolerance: &Tolerance,
 ) -> Result<bool, Undecided> {
     let ordering = |a: f64, b: f64| {
-        if tolerance.is_exact() {
+        let infinite = tolerance.measured.is_some() && !(a.is_finite() && b.is_finite());
+        if tolerance.is_exact() || infinite {
             a.partial_cmp(&b)
         } else {
             tolerance.order(a, b)
@@ -578,6 +671,8 @@ pub fn temporal(
 #[allow(clippy::float_cmp)]
 mod tests {
     use super::{Order, Tolerance, Undecided, numbers, round_decimal, verdict};
+    use crate::expression::Unit;
+    use axioval_ir::QuantityDimension;
     use std::cmp::Ordering;
 
     const ORDERS: [Order; 6] = [
@@ -669,6 +764,75 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// #369: two measured values within the rounding of placed coordinates
+    /// are one: it meets the most and the least allowed and passes neither
+    /// strict limit. One beyond it never does.
+    #[test]
+    fn measured_values_within_their_rounding_are_equal() {
+        let of = |dimension| Unit::of(Some(dimension));
+        for (unit, limit, rounding) in [
+            (of(QuantityDimension::Length), 0.2, 2e-9),
+            (of(QuantityDimension::Length), 3000.0, 2e-9),
+            (of(QuantityDimension::Area), 12.5, 1e-7 * 12.5_f64.sqrt()),
+            (of(QuantityDimension::Volume), 8.0, 2e-7 * 4.0),
+            (Unit::NONE, 0.125, 1.25e-9),
+            (Unit::RADIAN, 0.5, 5e-9),
+        ] {
+            let measured = Tolerance::measured(&unit.clone().of_measured());
+            let decide = |order, value: (f64, f64), tolerance: &Tolerance| {
+                numbers(order, value, (limit, limit), tolerance)
+            };
+            for step in -200..=200_i32 {
+                let off = f64::from(step) / 100.0;
+                let value = limit + off * rounding;
+                let point = (value, value);
+                // The rounding's own last digits are nobody's to decide.
+                if (off.abs() - 1.0).abs() < 1e-2 {
+                    continue;
+                }
+                let within = off.abs() < 1.0;
+                for (order, holds) in [
+                    (Order::Equal, within),
+                    (Order::NotEqual, !within),
+                    (Order::LessOrEqual, within || off < 0.0),
+                    (Order::GreaterOrEqual, within || off > 0.0),
+                    (Order::Less, !within && off < 0.0),
+                    (Order::Greater, !within && off > 0.0),
+                ] {
+                    assert_eq!(decide(order, point, &measured), Ok(holds), "{unit} {off}");
+                    // A stated value takes none of it.
+                    assert_eq!(
+                        decide(order, point, &Tolerance::measured(&unit)),
+                        decide(order, point, &Tolerance::EXACT),
+                    );
+                }
+            }
+            // An interval the rounding does not bridge still straddles.
+            let wide = (limit - 2.0 * rounding, limit + 2.0 * rounding);
+            for order in ORDERS {
+                assert_eq!(decide(order, wide, &measured), Err(Undecided::Straddles));
+            }
+            // One it bridges on the far side is decided.
+            let near = (limit - 2.0 * rounding, limit + 0.5 * rounding);
+            assert_eq!(decide(Order::LessOrEqual, near, &measured), Ok(true));
+            assert_eq!(
+                decide(Order::Less, near, &measured),
+                Err(Undecided::Straddles)
+            );
+            // An unbounded value orders as before.
+            let open = (limit + 2.0 * rounding, f64::INFINITY);
+            assert_eq!(decide(Order::Greater, open, &measured), Ok(true));
+        }
+        // It widens a declared tolerance, and no message states it.
+        let length = of(QuantityDimension::Length).of_measured();
+        let declared = Tolerance::new(0.01, 0.0, None).and_measured(&length);
+        let apart = |by: f64| numbers(Order::Equal, (1.0 + by, 1.0 + by), (1.0, 1.0), &declared);
+        assert_eq!(apart(0.01 + 1e-9), Ok(true));
+        assert_eq!(apart(0.01 + 1e-8), Ok(false));
+        assert_eq!(declared.suffix(), " (within tolerance 0.01)");
+        assert_eq!(Tolerance::measured(&length).suffix(), "");
     }
 
     #[test]

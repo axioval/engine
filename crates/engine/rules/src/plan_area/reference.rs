@@ -10,7 +10,8 @@ use axioval_engine::{
 use axioval_ir::ReportValue;
 
 use super::{
-    Measure, Verdict, area_column, deviation, judge, member_areas, own_area, shown, table,
+    Measure, Verdict, area_column, deviation, judge_area as judge, member_areas, own_area, shown,
+    table,
 };
 use crate::counts::{Population, relation_text};
 use crate::selection::select_objects;

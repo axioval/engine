@@ -465,6 +465,11 @@ impl PropertyValue {
 pub struct Evidence {
     pub source: SourceId,
     pub locator: String,
+    /// Whether the value is what the source states, or was measured without
+    /// any error of modelling, tessellation or measuring. A measured value
+    /// still carries the rounding of placed coordinates in double precision,
+    /// at most a nanometre in where a surface lies, which comparisons allow
+    /// for; it is no claim about the number's last digits.
     pub exact: bool,
     /// Where the measurement happened, for evidence of a measurement
     /// between two bodies whose adapter found the spot (#388): its witness

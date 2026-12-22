@@ -26,6 +26,10 @@ const KELVIN: usize = 4;
 /// would take one for the other (comparing, adding, subtracting, scaling)
 /// refuse, naming `K`: `5 °C` read
 /// as a difference would be 273.15 K wrong.
+///
+/// It carries alike whether the value was measured from placed geometry
+/// ([`Unit::of_measured`]), whose coordinates' rounding a comparison
+/// allows for ([`crate::comparison::Tolerance::measured`], #369).
 #[derive(Clone, Debug)]
 pub struct Unit {
     exponents: [i8; 8],
@@ -34,6 +38,9 @@ pub struct Unit {
     /// other unit.
     level: bool,
     reading: Reading,
+    /// Whether the value was measured from geometry, or computed from one
+    /// that was ([`Unit::of_measured`]).
+    measured: bool,
 }
 
 /// A currency's three capital letters.
@@ -90,6 +97,7 @@ impl Unit {
         currency: None,
         level: false,
         reading: Reading::Stated,
+        measured: false,
     };
 
     /// The radian, the unit of a plane angle.
@@ -98,6 +106,7 @@ impl Unit {
         currency: None,
         level: false,
         reading: Reading::Stated,
+        measured: false,
     };
 
     /// The decibel, the unit of a level.
@@ -106,6 +115,7 @@ impl Unit {
         currency: None,
         level: true,
         reading: Reading::Stated,
+        measured: false,
     };
 
     /// Whether it is a plain number's: no base unit, no currency and no
@@ -138,6 +148,7 @@ impl Unit {
             currency,
             level: false,
             reading: Reading::Stated,
+            measured: self.measured,
         })
     }
 
@@ -162,7 +173,41 @@ impl Unit {
             currency: None,
             level: false,
             reading: Reading::Stated,
+            measured: false,
         }
+    }
+
+    /// The unit of a value measured from placed geometry, or computed from
+    /// one. Arithmetic on the value keeps the mark, and a unit is equal to
+    /// itself with it or without.
+    #[must_use]
+    pub fn of_measured(self) -> Self {
+        Self {
+            measured: true,
+            ..self
+        }
+    }
+
+    /// Whether the value is marked measured ([`Self::of_measured`]).
+    #[must_use]
+    pub fn is_measured(&self) -> bool {
+        self.measured
+    }
+
+    /// This unit, marked measured where `other` is.
+    pub(crate) fn marked_with(self, other: &Self) -> Self {
+        Self {
+            measured: self.measured || other.measured,
+            ..self
+        }
+    }
+
+    /// The exponent of a unit of the metre alone (1 a length, 2 an area, 3
+    /// a volume); `None` for any other, a plain number included.
+    pub(crate) fn metres(&self) -> Option<i8> {
+        let mut metre = Self::NONE;
+        metre.exponents[0] = self.exponents[0];
+        (self.exponents[0] != 0 && *self == metre).then_some(self.exponents[0])
     }
 
     /// The dimension a quantity of this unit is reported in: `Ok(None)`
@@ -207,6 +252,7 @@ impl Unit {
     pub(crate) fn dimensional(self) -> Self {
         Self {
             reading: Reading::Stated,
+            measured: false,
             ..self
         }
     }
@@ -232,7 +278,9 @@ impl Unit {
                      leaves, which may be a difference of temperatures; state the limit in `K`"
                 ))
             }
-            (Reading::Stated, reading) | (reading, _) => Ok(self.reading(reading)),
+            (Reading::Stated, reading) | (reading, _) => {
+                Ok(self.reading(reading).marked_with(other))
+            }
         }
     }
 
@@ -255,7 +303,7 @@ impl Unit {
             (Difference, Difference) => Difference,
             _ => Stated,
         };
-        Ok(self.reading(reading))
+        Ok(self.reading(reading).marked_with(other))
     }
 
     /// This unit where a value of the equal unit `other` is subtracted.
@@ -277,7 +325,7 @@ impl Unit {
             _ if self.is_kelvin() => Difference,
             _ => Stated,
         };
-        Ok(self.reading(reading))
+        Ok(self.reading(reading).marked_with(other))
     }
 
     /// Refuses a value of this unit in a product, a quotient, a sum over
@@ -366,6 +414,7 @@ impl Unit {
                 (true, false) if sign == 1 => other.reading,
                 _ => Reading::Stated,
             },
+            measured: self.measured || other.measured,
         })
     }
 }
@@ -791,6 +840,7 @@ pub fn parse_whole_unit(text: &str) -> Result<WrittenUnit, String> {
                 currency: None,
                 level: false,
                 reading: Reading::Point,
+                measured: false,
             },
         });
     }
@@ -986,6 +1036,7 @@ fn factor_unit(factor: &str) -> Result<(f64, Unit), String> {
         currency: None,
         level: false,
         reading: Reading::Stated,
+        measured: false,
     }
     .pow(exponent)?;
     Ok((scale.powi(i32::from(exponent)), unit))
@@ -1013,6 +1064,7 @@ impl Unit {
             currency,
             level: false,
             reading: Reading::Stated,
+            measured: self.measured,
         })
     }
 }

@@ -16,6 +16,7 @@ use axioval_ir::{Evidence, QuantityDimension};
 use super::{Interval, Measure, Member, Stacks, components, extent_unavailable};
 use crate::level_spacing::{metres, prevailing};
 use crate::pairs::{Unevaluated, refuse_all};
+use crate::plan_area::longer;
 use crate::selection::select_objects;
 use crate::support::{Parameters, Unavailable, finding, invalid};
 
@@ -254,16 +255,16 @@ fn judge(
     let distance = measure.between(&pair.lower.extent, &pair.upper.extent);
     let mut verdict = None;
     if let Some(minimum) = band.minimum {
-        if distance.upper < minimum {
+        if longer(minimum, distance.upper) {
             verdict = Some((true, format!("at least {}", metres(minimum))));
-        } else if distance.lower < minimum {
+        } else if longer(minimum, distance.lower) {
             verdict = Some((false, format!("at least {}", metres(minimum))));
         }
     }
     if let (None, Some(maximum)) = (&verdict, band.maximum) {
-        if distance.lower > maximum {
+        if longer(distance.lower, maximum) {
             verdict = Some((true, format!("at most {}", metres(maximum))));
-        } else if distance.upper > maximum {
+        } else if longer(distance.upper, maximum) {
             verdict = Some((false, format!("at most {}", metres(maximum))));
         }
     }
@@ -322,7 +323,7 @@ fn consistency(
         // Nearest and farthest the true distances can be from each other.
         let gap = (distance.lower - reference.upper).max(reference.lower - distance.upper);
         let spread = (distance.upper - reference.lower).max(reference.upper - distance.lower);
-        if gap > tolerance {
+        if longer(gap, tolerance) {
             evaluation.push_finding(finding(
                 rule,
                 &pair.lower.id,
@@ -336,7 +337,7 @@ fn consistency(
                 pair.evidence.clone(),
                 vec![pair.upper.id.clone()],
             ));
-        } else if spread > tolerance {
+        } else if longer(spread, tolerance) {
             unevaluated.push(
                 pair.lower.id.clone(),
                 NotEvaluatedReason::IncompleteEvidence,

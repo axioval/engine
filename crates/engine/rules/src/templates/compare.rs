@@ -7,6 +7,7 @@
 
 use axioval_engine::CompiledRule;
 use axioval_engine::comparison::{self as shared, Order, Pattern, TextOptions, Tolerance};
+use axioval_engine::expression::Unit;
 use axioval_engine::template::{Comparison, ComparisonTarget, TargetKind, Test};
 use axioval_ir::contract::{Expression, ParameterValue, ScalarValue};
 use axioval_ir::{PropertyValue, QuantityDimension, TemporalPrecision};
@@ -273,9 +274,14 @@ impl Bound {
 
     /// Whether what the source states, `actual` (`None` where it states
     /// the property absent), satisfies the test; `Err` when it cannot be
-    /// judged.
-    pub(super) fn holds(&self, actual: Option<&PropertyValue>) -> Result<bool, String> {
-        let tolerance = &self.tolerance;
+    /// judged. `measured` is the unit of a value measured from geometry,
+    /// whose rounding is allowed for.
+    pub(super) fn holds(
+        &self,
+        actual: Option<&PropertyValue>,
+        measured: Option<&Unit>,
+    ) -> Result<bool, String> {
+        let tolerance = &measured.map_or(self.tolerance, |unit| self.tolerance.and_measured(unit));
         if let Judge::Presence(defined) = self.judge {
             return Ok(undefined(actual) != defined);
         }
@@ -630,16 +636,20 @@ mod tests {
             panic!("a length binds");
         };
         assert_eq!(at_most.target, " 300 mm");
-        assert_eq!(at_most.holds(Some(&length(0.3))), Ok(true));
-        assert_eq!(at_most.holds(Some(&length(0.31))), Ok(false));
+        assert_eq!(at_most.holds(Some(&length(0.3)), None), Ok(true));
+        assert_eq!(at_most.holds(Some(&length(0.31)), None), Ok(false));
         // Absent, `null` and another kind fail; a bare number is open.
-        assert_eq!(at_most.holds(None), Ok(false));
-        assert_eq!(at_most.holds(Some(&PropertyValue::Null)), Ok(false));
+        assert_eq!(at_most.holds(None, None), Ok(false));
+        assert_eq!(at_most.holds(Some(&PropertyValue::Null), None), Ok(false));
         assert_eq!(
-            at_most.holds(Some(&PropertyValue::String("0.3".into()))),
+            at_most.holds(Some(&PropertyValue::String("0.3".into())), None),
             Ok(false)
         );
-        assert!(at_most.holds(Some(&PropertyValue::Decimal(0.3))).is_err());
+        assert!(
+            at_most
+                .holds(Some(&PropertyValue::Decimal(0.3)), None)
+                .is_err()
+        );
         let Ok(folded) = bound(vec![
             ("op", word("is")),
             ("text", word("F90")),
@@ -648,7 +658,7 @@ mod tests {
             panic!("a text binds");
         };
         assert_eq!(
-            folded.holds(Some(&PropertyValue::String("f90".into()))),
+            folded.holds(Some(&PropertyValue::String("f90".into())), None),
             Ok(true)
         );
         let Ok(stated) = bound(vec![("op", word("stated"))]) else {
@@ -656,7 +666,7 @@ mod tests {
         };
         assert_eq!(stated.target, "");
         assert_eq!(
-            stated.holds(Some(&PropertyValue::String("  ".into()))),
+            stated.holds(Some(&PropertyValue::String("  ".into())), None),
             Ok(false)
         );
     }

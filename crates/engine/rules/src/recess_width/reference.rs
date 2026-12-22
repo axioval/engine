@@ -11,6 +11,7 @@ use axioval_engine::{
 
 use super::{Requirement, located, unavailable};
 use crate::level_spacing::shown;
+use crate::plan_area::longer;
 use crate::selection::select_objects;
 use crate::support::table::{Matched, RowSelection, match_rows};
 use crate::support::{Parameters, Unavailable, finding, invalid};
@@ -99,11 +100,11 @@ impl RuleCapability for RecessWidth {
                     }
                 };
                 let (needed_low, needed_high) = row.required(depth_low, depth_high);
-                if width_low >= needed_high {
+                if !longer(needed_high, width_low) {
                     continue;
                 }
                 let needed = shown(needed_low, needed_high);
-                if width_high < needed_low {
+                if longer(needed_low, width_high) {
                     let mut evidence = vec![
                         found.evidence().clone(),
                         recess.width().evidence().clone(),

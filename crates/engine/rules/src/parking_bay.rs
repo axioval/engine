@@ -21,7 +21,7 @@ use crate::orientation::{
 };
 use crate::pairs::reason as proximity_reason;
 #[cfg(feature = "parity-reference")]
-use crate::plan_area::{Verdict, judge, shown};
+use crate::plan_area::{Verdict, judge_length as judge, shown};
 #[cfg(feature = "parity-reference")]
 use crate::selection::select_objects;
 use crate::support::{Parameters, Unavailable, invalid};

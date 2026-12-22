@@ -13,6 +13,7 @@ use axioval_ir::contract::{ParameterValue, Selector};
 use axioval_ir::{Evidence, Finding, ObjectId, Severity};
 
 use super::{SpaceCategory, reason};
+use crate::plan_area::more;
 use crate::selection::select_objects;
 use crate::templates::square_metres_spanned;
 
@@ -674,12 +675,12 @@ fn check_unallocated_share(
         return;
     };
     let (lower, upper) = measured.share();
-    if upper <= maximum {
+    if !more(upper, maximum, None) {
         return;
     }
     let (area, _) = measured.area_square_metres();
     let gross = measured.gross_floor_area_square_metres();
-    if lower <= maximum {
+    if !more(lower, maximum, None) {
         // Only the rounding of the sum and quotient straddles the maximum.
         evaluation.push_object_not_evaluated(
             storey.clone(),

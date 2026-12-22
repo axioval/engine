@@ -181,7 +181,13 @@ and a value not evaluated (columns are the right operand of `compare`):
 A comparison of numbers is decided only when every pair of values the
 operands allow gives the same answer: `extent_z < 50 mm` holds for a pipe
 measured at 39–41 mm, fails for one at 60 mm, and is not evaluated for one
-at 45–55 mm. A straddling value is never a pass. Dates compare
+at 45–55 mm. A straddling value is never a pass. Two numbers of which one
+was measured on geometry, or computed from such a value, are equal within
+the rounding placed coordinates leave, 2 nm for a length: a wall 2.5 m high
+meets both `≥ 2.5 m` and `≤ 2.5 m` and neither `<` nor `>`, wherever it
+stands (see [What exact
+evidence means](./derived.md#what-exact-evidence-means)). Stated values
+compare as the decimals they state. Dates compare
 chronologically, as XML Schema orders them, and date-times as instants:
 `2026-09-28+12:00` equals `2026-09-27-12:00`, while a date stating a time
 zone and one stating none within 14 hours of it are unequal and in no

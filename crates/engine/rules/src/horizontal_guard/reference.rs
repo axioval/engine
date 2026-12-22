@@ -18,6 +18,7 @@ use super::{
 };
 use crate::counts::Population;
 use crate::guard_diagnosis::GuardDefect;
+use crate::plan_area::{longer, more};
 use crate::selection::select_objects;
 use crate::support::{Parameters, Unavailable};
 use axioval_ir::ObjectId;
@@ -314,7 +315,7 @@ fn edge_diagnosis(edge: &GuardEdge, policy: &Policy) -> Option<GuardDiagnosis> {
             policy.maximum_platform_gap_metres,
         ),
     );
-    if reaching_coverage > BARRIER_PRESENT_COVERAGE
+    if more(reaching_coverage, BARRIER_PRESENT_COVERAGE, None)
         && let Some(tallest) = tallest_reaching_barrier(
             edge,
             policy.maximum_platform_gap_metres,
@@ -355,7 +356,10 @@ fn edge_diagnosis(edge: &GuardEdge, policy: &Policy) -> Option<GuardDiagnosis> {
     // No adequate protection. If a landing was measured at all, the way it
     // falls short is more useful than "missing barrier".
     if let Some(nearest) = nearest_landing(edge) {
-        let defect = if nearest.horizontal_gap_metres() > policy.maximum_landing_gap_metres {
+        let defect = if longer(
+            nearest.horizontal_gap_metres(),
+            policy.maximum_landing_gap_metres,
+        ) {
             GuardDefect::LandingTooFarAway
         } else if -nearest.top_offset_metres() > policy.maximum_fall_height_metres + EPSILON_M {
             GuardDefect::LandingTooLow

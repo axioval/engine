@@ -39,7 +39,7 @@ use crate::door_swing;
 use crate::level_spacing::{extent, extents};
 use crate::light_area::{LightArea, length};
 use crate::opening_spaces::is_adjacency;
-use crate::plan_area::{Measure, Verdict, footprint, judge, member_areas, shown};
+use crate::plan_area::{Measure, Verdict, footprint, judge_length as judge, member_areas, shown};
 use crate::support::table::{Compile, Matched, RowSelection, RowTest, TextPattern, match_rows};
 use crate::support::{
     Parameters, PropertyRef, Traversal, Unavailable, display, exact_f64, invalid, resolve,

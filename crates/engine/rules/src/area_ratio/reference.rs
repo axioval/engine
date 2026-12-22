@@ -11,7 +11,9 @@ use axioval_ir::{Evidence, ObjectId, ReportColumn, ReportValue};
 
 use crate::counts::{Population, relation_text, tally};
 use crate::light_area::LightArea;
-use crate::plan_area::{Measure, Sum, Verdict, area_column, deviation, judge, shown, table};
+use crate::plan_area::{
+    Measure, Sum, Verdict, area_column, deviation, judge_share as judge, shown, table,
+};
 use crate::selection::select_objects;
 use crate::support::{Parameters, Unavailable, finding, invalid};
 

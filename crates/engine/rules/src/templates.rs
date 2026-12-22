@@ -25,6 +25,7 @@ mod proportion;
 mod requirements;
 mod scopes;
 
+use axioval_engine::comparison::Tolerance;
 use axioval_engine::expression::{
     Evaluation, ExpressionContext, NotEvaluated, Reason, Value, budget, evaluate_untraced,
 };
@@ -49,7 +50,7 @@ use crate::expression_leaves::{BoundPrefetched, Candidate, ObjectLeaves, Prefetc
 use crate::expression_requirement::reason_of;
 use crate::level_spacing::{metres, shown};
 use crate::measured_arguments::Arguments;
-use crate::plan_area::{Verdict, deviation, judge};
+use crate::plan_area::{Verdict, deviation, judge_measured};
 use crate::selection::{bound_property_request, property_error, select_shared};
 use crate::support::{Parameters, Traversal, Unavailable, display, finding, invalid};
 
@@ -1725,6 +1726,20 @@ fn within(plan: &Plan<'_>, read: &Read, decision: &Decision) -> Option<Judged> {
         }
         total
     };
+    // The value or one its bounds sum may be measured.
+    let names: Vec<&'static str> = std::iter::once(*value)
+        .chain(
+            [minimum, maximum]
+                .into_iter()
+                .flatten()
+                .flatten()
+                .filter_map(|term| match term.operand {
+                    Operand::Value(name) => Some(name),
+                    Operand::Parameter(_) => None,
+                }),
+        )
+        .collect();
+    let rounding = rounding_of(read, &names);
     let minimum = match minimum {
         Some(terms) => Some(sum(terms)?),
         None => None,
@@ -1734,11 +1749,12 @@ fn within(plan: &Plan<'_>, read: &Read, decision: &Decision) -> Option<Judged> {
         None => None,
     };
     Some(Judged {
-        verdict: judge(
+        verdict: judge_measured(
             lower,
             upper,
             minimum.map(|bound| bound - slack),
             maximum.map(|bound| bound + slack),
+            &rounding,
         ),
         lower,
         upper,
@@ -1747,19 +1763,37 @@ fn within(plan: &Plan<'_>, read: &Read, decision: &Decision) -> Option<Judged> {
     })
 }
 
+/// The rounding a comparison of the values `names` allows for: that of the
+/// geometry one of them was measured from ([`Tolerance::measured`]).
+fn rounding_of(read: &Read, names: &[&'static str]) -> Tolerance {
+    measured_unit(read, names).map_or(Tolerance::EXACT, Tolerance::measured)
+}
+
+/// The unit of the first of the values `names` measured from geometry.
+fn measured_unit<'r>(
+    read: &'r Read,
+    names: &[&'static str],
+) -> Option<&'r axioval_engine::expression::Unit> {
+    names.iter().find_map(|name| match read.values.get(name) {
+        Some(Value::Number { unit, .. }) if unit.is_measured() => Some(unit),
+        _ => None,
+    })
+}
+
 /// The value `value` against the value `reference` within `tolerance`
 /// ([`each::near`]): what a check's `Near` decision decides.
 fn near_judged(
     plan: &Plan<'_>,
     read: &Read,
-    (value, reference): (&'static str, &'static str),
+    (value, reference_name): (&'static str, &'static str),
     tolerance: Operand,
 ) -> Option<Judged> {
     let (lower, upper) = interval(plan, read, Operand::Value(value))?;
-    let reference = interval(plan, read, Operand::Value(reference))?;
+    let reference = interval(plan, read, Operand::Value(reference_name))?;
     let (tolerance, _) = interval(plan, read, tolerance)?;
+    let rounding = rounding_of(read, &[value, reference_name]);
     Some(Judged {
-        verdict: each::near((lower, upper), reference, tolerance),
+        verdict: each::near((lower, upper), reference, tolerance, &rounding),
         lower,
         upper,
         minimum: None,
@@ -3575,7 +3609,7 @@ fn judge_object(
     }
     if let (Decision::Compare { value, .. }, Some(comparison)) = (decision, &plan.comparison) {
         let stated = read.stated.get(value).cloned().flatten();
-        let outcome = match comparison.holds(stated.as_ref()) {
+        let outcome = match comparison.holds(stated.as_ref(), measured_unit(&read, &[value])) {
             Ok(true) => Outcome::Passed,
             Ok(false) => Outcome::finding(render(plan, &read, plan.form.fail), read.evidence),
             Err(why) => Outcome::Open(NotEvaluatedReason::InvalidEvidence, why),

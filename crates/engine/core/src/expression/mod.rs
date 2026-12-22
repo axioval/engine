@@ -19,7 +19,7 @@ pub use crate::values::derived_value;
 pub use budget::{Cost, DEFAULT_EVALUATION_BUDGET, EvaluationBudget};
 pub use evaluate::{
     Evaluation, ExpressionContext, Leaf, Member, NotEvaluated, PairRead, Ranked, Read, Reason,
-    RuleRead, Sequenced, Source, Value, ZoneNamed, evaluate, evaluate_untraced,
+    RuleRead, Sequenced, Source, Value, ZoneNamed, evaluate, evaluate_untraced, from_geometry,
 };
 pub use interval::{Interval, IntervalFailure, IntervalResult};
 pub use text::{MAX_TEXT_LENGTH, parse_text};

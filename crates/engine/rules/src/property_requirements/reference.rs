@@ -6,6 +6,7 @@
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
+use axioval_engine::comparison::Tolerance;
 use axioval_engine::{
     CapabilityEvaluation, ColumnKind, CompiledRule, NamePattern, NotEvaluatedReason,
     ParameterDescriptor, ParameterType, PropertyEnumeration, RuleCapability, RuleContext,
@@ -1487,7 +1488,7 @@ fn range_holds(range: &Range, value: &PropertyValue, divisor: Option<Divisor>) -
         // Bounds in canonical SI units, so an exact value is not rescaled.
         None => {
             let (minimum, maximum) = bounds(range.scale);
-            judge_bounds(lower, upper, minimum, maximum)
+            judge_bounds(lower, upper, minimum, maximum, &Tolerance::EXACT)
         }
         // Rounding reads the value in the row's unit, where its bounds are.
         Some(decimals) => {
@@ -1497,6 +1498,7 @@ fn range_holds(range: &Range, value: &PropertyValue, divisor: Option<Divisor>) -
                 round_decimal(upper / range.scale, decimals),
                 minimum,
                 maximum,
+                &Tolerance::EXACT,
             )
         }
     };

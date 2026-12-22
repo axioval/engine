@@ -28,7 +28,7 @@ use super::{Range, service_error};
 #[cfg(feature = "parity-reference")]
 use crate::level_spacing::{metres, shown};
 #[cfg(feature = "parity-reference")]
-use crate::plan_area::{Verdict, deviation, judge};
+use crate::plan_area::{Verdict, deviation, judge_length as judge};
 #[cfg(feature = "parity-reference")]
 use crate::support::{Parameters, Unavailable, invalid};
 

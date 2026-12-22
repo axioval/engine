@@ -12,6 +12,7 @@ use axioval_ir::{Evidence, Object, ObjectId, QuantityDimension};
 
 use super::{Line, line};
 use crate::level_spacing::{metres, shown};
+use crate::plan_area::longer;
 use crate::selection::select_objects;
 use crate::support::{Parameters, Unavailable, finding, invalid};
 use crate::wall_sides::{Nearest, Walls};
@@ -235,7 +236,7 @@ fn judge(config: &Config, nearest: &Nearest, evidence: &[Evidence]) -> Judged {
         )));
     };
     if let (Some(minimum), Some((wall, low, high))) = (config.minimum, &nearest.sure)
-        && *high < minimum
+        && longer(minimum, *high)
     {
         return Ok(Some((
             format!(
@@ -248,7 +249,7 @@ fn judge(config: &Config, nearest: &Nearest, evidence: &[Evidence]) -> Judged {
         )));
     }
     if let Some(maximum) = config.maximum
-        && lower > maximum
+        && longer(lower, maximum)
     {
         let message = match &nearest.sure {
             Some((wall, low, high)) => format!(
@@ -265,12 +266,12 @@ fn judge(config: &Config, nearest: &Nearest, evidence: &[Evidence]) -> Judged {
             .collect();
         return Ok(Some((message, cited(), related)));
     }
-    let near_enough = config.minimum.is_none_or(|minimum| lower >= minimum);
+    let near_enough = config.minimum.is_none_or(|minimum| !longer(minimum, lower));
     let far_enough = config.maximum.is_none_or(|maximum| {
         nearest
             .sure
             .as_ref()
-            .is_some_and(|(_, _, high)| *high <= maximum)
+            .is_some_and(|(_, _, high)| !longer(*high, maximum))
     });
     if near_enough && far_enough {
         return Ok(None);

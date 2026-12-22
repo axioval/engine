@@ -343,7 +343,9 @@ widened, and the expression form compares with them as they are. A
 verdict needs the whole interval on one side of a bound, a straddling one
 is undecided naming the bound. Each bound is decided by the one comparison
 every rule uses (`axioval_engine::comparison::numbers`, through
-`plan_area::judge`); only the bounds' arithmetic, a sum widened by the
+`plan_area::judge_measured`), which reads a value measured on geometry as
+equal to a bound within the rounding of placed coordinates ([What exact
+evidence means](./derived.md#what-exact-evidence-means)); only the bounds' arithmetic, a sum widened by the
 allowance, stays plain binary, as the capabilities computed it, rather
 than the evaluator's sound interval arithmetic, which rounds a widened
 bound outward by an ulp and would leave open a value the capability

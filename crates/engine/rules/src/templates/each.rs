@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+use axioval_engine::comparison::{Order, Tolerance, numbers};
 use axioval_engine::expression::{Interval, Unit, Value};
 use axioval_engine::template::{
     Applies, Decision, Each, Judgement, Nested, Operand, Prevailing, Reference, UndecidedMembers,
@@ -23,7 +24,7 @@ use super::{
 use crate::counts::{Population, relation_text, tally};
 use crate::expression_leaves::ObjectLeaves;
 use crate::level_spacing::prevailing;
-use crate::plan_area::Verdict;
+use crate::plan_area::{Verdict, length_rounding};
 use crate::selection::{object_by_id, select_shared};
 use crate::support::{Parameters, Traversal, finding};
 
@@ -103,14 +104,15 @@ fn reads(decision: &Decision) -> Vec<&'static str> {
     }
 }
 
-/// A length interval as the evaluator reads one.
+/// A measured length interval as the evaluator reads one: an extent, an
+/// elevation or the difference of two.
 fn number(span: Span) -> Value {
     Value::Number {
         value: Interval {
             lower: span.0,
             upper: span.1,
         },
-        unit: Unit::of(Some(QuantityDimension::Length)),
+        unit: Unit::of(Some(QuantityDimension::Length)).of_measured(),
     }
 }
 
@@ -240,7 +242,7 @@ fn judge(
                     continue;
                 };
                 read.values.insert("reference", number((least, most)));
-                near((lower, upper), (least, most), tolerance)
+                near((lower, upper), (least, most), tolerance, &length_rounding())
             }
             _ => continue,
         };
@@ -270,11 +272,21 @@ fn judge(
 
 /// Whether `value` agrees with `reference` within `tolerance`: a finding
 /// where the two surely lie farther apart, undecided where they may, in
-/// plain binary arithmetic as the capabilities computed it.
-pub(super) fn near((lower, upper): Span, (least, most): Span, tolerance: f64) -> Verdict {
-    if least - upper > tolerance || lower - most > tolerance {
+/// plain binary arithmetic as the capabilities computed it, but for the
+/// `rounding` of measured values.
+pub(super) fn near(
+    (lower, upper): Span,
+    (least, most): Span,
+    tolerance: f64,
+    rounding: &Tolerance,
+) -> Verdict {
+    let beyond = |apart: f64| {
+        let points = ((apart, apart), (tolerance, tolerance));
+        numbers(Order::Greater, points.0, points.1, rounding) == Ok(true)
+    };
+    if beyond(least - upper) || beyond(lower - most) {
         Verdict::Fail(String::new())
-    } else if most - lower > tolerance || upper - least > tolerance {
+    } else if beyond(most - lower) || beyond(upper - least) {
         Verdict::Undecided(String::new())
     } else {
         Verdict::Pass

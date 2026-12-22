@@ -11,7 +11,7 @@ use axioval_ir::{Evidence, Object, PropertyValue, QuantityDimension};
 
 use super::{Axis, extent_error, frame_error, rounding_slack};
 use crate::level_spacing::{metres, shown};
-use crate::plan_area::{Verdict, judge};
+use crate::plan_area::{Verdict, judge_length as judge};
 use crate::selection::select_objects;
 use crate::support::{Parameters, PropertyRef, Resolved, Unavailable, finding, invalid, resolve};
 

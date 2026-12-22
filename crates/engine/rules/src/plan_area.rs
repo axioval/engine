@@ -1,6 +1,8 @@
 //! Judgements over plan-projected areas: area ranges, and the area readers
 //! `area-ratio` and `plan-coverage` share.
 
+use axioval_engine::comparison::{Order, Tolerance, numbers};
+use axioval_engine::expression::Unit;
 use axioval_engine::template::Template;
 use axioval_engine::{
     BodyVolume, CapabilityEvaluation, CompiledRule, Deviation, FacadeArea, FacadeAreaError,
@@ -272,12 +274,76 @@ pub(crate) enum Verdict {
     Undecided(String),
 }
 
-pub(crate) fn judge(lower: f64, upper: f64, minimum: Option<f64>, maximum: Option<f64>) -> Verdict {
+/// [`judge_measured`] for a measured length.
+pub(crate) fn judge_length(
+    lower: f64,
+    upper: f64,
+    minimum: Option<f64>,
+    maximum: Option<f64>,
+) -> Verdict {
+    judge_measured(lower, upper, minimum, maximum, &length_rounding())
+}
+
+/// [`judge_measured`] for a measured area.
+#[cfg(feature = "parity-reference")]
+pub(crate) fn judge_area(
+    lower: f64,
+    upper: f64,
+    minimum: Option<f64>,
+    maximum: Option<f64>,
+) -> Verdict {
+    let area = Unit::of(Some(QuantityDimension::Area)).of_measured();
+    judge_measured(lower, upper, minimum, maximum, &Tolerance::measured(&area))
+}
+
+/// [`judge_measured`] for a share of two measured areas.
+#[cfg(feature = "parity-reference")]
+pub(crate) fn judge_share(
+    lower: f64,
+    upper: f64,
+    minimum: Option<f64>,
+    maximum: Option<f64>,
+) -> Verdict {
+    let share = Unit::NONE.of_measured();
+    judge_measured(lower, upper, minimum, maximum, &Tolerance::measured(&share))
+}
+
+/// Whether a measured length is longer than another by more than its
+/// rounding.
+#[cfg(feature = "parity-reference")]
+pub(crate) fn longer(length: f64, than: f64) -> bool {
+    more(length, than, Some(QuantityDimension::Length))
+}
+
+/// Whether a measured value of `dimension` is more than another by more
+/// than its rounding.
+#[cfg(feature = "parity-reference")]
+pub(crate) fn more(value: f64, than: f64, dimension: Option<QuantityDimension>) -> bool {
+    let rounding = Tolerance::measured(&Unit::of(dimension).of_measured());
+    let (value, than) = ((value, value), (than, than));
+    numbers(Order::Greater, value, than, &rounding) == Ok(true)
+}
+
+/// The rounding of a measured length.
+pub(crate) fn length_rounding() -> Tolerance {
+    Tolerance::measured(&Unit::of(Some(QuantityDimension::Length)).of_measured())
+}
+
+/// Where a value measured from geometry stands against its inclusive
+/// bounds; no verdict rests on its rounding ([`Tolerance::measured`]).
+pub(crate) fn judge_measured(
+    lower: f64,
+    upper: f64,
+    minimum: Option<f64>,
+    maximum: Option<f64>,
+    tolerance: &Tolerance,
+) -> Verdict {
     judge_bounds(
         lower,
         upper,
         minimum.map(Bound::inclusive),
         maximum.map(Bound::inclusive),
+        tolerance,
     )
 }
 
@@ -300,7 +366,8 @@ impl Bound {
 /// Where an interval stands against bounds that may exclude their value: a
 /// verdict needs the whole interval on one side, and an exclusive bound
 /// fails the value it names. Each bound is the one comparison every rule
-/// decides with (`axioval_engine::comparison::numbers`, exact): the end
+/// decides with (`axioval_engine::comparison::numbers`, exact but for the
+/// `tolerance` a measured value carries): the end
 /// nearest to passing fails the bound or the interval does not, and the
 /// other end decides whether it passes or straddles. A value that is no
 /// number leaves the interval undecided.
@@ -309,8 +376,8 @@ pub(crate) fn judge_bounds(
     upper: f64,
     minimum: Option<Bound>,
     maximum: Option<Bound>,
+    tolerance: &Tolerance,
 ) -> Verdict {
-    use axioval_engine::comparison::{Order, Tolerance, numbers};
     // The bound is worded only for a verdict that names it.
     let bounds = [
         minimum.map(|Bound { value, exclusive }| {
@@ -330,8 +397,7 @@ pub(crate) fn judge_bounds(
             (order, value, words, lower, upper)
         }),
     ];
-    let holds =
-        |order, end: f64, value: f64| numbers(order, (end, end), (value, value), &Tolerance::EXACT);
+    let holds = |order, end: f64, value: f64| numbers(order, (end, end), (value, value), tolerance);
     for (order, value, words, nearest, farthest) in bounds.into_iter().flatten() {
         match (holds(order, nearest, value), holds(order, farthest, value)) {
             (Ok(false), _) => return Verdict::Fail(format!("{words} {value}")),
@@ -580,7 +646,13 @@ mod tests {
                 for minimum in &bounds {
                     for maximum in &bounds {
                         assert_eq!(
-                            shown(&judge_bounds(lower, upper, *minimum, *maximum)),
+                            shown(&judge_bounds(
+                                lower,
+                                upper,
+                                *minimum,
+                                *maximum,
+                                &axioval_engine::comparison::Tolerance::EXACT
+                            )),
                             shown(&replaced(lower, upper, *minimum, *maximum)),
                             "{lower} {upper} {minimum:?} {maximum:?}"
                         );

@@ -252,6 +252,20 @@ All notable changes are documented here. This project follows Semantic Versionin
   measured between its two long faces: a mitred end no longer makes it reach
   down to zero, while a niche, a step or a taper still counts
   ([#540](https://github.com/axioval/engine/issues/540)).
+- No verdict rests on the last digits a turned or moved body leaves in a
+  measured value. A wall exactly 2.5 m high under `at most 2.5 m`, or a slab
+  of exactly the least area, was a finding or not evaluated depending on
+  where it stood (three in four of 96 boxes for `plan_area equals`). Measured
+  values within the rounding of placed coordinates of a limit, or of each
+  other, are now equal to it: 2 nm for a length, a tenth of a square
+  millimetre for 1 m². They meet *at most* and *at least* and pass neither
+  strict comparison, so a rule asking for `more than` a limit no longer
+  passes a value beyond it by less than that. Stated values compare exactly
+  as before. The contract of exact evidence now states this rounding
+  (`comparison::SURFACE_ROUNDING`). New: `Tolerance::measured` and
+  `and_measured`, `Unit::of_measured` and `is_measured`, `Value::measured`
+  and `from_read`, `expression::from_geometry`
+  ([#369](https://github.com/axioval/engine/issues/369)).
 - A wall, slab or any other body stated as an `IfcPolygonalFaceSet` with a
   face warped off its plane by less than 1 mm was measured as exact although
   another reading of that face differs by up to the warp. It is declared

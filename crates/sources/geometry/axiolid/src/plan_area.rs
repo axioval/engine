@@ -393,15 +393,27 @@ fn own(
     soup: Vec<Triangle>,
     deviation: f64,
 ) -> Result<rounded::Measured, PlanAreaError> {
-    // A body placed far out rounded, whatever its corners show.
+    // A body placed far out rounded, whatever its corners show. One stated
+    // within what exact evidence allows for, whose corners lie no farther
+    // apart than that explains, was moved by its placement alone: its corners
+    // are joined and only their move adds to the deviation (#369). Farther
+    // out a placement's rounding hides that of the coordinates, which then
+    // counts whole.
     let far = deviation > 0.0 && deviation <= ROUNDED_WITHIN;
     if let Some(settled) = rounded::settled(&soup).filter(|settled| settled.rounded || far)
         && let Ok(polygons) = plan_footprint(&settled.soup, tolerance()?)
     {
+        let placed = far
+            && deviation <= axioval_engine::comparison::SURFACE_ROUNDING
+            && settled.moved <= 2.0 * deviation;
         return Ok(rounded::Measured {
             soup: settled.soup,
             polygons,
-            rounding: settled.deviation,
+            rounding: if placed {
+                settled.moved
+            } else {
+                settled.deviation
+            },
         });
     }
     united(object, soup)

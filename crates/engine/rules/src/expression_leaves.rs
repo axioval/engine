@@ -689,7 +689,7 @@ impl<'a> ObjectLeaves<'a> {
         let value = match &stated {
             // A stated absence is `null`, never a value not read.
             None => Ok(Value::Null),
-            Some(value) => Value::from_property(value),
+            Some(value) => Value::from_read(Some(axioval_ir::MEASURED_SET), name, value),
         };
         self.stated.borrow_mut().push((
             Some(measured_set()),
@@ -796,7 +796,8 @@ impl<'a> ObjectLeaves<'a> {
                     lower: *lower,
                     upper: *upper,
                     dimension: *dimension,
-                });
+                })
+                .map(Value::measured);
                 if value.is_err() {
                     self.reasons
                         .borrow_mut()
@@ -1098,7 +1099,7 @@ impl ExpressionContext for ObjectLeaves<'_> {
                 Ok((stated, evidence)) => Ok((
                     stated
                         .as_ref()
-                        .map_or(Ok(Value::Null), Value::from_property),
+                        .map_or(Ok(Value::Null), |value| Value::from_read(set, name, value)),
                     if evidence.iter().all(|evidence| evidence.exact) {
                         Vec::new()
                     } else {
@@ -1173,7 +1174,7 @@ impl ExpressionContext for ObjectLeaves<'_> {
                 let value = match &stated {
                     // A stated absence is `null`, never a value not read.
                     None => Ok(Value::Null),
-                    Some(value) => Value::from_property(value),
+                    Some(value) => Value::from_read(set, name, value),
                 };
                 let (read_set, read_name) = key.into_owned();
                 self.stated.borrow_mut().push((read_set, read_name, stated));

@@ -13,6 +13,7 @@ use super::{
     Config, Height, Level, Reach, Side, extent, extents, heights, levels, metres, parse,
     prevailing, reached, shown,
 };
+use crate::plan_area::longer;
 use crate::selection::select_objects;
 use crate::support::{Parameters, Unavailable, finding, traversal_parameters};
 
@@ -154,16 +155,16 @@ fn check(
     }
     for height in &heights {
         let (fail, open) = match (config.minimum, config.maximum) {
-            (Some(minimum), _) if height.upper < minimum => {
+            (Some(minimum), _) if longer(minimum, height.upper) => {
                 (Some(format!("at least {}", metres(minimum))), None)
             }
-            (_, Some(maximum)) if height.lower > maximum => {
+            (_, Some(maximum)) if longer(height.lower, maximum) => {
                 (Some(format!("at most {}", metres(maximum))), None)
             }
-            (Some(minimum), _) if height.lower < minimum => {
+            (Some(minimum), _) if longer(minimum, height.lower) => {
                 (None, Some(format!("at least {}", metres(minimum))))
             }
-            (_, Some(maximum)) if height.upper > maximum => {
+            (_, Some(maximum)) if longer(height.upper, maximum) => {
                 (None, Some(format!("at most {}", metres(maximum))))
             }
             _ => (None, None),
@@ -253,7 +254,7 @@ fn consistency(
     };
     for height in heights {
         let (below, above) = (reference - height.upper, height.lower - reference);
-        if below > config.tolerance || above > config.tolerance {
+        if longer(below, config.tolerance) || longer(above, config.tolerance) {
             evaluation.push_finding(finding(
                 rule,
                 &height.level.object.id,
@@ -265,8 +266,8 @@ fn consistency(
                 height.evidence.clone(),
                 height.related(),
             ));
-        } else if reference - height.lower > config.tolerance
-            || height.upper - reference > config.tolerance
+        } else if longer(reference - height.lower, config.tolerance)
+            || longer(height.upper - reference, config.tolerance)
         {
             evaluation.push_object_not_evaluated(
                 height.level.object.id.clone(),
@@ -346,7 +347,7 @@ fn space_elevations(
                 level.object.id,
                 metres(reference)
             );
-            if below > tolerance || above > tolerance {
+            if longer(below, tolerance) || longer(above, tolerance) {
                 let mut evidence = level.evidence.clone();
                 evidence.extend(relation.iter().cloned());
                 evidence.push(extent.evidence().clone());
@@ -360,7 +361,7 @@ fn space_elevations(
                     evidence,
                     vec![level.object.id.clone()],
                 ));
-            } else if reference - lower > tolerance || upper - reference > tolerance {
+            } else if longer(reference - lower, tolerance) || longer(upper - reference, tolerance) {
                 evaluation.push_object_not_evaluated(
                     space.clone(),
                     NotEvaluatedReason::IncompleteEvidence,
@@ -414,7 +415,7 @@ fn space_heights(
             shown(lower, upper),
             height.shown()
         );
-        if least > tolerance || most < -tolerance {
+        if longer(least, tolerance) || longer(-most, tolerance) {
             let mut evidence = height.evidence.clone();
             evidence.extend(relation.iter().cloned());
             evidence.push(extent.evidence().clone());
@@ -428,7 +429,7 @@ fn space_heights(
                 evidence,
                 vec![height.level.object.id.clone()],
             ));
-        } else if least < -tolerance || most > tolerance {
+        } else if longer(-least, tolerance) || longer(most, tolerance) {
             evaluation.push_object_not_evaluated(
                 space,
                 NotEvaluatedReason::IncompleteEvidence,

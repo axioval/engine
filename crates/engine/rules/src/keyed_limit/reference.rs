@@ -14,7 +14,7 @@ use super::{
 };
 use crate::counts::Population;
 use crate::level_spacing::{extent, extents};
-use crate::plan_area::{Verdict, deviation, judge, shown};
+use crate::plan_area::{Verdict, deviation, judge_length as judge, shown};
 use crate::selection::select_objects;
 use crate::support::table::TextPattern;
 use crate::support::{Parameters, Traversal, Unavailable, finding};

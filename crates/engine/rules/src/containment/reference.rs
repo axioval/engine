@@ -12,6 +12,7 @@ use axioval_ir::{Evidence, Finding, ObjectId, Scope};
 
 use super::{Declaration, Held, Item, assess, declaration};
 use crate::pairs::{Unevaluated, prepare, refuse_declaration, severity};
+use crate::plan_area::longer;
 
 /// Checks that inner elements lie in outer elements, keep their cover to
 /// the outer element's faces, and are held in the declared numbers, as
@@ -74,10 +75,10 @@ impl Run<'_> {
                 let banded = band.read(&measured, &outer);
                 let below = band
                     .minimum
-                    .map(|minimum| (banded.upper < minimum, banded.lower < minimum));
+                    .map(|minimum| (longer(minimum, banded.upper), longer(minimum, banded.lower)));
                 let above = band
                     .maximum
-                    .map(|maximum| (banded.lower > maximum, banded.upper > maximum));
+                    .map(|maximum| (longer(banded.lower, maximum), longer(banded.upper, maximum)));
                 let message = if below.is_some_and(|(surely, _)| surely) {
                     banded.below
                 } else if above.is_some_and(|(surely, _)| surely) {

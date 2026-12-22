@@ -33,6 +33,8 @@ pub(crate) struct Settled {
     /// How far any corner may lie from where it was meant: `d` in the
     /// module's documentation.
     pub(crate) deviation: f64,
+    /// The farthest any corner was moved: `s` there.
+    pub(crate) moved: f64,
     /// Whether corners lay farther apart than a placement's own rounding
     /// explains, so that the coordinates were rounded.
     pub(crate) rounded: bool,
@@ -100,6 +102,7 @@ pub(crate) fn settle(soup: &[Triangle], rounding: f64) -> Option<Settled> {
     Some(Settled {
         soup,
         deviation: rounding + moved,
+        moved,
         rounded: moved > LEVEL_TOLERANCE * size,
     })
 }

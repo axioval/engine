@@ -14,7 +14,7 @@ use super::whole::{Across, Rise, meets, ordered, rise};
 use super::*;
 use crate::counts::{Population, real};
 use crate::level_spacing::{metres, shown};
-use crate::plan_area::{Verdict, deviation, judge};
+use crate::plan_area::{Verdict, deviation, judge_length as judge};
 use crate::selection::select_objects;
 use crate::support::table::Row;
 use crate::support::{Traversal, finding, si_quantity};

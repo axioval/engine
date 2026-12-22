@@ -158,6 +158,37 @@ impl Value {
         })
     }
 
+    /// The value of the property `name` of `set`, marked measured
+    /// ([`Self::measured`]) where the engine measures it from geometry
+    /// ([`axioval_ir::MEASURED_SET`]) rather than reads what the source
+    /// states.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::from_property`].
+    pub fn from_read(set: Option<&str>, name: &str, value: &PropertyValue) -> Result<Self, String> {
+        let read = Self::from_property(value)?;
+        Ok(if from_geometry(set, name) {
+            read.measured()
+        } else {
+            read
+        })
+    }
+
+    /// The value as measured from placed geometry: a comparison allows for
+    /// the rounding of its coordinates ([`Unit::of_measured`]). Anything but
+    /// a number is itself.
+    #[must_use]
+    pub fn measured(self) -> Self {
+        match self {
+            Self::Number { value, unit } => Self::Number {
+                value,
+                unit: unit.of_measured(),
+            },
+            other => other,
+        }
+    }
+
     /// The kind of value, for messages.
     #[must_use]
     pub fn kind(&self) -> &'static str {
@@ -1377,7 +1408,7 @@ impl Evaluator<'_> {
                     Interval::atan2(y, x).map_err(|failure| here(interval_reason(failure)))?;
                 Ok(Value::Number {
                     value,
-                    unit: Unit::RADIAN,
+                    unit: Unit::RADIAN.marked_with(&y_unit).marked_with(&x_unit),
                 })
             }
             Expression::Aggregate {
@@ -1878,7 +1909,7 @@ fn unary(expression: &Expression, value: Interval, unit: &Unit) -> Result<Value,
     };
     let plain = |value: Interval| Value::Number {
         value,
-        unit: Unit::NONE,
+        unit: Unit::NONE.marked_with(unit),
     };
     let same = |value: Interval| Value::Number {
         value,
@@ -1934,7 +1965,7 @@ fn unary(expression: &Expression, value: Interval, unit: &Unit) -> Result<Value,
                 SlopeForm::Percent => plain(ratio.times(hundred).map_err(interval_reason)?),
                 SlopeForm::Angle => Value::Number {
                     value: ratio.atan(),
-                    unit: Unit::RADIAN,
+                    unit: Unit::RADIAN.marked_with(unit),
                 },
             }
         }
@@ -1966,6 +1997,25 @@ fn slope_name(form: SlopeForm) -> &'static str {
     }
 }
 
+/// Whether the property `name` of `set`, its parameters included, is a value
+/// the engine measures on geometry ([`axioval_ir::MEASURED_SET`]) rather
+/// than one a source states.
+#[must_use]
+pub fn from_geometry(set: Option<&str>, name: &str) -> bool {
+    use axioval_ir::measured::{MEASURED_VALUES, MeasuredExactness, descriptor};
+    if set != Some(axioval_ir::MEASURED_SET) {
+        return false;
+    }
+    let name = name.split(';').next().unwrap_or(name);
+    // The registry is sorted and its names are lowercase.
+    MEASURED_VALUES
+        .binary_search_by(|descriptor| descriptor.name.cmp(name))
+        .ok()
+        .map(|index| &MEASURED_VALUES[index])
+        .or_else(|| descriptor(name))
+        .is_some_and(|descriptor| descriptor.exactness == MeasuredExactness::Measured)
+}
+
 /// `left operator right`: `null` (`None`) when either is `null`,
 /// otherwise decided only when every value the operands allow gives one
 /// answer.
@@ -1983,7 +2033,7 @@ fn compare(
 
 /// `left operator right` over two values that are not `null`, decided by
 /// the one comparison every rule uses ([`crate::comparison`]): numbers as
-/// intervals compared exactly, text and enumeration values as text, dates
+/// intervals compared exactly, but for the rounding of measured ones, text and enumeration values as text, dates
 /// as XML Schema orders them and date-times as instants, truths for
 /// equality only.
 fn decided(
@@ -2048,12 +2098,12 @@ fn decided(
                     operator_name(operator)
                 )));
             }
-            left_unit.compared(right_unit).map_err(Reason::Mismatch)?;
+            let unit = left_unit.compared(right_unit).map_err(Reason::Mismatch)?;
             shared::numbers(
                 order,
                 (left_value.lower, left_value.upper),
                 (right_value.lower, right_value.upper),
-                &Tolerance::EXACT,
+                &Tolerance::measured(&unit),
             )
             .map_err(|undecided| match undecided {
                 Undecided::Straddles => Reason::Straddles {

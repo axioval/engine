@@ -17,6 +17,7 @@ use super::{
 };
 use crate::counts::{Population, real, relation_text, tally};
 use crate::pairs::severity;
+use crate::plan_area::more;
 use crate::plan_area::{Sum, footprint, shown};
 use crate::selection::select_objects;
 use crate::support::table::{Matched, RowSelection, RowTest, TextPattern, match_rows};
@@ -740,8 +741,9 @@ impl<'a> Declaration<'a> {
         let (low, high) = area.bounds();
         let summed = shown(sum.lower, sum.upper);
         // Objects that may still belong to the row can only add area.
-        if sum.lower > high || (open == 0 && sum.upper < low) {
-            let deviation = if sum.lower > high {
+        let larger = |area, than| more(area, than, Some(axioval_ir::QuantityDimension::Area));
+        if larger(sum.lower, high) || (open == 0 && larger(low, sum.upper)) {
+            let deviation = if larger(sum.lower, high) {
                 Deviation::above(high, sum.lower, sum.upper)
             } else {
                 Deviation::below(low, sum.lower, sum.upper)
@@ -756,7 +758,7 @@ impl<'a> Declaration<'a> {
             report.not_evaluated(&format!(
                 "{name} sums {summed} m²{place} and {open} more object(s) may belong to it; required {required}"
             ));
-        } else if sum.lower < low || sum.upper > high {
+        } else if larger(low, sum.lower) || larger(sum.upper, high) {
             report.not_evaluated(&format!(
                 "{name} sums {summed} m²{place}, which straddles the required {required}"
             ));

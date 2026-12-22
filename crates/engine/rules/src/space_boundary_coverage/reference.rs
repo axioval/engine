@@ -10,7 +10,7 @@ use axioval_engine::{
 use axioval_ir::{Finding, ObjectId, QuantityDimension};
 
 use super::coverage_error;
-use crate::plan_area::{Verdict, judge};
+use crate::plan_area::{Verdict, judge_share as judge};
 use crate::selection::select_objects;
 use crate::support::{Parameters, Unavailable, finding, invalid};
 

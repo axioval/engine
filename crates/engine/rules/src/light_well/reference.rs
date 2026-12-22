@@ -11,7 +11,7 @@ use axioval_ir::{Evidence, Object};
 
 use super::{Requirement, section_unavailable};
 use crate::level_spacing::{extent, extents, shown};
-use crate::plan_area::{Verdict, judge};
+use crate::plan_area::{Verdict, judge_area as judge};
 use crate::selection::select_objects;
 use crate::support::table::{Matched, RowSelection, match_rows};
 use crate::support::{Parameters, Traversal, Unavailable, finding, invalid};

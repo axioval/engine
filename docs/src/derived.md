@@ -2671,6 +2671,50 @@ the proofs allow. On a synthetic parabolic crest of radius 3000 m, an eye
 the inside of a level curve of radius 100 m ends the view where the chord
 to the target passes its nearest corner.
 
+### What exact evidence means
+
+Exact evidence states a measured value as the number computed, a point. It
+says that the value carries no error of tessellation, modelling or
+measuring: only the rounding of coordinates in double precision. Every
+surface the value was measured from lies within 1 nm
+(`axioval_engine::comparison::SURFACE_ROUNDING`) of where the source puts
+it, so a length lies within 2 nm of the exact one. A turn or a move of a body
+within 4096 m of the origin rounds its corners by about `1.5e-11` m, and a
+body reaching farther is never measured exactly
+([Command line](./cli.md#axioval-check)); the rest is what adapters read as
+touching. A point is therefore no proof of the last digits: a wall 5 m long
+turned by 30° may measure 5.000000000000001 m. The one exception to the
+nanometre is a face set whose faces rounded corners bend by up to a
+micrometre: it is measured as the corners it states.
+
+No verdict rests on those digits. Two numbers of which one was measured on
+geometry, or computed from one that was, are equal within the rounding, and
+an equal value meets *at most* and *at least* and passes neither *less than*
+nor *more than* (`Tolerance::measured`, in the one comparison every rule
+uses). The rounding allowed is
+
+| Value | Rounding | |
+| --- | --- | --- |
+| length `l` | 2 nm | a surface at either end |
+| area `A` | `1e-7 m · √A`: 0.1 mm² for 1 m² | an outline of up to `100 √A`, a strip 2,500 times as long as wide |
+| volume `V` | `2e-7 m · V^(2/3)`: 0.2 cm³ for 1 m³ | a surface of up to `200 V^(2/3)`, a plate a thousand times as wide as thick |
+| share, angle, any other unit | `1e-8` of the larger number | two lengths from 0.4 m divided by each other |
+
+It widens equality only. A value beyond a limit by more than the rounding
+never meets it, and an interval reaching beyond it on both sides of a limit
+still straddles. What the source states (`stated_length`, a property, a
+literal) takes none: `0.95 m` and a value one digit in the last place away
+differ, as the decimals they are read from do.
+
+The rule holds wherever a rule compares through that comparison: in an
+expression, a selector, a property comparison and the bounds a capability
+judges its values and items by. Four kinds of question are answered on the
+computed number: which band of a table or catalogue a measured value falls
+in, `floor`, `ceil` and `round` of one, which member is the least or
+greatest, and what a provider decides while measuring (whether a counterpart
+lies within a radius, whether a route is wide enough), by the allowances its
+section states.
+
 ### Stated rather than measured
 
 `level_height` is a storey's height to the next storey of the same spatial

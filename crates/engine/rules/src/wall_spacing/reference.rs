@@ -16,6 +16,7 @@ use axioval_ir::{Evidence, Object, ObjectId};
 use super::{Bands, Coverage, Found, Members, NAME, Pair, Services, Storey, parse, uncovered};
 use crate::orientation::Tri;
 use crate::pairs::refuse_all;
+use crate::plan_area::longer;
 use crate::plan_area::shown;
 use crate::selection::select_objects;
 use crate::support::{Parameters, Unavailable, finding};
@@ -125,7 +126,9 @@ fn judge_minimum(
     let mut unknown: Vec<String> = blind.to_vec();
     for pair in pairs {
         let (low, high) = pair.distance;
-        let close = pair.paired.and(Tri::of(high < minimum, low >= minimum));
+        let close = pair
+            .paired
+            .and(Tri::of(longer(minimum, high), !longer(minimum, low)));
         match close {
             Tri::Yes => checks.push(Ok((
                 format!(

@@ -160,6 +160,15 @@ impl AxiolidPlanSpanService {
         Self::located(object, footprint, hull).map(|(centre, slack, _)| (centre, slack))
     }
 
+    /// The centroid of a footprint and how far the true one may lie from it.
+    pub(crate) fn centre_of(
+        object: &ObjectId,
+        footprint: &Footprint,
+    ) -> Result<(Point, f64), PlanSpanError> {
+        let hull = Self::hull(object, footprint)?;
+        Self::centre(object, footprint, &hull)
+    }
+
     /// As [`Self::centre`], with the measured footprint's polygons.
     fn located(
         object: &ObjectId,

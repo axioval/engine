@@ -183,6 +183,14 @@ All notable changes are documented here. This project follows Semantic Versionin
   hung on another crate turning on `serde_json`'s `float_roundtrip`: a host
   using `axioval-ir` without the geometry kernel read some values one step
   off ([#201](https://github.com/axioval/engine/issues/201)).
+- `effective-coverage` and the `effect_*` values measure rooms, blockers,
+  connections and sources whose corners rounded, that lie far from the origin
+  or are tessellations, within bounds, instead of refusing the room or leaving
+  the source unmeasured. A room surely reached whole has a share of 1 whatever
+  its area is known within (`CoverageEvidence::with_most_uncovered` and
+  `least_share`). Travel spends its budget on the widest open cells first:
+  the bounds of a room turned against the axes were metres apart
+  ([#541](https://github.com/axioval/engine/issues/541)).
 - Recesses, plan sections and corridor ends are measured for footprints whose
   corners rounded, for bodies far from the origin and for tessellations, as
   intervals within what they are known by. Only what that leaves open refuses

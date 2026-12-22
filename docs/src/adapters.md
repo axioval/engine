@@ -969,7 +969,7 @@ at its centroid from the kernel's distance map (`axiolid-route`
 region the distance is 1-Lipschitz, so a cell lies within range when the
 centroid's distance plus the cell's radius does, and out of range when the
 distance less the radius exceeds it; other cells are split, up to seven
-times and 4096 queries per effect, and the rest count towards the outer
+times and 4096 queries per effect, the widest first, and the rest count towards the outer
 bound only. A disc about a centre the request states (a source's placement
 point) lies between the same two 64-gons, its source's body never read;
 where the least radius reaches past every vertex of the footprint it covers
@@ -983,16 +983,27 @@ and passages' footprints (a bodiless opening's through the void the host
 registered with `with_opening_void`), the certain ones for inner bounds and
 all for outer bounds. Travel is then walked over the joined region but its
 cells are judged only on the subject's part of it. A connection that is
-tessellated, unmeasured or has neither body nor void is left out, and the
+unmeasured or has neither body nor void is left out, and the
 covered area's upper bound stays at the whole footprint.
 A centre outside the free region reaches none of it; one on its boundary is
 unmeasured. A travel effect is the union of the cells in range. Effects are
 regions, united and clipped to the footprint by region operations; the
-overlay takes its own output as an operand from axiolid-overlay 0.3.3 on. Only exact meshes are measured: a tessellated
-subject or blocker refuses the request, while a tessellated or unmeasured
-source, or a bodiless one that has no centre to travel or look from, leaves
-its own effect unmeasured, which keeps the upper bound at the whole
-footprint. A bodiless source grows nothing.
+overlay takes its own output as an operand from axiolid-overlay 0.3.3 on.
+
+A footprint known within a deviation, a tessellation or one whose corners
+rounded, stands for two (#541): one inside the true footprint, less a band
+that wide along its outline, and one around it, with the band. Inner bounds
+take the inner ones of the room, its connections and the sources and the
+outer ones of the blockers, outer bounds the reverse. Gaps the bands leave
+between rounded parts that share a face are closed; tessellated rooms and
+doors surely join only where they overlap. A source centre known within `e`
+travels and looks through a free region shrunk or grown by `e`, `e` less or
+more far. The footprint is then an interval too, and the answer states what
+of it may lie uncovered, so a room surely covered whole has a share of 1. An
+unmeasured source, one too small for its deviation to bound its centre, or a
+bodiless one that has no centre to travel or look from, leaves its own effect
+unmeasured, which keeps the upper bound at the whole footprint. A bodiless
+source grows nothing.
 
 A bodiless group, such as a zone that makes up a fire compartment, has no
 mesh of its own. Membership is a semantic fact, so the host declares it:

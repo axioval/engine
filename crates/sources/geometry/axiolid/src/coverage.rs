@@ -37,16 +37,44 @@
 //! connected spaces and passages, the certain ones for the inner bounds and
 //! all for the outer, before the blockers are taken away. A bodiless
 //! passage joins through the void the host registered for it. A connection
-//! that is tessellated, unmeasured or has neither body nor void is left out
+//! that is unmeasured or has neither body nor void is left out
 //! of both, and the covered area's upper bound stays at the whole
 //! footprint, since it might have widened the reach.
 //!
-//! Only exact meshes are measured. A tessellated subject or blocker refuses
-//! the request; a tessellated or unmeasured source leaves its effect
+//! A footprint known within `d`, a tessellation or one whose corners rounded
+//! (#541), stands for two: the measured one less every point within `d` of its
+//! outline, inside the true one, and that with them, around it
+//! ([`planar::bracket`]). The inner bounds take the inner footprints of the
+//! subject, its connections and the sources and the outer ones of the
+//! blockers, the outer bounds the reverse; dilation, distance and sight all
+//! grow with the free region, so either stays on its side. Spaces and passages
+//! meant to share a face would be apart by their own bands inside, so rounded
+//! ones are joined before the bands are taken off: gaps within the rounding
+//! close, as they may be nothing else, and so do those between a rounded
+//! blocker and the side it stands against ([`without_slits`]). Tessellated ones are not, and an
+//! effect surely continues between them only where they overlap.
+//!
+//! A source centre known within `e` is the measured one in a free region
+//! less, or with, every point within `e` of its outline, its range `e`
+//! shorter or longer. Inside: where the segments of a path from the measured
+//! centre keep `e` clear of every wall, the straight way from the true centre
+//! to the measured one is free, and so is every line of sight shifted by up
+//! to `e` at its one end. Outside: a path or a line of sight from the true
+//! centre, begun at the measured one, stays within `e` of the true one's.
+//!
+//! What of the subject's footprint may lie uncovered is its outer region less
+//! the certain effects' inner union, so a footprint surely covered whole says
+//! so however loosely its area is known
+//! ([`CoverageEvidence::with_most_uncovered`]).
+//!
+//! An unmeasured source, or one too small for its deviation to bound its
+//! centre, leaves its effect
 //! unmeasured, which keeps the covered area's upper bound at the whole
 //! footprint. The overlay snaps its output to a grid (axiolid/kernel#173),
 //! so areas carry that rounding, as every plan area here does.
 
+use std::cmp::Ordering;
+use std::collections::{BTreeMap, BinaryHeap};
 use std::fmt::Write as _;
 
 use axiolid_core::{Point2, Tolerance};
@@ -57,11 +85,9 @@ use axioval_engine::{
 };
 use axioval_ir::{Evidence, ObjectId};
 
-use crate::geometry::triangles;
-use crate::plan_area::{AxiolidPlanAreaService, tolerance};
-use crate::planar::{
-    self, Morphology, PlanarRefusal, collinear, footprint_polygons, polygon_moments, ring_area,
-};
+use crate::plan_area::{AxiolidPlanAreaService, Footprint, tolerance};
+use crate::plan_span::AxiolidPlanSpanService;
+use crate::planar::{self, Morphology, PlanarRefusal, collinear, ring_area};
 use crate::walkable::{Plan, trapezoids};
 
 /// Sides of the regular polygons bracketing the range's disc.
@@ -94,72 +120,93 @@ pub(crate) fn measure(
     let tolerance = tolerance()?;
     let subject = request.subject();
     let unavailable = |what: String| PlanAreaError::Unavailable(what);
-    let exact_region = |object: &ObjectId, role: &str| -> Result<(Region, f64), PlanAreaError> {
-        let footprint = service.measure(object)?;
-        if footprint.deviation > 0.0 {
-            return Err(unavailable(format!(
-                "{role} {object} {}, so its footprint is not exact",
-                footprint.inexact()
-            )));
-        }
-        let polygons = footprint_polygons(&footprint.soup, tolerance).ok_or_else(|| {
-            unavailable(format!(
-                "the footprint of {role} {object} cannot be computed"
-            ))
-        })?;
-        let region = Region::new(polygons, tolerance)
-            .map_err(|error| unavailable(format!("the footprint of {object}: {error:?}")))?;
-        Ok((region, footprint.area))
+    // Everything is measured about a point of the subject's.
+    let about = service.origin_of(subject);
+    let known = |object: &ObjectId, role: &str| {
+        let footprint = service.known(object, about)?;
+        let area = footprint.area;
+        Bounds::of(&footprint, tolerance)
+            .map(|bounds| (bounds, area))
+            .map_err(|error| unavailable(format!("the footprint of {role} {object}: {error}")))
     };
-    let (footprint, area) = exact_region(subject, "subject")?;
-    if footprint.is_empty() || area <= 0.0 {
+    let (footprint, area) = known(subject, "subject")?;
+    if footprint.outer.is_empty() || area <= 0.0 {
         return Err(unavailable(format!("{subject} has no plan footprint")));
     }
+    let area = if footprint.known_within > 0.0 {
+        (footprint.inner.area(), footprint.outer.area())
+    } else {
+        (area, area)
+    };
     // Every union, intersection and difference here is held to the overlay
     // budget (#432); an overlay refusal reads as it always did.
     let overlay = |error: PlanarRefusal| {
         unavailable(format!("the coverage of {subject}: {}", error.described()))
     };
     let mut unmeasured = false;
+    // Whether the free region is known only within bounds.
+    let mut loose = footprint.known_within > 0.0;
+    let (mut rounded, mut band) = (footprint.rounded, footprint.band());
     let (free_inner, free_outer) = match request.reach() {
         EffectReach::Grown | EffectReach::Disc => (Region::empty(), Region::empty()),
         EffectReach::Travel | EffectReach::Visible => {
-            let (joined_inner, joined_outer, cut) = joined(service, request, &footprint, tolerance)
+            let (joined, cut) = joined(service, request, &footprint, about, tolerance)
                 .map_err(|error| unavailable(format!("the coverage of {subject}: {error}")))?;
+            let (joined_inner, joined_outer) = (joined.inner, joined.outer);
+            loose |= joined.known_within > 0.0;
+            rounded &= joined.rounded;
+            band = band.max(joined.band);
             unmeasured |= cut;
             let (mut all, mut certain) = (Region::empty(), Region::empty());
             for blocker in request.blockers() {
                 if service.has_no_body(blocker.object()) {
                     continue;
                 }
-                let (region, _) = exact_region(blocker.object(), "blocker")?;
-                all = planar::union(&all, &region, tolerance).map_err(overlay)?;
+                let (region, _) = known(blocker.object(), "blocker")?;
+                loose |= region.known_within > 0.0;
+                rounded &= region.rounded;
+                band = band.max(region.band());
+                all = planar::union(&all, &region.outer, tolerance).map_err(overlay)?;
                 if blocker.is_certain() {
-                    certain = planar::union(&certain, &region, tolerance).map_err(overlay)?;
+                    certain = planar::union(&certain, &region.inner, tolerance).map_err(overlay)?;
                 }
             }
-            (
-                planar::difference(&joined_inner, &all, tolerance).map_err(overlay)?,
-                planar::difference(&joined_outer, &certain, tolerance).map_err(overlay)?,
-            )
+            let free = planar::difference(&joined_inner, &all, tolerance).map_err(overlay)?;
+            let mut around =
+                planar::difference(&joined_outer, &certain, tolerance).map_err(overlay)?;
+            if loose && rounded && !certain.is_empty() {
+                around = without_slits(&around, band, tolerance).map_err(overlay)?;
+            }
+            (free, around)
         }
     };
     // With connections, travel is walked over the joined region but judged
     // only on the subject's part of it, where the covered area is measured.
     let connected = !(request.connected().is_empty() && request.passages().is_empty());
-    let judged = |free: &Region| -> Result<Option<Region>, PlanAreaError> {
+    let judged = |free: &Region, within: &Region| -> Result<Option<Region>, PlanarRefusal> {
         if connected && request.reach() == EffectReach::Travel {
-            planar::intersection(free, &footprint, tolerance)
-                .map(Some)
-                .map_err(overlay)
+            planar::intersection(free, within, tolerance).map(Some)
         } else {
             Ok(None)
         }
     };
-    let (judged_inner, judged_outer) = (judged(&free_inner)?, judged(&free_outer)?);
-    let clipped = |effect: &Region| {
-        planar::intersection(effect, &footprint, tolerance)
-            .map(|within| within.area())
+    // The free regions a centre known within so many metres is measured in,
+    // most of them within none.
+    let mut free: BTreeMap<u64, Free> = BTreeMap::new();
+    if matches!(request.reach(), EffectReach::Travel | EffectReach::Visible) {
+        let measured = Free {
+            judged: [
+                judged(&free_inner, &footprint.inner).map_err(overlay)?,
+                judged(&free_outer, &footprint.outer).map_err(overlay)?,
+            ],
+            regions: [free_inner, free_outer],
+        };
+        free.insert(0.0_f64.to_bits(), measured);
+    }
+    let clipped = |effect: &Region, footprint: &Region| {
+        planar::intersection(effect, footprint, tolerance)
+            // An empty sum is a negative zero.
+            .map(|within| within.area() + 0.0)
             .map_err(|error| {
                 format!(
                     "the overlay could not clip it to the footprint: {}",
@@ -176,40 +223,64 @@ pub(crate) fn measure(
         let object = source.object();
         let range = request.range_of(object);
         let effect = match request.reach() {
-            EffectReach::Grown => grown(service, object, range, tolerance),
+            EffectReach::Grown => grown(service, object, range, about, tolerance),
             EffectReach::Disc => request
                 .centre_of(object)
                 .ok_or_else(|| format!("the request states no centre of {object}"))
                 .and_then(|[x, y]| {
-                    let centre = Point2::new(x, y);
-                    whole |= source.is_certain() && holds(&footprint, centre, range.0);
-                    about(&footprint, centre, range, tolerance)
+                    let centre = Point2::new(x - about[0], y - about[1]);
+                    whole |= source.is_certain() && holds(&footprint.outer, centre, range.0);
+                    disc_about(&footprint.outer, centre, range, tolerance)
                 }),
-            reach => centre(service, object, tolerance).and_then(|centre| {
+            reach => centre(service, object, about).and_then(|(centre, off)| {
                 let origin = service.local_origin(&object.source);
-                let one = |free: &Region, judged: Option<&Region>, inner: bool| {
-                    let range = if inner { range.0 } else { range.1 };
+                if !free.contains_key(&off.to_bits()) {
+                    let known = Free::about(&free[&0.0_f64.to_bits()], off, tolerance)
+                        .and_then(|[inner, outer]| {
+                            Ok(Free {
+                                judged: [
+                                    judged(&inner, &footprint.inner)?,
+                                    judged(&outer, &footprint.outer)?,
+                                ],
+                                regions: [inner, outer],
+                            })
+                        })
+                        .map_err(|error| {
+                            format!("the free region about it: {}", error.described())
+                        })?;
+                    free.insert(off.to_bits(), known);
+                }
+                let known = &free[&off.to_bits()];
+                let one = |inner: bool| {
+                    let side = usize::from(!inner);
+                    let region = &known.regions[side];
+                    let range = if inner { range.0 - off } else { range.1 + off };
+                    // A centre on the outline of a region known within bounds
+                    // is outside the true one's inner side, or on its outer.
+                    let (loose, view) = (loose || off > 0.0, (about, origin));
+                    if range < 0.0 || !stands(region, centre, loose, view)? {
+                        return Ok(Region::empty());
+                    }
                     match reach {
                         EffectReach::Travel => travel(
-                            free,
-                            judged.unwrap_or(free),
+                            region,
+                            known.judged[side].as_ref().unwrap_or(region),
                             centre,
                             range,
                             inner,
                             tolerance,
-                            origin,
                         ),
-                        _ => visible(free, centre, range, inner, tolerance, origin),
+                        _ => visible(region, centre, range, inner, tolerance),
                     }
                 };
-                Ok((
-                    one(&free_inner, judged_inner.as_ref(), true)?,
-                    one(&free_outer, judged_outer.as_ref(), false)?,
-                ))
+                Ok::<_, String>((one(true)?, one(false)?))
             }),
         }
         .and_then(|(inner, outer)| {
-            let areas = (clipped(&inner)?, clipped(&outer)?);
+            let areas = (
+                clipped(&inner, &footprint.inner)?,
+                clipped(&outer, &footprint.outer)?,
+            );
             Ok((inner, outer, areas))
         });
         let meets = match effect {
@@ -238,19 +309,29 @@ pub(crate) fn measure(
         };
         effects.push((object.clone(), meets));
     }
-    let union_area = |union: &Region| {
-        clipped(union)
+    let union_area = |union: &Region, footprint: &Region| {
+        clipped(union, footprint)
             .map_err(|_| unavailable(format!("the coverage of {subject} cannot be computed")))
     };
     let lower = if whole {
-        area
+        area.0
     } else {
-        union_area(&inner_union)?.clamp(0.0, area)
+        union_area(&inner_union, &footprint.inner)?.clamp(0.0, area.0)
     };
     let upper = if unmeasured {
-        area
+        area.1
     } else {
-        union_area(&outer_union)?.clamp(lower, area)
+        union_area(&outer_union, &footprint.outer)?.clamp(lower, area.1)
+    };
+    let most_uncovered = if footprint.known_within <= 0.0 {
+        None
+    } else if whole {
+        Some(0.0)
+    } else {
+        let left = planar::difference(&footprint.outer, &inner_union, tolerance)
+            .map_err(overlay)?
+            .area();
+        Some(left)
     };
     let listed = |list: &[axioval_engine::Participant]| {
         list.iter()
@@ -283,12 +364,102 @@ pub(crate) fn measure(
             witness: None,
         },
     )?;
+    #[allow(clippy::float_cmp)]
     let footprint = PlanArea::try_new(
-        area,
-        area,
-        Evidence::exact(subject.source.clone(), format!("footprint:{subject}")),
+        area.0,
+        area.1,
+        Evidence {
+            source: subject.source.clone(),
+            locator: format!("footprint:{subject}"),
+            exact: area.0 == area.1,
+            witness: None,
+        },
     )?;
-    CoverageEvidence::try_new(subject.clone(), footprint, covered, effects)
+    let evidence = CoverageEvidence::try_new(subject.clone(), footprint, covered, effects)?;
+    match most_uncovered {
+        Some(area) => evidence.with_most_uncovered(area),
+        None => Ok(evidence),
+    }
+}
+
+/// `region`, the free one from outside, without the slits the bands leave
+/// between a blocker and a room's side, or another blocker, it stands against:
+/// shrunk by twice the widest band, which closes any slit two of them leave,
+/// and grown by eight times it again. That holds all there was of it but the
+/// slits and the last few bands of a corner sharper than 15 degrees.
+fn without_slits(
+    region: &Region,
+    band: f64,
+    tolerance: Tolerance,
+) -> Result<Region, PlanarRefusal> {
+    let [shrunk, _] = planar::bracket(region.polygons(), 2.0 * band, tolerance)?;
+    let [_, around] = planar::bracket(&shrunk, 8.0 * band, tolerance)?;
+    Ok(Region::new(around, tolerance)?)
+}
+
+/// A region inside a true footprint and one around it, both the footprint
+/// itself where it is exact.
+#[derive(Clone)]
+struct Bounds {
+    inner: Region,
+    outer: Region,
+    /// How far the true footprint may lie from the measured one.
+    known_within: f64,
+    /// Whether that is only the rounding of its corners.
+    rounded: bool,
+}
+
+impl Bounds {
+    /// How far its two regions lie from the measured outline: nothing where
+    /// it is exact.
+    fn band(&self) -> f64 {
+        if self.known_within > 0.0 {
+            planar::bracket_width(self.outer.polygons(), self.known_within)
+        } else {
+            0.0
+        }
+    }
+
+    fn of(footprint: &Footprint, tolerance: Tolerance) -> Result<Self, String> {
+        let polygons = planar::plan_footprint(&footprint.soup, tolerance)
+            .map_err(|error| error.described())?;
+        let region = |polygons: Vec<Polygon>| {
+            Region::new(polygons, tolerance).map_err(|error| format!("{error:?}"))
+        };
+        let (inner, outer) = if footprint.deviation > 0.0 {
+            let [inner, outer] = planar::bracket(&polygons, footprint.deviation, tolerance)
+                .map_err(|error| error.described())?;
+            (region(inner)?, region(outer)?)
+        } else {
+            let exact = region(polygons)?;
+            (exact.clone(), exact)
+        };
+        Ok(Self {
+            inner,
+            outer,
+            known_within: footprint.deviation,
+            rounded: footprint.is_rounded(),
+        })
+    }
+}
+
+/// The free region from inside and from outside, and the parts of them
+/// travel is judged on where those are not all.
+struct Free {
+    regions: [Region; 2],
+    judged: [Option<Region>; 2],
+}
+
+impl Free {
+    /// The free regions for a centre known within `off`.
+    fn about(&self, off: f64, tolerance: Tolerance) -> Result<[Region; 2], PlanarRefusal> {
+        let [inner, _] = planar::bracket(self.regions[0].polygons(), off, tolerance)?;
+        let [_, outer] = planar::bracket(self.regions[1].polygons(), off, tolerance)?;
+        Ok([
+            Region::new(inner, tolerance)?,
+            Region::new(outer, tolerance)?,
+        ])
+    }
 }
 
 /// The range and the sources as the locator cites them: `<range>:<sources>`,
@@ -359,7 +530,7 @@ fn misses(region: &Region, centre: Point2, radius: f64) -> bool {
 /// most within the largest, as far as it can bear on `footprint`: the
 /// footprint itself where the disc holds it, nothing where it misses it, and
 /// polygons bracketing the disc otherwise.
-fn about(
+fn disc_about(
     footprint: &Region,
     centre: Point2,
     (least, most): (f64, f64),
@@ -380,71 +551,97 @@ fn about(
     Ok((inner, outer))
 }
 
+/// The subject's footprint and its connections as one region: from inside
+/// and from outside, and how well it is known.
+struct Joined {
+    inner: Region,
+    outer: Region,
+    known_within: f64,
+    rounded: bool,
+    /// The widest band of its rounded parts ([`Bounds::band`]).
+    band: f64,
+}
+
 /// The subject's footprint joined with its connections: with the certain
 /// ones (inner) and with every one (outer), and whether one could not be
 /// measured and was left out.
 fn joined(
     service: &AxiolidPlanAreaService,
     request: &CoverageRequest,
-    footprint: &Region,
+    footprint: &Bounds,
+    about: [f64; 2],
     tolerance: Tolerance,
-) -> Result<(Region, Region, bool), String> {
-    let (mut inner, mut outer) = (footprint.clone(), footprint.clone());
+) -> Result<(Joined, bool), String> {
+    let mut outer = footprint.outer.clone();
+    let mut certain = vec![(footprint.clone(), request.subject())];
+    let (mut known_within, mut rounded) = (footprint.known_within, footprint.rounded);
     let mut cut = false;
+    let failed = |object: &ObjectId, error: &PlanarRefusal| {
+        format!("joining {object}: {}", error.described())
+    };
     for connection in request.connected().iter().chain(request.passages()) {
-        let Ok(region) = connection_region(service, connection.object(), tolerance) else {
+        let object = connection.object();
+        let Ok(region) = connection_region(service, object, about, tolerance) else {
             cut = true;
             continue;
         };
-        let failed = |error: PlanarRefusal| {
-            format!("joining {}: {}", connection.object(), error.described())
-        };
-        outer = planar::union(&outer, &region, tolerance).map_err(failed)?;
+        known_within = known_within.max(region.known_within);
+        rounded &= region.rounded;
+        outer = planar::union(&outer, &region.outer, tolerance)
+            .map_err(|error| failed(object, &error))?;
         if connection.is_certain() {
-            inner = planar::union(&inner, &region, tolerance).map_err(failed)?;
+            certain.push((region, object));
         }
     }
-    Ok((inner, outer, cut))
+    // Rounded parts are joined with their bands, which are then taken off
+    // the whole, a part grown by its own losing it twice (see the module's
+    // documentation).
+    let band = certain
+        .iter()
+        .filter(|(part, _)| part.rounded)
+        .map(|(part, _)| part.band())
+        .fold(0.0, f64::max);
+    let mut inner = Region::empty();
+    for (part, object) in certain.iter().filter(|(part, _)| part.rounded) {
+        inner = planar::union(&inner, &part.outer, tolerance)
+            .map_err(|error| failed(object, &error))?;
+    }
+    if band > 0.0 {
+        let [shrunk, _] = planar::bracket(inner.polygons(), 2.0 * band, tolerance)
+            .map_err(|error| failed(request.subject(), &error))?;
+        inner = Region::new(shrunk, tolerance)
+            .map_err(|error| failed(request.subject(), &error.into()))?;
+    }
+    for (part, object) in certain.iter().filter(|(part, _)| !part.rounded) {
+        inner = planar::union(&inner, &part.inner, tolerance)
+            .map_err(|error| failed(object, &error))?;
+    }
+    let joined = Joined {
+        inner,
+        outer,
+        known_within,
+        rounded,
+        band,
+    };
+    Ok((joined, cut))
 }
 
-/// A connected space's or passage's exact footprint: its body's, or for a
+/// A connected space's or passage's footprint: its body's, or for a
 /// bodiless opening the void the host registered.
 fn connection_region(
     service: &AxiolidPlanAreaService,
     object: &ObjectId,
+    about: [f64; 2],
     tolerance: Tolerance,
-) -> Result<Region, String> {
-    if service.has_no_body(object) {
-        let mesh = service.void(object)?;
-        let polygons = footprint_polygons(&triangles(mesh), tolerance)
-            .ok_or_else(|| format!("the footprint of the void of {object} cannot be computed"))?;
-        return Region::new(polygons, tolerance)
-            .map_err(|error| format!("the void of {object}: {error:?}"));
-    }
-    source_region(service, object, tolerance)?.ok_or_else(|| format!("{object} has no body"))
-}
-
-/// A source's exact footprint as a region; `None` for a bodiless source.
-fn source_region(
-    service: &AxiolidPlanAreaService,
-    object: &ObjectId,
-    tolerance: Tolerance,
-) -> Result<Option<Region>, String> {
-    if service.has_no_body(object) {
-        return Ok(None);
-    }
-    let footprint = service.measure(object).map_err(|error| error.to_string())?;
-    if footprint.deviation > 0.0 {
-        return Err(format!(
-            "{object} {}, so its effect is not exact",
-            footprint.inexact()
-        ));
-    }
-    let polygons = footprint_polygons(&footprint.soup, tolerance)
-        .ok_or_else(|| format!("the footprint of {object} cannot be computed"))?;
-    Region::new(polygons, tolerance)
-        .map(Some)
-        .map_err(|error| format!("the footprint of {object}: {error:?}"))
+) -> Result<Bounds, String> {
+    let footprint = if service.has_no_body(object) {
+        service.known_void(object, about)?
+    } else {
+        service
+            .known(object, about)
+            .map_err(|error| error.to_string())?
+    };
+    Bounds::of(&footprint, tolerance).map_err(|error| format!("the footprint of {object}: {error}"))
 }
 
 /// The footprint dilated by the least `range` from inside and by the largest
@@ -453,40 +650,42 @@ fn grown(
     service: &AxiolidPlanAreaService,
     object: &ObjectId,
     (least, most): (f64, f64),
+    about: [f64; 2],
     tolerance: Tolerance,
 ) -> Effect {
-    let Some(region) = source_region(service, object, tolerance)? else {
+    if service.has_no_body(object) {
         return Ok((Region::empty(), Region::empty()));
-    };
-    let grown = |kind, range| {
-        planar::morphology(&region, kind, range, tolerance)
+    }
+    let source = connection_region(service, object, about, tolerance)?;
+    let grown = |region, kind, range| {
+        planar::morphology(region, kind, range, tolerance)
             .map_err(|error| format!("{object} grown by {range} m: {}", error.described()))
     };
     Ok((
-        grown(Morphology::DilateInner, least)?,
-        grown(Morphology::DilateOuter, most)?,
+        grown(&source.inner, Morphology::DilateInner, least)?,
+        grown(&source.outer, Morphology::DilateOuter, most)?,
     ))
 }
 
-/// The centroid of a source's footprint.
+/// The centroid of a source's footprint, and how far the true one may lie
+/// from it.
 fn centre(
     service: &AxiolidPlanAreaService,
     object: &ObjectId,
-    tolerance: Tolerance,
-) -> Result<Point2, String> {
-    let region = source_region(service, object, tolerance)?
-        .ok_or_else(|| format!("{object} has no body, so no centre"))?;
-    let (mut area, mut x, mut y) = (0.0, 0.0, 0.0);
-    for polygon in region.polygons() {
-        let (a, mx, my) = polygon_moments(polygon);
-        area += a;
-        x += mx;
-        y += my;
+    about: [f64; 2],
+) -> Result<(Point2, f64), String> {
+    if service.has_no_body(object) {
+        return Err(format!("{object} has no body, so no centre"));
     }
-    if area <= 0.0 {
+    let footprint = service
+        .known(object, about)
+        .map_err(|error| error.to_string())?;
+    if footprint.area <= 0.0 {
         return Err(format!("{object} has no plan footprint, so no centre"));
     }
-    Ok(Point2::new(x / area, y / area))
+    let ((x, y), off) =
+        AxiolidPlanSpanService::centre_of(object, &footprint).map_err(|error| error.to_string())?;
+    Ok((Point2::new(x, y), off))
 }
 
 /// Where a point lies in a region: `Some(true)` inside, `Some(false)`
@@ -522,21 +721,29 @@ fn segment_distance(point: Point2, a: Point2, b: Point2) -> f64 {
     (point - (a + along * t)).length()
 }
 
-/// Where the centre stands in the free region: `Ok(false)` outside it, so
-/// the effect is empty; an error on its boundary.
-fn inside(
+/// Whether the centre stands in the free region: not outside it, where the
+/// effect is empty; an error on its boundary, unless the region is `loose`,
+/// known within bounds, so that its boundary is not the true one's.
+fn stands(
     free: &Region,
     centre: Point2,
-    origin: axioval_engine::LocalOrigin,
+    loose: bool,
+    (about, origin): ([f64; 2], axioval_engine::LocalOrigin),
 ) -> Result<bool, String> {
     if free.is_empty() {
         return Ok(false);
     }
-    locate(free, centre).ok_or_else(|| {
-        // Reported in model coordinates (#372).
-        let [x, y] = origin.to_model([centre.x, centre.y]);
-        format!("the centre ({x:.6}, {y:.6}) lies on the boundary of the free region")
-    })
+    match locate(free, centre) {
+        Some(inside) => Ok(inside),
+        None if loose => Ok(false),
+        None => {
+            // Reported in model coordinates (#372).
+            let [x, y] = origin.to_model([centre.x + about[0], centre.y + about[1]]);
+            Err(format!(
+                "the centre ({x:.6}, {y:.6}) lies on the boundary of the free region"
+            ))
+        }
+    }
 }
 
 /// A regular polygon inscribed in (`inner`) or circumscribing the disc of
@@ -572,6 +779,41 @@ fn disc(centre: Point2, radius: f64, inner: bool, tolerance: Tolerance) -> Resul
     .map_err(|error| format!("the range's disc: {error:?}"))
 }
 
+/// How much farther, in metres, a free region is shrunk or grown where its
+/// view is refused as it is, least first.
+const STEPS: [f64; 3] = [1e-6, 1e-5, 1e-4];
+
+/// What the centre sees of the free region. Where edges of it nearly
+/// coincide, as those of a wall flush with a room's side do once either is
+/// known only within bounds, the view may have corners the overlay refuses:
+/// it is then taken of a region a little smaller (`inner`) or larger, which
+/// is seen less or more of, without them.
+fn seen(
+    free: &Region,
+    centre: Point2,
+    inner: bool,
+    tolerance: Tolerance,
+) -> Result<Region, String> {
+    let refused = match free.visibility_polygon(centre, tolerance) {
+        Ok(seen) => return Ok(seen),
+        Err(error) => format!("the view from the centre: {error:?}"),
+    };
+    for by in STEPS {
+        let Ok([less, more]) = planar::bracket(free.polygons(), by, tolerance) else {
+            continue;
+        };
+        let Ok(region) = Region::new(if inner { less } else { more }, tolerance) else {
+            continue;
+        };
+        if locate(&region, centre) == Some(true)
+            && let Ok(seen) = region.visibility_polygon(centre, tolerance)
+        {
+            return Ok(seen);
+        }
+    }
+    Err(refused)
+}
+
 /// What the centre sees of the free region, within the range.
 fn visible(
     free: &Region,
@@ -579,14 +821,11 @@ fn visible(
     range: f64,
     inner: bool,
     tolerance: Tolerance,
-    origin: axioval_engine::LocalOrigin,
 ) -> Result<Region, String> {
-    if range <= 0.0 || !inside(free, centre, origin)? {
+    if range <= 0.0 {
         return Ok(Region::empty());
     }
-    let seen = free
-        .visibility_polygon(centre, tolerance)
-        .map_err(|error| format!("the view from the centre: {error:?}"))?;
+    let seen = seen(free, centre, inner, tolerance)?;
     planar::intersection(&seen, &disc(centre, range, inner, tolerance)?, tolerance)
         .map_err(|error| format!("the view within range: {}", error.described()))
 }
@@ -601,33 +840,33 @@ fn travel(
     range: f64,
     inner: bool,
     tolerance: Tolerance,
-    origin: axioval_engine::LocalOrigin,
 ) -> Result<Region, String> {
-    if !inside(free, centre, origin)? {
-        return Ok(Region::empty());
-    }
     let map = distance_map(free.polygons(), &[], &[centre])
         .map_err(|error| format!("the travel distances from the centre: {error:?}"))?;
-    let mut cells: Vec<([Point2; 3], u32)> = Vec::new();
+    let mut cells = BinaryHeap::new();
     for polygon in judged.polygons() {
         for piece in trapezoids(&Plan::piece(polygon.clone())) {
             let points = &piece.outer.points;
             for index in 1..points.len().saturating_sub(1) {
-                cells.push(([points[0], points[index], points[index + 1]], 0));
+                cells.push(Cell::of(
+                    [points[0], points[index], points[index + 1]],
+                    0,
+                    cells.len(),
+                ));
             }
         }
     }
     let mut reached: Vec<Ring> = Vec::new();
     let mut budget = CELL_BUDGET;
-    while let Some((corners, depth)) = cells.pop() {
-        let g = Point2::new(
-            (corners[0].x + corners[1].x + corners[2].x) / 3.0,
-            (corners[0].y + corners[1].y + corners[2].y) / 3.0,
-        );
-        let radius = corners
-            .iter()
-            .map(|corner| (*corner - g).length())
-            .fold(0.0, f64::max);
+    let mut made = cells.len();
+    while let Some(Cell {
+        radius,
+        centroid: g,
+        corners,
+        depth,
+        ..
+    }) = cells.pop()
+    {
         let judged = if budget == 0 {
             None
         } else {
@@ -660,7 +899,8 @@ fn travel(
                 };
                 let (ab, bc, ca) = (mid(a, b), mid(b, c), mid(c, a));
                 for child in [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]] {
-                    cells.push((child, depth + 1));
+                    cells.push(Cell::of(child, depth + 1, made));
+                    made += 1;
                 }
             }
             None => {
@@ -675,6 +915,59 @@ fn travel(
     reached.retain(|ring| ring_area(ring).abs() > 0.0 && !collinear(&ring.points));
     united_cells(&reached, tolerance)
 }
+
+/// A convex cell of the free region still to be judged: the widest first,
+/// among equals the first made, so that the budget is spent where most is
+/// open rather than on the last cell cut.
+struct Cell {
+    /// The farthest corner from its centroid.
+    radius: f64,
+    centroid: Point2,
+    corners: [Point2; 3],
+    depth: u32,
+    made: usize,
+}
+
+impl Cell {
+    fn of(corners: [Point2; 3], depth: u32, made: usize) -> Self {
+        let centroid = Point2::new(
+            (corners[0].x + corners[1].x + corners[2].x) / 3.0,
+            (corners[0].y + corners[1].y + corners[2].y) / 3.0,
+        );
+        Self {
+            radius: corners
+                .iter()
+                .map(|corner| (*corner - centroid).length())
+                .fold(0.0, f64::max),
+            centroid,
+            corners,
+            depth,
+            made,
+        }
+    }
+}
+
+impl Ord for Cell {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.radius
+            .total_cmp(&other.radius)
+            .then(other.made.cmp(&self.made))
+    }
+}
+
+impl PartialOrd for Cell {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl PartialEq for Cell {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other) == Ordering::Equal
+    }
+}
+
+impl Eq for Cell {}
 
 /// The union of the reached travel cells as a region, held to the overlay
 /// budget (#432).

@@ -6,7 +6,7 @@ mod invented;
 use axioval_axiolid::{AxiolidGeometry, AxiolidPlanSpanService};
 use axioval_engine::{CorridorEndRequest, EndWall, PlanLength, PlanSpanService};
 use axioval_ir::{ObjectId, SourceId};
-use invented::{AS_WRITTEN, FAR, Placed, prism, random, rectangle};
+use invented::{AS_WRITTEN, Known, known, prism, random, rectangle};
 
 fn source() -> SourceId {
     SourceId::new("cad", "model").unwrap()
@@ -16,52 +16,13 @@ fn id(local: &str) -> ObjectId {
     ObjectId::new(source(), local).unwrap()
 }
 
-/// Sixteen machine epsilons of the largest coordinate at [`FAR`]: what a
-/// host declares of a body placed there.
-const FAR_ROUNDING: f64 = 16.0 * f64::EPSILON * 5_653_010.0;
-
-/// How the bodies of a case are known.
-#[derive(Clone, Copy, Debug)]
-struct Known {
-    placed: Placed,
-    /// The declared deviation of a tessellation, zero for a planar body.
-    chords: f64,
-}
-
-/// One of the ways bodies are known, by `case`.
-fn known(case: u64, state: &mut u64) -> Known {
-    let (sin, cos) = [28.0, 30.0, 0.0, 180.0 * random(state)][usize::try_from(case % 4).unwrap()]
-        .to_radians()
-        .sin_cos();
-    let (at, noise, chords) = [
-        ([0.0; 3], 5e-9, 0.0),
-        ([37.0, -12.0, 3.1], 5e-8, 0.0),
-        (FAR, 5e-9, 0.0),
-        ([37.0, -12.0, 3.1], 5e-4, 1e-3),
-        ([0.0; 3], 0.0, 0.0),
-    ][usize::try_from(case / 4 % 5).unwrap()];
-    Known {
-        placed: Placed {
-            turn: (cos, sin),
-            at,
-            noise,
-            seed: case,
-        },
-        chords,
-    }
-}
-
 fn with(geometry: AxiolidGeometry, name: &str, plan: &[[f64; 2]], known: Known) -> AxiolidGeometry {
-    let mesh = known
-        .placed
-        .place(prism(plan.to_vec(), [0.0, 2.5], known.placed.seed % 3 == 0));
-    if known.chords > 0.0 {
-        geometry.with_tessellated_mesh(id(name), mesh, known.chords)
-    } else if known.placed.at == FAR {
-        geometry.with_tessellated_mesh(id(name), mesh, FAR_ROUNDING)
-    } else {
-        geometry.with_mesh(id(name), mesh)
-    }
+    let pierced = known.placed.seed.is_multiple_of(3);
+    known.register(
+        geometry,
+        id(name),
+        prism(plan.to_vec(), [0.0, 2.5], pierced),
+    )
 }
 
 /// How far a value read as written may lie off the one built.

@@ -4,6 +4,8 @@
 
 use axiolid_core::Point3;
 use axiolid_mesh::TriMesh;
+use axioval_axiolid::AxiolidGeometry;
+use axioval_ir::ObjectId;
 
 /// Plan rings with their elevations, lowest first.
 pub type Rings = Vec<(Vec<[f64; 2]>, f64)>;
@@ -135,5 +137,66 @@ impl Placed {
             })
             .collect();
         TriMesh::new(points, indices)
+    }
+}
+
+/// Sixteen machine epsilons of the largest coordinate at [`FAR`]: what a
+/// host declares of a body placed there.
+pub const FAR_ROUNDING: f64 = 16.0 * f64::EPSILON * 5_653_010.0;
+
+/// How the bodies of a case are known.
+#[derive(Clone, Copy, Debug)]
+pub struct Known {
+    /// Where its coordinates lie and how far each was moved.
+    pub placed: Placed,
+    /// The declared deviation of a tessellation, zero for a planar body.
+    pub chords: f64,
+}
+
+/// One of the ways bodies are known, by `case`.
+pub fn known(case: u64, state: &mut u64) -> Known {
+    let (sin, cos) = [28.0, 30.0, 0.0, 180.0 * random(state)][usize::try_from(case % 4).unwrap()]
+        .to_radians()
+        .sin_cos();
+    let (at, noise, chords) = [
+        ([0.0; 3], 5e-9, 0.0),
+        ([37.0, -12.0, 3.1], 5e-8, 0.0),
+        (FAR, 5e-9, 0.0),
+        ([37.0, -12.0, 3.1], 5e-4, 1e-3),
+        ([0.0; 3], 0.0, 0.0),
+    ][usize::try_from(case / 4 % 5).unwrap()];
+    Known {
+        placed: Placed {
+            turn: (cos, sin),
+            at,
+            noise,
+            seed: case,
+        },
+        chords,
+    }
+}
+
+impl Known {
+    /// `geometry` with `body` placed and declared so.
+    pub fn register(
+        self,
+        geometry: AxiolidGeometry,
+        id: ObjectId,
+        body: (Vec<Point3>, Vec<u32>),
+    ) -> AxiolidGeometry {
+        let mesh = self.placed.place(body);
+        if self.chords > 0.0 {
+            geometry.with_tessellated_mesh(id, mesh, self.chords)
+        } else if self.placed.at == FAR {
+            geometry.with_tessellated_mesh(id, mesh, FAR_ROUNDING)
+        } else {
+            geometry.with_mesh(id, mesh)
+        }
+    }
+
+    /// Where a plan point of the model lies.
+    pub fn plan([x, y]: [f64; 2], placed: Placed) -> [f64; 2] {
+        let (c, s) = placed.turn;
+        [placed.at[0] + c * x - s * y, placed.at[1] + s * x + c * y]
     }
 }

@@ -587,9 +587,19 @@ impl Element<'_, '_> {
                 self.around.blind_blockers
             ));
         }
+        let mut share = ratio((lower, upper), (area.lower, area.upper));
+        // Of the measured footprint, what surely covers it whole does however
+        // loosely its area is known.
+        if self.setting.area.is_none()
+            && self.around.blind_blockers == 0
+            && let Some(least) = measured.coverage.least_share()
+        {
+            share.0 = share.0.max(least);
+            share.1 = share.1.max(share.0);
+        }
         Coverage {
             covered: (lower, upper),
-            share: ratio((lower, upper), (area.lower, area.upper)),
+            share,
             evidence,
             notes,
         }

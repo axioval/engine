@@ -412,6 +412,7 @@ pub struct CoverageEvidence {
     footprint: PlanArea,
     covered: PlanArea,
     effects: Vec<(ObjectId, EffectMeets)>,
+    most_uncovered: Option<f64>,
 }
 
 impl CoverageEvidence {
@@ -436,6 +437,39 @@ impl CoverageEvidence {
             footprint,
             covered,
             effects,
+            most_uncovered: None,
+        })
+    }
+
+    /// The most of the footprint, in square metres, that may lie outside
+    /// every certain effect, for a footprint known only within bounds: its
+    /// own bounds and those of the covered part come from one outline, so a
+    /// footprint surely covered whole (0) has a share of 1 whatever it
+    /// measures.
+    ///
+    /// # Errors
+    ///
+    /// [`PlanAreaError::InvalidMeasurement`] for a negative or non-finite
+    /// area.
+    pub fn with_most_uncovered(mut self, area: f64) -> Result<Self, PlanAreaError> {
+        if !area.is_finite() || area < 0.0 {
+            return Err(PlanAreaError::InvalidMeasurement);
+        }
+        self.most_uncovered = Some(area);
+        Ok(self)
+    }
+
+    /// The least share of the footprint surely covered as far as what may
+    /// lie uncovered tells ([`Self::with_most_uncovered`]): none where that
+    /// is not stated or the footprint may have no area.
+    #[must_use]
+    pub fn least_share(&self) -> Option<f64> {
+        let least = self.footprint.lower_square_metres();
+        let uncovered = self.most_uncovered.filter(|_| least > 0.0)?;
+        Some(if uncovered == 0.0 {
+            1.0
+        } else {
+            (1.0 - (uncovered / least).next_up()).next_down().max(0.0)
         })
     }
 

@@ -261,7 +261,7 @@ impl Measures {
             ));
         }
         let footprint = coverage.footprint();
-        share_answer(
+        let answer = share_answer(
             covered,
             (
                 footprint.lower_square_metres(),
@@ -270,6 +270,13 @@ impl Measures {
             locator,
             covered_exact && footprint.evidence().exact,
         )
-        .map_err(unavailable)
+        .map_err(unavailable)?;
+        Ok(match (answer, coverage.least_share()) {
+            (Answer::Value(lower, upper, dimension, locator, exact), Some(least)) => {
+                let lower = lower.max(least);
+                Answer::Value(lower, upper.max(lower), dimension, locator, exact)
+            }
+            (answer, _) => answer,
+        })
     }
 }

@@ -12,9 +12,11 @@ use axiolid_overlay::{
 
 use crate::geometry::Triangle;
 
+mod bands;
 mod bounded;
 pub(crate) mod budget;
 
+pub(crate) use bands::{bracket, bracket_width};
 #[cfg(test)]
 pub(crate) use bounded::tests::{crowded_polygons, sliver_polygons, sliver_triangles, slivers};
 pub(crate) use bounded::{Morphology, difference, intersection, morphology, soup_union, union};
@@ -918,49 +920,6 @@ pub(crate) fn grown_region(region: &[Polygon], radius: f64, disc: Disc) -> Vec<P
         }
     }
     grown
-}
-
-/// How far [`bracket`] shrinks and grows a region known within `by`: that and
-/// twice the overlay's own snapping of it ([`OVERLAY_SNAP`] of the largest
-/// coordinate, at least a metre), so that neither the operands nor the results
-/// moving by it undoes that.
-pub(crate) fn bracket_width(region: &[Polygon], by: f64) -> f64 {
-    let magnitude = region
-        .iter()
-        .flat_map(|polygon| &polygon.outer.points)
-        .flat_map(|point| [point.x.abs(), point.y.abs()])
-        .fold(1.0, f64::max);
-    2.0f64.mul_add(OVERLAY_SNAP * magnitude, by)
-}
-
-/// The region inside and the region around every one whose outline lies
-/// within `by` of that of `region`: `region` less every point within `by` of
-/// its outline, and `region` with them ([`bracket_width`]).
-pub(crate) fn bracket(
-    region: &[Polygon],
-    by: f64,
-    tolerance: axiolid_core::Tolerance,
-) -> Result<[Vec<Polygon>; 2], PlanarRefusal> {
-    let grown = grown_region(region, bracket_width(region, by), Disc::Circumscribed);
-    if region.is_empty() {
-        return Ok([Vec::new(), Vec::new()]);
-    }
-    let about = grown[region.len()..].to_vec();
-    let inner = plan_overlay(
-        &OverlayInput {
-            frame: plan_frame(),
-            polygons: region.to_vec(),
-        },
-        &OverlayInput {
-            frame: plan_frame(),
-            polygons: about,
-        },
-        OverlayOperation::Difference,
-        FillRule::NonZero,
-        tolerance,
-    )?
-    .polygons;
-    Ok([inner, united(grown, tolerance)?])
 }
 
 /// The growth polygon's vertices for `radius`, or `None` where no growth

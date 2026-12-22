@@ -90,6 +90,194 @@
       "evidence": [
         {
           "exact": false,
+          "locator": "axioval:measured/effective_area;sources=@sources;mode=@mode;range=@range: effective-coverage:ifc-step:bs-ifc4x3-building-architecture.ifc/#135",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": false,
+          "locator": "axioval:measured/effective_covered;sources=@sources;mode=@mode;range=@range: effective-coverage:ifc-step:bs-ifc4x3-building-architecture.ifc/#135",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "axioval:measured/effective_reaching;sources=@sources;mode=@mode;range=@range: effective-coverage:ifc-step:bs-ifc4x3-building-architecture.ifc/#135",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": false,
+          "locator": "axioval:measured/effective_share;sources=@sources;mode=@mode;range=@range: effective-coverage:ifc-step:bs-ifc4x3-building-architecture.ifc/#135",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "52a498f5-fde7-5972-95b5-e01b6ea3faf5",
+      "message": "0 of the footprint (0 of 6.08 m²) lies within the sources' effect areas (grown by 3 m); required at least 0.5; no source reaches it",
+      "object_id": {
+        "local_id": "#135",
+        "source": {
+          "document": "bs-ifc4x3-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "rule_id": "terminals-cover-spaces",
+      "severity": "error"
+    },
+    {
+      "evidence": [
+        {
+          "exact": false,
+          "locator": "axioval:measured/effective_area;sources=@sources;mode=@mode;range=@range: effective-coverage:ifc-step:bs-ifc4x3-building-architecture.ifc/#85",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": false,
+          "locator": "axioval:measured/effective_covered;sources=@sources;mode=@mode;range=@range: effective-coverage:ifc-step:bs-ifc4x3-building-architecture.ifc/#85",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "axioval:measured/effective_reaching;sources=@sources;mode=@mode;range=@range: effective-coverage:ifc-step:bs-ifc4x3-building-architecture.ifc/#85",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": false,
+          "locator": "axioval:measured/effective_share;sources=@sources;mode=@mode;range=@range: effective-coverage:ifc-step:bs-ifc4x3-building-architecture.ifc/#85",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "685ebef0-4285-54c0-be3a-9bc1eb057831",
+      "message": "0 of the footprint (0 of 18.495 m²) lies within the sources' effect areas (grown by 3 m); required at least 0.5; no source reaches it",
+      "object_id": {
+        "local_id": "#85",
+        "source": {
+          "document": "bs-ifc4x3-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "rule_id": "terminals-cover-spaces",
+      "severity": "error"
+    },
+    {
+      "evidence": [
+        {
+          "exact": false,
+          "locator": "axioval:measured/effective_area;sources=@sources;blockers=@blockers;mode=@mode;range=@range: effective-coverage:ifc-step:bs-ifc4x3-building-architecture.ifc/#135",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": false,
+          "locator": "axioval:measured/effective_covered;sources=@sources;blockers=@blockers;mode=@mode;range=@range: effective-coverage:ifc-step:bs-ifc4x3-building-architecture.ifc/#135",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "axioval:measured/effective_reaching;sources=@sources;blockers=@blockers;mode=@mode;range=@range: effective-coverage:ifc-step:bs-ifc4x3-building-architecture.ifc/#135",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": false,
+          "locator": "axioval:measured/effective_share;sources=@sources;blockers=@blockers;mode=@mode;range=@range: effective-coverage:ifc-step:bs-ifc4x3-building-architecture.ifc/#135",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "00cddb58-0abc-55df-9827-9605c06065ed",
+      "message": "0 of the footprint (0 of 6.08 m²) lies within the sources' effect areas (travel by 5 m); required at least 0.3; no source reaches it",
+      "object_id": {
+        "local_id": "#135",
+        "source": {
+          "document": "bs-ifc4x3-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "rule_id": "terminals-reach-spaces",
+      "severity": "error"
+    },
+    {
+      "evidence": [
+        {
+          "exact": false,
+          "locator": "axioval:measured/effective_area;sources=@sources;blockers=@blockers;mode=@mode;range=@range: effective-coverage:ifc-step:bs-ifc4x3-building-architecture.ifc/#85",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": false,
+          "locator": "axioval:measured/effective_covered;sources=@sources;blockers=@blockers;mode=@mode;range=@range: effective-coverage:ifc-step:bs-ifc4x3-building-architecture.ifc/#85",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "axioval:measured/effective_reaching;sources=@sources;blockers=@blockers;mode=@mode;range=@range: effective-coverage:ifc-step:bs-ifc4x3-building-architecture.ifc/#85",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": false,
+          "locator": "axioval:measured/effective_share;sources=@sources;blockers=@blockers;mode=@mode;range=@range: effective-coverage:ifc-step:bs-ifc4x3-building-architecture.ifc/#85",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "f015c1ed-7250-5024-9c6c-9b2318a4c1a8",
+      "message": "0 of the footprint (0 of 18.495 m²) lies within the sources' effect areas (travel by 5 m); required at least 0.3; no source reaches it",
+      "object_id": {
+        "local_id": "#85",
+        "source": {
+          "document": "bs-ifc4x3-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "rule_id": "terminals-reach-spaces",
+      "severity": "error"
+    },
+    {
+      "evidence": [
+        {
+          "exact": false,
           "locator": "elevation-cover:ifc-step:bs-ifc4x3-building-architecture.ifc/#158:(-0.000000,1.000000):0.1:0.1:|",
           "source": {
             "document": "bs-ifc4x3-building-architecture.ifc",
@@ -633,54 +821,6 @@
       },
       "reason": "incomplete_evidence",
       "rule_id": "slab-on-walls"
-    },
-    {
-      "message": "plan area unavailable: subject ifc-step:bs-ifc4x3-building-architecture.ifc/#135 is written with corners rounded apart, so its footprint is not exact",
-      "object_id": {
-        "local_id": "#135",
-        "source": {
-          "document": "bs-ifc4x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "terminals-cover-spaces"
-    },
-    {
-      "message": "plan area unavailable: subject ifc-step:bs-ifc4x3-building-architecture.ifc/#85 is written with corners rounded apart, so its footprint is not exact",
-      "object_id": {
-        "local_id": "#85",
-        "source": {
-          "document": "bs-ifc4x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "terminals-cover-spaces"
-    },
-    {
-      "message": "plan area unavailable: subject ifc-step:bs-ifc4x3-building-architecture.ifc/#135 is written with corners rounded apart, so its footprint is not exact",
-      "object_id": {
-        "local_id": "#135",
-        "source": {
-          "document": "bs-ifc4x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "terminals-reach-spaces"
-    },
-    {
-      "message": "plan area unavailable: subject ifc-step:bs-ifc4x3-building-architecture.ifc/#85 is written with corners rounded apart, so its footprint is not exact",
-      "object_id": {
-        "local_id": "#85",
-        "source": {
-          "document": "bs-ifc4x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "terminals-reach-spaces"
     }
   ],
   "rules": [
@@ -707,17 +847,17 @@
     },
     {
       "checked": 2,
-      "failed": 0,
-      "not_evaluated": 2,
+      "failed": 2,
+      "not_evaluated": 0,
       "rule_id": "terminals-cover-spaces",
-      "status": "not_evaluated"
+      "status": "failed"
     },
     {
       "checked": 2,
-      "failed": 0,
-      "not_evaluated": 2,
+      "failed": 2,
+      "not_evaluated": 0,
       "rule_id": "terminals-reach-spaces",
-      "status": "not_evaluated"
+      "status": "failed"
     },
     {
       "checked": 4,

@@ -231,20 +231,19 @@ impl AxiolidPlanAreaService {
         object: &ObjectId,
         origin: [f64; 2],
     ) -> Result<Footprint, PlanAreaError> {
-        let (mut soup, deviation) = self.shadow(object)?;
-        if origin != [0.0, 0.0] {
-            for point in soup.iter_mut().flatten() {
-                *point = Point3::new(point.x - origin[0], point.y - origin[1], point.z);
-            }
-        }
-        let measured = own(object, soup, deviation)?;
-        Ok(Footprint {
-            area: measured.area(),
-            perimeter: measured.perimeter(),
-            soup: measured.soup,
-            deviation: deviation + measured.rounding,
-            rounding: measured.rounding,
-        })
+        let (soup, deviation) = self.shadow(object)?;
+        about(object, soup, deviation, origin)
+    }
+
+    /// As [`Self::known`], of the exact void of a bodiless opening, or why
+    /// there is none.
+    pub(crate) fn known_void(
+        &self,
+        opening: &ObjectId,
+        origin: [f64; 2],
+    ) -> Result<Footprint, String> {
+        about(opening, triangles(self.void(opening)?), 0.0, origin)
+            .map_err(|error| error.to_string())
     }
 
     /// The object's footprint for its own area or perimeter: as
@@ -361,6 +360,29 @@ impl AxiolidPlanAreaService {
             evidence,
         )
     }
+}
+
+/// The footprint about `origin` of `soup`, `object`'s triangles known within
+/// `deviation`, as [`own`] measures it.
+fn about(
+    object: &ObjectId,
+    mut soup: Vec<Triangle>,
+    deviation: f64,
+    origin: [f64; 2],
+) -> Result<Footprint, PlanAreaError> {
+    if origin != [0.0, 0.0] {
+        for point in soup.iter_mut().flatten() {
+            *point = Point3::new(point.x - origin[0], point.y - origin[1], point.z);
+        }
+    }
+    let measured = own(object, soup, deviation)?;
+    Ok(Footprint {
+        area: measured.area(),
+        perimeter: measured.perimeter(),
+        soup: measured.soup,
+        deviation: deviation + measured.rounding,
+        rounding: measured.rounding,
+    })
 }
 
 /// The footprint of `soup`, `object`'s triangles known within `deviation`:

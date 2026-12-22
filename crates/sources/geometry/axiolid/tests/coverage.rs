@@ -213,15 +213,26 @@ fn a_centre_outside_covers_nothing_and_one_on_a_boundary_is_unmeasured() {
 }
 
 #[test]
-fn tessellated_sources_are_unmeasured_and_tessellated_subjects_refuse() {
+fn tessellated_sources_and_subjects_widen_the_bounds() {
+    let exact = measure(scene(), EffectReach::Grown, 1.0, &[("b", true)], &[]).unwrap();
     let curved =
         scene().with_tessellated_mesh(id("b"), cuboid([1.0, 1.0, 2.5], [1.2, 1.2, 2.7]), 1e-3);
     let evidence = measure(curved, EffectReach::Grown, 1.0, &[("b", true)], &[]).unwrap();
-    assert!(matches!(meets(&evidence)[0], EffectMeets::Unmeasured(_)));
-    assert_eq!(covered(&evidence), (0.0, 40.0));
+    assert_eq!(meets(&evidence), [EffectMeets::Surely]);
+    let ((low, high), (least, most)) = (covered(&exact), covered(&evidence));
+    assert!(low - 0.02 < least && least < low && high < most && most < high + 0.02);
+    // The room's own bounds are its footprint's.
     let curved_room =
         scene().with_tessellated_mesh(id("room"), cuboid([0.0, 0.0, 0.0], [10.0, 4.0, 3.0]), 1e-3);
-    assert!(measure(curved_room, EffectReach::Grown, 1.0, &[("b", true)], &[]).is_err());
+    let evidence = measure(curved_room, EffectReach::Grown, 1.0, &[("b", true)], &[]).unwrap();
+    let footprint = evidence.footprint();
+    assert!(footprint.lower_square_metres() < 40.0 && 40.0 < footprint.upper_square_metres());
+    // One too small for its deviation has no centre to travel from.
+    let speck =
+        scene().with_tessellated_mesh(id("b"), cuboid([1.0, 1.0, 2.5], [1.01, 1.01, 2.7]), 5e-3);
+    let evidence = measure(speck, EffectReach::Travel, 1.0, &[("b", true)], &[]).unwrap();
+    assert!(matches!(meets(&evidence)[0], EffectMeets::Unmeasured(_)));
+    assert_eq!(covered(&evidence), (0.0, 40.0));
     let evidence = measure(
         scene(),
         EffectReach::Travel,

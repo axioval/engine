@@ -294,10 +294,6 @@ fn a_malformed_geometry_is_refused_naming_it() {
     let good = member(&polygon("p", &FACES[0]));
     for (geometry, why) in [
         (
-            good.replace(" 5930000.5 7</", " 5930000.5 8</"),
-            "a ring of `p`: it does not end where it starts",
-        ),
-        (
             good.replace("565000.25", "565,25"),
             "`565,25` is no finite number",
         ),
@@ -635,6 +631,192 @@ fn objects_attributes_and_relations_are_read() {
             "citygml.relief-not-read",
         ]
     );
+}
+
+/// A ring that does not close bounds nothing as written: its object has a body
+/// that is not known, and the others are read.
+#[test]
+fn an_open_ring_leaves_its_object_without_a_shape() {
+    let faces = |id: &str, face: &str| {
+        building(
+            id,
+            &format!(
+                "<bldg:lod2MultiSurface><gml:MultiSurface>{face}</gml:MultiSurface></bldg:lod2MultiSurface>"
+            ),
+        )
+    };
+    let good = member(&polygon("p", &FACES[0]));
+    let open = member(&polygon("q", &FACES[0]).replace(" 5930000.5 7</", " 5930000.5 8</"));
+    let short = member(&polygon("r", &FACES[0][..2]));
+    let city = read(&format!(
+        "{}{}{}",
+        faces("good", &good),
+        faces("open", &open),
+        faces("short", &short)
+    ))
+    .unwrap();
+    assert!(city.shape("good", LodChoice::Highest, BASE).is_ok());
+    for (id, why) in [
+        ("open", "a ring of `q`: it does not end where it starts"),
+        (
+            "short",
+            "a ring of `r`: it has 3 positions, fewer than four",
+        ),
+    ] {
+        assert_eq!(
+            city.shape(id, LodChoice::Highest, BASE),
+            Err(Unshaped::Unreadable(why.into()))
+        );
+    }
+}
+
+/// Version 3.0 states the same objects over spaces and their boundaries.
+#[test]
+fn version_3_reads_as_version_2_does() {
+    let walls = |boundary: [&str; 2], surface: [&str; 2]| -> String {
+        FACES
+            .iter()
+            .enumerate()
+            .map(|(index, face)| {
+                format!(
+                    "{}{}<gml:MultiSurface>{}</gml:MultiSurface>{}{}",
+                    boundary[0],
+                    surface[0],
+                    member(&polygon(&format!("w{index}"), face)),
+                    surface[1],
+                    boundary[1]
+                )
+            })
+            .collect()
+    };
+    let shell: String = (0..6)
+        .map(|index| format!(r##"<gml:surfaceMember xlink:href="#w{index}"/>"##))
+        .collect();
+    let two = document(&building(
+        "B",
+        &format!(
+            r#"<gen:stringAttribute name="owner"><gen:value>town</gen:value></gen:stringAttribute>
+            <gen:genericAttributeSet name="survey"><gen:measureAttribute name="error">
+              <gen:value uom="m">0.25</gen:value></gen:measureAttribute></gen:genericAttributeSet>
+            <bldg:storeysAboveGround>3</bldg:storeysAboveGround>
+            <bldg:lod2Solid><gml:Solid><gml:exterior><gml:CompositeSurface>{shell}</gml:CompositeSurface>
+            </gml:exterior></gml:Solid></bldg:lod2Solid>{}
+            <bldg:interiorRoom><bldg:Room gml:id="R"/></bldg:interiorRoom>"#,
+            walls(
+                [
+                    "<bldg:boundedBy><bldg:WallSurface>",
+                    "</bldg:WallSurface></bldg:boundedBy>"
+                ],
+                ["<bldg:lod2MultiSurface>", "</bldg:lod2MultiSurface>"]
+            )
+        ),
+    ));
+    let three = document(&building(
+        "B",
+        &format!(
+            r##"<c:genericAttribute><gen:StringAttribute><gen:name>owner</gen:name>
+              <gen:value>town</gen:value></gen:StringAttribute></c:genericAttribute>
+            <c:genericAttribute><gen:GenericAttributeSet><gen:name>survey</gen:name>
+              <gen:genericAttribute><gen:MeasureAttribute><gen:name>error</gen:name>
+              <gen:value uom="m">0.25</gen:value></gen:MeasureAttribute></gen:genericAttribute>
+              </gen:GenericAttributeSet></c:genericAttribute>{}
+            <c:lod2Solid><gml:Solid><gml:exterior><gml:Shell>{shell}</gml:Shell></gml:exterior>
+            </gml:Solid></c:lod2Solid>
+            <bldg:storeysAboveGround>3</bldg:storeysAboveGround>
+            <bldg:buildingRoom><bldg:BuildingRoom gml:id="R"/></bldg:buildingRoom>
+            <c:relatedTo><c:CityObjectRelation><c:relatedTo xlink:href="#B"/></c:CityObjectRelation></c:relatedTo>"##,
+            walls(
+                ["<c:boundary><con:WallSurface>", "</con:WallSurface></c:boundary>"],
+                ["<c:lod2MultiSurface>", "</c:lod2MultiSurface>"]
+            )
+        ),
+    ))
+    .replace(
+        "xmlns:ade=",
+        "xmlns:con=\"http://www.opengis.net/citygml/construction/2.0\" xmlns:ade=",
+    )
+    .replace("/2.0\"", "/3.0\"")
+    .replace("opengis.net/gml\"", "opengis.net/gml/3.2\"");
+    let read = |text: &str| {
+        let city = read_city_gml(text.as_bytes()).unwrap();
+        let session = import_city_gml_session("a.gml", text.as_bytes()).unwrap();
+        let service = session
+            .service::<PropertyResolutionServiceHandle>()
+            .unwrap();
+        let id = ObjectId::new(SourceId::new("citygml", "a.gml").unwrap(), "B").unwrap();
+        let values: Vec<_> = ["owner", "error", "storeysAboveGround"]
+            .map(|name| {
+                match service.resolve(&PropertyRequest::try_new(id.clone(), None, name).unwrap()) {
+                    Ok(PropertyResolution::Present(found)) => {
+                        let property = found.property();
+                        (property.property_set.clone(), property.value.clone())
+                    }
+                    other => panic!("{name}: {other:?}"),
+                }
+            })
+            .to_vec();
+        let objects: Vec<_> = city
+            .objects()
+            .map(|(id, kind)| (id.to_owned(), kind.to_owned()))
+            .collect();
+        let children: Vec<_> = city.children("B").map(str::to_owned).collect();
+        let shape = city.shape("B", LodChoice::Highest, BASE).unwrap();
+        (
+            objects,
+            children,
+            values,
+            shape.lod,
+            shape.pieces.len(),
+            shape.pieces[0].positions.len(),
+        )
+    };
+    assert_eq!(read(&two), read(&three));
+}
+
+/// Version 3.0 puts air over a road, whose volume is no part of it, and names
+/// a group's members through roles.
+#[test]
+fn a_road_is_its_surfaces_and_a_role_its_member() {
+    let text = document(&format!(
+        "{}{}",
+        object(&format!(
+            r#"<tran:Road gml:id="W"><tran:section><tran:Section><tran:trafficSpace><tran:TrafficSpace>
+            <c:boundary><tran:TrafficArea><c:lod2MultiSurface><gml:MultiSurface>{}</gml:MultiSurface>
+            </c:lod2MultiSurface></tran:TrafficArea></c:boundary>
+            <c:lod2Solid>{}</c:lod2Solid></tran:TrafficSpace></tran:trafficSpace></tran:Section></tran:section></tran:Road>"#,
+            member(&polygon("p", &FACES[0])),
+            solid("air")
+        )),
+        object(
+            r##"<grp:CityObjectGroup gml:id="G"><grp:groupMember><grp:Role><grp:role>main</grp:role>
+            <grp:groupMember xlink:href="#W"/></grp:Role></grp:groupMember></grp:CityObjectGroup>"##
+        ),
+    ))
+    .replace(
+        "xmlns:ade=",
+        "xmlns:tran=\"http://www.opengis.net/citygml/transportation/2.0\" xmlns:ade=",
+    )
+    .replace("/2.0\"", "/3.0\"")
+    .replace("opengis.net/gml\"", "opengis.net/gml/3.2\"");
+    let text = text.replace(
+        "</c:CityModel>",
+        "<c:versionMember><v:Version xmlns:v=\"http://www.opengis.net/citygml/versioning/3.0\"/>\
+         </c:versionMember></c:CityModel>",
+    );
+    let session = import_city_gml_session("a.gml", text.as_bytes()).unwrap();
+    let issues = session
+        .service::<SourceIntegrityServiceHandle>()
+        .unwrap()
+        .issues(&SourceId::new("citygml", "a.gml").unwrap())
+        .unwrap();
+    assert_eq!(issues.len(), 1);
+    assert_eq!(issues[0].code, "citygml.feature-not-read");
+    assert_eq!(issues[0].message, "no `Version` is read");
+    let city = read_city_gml(text.as_bytes()).unwrap();
+    let shape = city.shape("W", LodChoice::Highest, BASE).unwrap();
+    assert_eq!((shape.pieces.len(), shape.pieces[0].solid), (1, false));
+    assert_eq!(shape.pieces[0].polygons.len(), 1);
+    assert_eq!(city.children("G").collect::<Vec<_>>(), ["W"]);
 }
 
 /// What an extension states of an object in `CityGML`'s own terms is read;

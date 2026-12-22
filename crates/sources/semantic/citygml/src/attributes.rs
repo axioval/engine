@@ -37,6 +37,21 @@ pub(crate) fn read(node: &Node) -> BTreeMap<(String, String), Attribute> {
                 .extend(plain);
         }
         generic(property, ATTRIBUTES, &mut stated);
+        for held in &property.children {
+            match (&*property.name, &*held.name) {
+                ("genericAttribute", _) => generic_3(held, ATTRIBUTES, &mut stated),
+                // Between which references it is measured is not carried.
+                ("height", "Height") => {
+                    if let Some(value) = held.child("value").and_then(plain) {
+                        stated
+                            .entry((ATTRIBUTES.to_owned(), "height".to_owned()))
+                            .or_default()
+                            .extend(value);
+                    }
+                }
+                _ => {}
+            }
+        }
     }
     stated
         .into_iter()
@@ -120,18 +135,61 @@ fn generic(property: &Node, set: &str, stated: &mut BTreeMap<(String, String), V
         }
         return;
     }
-    let value = property.child("value");
+    let kind = property.name.strip_suffix("Attribute").unwrap_or_default();
+    if let Some(typed) = typed(kind, property.child("value")) {
+        stated
+            .entry((set.to_owned(), name.to_owned()))
+            .or_default()
+            .push(typed);
+    }
+}
+
+/// The generic attribute `held`, as version 3.0 writes it: its name and value
+/// both elements, `<gen:StringAttribute><gen:name>…</gen:name><gen:value>…`.
+fn generic_3(held: &Node, set: &str, stated: &mut BTreeMap<(String, String), Vec<Typed>>) {
+    let Some(name) = held
+        .child("name")
+        .map(Node::text)
+        .filter(|name| held.space == Space::City(Module::Generics) && !name.is_empty())
+    else {
+        return;
+    };
+    if &*held.name == "GenericAttributeSet" {
+        if !is_reserved_set(name) {
+            for member in held
+                .children
+                .iter()
+                .filter(|child| &*child.name == "genericAttribute")
+                .flat_map(|child| &child.children)
+            {
+                generic_3(member, name, stated);
+            }
+        }
+        return;
+    }
+    let kind = held.name.strip_suffix("Attribute").unwrap_or_default();
+    if let Some(typed) = typed(&kind.to_ascii_lowercase(), held.child("value")) {
+        stated
+            .entry((set.to_owned(), name.to_owned()))
+            .or_default()
+            .push(typed);
+    }
+}
+
+/// A generic attribute's `value` by the `kind` its element states; `None` for
+/// no kind of one.
+fn typed(kind: &str, value: Option<&Node>) -> Option<Typed> {
     let text = value.map_or("", Node::text);
-    let typed = match &*property.name {
-        "stringAttribute" | "uriAttribute" | "dateAttribute" => {
+    Some(match kind {
+        "string" | "uri" | "date" | "code" => {
             Ok((PropertyValue::String(text.to_owned()), "string"))
         }
-        "intAttribute" => whole(text),
-        "doubleAttribute" => match numbers(text).as_deref() {
+        "int" => whole(text),
+        "double" => match numbers(text).as_deref() {
             Ok([value]) => Ok((PropertyValue::Decimal(*value), "number")),
             _ => Err(format!("is `{text}`, no number")),
         },
-        "measureAttribute" => {
+        "measure" => {
             let unit = value.and_then(|value| value.attribute(Key::Unit));
             match (numbers(text).as_deref(), unit) {
                 (Ok([value]), Some(unit)) => measure(*value, unit),
@@ -139,12 +197,8 @@ fn generic(property: &Node, set: &str, stated: &mut BTreeMap<(String, String), V
                 _ => Err(format!("is `{text}`, no number")),
             }
         }
-        _ => return,
-    };
-    stated
-        .entry((set.to_owned(), name.to_owned()))
-        .or_default()
-        .push(typed);
+        _ => return None,
+    })
 }
 
 /// The values stated under one name as one attribute: none is null, several

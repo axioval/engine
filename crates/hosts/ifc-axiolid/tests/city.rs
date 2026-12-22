@@ -207,8 +207,8 @@ fn city(bodies: &[Vec<[i64; 3]>], missing: &[&[usize]], map: Map) -> String {
     .to_string()
 }
 
-/// [`city`] as `CityGML`: the same buildings, every coordinate written out
-/// and every solid's faces shared with the walls that bound the building.
+/// [`city`] as `CityGML` 2.0: the same buildings, every coordinate written
+/// out and every solid's faces shared with the walls that bound the building.
 fn gml(bodies: &[Vec<[i64; 3]>], missing: &[&[usize]], map: Map) -> String {
     let written = |[x, y, z]: [i64; 3]| {
         let translate = map.translate().map(millimetres);
@@ -272,6 +272,32 @@ fn gml(bodies: &[Vec<[i64; 3]>], missing: &[&[usize]], map: Map) -> String {
          <gml:boundedBy><gml:Envelope srsName=\"urn:adv:crs:ETRS89_UTM32*DE_DHHN2016_NH\"/>\
          </gml:boundedBy>{objects}</CityModel>"
     )
+}
+
+/// A [`gml`] document in version 3.0, whose walls bound a space.
+fn gml_3(document: &str) -> String {
+    [
+        (
+            "<b:boundedBy><b:WallSurface>",
+            "<boundary><con:WallSurface>",
+        ),
+        (
+            "</b:WallSurface></b:boundedBy>",
+            "</con:WallSurface></boundary>",
+        ),
+        ("b:lod1", "lod1"),
+        ("CompositeSurface", "Shell"),
+        ("citygml/2.0", "citygml/3.0"),
+        (
+            "building/2.0\"",
+            "building/3.0\" xmlns:con=\"http://www.opengis.net/citygml/construction/3.0\"",
+        ),
+        ("opengis.net/gml\"", "opengis.net/gml/3.2\""),
+    ]
+    .iter()
+    .fold(document.to_owned(), |text, (two, three)| {
+        text.replace(two, three)
+    })
 }
 
 fn attached(ifc: &str, city: &str) -> (EvidenceSession, GeometryReport) {
@@ -432,10 +458,13 @@ fn every_distance_holds_the_one_computed_on_the_map() {
                 twins.extend(&blocks);
                 let model = ifc(&twins, map);
                 let (session, report) = attached(&model, &city(&bodies, &[], map));
-                let (written, again) = attached(&model, &gml(&bodies, &[], map));
-                assert_eq!(report.unmeasured, again.unmeasured);
                 let names: Vec<String> = (0..bodies.len()).map(|i| format!("n{i}")).collect();
-                alike(&session, &written, &names);
+                let two = gml(&bodies, &[], map);
+                for document in [gml_3(&two), two] {
+                    let (written, again) = attached(&model, &document);
+                    assert_eq!(report.unmeasured, again.unmeasured);
+                    alike(&session, &written, &names);
+                }
                 assert_eq!(report.unmeasured, [], "{map:?}");
                 assert_eq!(report.placed_sources[0].height_system, Some(7837));
                 let service = session.service::<ProximityServiceHandle>().unwrap();
@@ -535,11 +564,13 @@ fn an_open_buildings_distance_holds_the_whole_ones() {
         .collect();
     let model = ifc(&[subject], map);
     let (session, report) = attached(&model, &city(&bodies, &missing, map));
-    let (written, _) = attached(&model, &gml(&bodies, &missing, map));
     let names: Vec<String> = (0..bodies.len())
         .flat_map(|i| [format!("n{i}"), format!("o{i}")])
         .collect();
-    alike(&session, &written, &names);
+    let two = gml(&bodies, &missing, map);
+    for document in [gml_3(&two), two] {
+        alike(&session, &attached(&model, &document).0, &names);
+    }
     assert_eq!(report.unmeasured, []);
     assert_eq!(
         report.model_data.len(),

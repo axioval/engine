@@ -660,7 +660,7 @@ measures the bodies, and the host composes the two (see
 city objects under their ids, attributes as properties, parents and children
 as relationships, and the identity onto the reference system the file names as
 coordinate system. `axioval-cityjson` reads CityJSON 1.1 and 2.0 into it
-(`import_city_json_session`) and `axioval-citygml` CityGML 2.0
+(`import_city_json_session`) and `axioval-citygml` CityGML 2.0 and 3.0
 (`import_city_gml_session`), so a building is one object whichever encoding it
 came in. None depends on an IFC crate or a geometry
 kernel. A host that measures a city model reads the same bytes with

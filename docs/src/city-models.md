@@ -3,7 +3,7 @@
 Planning checks ask what stands around a building: how far the neighbours
 are, whether a crane reaches over them, how a parcel lies. The surroundings
 come as a city model, so the engine reads **CityJSON** 1.1 and 2.0 and
-**CityGML** 2.0 files as sources of a check, beside the IFC models:
+**CityGML** 2.0 and 3.0 files as sources of a check, beside the IFC models:
 
 ```bash
 axioval check --model building.ifc:architecture --model district.city.json:context \
@@ -47,15 +47,20 @@ ring of fewer than three vertices, a scale that is not positive.
 
 ## CityGML
 
-A CityGML 2.0 document is read into the same objects, named as CityJSON names
-them (`Room` is a `BuildingRoom`, `HollowSpace` a `TunnelHollowSpace`, an
-interior installation a `BuildingInstallation`). Three types CityJSON has no
-name for keep their own: `ReliefFeature`, `Track` and `TransportationComplex`.
+A CityGML 2.0 or 3.0 document is read into the same objects, named as CityJSON
+names them (`Room` is a `BuildingRoom`, `HollowSpace` a `TunnelHollowSpace`, an
+interior installation a `BuildingInstallation`). Types CityJSON has no name for
+keep their own: `ReliefFeature`, `Track`, `TransportationComplex`,
+`GenericUnoccupiedSpace` and `GenericLogicalSpace`.
 
 - **Bounding surfaces.** Walls, roofs, doors, windows and traffic areas are no
   objects. Their faces are the object's at their level of detail, unless a
   geometry of its own already states them, as a solid does that refers to its
   walls.
+- **Spaces.** Version 3.0 states objects as spaces with boundaries: the
+  boundaries are the bounding surfaces above, whether a building's walls or
+  the traffic areas of a road's sections. The volume of a traffic space is
+  the air over the road, no part of it, and is not read.
 - **References.** `xlink:href` is followed within the document. A group's
   members and a part stated elsewhere are related as if nested.
 - **Attributes.** Simple properties are attributes under their local names,
@@ -68,15 +73,19 @@ name for keep their own: `ReliefFeature`, `Track` and `TransportationComplex`.
   place in the document (`/cityObjectMember[3]/Building[1]`), and `integrity`
   warns of it (`citygml.object-without-id`): another export may number it
   differently.
-- **Not read:** a shape in a library file, a ring of curves, geometry an
-  extension states in its own terms. Such an object is unmeasured. Of a
+- **Versions.** The versions of an object that version 3.0's versioning
+  states are each an object, and a time series changes no attribute;
+  `integrity` names what is not read of them (`citygml.feature-not-read`).
+- **Not read:** a shape in a library file, a ring of curves or one that does
+  not end where it starts, geometry an extension states in its own terms.
+  Such an object is unmeasured. Of a
   terrain, only the `TINRelief` is read (`citygml.relief-not-read`).
 
 A document is refused as a whole, by name, when it declares a document type
 (so no entity is ever declared, fetched or expanded), nests elements more than
 256 deep, states two reference systems, refers to an element that is not there
-or to another file, or holds a reference leading back to itself, a ring that
-does not end where it starts, two elements with one id, or references that
+or to another file, or holds a reference leading back to itself, two elements
+with one id, a position that is no three finite numbers, or references that
 would multiply its faces beyond eight for each of its elements.
 
 ## Where it stands

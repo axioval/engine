@@ -415,7 +415,13 @@ fn a_neighbour_is_one_finding_in_either_format() {
     let mut case = Case::new("city-formats");
     case.write("model.ifc", &wall(DHHN2016));
     case.write("city.city.json", &neighbour(Some(COMPOUND)));
-    case.write("city.gml", &neighbour_gml(COMPOUND, ""));
+    let two = neighbour_gml(COMPOUND, "");
+    let three = two
+        .replace("bldg:lod2Solid", "lod2Solid")
+        .replace("/2.0\"", "/3.0\"")
+        .replace("opengis.net/gml\"", "opengis.net/gml/3.2\"");
+    case.write("city.gml", &two);
+    case.write("city3.gml", &three);
     for projection in ["horizontal", "minimum_3d"] {
         for minimum in [2.999, 3.0, 3.001, 4.999, 5.0, 5.001] {
             let mut run = |city: &'static str, key: &str| {
@@ -435,11 +441,13 @@ fn a_neighbour_is_one_finding_in_either_format() {
                 (output.status.code(), report, placed)
             };
             let (json_code, json, json_placed) = run("city.city.json", "cityjson");
-            let (gml_code, gml, gml_placed) = run("city.gml", "citygml");
-            assert!(matches!(json_code, Some(0 | 3 | 4)), "{json:#}");
-            assert_eq!(json_code, gml_code, "{minimum}: {gml:#}");
-            assert_eq!(json, gml, "{projection} {minimum}");
-            assert_eq!(json_placed["height_system"], gml_placed["height_system"]);
+            for written in ["city.gml", "city3.gml"] {
+                let (gml_code, gml, gml_placed) = run(written, "citygml");
+                assert!(matches!(json_code, Some(0 | 3 | 4)), "{json:#}");
+                assert_eq!(json_code, gml_code, "{minimum}: {gml:#}");
+                assert_eq!(json, gml, "{projection} {minimum}");
+                assert_eq!(json_placed["height_system"], gml_placed["height_system"]);
+            }
         }
     }
 }

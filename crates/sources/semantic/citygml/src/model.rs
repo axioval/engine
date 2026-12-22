@@ -40,7 +40,7 @@ impl From<Refusal> for CityGmlError {
 }
 
 /// The versions read.
-const VERSIONS: [&str; 1] = ["2.0"];
+const VERSIONS: [&str; 2] = ["2.0", "3.0"];
 
 /// Whether `bytes` are XML whose root element is of a `CityGML` namespace, of
 /// any version.
@@ -49,15 +49,15 @@ pub fn is_city_gml(bytes: &[u8]) -> bool {
     xml::is_city(bytes)
 }
 
-/// Reads a `CityGML` 2.0 document.
+/// Reads a `CityGML` 2.0 or 3.0 document.
 ///
 /// # Errors
 ///
 /// A file larger than [`MAX_BYTES`], not UTF-8 or not XML, of another version
 /// or none; a document type; elements nested too deep; two elements with one
 /// id; a reference to no element, out of the document, or leading back to
-/// itself; geometries in different reference systems; a ring that is not
-/// closed; what [`CityModel::new`] refuses.
+/// itself; geometries in different reference systems; what [`CityModel::new`]
+/// refuses.
 pub fn read_city_gml(bytes: &[u8]) -> Result<CityModel, CityGmlError> {
     if bytes.len() > MAX_BYTES {
         return Err(CityGmlError::TooLarge(bytes.len()));
@@ -68,7 +68,7 @@ pub fn read_city_gml(bytes: &[u8]) -> Result<CityModel, CityGmlError> {
         .find(|version| *version == document.version)
         .ok_or_else(|| {
             CityGmlError::Unsupported(format!(
-                "CityGML version {} is not read; version {} is",
+                "CityGML version {} is not read; versions {} are",
                 document.version,
                 VERSIONS.join(" and ")
             ))

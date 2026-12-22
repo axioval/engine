@@ -22,7 +22,7 @@ All notable changes are documented here. This project follows Semantic Versionin
   `UnavailableIcddContainerReader` and
   `ICDDAssemblyError::IntegrationUnavailable` are gone
   ([#200](https://github.com/axioval/engine/issues/200)).
-- CityGML 2.0 city models as sources of a check, in the new crate
+- CityGML 2.0 and 3.0 city models as sources of a check, in the new crate
   `axioval-citygml` (facade feature `citygml`), read into the same objects,
   attributes, relations and shapes as CityJSON, so a neighbour gives the same
   distances and findings in either. References between surfaces, implicit

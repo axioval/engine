@@ -1,7 +1,7 @@
 //! `CityGML` city models as evidence sources.
 //!
-//! [`import_city_gml_session`] reads a `CityGML` 2.0 document into an
-//! immutable [`EvidenceSession`], its city objects named and typed as
+//! [`import_city_gml_session`] reads a `CityGML` 2.0 or 3.0 document into
+//! an immutable [`EvidenceSession`], its city objects named and typed as
 //! `CityJSON` names them, so a building is one object whichever encoding it
 //! came in. [`read_city_gml`] gives the same document as a [`CityModel`] to a
 //! host that meshes it.

@@ -26,7 +26,8 @@ const FACES_PER_ELEMENT: usize = 8;
 pub(crate) enum Unread {
     /// The document is wrong, and is refused as a whole.
     Malformed(String),
-    /// The geometry is of a kind not read, so its object has no shape.
+    /// The geometry is of a kind not read, or bounds no surface as written, so
+    /// its object has no shape.
     Kind(String),
 }
 
@@ -329,7 +330,9 @@ impl<'a> Reader<'a> {
                         Unread::Malformed(why) => {
                             malformed(format!("a ring of {}: {why}", node.label()))
                         }
-                        kind @ Unread::Kind(_) => kind,
+                        Unread::Kind(why) => {
+                            Unread::Kind(format!("a ring of {}: {why}", node.label()))
+                        }
                     })?;
                 if context.flipped {
                     ring.reverse();
@@ -345,7 +348,9 @@ impl<'a> Reader<'a> {
         Ok(Polygon { outer, holes })
     }
 
-    /// A ring's vertices, the last, which repeats the first, left out.
+    /// A ring's vertices, the last, which repeats the first, left out. One
+    /// that does not close leaves its object without a shape: which edge
+    /// closes it, or which corner is missing, is not stated.
     fn ring(&mut self, ring: &Node, context: Context) -> Result<Vec<u32>, Unread> {
         let mut numbers = Vec::new();
         for positions in &ring.children {
@@ -384,13 +389,13 @@ impl<'a> Reader<'a> {
             .map(|point| pool.add(*point))
             .collect::<Result<Vec<u32>, Unread>>()?;
         if vertices.len() < 4 {
-            return Err(malformed(format!(
+            return Err(Unread::Kind(format!(
                 "it has {} positions, fewer than four",
                 vertices.len()
             )));
         }
         if vertices.pop().as_ref() != vertices.first() {
-            return Err(malformed("it does not end where it starts"));
+            return Err(Unread::Kind("it does not end where it starts".into()));
         }
         Ok(vertices)
     }

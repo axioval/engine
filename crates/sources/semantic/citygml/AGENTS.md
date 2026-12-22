@@ -1,6 +1,8 @@
 # `axioval-citygml`
 
-CityGML 2.0 read into `axioval-city`'s model (#543).
+CityGML 2.0 and 3.0 read into `axioval-city`'s model (#543). One reader for
+both: 3.0 names some properties differently and bounds spaces, and a document
+mixing the two is refused.
 
 - `src/xml.rs` reads the document defensively: UTF-8, elements told by
   namespace (never by prefix), no document type and so no entity, bounds on
@@ -15,7 +17,8 @@ CityGML 2.0 read into `axioval-city`'s model (#543).
 - `src/objects.rs` maps features onto CityJSON's object types. Walls, roofs,
   doors and traffic areas are bounding surfaces: their faces join the object
   where none of its own geometries states them (`Levels::finish`). A feature
-  without `gml:id` is named by its place in the document, and noted.
+  without `gml:id` is named by its place in the document, and noted. A
+  traffic space's own volume is air (`is_air`), never the road's.
 - `src/attributes.rs`: a measure is a quantity or unreadable, never a bare
   number.
 - Every `srsName` of the document must state one system

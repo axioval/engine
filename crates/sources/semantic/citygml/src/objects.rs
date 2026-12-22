@@ -26,11 +26,16 @@ fn kind(node: &Node) -> Option<&'static str> {
             "BuildingInstallation"
         }
         (Module::Building, "BuildingFurniture") => "BuildingFurniture",
-        (Module::Building, "Room") => "BuildingRoom",
+        (Module::Building, "Room" | "BuildingRoom") => "BuildingRoom",
+        (Module::Building, "BuildingConstructiveElement") => "BuildingConstructiveElement",
+        (Module::Building, "BuildingUnit") => "BuildingUnit",
+        (Module::Building, "Storey") => "BuildingStorey",
         (Module::Bridge, "Bridge") => "Bridge",
         (Module::Bridge, "BridgePart") => "BridgePart",
         (Module::Bridge, "BridgeInstallation" | "IntBridgeInstallation") => "BridgeInstallation",
-        (Module::Bridge, "BridgeConstructionElement") => "BridgeConstructiveElement",
+        (Module::Bridge, "BridgeConstructionElement" | "BridgeConstructiveElement") => {
+            "BridgeConstructiveElement"
+        }
         (Module::Bridge, "BridgeRoom") => "BridgeRoom",
         (Module::Bridge, "BridgeFurniture") => "BridgeFurniture",
         (Module::Tunnel, "Tunnel") => "Tunnel",
@@ -38,6 +43,9 @@ fn kind(node: &Node) -> Option<&'static str> {
         (Module::Tunnel, "TunnelInstallation" | "IntTunnelInstallation") => "TunnelInstallation",
         (Module::Tunnel, "HollowSpace") => "TunnelHollowSpace",
         (Module::Tunnel, "TunnelFurniture") => "TunnelFurniture",
+        (Module::Tunnel, "TunnelConstructiveElement") => "TunnelConstructiveElement",
+        (Module::Construction, "OtherConstruction") => "OtherConstruction",
+        (Module::Transportation, "Waterway") => "Waterway",
         (Module::Transportation, "Road") => "Road",
         (Module::Transportation, "Railway") => "Railway",
         (Module::Transportation, "Square") => "TransportSquare",
@@ -50,7 +58,9 @@ fn kind(node: &Node) -> Option<&'static str> {
         (Module::Vegetation, "PlantCover") => "PlantCover",
         (Module::LandUse, "LandUse") => "LandUse",
         (Module::CityFurniture, "CityFurniture") => "CityFurniture",
-        (Module::Generics, "GenericCityObject") => "GenericCityObject",
+        (Module::Generics, "GenericCityObject" | "GenericOccupiedSpace") => "GenericCityObject",
+        (Module::Generics, "GenericUnoccupiedSpace") => "GenericUnoccupiedSpace",
+        (Module::Generics, "GenericLogicalSpace") => "GenericLogicalSpace",
         (Module::CityObjectGroup, "CityObjectGroup") => "CityObjectGroup",
         _ => return None,
     })
@@ -64,17 +74,34 @@ const NO_CHILDREN: &[&str] = &[
     "generalizesTo",
     "opening",
     "parent",
+    "relatedTo",
 ];
 
-/// Whether a feature bounds an object: a wall, a roof, a door, a stretch of
-/// road.
+/// Whether a feature is a space of air over a road: version 3.0 bounds it
+/// below by the road's surfaces, and gives it a volume no part of the road.
+fn is_air(node: &Node) -> bool {
+    matches!(
+        &*node.name,
+        "TrafficSpace" | "AuxiliaryTrafficSpace" | "ClearanceSpace"
+    )
+}
+
+/// Whether a feature bounds an object, or holds what does: a wall, a roof, a
+/// door, a stretch of road.
 fn bounds(node: &Node) -> bool {
     matches!(node.space, Space::City(_))
         && (node.name.ends_with("Surface")
             || matches!(
                 &*node.name,
-                "Door" | "Window" | "TrafficArea" | "AuxiliaryTrafficArea"
-            ))
+                "Door"
+                    | "Window"
+                    | "TrafficArea"
+                    | "AuxiliaryTrafficArea"
+                    | "Marking"
+                    | "Section"
+                    | "Intersection"
+            )
+            || is_air(node))
 }
 
 /// The level of detail a property's name states, and what it calls the
@@ -180,6 +207,16 @@ fn find<'a>(
                 str::to_owned,
             );
             found.push((child, id, kind));
+        } else if &*node.name == "cityObjectMember" || child.space == Space::City(Module::Unread) {
+            // One note for each kind: a time series may have thousands.
+            let message = format!("no `{}` is read", child.name);
+            if !notes.iter().any(|note| note.message == message) {
+                notes.push(Note {
+                    code: "feature-not-read".into(),
+                    message,
+                    locator: path.clone(),
+                });
+            }
         } else if &*node.name == "reliefComponent" {
             notes.push(Note {
                 code: "relief-not-read".into(),
@@ -190,8 +227,10 @@ fn find<'a>(
                 locator: path.clone(),
             });
         }
-        // Nothing within a geometry is a feature.
-        if child.space != Space::Gml || &*child.name == "featureMember" {
+        // Nothing within a geometry is a feature, nor within one not read.
+        if (child.space != Space::Gml && child.space != Space::City(Module::Unread))
+            || &*child.name == "featureMember"
+        {
             find(child, path, found, notes);
         }
         path.truncate(length);
@@ -235,6 +274,30 @@ fn children<'a>(
             continue;
         }
         let referred = referred(property, reader)?;
+        // Version 3.0 gives a member a role, which names it in turn.
+        if let [role] = property.children.as_slice()
+            && &*role.name == "Role"
+        {
+            for member in role
+                .children
+                .iter()
+                .filter(|held| &*held.name == "groupMember")
+            {
+                let referred = self::referred(member, reader)?;
+                for feature in member.children.iter().chain(referred) {
+                    let id = ids.get(&std::ptr::from_ref(feature)).ok_or_else(|| {
+                        format!(
+                            "{} has the member {}, no city object",
+                            node.label(),
+                            feature.label()
+                        )
+                    })?;
+                    if known.insert(id) {
+                        children.push(id.clone());
+                    }
+                }
+            }
+        }
         for feature in property.children.iter().chain(referred) {
             if let Some(id) = ids.get(&std::ptr::from_ref(feature))
                 && known.insert(id)
@@ -277,6 +340,12 @@ fn own<'a>(
     for property in &node.children {
         let (lod, what) = if let Some((lod, what)) = level(&property.name) {
             (Some(lod), what)
+        } else if &*property.name == "pointCloud" {
+            stated.push(Stated {
+                lod: None,
+                kind: StatedKind::Pointwise,
+            });
+            continue;
         } else if &*property.name == "tin" {
             // A terrain states its level beside its surface.
             let lod = node.child("lod").and_then(|lod| Lod::parse(lod.text()));
@@ -329,7 +398,9 @@ fn bounding<'a>(
             }
             reader.within(feature, |reader| {
                 let mut stated = Vec::new();
-                own(feature, reader, &mut stated).map_err(Unread::Malformed)?;
+                if !is_air(feature) {
+                    own(feature, reader, &mut stated).map_err(Unread::Malformed)?;
+                }
                 for Stated { lod, kind } in stated {
                     match (lod, kind) {
                         (Some(lod), StatedKind::Surfaces(faces)) => {

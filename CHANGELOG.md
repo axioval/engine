@@ -224,9 +224,17 @@ All notable changes are documented here. This project follows Semantic Versionin
   extents decide distances from ends and edges both ways; what depends on the
   box around it (spacing, a mitred outline, supports) can only pass, unless
   the void is shown to be that box. This holds for a `Body` face set or B-rep
-  too, needs geometry, and a host authored as a face set stays not evaluated.
+  too, and needs geometry.
   `opening-area` and `empty-host` still need a stated section
   ([#473](https://github.com/axioval/engine/issues/473)).
+- `opening-zone` and `opening_placements` read a host authored as a face set or
+  B-rep, as Reference View exports write walls, from its measured body
+  instead of refusing it. Its axes come from its faces, never from its
+  placement alone. A host shown to fill its box but for its openings, cut out
+  of the mesh or not, is judged as the extrusion it stands for; of any other
+  only the box is used, which finds an opening outside it or too near its end
+  but passes none. A rule without a `host_selector` now has an unbounded
+  geometry reach ([#534](https://github.com/axioval/engine/issues/534)).
 - `rectangle_side` (length and width) reads a plain rectangular space in a
   building turned against the project's axes. The turned placement rounds the
   rectangle's corners, so the orientations along two neighbouring edges tied

@@ -214,6 +214,7 @@ impl PlacementMeasures {
             rule: &rule,
             config: &config,
             hosts: &hosts,
+            openings: None,
             bodies: Cow::Owned(BTreeMap::new()),
             placed: Cow::Owned(BTreeMap::new()),
             supports: None,

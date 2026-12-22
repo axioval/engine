@@ -45,6 +45,12 @@ struct Inset {
 }
 
 impl Inset {
+    /// How far the inset may be off where the host's span and depth may be
+    /// by `off`.
+    fn doubt(self, off: f64) -> f64 {
+        self.fraction * off
+    }
+
     fn length(self, span: f64, depth: f64) -> f64 {
         let reference = match self.of {
             Reference::Span => span,
@@ -157,17 +163,19 @@ enum Held {
 
 impl Zone {
     /// Where the opening lies against this zone.
-    fn holds(&self, sides: &[Side; 4], span: f64, depth: f64) -> Held {
+    fn holds(&self, sides: &[Side; 4], span: f64, depth: f64, off: f64) -> Held {
         let insets = [self.end, self.end, self.bottom, self.top];
         let mut missed = Vec::new();
         let mut open = false;
         for (index, (side, inset)) in sides.iter().zip(insets).enumerate() {
             let needed = inset.length(span, depth);
-            if reaches(side.clear, needed) {
+            let doubt = inset.doubt(off);
+            let clear = (side.clear.0 - doubt, side.clear.1 + doubt);
+            if reaches(clear, needed) {
                 continue;
             }
-            if misses(side.clear, needed) {
-                missed.push((index, side.clear, needed));
+            if misses(clear, needed) {
+                missed.push((index, clear, needed));
             } else {
                 open = true;
             }
@@ -248,7 +256,7 @@ impl Judge<'_, '_> {
         let mut nearest: Option<(&Zone, Vec<Miss>, Deviation)> = None;
         let mut undecided = Vec::new();
         for zone in zones {
-            match zone.holds(&sides, span, depth) {
+            match zone.holds(&sides, span, depth, 2.0 * host.doubt()) {
                 Held::Inside => return Ok(None),
                 Held::Undecided => undecided.push(zone.label.as_str()),
                 Held::Outside(misses, deviation) => {

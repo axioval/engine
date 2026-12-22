@@ -155,9 +155,11 @@ impl SupportConfig<'_> {
         };
         let (_, bounds) = host.axis(reference.axis(axes));
         let extent = bounds.1 - bounds.0;
+        // Each end of a measured host may be off.
+        let off = 2.0 * host.doubt();
         let floor = self.distance.unwrap_or(0.0);
-        let low = floor.max((extent.next_down() * ratio).next_down().max(0.0));
-        let high = floor.max((extent.next_up() * ratio).next_up());
+        let low = floor.max(((extent - off).next_down() * ratio).next_down().max(0.0));
+        let high = floor.max(((extent + off).next_up() * ratio).next_up());
         let scaled = format!(
             "{ratio} × the host's {} {}",
             reference.noun(),

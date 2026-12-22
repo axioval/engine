@@ -43,7 +43,8 @@ use axioval_ir::{Evidence, Object, ObjectId, QuantityDimension};
 use super::dimensions::{Applied, Selections};
 use super::supports::{Decided, Opening, Supports, SupportsRead};
 use super::{
-    Bodies, Config, Host, Judge, Placed, Placement, ROUNDING, Section, list, stated, stated_clear,
+    Bodies, Config, Host, Judge, Placed, Placement, ROUNDING, Section, Span, list, misses, stated,
+    stated_clear,
 };
 use crate::counts::Population;
 use crate::level_spacing::metres;
@@ -107,6 +108,7 @@ fn measure(call: &MeasuredCall, context: &RuleContext<'_>) -> Result<Run, Unavai
             rule: &rule,
             config: &config,
             hosts: &hosts,
+            openings: Some(&openings),
             bodies: Cow::Owned(BTreeMap::new()),
             placed: Cow::Owned(BTreeMap::new()),
             supports: None,
@@ -145,6 +147,7 @@ fn checks(run: &Run, opening: &Object, context: &RuleContext<'_>) -> Checks {
             rule: &run.rule,
             config: &config,
             hosts: &run.hosts,
+            openings: Some(&run.openings),
             bodies: Cow::Borrowed(&run.bodies),
             placed: Cow::Borrowed(&run.placed),
             supports: run.supported.as_deref().zip(config.supports.as_ref()).map(
@@ -361,25 +364,8 @@ impl Judge<'_, '_> {
         section: Section,
         locator: &str,
     ) -> (BTreeMap<&'static str, MemberValue>, bool) {
-        let axes = self.config.axes;
-        let (_, length_bounds) = host.axis(axes.length);
-        let (_, height_bounds) = host.axis(axes.height);
         let (outside_length, outside_height) = Self::beyond(placed);
-        let outside: Vec<String> = [
-            ("length", outside_length, placed.length, length_bounds),
-            ("height", outside_height, placed.height, height_bounds),
-        ]
-        .into_iter()
-        .filter(|(_, out, _, _)| *out)
-        .map(|(name, _, extent, bounds)| {
-            format!(
-                "along its {name} it spans {}, the host {} to {}",
-                Placed::spans(extent),
-                metres(bounds.0),
-                metres(bounds.1)
-            )
-        })
-        .collect();
+        let outside = self.outside(host, placed);
         let host_name = placed.host.local_id.as_str();
         let mut fields = BTreeMap::from([
             ("placed", truth(true, locator)),
@@ -411,25 +397,37 @@ impl Judge<'_, '_> {
             truth(false, locator)
         };
         fields.insert("inside", inside);
+        // Of a host known only by its box, too little room is still found;
+        // that nothing else is known of it is said once, of its inside.
+        let boxed = crosses && host.loose().is_some();
+        let held = |clear: Span, required: Option<f64>| {
+            !boxed || required.is_some_and(|required| misses(clear, required))
+        };
         if !outside_length
-            && !crosses
+            && (!crosses || boxed)
             && let Some(clear) = self.end_clearance(host, placed, section)
+            && held(clear, self.config.end_distance)
         {
             fields.insert("end", length(clear, locator));
             fields.insert("end_shown", text(stated_clear(clear)));
         }
-        if !outside_height && !crosses {
+        if !outside_height && (!crosses || boxed) {
             match self.edge_clearance(host, placed, section) {
                 Ok(Some(edge)) => {
-                    fields.insert("edge", length(edge.clear, locator));
-                    fields.insert("edge_words", text(edge.words()));
+                    if held(edge.clear, self.config.edge_distance) {
+                        fields.insert("edge", length(edge.clear, locator));
+                        fields.insert("edge_words", text(edge.words()));
+                    }
                 }
+                Err(_) if boxed => {}
                 Ok(None) => {}
                 Err((_, why)) => {
                     fields.insert("edge", undecided(why));
                 }
             }
-            self.far(placed, host, section, locator, &mut fields);
+            if !boxed {
+                self.far(placed, host, section, locator, &mut fields);
+            }
         }
         (fields, crosses)
     }

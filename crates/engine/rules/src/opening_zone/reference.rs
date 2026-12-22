@@ -66,6 +66,7 @@ impl RuleCapability for OpeningZone {
             rule,
             config: &config,
             hosts: &hosts,
+            openings: Some(&openings),
             bodies: Cow::Owned(BTreeMap::new()),
             placed: Cow::Owned(BTreeMap::new()),
             supports: support_population
@@ -149,24 +150,8 @@ impl Judge<'_, '_> {
             return;
         };
         let mut findings = Vec::new();
-        let (_, length_bounds) = host.axis(self.config.axes.length);
-        let (_, height_bounds) = host.axis(self.config.axes.height);
         let (outside_length, outside_height) = Self::beyond(placed);
-        let outside: Vec<String> = [
-            ("length", outside_length, placed.length, length_bounds),
-            ("height", outside_height, placed.height, height_bounds),
-        ]
-        .into_iter()
-        .filter(|(_, out, _, _)| *out)
-        .map(|(name, _, extent, bounds)| {
-            format!(
-                "along its {name} it spans {}, the host {} to {}",
-                Placed::spans(extent),
-                metres(bounds.0),
-                metres(bounds.1)
-            )
-        })
-        .collect();
+        let outside = self.outside(&host, placed);
         let section = placed.section(&host, self.config.axes);
         let mut crosses_outline = false;
         if outside.is_empty() {
@@ -186,15 +171,21 @@ impl Judge<'_, '_> {
                 None,
             ));
         }
+        // Of a host known only by its box, too little room is still found;
+        // that nothing else is known of it is said once, of its inside.
+        let boxed = crosses_outline && host.loose().is_some();
+        let skipped = crosses_outline && !boxed;
         if !outside_length
-            && !crosses_outline
+            && !skipped
             && let Err((reason, message)) = self.ends(&host, placed, section, &mut findings)
+            && !boxed
         {
             evaluation.push_object_not_evaluated(opening.id.clone(), reason, message);
         }
         if !outside_height
-            && !crosses_outline
+            && !skipped
             && let Err((reason, message)) = self.edges(&host, placed, section, &mut findings)
+            && !boxed
         {
             evaluation.push_object_not_evaluated(opening.id.clone(), reason, message);
         }

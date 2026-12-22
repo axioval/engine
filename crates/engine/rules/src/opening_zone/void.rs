@@ -46,7 +46,7 @@ use crate::support::{Unavailable, local_origin};
 /// taken as on it: far above the decimals a file rounds its points to. How
 /// far each lies off is counted, so the value only decides which surfaces
 /// are compared with their box, never how exactly.
-const ON_SIDE: f64 = 1e-4;
+pub(super) const ON_SIDE: f64 = 1e-4;
 
 /// A bound on how far placements round a point whose coordinates reach
 /// `magnitude`: 16 machine epsilons of it, as the geometry host bounds the
@@ -55,84 +55,62 @@ fn rounding(magnitude: f64) -> f64 {
     16.0 * f64::EPSILON * magnitude
 }
 
-/// The closed surface of an opening's void, in its source's local frame.
-pub(super) struct Void {
-    corners: Vec<Vector>,
-    triangles: Vec<[usize; 3]>,
-    origin: LocalOrigin,
+/// The closed surface of a measured body or void, in its source's local
+/// frame.
+pub(super) struct Surface {
+    pub(super) corners: Vec<Vector>,
+    pub(super) triangles: Vec<[usize; 3]>,
+    pub(super) origin: LocalOrigin,
     /// How far the true surface may lie from this one.
     deviation: f64,
-    evidence: Vec<Evidence>,
 }
 
-impl Void {
-    /// Measures the void of `object`, whose stated body `why` it is not
-    /// placed from the body set names.
-    pub(super) fn read(
+impl Surface {
+    /// The surface of `object`'s void, or of its material; an error says
+    /// why it cannot be measured.
+    pub(super) fn measured(
         context: &RuleContext<'_>,
-        object: &Object,
-        why: &str,
-        mut evidence: Vec<Evidence>,
+        object: &ObjectId,
+        void: bool,
     ) -> Result<Self, Unavailable> {
-        let refused = |reason: NotEvaluatedReason, cause: String| {
-            (reason, format!("{why}, and its void {cause}"))
-        };
-        let incomplete = |cause: &str| {
-            refused(
-                NotEvaluatedReason::IncompleteEvidence,
-                format!("cannot be measured: {cause}"),
-            )
-        };
+        let incomplete = |cause: &str| (NotEvaluatedReason::IncompleteEvidence, cause.to_owned());
         let service = context
             .services
             .get::<ProximityServiceHandle>()
             .ok_or_else(|| incomplete("no proximity service is registered"))?;
-        let surface = service
-            .measuring_voids()
-            .body_surface(&object.id)
-            .map_err(|error| {
-                let reason = match error {
-                    ProximityError::Unavailable
-                    | ProximityError::Refused(_)
-                    | ProximityError::NoBody => NotEvaluatedReason::IncompleteEvidence,
-                    _ => NotEvaluatedReason::InvalidEvidence,
-                };
-                refused(reason, format!("cannot be measured: {error}"))
-            })?;
-        stated_as_measured(context, &object.id)
-            .map_err(|(reason, cause)| refused(reason, format!("cannot be placed: {cause}")))?;
+        let service = if void {
+            service.measuring_voids()
+        } else {
+            service
+        };
+        let surface = service.body_surface(object).map_err(|error| {
+            let reason = match error {
+                ProximityError::Unavailable
+                | ProximityError::Refused(_)
+                | ProximityError::NoBody => NotEvaluatedReason::IncompleteEvidence,
+                _ => NotEvaluatedReason::InvalidEvidence,
+            };
+            (reason, error.to_string())
+        })?;
         let (corners, triangles) = welded(surface.positions(), surface.triangles());
         if !closed(&triangles) {
             return Err(incomplete("its surface is not closed"));
         }
-        // Positions are known within bounds only, so nothing read from them
-        // is cited as exact.
-        evidence.push(Evidence {
-            source: object.id.source.clone(),
-            locator: format!("measured-surface:{}", object.id),
-            exact: false,
-            witness: None,
-        });
         Ok(Self {
             corners,
             triangles,
-            origin: local_origin(context, &object.id.source),
+            origin: local_origin(context, &object.source),
             deviation: surface.fidelity().deviation_metres(),
-            evidence,
         })
     }
 
-    pub(super) fn evidence(&self) -> &[Evidence] {
-        &self.evidence
-    }
-
-    /// How far a corner's position against `host`, the host's section
-    /// origin in the local frame, may lie from the true one along any axis:
-    /// the surface's own deviation, and the rounding of the host's stated
-    /// origin, composed at model coordinates. A surface its host declares
-    /// off by rounding alone was placed through coordinates that large
-    /// (even where they cancel), and so was the host around it.
-    fn slack(&self, host: Vector) -> f64 {
+    /// How far a corner's position against `host`, a host's section origin
+    /// in the local frame, may lie from the true one along any axis: the
+    /// surface's own deviation, and the rounding of a stated position,
+    /// composed at model coordinates. A surface its host declares off by
+    /// rounding alone was placed through coordinates that large (even where
+    /// they cancel), and so was the host around it.
+    pub(super) fn slack(&self, host: Vector) -> f64 {
         let [east, north] = self.origin.metres();
         let magnitude = self
             .corners
@@ -149,15 +127,13 @@ impl Void {
         self.deviation + rounding(magnitude).max(placed)
     }
 
-    /// Lays the void against a host's `axes` (its length, its height and
-    /// through it) from its section origin `host` in model coordinates.
-    pub(super) fn lay(&self, host: Vector, axes: [Vector; 3]) -> Laid {
-        let host = self.origin.point_to_local(host);
-        let slack = self.slack(host);
+    /// The corners from `origin` along `axes`, and the span they reach
+    /// along each.
+    pub(super) fn along(&self, origin: Vector, axes: [Vector; 3]) -> (Vec<Vector>, [Span; 3]) {
         let placed: Vec<Vector> = self
             .corners
             .iter()
-            .map(|corner| axes.map(|axis| dot(axis, minus(*corner, host))))
+            .map(|corner| axes.map(|axis| dot(axis, minus(*corner, origin))))
             .collect();
         let spans = [0, 1, 2].map(|axis| {
             placed
@@ -166,7 +142,63 @@ impl Void {
                     (low.min(corner[axis]), high.max(corner[axis]))
                 })
         });
-        let off = off_box(&placed, &self.triangles, spans, slack);
+        (placed, spans)
+    }
+}
+
+/// What a position read from `object`'s surface cites: known within bounds
+/// only, so never exact.
+pub(super) fn cited(object: &ObjectId) -> Evidence {
+    Evidence {
+        source: object.source.clone(),
+        locator: format!("measured-surface:{object}"),
+        exact: false,
+        witness: None,
+    }
+}
+
+/// An opening's measured void.
+pub(super) struct Void {
+    surface: Surface,
+    evidence: Vec<Evidence>,
+}
+
+impl Void {
+    /// Measures the void of `object`, whose stated body `why` it is not
+    /// placed from the body set names.
+    pub(super) fn read(
+        context: &RuleContext<'_>,
+        object: &Object,
+        why: &str,
+        mut evidence: Vec<Evidence>,
+    ) -> Result<Self, Unavailable> {
+        let surface = Surface::measured(context, &object.id, true).map_err(|(reason, cause)| {
+            (
+                reason,
+                format!("{why}, and its void cannot be measured: {cause}"),
+            )
+        })?;
+        stated_as_measured(context, &object.id).map_err(|(reason, cause)| {
+            (
+                reason,
+                format!("{why}, and its void cannot be placed: {cause}"),
+            )
+        })?;
+        evidence.push(cited(&object.id));
+        Ok(Self { surface, evidence })
+    }
+
+    pub(super) fn evidence(&self) -> &[Evidence] {
+        &self.evidence
+    }
+
+    /// Lays the void against a host's `axes` (its length, its height and
+    /// through it) from its section origin `host` in model coordinates.
+    pub(super) fn lay(&self, host: Vector, axes: [Vector; 3]) -> Laid {
+        let host = self.surface.origin.point_to_local(host);
+        let slack = self.surface.slack(host);
+        let (placed, spans) = self.surface.along(host, axes);
+        let off = off_box(&placed, &self.surface.triangles, spans, slack);
         let shrunk = off.unwrap_or([0.0; 3]);
         let [length, height, through] = [0, 1, 2].map(|axis| {
             let (low, high) = spans[axis];
@@ -277,7 +309,7 @@ fn closed(triangles: &[[usize; 3]]) -> bool {
 /// one, `k` times and not at all by none: the opening holds the box shrunk
 /// by the returned distances. Collapsed or subdivided sides, overlapping
 /// triangles and the surface's orientation do not matter.
-fn off_box(
+pub(super) fn off_box(
     corners: &[Vector],
     triangles: &[[usize; 3]],
     spans: [Span; 3],

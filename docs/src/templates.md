@@ -2742,6 +2742,7 @@ literally (beams, webs and flanges, L sections, mitred and notched
 outlines, zones, the dimensioning table, supports by path and by contact,
 the minimum area, ducts through several beams); on openings placed from their
 measured voids in walls turned, tilted and far out
+and hosts read from their measured bodies, cut or not
 (`tests/opening_zone_void.rs`); by generated beams holding
 up to four holes of random place, outline and kind, hosted, unhosted or
 with a body the set cannot bound, beside random columns, under random end,

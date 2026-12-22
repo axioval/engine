@@ -194,6 +194,110 @@
       },
       "rule_id": "kl-wall-measured",
       "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
+          "locator": "axioval:derived.intersects:derived-from:ifc-step:bs-ifc2x3-building-structural.ifc/#970:4 candidate(s)",
+          "source": {
+            "document": "bs-ifc2x3-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "axioval:derived.intersects:ifc-step:bs-ifc2x3-building-structural.ifc/#970->ifc-step:bs-ifc2x3-building-structural.ifc/#153:separation=0.000000:penetration=0.000000",
+          "source": {
+            "document": "bs-ifc2x3-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "axioval:derived.intersects:ifc-step:bs-ifc2x3-building-structural.ifc/#970->ifc-step:bs-ifc2x3-building-structural.ifc/#685:separation=0.000000:penetration=0.000001",
+          "source": {
+            "document": "bs-ifc2x3-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:25c09f1ea35dbf51e88b8829c423b9ce13a8264e69c620e932859772937aa25b:body:#685:#697",
+          "source": {
+            "document": "bs-ifc2x3-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:25c09f1ea35dbf51e88b8829c423b9ce13a8264e69c620e932859772937aa25b:body:#685:#697:#698",
+          "source": {
+            "document": "bs-ifc2x3-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:25c09f1ea35dbf51e88b8829c423b9ce13a8264e69c620e932859772937aa25b:body:#970:#981",
+          "source": {
+            "document": "bs-ifc2x3-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:25c09f1ea35dbf51e88b8829c423b9ce13a8264e69c620e932859772937aa25b:body:#970:#981:#982",
+          "source": {
+            "document": "bs-ifc2x3-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": false,
+          "locator": "measured-surface:ifc-step:bs-ifc2x3-building-structural.ifc/#685",
+          "source": {
+            "document": "bs-ifc2x3-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": false,
+          "locator": "measured-surface:ifc-step:bs-ifc2x3-building-structural.ifc/#970",
+          "source": {
+            "document": "bs-ifc2x3-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": false,
+          "locator": "zone_checks;host_path=@host_path;host_selector=@host_selector;length_axis=@length_axis;height_axis=@height_axis;end_distance=@end_distance;edge_distance=@edge_distance;edge_distance_maximum=@edge_distance_maximum;maximum_edges=@maximum_edges;zone=@zone;opening_spacing=@opening_spacing;zones=@zones;minimum_opening_area=@minimum_opening_area;dimensions=@dimensions;support_path=@support_path;support_selector=@support_selector;support_gap=@support_gap;support_distance=@support_distance;support_distance_ratio=@support_distance_ratio;support_distance_reference=@support_distance_reference;support_clearance=@support_clearance;openings=@selection#2",
+          "source": {
+            "document": "bs-ifc2x3-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "83ba8ef0-f825-56b9-ba35-f14580047c2d",
+      "message": "opening is between 0 m and 0.064645 m from an end of its host #685; 0.2 m required",
+      "object_id": {
+        "local_id": "#970",
+        "source": {
+          "document": "bs-ifc2x3-building-structural.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#685",
+          "source": {
+            "document": "bs-ifc2x3-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "oz-beams",
+      "severity": "warning"
     }
   ],
   "not_evaluated": [
@@ -1216,7 +1320,7 @@
       }
     },
     {
-      "message": "host ifc-step:bs-ifc2x3-building-structural.ifc/#153: the host's body is a `brep`, not a straight extrusion",
+      "message": "whether it lies inside its host #153 is undecided: its host's body is read from its mesh, of which only the box around it is known: it does not fill that box, and no opening is stated that takes the rest",
       "object_id": {
         "local_id": "#1054",
         "source": {
@@ -1228,7 +1332,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "host ifc-step:bs-ifc2x3-building-structural.ifc/#309: the host's body is a `brep`, not a straight extrusion",
+      "message": "whether it lies inside its host #309 is undecided: its host's body is read from its mesh, of which only the box around it is known: it does not fill that box, and no opening is stated that takes the rest",
       "object_id": {
         "local_id": "#1054",
         "source": {
@@ -1240,7 +1344,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "host ifc-step:bs-ifc2x3-building-structural.ifc/#685: the host's body is a `brep`, not a straight extrusion",
+      "message": "whether it lies inside its host #685 is undecided: its host's body is read from its mesh, of which only the box around it is known: it does not fill that box, and no opening is stated that takes the rest",
       "object_id": {
         "local_id": "#1054",
         "source": {
@@ -1252,7 +1356,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "host ifc-step:bs-ifc2x3-building-structural.ifc/#463: the host's body is a `brep`, not a straight extrusion",
+      "message": "whether it lies inside its host #463 is undecided: its host's body is read from its mesh, of which only the box around it is known: it does not fill that box, and no opening is stated that takes the rest",
       "object_id": {
         "local_id": "#837",
         "source": {
@@ -1264,7 +1368,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "host ifc-step:bs-ifc2x3-building-structural.ifc/#153: the host's body is a `brep`, not a straight extrusion",
+      "message": "whether it lies inside its host #153 is undecided: its host's body is read from its mesh, of which only the box around it is known: it does not fill that box, and no opening is stated that takes the rest",
       "object_id": {
         "local_id": "#886",
         "source": {
@@ -1276,7 +1380,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "host ifc-step:bs-ifc2x3-building-structural.ifc/#309: the host's body is a `brep`, not a straight extrusion",
+      "message": "whether it lies inside its host #309 is undecided: its host's body is read from its mesh, of which only the box around it is known: it does not fill that box, and no opening is stated that takes the rest",
       "object_id": {
         "local_id": "#886",
         "source": {
@@ -1288,7 +1392,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "host ifc-step:bs-ifc2x3-building-structural.ifc/#685: the host's body is a `brep`, not a straight extrusion",
+      "message": "whether it lies inside its host #685 is undecided: its host's body is read from its mesh, of which only the box around it is known: it does not fill that box, and no opening is stated that takes the rest",
       "object_id": {
         "local_id": "#886",
         "source": {
@@ -1300,7 +1404,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "host ifc-step:bs-ifc2x3-building-structural.ifc/#153: the host's body is a `brep`, not a straight extrusion",
+      "message": "whether it lies inside its host #153 is undecided: its host's body is read from its mesh, of which only the box around it is known: it does not fill that box, and no opening is stated that takes the rest",
       "object_id": {
         "local_id": "#928",
         "source": {
@@ -1312,7 +1416,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "host ifc-step:bs-ifc2x3-building-structural.ifc/#153: the host's body is a `brep`, not a straight extrusion",
+      "message": "whether it lies inside its host #153 is undecided: its host's body is read from its mesh, of which only the box around it is known: it does not fill that box, and no opening is stated that takes the rest",
       "object_id": {
         "local_id": "#970",
         "source": {
@@ -1324,7 +1428,7 @@
       "rule_id": "oz-beams"
     },
     {
-      "message": "host ifc-step:bs-ifc2x3-building-structural.ifc/#685: the host's body is a `brep`, not a straight extrusion",
+      "message": "whether it lies inside its host #685 is undecided: its host's body is read from its mesh, of which only the box around it is known: it does not fill that box, and no opening is stated that takes the rest",
       "object_id": {
         "local_id": "#970",
         "source": {
@@ -1661,10 +1765,10 @@
     },
     {
       "checked": 6,
-      "failed": 0,
+      "failed": 1,
       "not_evaluated": 5,
       "rule_id": "oz-beams",
-      "status": "not_evaluated"
+      "status": "failed"
     },
     {
       "checked": 0,

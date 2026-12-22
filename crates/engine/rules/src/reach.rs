@@ -151,7 +151,7 @@ pub const CONDITIONAL_REACH: &[(&str, &str)] = &[
     ),
     (
         "axioval:capability.opening-zone",
-        "a rule stating `support_gap` without both a `host_selector` and a \
+        "a rule without a `host_selector`, or stating `support_gap` without a \
          `support_selector`: either defaults to every object",
     ),
     (

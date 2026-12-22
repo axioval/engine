@@ -529,6 +529,17 @@
         "opening_placements"
       ]
     },
+    "opening_zone::mesh_host::read::object_frame": {
+      "count": 1,
+      "searchOnly": "classification",
+      "reason": "tells which of the body's own axes a rule's axis names, only where the placement runs along one"
+    },
+    "opening_zone::mesh_host::unit::sqrt": {
+      "count": 1,
+      "providedBy": [
+        "opening_placements"
+      ]
+    },
     "opening_zone::spacing_of::hypot": {
       "count": 1,
       "providedBy": [
@@ -550,7 +561,7 @@
       "searchOnly": "candidate-filter",
       "reason": "the bounding boxes only propose the objects near enough to measure"
     },
-    "opening_zone::void::read::body_surface": {
+    "opening_zone::void::measured::body_surface": {
       "count": 1,
       "providedBy": [
         "opening_placements"

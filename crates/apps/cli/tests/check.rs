@@ -18627,6 +18627,176 @@ fn reference_view_openings_are_placed_as_their_extrusions_in_turned_walls() {
     }
 }
 
+/// A closed `IfcPolygonalFaceSet` body #14 of the wall 5 m long, 0.2 m thick
+/// and 3 m high, the boxes `holes` (x, then z) cut through it when `cut`, as
+/// a Reference View writes a voided wall: each face an outline with its
+/// holes as `IfcIndexedPolygonalFaceWithVoids`.
+fn wall_face_set(holes: &[[f64; 4]], cut: bool) -> String {
+    let holes = if cut { holes } else { &[] };
+    let mut points: Vec<String> = Vec::new();
+    // The ring of a rectangle on the near and the far face, by its corners.
+    let mut ring = |[x0, x1, z0, z1]: [f64; 4]| -> [Vec<usize>; 2] {
+        [0.0, 0.2].map(|y| {
+            [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
+                .map(|(x, z)| {
+                    points.push(format!("({x:?},{y:?},{z:?})"));
+                    points.len()
+                })
+                .to_vec()
+        })
+    };
+    let [near, far] = ring([0.0, 5.0, 0.0, 3.0]);
+    let rings: Vec<[Vec<usize>; 2]> = holes.iter().map(|hole| ring(*hole)).collect();
+    let listed = |ring: &[usize]| {
+        ring.iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join(",")
+    };
+    let reversed = |ring: &[usize]| ring.iter().rev().copied().collect::<Vec<_>>();
+    let face = |outer: &[usize], inner: Vec<Vec<usize>>| {
+        if inner.is_empty() {
+            return format!("IFCINDEXEDPOLYGONALFACE(({}))", listed(outer));
+        }
+        let inner: Vec<String> = inner
+            .iter()
+            .map(|ring| format!("({})", listed(ring)))
+            .collect();
+        format!(
+            "IFCINDEXEDPOLYGONALFACEWITHVOIDS(({}),({}))",
+            listed(outer),
+            inner.join(",")
+        )
+    };
+    let mut faces = vec![
+        face(
+            &near,
+            rings.iter().map(|[near, _]| reversed(near)).collect(),
+        ),
+        face(
+            &reversed(&far),
+            rings.iter().map(|[_, far]| far.clone()).collect(),
+        ),
+    ];
+    for i in 0..4 {
+        let next = (i + 1) % 4;
+        faces.push(face(&[near[next], near[i], far[i], far[next]], Vec::new()));
+        for [near, far] in &rings {
+            faces.push(face(&[near[i], near[next], far[next], far[i]], Vec::new()));
+        }
+    }
+    let ids: Vec<String> = (0..faces.len()).map(|i| format!("#{}", 600 + i)).collect();
+    let faces: Vec<String> = ids
+        .iter()
+        .zip(faces)
+        .map(|(id, face)| format!("{id}={face};\n"))
+        .collect();
+    format!(
+        "#13=IFCCARTESIANPOINTLIST3D(({}));\n{}#14=IFCPOLYGONALFACESET(#13,.T.,({}),$);\n",
+        points.join(","),
+        faces.concat(),
+        ids.join(",")
+    )
+}
+
+/// #534: a Reference View wall and its openings, all face sets, are judged
+/// as the same authored as extrusions, turned and far from the origin,
+/// whether or not the wall's face set has the openings cut out of it.
+#[test]
+fn reference_view_walls_and_openings_are_judged_as_their_extrusions() {
+    let metres = |value: f64| json!({"type": "quantity", "value": value, "unit": "m"});
+    let (sin, cos) = 30.0_f64.to_radians().sin_cos();
+    let far = [643_692.128_713, 5_649_156.756_632];
+    // The openings of `turned_wall_with_openings` but #400, #300 moved off
+    // the wall's foot.
+    let holes = [
+        [0.1, 1.1, 1.0, 2.2],
+        [1.3, 2.3, 1.0, 2.2],
+        [3.7, 4.7, 0.5, 2.1],
+    ];
+    let model = |site, turn, wall: Option<bool>| {
+        let model = turned_wall_with_openings(site, turn, wall.is_some());
+        // The door is lifted off the foot, and #400 left out, so every hole
+        // lies inside the wall's faces.
+        let cut = model.find("#401=").unwrap();
+        let model = format!("{}ENDSEC;\nEND-ISO-10303-21;\n", &model[..cut])
+            .replace("(5.2,0.2)", "(5.,0.2)")
+            .replace(
+                "(3.9,-0.1,0.0),(4.9,-0.1,0.0),(4.9,-0.1,2.1),(3.9,-0.1,2.1)",
+                "(3.7,-0.1,0.5),(4.7,-0.1,0.5),(4.7,-0.1,2.1),(3.7,-0.1,2.1)",
+            )
+            .replace(
+                "(3.9,0.3,0.0),(4.9,0.3,0.0),(4.9,0.3,2.1),(3.9,0.3,2.1)",
+                "(3.7,0.3,0.5),(4.7,0.3,0.5),(4.7,0.3,2.1),(3.7,0.3,2.1)",
+            )
+            .replace(
+                "#301=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,1.,2.1)",
+                "#301=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,1.,1.6)",
+            )
+            .replace(
+                "#302=IFCCARTESIANPOINT((4.4,0.3,1.05))",
+                "#302=IFCCARTESIANPOINT((4.2,0.3,1.3))",
+            );
+        let Some(cut) = wall else {
+            return model;
+        };
+        let (start, end) = (
+            model.find("#13=").unwrap(),
+            model.find("#15=IFCSHAPEREPRESENTATION").unwrap(),
+        );
+        format!(
+            "{}{}{}",
+            &model[..start],
+            wall_face_set(&holes, cut),
+            &model[end..]
+        )
+        .replace(
+            "(#5,'Body','SweptSolid',(#14))",
+            "(#5,'Body','Tessellation',(#14))",
+        )
+    };
+    for (index, (site, turn)) in [
+        ([0.0, 0.0], [1.0, 0.0]),
+        ([812.37, -1433.91], [0.6, 0.8]),
+        (far, [cos, sin]),
+        (far, [-0.8, 0.6]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let judged = |wall: Option<bool>| {
+            let case = Case::new(&format!("opening-zone-mesh-host-{index}-{wall:?}"));
+            let (output, result) = case.geometry_rule(
+                &model(site, turn, wall),
+                &[("opening", "IfcOpeningElement"), ("wall", "IfcWall")],
+                "axioval:capability.opening-zone",
+                &registry_signature("axioval:capability.opening-zone"),
+                entity("opening"),
+                json!({
+                    "host_path": {"type": "stringList", "value": ["IfcRelVoidsElement:backward"]},
+                    "host_selector": {"type": "selector", "value": entity("wall")},
+                    "length_axis": {"type": "string", "value": "profile-x"},
+                    "height_axis": {"type": "string", "value": "extrusion"},
+                    "end_distance": metres(0.35),
+                    "edge_distance": metres(0.85),
+                    "opening_spacing": metres(0.3),
+                }),
+            );
+            assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
+            assert_eq!(
+                result["report"]["not_evaluated"],
+                json!([]),
+                "{site:?} {turn:?} {wall:?}: {result:#}"
+            );
+            finding_messages(&result)
+        };
+        let extruded = judged(None);
+        assert_eq!(extruded.len(), 7, "{extruded:?}");
+        assert_eq!(judged(Some(true)), extruded, "{site:?} {turn:?}");
+        assert_eq!(judged(Some(false)), extruded, "{site:?} {turn:?}");
+    }
+}
+
 /// An opening whose `Reference` is no closed solid has no void to place it
 /// by (#473): not evaluated, naming the open surface.
 #[test]

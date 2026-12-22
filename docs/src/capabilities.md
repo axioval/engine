@@ -2075,9 +2075,9 @@ A row whose opening's host holds no target is not judged. The nearest sure targe
 
 Every opening is checked to lie within its host's face along both axes (`opening lies partly outside its host #10: along its length it spans 1.7 m to 2.7 m, the host -2.5 m to 2.5 m`). An opening reaching past a face of its host by no more than 10 µm, the depth within which the geometry's cut test takes an opening as touching its host, lies flush on that face: inside, its extent taken to end there (a door whose bottom is 1 µm below its wall's by a placement's rounding is 0 m from the bottom edge). One reaching surely further lies outside, and one past the face by 10 µm within the rounding of placements is not evaluated. Each declared zone is its own finding. Findings relate the host, and a spacing finding the openings too close.
 
-The host is read from the reserved body set, never from a mesh, and so is an opening the set states as a straight extrusion; any other opening is placed from its measured void ([below](#openings-placed-from-their-measured-void)). They are judged only where they can be soundly:
+A host and an opening the reserved body set states as straight extrusions are read from it, never from a mesh; any other opening is placed from its measured void ([below](#openings-placed-from-their-measured-void)), any other host read from its measured body ([below](#hosts-read-from-their-measured-body)). They are judged only where they can be soundly:
 
-- the host must be one straight extrusion, perpendicular to its profile, of a family whose outline the set bounds (rectangles, circles, ellipses and the I, asymmetric I, T, U, C, Z and L sections, centred on their position) or of a free outline the set states as vertices (`Profile.OutlineX`, `Profile.OutlineY`, and its voids'), which must be one region: no edge crossing another, every void inside the outline;
+- a host read from the set must be one straight extrusion, perpendicular to its profile, of a family whose outline the set bounds (rectangles, circles, ellipses and the I, asymmetric I, T, U, C, Z and L sections, centred on their position) or of a free outline the set states as vertices (`Profile.OutlineX`, `Profile.OutlineY`, and its voids'), which must be one region: no edge crossing another, every void inside the outline;
 - an opening read from the set must be one straight extrusion of a rectangle, rounded rectangle, circle, ellipse or free outline. Its extent along each face axis is exact: the reach of its outline in that direction, swept along its extrusion, even when it is tilted.
 - an outline with a curved edge states no vertices, so a host or opening of one is not evaluated.
 - an L section is a polygon: a parameterised one (legs `Thickness` thick along its low X and Y sides, without fillet, rounded edges or sloped legs, which leave only its box) or a free outline of six vertices whose edges run along X and Y, its legs as thick as they are (a non-uniform L, such as a precast ledger beam). Its web is the leg spanning the whole height, and its web zone the part of the height beside the notch the L leaves out, clear of the other leg. An opening through the web leaves the host where the web ends: past it lies the notch, not the host's outline.
@@ -2111,7 +2111,25 @@ Every position read from the surface is an interval: the surface's own chord dev
 
 A void is shown to be a box where every corner of its closed surface lies within 0.1 mm of a side of the box around it, every triangle lies in one side, and the surface encloses a volume: a closed surface within a box's boundary that encloses anything covers the whole boundary. The most a corner lies off its side widens the intervals. An arched, pointed or skewed void is no box, and what its box alone would find is not evaluated, saying so.
 
-The host and the opening must be placed by plain local placements, the ones the object-frame service answers for: along a curve, the frame a file caches and the one the geometry derives may differ. An opening the body set refuses, or one with no body, is not evaluated as before. Evidence of a placement read from a void is not exact. The host must still be a straight extrusion: a wall exported as a face set leaves its openings not evaluated.
+The host and the opening must be placed by plain local placements, the ones the object-frame service answers for: along a curve, the frame a file caches and the one the geometry derives may differ. An opening the body set refuses, or one with no body, is not evaluated as before. Evidence of a placement read from a void is not exact.
+
+#### Hosts read from their measured body
+
+A host whose body is a face set, a B-rep or several items is read from its measured surface ([#534](https://github.com/axioval/engine/issues/534)), as Reference View exports write walls, with their openings cut out of the mesh or not.
+
+**Its axes** are read from the body: the three directions square to each other along which most of its faces look, never the placement's, which a file may leave unturned under a turned body. Where another set has nearly as much area of its own, the host is not evaluated. The rule's names then mean what they would on an extrusion of that body:
+
+| `extrusion` named as | Length | Height | Through |
+|---|---|---|---|
+| `height_axis` (a wall raised from its plan) | the longer level side | the upright side (leaning at most 30°) | the shorter level side |
+| `length_axis` (a beam) | the longest side | the more upright of the others | the level one |
+| neither (a slab) | the remaining side, or the placement's own X or Y where none is upright | the upright side, or the placement's | the thinnest side |
+
+One side counts as longer when it is by half again; closer ones are told apart only by the placement running along the longer one, and otherwise the host is not evaluated, naming the side in doubt.
+
+**What it is known by.** The box around the host along those axes is always known. The host is judged as an extrusion, both ways, where it is shown to fill that box but for its openings: an uncut one as an opening's void is shown to be a box, a cut one where every face inside the box lies in a face of the void of one of the openings the source states of it, looking into it, those voids are convex and apart, and the volumes of host and voids make up the box's (short of it by no more than the doubt of the surfaces, at most a litre, which only a piece walled off by openings on every open side could hide). Of any other host (a gable wall, a profiled beam, one with a hole no opening states) only the box counts, and only for what it proves: an opening past it lies outside, and one too near its side is too near the host's end, which is there or nearer (`opening is between 0 m and 0.1 m from an end`). Lying inside the host, zones and dimensions to its edges stay not evaluated, saying which face or part leaves the box unproven. `zone` `web` needs a stated section.
+
+An opening can take a whole end of its host with it, and the mesh then ends short of where the host did; a host whose openings, by their boxes, may cover a whole side is not evaluated. So is one with an opening that cannot be measured, or that is of a kind the rule does not select: a check meshes only the kinds its rules select, so a rule on such hosts should select openings by their type.
 
 `axioval:capability.opening-area` requires the openings of each selected host (a wall) to account for the difference between its stated gross and net side areas.
 

@@ -71,7 +71,7 @@ pub(crate) fn separation(a: [Span; 2], b: [Span; 2]) -> f64 {
 }
 
 /// One of the host's three axes.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Axis {
     Extrusion,
     ProfileX,
@@ -90,7 +90,7 @@ impl Axis {
         }
     }
 
-    fn index(self) -> usize {
+    pub(super) fn index(self) -> usize {
         match self {
             Self::Extrusion => 0,
             Self::ProfileX => 1,
@@ -111,7 +111,7 @@ impl Axis {
 
 /// The face a rule names: the host's length and height axes, and the third
 /// axis through the host.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct FaceAxes {
     pub(crate) length: Axis,
     pub(crate) height: Axis,
@@ -152,9 +152,56 @@ pub(crate) struct Host {
     leg: Option<Span>,
     pub(crate) family: String,
     pub(crate) evidence: Vec<Evidence>,
+    /// How it is known where it is read from its measured body.
+    pub(crate) measured: Option<Measured>,
+}
+
+/// A host read from its measured body (`mesh_host.rs`).
+pub(crate) struct Measured {
+    /// How far its axes' bounds and any position against them may be off.
+    pub(crate) doubt: f64,
+    /// Why it is not shown to fill its bounds, apart from its openings:
+    /// they hold it, and nothing more is known of its outline.
+    pub(crate) loose: Option<String>,
 }
 
 impl Host {
+    /// A host read from its measured body: from `origin`, along `axes` (its
+    /// extrusion, profile X and profile Y) within `bounds`.
+    pub(crate) fn measured(
+        origin: Vector,
+        axes: [Vector; 3],
+        bounds: [Span; 3],
+        kind: String,
+        measured: Measured,
+        evidence: Vec<Evidence>,
+    ) -> Self {
+        Self {
+            origin,
+            axes,
+            bounds,
+            outline: None,
+            web: None,
+            leg: None,
+            family: kind,
+            evidence,
+            measured: Some(measured),
+        }
+    }
+
+    /// How far a position against it may be off, beyond the opening's own
+    /// doubt.
+    pub(crate) fn doubt(&self) -> f64 {
+        self.measured
+            .as_ref()
+            .map_or(0.0, |measured| measured.doubt)
+    }
+
+    /// Why only its box is known, where it is.
+    pub(crate) fn loose(&self) -> Option<&str> {
+        self.measured.as_ref()?.loose.as_deref()
+    }
+
     pub(crate) fn axis(&self, axis: Axis) -> (Vector, Span) {
         (self.axes[axis.index()], self.bounds[axis.index()])
     }
@@ -259,6 +306,7 @@ pub(crate) fn read_host(context: &RuleContext<'_>, id: &ObjectId) -> Result<Host
             leg,
             family,
             evidence: Vec::new(),
+            measured: None,
         })
     })();
     match host {
@@ -384,6 +432,14 @@ pub(crate) struct Extent {
 }
 
 impl Extent {
+    /// The extent with every end known `by` less well.
+    pub(crate) fn widened(self, by: f64) -> Self {
+        Self {
+            inner: (self.inner.0 + by, self.inner.1 - by),
+            outer: (self.outer.0 - by, self.outer.1 + by),
+        }
+    }
+
     pub(crate) fn is_exact(self) -> bool {
         (self.outer.0 - self.inner.0).abs() <= ROUNDING
             && (self.outer.1 - self.inner.1).abs() <= ROUNDING

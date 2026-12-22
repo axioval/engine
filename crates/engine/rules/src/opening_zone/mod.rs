@@ -22,6 +22,7 @@ mod dimensions;
 pub(crate) mod face;
 mod lists;
 mod measured;
+mod mesh_host;
 mod outline;
 #[cfg(feature = "parity-reference")]
 pub(crate) mod reference;
@@ -72,8 +73,9 @@ static PLANS: crate::templates::Plans = crate::templates::Plans::new();
 ///
 /// Both bodies are read from the reserved body set (`axioval:body`), save an
 /// opening that is not one straight extrusion, which is placed from its
-/// measured void (`void.rs`, #473), every distance an interval judged as a
-/// whole: the host must be one straight extrusion perpendicular to its
+/// measured void (`void.rs`, #473), and a host that is not one, which is read
+/// from its measured body (`mesh_host.rs`, #534), every distance an interval
+/// judged as a whole: a stated host must be one straight extrusion perpendicular to its
 /// profile, of a profile family whose outline the set bounds (rectangles,
 /// circles, ellipses and the I, T, U, C, Z and L sections, centred on their
 /// position, and free outlines of straight edges, with or without voids);
@@ -134,10 +136,9 @@ struct Config<'a> {
     host_selector: &'a Selector,
     axes: FaceAxes,
     // The template bounds by the rule's own parameters; the reference
-    // reads them here.
-    #[cfg(feature = "parity-reference")]
+    // reads them here, and a host known only by its box is held to them
+    // here for what is surely too near it.
     end_distance: Option<f64>,
-    #[cfg(feature = "parity-reference")]
     edge_distance: Option<f64>,
     /// The largest distance allowed from the low and the high edge.
     edge_maximum: Option<(f64, bool, bool)>,
@@ -191,18 +192,11 @@ impl<'a> Config<'a> {
             .unwrap_or(&Selector::All);
         let end_distance = distance(&parameters, "end_distance")?;
         let edge_distance = distance(&parameters, "edge_distance")?;
-        // Only the parity reference keeps the end and edge distances; the
-        // template bounds by the rule's own, and they are read here to
-        // refuse a bad declaration.
-        #[cfg(not(feature = "parity-reference"))]
-        let _ = (end_distance, edge_distance);
         Ok(Self {
             hosts,
             host_selector,
             axes,
-            #[cfg(feature = "parity-reference")]
             end_distance,
-            #[cfg(feature = "parity-reference")]
             edge_distance,
             edge_maximum: match (
                 distance(&parameters, "edge_distance_maximum")?,
@@ -262,26 +256,26 @@ pub(crate) fn check_arguments(
 }
 
 impl RuleCapability for OpeningZone {
-    /// The openings the rule selects, through the proximity service: one the
-    /// body set does not place is placed from its measured void (#473),
-    /// while hosts and supports are read from the body set. With
-    /// `support_gap` (#448) contact with supports is measured on the hosts
-    /// and supports their selectors pick too, and either defaults to every
-    /// object, so a rule stating it without both may ask anything.
+    /// The openings the rule selects and their hosts, through the proximity
+    /// service: a body the body set does not place is read from its measured
+    /// surface (#473, #534), a host's with those of its openings of the kinds
+    /// the rule selects (`Judge::may_measure`). With `support_gap` (#448)
+    /// contact with supports is measured on those their selector picks too.
+    /// Either selector defaults to every object, so a rule stating none may
+    /// ask anything.
     fn geometry_reach(&self, rule: &axioval_engine::CompiledRule) -> axioval_engine::GeometryReach {
-        if !crate::reach::states(rule, "support_gap") {
-            return crate::reach::selected(rule, &[], crate::reach::of![ProximityServiceHandle]);
-        }
+        let contact = crate::reach::states(rule, "support_gap");
         if !crate::reach::selects(rule, "host_selector")
-            || !crate::reach::selects(rule, "support_selector")
+            || contact && !crate::reach::selects(rule, "support_selector")
         {
             return axioval_engine::GeometryReach::Unbounded;
         }
-        crate::reach::selected(
-            rule,
-            &["host_selector", "support_selector"],
-            crate::reach::of![ProximityServiceHandle],
-        )
+        let selectors: &[&str] = if contact {
+            &["host_selector", "support_selector"]
+        } else {
+            &["host_selector"]
+        };
+        crate::reach::selected(rule, selectors, crate::reach::of![ProximityServiceHandle])
     }
 
     fn id(&self) -> &'static str {
@@ -398,9 +392,18 @@ struct Placed {
     /// How it lies against its host's box along the length and the height
     /// axis.
     fit: [Fit; 2],
-    /// What it is known by where it is placed from its measured void.
-    meshed: Option<String>,
+    /// What it is known by where it is placed from its measured void, or in
+    /// a host read from its measured body.
+    meshed: Option<Meshed>,
     evidence: Vec<Evidence>,
+}
+
+/// What a placement read from a measured surface is known by.
+#[derive(Clone)]
+struct Meshed {
+    why: String,
+    /// Whether only the host's box is known ([`face::Measured::loose`]).
+    boxed: bool,
 }
 
 /// How an opening's extent along one face axis lies against its host's.
@@ -505,13 +508,19 @@ impl Placed {
     fn bounds(&self) -> String {
         const BOUNDS: &str = "where it lies in the host's section is known only within bounds";
         match &self.meshed {
-            Some(meshed) => format!("{meshed}, so {BOUNDS}"),
+            Some(Meshed { why, .. }) => format!("{why}, so {BOUNDS}"),
             None => BOUNDS.to_owned(),
         }
     }
 
     /// Why it may cross its host's outline.
     fn may_cross(&self) -> String {
+        if let Some(Meshed { why, boxed: true }) = &self.meshed {
+            return format!(
+                "whether it lies inside its host {} is undecided: {why}",
+                self.host.local_id
+            );
+        }
         format!(
             "it may cross the edge of its host {}'s outline: {}",
             self.host.local_id,
@@ -531,8 +540,8 @@ impl Placed {
             "whether its area in its host {} is below `minimum_opening_area` is undecided: {}",
             self.host.local_id,
             self.meshed
-                .as_deref()
-                .unwrap_or("it is not extruded through the host")
+                .as_ref()
+                .map_or("it is not extruded through the host", |meshed| &meshed.why)
         )
     }
 
@@ -621,6 +630,9 @@ struct Judge<'r, 'c> {
     rule: &'r CompiledRule,
     config: &'r Config<'r>,
     hosts: &'r Population,
+    /// The openings the rule may select; none where every object's body may
+    /// be measured.
+    openings: Option<&'r Population>,
     /// The hosts' bodies and the openings' placements: owned while they
     /// are read and placed, borrowed once a rule's are kept.
     bodies: Cow<'r, Bodies>,
@@ -637,6 +649,11 @@ struct Judge<'r, 'c> {
 /// A host's body as read, kept for a run.
 #[derive(Hash, PartialEq, Eq)]
 struct HostRead(ObjectId);
+
+/// A host as read from its measured body, kept for a run: by the axes the
+/// rule names and the openings it may measure.
+#[derive(Hash, PartialEq, Eq)]
+struct MeshRead(ObjectId, FaceAxes, mesh_host::Openings);
 
 /// An opening's body as read, kept for a run.
 #[derive(Hash, PartialEq, Eq)]
@@ -677,14 +694,49 @@ impl Judge<'_, '_> {
         if let Some(known) = self.bodies.get(host) {
             return known.clone();
         }
-        let read = || read_host(self.context, host).map(Arc::new);
-        let read = if self.once_per_run {
-            MeasuredMemo::of(self.context.services, HostRead(host.clone()), read)
+        let read = if let Some((why, evidence)) = mesh_host::unswept(self.context, host) {
+            let axes = self.config.axes;
+            let openings =
+                mesh_host::Openings::of(self.context, host, |opening| self.may_measure(opening));
+            let key = MeshRead(host.clone(), axes, openings.clone());
+            let read = || {
+                mesh_host::read(self.context, host, &why, axes, &openings, evidence).map(Arc::new)
+            };
+            if self.once_per_run {
+                MeasuredMemo::of(self.context.services, key, read)
+            } else {
+                read()
+            }
         } else {
-            read()
+            let read = || read_host(self.context, host).map(Arc::new);
+            if self.once_per_run {
+                MeasuredMemo::of(self.context.services, HostRead(host.clone()), read)
+            } else {
+                read()
+            }
         };
         self.bodies.to_mut().insert(host.clone(), read.clone());
         read
+    }
+
+    /// Whether the rule's geometry reach holds `opening`'s body: a reach
+    /// bounds its selectors by type, so it holds every object of a kind the
+    /// rule may select; a path derived from geometry, and a measured list
+    /// read on its own (`openings` unstated), reach everything.
+    fn may_measure(&self, opening: &Object) -> bool {
+        let Some(openings) = self.openings else {
+            return true;
+        };
+        self.config
+            .hosts
+            .relationship
+            .contains(axioval_engine::DERIVED_RELATIONSHIP_PREFIX)
+            || openings
+                .matched
+                .iter()
+                .chain(&openings.undecided)
+                .filter_map(|id| self.context.project.object(id))
+                .any(|known| known.id.source == opening.id.source && known.kind() == opening.kind())
     }
 
     /// The opening's body, read once per run where the hosts' are.
@@ -707,7 +759,7 @@ impl Judge<'_, '_> {
             .into_iter()
             .map(|host| {
                 let body = body.clone()?;
-                self.place_in(host, &body, evidence.clone())
+                self.place_in(host, opening, &body, evidence.clone())
             })
             // An opening surely below the minimum area is left out.
             .filter_map(|placed| match placed {
@@ -723,23 +775,39 @@ impl Judge<'_, '_> {
     fn place_in(
         &mut self,
         host: ObjectId,
+        opening: &Object,
         body: &Body,
         mut evidence: Vec<Evidence>,
     ) -> Result<Option<Placed>, Unavailable> {
         let face = self.host_body(&host)?;
-        if let Body::Measured(_) = body {
-            void::stated_as_measured(self.context, &host).map_err(|(reason, why)| {
-                (
-                    reason,
-                    format!("its measured void cannot be placed in its host {host}: {why}"),
-                )
-            })?;
+        // Positions stated and measured meet: both must stand in one frame.
+        if matches!(body, Body::Measured(_)) || face.measured.is_some() {
+            for (object, what) in [(&host, "in its host"), (&opening.id, "from its body")] {
+                void::stated_as_measured(self.context, object).map_err(|(reason, why)| {
+                    (
+                        reason,
+                        format!("it cannot be placed {what} {object}: {why}"),
+                    )
+                })?;
+            }
         }
         let axes = self.config.axes;
         let (length_axis, length_bounds) = face.axis(axes.length);
         let (height_axis, height_bounds) = face.axis(axes.height);
         let (through, _) = face.axis(axes.through());
-        let laid = body.lay(face.origin, [length_axis, height_axis, through], axes);
+        let mut laid = body.lay(face.origin, [length_axis, height_axis, through], axes);
+        if let Some(measured) = &face.measured {
+            // Its bounds are known no better than the host's body.
+            for extent in [&mut laid.length, &mut laid.height, &mut laid.through] {
+                *extent = extent.widened(measured.doubt);
+            }
+            laid.meshed = measured.loose.clone().or(laid.meshed).or_else(|| {
+                Some(format!(
+                    "its host is read from its measured body, known within {}",
+                    metres(measured.doubt)
+                ))
+            });
+        }
         let (length, length_fit) = fit(laid.length, length_bounds);
         let (height, height_fit) = fit(laid.height, height_bounds);
         let mut may_be_small = false;
@@ -765,7 +833,10 @@ impl Judge<'_, '_> {
             section_exact: laid.section_exact,
             may_be_small,
             fit: [length_fit, height_fit],
-            meshed: laid.meshed,
+            meshed: laid.meshed.map(|why| Meshed {
+                why,
+                boxed: face.loose().is_some(),
+            }),
             evidence,
         }))
     }
@@ -776,6 +847,34 @@ impl Judge<'_, '_> {
         (placed.fit[0] == Fit::Beyond, placed.fit[1] == Fit::Beyond)
     }
 
+    /// Where the opening surely reaches past its host's box, as a finding
+    /// words it, along each axis it does.
+    fn outside(&self, host: &Host, placed: &Placed) -> Vec<String> {
+        self.reaching(host, placed, Fit::Beyond)
+    }
+
+    /// The axes along which the opening lies against its host's box as
+    /// `fit`, with both spans.
+    fn reaching(&self, host: &Host, placed: &Placed, fit: Fit) -> Vec<String> {
+        [
+            ("length", placed.length, self.config.axes.length),
+            ("height", placed.height, self.config.axes.height),
+        ]
+        .into_iter()
+        .zip(placed.fit)
+        .filter(|(_, found)| *found == fit)
+        .map(|((name, extent, axis), _)| {
+            let (_, bounds) = host.axis(axis);
+            format!(
+                "along its {name} it spans {}, the host {} to {}",
+                Placed::spans(extent),
+                metres(bounds.0),
+                metres(bounds.1)
+            )
+        })
+        .collect()
+    }
+
     /// Why whether the opening lies inside its host's box is undecided:
     /// reaching surely past it along no axis, along one it reaches past by
     /// about [`FLUSH`], so it may lie flush or not. None where it is
@@ -784,24 +883,7 @@ impl Judge<'_, '_> {
         if placed.fit.contains(&Fit::Beyond) {
             return None;
         }
-        let axes = [
-            ("length", placed.length, self.config.axes.length),
-            ("height", placed.height, self.config.axes.height),
-        ];
-        let open: Vec<String> = axes
-            .into_iter()
-            .zip(placed.fit)
-            .filter(|(_, fit)| *fit == Fit::Open)
-            .map(|((name, extent, axis), _)| {
-                let bounds = host.axis(axis).1;
-                format!(
-                    "along its {name} it spans {}, the host {} to {}",
-                    Placed::spans(extent),
-                    metres(bounds.0),
-                    metres(bounds.1)
-                )
-            })
-            .collect();
+        let open = self.reaching(host, placed, Fit::Open);
         (!open.is_empty()).then(|| {
             format!(
                 "whether it lies partly outside its host {} is undecided: {}, past it by \
@@ -810,7 +892,7 @@ impl Judge<'_, '_> {
                 open.join("; "),
                 metres(FLUSH),
                 if placed.meshed.is_some() {
-                    "the doubt of its measured void"
+                    "the doubt of what is measured"
                 } else {
                     "the rounding"
                 }
@@ -823,6 +905,10 @@ impl Judge<'_, '_> {
     /// host's section known only within bounds.
     fn crossing(host: &Host, section: Section) -> Option<bool> {
         let clear = |outline: &outline::Polygon, rect| outline.clearance(rect, 0).is_some();
+        // The box holds the host; what else it holds is not known.
+        if host.loose().is_some() {
+            return None;
+        }
         match &host.outline {
             None => Some(false),
             Some(outline) if clear(outline, section.outer) => Some(false),
@@ -842,8 +928,15 @@ impl Judge<'_, '_> {
     /// opening's own; to a free outline the most is known only of a
     /// rectangle the opening holds, and infinite without one. `None` when
     /// the outline passes through the outer rectangle, which is found apart;
-    /// where that is open ([`Section::open`]) the least is nothing.
+    /// where that is open ([`Section::open`]) the least is nothing. A host
+    /// of which only its box is known ends at the box's side or before it:
+    /// the distance to the side is the most, and an opening inside it may
+    /// be as near as it likes.
     fn clearance(host: &Host, axis: Axis, extent: Extent, section: Section) -> Option<[Span; 2]> {
+        if host.loose().is_some() {
+            let (low, high) = host.clearance(axis, extent.inner, section.outer)?;
+            return Some([(low.min(0.0), low), (high.min(0.0), high)]);
+        }
         let (low, high) = match host.clearance(axis, extent.outer, section.outer) {
             Some(clear) => clear,
             None if section.open && Self::crossing(host, section).is_none() => (0.0, 0.0),
@@ -894,6 +987,15 @@ impl Judge<'_, '_> {
     /// The web zone of the host, refused for a profile without one.
     fn web(host: &Host, placed: &Placed) -> Result<Span, Unavailable> {
         host.web.ok_or_else(|| {
+            if host.measured.is_some() {
+                return (
+                    NotEvaluatedReason::IncompleteEvidence,
+                    format!(
+                        "its host {}'s body is a `{}`, whose section states no flanges",
+                        placed.host.local_id, host.family
+                    ),
+                );
+            }
             (
                 NotEvaluatedReason::IncompleteEvidence,
                 format!(

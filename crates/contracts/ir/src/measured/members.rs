@@ -4425,7 +4425,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             subject: MeasuredSubject::Object,
             not_evaluated: &[
                 "whether a reached object is a host is undecided",
-                "the host is no straight extrusion the body set bounds",
+                "the host is neither a straight extrusion the body set bounds nor a body whose axes can be measured",
                 "the opening is neither such an extrusion nor a void that can be measured",
             ],
             label: &en_de("Opening placements", "Lagen einer Öffnung"),
@@ -6579,7 +6579,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             subject: MeasuredSubject::Object,
             not_evaluated: &[
                 "whether a reached object is a host is undecided",
-                "the host is no straight extrusion the body set bounds",
+                "the host is neither a straight extrusion the body set bounds nor a body whose axes can be measured",
                 "the opening is neither such an extrusion nor a void that can be measured",
                 "its area may be below the minimum",
                 "it may lie in a zone, or a dimension or support may be missed",

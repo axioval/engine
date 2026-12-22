@@ -16,6 +16,7 @@ EXPECTED = {
     "axioval-bcf",
     "axioval-bcf-api",
     "axioval-bcf-snapshot",
+    "axioval-cityjson",
     "axioval-cli",
     "axioval-engine",
     "axioval-export",

@@ -22,6 +22,22 @@ All notable changes are documented here. This project follows Semantic Versionin
   `UnavailableIcddContainerReader` and
   `ICDDAssemblyError::IntegrationUnavailable` are gone
   ([#200](https://github.com/axioval/engine/issues/200)).
+- CityJSON 1.1 and 2.0 city models as sources of a check, in the new crate
+  `axioval-cityjson` (facade feature `cityjson`): city objects with their
+  attributes, parents and children, given to `check --model` like an IFC file.
+  With `--geometry` a city model is placed beside the IFC model where both
+  name one plan system by its EPSG code, applying the map conversion's offset,
+  turn and scale, so a building's distance to its neighbours is measured. No
+  coordinate is converted between systems; without one map its objects are
+  unmeasured with the reason, and where the height systems differ or are
+  unstated only plan distances are measured. `--city-lod` picks the level of
+  detail, and the result's additive `geometry.placed_sources` records each
+  placement. New: `ReferenceSystem`, `MapConversion::heights`,
+  `with_height_reference` and `with_source_unit`,
+  `EvidenceSession::with_placed_sources`, `ProximityService::bounds_in_plan`,
+  `AxiolidGeometry::with_plan_bodies`, `Options::with_city_lod` and
+  `GeometryReport::placed_sources`
+  ([#192](https://github.com/axioval/engine/issues/192)).
 - A map conversion whose scale only converts units, such as 0.001 from a
   model in millimetres to a map in metres, places context zones, the terrain
   and city models; it was refused before

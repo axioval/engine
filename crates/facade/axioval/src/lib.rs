@@ -10,7 +10,8 @@
 //! shares the facade's `axioval-ir` types. Host compositions
 //! of several adapters come from the host layer: `ifc_geometry` (feature
 //! `ifc-geometry`) meshes IFC bodies and registers them as the Axiolid
-//! geometry services of an IFC session.
+//! geometry services of an IFC session, with `CityJSON` city models
+//! (feature `cityjson`) placed beside them.
 #![forbid(unsafe_code)]
 
 pub use axioval_engine as engine;
@@ -25,6 +26,8 @@ pub use axioval_bcf as bcf;
 pub use axioval_bcf_api as bcf_api;
 #[cfg(feature = "bcf-snapshot")]
 pub use axioval_bcf_snapshot as bcf_snapshot;
+#[cfg(feature = "cityjson")]
+pub use axioval_cityjson as cityjson;
 #[cfg(feature = "ifc-geometry")]
 pub use axioval_host_ifc_axiolid as ifc_geometry;
 #[cfg(feature = "html")]

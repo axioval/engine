@@ -15,6 +15,7 @@ axioval-ir.workspace = true
 axioval-rules.workspace = true
 axioval-ifc = { workspace = true, optional = true }
 axioval-axiolid = { workspace = true, optional = true }
+axioval-cityjson = { workspace = true, optional = true }
 axioval-icdd = { workspace = true, optional = true }
 axioval-bcf = { workspace = true, optional = true }
 axioval-bcf-api = { workspace = true, optional = true }
@@ -41,6 +42,7 @@ axiolid-overlay.workspace = true
 default = []
 ifc = ["dep:axioval-ifc"]
 axiolid = ["dep:axioval-axiolid"]
+cityjson = ["dep:axioval-cityjson"]
 icdd = ["dep:axioval-icdd"]
 # Output sinks follow the same rule: one feature per exchange format.
 bcf = ["dep:axioval-bcf"]
@@ -63,8 +65,9 @@ mcs = ["dep:axioval-mcs"]
 # (`axioval-host-ifc-axiolid`, the bridge `check --geometry` runs), with the
 # IFC adapter to import the sessions it attaches to. The bridge pins the
 # Axiolid and IFC geometry versions, so a host takes this one feature and no
-# kernel dependency of its own.
-ifc-geometry = ["ifc", "dep:axioval-host-ifc-axiolid"]
+# kernel dependency of its own. It also places and meshes the CityJSON sources
+# of such a session, imported through `cityjson`.
+ifc-geometry = ["ifc", "cityjson", "dep:axioval-host-ifc-axiolid"]
 
 [lints]
 workspace = true

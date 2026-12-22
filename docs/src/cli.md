@@ -436,6 +436,11 @@ states`) and the summary counts them, so a reader can tell an alignment
 declared from one read. Models placed far out are still measured about one
 local origin, the declared ones shifted by it as the first is.
 
+A model may be a CityJSON city model, told from an IFC file by its content.
+It is placed beside the first IFC model through the map both name, and
+`--city-lod` picks the level of detail its objects are measured at; see
+[City models beside a model](./city-models.md).
+
 ### Derived models
 
 Models are often derived from one another: a structural model exported

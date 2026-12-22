@@ -643,6 +643,7 @@ dependencies = [
  "axioval-bcf",
  "axioval-bcf-api",
  "axioval-bcf-snapshot",
+ "axioval-cityjson",
  "axioval-engine",
  "axioval-host-ifc-axiolid",
  "axioval-html",
@@ -723,6 +724,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "axioval-cityjson"
+version = "0.10.0"
+dependencies = [
+ "axioval-engine",
+ "axioval-ir",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+]
+
+[[package]]
 name = "axioval-cli"
 version = "0.10.0"
 dependencies = [
@@ -794,6 +807,7 @@ dependencies = [
  "axiolid-surface",
  "axiolid-topology",
  "axioval-axiolid",
+ "axioval-cityjson",
  "axioval-engine",
  "axioval-ifc",
  "axioval-ir",
@@ -803,6 +817,7 @@ dependencies = [
  "ifc-model",
  "ifc-spatial",
  "openbim-ifc",
+ "serde_json",
 ]
 
 [[package]]

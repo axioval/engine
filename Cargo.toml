@@ -40,6 +40,7 @@ axioval-ir = { path = "crates/contracts/ir", version = "0.10.0" }
 axioval-engine = { path = "crates/engine/core", version = "0.10.0" }
 axioval-rules = { path = "crates/engine/rules", version = "0.10.0" }
 axioval-ifc = { path = "crates/sources/semantic/ifc", version = "0.10.0" }
+axioval-cityjson = { path = "crates/sources/semantic/cityjson", version = "0.10.0" }
 axioval-axiolid = { path = "crates/sources/geometry/axiolid", version = "0.10.0" }
 axioval-icdd = { path = "crates/sources/assembly/icdd", version = "0.10.0" }
 axioval-bcf = { path = "crates/sinks/bcf", version = "0.10.0" }

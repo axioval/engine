@@ -32,6 +32,9 @@ One subdirectory per **kind of port** the engine exposes. A new backend is a
 new sibling directory — nothing outside it changes.
 
 - `semantic/ifc` (`axioval-ifc`) — IFC semantic source adapter.
+- `semantic/cityjson` (`axioval-cityjson`) — CityJSON city models: objects,
+  attributes, parents and children, and their surfaces as polygons for a
+  host to mesh; no IFC crate and no kernel (`SIDELESS_ADAPTERS`).
 - `geometry/axiolid` (`axioval-axiolid`) — Axiolid geometry adapter.
 - `assembly/icdd` (`axioval-icdd`) — ISO 21597-1 containers, read and
   written: a report's container and its links, the project assembly in one
@@ -102,12 +105,13 @@ for a combined adapter.
 
 - `ifc-axiolid` (`axioval-host-ifc-axiolid`) — the IFC→Axiolid geometry
   bridge (`attach`): IFC bodies meshed and registered as the Axiolid
-  geometry services of an IFC session.
+  geometry services of an IFC session, and CityJSON models placed beside
+  them through the map (`src/city.rs`).
 
 ## facade/ and apps/
 
 - `axioval` — feature-gated facade. One feature per source adapter or sink,
-  named for the format or library it adapts (`ifc`, `axiolid`, `icdd`, `bcf`,
+  named for the format or library it adapts (`ifc`, `cityjson`, `axiolid`, `icdd`, `bcf`,
   `bcf-api`, `bcf-snapshot`, `xlsx`, `html`), and one per host crate, named
   for what it gives a host (`ifc-geometry`).
 - `cli` (`axioval-cli`) — command-line frontend; takes the geometry bridge

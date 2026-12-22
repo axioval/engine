@@ -47,7 +47,7 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 use axioval::ifc_geometry as geometry;
 
 use axioval::{
-    bcf, bcf_snapshot,
+    bcf, bcf_snapshot, cityjson,
     engine::{
         DisciplineMap, DisciplineOrigin, DisciplineRule, EvidenceSession, ExecutionPlan,
         GeometryDemand, IntegritySeverity, LocationMethod, LocationPolicy,
@@ -309,6 +309,12 @@ struct CheckArgs {
     /// unmeasured. Off by default.
     #[arg(long, requires = "geometry")]
     declare_shared_frame: bool,
+    /// With `--geometry`, the level of detail the objects of `CityJSON` models
+    /// are measured at: `2` for the finest of level 2, `2.2` for exactly
+    /// that one. An object stating none of it is unmeasured. The highest
+    /// level each object states unless given.
+    #[arg(long, requires = "geometry", value_name = "LOD", value_parser = city_lod, default_value = "highest")]
+    city_lod: geometry::LodChoice,
     /// With `--geometry`, declare that one model was derived from another,
     /// naming both by file name: `DERIVED=ORIGINAL` (a model exported from
     /// another keeping copies of its objects, or another export of one
@@ -851,6 +857,15 @@ fn model_arg(value: &str) -> Result<ModelArg, String> {
     })
 }
 
+/// Parses `--city-lod`: `highest`, `X` or `X.Y`.
+fn city_lod(value: &str) -> Result<geometry::LodChoice, String> {
+    if value == "highest" {
+        return Ok(geometry::LodChoice::Highest);
+    }
+    geometry::LodChoice::parse(value)
+        .ok_or_else(|| "expected a level of detail such as `2` or `2.2`, or `highest`".into())
+}
+
 /// Parses `FIELD:PATTERN=DISCIPLINE`.
 ///
 /// The field is everything before the first `:` and the discipline
@@ -1245,6 +1260,17 @@ fn geometry_record(report: geometry::GeometryReport) -> digest::GeometryRecord {
             .collect(),
         local_origin: report.local_origin,
         declared_frame_sources: report.declared_frame_sources,
+        placed_sources: report
+            .placed_sources
+            .into_iter()
+            .map(|placed| digest::PlacedSourceRecord {
+                source: placed.source,
+                reference: placed.reference,
+                plan_system: placed.plan_system,
+                height_system: placed.height_system,
+                heights: placed.heights,
+            })
+            .collect(),
         superseded: report
             .superseded
             .into_iter()
@@ -1282,7 +1308,8 @@ fn geometry_options(
             DerivedMatch::IdOrGeometry => geometry::Matching::ByIdOrGeometry,
         })
         .with_derived_tolerance(args.derived_tolerance)
-        .with_reuse(!args.no_reuse);
+        .with_reuse(!args.no_reuse)
+        .with_city_lod(args.city_lod);
     let documents: Vec<&SourceId> = session
         .snapshots()
         .map(axioval::engine::SourceSnapshot::source)
@@ -2402,6 +2429,29 @@ fn table_csv(output: &CheckOutput, args: &ReportArgs) -> Result<String, Box<dyn 
     }
 }
 
+/// Notes on stderr which models are measured in another one's frame, and on
+/// whose word.
+fn note_frames(geometry: &digest::GeometryRecord) {
+    for source in &geometry.declared_frame_sources {
+        eprintln!(
+            "note: {source} is measured in the first model's frame as declared \
+             (--declare-shared-frame), not as its coordinate system states"
+        );
+    }
+    for placed in &geometry.placed_sources {
+        eprintln!(
+            "note: {} is placed beside {} in EPSG:{}{}",
+            placed.source,
+            placed.reference,
+            placed.plan_system,
+            placed
+                .heights
+                .as_ref()
+                .map_or_else(String::new, |why| format!("; heights: {why}"))
+        );
+    }
+}
+
 /// Diagnostics for stderr. A summary already groups integrity issues and
 /// states the counts, so with one only what it cannot show is repeated.
 fn warn(output: &CheckOutput, summarized: bool, unanchored: &[&ObjectId], unframed: &[&ObjectId]) {
@@ -2478,12 +2528,7 @@ fn warn(output: &CheckOutput, summarized: bool, unanchored: &[&ObjectId], unfram
                     count => format!(", {count} opening(s) of wholes subtracted from their parts"),
                 }
             );
-            for source in &geometry.declared_frame_sources {
-                eprintln!(
-                    "note: {source} is measured in the first model's frame as declared \
-                     (--declare-shared-frame), not as its coordinate system states"
-                );
-            }
+            note_frames(geometry);
             for unmeasured in &geometry.unmeasured {
                 eprintln!(
                     "warning: {} was not meshed: {}",
@@ -2577,7 +2622,8 @@ fn sources(models: &[ModelArg]) -> Result<(EvidenceSession, geometry::ModelBytes
     Ok((EvidenceSession::federate(members)?, bytes))
 }
 
-/// Imports the model at `path`, a STEP file or an ifcZIP archive, as the
+/// Imports the model at `path`, a STEP file, an ifcZIP archive or a
+/// `CityJSON` city model, as the
 /// source `document`, by default its file name, so a report does not depend
 /// on where the file was checked from. An archive's source is named by the
 /// archive and its model member (`m.ifczip/m.ifc`).
@@ -2607,6 +2653,11 @@ pub(crate) fn import(
     } else {
         (document.to_owned(), content)
     };
+    if cityjson::is_city_json(&content) {
+        let session = cityjson::import_city_json_session(document, &content)
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+        return Ok((session, content));
+    }
     let session = if ifc::is_ifc_xml(&content) {
         ifc::import_ifc_xml_session(document, &content)
     } else {

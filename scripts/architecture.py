@@ -20,6 +20,7 @@ import measurement_gate
 ADAPTER_CRATES = frozenset(
     {
         "axioval-ifc",
+        "axioval-cityjson",
         "axioval-axiolid",
         "axioval-icdd",
         "axioval-bcf",
@@ -48,6 +49,11 @@ ADAPTER_SIDES: dict[str, tuple[str, ...]] = {
     "IFC": ("axioval-ifc", "ifc-", "ifc_", "openbim-ifc", "openbim_ifc"),
     "Axiolid": ("axioval-axiolid", "axiolid-", "axiolid_"),
 }
+
+# Source adapters that read a format of their own and need neither side: they
+# may depend on no IFC library and on no kernel, whatever a feature is called.
+# A host crate meets them with the others.
+SIDELESS_ADAPTERS = frozenset({"axioval-cityjson"})
 
 # Narrow, per-crate allowances for a core crate that must read one external
 # format without adapting any source. Each entry names the exact dependencies
@@ -364,6 +370,11 @@ def adapter_side(name: str) -> str | None:
     return None
 
 
+def taken_sides(manifest: str) -> list[str]:
+    """The dependencies of `manifest` on either adapter side, tests included."""
+    return sorted(name for name in dependency_names(manifest) if adapter_side(name))
+
+
 def joined_sides(manifest: str, crate: str) -> list[str]:
     """Each way `manifest` joins the IFC and the Axiolid side at runtime.
 
@@ -599,6 +610,11 @@ def self_test() -> None:
         "axioval-axiolid",
     )
     assert "axioval-host-ifc-axiolid" in HOST_CRATES and len(HOST_CRATES) == 1
+    # An adapter of a format of its own takes no side at all.
+    assert not taken_sides('[dependencies]\naxioval-engine = "0.4"\nserde = "1"\n')
+    assert taken_sides('[dependencies]\naxiolid-core = "0.3"\n') == ["axiolid-core"]
+    assert taken_sides('[dev-dependencies]\nifc-step = "0.5"\n') == ["ifc-step"]
+    assert SIDELESS_ADAPTERS <= ADAPTER_CRATES
     # Composability: each bypass of the measurement gate is a rejected mutation.
     measurement_gate.self_test()
     # A capability without catalogue texts fails.
@@ -1135,6 +1151,12 @@ def check(root: Path) -> list[str]:
         manifest = crate_root / "Cargo.toml"
         for detail in joined_sides(manifest.read_text(encoding="utf-8"), crate):
             failures.append(f"{manifest.relative_to(root)}: {detail}")
+        if crate in SIDELESS_ADAPTERS:
+            for dependency in taken_sides(manifest.read_text(encoding="utf-8")):
+                failures.append(
+                    f"{manifest.relative_to(root)}: {crate} depends on no other adapter "
+                    f"side, but takes {dependency!r} (SIDELESS_ADAPTERS)"
+                )
     # The repository is public: a private party named in a tracked file is
     # disclosed the moment it is pushed, and deleting it later does not undo
     # the disclosure. Checked every run, not at release time.

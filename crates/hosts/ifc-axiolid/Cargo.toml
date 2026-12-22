@@ -17,6 +17,8 @@ axioval-engine.workspace = true
 axioval-ir.workspace = true
 axioval-rules.workspace = true
 axioval-ifc.workspace = true
+# City models placed beside the IFC models through their map (#192).
+axioval-cityjson.workspace = true
 axioval-axiolid.workspace = true
 axiolid-contracts.workspace = true
 # The rings a profile flattens to and their certified deviation, which
@@ -53,6 +55,9 @@ ifc-alignment.workspace = true
 openbim_ifc = { workspace = true, features = ["colour"] }
 ifc-model.workspace = true
 ifc-spatial.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
 
 [lints]
 workspace = true

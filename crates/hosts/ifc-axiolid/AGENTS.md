@@ -115,6 +115,26 @@ benchmark) is its first consumer.
   and `a_tessellated_copy_is_confirmed…` pin it end to end. Each object's model is looked up by its source, spatial
   trees are built per source, and every service is bound to all snapshots.
   Never key anything on a bare local id: two files share `#10`.
+- City models (`src/city.rs`, #192): a source whose bytes are JSON is a
+  CityJSON model. It parses to an empty IFC model with unresolvable units, so
+  every reader of IFC facts finds none, and `Cities` places and meshes its
+  objects in one pass of its own, each ending in one state too. The
+  reference is the first IFC model with bytes, else the first city model. A
+  city model is placed only where both name one plan system by an EPSG code
+  known to state easting before northing in metres (`ReferenceSystem`); no
+  coordinate is ever converted between systems. Heights are compared apart:
+  unlike, unread or unstated ones leave the body unmeasured within its plan
+  box at any height, and its mesh goes to the plan set
+  (`AxiolidGeometry::with_plan_bodies`), which only plan distances read.
+  Every body is declared within the rounding of the map coordinates it was
+  read from, within the slab a face's corners span, and, where surfaces do
+  not close, within `open_reach`; rooms and land are voids, so they obstruct
+  nothing. After placing, the session answers a city model's coordinate
+  system with the reference's (`EvidenceSession::with_placed_sources`),
+  since its bodies are there. Pass IFC readers `ifc_kinds`, never `kinds`: a
+  city source refuses IFC relationships. `tests/city.rs` sweeps placements
+  against distances computed on the map, open and warped bodies against the
+  whole ones; `crates/apps/cli/tests/city.rs` runs it end to end.
 - One geometry set for every service (#450): `attach` builds the
   `AxiolidGeometry` completely (bodies, wholes, voids, exact bodies),
   then hands each service a clone of it, which shares every mesh. Never

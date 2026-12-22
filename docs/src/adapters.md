@@ -653,6 +653,18 @@ matches anything: the IFC adapter states the alias, the Axiolid adapter
 measures the bodies, and the host composes the two (see
 [CLI](./cli.md#derived-models)).
 
+## CityJSON
+
+`axioval-cityjson` reads CityJSON 1.1 and 2.0 city models into an
+`EvidenceSession` (`import_city_json_session`): city objects under their ids,
+attributes as properties, parents and children as relationships, and the
+identity onto `metadata.referenceSystem` as coordinate system. It depends on
+no IFC crate and no geometry kernel. A host that measures it reads the same
+bytes with `read_city_json` and takes each object's polygons at a level of
+detail from `CityJson::shape`, the vertex transform applied on decimals and
+rounded once; `axioval-host-ifc-axiolid` meshes them and places them beside
+the IFC models. See [City models beside a model](./city-models.md).
+
 ## Axiolid
 
 `axioval-axiolid` supplies geometry evidence for any source capable of exposing Axiolid-compatible geometry handles. A proprietary CAD adapter can use it directly without importing OpenBIM or IFC.

@@ -197,11 +197,14 @@ use ifc_spatial::relation::boundary::{ConnectionGeometryAnomaly, SpaceBoundary};
 use ifc_spatial::{SpatialAnomaly, SpatialKind, SpatialTree};
 use std::sync::{Arc, OnceLock};
 
+pub use axioval_cityjson::LodChoice;
+pub use city::PlacedSource;
 pub use derived::{DEFAULT_TOLERANCE_METRES, DerivedMatch, MatchedBy, Matching, Unmatched};
 
 mod alignment;
 mod authored_faces;
 mod chain;
+mod city;
 mod derived;
 mod glazing;
 mod local_frame;
@@ -301,6 +304,10 @@ pub struct GeometryReport {
     /// frame to compare, or state it ambiguously. Their alignment was
     /// declared, not read. In session order; never the first source.
     pub declared_frame_sources: Vec<SourceId>,
+    /// Every city model placed beside the reference model through the map
+    /// both name (#192), in source order. One that could not be placed is
+    /// not listed; its objects are unmeasured with the reason.
+    pub placed_sources: Vec<PlacedSource>,
     /// Every object of a derived source superseded by its original
     /// ([`Options::with_derived_from`], #390), with how it was matched,
     /// sorted by the derived object.
@@ -660,6 +667,9 @@ pub struct Options {
     /// The only objects whose bodies are asked about ([`Self::with_only`],
     /// #410); every object when `None`, the default.
     pub only: Option<BTreeSet<ObjectId>>,
+    /// The level of detail the objects of city models are measured at, the
+    /// highest each states unless chosen ([`Self::with_city_lod`]).
+    pub city_lod: LodChoice,
     /// Whether the geometry services keep what they built for later
     /// requests: the free-space service's placement scenes and obstacle
     /// footprints. On by default. Off only to show that no answer depends
@@ -699,6 +709,7 @@ impl Options {
             derived_matching: Matching::ById,
             derived_tolerance_metres: DEFAULT_TOLERANCE_METRES,
             only: None,
+            city_lod: LodChoice::Highest,
             reuse: true,
         }
     }
@@ -728,6 +739,17 @@ impl Options {
     pub fn with_only(self, objects: BTreeSet<ObjectId>) -> Self {
         Self {
             only: Some(objects),
+            ..self
+        }
+    }
+
+    /// The same, measuring the objects of city models at the level of
+    /// detail `lod`. An object stating none of it is unmeasured, never
+    /// measured at another.
+    #[must_use]
+    pub fn with_city_lod(self, lod: LodChoice) -> Self {
+        Self {
+            city_lod: lod,
             ..self
         }
     }
@@ -1251,6 +1273,20 @@ fn parse(
             );
             continue;
         };
+        // A city model has no IFC model: `city` meshes its objects, and
+        // every reader of IFC facts finds none.
+        if axioval_cityjson::is_city_json(bytes) {
+            parsed.insert(
+                source.clone(),
+                Parsed {
+                    model: Model::default(),
+                    units: Err(format!("source `{source}` is a city model")),
+                    net: NetOptions::default(),
+                    linear: Linear::default(),
+                },
+            );
+            continue;
+        }
         // An ifcXML source is read by the adapter's reader, with its
         // refusals, into the model its STEP form parses to.
         let model = if axioval_ifc::is_ifc_xml(bytes) {
@@ -1312,12 +1348,16 @@ pub fn attach(
     if snapshots.is_empty() {
         return Err("geometry needs a session over at least one source".into());
     }
+    let cities = city::read(models)?;
     // The reference frame is the first source that has bytes: one without
-    // cannot be in any frame.
-    let Some(first) = snapshots
-        .iter()
-        .find(|snapshot| models.contains_key(snapshot.source()))
-    else {
+    // cannot be in any frame. A city model is placed beside an IFC model,
+    // never the other way round, so it is the reference only among its like.
+    let with_model = |city: bool| {
+        snapshots.iter().find(|snapshot| {
+            models.contains_key(snapshot.source()) && cities.contains_key(snapshot.source()) == city
+        })
+    };
+    let Some(first) = with_model(false).or_else(|| with_model(true)) else {
         return Err("geometry needs model bytes for at least one source".into());
     };
     // Consumed here; every other option is a copy.
@@ -1327,10 +1367,13 @@ pub fn attach(
     // cited under one source; evidence about one object cites its own.
     let source = first.source().clone();
     let mut clock = timings::Stopwatch::new(options.timings);
-    // Sources without bytes are refused per object, not compared to a frame.
+    // Sources without bytes are refused per object, not compared to a frame,
+    // and city models are placed through the map.
     let with_bytes: Vec<SourceSnapshot> = snapshots
         .iter()
-        .filter(|snapshot| models.contains_key(snapshot.source()))
+        .filter(|snapshot| {
+            models.contains_key(snapshot.source()) && !cities.contains_key(snapshot.source())
+        })
         .cloned()
         .collect();
     // A derived source is compared object by object with its original.
@@ -1339,6 +1382,9 @@ pub fn attach(
     // A model placed far out is measured about a local origin (#372).
     let origins = if options.frame == Frame::Model {
         None
+    } else if let Some(city) = cities.get(&source) {
+        city::origin(city)
+            .map(|origin| LocalOrigins::new(cities.keys().map(|source| (source.clone(), origin))))
     } else {
         local_frame::localize(&mut parsed, &source)
     }
@@ -1361,8 +1407,15 @@ pub fn attach(
         .collect();
     let is_a = |id: &ObjectId, ancestor: &str| is_a(id, ancestor, &kinds);
 
+    // What only IFC states is read of the IFC objects alone.
+    let ifc_kinds: BTreeMap<ObjectId, String> = kinds
+        .iter()
+        .filter(|(id, _)| !cities.contains_key(&id.source))
+        .map(|(id, kind)| (id.clone(), kind.clone()))
+        .collect();
+
     let relationships = session.service::<RelationshipSelectionServiceHandle>();
-    let parts = decompositions(relationships, &kinds);
+    let parts = decompositions(relationships, &ifc_kinds);
     // Every object some rule may ask about, with what measuring it as
     // among all the others needs (#410); `None` for every object.
     let wanted = only.map(|mut only| {
@@ -1371,7 +1424,7 @@ pub fn attach(
         wanted(
             &only,
             parts.as_ref().ok(),
-            &voiding(relationships, &kinds),
+            &voiding(relationships, &ifc_kinds),
             &parsed,
             &|id| bodied(id, &is_a),
         )
@@ -1394,6 +1447,20 @@ pub fn attach(
         declared_frame_sources,
         ..GeometryReport::default()
     };
+    let cities = city::Cities::place(
+        &session,
+        cities,
+        (&source, origin),
+        (options.city_lod, options.declared_shared_frame),
+        &mut report,
+    );
+    let wanted = wanted.map(|wanted| cities.with_parts(&wanted));
+    let moved: BTreeMap<SourceId, SourceId> = report
+        .placed_sources
+        .iter()
+        .filter(|placed| !cities.holds(&placed.reference))
+        .map(|placed| (placed.source.clone(), placed.reference.clone()))
+        .collect();
     let mut voids: Vec<(ObjectId, Void)> = Vec::new();
     // Each built boundary, and whether its object's mesh is tessellated.
     let mut boundaries: Vec<(ObjectId, ExactBoundary, bool)> = Vec::new();
@@ -1415,6 +1482,9 @@ pub fn attach(
 
     for object in session.project().objects() {
         let id = object.id.clone();
+        if cities.holds(&id.source) {
+            continue;
+        }
         let Some(Parsed {
             model,
             units,
@@ -1563,6 +1633,20 @@ pub fn attach(
         }
     }
 
+    let objects: Vec<&ObjectId> = kinds.keys().collect();
+    geometry = cities.register(
+        &backend,
+        &objects,
+        (wanted.as_ref(), &mut left_out),
+        geometry,
+        (&mut report, options.keep_meshes),
+        |source| {
+            session
+                .snapshots()
+                .find(|snapshot| snapshot.source() == source)
+                .map_or_else(String::new, |snapshot| snapshot.fingerprint().to_owned())
+        },
+    );
     clock.lap("geometry: mesh");
     report.not_meshed = left_out.len();
     geometry = geometry.with_left_out(left_out);
@@ -1679,6 +1763,7 @@ pub fn attach(
             &mut report.meshes,
             &mut report.colour_unreadable_sources,
             &mut report.colour_refused,
+            |source| cities.holds(source),
         );
         clock.lap("geometry: colours");
     }
@@ -1687,6 +1772,7 @@ pub fn attach(
     clock.lap("geometry: compose wholes");
     report.unmeasured.sort_by(|a, b| a.0.cmp(&b.0));
     open_surfaces.sort();
+    let open_cities = std::mem::take(&mut report.model_data);
     report.model_data = model_data_notes(
         &report.unmeasured,
         &model_data_wholes,
@@ -1694,7 +1780,8 @@ pub fn attach(
         &snapshots,
         &kinds,
     );
-    for (group, members) in groups(relationships, &kinds, &is_a) {
+    report.model_data.extend(open_cities);
+    for (group, members) in groups(relationships, &ifc_kinds, &is_a) {
         geometry = match members {
             Ok(members) => geometry.with_group(group, members),
             Err(reason) => geometry.with_undecided_group(group, reason),
@@ -1728,8 +1815,11 @@ pub fn attach(
         Arc::new(glazing::BodyItems::new(Arc::new(parsed))),
     );
     clock.lap("geometry: alignments and facades");
-    // Object frames and door leaves in the frame the bodies are measured in.
-    let session = session.with_local_origins(origins)?;
+    // Object frames and door leaves in the frame the bodies are measured in,
+    // and a city model's coordinate system the one its bodies were moved to.
+    let session = session
+        .with_local_origins(origins)?
+        .with_placed_sources(moved)?;
     let session = register(
         session,
         &snapshots,
@@ -1806,7 +1896,10 @@ pub fn unattached(
     };
     let mut report = GeometryReport::default();
     for object in session.project().objects() {
-        if bodied(&object.id, &is_a) || is_a(&object.id, "IfcOpeningElement") {
+        if bodied(&object.id, &is_a)
+            || is_a(&object.id, "IfcOpeningElement")
+            || object.id.source.system == axioval_cityjson::CITYJSON_SOURCE
+        {
             report.not_meshed += 1;
         } else {
             report.no_body += 1;
@@ -4754,8 +4847,14 @@ fn colour_meshes(
     meshes: &mut BTreeMap<ObjectId, KeptMesh>,
     unreadable: &mut Vec<(SourceId, String)>,
     refused: &mut Vec<(ObjectId, String)>,
+    is_city: impl Fn(&SourceId) -> bool,
 ) {
-    let sources: BTreeSet<SourceId> = meshes.keys().map(|id| id.source.clone()).collect();
+    // A city model's materials are not read, so its meshes have no colour.
+    let sources: BTreeSet<SourceId> = meshes
+        .keys()
+        .map(|id| id.source.clone())
+        .filter(|source| !is_city(source))
+        .collect();
     let mut resolvers: BTreeMap<SourceId, openbim_ifc::ColourResolver<'_>> = BTreeMap::new();
     for source in sources {
         let Some(parsed) = parsed.get(&source) else {

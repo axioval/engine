@@ -502,6 +502,11 @@ pub struct GeometryRecord {
     /// absent in results saved before it existed, and when there is none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub declared_frame_sources: Vec<SourceId>,
+    /// City models placed beside the reference model through the map both
+    /// name (#192). Additive: absent in results saved before it existed, and
+    /// when there is none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub placed_sources: Vec<PlacedSourceRecord>,
     /// Every object of a `--derived-from` model superseded by its original
     /// (#390), with how it was matched (`by-id`, `by-geometry`); the
     /// report's `superseded` gives the reason. Additive: absent in results
@@ -520,6 +525,24 @@ pub struct GeometryRecord {
     /// meshed.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub not_meshed: usize,
+}
+
+/// One city model placed beside another model through the map both name.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct PlacedSourceRecord {
+    /// The city model.
+    pub source: SourceId,
+    /// The model whose coordinates it is measured in.
+    pub reference: SourceId,
+    /// The EPSG code of the plan system both name.
+    pub plan_system: u32,
+    /// The EPSG code of the height system both name; absent where they do
+    /// not surely name one, so only plan distances are measured.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height_system: Option<u32>,
+    /// Why the heights are not compared, or were only as declared.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heights: Option<String>,
 }
 
 /// An object of a derived model superseded by its original.

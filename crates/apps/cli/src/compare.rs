@@ -138,6 +138,7 @@ fn combined(
         whole_openings,
         local_origin: None,
         declared_frame_sources: Vec::new(),
+        placed_sources: Vec::new(),
         superseded: Vec::new(),
         derived_unmatched: BTreeMap::new(),
         not_meshed: before.not_meshed + after.not_meshed,

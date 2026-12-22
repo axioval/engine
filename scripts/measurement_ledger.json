@@ -698,13 +698,15 @@
       "providedBy": [
         "distance_items",
         "effective_reaching",
-        "effective_share"
+        "effective_share",
+        "reach_overlaps"
       ]
     },
     "reach_disc::root::sqrt": {
       "count": 1,
       "providedBy": [
-        "distance_items"
+        "distance_items",
+        "reach_overlaps"
       ]
     },
     "recess_width::reference::evaluate::measure_recesses": {

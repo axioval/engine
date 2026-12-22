@@ -15,9 +15,10 @@ Templates are engine-owned and built in. A package never supplies one,
 and nothing in a template runs package code: it is data the engine reads,
 like an expression.
 
-58 of the 70 built-in capabilities run as templates, each held to the
-implementation it replaced by the [parity harness](./parity.md) and the
-[benchmark](./performance.md). They were rebuilt family by family:
+59 of the 71 built-in capabilities run as templates. `reach-overlap` was
+written as one; every other is held to the implementation it replaced by
+the [parity harness](./parity.md) and the [benchmark](./performance.md).
+They were rebuilt family by family:
 
 | Rebuild | Capabilities | What it added to the form |
 | --- | --- | --- |
@@ -1299,6 +1300,30 @@ measured (walls unmeasured, no long axis, no front) leaves the object open
 once, `centre line: {why}`. The declaration keeps the capability's checks,
 words and order (`finiteLength` for its lengths); without the plan-span
 service the rule is open as a whole.
+
+### `reach-overlap`
+
+| Form | When | Values | Checks |
+| --- | --- | --- | --- |
+| stated | `elevation_property` | `reach` = `stated_length;property=@reach_property`, `height` = `stated_length;property=@elevation_property` | `Items` over `reach_overlaps;counterparts=@counterparts;reach=@reach_property;elevation=@elevation;elevation_property=@elevation_property`: each item's `difference` at least `minimum_difference_metres` |
+| measured | otherwise | `reach` | the same, `elevation_property` dropped |
+
+Composed from the start (#483), not rebuilt, so it has no reference and no
+recorded outcomes; its judgement is held to exact integer arithmetic over
+random sites (`tests/reach_overlap.rs`). A value the object does not state
+is its finding (`missing value: its {reach_property} is not stated`),
+checked no further, and one that is no length leaves it open once. The list
+holds only counterparts whose discs may overlap, so a pair surely apart is
+no item and passes. A difference is judged within the `rounding` the item
+states, graded: `its reach overlaps that of {counterpart} by {depth:length}
+in plan, and their elevations differ by {difference:length}; required at
+least {minimum:length}`, relating the counterpart. Where the item's
+`overlaps` is undecided an effect turns that finding open, with its
+`{doubt}`, while a difference surely enough passes whatever the overlap; a
+difference straddling the minimum is open, and a counterpart whose reach or
+elevation cannot be read is an item whose `difference` is refused for why.
+The object-frame service missing leaves the rule open as a whole. Judging a
+list's items one by one, it is never forked.
 
 ### `component-visibility`
 

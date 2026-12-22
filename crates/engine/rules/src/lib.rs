@@ -87,6 +87,7 @@ mod property_value;
 mod quantity_takeoff;
 pub mod reach;
 mod reach_disc;
+mod reach_overlap;
 mod recess_width;
 mod refine;
 mod related_count;
@@ -175,6 +176,7 @@ pub use property_rules::{
 };
 pub use property_value::PropertyValueConstraint;
 pub use quantity_takeoff::{QuantityTakeoff, TAKEOFF_TABLE};
+pub use reach_overlap::ReachOverlap;
 pub use recess_width::RecessWidth;
 pub use refine::Refiner;
 pub use related_count::RelatedCount;
@@ -339,6 +341,7 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register(EmptyHost))
         .and_then(|registry| registry.register(UnclassifiedObject))
         .and_then(|registry| registry.register(QuantityTakeoff))
+        .and_then(|registry| registry.register(ReachOverlap))
         .and_then(|registry| registry.register_measured(distance::DistanceMeasures))
         .and_then(|registry| registry.register_measured(distance::DistanceItems))
         .and_then(|registry| registry.register_measured(containment::ContainmentItems))
@@ -408,5 +411,6 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register_measured(line_spacing::LineSpacingMeasures))
         .and_then(|registry| registry.register_measured(roof_features::RoofFeatureMeasures))
         .and_then(|registry| registry.register_measured(roof_distance::RoofDistanceMeasures))
+        .and_then(|registry| registry.register_measured(reach_overlap::ReachMeasures))
         .map(|registry| registry.with_refiner(Refiner))
 }

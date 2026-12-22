@@ -284,6 +284,13 @@ const COVERED: &[(&str, &str, &str)] = &[
         "tests/coordinate_consistency.rs",
         "a_departure_is_exact_only_as_stated_and_rounded_outward",
     ),
+    // The elevations compared are the bodies' tops; the radii and the
+    // placements are stated.
+    (
+        "reach_overlaps",
+        "tests/reach_overlap.rs",
+        "an_elevation_measured_on_a_tessellation_is_inexact",
+    ),
     // Measured from stated facts only (body facts, storey elevations, an
     // opening's stated light area and size; `opening_placements` below also
     // from a measured void, cited approximate), which reach a provider only

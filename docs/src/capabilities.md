@@ -1694,6 +1694,39 @@ The capacity check sums the property, each times the multiplier (the constant, o
 
 A value of another kind (text, a negative number, a length for an area) is not a missing value: it leaves its check not evaluated.
 
+### Overlapping reaches
+
+`axioval:capability.reach-overlap` requires objects whose reaches overlap in plan to keep a least difference in elevation: two tower cranes whose jibs cross need hook heights far enough apart that neither jib runs into the other's rope or mast. An object's reach is the disc of the radius it states, about its placement point; its body says nothing about it and need not exist.
+
+| Parameter | Kind | Meaning |
+|---|---|---|
+| `counterparts` | `selector` | Required. The objects whose reaches are compared with each selected object's, usually the same selection; an object is never its own counterpart. |
+| `reach_property` | `propertyReference` | Required. The radius, read on the object and on each counterpart, a length. |
+| `elevation` | `string` | Required. `property`: the elevation stated under `elevation_property`. `top`: the measured top of the body (`VerticalExtentService`). |
+| `elevation_property` | `propertyReference` | Required with `property`, refused with `top`. A length; two stated elevations are compared as they are, so every object must state it above one common level. |
+| `minimum_difference_metres` | `number` | Required, above zero. The least difference in elevation of two objects whose reaches overlap. |
+
+Two discs overlap where their centres lie closer than the sum of their radii: exact, without polygons, and deciding within the rounding of the coordinates. Touching is no overlap, and neither is an overlap no deeper than that rounding (eight units in the last place of the largest coordinate or radius, some 10⁻⁸ m in map coordinates). A pair passes where the discs surely do not overlap or the elevations surely differ enough, a difference at the minimum included. It is a finding where the discs surely overlap and the elevations surely differ by less, graded by how much is missing: `its reach overlaps that of <counterpart> by 1 m in plan, and their elevations differ by 1.5 m; required at least 2 m`. Selected on both sides, the two find each other.
+
+Everything else is not evaluated, naming the pair and why:
+
+- radii, measured to intervals, that leave the overlap open, with a difference that is not surely enough; a difference that surely is passes whatever the overlap;
+- a difference straddling the minimum, such as a top measured on a tessellated body;
+- a counterpart the selection cannot decide, unless the discs or the elevations settle the pair;
+- a counterpart whose radius or placement cannot be read, or, where the discs may overlap, whose elevation cannot. It is never passed, however far apart the other values are.
+
+An object stating no radius or no elevation (absent, null or blank) is one finding, `missing value: its Pset.JibLength is not stated`, checked no further. A bare number states no unit: it is no length, and leaves the object not evaluated, as a negative radius does.
+
+```json
+{"counterparts": {"type": "selector", "value": {"kind": "entityType", "objectType": "…tower-crane"}},
+ "reach_property": {"type": "propertyReference", "propertySet": "…pset-crane", "property": "…jib-length"},
+ "elevation": {"type": "string", "value": "property"},
+ "elevation_property": {"type": "propertyReference", "propertySet": "…pset-crane", "property": "…hook-height"},
+ "minimum_difference_metres": {"type": "number", "value": 2}}
+```
+
+The overlaps are a measured list, [`reach_overlaps`](./derived.md#measured-members), which an [expression](./expressions.md#aggregates) may range over: how many reaches cross a crane's, or how deep the deepest does. To cover an area by such discs see [Effective coverage](#effective-coverage), to keep a distance from them [`distance`](./clash.md).
+
 ### Stairs and ramps
 
 `stair-geometry` and `ramp-geometry` judge what `WalkingSurfaceService` measures from each selected object's body (see [Typed host services](./services.md)), so they need a geometry adapter; declared values such as `RiserHeight` or `NumberOfRisers` are checked with `property-predicate` instead. Select the objects the measure fits: single flights (`IfcStairFlight`) and ramp flights (`IfcRampFlight`), not a whole stair whose landing would count as a tread.

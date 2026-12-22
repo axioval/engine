@@ -11,6 +11,14 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Added
 
+- `axioval:capability.reach-overlap`: objects whose reaches overlap in plan
+  keep a least difference in elevation, such as tower cranes whose jibs
+  cross. A reach is the disc of a stated radius about the placement point,
+  decided from centres and radii alone; the elevation is stated or the
+  body's measured top. An undecided overlap passes only where the difference
+  is surely enough. It is composed of two new measured values any expression
+  may read: `stated_length`, and the list `reach_overlaps`
+  ([#483](https://github.com/axioval/engine/issues/483)).
 - `distance` measures a side by the disc of a radius its objects state about
   their placement points: `subject_extent` or `counterpart_extent` `disc`,
   with `subject_radius_property` or `counterpart_radius_property`, against

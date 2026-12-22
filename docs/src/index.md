@@ -31,4 +31,4 @@ IFC remains an important adapter, but its schema inheritance, STEP identity, fil
 
 ## Current status
 
-The engine is being extracted from a production legacy compatibility implementation. The migration ledger records what is actually cut over; unchecked entries are not claims of support. 58 of the 70 built-in capabilities run as templates, each held to the implementation it replaced by the parity harness and the template benchmark.
+The engine is being extracted from a production legacy compatibility implementation. The migration ledger records what is actually cut over; unchecked entries are not claims of support. 59 of the 71 built-in capabilities run as templates, each rebuilt one held to the implementation it replaced by the parity harness and the template benchmark.

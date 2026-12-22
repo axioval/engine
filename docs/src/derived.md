@@ -491,6 +491,7 @@ ignoring ASCII case):
 | `clear_width;obstacles=<kinds>;band_to=<m>[;band_from=<m>][;along=flight\|runs]` | the narrowest clear width along a flight or a ramp's runs | `WalkingSurfaceService::measure_clear_width` |
 | `clear_height` | a space's clear height | `SpaceService::measure_clear_height` |
 | `distance;to=<kinds>[;mode=nearest\|farthest][;projection=…][;direction=…][;subject_surface=…;counterpart_surface=…][;within=<m>]` | the nearest or farthest counterpart's distance, as `distance` measures it | built in, over `ProximityService` |
+| `stated_length;property=<set/name>` | the length the object states under a property; `null` where it is absent, null or blank, not evaluated where it is no length (a bare number states no unit) | built in, over the object's properties |
 | `distance_to_feature;feature=<class>;roofs=<kinds>\|@<selector>[;projection=space\|plan][;tolerance=<degrees>]` | the least distance to the nearest roof feature line of the class on the roofs ([Roof feature lines](#roof-feature-lines)) | built in, over `ProximityService::measure_line_distance` and `VerticalExtentService::measure_face_edges` |
 | `count_within;to=<kinds>;radius=<m>[;from=<m>][;projection=…][;direction=…]` | how many counterparts lie within a radius, a plain number | built in, over `ProximityService` |
 | `sum_within`, `min_within`, `max_within`, `mean_within` `;to=<kinds>;value=<property>;radius=<m>[;from=<m>][;projection=…][;direction=…]` | the sum, least, greatest or mean of a plain number the counterparts within a radius state | built in, over `ProximityService` and the counterparts' properties |
@@ -1443,6 +1444,7 @@ sites that cite a value exact:
 | Provider | Exact when | The interval holds |
 | --- | --- | --- |
 | `distance`, `count_within` | every counterpart that may be the nearest (farthest) or may count was measured exactly (by zone: located against a zone stated exactly) | the undecided counterparts, as `distance` cites them (`Cited`) |
+| `stated_length` | the property is stated exactly | nothing |
 | `distance_to_feature` | the body, the nearest lines' ends and the roofs' edges are exact | rounding; a line that may be of the class and may lie nearer leaves it not evaluated |
 | `sum_within`, `min_within`, `max_within`, `mean_within` | every counterpart that may count was measured (walking: walked, and both ends placed; by group: its membership cited; by zone: located against a zone stated exactly) exactly and states its value exactly | the undecided counterparts' values or nothing, summed and divided outward |
 | `door_clear_width`, `door_clear_height`, `sill_height`, `threshold_step` | every extent, leaf and stated value read is exact | rounding of the differences, widened outward |
@@ -1469,6 +1471,7 @@ sites that cite a value exact:
 | `free_floor_fit` (members) | the fit is found, or proven absent on exact evidence (the proof, the merged spaces, the swings and the entrances read) | nothing; an open search is never exact |
 | `rectangle_side`, `obstruction_count`, `axes_within` | the rectangles and every obstacle measured are exact | the undecided obstacles |
 | `band_uncovered_area`, `parallel_pairs` | every pair and area is exact and every member was read | the possible bands |
+| `reach_overlaps` (members) | the radii, the placements and the elevations compared are exact | rounding |
 | `line_spacing` (members) | the object's and the members' directional extents are exact | rounding |
 | `alignment_elements` (members) | every station is a point (the service reads stated parameters exactly) | rounding |
 | `roof_features` (members) | the body's edges (and a level's placement) are exact | rounding |
@@ -1660,6 +1663,7 @@ and declare their parameters and typed fields:
 | `alignment_elements` (`layout`) | of an alignment: the elements of its plan or gradient line, in order ([Alignment elements](#alignment-elements)) | `index`, `kind`, `type`, `element`, `from`, `to`, `length`, `start_curvature`, `end_curvature`, `start_radius`, `end_radius` (not evaluated where straight), `radius` (`null` for a transition), `clothoid_parameter` (`null` but for a clothoid), `start_gradient`, `end_gradient` (`null` in plan) |
 | `layers` (`spaces`) | an element's material layers as its source states them, inside first where the inside is decided ([Material layers](#material-layers)) | `layer`, `index`, `position` (not evaluated where the inside is not decided), `material` (`null` for none), `layer_name`, `layer_category`, `thickness`, `from_inside` (not evaluated where the inside is not decided), `ventilated`, `priority` |
 | `zone_neighbours` (`zone` or `stands_in`, `kinds`) | the supplied areas beside a [context zone](./context-zones.md#neighbouring-zones), in the order supplied: sure where their stated boundaries share a stretch, uncertain where they only come within their accuracies | `zone`, `kind`, `area` |
+| `reach_overlaps` (`counterparts`, `reach`, `elevation`, `elevation_property`) | each counterpart whose reach, the disc of the radius it states about its placement point, may overlap the object's in plan ([Overlapping reaches](./capabilities.md#overlapping-reaches)) | `counterpart`, `overlaps` (undecided where the radii, the selection or an unreadable value leave it open), `doubt` (why), `depth`, `difference` (of the two elevations; `null` where none is asked for), `rounding`, `reason` |
 | `line_spacing` (`members`, `member_path`, `direction`, `gap`) | the members the object reaches along a straight line through it, ordered by station ([Spacing along a line](#spacing-along-a-line)) | `member`, `what`, `station`, `from`, `to`, `gap` (`null` on the first), `start_gap`, `end_gap` (`null` but on the first and the last), `first`, `last` |
 | `roof_features` (`feature`, `tolerance`, `level_path`) | the lines where a roof body's upper faces meet or end, classified ([Roof feature lines](#roof-feature-lines)) | `feature` (undecided where it cannot be told), `what`, `length`, `low`, `high` |
 | `swing_spaces` (`path`, `kinds`) | the spaces a door opens onto, probed as `door-swing` probes them | `into`, `away` |

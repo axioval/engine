@@ -6705,6 +6705,48 @@
     "takesAuthoredParameters": false
   },
   {
+    "gradesDeviation": true,
+    "id": "axioval:capability.reach-overlap",
+    "parameters": [
+      {
+        "expressionText": false,
+        "kind": "selector",
+        "name": "counterparts",
+        "perObject": false,
+        "required": true
+      },
+      {
+        "expressionText": false,
+        "kind": "propertyReference",
+        "name": "reach_property",
+        "perObject": false,
+        "required": true
+      },
+      {
+        "expressionText": false,
+        "kind": "string",
+        "name": "elevation",
+        "perObject": false,
+        "required": true
+      },
+      {
+        "expressionText": false,
+        "kind": "propertyReference",
+        "name": "elevation_property",
+        "perObject": false,
+        "required": false
+      },
+      {
+        "expressionText": false,
+        "kind": "number",
+        "name": "minimum_difference_metres",
+        "perObject": false,
+        "required": true
+      }
+    ],
+    "takesAuthoredParameters": false
+  },
+  {
     "gradesDeviation": false,
     "id": "axioval:capability.recess-width",
     "parameters": [

@@ -15674,6 +15674,66 @@ fn with_geometry_containers_keep_clear_of_the_circle_a_jib_sweeps() {
     assert!(open.contains(&"#19".into()), "{result:#}");
 }
 
+#[test]
+fn with_geometry_two_cranes_whose_jibs_cross_keep_their_hooks_apart() {
+    // The placement points lie 5 m apart, the bodies elsewhere; jibs of 4
+    // and 2 m overlap by 1 m. Tops: 6 m above each placement.
+    let run = |name: &str, second: String, elevation: &str| {
+        let mut parameters = json!({
+            "counterparts": {"type": "selector", "value": entity("crane")},
+            "reach_property": crane_property("clear-width"),
+            "elevation": {"type": "string", "value": elevation},
+            "minimum_difference_metres": {"type": "number", "value": 2.0},
+        });
+        if elevation == "property" {
+            parameters["elevation_property"] = crane_property("elevation");
+        }
+        Case::new(name).geometry_rule(
+            &ifc4_model(&format!(
+                "{}{second}",
+                crane(110, [0.0, 0.0, 0.0], Some(4.0), Some(30.0)),
+            )),
+            &[("crane", "IfcBuildingElementProxy")],
+            "axioval:capability.reach-overlap",
+            &registry_signature("axioval:capability.reach-overlap"),
+            entity("crane"),
+            parameters,
+        )
+    };
+    let second = |z: f64, reach, hook| crane(210, [3.0, 4.0, z], reach, hook);
+    let (output, result) = run("hooks", second(0.0, Some(2.0), Some(28.5)), "property");
+    assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
+    let (findings, open) = subjects_of(&result);
+    assert_eq!(findings, ["#119", "#219"], "{result:#}");
+    assert!(open.is_empty(), "{result:#}");
+    let (output, result) = run(
+        "hooks-apart",
+        second(0.0, Some(2.0), Some(28.0)),
+        "property",
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}\n{result:#}",
+        stderr(&output)
+    );
+    // By their tops: 1.5 m apart, then 2 m.
+    let (_, result) = run("tops", second(1.5, Some(2.0), None), "top");
+    assert_eq!(subjects_of(&result).0, ["#119", "#219"], "{result:#}");
+    let (output, result) = run("tops-apart", second(2.0, Some(2.0), None), "top");
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}\n{result:#}",
+        stderr(&output)
+    );
+    // A crane stating no hook height is found; the other is left open.
+    let (_, result) = run("hooks-missing", second(0.0, Some(2.0), None), "property");
+    let (findings, open) = subjects_of(&result);
+    assert_eq!(findings, ["#219"], "{result:#}");
+    assert_eq!(open, ["#119"], "{result:#}");
+}
+
 /// Rooms #19 (x 0 to 4) and #29 (x 4.2 to 8.2), both 4 m deep, joined by
 /// the bodiless opening #39 at y 3 to 4, with sprinkler #49 in #29 at
 /// (6.2, 3.5).

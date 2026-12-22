@@ -4945,6 +4945,152 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
     walking::RAIL_OBSTRUCTIONS,
     MemberDescriptor {
         list: MeasuredDescriptor {
+            name: "reach_overlaps",
+            parameters: &[
+                MeasuredParameter {
+                    key: "counterparts",
+                    kind: MeasuredParameterKind::Objects,
+                    required: true,
+                    default: None,
+                    help: &en_de(
+                        "The objects whose reaches may overlap: source kinds, `,`-separated, or \
+                         a selector parameter of the rule, those it cannot decide overlapping \
+                         only possibly.",
+                        "Die Objekte, deren Reichweiten sich überschneiden können: Quellarten, \
+                         durch `,` getrennt, oder ein Selektorparameter der Regel, dessen \
+                         unentschiedene Objekte sich nur möglicherweise überschneiden.",
+                    ),
+                },
+                MeasuredParameter {
+                    key: "reach",
+                    kind: MeasuredParameterKind::Property,
+                    required: true,
+                    default: None,
+                    help: &en_de(
+                        "Where the object and each counterpart state how far they reach about \
+                         their placement points, a length.",
+                        "Wo das Objekt und jedes Gegenstück angeben, wie weit sie um ihre \
+                         Platzierungspunkte reichen, eine Länge.",
+                    ),
+                },
+                MeasuredParameter {
+                    key: "elevation",
+                    kind: MeasuredParameterKind::Choice {
+                        options: &["property", "top"],
+                    },
+                    required: false,
+                    default: None,
+                    help: &en_de(
+                        "What elevation the two are compared by: the one stated under \
+                         `elevation_property`, or the measured top of the body; none without \
+                         either.",
+                        "Woran die Höhe beider verglichen wird: an der unter \
+                         `elevation_property` angegebenen oder an der gemessenen Oberkante des \
+                         Körpers; ohne beides gar nicht.",
+                    ),
+                },
+                MeasuredParameter {
+                    key: "elevation_property",
+                    kind: MeasuredParameterKind::Property,
+                    required: false,
+                    default: None,
+                    help: &en_de(
+                        "Where the object and each counterpart state their elevation, a length.",
+                        "Wo das Objekt und jedes Gegenstück ihre Höhe angeben, eine Länge.",
+                    ),
+                },
+            ],
+            dimension: None,
+            services: &["object-frame", "property-resolution", "vertical-extent"],
+            exactness: MeasuredExactness::Measured,
+            subject: MeasuredSubject::Object,
+            not_evaluated: &[
+                "the object's reach or placement cannot be read",
+                "the object's elevation cannot be read and some reach may overlap its own",
+            ],
+            label: &en_de("Overlapping reaches", "Überschneidende Reichweiten"),
+            help: &en_de(
+                "Each counterpart whose reach, the disc of the radius it states about its \
+                 placement point, may overlap the object's in plan, by identity; touching is no \
+                 overlap.",
+                "Jedes Gegenstück, dessen Reichweite, der Kreis des angegebenen Radius um seinen \
+                 Platzierungspunkt, die des Objekts im Grundriss überschneiden kann, nach \
+                 Kennung; Berühren ist keine Überschneidung.",
+            ),
+        },
+        fields: &[
+            field(
+                "counterpart",
+                MemberFieldKind::Objects,
+                &en_de("Counterpart", "Gegenstück"),
+                &en_de("The counterpart.", "Das Gegenstück."),
+            ),
+            field(
+                "overlaps",
+                TRUTH,
+                &en_de("Overlaps", "Überschneidet"),
+                &en_de(
+                    "True where the two surely overlap; undecided where their distance leaves it open, the \
+                     selection the counterpart, or its reach cannot be read.",
+                    "Wahr, wo sich beide sicher überschneiden; unentschieden, wo ihr Abstand es offen \
+                     lässt, die Auswahl das Gegenstück, oder wo seine Reichweite nicht lesbar ist.",
+                ),
+            ),
+            field(
+                "doubt",
+                MemberFieldKind::Text,
+                &en_de("Doubt", "Zweifel"),
+                &en_de(
+                    "Why the overlap is undecided; empty where it is sure.",
+                    "Warum die Überschneidung unentschieden ist; leer, wo sie sicher ist.",
+                ),
+            ),
+            field(
+                "depth",
+                LENGTH,
+                &en_de("Depth", "Tiefe"),
+                &en_de(
+                    "The sum of both radii less the distance of the centres, in plan.",
+                    "Die Summe beider Radien weniger dem Abstand der Mittelpunkte, im Grundriss.",
+                ),
+            ),
+            field(
+                "difference",
+                LENGTH,
+                &en_de("Elevation difference", "Höhenunterschied"),
+                &en_de(
+                    "How far the elevations of the two differ; `null` where none is asked for, undecided \
+                     where the counterpart's reach or elevation cannot be read.",
+                    "Um wie viel sich die Höhen beider unterscheiden; `null`, wo keine gefragt ist, \
+                     unentschieden, wo Reichweite oder Höhe des Gegenstücks nicht lesbar ist.",
+                ),
+            ),
+            field(
+                "rounding",
+                LENGTH,
+                &en_de("Rounding", "Rundung"),
+                &en_de(
+                    "The binary rounding the elevations as stated in decimals carry into `difference`; \
+                     `null` without one.",
+                    "Die binäre Rundung, die die dezimal angegebenen Höhen in `difference` tragen; \
+                     `null` ohne eine.",
+                ),
+            ),
+            field(
+                "reason",
+                MemberFieldKind::Text,
+                &en_de("Reason", "Grund"),
+                &en_de(
+                    "Why the item is undecided where not for incomplete evidence, as a report writes it \
+                     (`invalid_evidence`).",
+                    "Warum das Element unentschieden ist, wo nicht wegen unvollständiger Belege, wie ein \
+                     Bericht es schreibt (`invalid_evidence`).",
+                ),
+            ),
+        ],
+    },
+    MemberDescriptor {
+        list: MeasuredDescriptor {
             name: "recesses",
             parameters: &[MeasuredParameter {
                 key: "requirements",

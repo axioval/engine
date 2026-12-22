@@ -48,6 +48,7 @@
     "property_rule_template_with_filters",
     "ramp",
     "ratio_of_floor_window_area",
+    "reach_overlap",
     "relative_number",
     "required_property_sets",
     "shelf_running_metre",

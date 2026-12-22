@@ -3,8 +3,9 @@
 //! placement point (the origin its source places it at), never about its
 //! footprint: a slewing jib's body says nothing about where it reaches.
 //!
-//! `effective-coverage` covers by such discs and `distance` measures from
-//! and to them; both read the radius and the placement here, alike:
+//! `effective-coverage` covers by such discs, `distance` measures from and
+//! to them, and `reach-overlap` asks which of them overlap; all three read
+//! the radius and the placement here, alike:
 //!
 //! - a radius is a length quantity of at least zero, or a measured interval
 //!   of one. One not stated (absent, null or blank) is told apart from one
@@ -39,7 +40,11 @@ pub(crate) enum Stated {
 }
 
 /// The length `object` states under `property`.
-fn length(context: &RuleContext<'_>, object: &ObjectId, property: PropertyRef<'_>) -> Stated {
+pub(crate) fn length(
+    context: &RuleContext<'_>,
+    object: &ObjectId,
+    property: PropertyRef<'_>,
+) -> Stated {
     let Some(found) = object_by_id(context, object) else {
         return Stated::Unknown((
             NotEvaluatedReason::IncompleteEvidence,
@@ -188,6 +193,23 @@ impl Disc {
         );
         beyond(distance(self.centre, other.centre), reach)
     }
+
+    /// The rounding a gap between the two discs may carry from the decimals
+    /// their coordinates and radii were stated in: eight units in the last
+    /// place of the largest of them. Two discs overlapping by no more touch.
+    pub(crate) fn rounding(&self, other: &Self) -> f64 {
+        let largest = [self, other]
+            .into_iter()
+            .flat_map(|disc| [disc.centre[0], disc.centre[1], disc.radius.1])
+            .fold(0.0_f64, |most, metres| most.max(metres.abs()));
+        rounding(largest)
+    }
+}
+
+/// Eight units in the last place of `magnitude` metres, at least of one: the
+/// binary rounding of decimal lengths, as the templates allow it.
+pub(crate) fn rounding(magnitude: f64) -> f64 {
+    8.0 * f64::EPSILON * magnitude.abs().max(1.0)
 }
 
 /// A distance from a centre less a radius: how far beyond the disc it is.
@@ -195,7 +217,12 @@ pub(crate) fn beyond(distance: Span, radius: Span) -> Span {
     (sum(distance.0, -radius.1).0, sum(distance.1, -radius.0).1)
 }
 
-/// The absolute value of an interval.
+/// The absolute difference of two intervals.
+pub(crate) fn difference(a: Span, b: Span) -> Span {
+    let (rise, fall) = (sum(a.0, -b.1).0, sum(a.1, -b.0).1);
+    absolute((rise, fall))
+}
+
 fn absolute((lower, upper): Span) -> Span {
     if lower >= 0.0 {
         (lower, upper)
@@ -348,8 +375,8 @@ mod tests {
             } else {
                 open += 1;
             }
-            // Never wider than the coordinates' own rounding.
-            assert!(gap.1 - gap.0 <= 8.0 * f64::EPSILON * (offset + 60.0));
+            // Never wider than the rounding declared.
+            assert!(gap.1 - gap.0 <= rounding(offset + 60.0));
         }
         assert!(
             apart > 20_000 && overlapping > 20_000,
@@ -370,5 +397,16 @@ mod tests {
         // Radii known to an interval widen it by theirs.
         let gap = disc([0.0, 0.0], (2.0, 2.5)).gap(&disc([3.0, 4.0], (1.0, 1.25)));
         assert_eq!(gap, (1.25, 2.0));
+    }
+
+    #[test]
+    #[allow(clippy::float_cmp)]
+    fn an_elevation_difference_holds_every_difference() {
+        assert_eq!(difference((10.0, 10.0), (7.5, 7.5)), (2.5, 2.5));
+        assert_eq!(difference((7.5, 7.5), (10.0, 10.0)), (2.5, 2.5));
+        assert_eq!(difference((7.0, 8.0), (10.0, 11.0)), (2.0, 4.0));
+        assert_eq!(difference((7.0, 10.5), (10.0, 11.0)), (0.0, 4.0));
+        let (lower, upper) = difference((5.1, 5.1), (3.1, 3.1));
+        assert!(lower <= 2.0 && 2.0 <= upper + rounding(5.1));
     }
 }

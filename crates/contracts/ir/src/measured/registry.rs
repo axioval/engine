@@ -7502,6 +7502,32 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
         ),
     },
     MeasuredDescriptor {
+        name: "stated_length",
+        parameters: &[MeasuredParameter {
+            key: "property",
+            kind: MeasuredParameterKind::Property,
+            required: true,
+            default: None,
+            help: &en_de(
+                "The property the object states the length under.",
+                "Die Eigenschaft, unter der das Objekt die Länge angibt.",
+            ),
+        }],
+        dimension: Some(QuantityDimension::Length),
+        services: &["property-resolution"],
+        exactness: MeasuredExactness::Stated,
+        subject: MeasuredSubject::Object,
+        not_evaluated: &["the property cannot be read or is no length"],
+        label: &en_de("Stated length", "Angegebene Länge"),
+        help: &en_de(
+            "The length the object states under a property; `null` where it states none: the \
+             value is absent, null or blank. A bare number states no unit and is no length.",
+            "Die Länge, die das Objekt unter einer Eigenschaft angibt; `null`, wo es keine \
+             angibt: der Wert fehlt, ist null oder leer. Eine bloße Zahl nennt keine Einheit \
+             und ist keine Länge.",
+        ),
+    },
+    MeasuredDescriptor {
         name: "station",
         parameters: ALONG,
         dimension: Some(QuantityDimension::Length),

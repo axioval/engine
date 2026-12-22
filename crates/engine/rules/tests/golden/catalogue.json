@@ -47722,6 +47722,629 @@
       }
     },
     {
+      "id": "axioval:capability.reach-overlap",
+      "label": [
+        {
+          "language": "en",
+          "text": "Reach overlap"
+        },
+        {
+          "language": "de",
+          "text": "Überschneidung von Reichweiten"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Checks that every counterpart whose reach overlaps a selected object's in plan differs from it in elevation by a minimum, such as the hook heights of tower cranes whose jibs overlap. A reach is the disc of a stated radius about the placement point; touching is no overlap. An undecided overlap passes only where the difference is surely enough, and a counterpart whose values cannot be read leaves the object not evaluated."
+        },
+        {
+          "language": "de",
+          "text": "Prüft, dass jedes Gegenobjekt, dessen Reichweite die eines gewählten Objekts im Grundriss überschneidet, sich in der Höhe um ein Mindestmaß von ihm unterscheidet, etwa die Hakenhöhen von Turmdrehkranen mit überschneidenden Auslegern. Eine Reichweite ist der Kreis eines angegebenen Radius um den Platzierungspunkt; Berühren ist keine Überschneidung. Eine unentschiedene Überschneidung besteht nur, wo der Unterschied sicher ausreicht, und ein Gegenobjekt mit nicht lesbaren Werten lässt das Objekt unbewertet."
+        }
+      ],
+      "gradesDeviation": true,
+      "takesAuthoredParameters": false,
+      "parameters": [
+        {
+          "name": "counterparts",
+          "kind": "selector",
+          "required": true,
+          "perObject": false,
+          "expressionText": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The objects whose reaches must not overlap at a similar elevation, such as the other cranes."
+            },
+            {
+              "language": "de",
+              "text": "Die Objekte, deren Reichweiten sich nicht auf ähnlicher Höhe überschneiden dürfen, etwa die anderen Krane."
+            }
+          ]
+        },
+        {
+          "name": "reach_property",
+          "kind": "propertyReference",
+          "required": true,
+          "perObject": false,
+          "expressionText": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The radius each object and counterpart states, a length, such as the jib length."
+            },
+            {
+              "language": "de",
+              "text": "Der Radius, den jedes Objekt und Gegenobjekt angibt, eine Länge, etwa die Auslegerlänge."
+            }
+          ]
+        },
+        {
+          "name": "elevation",
+          "kind": "string",
+          "required": true,
+          "perObject": false,
+          "expressionText": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "`property` (stated under `elevation_property`) or `top` (the measured top of the body): the elevation compared."
+            },
+            {
+              "language": "de",
+              "text": "`property` (unter `elevation_property` angegeben) oder `top` (die gemessene Oberkante des Körpers): die verglichene Höhe."
+            }
+          ]
+        },
+        {
+          "name": "elevation_property",
+          "kind": "propertyReference",
+          "required": false,
+          "perObject": false,
+          "expressionText": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "With `elevation` `property`: the elevation each object and counterpart states, a length above one common level."
+            },
+            {
+              "language": "de",
+              "text": "Bei `elevation` `property`: die Höhe, die jedes Objekt und Gegenobjekt angibt, eine Länge über einem gemeinsamen Niveau."
+            }
+          ]
+        },
+        {
+          "name": "minimum_difference_metres",
+          "kind": "number",
+          "required": true,
+          "perObject": false,
+          "expressionText": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Least difference in elevation of two objects whose reaches overlap, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Geringster Höhenunterschied zweier Objekte mit überschneidenden Reichweiten, in Metern."
+            }
+          ]
+        }
+      ],
+      "template": {
+        "grades": true,
+        "name": "reach-overlap",
+        "declaration": [
+          {
+            "kind": "required",
+            "parameter": "counterparts"
+          },
+          {
+            "kind": "required",
+            "parameter": "reach_property"
+          },
+          {
+            "kind": "choice",
+            "parameter": "elevation",
+            "options": [
+              "property",
+              "top"
+            ]
+          },
+          {
+            "kind": "kind",
+            "parameter": "elevation_property"
+          },
+          {
+            "kind": "valueRequires",
+            "parameter": "elevation",
+            "value": "property",
+            "with": [
+              "elevation_property"
+            ],
+            "message": "elevation `property` needs `elevation_property`"
+          },
+          {
+            "kind": "requiresValue",
+            "parameter": "elevation_property",
+            "with": "elevation",
+            "value": "property",
+            "message": "elevation_property applies only to elevation `property`"
+          },
+          {
+            "kind": "finite",
+            "parameters": [
+              "minimum_difference_metres"
+            ],
+            "above": 0.0,
+            "message": "minimum_difference_metres must be a positive number of metres"
+          }
+        ],
+        "services": {
+          "needs": [
+            "object-frame"
+          ],
+          "message": "the object-frame service, which places the reaches, is not registered"
+        },
+        "forms": [
+          {
+            "when": [
+              "elevation_property"
+            ],
+            "values": [
+              {
+                "name": "reach",
+                "expression": {
+                  "kind": "property",
+                  "propertySet": "axioval:measured",
+                  "property": "stated_length;property=@reach_property"
+                },
+                "absent": "missing value: its {reach_property} is not stated"
+              },
+              {
+                "name": "height",
+                "expression": {
+                  "kind": "property",
+                  "propertySet": "axioval:measured",
+                  "property": "stated_length;property=@elevation_property"
+                },
+                "absent": "missing value: its {elevation_property} is not stated"
+              }
+            ],
+            "decision": {
+              "kind": "within",
+              "value": "reach",
+              "rounding": []
+            },
+            "fail": "",
+            "undecided": "",
+            "checks": [
+              {
+                "values": [],
+                "decision": {
+                  "kind": "items",
+                  "applies": {},
+                  "list": "reach_overlaps;counterparts=@counterparts;reach=@reach_property;elevation=@elevation;elevation_property=@elevation_property",
+                  "refused": "{why}",
+                  "checks": [
+                    {
+                      "kind": "test",
+                      "judge": {
+                        "kind": "range",
+                        "value": "difference",
+                        "unit": "length",
+                        "atLeast": [
+                          {
+                            "name": "minimum",
+                            "options": [
+                              {
+                                "bound": {
+                                  "kind": "operand",
+                                  "value": {
+                                    "kind": "parameter",
+                                    "name": "minimum_difference_metres"
+                                  }
+                                }
+                              }
+                            ],
+                            "words": ""
+                          }
+                        ],
+                        "allowance": {
+                          "kind": "stated",
+                          "times": 1.0,
+                          "value": "rounding"
+                        },
+                        "grade": true,
+                        "null": {
+                          "kind": "skip"
+                        }
+                      },
+                      "fail": "its reach overlaps that of {counterpart} by {depth:length} in plan, and their elevations differ by {difference:length}; required at least {minimum:length}",
+                      "undecided": "its reach may overlap that of {counterpart} in plan, and their elevations differ by {difference:length}, which straddles the required {minimum:length}",
+                      "effects": [
+                        {
+                          "when": [
+                            {
+                              "kind": "unknown",
+                              "field": "overlaps"
+                            }
+                          ],
+                          "on": "fail",
+                          "message": "its elevation and that of {counterpart} differ by {difference:length}, less than the required {minimum:length}, and whether their reaches overlap is undecided: {doubt}"
+                        }
+                      ],
+                      "related": "counterpart"
+                    }
+                  ],
+                  "reason": "reason"
+                },
+                "fail": "",
+                "undecided": ""
+              }
+            ]
+          },
+          {
+            "when": [],
+            "values": [
+              {
+                "name": "reach",
+                "expression": {
+                  "kind": "property",
+                  "propertySet": "axioval:measured",
+                  "property": "stated_length;property=@reach_property"
+                },
+                "absent": "missing value: its {reach_property} is not stated"
+              }
+            ],
+            "decision": {
+              "kind": "within",
+              "value": "reach",
+              "rounding": []
+            },
+            "fail": "",
+            "undecided": "",
+            "checks": [
+              {
+                "values": [],
+                "decision": {
+                  "kind": "items",
+                  "applies": {},
+                  "list": "reach_overlaps;counterparts=@counterparts;reach=@reach_property;elevation=@elevation;elevation_property=@elevation_property",
+                  "refused": "{why}",
+                  "checks": [
+                    {
+                      "kind": "test",
+                      "judge": {
+                        "kind": "range",
+                        "value": "difference",
+                        "unit": "length",
+                        "atLeast": [
+                          {
+                            "name": "minimum",
+                            "options": [
+                              {
+                                "bound": {
+                                  "kind": "operand",
+                                  "value": {
+                                    "kind": "parameter",
+                                    "name": "minimum_difference_metres"
+                                  }
+                                }
+                              }
+                            ],
+                            "words": ""
+                          }
+                        ],
+                        "allowance": {
+                          "kind": "stated",
+                          "times": 1.0,
+                          "value": "rounding"
+                        },
+                        "grade": true,
+                        "null": {
+                          "kind": "skip"
+                        }
+                      },
+                      "fail": "its reach overlaps that of {counterpart} by {depth:length} in plan, and their elevations differ by {difference:length}; required at least {minimum:length}",
+                      "undecided": "its reach may overlap that of {counterpart} in plan, and their elevations differ by {difference:length}, which straddles the required {minimum:length}",
+                      "effects": [
+                        {
+                          "when": [
+                            {
+                              "kind": "unknown",
+                              "field": "overlaps"
+                            }
+                          ],
+                          "on": "fail",
+                          "message": "its elevation and that of {counterpart} differ by {difference:length}, less than the required {minimum:length}, and whether their reaches overlap is undecided: {doubt}"
+                        }
+                      ],
+                      "related": "counterpart"
+                    }
+                  ],
+                  "reason": "reason"
+                },
+                "fail": "",
+                "undecided": ""
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "when": [
+              "elevation_property"
+            ],
+            "expression": {
+              "kind": "and",
+              "operands": [
+                {
+                  "kind": "aggregate",
+                  "function": "none",
+                  "over": {
+                    "kind": "measured",
+                    "name": "reach_overlaps;counterparts=@counterparts;reach=@reach_property;elevation=@elevation;elevation_property=@elevation_property"
+                  },
+                  "value": {
+                    "kind": "not",
+                    "operand": {
+                      "kind": "and",
+                      "operands": [
+                        {
+                          "kind": "compare",
+                          "operator": "greaterThanOrEquals",
+                          "left": {
+                            "kind": "property",
+                            "propertySet": "axioval:member",
+                            "property": "difference"
+                          },
+                          "right": {
+                            "kind": "parameter",
+                            "name": "minimum_difference_metres"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "label": "no item fails"
+                },
+                {
+                  "kind": "isDefined",
+                  "operand": {
+                    "kind": "property",
+                    "propertySet": "axioval:measured",
+                    "property": "stated_length;property=@reach_property"
+                  },
+                  "label": "read"
+                }
+              ]
+            },
+            "blocks": {
+              "type": "expression.and",
+              "inputs": {
+                "operands": {
+                  "blocks": [
+                    {
+                      "type": "expression.aggregate",
+                      "label": "no item fails",
+                      "fields": {
+                        "function": "none"
+                      },
+                      "inputs": {
+                        "over": {
+                          "block": {
+                            "type": "members.reach_overlaps",
+                            "fields": {
+                              "counterparts": "@counterparts",
+                              "elevation": "@elevation",
+                              "elevation_property": "@elevation_property",
+                              "reach": "@reach_property"
+                            }
+                          }
+                        },
+                        "value": {
+                          "block": {
+                            "type": "expression.not",
+                            "inputs": {
+                              "operand": {
+                                "block": {
+                                  "type": "expression.and",
+                                  "inputs": {
+                                    "operands": {
+                                      "blocks": [
+                                        {
+                                          "type": "expression.compare",
+                                          "fields": {
+                                            "operator": "greaterThanOrEquals"
+                                          },
+                                          "inputs": {
+                                            "left": {
+                                              "block": {
+                                                "type": "expression.property",
+                                                "fields": {
+                                                  "property": "difference",
+                                                  "propertySet": "axioval:member"
+                                                }
+                                              }
+                                            },
+                                            "right": {
+                                              "block": {
+                                                "type": "expression.parameter",
+                                                "fields": {
+                                                  "name": "minimum_difference_metres"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "expression.isDefined",
+                      "label": "read",
+                      "inputs": {
+                        "operand": {
+                          "block": {
+                            "type": "measured.stated_length",
+                            "fields": {
+                              "property": "@reach_property"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "when": [],
+            "expression": {
+              "kind": "and",
+              "operands": [
+                {
+                  "kind": "aggregate",
+                  "function": "none",
+                  "over": {
+                    "kind": "measured",
+                    "name": "reach_overlaps;counterparts=@counterparts;reach=@reach_property;elevation=@elevation;elevation_property=@elevation_property"
+                  },
+                  "value": {
+                    "kind": "not",
+                    "operand": {
+                      "kind": "and",
+                      "operands": [
+                        {
+                          "kind": "compare",
+                          "operator": "greaterThanOrEquals",
+                          "left": {
+                            "kind": "property",
+                            "propertySet": "axioval:member",
+                            "property": "difference"
+                          },
+                          "right": {
+                            "kind": "parameter",
+                            "name": "minimum_difference_metres"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "label": "no item fails"
+                },
+                {
+                  "kind": "isDefined",
+                  "operand": {
+                    "kind": "property",
+                    "propertySet": "axioval:measured",
+                    "property": "stated_length;property=@reach_property"
+                  },
+                  "label": "read"
+                }
+              ]
+            },
+            "blocks": {
+              "type": "expression.and",
+              "inputs": {
+                "operands": {
+                  "blocks": [
+                    {
+                      "type": "expression.aggregate",
+                      "label": "no item fails",
+                      "fields": {
+                        "function": "none"
+                      },
+                      "inputs": {
+                        "over": {
+                          "block": {
+                            "type": "members.reach_overlaps",
+                            "fields": {
+                              "counterparts": "@counterparts",
+                              "elevation": "@elevation",
+                              "elevation_property": "@elevation_property",
+                              "reach": "@reach_property"
+                            }
+                          }
+                        },
+                        "value": {
+                          "block": {
+                            "type": "expression.not",
+                            "inputs": {
+                              "operand": {
+                                "block": {
+                                  "type": "expression.and",
+                                  "inputs": {
+                                    "operands": {
+                                      "blocks": [
+                                        {
+                                          "type": "expression.compare",
+                                          "fields": {
+                                            "operator": "greaterThanOrEquals"
+                                          },
+                                          "inputs": {
+                                            "left": {
+                                              "block": {
+                                                "type": "expression.property",
+                                                "fields": {
+                                                  "property": "difference",
+                                                  "propertySet": "axioval:member"
+                                                }
+                                              }
+                                            },
+                                            "right": {
+                                              "block": {
+                                                "type": "expression.parameter",
+                                                "fields": {
+                                                  "name": "minimum_difference_metres"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "expression.isDefined",
+                      "label": "read",
+                      "inputs": {
+                        "operand": {
+                          "block": {
+                            "type": "measured.stated_length",
+                            "fields": {
+                              "property": "@reach_property"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
       "id": "axioval:capability.recess-width",
       "label": [
         {
@@ -86283,6 +86906,59 @@
       "available": true
     },
     {
+      "name": "stated_length",
+      "parameters": [
+        {
+          "key": "property",
+          "kind": {
+            "type": "property"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The property the object states the length under."
+            },
+            {
+              "language": "de",
+              "text": "Die Eigenschaft, unter der das Objekt die Länge angibt."
+            }
+          ],
+          "references": "property"
+        }
+      ],
+      "dimension": "length",
+      "services": [
+        "property-resolution"
+      ],
+      "exactness": "stated",
+      "notEvaluated": [
+        "the property cannot be read or is no length"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Stated length"
+        },
+        {
+          "language": "de",
+          "text": "Angegebene Länge"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The length the object states under a property; `null` where it states none: the value is absent, null or blank. A bare number states no unit and is no length."
+        },
+        {
+          "language": "de",
+          "text": "Die Länge, die das Objekt unter einer Eigenschaft angibt; `null`, wo es keine angibt: der Wert fehlt, ist null oder leer. Eine bloße Zahl nennt keine Einheit und ist keine Länge."
+        }
+      ],
+      "unit": "m",
+      "available": true
+    },
+    {
       "name": "station",
       "parameters": [
         {
@@ -113344,6 +114020,305 @@
             {
               "language": "de",
               "text": "Wie Meldungen das Element nennen: `the bottom of run 1 of 2`, `run 2 of 3`."
+            }
+          ]
+        }
+      ],
+      "available": true
+    },
+    {
+      "name": "reach_overlaps",
+      "parameters": [
+        {
+          "key": "counterparts",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The objects whose reaches may overlap: source kinds, `,`-separated, or a selector parameter of the rule, those it cannot decide overlapping only possibly."
+            },
+            {
+              "language": "de",
+              "text": "Die Objekte, deren Reichweiten sich überschneiden können: Quellarten, durch `,` getrennt, oder ein Selektorparameter der Regel, dessen unentschiedene Objekte sich nur möglicherweise überschneiden."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "reach",
+          "kind": {
+            "type": "property"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where the object and each counterpart state how far they reach about their placement points, a length."
+            },
+            {
+              "language": "de",
+              "text": "Wo das Objekt und jedes Gegenstück angeben, wie weit sie um ihre Platzierungspunkte reichen, eine Länge."
+            }
+          ],
+          "references": "property"
+        },
+        {
+          "key": "elevation",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "property",
+              "top"
+            ]
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "What elevation the two are compared by: the one stated under `elevation_property`, or the measured top of the body; none without either."
+            },
+            {
+              "language": "de",
+              "text": "Woran die Höhe beider verglichen wird: an der unter `elevation_property` angegebenen oder an der gemessenen Oberkante des Körpers; ohne beides gar nicht."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "elevation_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where the object and each counterpart state their elevation, a length."
+            },
+            {
+              "language": "de",
+              "text": "Wo das Objekt und jedes Gegenstück ihre Höhe angeben, eine Länge."
+            }
+          ],
+          "references": "property"
+        }
+      ],
+      "services": [
+        "object-frame",
+        "property-resolution",
+        "vertical-extent"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the object's reach or placement cannot be read",
+        "the object's elevation cannot be read and some reach may overlap its own"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Overlapping reaches"
+        },
+        {
+          "language": "de",
+          "text": "Überschneidende Reichweiten"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Each counterpart whose reach, the disc of the radius it states about its placement point, may overlap the object's in plan, by identity; touching is no overlap."
+        },
+        {
+          "language": "de",
+          "text": "Jedes Gegenstück, dessen Reichweite, der Kreis des angegebenen Radius um seinen Platzierungspunkt, die des Objekts im Grundriss überschneiden kann, nach Kennung; Berühren ist keine Überschneidung."
+        }
+      ],
+      "fields": [
+        {
+          "name": "counterpart",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Counterpart"
+            },
+            {
+              "language": "de",
+              "text": "Gegenstück"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The counterpart."
+            },
+            {
+              "language": "de",
+              "text": "Das Gegenstück."
+            }
+          ]
+        },
+        {
+          "name": "overlaps",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Overlaps"
+            },
+            {
+              "language": "de",
+              "text": "Überschneidet"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "True where the two surely overlap; undecided where their distance leaves it open, the selection the counterpart, or its reach cannot be read."
+            },
+            {
+              "language": "de",
+              "text": "Wahr, wo sich beide sicher überschneiden; unentschieden, wo ihr Abstand es offen lässt, die Auswahl das Gegenstück, oder wo seine Reichweite nicht lesbar ist."
+            }
+          ]
+        },
+        {
+          "name": "doubt",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Doubt"
+            },
+            {
+              "language": "de",
+              "text": "Zweifel"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Why the overlap is undecided; empty where it is sure."
+            },
+            {
+              "language": "de",
+              "text": "Warum die Überschneidung unentschieden ist; leer, wo sie sicher ist."
+            }
+          ]
+        },
+        {
+          "name": "depth",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Depth"
+            },
+            {
+              "language": "de",
+              "text": "Tiefe"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The sum of both radii less the distance of the centres, in plan."
+            },
+            {
+              "language": "de",
+              "text": "Die Summe beider Radien weniger dem Abstand der Mittelpunkte, im Grundriss."
+            }
+          ]
+        },
+        {
+          "name": "difference",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Elevation difference"
+            },
+            {
+              "language": "de",
+              "text": "Höhenunterschied"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How far the elevations of the two differ; `null` where none is asked for, undecided where the counterpart's reach or elevation cannot be read."
+            },
+            {
+              "language": "de",
+              "text": "Um wie viel sich die Höhen beider unterscheiden; `null`, wo keine gefragt ist, unentschieden, wo Reichweite oder Höhe des Gegenstücks nicht lesbar ist."
+            }
+          ]
+        },
+        {
+          "name": "rounding",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Rounding"
+            },
+            {
+              "language": "de",
+              "text": "Rundung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The binary rounding the elevations as stated in decimals carry into `difference`; `null` without one."
+            },
+            {
+              "language": "de",
+              "text": "Die binäre Rundung, die die dezimal angegebenen Höhen in `difference` tragen; `null` ohne eine."
+            }
+          ]
+        },
+        {
+          "name": "reason",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Reason"
+            },
+            {
+              "language": "de",
+              "text": "Grund"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Why the item is undecided where not for incomplete evidence, as a report writes it (`invalid_evidence`)."
+            },
+            {
+              "language": "de",
+              "text": "Warum das Element unentschieden ist, wo nicht wegen unvollständiger Belege, wie ein Bericht es schreibt (`invalid_evidence`)."
             }
           ]
         }

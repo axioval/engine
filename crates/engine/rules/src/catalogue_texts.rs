@@ -3768,6 +3768,41 @@ pub(crate) const CAPABILITY_TEXTS: &[CapabilityText] = &[
         ],
     },
     CapabilityText {
+        id: "axioval:capability.reach-overlap",
+        label: en_de("Reach overlap", "Überschneidung von Reichweiten"),
+        help: en_de(
+            "Checks that every counterpart whose reach overlaps a selected object's in plan differs from it in elevation by a minimum, such as the hook heights of tower cranes whose jibs overlap. A reach is the disc of a stated radius about the placement point; touching is no overlap. An undecided overlap passes only where the difference is surely enough, and a counterpart whose values cannot be read leaves the object not evaluated.",
+            "Prüft, dass jedes Gegenobjekt, dessen Reichweite die eines gewählten Objekts im Grundriss überschneidet, sich in der Höhe um ein Mindestmaß von ihm unterscheidet, etwa die Hakenhöhen von Turmdrehkranen mit überschneidenden Auslegern. Eine Reichweite ist der Kreis eines angegebenen Radius um den Platzierungspunkt; Berühren ist keine Überschneidung. Eine unentschiedene Überschneidung besteht nur, wo der Unterschied sicher ausreicht, und ein Gegenobjekt mit nicht lesbaren Werten lässt das Objekt unbewertet.",
+        ),
+        parameters: &[
+            param!(
+                "counterparts",
+                "The objects whose reaches must not overlap at a similar elevation, such as the other cranes.",
+                "Die Objekte, deren Reichweiten sich nicht auf ähnlicher Höhe überschneiden dürfen, etwa die anderen Krane.",
+            ),
+            param!(
+                "reach_property",
+                "The radius each object and counterpart states, a length, such as the jib length.",
+                "Der Radius, den jedes Objekt und Gegenobjekt angibt, eine Länge, etwa die Auslegerlänge.",
+            ),
+            param!(
+                "elevation",
+                "`property` (stated under `elevation_property`) or `top` (the measured top of the body): the elevation compared.",
+                "`property` (unter `elevation_property` angegeben) oder `top` (die gemessene Oberkante des Körpers): die verglichene Höhe.",
+            ),
+            param!(
+                "elevation_property",
+                "With `elevation` `property`: the elevation each object and counterpart states, a length above one common level.",
+                "Bei `elevation` `property`: die Höhe, die jedes Objekt und Gegenobjekt angibt, eine Länge über einem gemeinsamen Niveau.",
+            ),
+            param!(
+                "minimum_difference_metres",
+                "Least difference in elevation of two objects whose reaches overlap, in metres.",
+                "Geringster Höhenunterschied zweier Objekte mit überschneidenden Reichweiten, in Metern.",
+            ),
+        ],
+    },
+    CapabilityText {
         id: "axioval:capability.recess-width",
         label: en_de("Recess width", "Breite von Rücksprüngen"),
         help: en_de(

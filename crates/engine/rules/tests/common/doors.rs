@@ -8,8 +8,9 @@ use axioval_engine::{
     ClearanceOutcome, ClearanceRequest, ContainmentEvidence, ContainmentOutcome,
     ContainmentRequest, DoorLeaf, DoorLeaves, DoorLeavesError, FreeAreaEvidence, FreeAreaRequest,
     FreeSpaceError, FreeSpaceService, FreeSpaceServiceHandle, HingeSide, LeafMotion, LeafPosition,
-    MetricDirection, ObjectFrame, ObjectFrameError, ObjectFrameService, ObjectFrameServiceHandle,
-    PlacementOutcome, PlacementRequest, SourceSnapshot, SwingSector, UnplacedLeaf,
+    MetricDirection, MetricFrame, MetricPoint, ObjectFrame, ObjectFrameError, ObjectFrameService,
+    ObjectFrameServiceHandle, ObjectFront, PlacementOutcome, PlacementRequest, SourceSnapshot,
+    SwingSector, UnplacedLeaf,
 };
 use axioval_ir::{Evidence, ObjectId};
 
@@ -20,8 +21,10 @@ fn direction(vector: [f64; 3]) -> MetricDirection {
 }
 
 /// Doors by local id: their leaves, or why they are unknown. Objects not
-/// listed are not doors. No object is placed.
+/// listed are not doors. An object is placed only where [`Doors::placed`]
+/// says where.
 pub struct Doors {
+    placed: BTreeMap<ObjectId, ObjectFrame>,
     snapshots: Vec<SourceSnapshot>,
     leaves: BTreeMap<ObjectId, Result<DoorLeaves, DoorLeavesError>>,
 }
@@ -29,6 +32,7 @@ pub struct Doors {
 impl Default for Doors {
     fn default() -> Self {
         Self {
+            placed: BTreeMap::new(),
             snapshots: vec![SourceSnapshot::try_new(source(), "r1", "sha256:1").unwrap()],
             leaves: BTreeMap::new(),
         }
@@ -183,6 +187,28 @@ impl Doors {
         self
     }
 
+    /// `local` is placed at `origin`, turned by `degrees` anticlockwise.
+    #[allow(dead_code)]
+    pub fn placed(mut self, local: &str, origin: [f64; 3], degrees: f64) -> Self {
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        let frame = MetricFrame::try_new(
+            MetricPoint::try_new(id(local), origin).unwrap(),
+            direction([cos, sin, 0.0]),
+            direction([-sin, cos, 0.0]),
+            direction([0.0, 0.0, 1.0]),
+        )
+        .unwrap();
+        let frame = ObjectFrame::try_new(
+            id(local),
+            frame,
+            ObjectFront::NotStated,
+            Evidence::exact(source(), format!("placement:{local}")),
+        )
+        .unwrap();
+        self.placed.insert(id(local), frame);
+        self
+    }
+
     pub fn handle(self) -> ObjectFrameServiceHandle {
         ObjectFrameServiceHandle::new(Arc::new(self))
     }
@@ -194,7 +220,10 @@ impl ObjectFrameService for Doors {
     }
 
     fn object_frame(&self, object: &ObjectId) -> Result<ObjectFrame, ObjectFrameError> {
-        Err(ObjectFrameError::NotPlaced(object.clone()))
+        self.placed
+            .get(object)
+            .cloned()
+            .ok_or_else(|| ObjectFrameError::NotPlaced(object.clone()))
     }
 
     fn leaves(&self, door: &ObjectId) -> Result<DoorLeaves, DoorLeavesError> {

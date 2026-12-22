@@ -765,27 +765,43 @@ pub(super) const EFFECTIVE: &[MeasuredParameter] = &[
     MeasuredParameter {
         key: "mode",
         kind: MeasuredParameterKind::Choice {
-            options: &["grown", "touching", "travel", "visible"],
+            options: &["grown", "touching", "travel", "visible", "disc"],
         },
         required: false,
         default: Some("grown"),
         help: &en_de(
             "How the effect reaches: a footprint grown by the range (`grown`, or `touching` \
-             counting only sources touching the element), or the free region within the \
-             range of travel (`travel`) or sight (`visible`).",
+             counting only sources touching the element), the free region within the \
+             range of travel (`travel`) or sight (`visible`), or the disc of the range about \
+             the source's placement point (`disc`).",
             "Wie die Wirkung reicht: ein um die Reichweite vergrößerter Grundriss (`grown`, \
-             oder `touching` nur mit berührenden Quellen), oder der freie Bereich in \
-             Reichweite zu Fuß (`travel`) oder in Sicht (`visible`).",
+             oder `touching` nur mit berührenden Quellen), der freie Bereich in \
+             Reichweite zu Fuß (`travel`) oder in Sicht (`visible`), oder der Kreis der \
+             Reichweite um den Platzierungspunkt der Quelle (`disc`).",
         ),
     },
     MeasuredParameter {
         key: "range",
         kind: MeasuredParameterKind::Length { minimum: 0.0 },
-        required: true,
+        required: false,
         default: None,
         help: &en_de(
-            "How far the effect reaches, in metres.",
-            "Wie weit die Wirkung reicht, in Metern.",
+            "How far the effect of every source reaches, in metres; it or `range_property` is \
+             stated.",
+            "Wie weit die Wirkung jeder Quelle reicht, in Metern; angegeben ist sie oder \
+             `range_property`.",
+        ),
+    },
+    MeasuredParameter {
+        key: "range_property",
+        kind: MeasuredParameterKind::Property,
+        required: false,
+        default: None,
+        help: &en_de(
+            "Where each source states how far its own effect reaches, a length, in place of \
+             `range`; a source stating none may cover anything.",
+            "Wo jede Quelle angibt, wie weit ihre eigene Wirkung reicht, eine Länge, anstelle \
+             von `range`; eine Quelle ohne Angabe kann alles bedecken.",
         ),
     },
     MeasuredParameter {
@@ -882,7 +898,9 @@ pub(super) const EFFECTIVE: &[MeasuredParameter] = &[
 
 /// What `effective-coverage`'s values need.
 pub(super) const EFFECT_SERVICES: &[&str] = &[
+    "object-frame",
     "plan-area",
+    "property-resolution",
     "proximity",
     "relationship-selection",
     "type-hierarchy",

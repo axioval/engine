@@ -1710,13 +1710,18 @@ pub(crate) const CAPABILITY_TEXTS: &[CapabilityText] = &[
             ),
             param!(
                 "mode",
-                "`grown`, `touching`, `travel` or `visible`: how far an effect reaches.",
-                "`grown`, `touching`, `travel` oder `visible`: wie weit eine Wirkung reicht.",
+                "`grown`, `touching`, `travel`, `visible` or `disc`: how far an effect reaches.",
+                "`grown`, `touching`, `travel`, `visible` oder `disc`: wie weit eine Wirkung reicht.",
             ),
             param!(
                 "range",
-                "The effect's range, a length.",
-                "Die Reichweite der Wirkung, eine Länge.",
+                "The range of every source's effect, a length.",
+                "Die Reichweite der Wirkung jeder Wirkquelle, eine Länge.",
+            ),
+            param!(
+                "range_property",
+                "Each source's own range, a length read on it, instead of `range`.",
+                "Die eigene Reichweite jeder Wirkquelle, eine an ihr gelesene Länge, anstelle von `range`.",
             ),
             param!(
                 "minimum_ratio",

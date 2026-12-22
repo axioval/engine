@@ -17,15 +17,19 @@
 //!   the sources whose effect meets the footprint, each times its
 //!   multiplier, over the contributions read, and how many cannot be read;
 //! - `effective_missing`, a member list: each surely contributing source
-//!   stating no capacity or multiplier.
+//!   stating no capacity or multiplier;
+//! - `effective_ranges`, a member list of the project: each source surely
+//!   picked whose own range (`range_property`) is not stated or cannot be
+//!   read.
 //!
 //! Every argument is named as the capability names its parameter. The
-//! sources' and blockers' extents are read once per selection, the access
+//! sources' and blockers' extents, and the sources' own ranges and
+//! placements, are read once per selection, the access
 //! index once per declaration, and each element's measurement once per run
 //! for every value reading it.
 
 use std::borrow::Cow;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use axioval_engine::{
@@ -36,16 +40,21 @@ use axioval_ir::contract::ParameterValue;
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall, MeasuredSelection, SelectionIdentity};
 use axioval_ir::{Object, ObjectId, QuantityDimension};
 
-use super::{Around, Capacity, Element, Mode, Multiplier, Services, Setting, Unmeasured};
-use crate::measured_kinds::{interval, refused, selection};
+use super::{
+    Around, Capacity, Centres, Element, Mode, Multiplier, Ranges, Services, Setting, Unmeasured,
+};
+use crate::measured_kinds::{
+    interval, property, refused, refused_field, resolution_error, selection,
+};
 use crate::near::{Candidates, bounds};
+use crate::reach_disc::{self, Stated};
 use crate::selection::object_by_id;
 use crate::space_access::{AccessDeclaration, AccessIndex, Pick};
 use crate::support::{Parameters, PropertyRef, Unavailable, invalid};
 
 /// Measures `effective_reaching`, `effective_area`, `effective_covered`,
 /// `effective_share`, `effective_capacity` and `effective_unread`, and lists
-/// `effective_missing`.
+/// `effective_missing` and `effective_ranges`.
 pub(crate) struct EffectMeasures;
 
 const REACHING: &str = "effective_reaching";
@@ -55,6 +64,7 @@ const SHARE: &str = "effective_share";
 const CAPACITY: &str = "effective_capacity";
 const UNREAD: &str = "effective_unread";
 const MISSING: &str = "effective_missing";
+const RANGES: &str = "effective_ranges";
 
 /// Checks the access declaration a call names, as the capability read it:
 /// what [`AccessDeclaration::parse`] refuses, in its order and words.
@@ -106,21 +116,12 @@ fn length(call: &MeasuredCall, key: &str) -> Option<f64> {
     }
 }
 
-fn property<'c>(call: &'c MeasuredCall, key: &str) -> Option<PropertyRef<'c>> {
-    match call.argument(key) {
-        Some(MeasuredArgument::Property { set, name }) => Some(PropertyRef {
-            set: set.as_deref(),
-            name,
-        }),
-        _ => None,
-    }
-}
-
 /// The bound arguments an element's measurement depends on besides its
 /// sources and blockers, in this order.
-const SETTING: [&str; 11] = [
+const SETTING: [&str; 12] = [
     "mode",
     "range",
+    "range_property",
     "touch_tolerance",
     "area_property",
     "access_path",
@@ -172,17 +173,91 @@ const ACCESS: &[&str] = &[
 struct Placed {
     sources: Arc<Candidates>,
     blockers: Arc<Candidates>,
+    /// The sources' placement points, where their effects are discs about
+    /// them.
+    centres: Option<Arc<Centres>>,
+}
+
+/// The range each source of a selection states under `property`, read once
+/// per run.
+fn ranges(
+    context: &RuleContext<'_>,
+    (sources, named): &(Cow<'_, MeasuredSelection>, Named),
+    property: PropertyRef<'_>,
+) -> Arc<Ranges> {
+    #[derive(Hash, PartialEq, Eq)]
+    struct Read(Named, Option<String>, String);
+    let key = Read(
+        named.clone(),
+        property.set.map(str::to_owned),
+        property.name.to_owned(),
+    );
+    MeasuredMemo::of(context.services, key, || {
+        let mut ranges = Ranges {
+            stated: BTreeMap::new(),
+            unread: BTreeMap::new(),
+        };
+        for source in sources.matched.union(&sources.undecided) {
+            let why = match reach_disc::radius(context, source, property) {
+                Stated::Length(range, cited) => {
+                    ranges.stated.insert(source.clone(), (range, cited));
+                    continue;
+                }
+                Stated::Missing(_) => format!("{property} of {source} is not stated"),
+                Stated::Unknown((_, why)) => why,
+            };
+            ranges
+                .unread
+                .insert(source.clone(), format!("{why}, so it may cover it"));
+        }
+        Arc::new(ranges)
+    })
+}
+
+/// The placement point of each source of a selection that has one, read
+/// once per run.
+fn centres(
+    context: &RuleContext<'_>,
+    (sources, named): &(Cow<'_, MeasuredSelection>, Named),
+) -> Arc<Centres> {
+    #[derive(Hash, PartialEq, Eq)]
+    struct Read(Named);
+    MeasuredMemo::of(context.services, Read(named.clone()), || {
+        Arc::new(
+            sources
+                .matched
+                .union(&sources.undecided)
+                .filter_map(|source| {
+                    let placed = reach_disc::centre(context, source).ok()?;
+                    Some((source.clone(), placed))
+                })
+                .collect(),
+        )
+    })
 }
 
 fn placed(
     context: &RuleContext<'_>,
     services: &Services<'_>,
-    (sources, sources_named): &(Cow<'_, MeasuredSelection>, Named),
+    picked: &(Cow<'_, MeasuredSelection>, Named),
     blockers: Option<&(Cow<'_, MeasuredSelection>, Named)>,
+    mode: Mode,
 ) -> Placed {
     #[derive(Hash, PartialEq, Eq)]
     struct Read(Named, Option<Named>);
-    let source_candidates =
+    #[derive(Hash, PartialEq, Eq)]
+    struct Points(Named);
+    let (sources, sources_named) = picked;
+    let centres = (mode == Mode::Disc).then(|| centres(context, picked));
+    let source_candidates = if let Some(centres) = &centres {
+        MeasuredMemo::of(context.services, Points(sources_named.clone()), || {
+            Arc::new(Candidates::at_points(
+                sources.matched.clone(),
+                &sources.undecided,
+                |source| centres.get(source).map(|(centre, _)| *centre),
+            ))
+        })
+    } else {
         MeasuredMemo::of(context.services, Read(sources_named.clone(), None), || {
             Arc::new(
                 Candidates::read(
@@ -192,7 +267,8 @@ fn placed(
                 )
                 .0,
             )
-        });
+        })
+    };
     let blocker_candidates = match blockers {
         None => Arc::new(Candidates::read(services.proximity, BTreeSet::new(), &BTreeSet::new()).0),
         Some((blockers, blockers_named)) => MeasuredMemo::of(
@@ -222,6 +298,7 @@ fn placed(
     Placed {
         sources: source_candidates,
         blockers: blocker_candidates,
+        centres,
     }
 }
 
@@ -291,6 +368,61 @@ struct Summed {
     missing: Vec<(ObjectId, String, bool)>,
 }
 
+impl Summed {
+    fn of(summed: super::Summed) -> Self {
+        Self {
+            lower: summed.lower,
+            upper: summed.upper,
+            unread: summed.unread,
+            exact: summed.evidence.iter().all(|cited| cited.exact),
+            unknown: summed.unknown,
+            sure: summed.sure,
+            missing: summed
+                .missing
+                .into_iter()
+                .map(|(source, property, _, cited)| {
+                    let exact = cited.iter().all(|cited| cited.exact);
+                    (source, property, exact)
+                })
+                .collect(),
+        }
+    }
+}
+
+/// The range a call states for every source, or the property each states its
+/// own under.
+fn declared_range(call: &MeasuredCall) -> Result<(f64, Option<PropertyRef<'_>>), Unavailable> {
+    match (length(call, "range"), property(call, "range_property")) {
+        (Some(range), None) => Ok((range, None)),
+        (None, Some(own)) => Ok((0.0, Some(own))),
+        (None, None) => Err(invalid("range or range_property is required")),
+        (Some(_), Some(_)) => Err(invalid("declare range or range_property, not both")),
+    }
+}
+
+/// Why sources whose range is not known may cover `element`: every one of
+/// them, or, where only what touches it counts, those standing near enough
+/// (`reaching`, which they leave).
+fn rangeless<'r>(
+    setting: &Setting<'r>,
+    reaching: &mut Vec<ObjectId>,
+    element: &ObjectId,
+) -> Vec<&'r str> {
+    let Some(ranges) = setting.ranges else {
+        return Vec::new();
+    };
+    let why = ranges
+        .unread
+        .iter()
+        .filter(|(source, _)| {
+            *source != element && (setting.mode != Mode::Touching || reaching.contains(source))
+        })
+        .map(|(_, why)| why.as_str())
+        .collect();
+    reaching.retain(|source| ranges.stated.contains_key(source));
+    why
+}
+
 /// Why an element has no summary: its stated area is missing (where the
 /// absence was read, and why), or it cannot be measured.
 #[derive(Clone)]
@@ -306,7 +438,7 @@ fn summary(
     object: &Object,
 ) -> Result<Arc<Summary>, Unsummed> {
     #[derive(Hash, PartialEq, Eq)]
-    struct Cached(ObjectId, Named, Option<Named>, [Option<Keyed>; 11]);
+    struct Cached(ObjectId, Named, Option<Named>, [Option<Keyed>; 12]);
     let unavailable = Unsummed::Unavailable;
     let services = Services::of(context).map_err(unavailable)?;
     let sources = named(context, call, "sources")
@@ -317,8 +449,7 @@ fn summary(
         .choice("mode")
         .and_then(Mode::of)
         .unwrap_or(Mode::Grown);
-    let range =
-        length(call, "range").ok_or_else(|| Unsummed::Unavailable(invalid("range is required")))?;
+    let (range, own_range) = declared_range(call).map_err(unavailable)?;
     let key = Cached(
         object.id.clone(),
         sources.1.clone(),
@@ -326,18 +457,30 @@ fn summary(
         SETTING.map(|key| call.argument(key).map(Keyed::of)),
     );
     MeasuredMemo::of(context.services, key, || {
+        let ranges = own_range.map(|property| ranges(context, &sources, property));
+        let placed = placed(context, &services, &sources, blockers.as_ref(), mode);
         let setting = Setting {
             mode,
-            range,
+            range: ranges.as_ref().map_or(range, |ranges| {
+                ranges
+                    .stated
+                    .values()
+                    .map(|((_, most), _)| *most)
+                    .fold(0.0, f64::max)
+            }),
+            ranges: ranges.as_deref(),
+            centres: placed.centres.as_deref(),
             touch: length(call, "touch_tolerance").unwrap_or(0.0),
             area: property(call, "area_property"),
         };
-        let placed = placed(context, &services, &sources, blockers.as_ref());
         let own = bounds(services.proximity, &object.id).map_err(|(reason, message)| {
             Unsummed::Unavailable((reason, format!("{message}; its coverage was not checked")))
         })?;
         let index = index(context, call).map_err(Unsummed::Unavailable)?;
-        let reaching = placed.sources.near(&own, setting.margin());
+        let mut reaching = placed
+            .sources
+            .near_by(&own, |source| setting.margin_of(source));
+        let rangeless = rangeless(&setting, &mut reaching, &object.id);
         // A walk or a sight line reaching the element within the range
         // stays within the range of it, so only blockers there can cut it.
         let blocking = placed
@@ -354,6 +497,7 @@ fn summary(
                 blockers: &placed.blockers.matched,
                 blind: placed.sources.blind.len(),
                 blind_blockers: placed.blockers.blind.len(),
+                rangeless,
                 index: index.as_deref(),
             },
             object,
@@ -369,25 +513,8 @@ fn summary(
             Err(Unmeasured::Unavailable(refused)) => return Err(Unsummed::Unavailable(refused)),
         };
         let covered = element.covered(&measured);
-        let capacity = capacity(call).map(|capacity| {
-            let summed = element.capacity(&measured, capacity);
-            Summed {
-                lower: summed.lower,
-                upper: summed.upper,
-                unread: summed.unread,
-                exact: summed.evidence.iter().all(|cited| cited.exact),
-                unknown: summed.unknown,
-                sure: summed.sure,
-                missing: summed
-                    .missing
-                    .into_iter()
-                    .map(|(source, property, _, cited)| {
-                        let exact = cited.iter().all(|cited| cited.exact);
-                        (source, property, exact)
-                    })
-                    .collect(),
-            }
-        });
+        let capacity =
+            capacity(call).map(|capacity| Summed::of(element.capacity(&measured, capacity)));
         Ok(Arc::new(Summary {
             locator: locator(object),
             area: (measured.area.lower, measured.area.upper),
@@ -567,13 +694,63 @@ fn missing(
         .collect())
 }
 
+/// Each source `call` surely picks whose range is missing or unread.
+fn unread_ranges(
+    call: &MeasuredCall,
+    context: &RuleContext<'_>,
+) -> Result<Vec<MeasuredMember>, Unavailable> {
+    let sources =
+        named(context, call, "sources")?.ok_or_else(|| invalid("`sources` names no sources"))?;
+    let property = property(call, "range_property")
+        .ok_or_else(|| invalid("`range_property` names no property"))?;
+    let mut members = Vec::new();
+    for source in &sources.0.matched {
+        let mut fields = BTreeMap::from([(
+            "source",
+            MemberValue::Objects {
+                objects: vec![source.clone()],
+            },
+        )]);
+        let evidence = match reach_disc::radius(context, source, property) {
+            Stated::Length(..) => continue,
+            Stated::Missing(cited) => {
+                fields.insert(
+                    "missing",
+                    MemberValue::Truth {
+                        value: true,
+                        locator: format!("{RANGES}:{source}"),
+                    },
+                );
+                fields.insert(
+                    "reason",
+                    MemberValue::Text {
+                        text: String::new(),
+                    },
+                );
+                cited
+            }
+            Stated::Unknown(refused) => {
+                fields.extend(refused_field("missing", refused));
+                Vec::new()
+            }
+        };
+        members.push(MeasuredMember {
+            certain: true,
+            exact: evidence.iter().all(|cited| cited.exact),
+            fields,
+            evidence,
+        });
+    }
+    Ok(members)
+}
+
 impl MeasuredProvider for EffectMeasures {
     fn names(&self) -> &'static [&'static str] {
         &[REACHING, AREA, COVERED, SHARE, CAPACITY, UNREAD]
     }
 
     fn member_lists(&self) -> &'static [&'static str] {
-        &[MISSING]
+        &[MISSING, RANGES]
     }
 
     fn members(
@@ -590,6 +767,16 @@ impl MeasuredProvider for EffectMeasures {
             )));
         };
         missing(call, found, context).map_err(refuse)
+    }
+
+    fn members_of_project(
+        &self,
+        call: &MeasuredCall,
+        context: &RuleContext<'_>,
+    ) -> Result<(Vec<MeasuredMember>, Vec<axioval_ir::Evidence>), PropertyResolutionError> {
+        unread_ranges(call, context)
+            .map(|members| (members, Vec::new()))
+            .map_err(resolution_error)
     }
 
     fn measure(

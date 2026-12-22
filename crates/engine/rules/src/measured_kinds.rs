@@ -259,6 +259,20 @@ pub(crate) fn population(
     }
 }
 
+/// The property the argument `key` names, if the call states one.
+pub(crate) fn property<'c>(
+    call: &'c MeasuredCall,
+    key: &str,
+) -> Option<crate::support::PropertyRef<'c>> {
+    match call.argument(key) {
+        Some(MeasuredArgument::Property { set, name }) => Some(crate::support::PropertyRef {
+            set: set.as_deref(),
+            name,
+        }),
+        _ => None,
+    }
+}
+
 /// A capability's refusal as a property-resolution error that maps back to
 /// the same reason, so a measured value is left open for the reason the
 /// capability would give.

@@ -1260,3 +1260,320 @@ fn an_effect_measured_inexactly_is_inexact() {
         assert_eq!(read("effective_reaching"), ((1.0, 1.0), true));
     }
 }
+
+fn length(value: f64) -> PropertyValue {
+    PropertyValue::Quantity {
+        value,
+        dimension: axioval_ir::QuantityDimension::Length,
+    }
+}
+
+/// [`coverage`] with each device's own range, `Pset.Range`, in place of the
+/// rule's.
+fn own_ranges(mode: &str) -> CompiledRule {
+    let mut rule = coverage(
+        mode,
+        vec![
+            ("sources", selector(kind("device"))),
+            ("range_property", property(Some("Pset"), "Range")),
+        ],
+    );
+    rule.parameters.remove("range");
+    rule
+}
+
+/// The template alone: what the reference never measured (#482, #484).
+fn run_template(
+    model: Model,
+    plan: &Arc<Plan>,
+    frames: impl Fn() -> common::doors::Doors,
+    rule: &CompiledRule,
+) -> CapabilityEvaluation {
+    model.evaluate_measured(&EffectiveCoverage, rule, |services| {
+        services
+            .register(PlanAreaServiceHandle::new(plan.clone()))
+            .unwrap();
+        services
+            .register(ProximityServiceHandle::new(plan.clone()))
+            .unwrap();
+        services.register(frames().handle()).unwrap();
+    })
+}
+
+fn nowhere() -> common::doors::Doors {
+    common::doors::Doors::default()
+}
+
+#[test]
+#[allow(clippy::float_cmp)]
+fn every_mode_measures_each_source_with_its_own_range() {
+    for mode in ["grown", "touching", "travel", "visible"] {
+        // `c`, 1 m east of the room, reaches it by its own 1.5 m alone: at
+        // 0.5 m the broad phase leaves it out.
+        for (own, sent) in [(1.5, true), (0.5, false)] {
+            let plan = Arc::new(plan());
+            let model = model(&plan)
+                .value("a", "Pset", "Range", length(3.0))
+                .value("b", "Pset", "Range", length(4.25))
+                .value("c", "Pset", "Range", length(own));
+            let evaluation = run_template(model, &plan, nowhere, &own_ranges(mode));
+            assert!(evaluation.findings().is_empty(), "{mode}: {evaluation:#?}");
+            assert!(evaluation.not_evaluated_outcomes().is_empty(), "{mode}");
+            let asked = plan.asked.lock().unwrap();
+            assert_eq!(asked.len(), 1, "one measurement for every value read");
+            assert_eq!(asked[0].range_of(&id("a")), (3.0, 3.0), "{mode}");
+            assert_eq!(asked[0].range_of(&id("b")), (4.25, 4.25), "{mode}");
+            let sources: Vec<&ObjectId> =
+                asked[0].sources().iter().map(Participant::object).collect();
+            // Touching, only what touches counts, however far it reaches.
+            let sent = sent && mode != "touching";
+            assert_eq!(sources.contains(&&id("c")), sent, "{mode} {own}");
+        }
+    }
+}
+
+#[test]
+fn a_range_known_to_an_interval_is_asked_as_one() {
+    let plan = Arc::new(plan());
+    let model = model(&plan)
+        .value("a", "Pset", "Range", length(3.0))
+        .value(
+            "b",
+            "Pset",
+            "Range",
+            PropertyValue::Measured {
+                lower: 2.0,
+                upper: 2.5,
+                dimension: Some(axioval_ir::QuantityDimension::Length),
+            },
+        )
+        .value("c", "Pset", "Range", length(0.0));
+    let evaluation = run_template(model, &plan, nowhere, &own_ranges("grown"));
+    assert!(evaluation.findings().is_empty(), "{evaluation:#?}");
+    assert_eq!(plan.asked.lock().unwrap()[0].range_of(&id("b")), (2.0, 2.5));
+}
+
+/// The room of [`plan`] and a second one, `r2`, far from every device.
+fn two_rooms() -> Plan {
+    plan().with("r2", [50.0, 0.0, 60.0, 4.0])
+}
+
+fn two_room_model(plan: &Plan) -> Model {
+    let mut model = Model::default();
+    for object in plan.rects.keys() {
+        let kind = match object.local_id.as_str() {
+            "r" | "r2" => "room",
+            "w" => "wall",
+            _ => "device",
+        };
+        model = model.object(&object.local_id, kind);
+    }
+    model
+}
+
+#[test]
+fn a_missing_range_is_one_finding_at_the_source_and_may_cover_anything() {
+    for blank in [
+        None,
+        Some(PropertyValue::Null),
+        Some(PropertyValue::String(" ".into())),
+    ] {
+        let plan = Arc::new(two_rooms());
+        let mut model = two_room_model(&plan)
+            .value("a", "Pset", "Range", length(3.0))
+            .value("c", "Pset", "Range", length(0.5));
+        if let Some(blank) = blank {
+            model = model.value("b", "Pset", "Range", blank);
+        }
+        let evaluation = run_template(model, &plan, nowhere, &own_ranges("grown"));
+        // Once, though two rooms are judged.
+        assert_eq!(
+            common::findings(&evaluation),
+            [(
+                "b".to_owned(),
+                "missing value: its Pset.Range is not stated".to_owned()
+            )]
+        );
+        // Neither room is sure to be too little covered.
+        assert_eq!(
+            unevaluated(&evaluation),
+            [
+                ("r".to_owned(), NotEvaluatedReason::IncompleteEvidence),
+                ("r2".to_owned(), NotEvaluatedReason::IncompleteEvidence)
+            ]
+        );
+        let open = &evaluation.not_evaluated_outcomes()[0];
+        assert!(
+            open.message()
+                .contains("Pset.Range of test:model/b is not stated, so it may cover it"),
+            "{}",
+            open.message()
+        );
+        assert!(
+            open.message()
+                .contains("(grown by each source's Pset.Range)"),
+            "{}",
+            open.message()
+        );
+    }
+    // What the others cover stands, whatever the source may add.
+    let plan = Arc::new(plan());
+    let model = model(&plan).value("a", "Pset", "Range", length(3.0)).value(
+        "b",
+        "Pset",
+        "Range",
+        length(3.0),
+    );
+    let evaluation = run_template(model, &plan, nowhere, &own_ranges("grown"));
+    assert_eq!(common::flagged(&evaluation), ["c"]);
+    assert!(evaluation.not_evaluated_outcomes().is_empty());
+}
+
+#[test]
+fn touching_a_source_of_unknown_range_opens_only_what_it_may_touch() {
+    let plan = Arc::new(two_rooms());
+    let model = two_room_model(&plan)
+        .value("a", "Pset", "Range", length(3.0))
+        .value("c", "Pset", "Range", length(3.0));
+    let evaluation = run_template(model, &plan, nowhere, &own_ranges("touching"));
+    assert_eq!(common::flagged(&evaluation), ["b", "r2"]);
+    assert_eq!(
+        unevaluated(&evaluation),
+        [("r".to_owned(), NotEvaluatedReason::IncompleteEvidence)]
+    );
+}
+
+#[test]
+fn a_range_of_another_kind_leaves_its_source_not_evaluated() {
+    for (value, why) in [
+        (PropertyValue::Decimal(3.0), "not a length"),
+        (PropertyValue::String("far".into()), "not a length"),
+        (length(-1.0), "a reach is not negative"),
+    ] {
+        let plan = Arc::new(plan());
+        let model = model(&plan)
+            .value("a", "Pset", "Range", length(3.0))
+            .value("b", "Pset", "Range", value)
+            .value("c", "Pset", "Range", length(0.5));
+        let evaluation = run_template(model, &plan, nowhere, &own_ranges("grown"));
+        assert!(evaluation.findings().is_empty(), "{evaluation:#?}");
+        assert_eq!(
+            unevaluated(&evaluation),
+            [
+                ("r".to_owned(), NotEvaluatedReason::IncompleteEvidence),
+                ("b".to_owned(), NotEvaluatedReason::InvalidEvidence)
+            ]
+        );
+        assert!(
+            evaluation.not_evaluated_outcomes()[1]
+                .message()
+                .contains(why),
+            "{evaluation:#?}"
+        );
+    }
+}
+
+#[test]
+#[allow(clippy::float_cmp)]
+fn a_disc_lies_about_the_placement_point_whatever_the_body_is() {
+    // `a` has no footprint at all, and `b`'s lies far from its placement.
+    let mut plan = without(plan(), "a");
+    plan.effects
+        .insert(id("a"), ([0.0, 0.0, 5.0, 4.0], [0.0, 0.0, 5.0, 4.0]));
+    let plan = Arc::new(plan);
+    let model = || {
+        model(&plan)
+            .object("a", "device")
+            .value("a", "Pset", "Range", length(3.0))
+            .value("b", "Pset", "Range", length(4.0))
+            .value("c", "Pset", "Range", length(1.0))
+    };
+    let frames = || {
+        nowhere()
+            .placed("a", [2.0, 2.0, 40.0], 30.0)
+            .placed("b", [-3.5, 1.0, 0.0], 200.0)
+            .placed("c", [11.5, 2.0, 0.0], 0.0)
+    };
+    let evaluation = run_template(model(), &plan, frames, &own_ranges("disc"));
+    assert!(evaluation.findings().is_empty(), "{evaluation:#?}");
+    assert!(
+        evaluation.not_evaluated_outcomes().is_empty(),
+        "{evaluation:#?}"
+    );
+    {
+        let asked = plan.asked.lock().unwrap();
+        assert_eq!(asked[0].reach(), EffectReach::Disc);
+        assert_eq!(asked[0].centre_of(&id("a")), Some([2.0, 2.0]));
+        assert_eq!(asked[0].centre_of(&id("b")), Some([-3.5, 1.0]));
+        assert_eq!(asked[0].range_of(&id("b")), (4.0, 4.0));
+        // 1.5 m off with a radius of 1 m.
+        assert_eq!(asked[0].centre_of(&id("c")), None);
+    }
+    // The rule's one range serves discs too: 3 m from `b` misses the room.
+    let evaluation = run_template(
+        model(),
+        &plan,
+        frames,
+        &coverage("disc", vec![("sources", selector(kind("device")))]),
+    );
+    assert_eq!(
+        common::findings(&evaluation)[0].1,
+        "0.5 of the footprint (20 of 40 m²) lies within the sources' effect areas (disc by 3 m); \
+         required at least 0.9"
+    );
+    // A source that is placed nowhere may cover anything.
+    let evaluation = run_template(
+        model(),
+        &plan,
+        || nowhere().placed("b", [7.0, 2.0, 0.0], 0.0),
+        &own_ranges("disc"),
+    );
+    assert_eq!(
+        unevaluated(&evaluation),
+        [("r".to_owned(), NotEvaluatedReason::IncompleteEvidence)]
+    );
+    assert!(
+        evaluation.not_evaluated_outcomes()[0]
+            .message()
+            .contains("2 source(s) have no readable placement, so they may cover it"),
+        "{evaluation:#?}"
+    );
+}
+
+#[test]
+fn a_range_is_declared_once_and_discs_ignore_walls() {
+    let refused = |rule: &CompiledRule| {
+        let plan = Arc::new(plan());
+        let evaluation = run_template(model(&plan), &plan, nowhere, rule);
+        assert_eq!(
+            unevaluated(&evaluation),
+            [("-".to_owned(), NotEvaluatedReason::InvalidDeclaration)]
+        );
+        evaluation.not_evaluated_outcomes()[0].message().to_owned()
+    };
+    let mut both = own_ranges("grown");
+    both.parameters.insert("range".into(), metres(3.0));
+    assert_eq!(
+        refused(&both),
+        "effective-coverage: declare range or range_property, not both"
+    );
+    let mut neither = own_ranges("grown");
+    neither.parameters.remove("range_property");
+    assert_eq!(
+        refused(&neither),
+        "effective-coverage: range or range_property is required"
+    );
+    let mut blocked = own_ranges("disc");
+    blocked
+        .parameters
+        .insert("blockers".into(), selector(kind("wall")));
+    assert_eq!(
+        refused(&blocked),
+        "effective-coverage: blockers apply only to modes `travel` and `visible`"
+    );
+    // A fork judges the rooms it selects, never the sources.
+    assert!(matches!(
+        axioval_rules::templates::fork(&EffectiveCoverage, &own_ranges("grown")),
+        Err(axioval_rules::templates::ForkError::Inexpressible(_))
+    ));
+}

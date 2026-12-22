@@ -1171,7 +1171,7 @@ tolerances (`holds`), `axis_tolerance` (`angleBelow`) and the infill
 
 | Form | When | Values | Checks |
 | --- | --- | --- | --- |
-| one | always | `reaching` = `effective_reaching;sources=@sources;blockers=@blockers;mode=@mode;range=@range;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property` (unstated ones dropped) | coverage: `share` (`effective_share`) at least `minimum_ratio`, no rounding, over `area` and `covered`; capacity (`capacity_property` stated): `capacity` (`effective_capacity`, without an upper bound where `effective_unread` counts a contribution not read, `Derived::Open`) less `area` (`spare`, `Derived::Difference`) at least zero; missing values (likewise): each item of `effective_missing` a finding |
+| one | always | `reaching` = `effective_reaching;sources=@sources;blockers=@blockers;mode=@mode;range=@range;range_property=@range_property;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property` (unstated ones dropped) | coverage: `share` (`effective_share`) at least `minimum_ratio`, no rounding, over `area` and `covered`; capacity (`capacity_property` stated): `capacity` (`effective_capacity`, without an upper bound where `effective_unread` counts a contribution not read, `Derived::Open`) less `area` (`spare`, `Derived::Difference`) at least zero; missing values (likewise): each item of `effective_missing` a finding |
 
 Every value names every parameter as the rule names it, so they share one
 measurement per element. `reaching` is read first: missing services, an
@@ -1181,9 +1181,10 @@ finding `missing value: its {area_property} is not stated` (`reaching` is
 then stated absent), checked no further, as the capability did. The
 coverage finding reads `{share:area} of {named} ({covered:area} of
 {area:area} m²) lies within the sources' effect areas ({mode} by
-{range:si} m); required {bound:plain}{unreached}` (`named` the stated area
-or the footprint, `unreached` `; no source reaches it` where `reaching` is
-zero), relating the sources surely contributing (`related: share`); a share
+{by}); required {bound:plain}{unreached}` (`by` the range, or `each source's
+{range_property}`, `named` the stated area or the footprint, `unreached` `;
+no source reaches it` where `reaching` is zero), relating the sources surely
+contributing (`related: share`); a share
 straddling the minimum is open with `…, which straddles the bound
 {bound:plain}{share:notes3}`, the first three notes saying why it may be
 covered more. The capacity finding reads `capacity: {summed} is
@@ -1193,7 +1194,11 @@ contributing; one that cannot be decided `…, which cannot be
 decided{summed:notes3}`. Each surely contributing source stating no
 capacity or multiplier is a finding of its own, after the capacity's:
 `missing value: {source}'s {property} is not stated`, relating the source
-(`Decision::Items`). The declaration keeps the capability's checks, words
+(`Decision::Items`). With `range_property`, a check of the project judges
+`effective_ranges;sources=@sources;range_property=@range_property` once for
+the rule, each item's outcome on its `source`: `missing value: its
+{range_property} is not stated`, or open for why the range cannot be read;
+such a rule is never forked. The declaration keeps the capability's checks, words
 and order: the access declaration is the measured value's own argument
 check (`arguments`, `AccessDeclaration::parse`), the modes' exclusions and
 the capacity's combinations conditions (`holds`).

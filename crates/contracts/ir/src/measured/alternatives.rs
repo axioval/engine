@@ -18,10 +18,18 @@ const ZONE: Alternatives = &[&["zone"], &["stands_in"]];
 const REACH: Alternatives = &[&["radius"], &["group"], &["zone"]];
 /// Related objects reached by one relationship or by a path.
 const RELATED: Alternatives = &[&["relationship"], &["path"]];
-/// A capacity per unit of what a source states.
+/// How far sources reach: one range for all, or each its own.
+const RANGE: Alternatives = &[&["range"], &["range_property"]];
+/// [`RANGE`], with a capacity per unit of what a source states.
 const CAPACITY: Alternatives = &[
-    &["capacity_property", "capacity_multiplier"],
-    &["capacity_property", "capacity_multiplier_property"],
+    &["range", "capacity_property", "capacity_multiplier"],
+    &["range", "capacity_property", "capacity_multiplier_property"],
+    &["range_property", "capacity_property", "capacity_multiplier"],
+    &[
+        "range_property",
+        "capacity_property",
+        "capacity_multiplier_property",
+    ],
 ];
 
 /// Every measured value and member list with a one-of group, and the
@@ -69,6 +77,15 @@ const ONE_OF: &[(&[&str], Alternatives)] = &[
             "effective_unread",
         ],
         CAPACITY,
+    ),
+    (
+        &[
+            "effective_area",
+            "effective_covered",
+            "effective_reaching",
+            "effective_share",
+        ],
+        RANGE,
     ),
     (
         &["shelf_clear_height", "shelf_length"],

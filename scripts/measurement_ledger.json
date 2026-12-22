@@ -687,6 +687,13 @@
         "boundary_area"
       ]
     },
+    "reach_disc::centre::object_frame": {
+      "count": 1,
+      "providedBy": [
+        "effective_reaching",
+        "effective_share"
+      ]
+    },
     "recess_width::reference::evaluate::measure_recesses": {
       "count": 1,
       "providedBy": [

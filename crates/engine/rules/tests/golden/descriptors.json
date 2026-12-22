@@ -2134,7 +2134,14 @@
         "kind": "quantity",
         "name": "range",
         "perObject": false,
-        "required": true
+        "required": false
+      },
+      {
+        "expressionText": false,
+        "kind": "propertyReference",
+        "name": "range_property",
+        "perObject": false,
+        "required": false
       },
       {
         "expressionText": false,

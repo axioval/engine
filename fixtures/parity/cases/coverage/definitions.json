@@ -443,7 +443,16 @@
             "translations": {}
           },
           "kind": "quantity",
-          "required": true
+          "required": false
+        },
+        "range_property": {
+          "id": "range_property",
+          "name": {
+            "default": "range_property",
+            "translations": {}
+          },
+          "kind": "propertyReference",
+          "required": false
         },
         "minimum_ratio": {
           "id": "minimum_ratio",

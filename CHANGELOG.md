@@ -11,6 +11,21 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Added
 
+- `effective-coverage` reads each source's own range with `range_property`,
+  in every mode, in place of the one `range`: the broad phase, the measured
+  effect and its evidence locator follow it. A source stating none is one
+  `missing value:` finding at the source, one whose range is no length is not
+  evaluated, and either may cover any element. New:
+  `CoverageRequest::with_ranges`, `has_ranges` and `range_of`, and the
+  measured list `effective_ranges`. **Breaking**: `range` is no longer
+  required, one of the two is, so a definition must declare it optional
+  ([#484](https://github.com/axioval/engine/issues/484)).
+- `effective-coverage` has the mode `disc`: a source covers the disc of its
+  range about its placement point, whatever its body is. New:
+  `EffectReach::Disc`, `CoverageRequest::with_centres` and `centre_of`, and
+  `ConvexPlanRegion::distance_to`. A plan-area service not knowing the reach
+  must refuse it. **Breaking** for code matching `EffectReach` exhaustively
+  ([#482](https://github.com/axioval/engine/issues/482)).
 - `ProximityService::enclosing_boxes`: boxes a body surely lies within,
   measured or not; the default answers a measured body's enclosing box
   ([#507](https://github.com/axioval/engine/issues/507)).

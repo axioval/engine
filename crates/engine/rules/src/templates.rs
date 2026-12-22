@@ -4743,6 +4743,18 @@ pub fn fork(capability: &dyn RuleCapability, rule: &CompiledRule) -> Result<Fork
                 .to_owned(),
         ));
     }
+    if plan.form.project.iter().any(|check| {
+        check
+            .applies
+            .as_ref()
+            .is_some_and(|applies| each::applies(&plan, applies))
+    }) {
+        return Err(ForkError::Inexpressible(
+            "an expression rule judges the objects it selects, not those the project's own \
+             checks name"
+                .to_owned(),
+        ));
+    }
     if matches!(plan.form.decision, Decision::Parts(_)) {
         return Err(ForkError::Inexpressible(
             "an expression rule judges the objects it selects, not their parts as objects of \

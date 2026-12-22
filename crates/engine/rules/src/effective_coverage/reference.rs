@@ -93,6 +93,7 @@ impl RuleCapability for EffectiveCoverage {
                     blockers: &near.blockers,
                     blind: near.blind.len(),
                     blind_blockers: near.blind_blockers.len(),
+                    rangeless: Vec::new(),
                     index: index.as_ref(),
                 },
                 object,
@@ -123,12 +124,16 @@ fn parse<'a>(parameters: &Parameters<'a>) -> Result<Config<'a>, Unavailable> {
         Some(_) => Err(invalid(format!("{name} must be a non-negative length"))),
     };
     let mode = parameters.required_string("mode")?;
-    let mode = Mode::of(mode).ok_or_else(|| {
-        invalid(format!(
-            "mode `{mode}` is unsupported; use `grown`, `touching`, `travel` or `visible`"
-        ))
-    })?;
-    let range = length("range")?.ok_or_else(|| invalid("range is required"))?;
+    // Discs came after the reference (#482): the template alone measures them.
+    let mode = Mode::of(mode)
+        .filter(|mode| *mode != Mode::Disc)
+        .ok_or_else(|| {
+            invalid(format!(
+                "mode `{mode}` is unsupported; use `grown`, `touching`, `travel`, `visible` or \
+                 `disc`"
+            ))
+        })?;
+    let range = length("range")?.ok_or_else(|| invalid("range or range_property is required"))?;
     let minimum = match parameters.number("minimum_ratio")? {
         Some(minimum) if minimum > 0.0 && minimum <= 1.0 => minimum,
         _ => return Err(invalid("minimum_ratio must lie in (0, 1]")),
@@ -156,6 +161,8 @@ fn parse<'a>(parameters: &Parameters<'a>) -> Result<Config<'a>, Unavailable> {
         setting: Setting {
             mode,
             range,
+            ranges: None,
+            centres: None,
             touch: touch.unwrap_or(0.0),
             area: None,
         },
@@ -382,6 +389,7 @@ fn mode_name(mode: Mode) -> &'static str {
         Mode::Touching => "touching",
         Mode::Travel => "travel",
         Mode::Visible => "visible",
+        Mode::Disc => "disc",
     }
 }
 

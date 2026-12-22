@@ -15838,28 +15838,45 @@
           "help": [
             {
               "language": "en",
-              "text": "`grown`, `touching`, `travel` or `visible`: how far an effect reaches."
+              "text": "`grown`, `touching`, `travel`, `visible` or `disc`: how far an effect reaches."
             },
             {
               "language": "de",
-              "text": "`grown`, `touching`, `travel` oder `visible`: wie weit eine Wirkung reicht."
+              "text": "`grown`, `touching`, `travel`, `visible` oder `disc`: wie weit eine Wirkung reicht."
             }
           ]
         },
         {
           "name": "range",
           "kind": "quantity",
-          "required": true,
+          "required": false,
           "perObject": false,
           "expressionText": false,
           "help": [
             {
               "language": "en",
-              "text": "The effect's range, a length."
+              "text": "The range of every source's effect, a length."
             },
             {
               "language": "de",
-              "text": "Die Reichweite der Wirkung, eine Länge."
+              "text": "Die Reichweite der Wirkung jeder Wirkquelle, eine Länge."
+            }
+          ]
+        },
+        {
+          "name": "range_property",
+          "kind": "propertyReference",
+          "required": false,
+          "perObject": false,
+          "expressionText": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Each source's own range, a length read on it, instead of `range`."
+            },
+            {
+              "language": "de",
+              "text": "Die eigene Reichweite jeder Wirkquelle, eine an ihr gelesene Länge, anstelle von `range`."
             }
           ]
         },
@@ -16061,7 +16078,8 @@
               "grown",
               "touching",
               "travel",
-              "visible"
+              "visible",
+              "disc"
             ]
           },
           {
@@ -16072,9 +16090,24 @@
           {
             "kind": "anyOf",
             "parameters": [
+              "range",
+              "range_property"
+            ],
+            "message": "range or range_property is required"
+          },
+          {
+            "kind": "exclusive",
+            "one": [
               "range"
             ],
-            "message": "range is required"
+            "other": [
+              "range_property"
+            ],
+            "message": "declare range or range_property, not both"
+          },
+          {
+            "kind": "kind",
+            "parameter": "range_property"
           },
           {
             "kind": "kind",
@@ -16116,7 +16149,8 @@
                     "parameter": "mode",
                     "values": [
                       "grown",
-                      "touching"
+                      "touching",
+                      "disc"
                     ]
                   }
                 ]
@@ -16139,7 +16173,7 @@
           {
             "kind": "arguments",
             "when": [],
-            "value": "effective_share;sources=@sources;blockers=@blockers;mode=@mode;range=@range;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
+            "value": "effective_share;sources=@sources;blockers=@blockers;mode=@mode;range=@range;range_property=@range_property;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
           },
           {
             "kind": "holds",
@@ -16157,7 +16191,8 @@
                     "parameter": "mode",
                     "values": [
                       "grown",
-                      "touching"
+                      "touching",
+                      "disc"
                     ]
                   }
                 ]
@@ -16300,6 +16335,18 @@
         ],
         "texts": [
           {
+            "name": "by",
+            "when": {
+              "kind": "stated",
+              "parameter": "range_property"
+            },
+            "text": "each source's {range_property}"
+          },
+          {
+            "name": "by",
+            "text": "{range:si} m"
+          },
+          {
             "name": "named",
             "when": {
               "kind": "stated",
@@ -16354,7 +16401,7 @@
                 "expression": {
                   "kind": "property",
                   "propertySet": "axioval:measured",
-                  "property": "effective_reaching;sources=@sources;blockers=@blockers;mode=@mode;range=@range;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
+                  "property": "effective_reaching;sources=@sources;blockers=@blockers;mode=@mode;range=@range;range_property=@range_property;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
                 },
                 "absent": "missing value: its {area_property} is not stated"
               }
@@ -16374,7 +16421,7 @@
                     "expression": {
                       "kind": "property",
                       "propertySet": "axioval:measured",
-                      "property": "effective_area;sources=@sources;blockers=@blockers;mode=@mode;range=@range;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
+                      "property": "effective_area;sources=@sources;blockers=@blockers;mode=@mode;range=@range;range_property=@range_property;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
                     }
                   },
                   {
@@ -16382,7 +16429,7 @@
                     "expression": {
                       "kind": "property",
                       "propertySet": "axioval:measured",
-                      "property": "effective_share;sources=@sources;blockers=@blockers;mode=@mode;range=@range;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
+                      "property": "effective_share;sources=@sources;blockers=@blockers;mode=@mode;range=@range;range_property=@range_property;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
                     }
                   },
                   {
@@ -16390,7 +16437,7 @@
                     "expression": {
                       "kind": "property",
                       "propertySet": "axioval:measured",
-                      "property": "effective_covered;sources=@sources;blockers=@blockers;mode=@mode;range=@range;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
+                      "property": "effective_covered;sources=@sources;blockers=@blockers;mode=@mode;range=@range;range_property=@range_property;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
                     }
                   }
                 ],
@@ -16408,8 +16455,8 @@
                   ],
                   "rounding": []
                 },
-                "fail": "{share:area} of {named} ({covered:area} of {area:area} m²) lies within the sources' effect areas ({mode} by {range:si} m); required {bound:plain}{unreached}",
-                "undecided": "{share:area} of {named} ({covered:area} of {area:area} m²) lies within the sources' effect areas ({mode} by {range:si} m), which straddles the bound {bound:plain}{share:notes3}",
+                "fail": "{share:area} of {named} ({covered:area} of {area:area} m²) lies within the sources' effect areas ({mode} by {by}); required {bound:plain}{unreached}",
+                "undecided": "{share:area} of {named} ({covered:area} of {area:area} m²) lies within the sources' effect areas ({mode} by {by}), which straddles the bound {bound:plain}{share:notes3}",
                 "related": "share"
               },
               {
@@ -16419,7 +16466,7 @@
                     "expression": {
                       "kind": "property",
                       "propertySet": "axioval:measured",
-                      "property": "effective_area;sources=@sources;blockers=@blockers;mode=@mode;range=@range;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
+                      "property": "effective_area;sources=@sources;blockers=@blockers;mode=@mode;range=@range;range_property=@range_property;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
                     }
                   },
                   {
@@ -16427,7 +16474,7 @@
                     "expression": {
                       "kind": "property",
                       "propertySet": "axioval:measured",
-                      "property": "effective_capacity;sources=@sources;blockers=@blockers;mode=@mode;range=@range;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
+                      "property": "effective_capacity;sources=@sources;blockers=@blockers;mode=@mode;range=@range;range_property=@range_property;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
                     }
                   },
                   {
@@ -16435,7 +16482,7 @@
                     "expression": {
                       "kind": "property",
                       "propertySet": "axioval:measured",
-                      "property": "effective_unread;sources=@sources;blockers=@blockers;mode=@mode;range=@range;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
+                      "property": "effective_unread;sources=@sources;blockers=@blockers;mode=@mode;range=@range;range_property=@range_property;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
                     }
                   },
                   {
@@ -16495,7 +16542,7 @@
                       "capacity_property"
                     ]
                   },
-                  "list": "effective_missing;sources=@sources;blockers=@blockers;mode=@mode;range=@range;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property",
+                  "list": "effective_missing;sources=@sources;blockers=@blockers;mode=@mode;range=@range;range_property=@range_property;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property",
                   "checks": [
                     {
                       "kind": "test",
@@ -16518,6 +16565,41 @@
                   ]
                 }
               }
+            ],
+            "project": [
+              {
+                "values": [],
+                "decision": {
+                  "kind": "items",
+                  "applies": {
+                    "when": [
+                      "range_property"
+                    ]
+                  },
+                  "list": "effective_ranges;sources=@sources;range_property=@range_property",
+                  "checks": [
+                    {
+                      "kind": "test",
+                      "judge": {
+                        "kind": "truth",
+                        "value": "missing",
+                        "finding": true
+                      },
+                      "fail": "missing value: its {range_property} is not stated",
+                      "undecided": "{why}"
+                    }
+                  ],
+                  "at": "source",
+                  "reason": "reason"
+                },
+                "fail": "",
+                "undecided": "",
+                "applies": {
+                  "when": [
+                    "range_property"
+                  ]
+                }
+              }
             ]
           }
         ],
@@ -16536,7 +16618,7 @@
                       "left": {
                         "kind": "property",
                         "propertySet": "axioval:measured",
-                        "property": "effective_share;sources=@sources;blockers=@blockers;mode=@mode;range=@range;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
+                        "property": "effective_share;sources=@sources;blockers=@blockers;mode=@mode;range=@range;range_property=@range_property;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
                       },
                       "right": {
                         "kind": "parameter",
@@ -16557,12 +16639,12 @@
                         "left": {
                           "kind": "property",
                           "propertySet": "axioval:measured",
-                          "property": "effective_capacity;sources=@sources;blockers=@blockers;mode=@mode;range=@range;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
+                          "property": "effective_capacity;sources=@sources;blockers=@blockers;mode=@mode;range=@range;range_property=@range_property;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
                         },
                         "right": {
                           "kind": "property",
                           "propertySet": "axioval:measured",
-                          "property": "effective_area;sources=@sources;blockers=@blockers;mode=@mode;range=@range;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
+                          "property": "effective_area;sources=@sources;blockers=@blockers;mode=@mode;range=@range;range_property=@range_property;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
                         },
                         "label": "spare"
                       },
@@ -16582,7 +16664,7 @@
                   "function": "none",
                   "over": {
                     "kind": "measured",
-                    "name": "effective_missing;sources=@sources;blockers=@blockers;mode=@mode;range=@range;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
+                    "name": "effective_missing;sources=@sources;blockers=@blockers;mode=@mode;range=@range;range_property=@range_property;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
                   },
                   "value": {
                     "kind": "not",
@@ -16607,7 +16689,7 @@
                   "operand": {
                     "kind": "property",
                     "propertySet": "axioval:measured",
-                    "property": "effective_reaching;sources=@sources;blockers=@blockers;mode=@mode;range=@range;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
+                    "property": "effective_reaching;sources=@sources;blockers=@blockers;mode=@mode;range=@range;range_property=@range_property;touch_tolerance=@touch_tolerance;area_property=@area_property;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;capacity_property=@capacity_property;capacity_multiplier=@capacity_multiplier;capacity_multiplier_property=@capacity_multiplier_property"
                   },
                   "label": "read"
                 }
@@ -16644,6 +16726,7 @@
                                       "mode": "@mode",
                                       "opening_selector": "@opening_selector",
                                       "range": "@range",
+                                      "range_property": "@range_property",
                                       "sources": "@sources",
                                       "space_selector": "@space_selector",
                                       "touch_tolerance": "@touch_tolerance"
@@ -16695,6 +16778,7 @@
                                             "mode": "@mode",
                                             "opening_selector": "@opening_selector",
                                             "range": "@range",
+                                            "range_property": "@range_property",
                                             "sources": "@sources",
                                             "space_selector": "@space_selector",
                                             "touch_tolerance": "@touch_tolerance"
@@ -16715,6 +16799,7 @@
                                             "mode": "@mode",
                                             "opening_selector": "@opening_selector",
                                             "range": "@range",
+                                            "range_property": "@range_property",
                                             "sources": "@sources",
                                             "space_selector": "@space_selector",
                                             "touch_tolerance": "@touch_tolerance"
@@ -16762,6 +16847,7 @@
                               "mode": "@mode",
                               "opening_selector": "@opening_selector",
                               "range": "@range",
+                              "range_property": "@range_property",
                               "sources": "@sources",
                               "space_selector": "@space_selector",
                               "touch_tolerance": "@touch_tolerance"
@@ -16820,6 +16906,7 @@
                               "mode": "@mode",
                               "opening_selector": "@opening_selector",
                               "range": "@range",
+                              "range_property": "@range_property",
                               "sources": "@sources",
                               "space_selector": "@space_selector",
                               "touch_tolerance": "@touch_tolerance"
@@ -73943,7 +74030,8 @@
               "grown",
               "touching",
               "travel",
-              "visible"
+              "visible",
+              "disc"
             ]
           },
           "required": false,
@@ -73951,11 +74039,11 @@
           "help": [
             {
               "language": "en",
-              "text": "How the effect reaches: a footprint grown by the range (`grown`, or `touching` counting only sources touching the element), or the free region within the range of travel (`travel`) or sight (`visible`)."
+              "text": "How the effect reaches: a footprint grown by the range (`grown`, or `touching` counting only sources touching the element), the free region within the range of travel (`travel`) or sight (`visible`), or the disc of the range about the source's placement point (`disc`)."
             },
             {
               "language": "de",
-              "text": "Wie die Wirkung reicht: ein um die Reichweite vergrößerter Grundriss (`grown`, oder `touching` nur mit berührenden Quellen), oder der freie Bereich in Reichweite zu Fuß (`travel`) oder in Sicht (`visible`)."
+              "text": "Wie die Wirkung reicht: ein um die Reichweite vergrößerter Grundriss (`grown`, oder `touching` nur mit berührenden Quellen), der freie Bereich in Reichweite zu Fuß (`travel`) oder in Sicht (`visible`), oder der Kreis der Reichweite um den Platzierungspunkt der Quelle (`disc`)."
             }
           ],
           "references": "string"
@@ -73966,18 +74054,36 @@
             "type": "length",
             "minimum": 0.0
           },
-          "required": true,
+          "required": false,
           "help": [
             {
               "language": "en",
-              "text": "How far the effect reaches, in metres."
+              "text": "How far the effect of every source reaches, in metres; it or `range_property` is stated."
             },
             {
               "language": "de",
-              "text": "Wie weit die Wirkung reicht, in Metern."
+              "text": "Wie weit die Wirkung jeder Quelle reicht, in Metern; angegeben ist sie oder `range_property`."
             }
           ],
           "references": "length"
+        },
+        {
+          "key": "range_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where each source states how far its own effect reaches, a length, in place of `range`; a source stating none may cover anything."
+            },
+            {
+              "language": "de",
+              "text": "Wo jede Quelle angibt, wie weit ihre eigene Wirkung reicht, eine Länge, anstelle von `range`; eine Quelle ohne Angabe kann alles bedecken."
+            }
+          ],
+          "references": "property"
         },
         {
           "key": "touch_tolerance",
@@ -74146,7 +74252,9 @@
       ],
       "dimension": "area",
       "services": [
+        "object-frame",
         "plan-area",
+        "property-resolution",
         "proximity",
         "relationship-selection",
         "type-hierarchy"
@@ -74176,6 +74284,14 @@
           "language": "de",
           "text": "Die Fläche, deren Anteil die Quellen bedecken: die Fläche, die das Bauteil unter `area_property` angibt, oder seine Grundfläche."
         }
+      ],
+      "oneOf": [
+        [
+          "range"
+        ],
+        [
+          "range_property"
+        ]
       ],
       "unit": "m2",
       "available": true
@@ -74227,7 +74343,8 @@
               "grown",
               "touching",
               "travel",
-              "visible"
+              "visible",
+              "disc"
             ]
           },
           "required": false,
@@ -74235,11 +74352,11 @@
           "help": [
             {
               "language": "en",
-              "text": "How the effect reaches: a footprint grown by the range (`grown`, or `touching` counting only sources touching the element), or the free region within the range of travel (`travel`) or sight (`visible`)."
+              "text": "How the effect reaches: a footprint grown by the range (`grown`, or `touching` counting only sources touching the element), the free region within the range of travel (`travel`) or sight (`visible`), or the disc of the range about the source's placement point (`disc`)."
             },
             {
               "language": "de",
-              "text": "Wie die Wirkung reicht: ein um die Reichweite vergrößerter Grundriss (`grown`, oder `touching` nur mit berührenden Quellen), oder der freie Bereich in Reichweite zu Fuß (`travel`) oder in Sicht (`visible`)."
+              "text": "Wie die Wirkung reicht: ein um die Reichweite vergrößerter Grundriss (`grown`, oder `touching` nur mit berührenden Quellen), der freie Bereich in Reichweite zu Fuß (`travel`) oder in Sicht (`visible`), oder der Kreis der Reichweite um den Platzierungspunkt der Quelle (`disc`)."
             }
           ],
           "references": "string"
@@ -74250,18 +74367,36 @@
             "type": "length",
             "minimum": 0.0
           },
-          "required": true,
+          "required": false,
           "help": [
             {
               "language": "en",
-              "text": "How far the effect reaches, in metres."
+              "text": "How far the effect of every source reaches, in metres; it or `range_property` is stated."
             },
             {
               "language": "de",
-              "text": "Wie weit die Wirkung reicht, in Metern."
+              "text": "Wie weit die Wirkung jeder Quelle reicht, in Metern; angegeben ist sie oder `range_property`."
             }
           ],
           "references": "length"
+        },
+        {
+          "key": "range_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where each source states how far its own effect reaches, a length, in place of `range`; a source stating none may cover anything."
+            },
+            {
+              "language": "de",
+              "text": "Wo jede Quelle angibt, wie weit ihre eigene Wirkung reicht, eine Länge, anstelle von `range`; eine Quelle ohne Angabe kann alles bedecken."
+            }
+          ],
+          "references": "property"
         },
         {
           "key": "touch_tolerance",
@@ -74430,7 +74565,9 @@
       ],
       "dimension": "area",
       "services": [
+        "object-frame",
         "plan-area",
+        "property-resolution",
         "proximity",
         "relationship-selection",
         "type-hierarchy"
@@ -74463,10 +74600,22 @@
       ],
       "oneOf": [
         [
+          "range",
           "capacity_property",
           "capacity_multiplier"
         ],
         [
+          "range",
+          "capacity_property",
+          "capacity_multiplier_property"
+        ],
+        [
+          "range_property",
+          "capacity_property",
+          "capacity_multiplier"
+        ],
+        [
+          "range_property",
           "capacity_property",
           "capacity_multiplier_property"
         ]
@@ -74521,7 +74670,8 @@
               "grown",
               "touching",
               "travel",
-              "visible"
+              "visible",
+              "disc"
             ]
           },
           "required": false,
@@ -74529,11 +74679,11 @@
           "help": [
             {
               "language": "en",
-              "text": "How the effect reaches: a footprint grown by the range (`grown`, or `touching` counting only sources touching the element), or the free region within the range of travel (`travel`) or sight (`visible`)."
+              "text": "How the effect reaches: a footprint grown by the range (`grown`, or `touching` counting only sources touching the element), the free region within the range of travel (`travel`) or sight (`visible`), or the disc of the range about the source's placement point (`disc`)."
             },
             {
               "language": "de",
-              "text": "Wie die Wirkung reicht: ein um die Reichweite vergrößerter Grundriss (`grown`, oder `touching` nur mit berührenden Quellen), oder der freie Bereich in Reichweite zu Fuß (`travel`) oder in Sicht (`visible`)."
+              "text": "Wie die Wirkung reicht: ein um die Reichweite vergrößerter Grundriss (`grown`, oder `touching` nur mit berührenden Quellen), der freie Bereich in Reichweite zu Fuß (`travel`) oder in Sicht (`visible`), oder der Kreis der Reichweite um den Platzierungspunkt der Quelle (`disc`)."
             }
           ],
           "references": "string"
@@ -74544,18 +74694,36 @@
             "type": "length",
             "minimum": 0.0
           },
-          "required": true,
+          "required": false,
           "help": [
             {
               "language": "en",
-              "text": "How far the effect reaches, in metres."
+              "text": "How far the effect of every source reaches, in metres; it or `range_property` is stated."
             },
             {
               "language": "de",
-              "text": "Wie weit die Wirkung reicht, in Metern."
+              "text": "Wie weit die Wirkung jeder Quelle reicht, in Metern; angegeben ist sie oder `range_property`."
             }
           ],
           "references": "length"
+        },
+        {
+          "key": "range_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where each source states how far its own effect reaches, a length, in place of `range`; a source stating none may cover anything."
+            },
+            {
+              "language": "de",
+              "text": "Wo jede Quelle angibt, wie weit ihre eigene Wirkung reicht, eine Länge, anstelle von `range`; eine Quelle ohne Angabe kann alles bedecken."
+            }
+          ],
+          "references": "property"
         },
         {
           "key": "touch_tolerance",
@@ -74724,7 +74892,9 @@
       ],
       "dimension": "area",
       "services": [
+        "object-frame",
         "plan-area",
+        "property-resolution",
         "proximity",
         "relationship-selection",
         "type-hierarchy"
@@ -74754,6 +74924,14 @@
           "language": "de",
           "text": "Der Teil des Grundrisses, den die Wirkungsbereiche der Quellen bedecken, wie `effective-coverage` ihn misst: von der sicheren bis zur möglichen Bedeckung."
         }
+      ],
+      "oneOf": [
+        [
+          "range"
+        ],
+        [
+          "range_property"
+        ]
       ],
       "unit": "m2",
       "available": true
@@ -74805,7 +74983,8 @@
               "grown",
               "touching",
               "travel",
-              "visible"
+              "visible",
+              "disc"
             ]
           },
           "required": false,
@@ -74813,11 +74992,11 @@
           "help": [
             {
               "language": "en",
-              "text": "How the effect reaches: a footprint grown by the range (`grown`, or `touching` counting only sources touching the element), or the free region within the range of travel (`travel`) or sight (`visible`)."
+              "text": "How the effect reaches: a footprint grown by the range (`grown`, or `touching` counting only sources touching the element), the free region within the range of travel (`travel`) or sight (`visible`), or the disc of the range about the source's placement point (`disc`)."
             },
             {
               "language": "de",
-              "text": "Wie die Wirkung reicht: ein um die Reichweite vergrößerter Grundriss (`grown`, oder `touching` nur mit berührenden Quellen), oder der freie Bereich in Reichweite zu Fuß (`travel`) oder in Sicht (`visible`)."
+              "text": "Wie die Wirkung reicht: ein um die Reichweite vergrößerter Grundriss (`grown`, oder `touching` nur mit berührenden Quellen), der freie Bereich in Reichweite zu Fuß (`travel`) oder in Sicht (`visible`), oder der Kreis der Reichweite um den Platzierungspunkt der Quelle (`disc`)."
             }
           ],
           "references": "string"
@@ -74828,18 +75007,36 @@
             "type": "length",
             "minimum": 0.0
           },
-          "required": true,
+          "required": false,
           "help": [
             {
               "language": "en",
-              "text": "How far the effect reaches, in metres."
+              "text": "How far the effect of every source reaches, in metres; it or `range_property` is stated."
             },
             {
               "language": "de",
-              "text": "Wie weit die Wirkung reicht, in Metern."
+              "text": "Wie weit die Wirkung jeder Quelle reicht, in Metern; angegeben ist sie oder `range_property`."
             }
           ],
           "references": "length"
+        },
+        {
+          "key": "range_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where each source states how far its own effect reaches, a length, in place of `range`; a source stating none may cover anything."
+            },
+            {
+              "language": "de",
+              "text": "Wo jede Quelle angibt, wie weit ihre eigene Wirkung reicht, eine Länge, anstelle von `range`; eine Quelle ohne Angabe kann alles bedecken."
+            }
+          ],
+          "references": "property"
         },
         {
           "key": "touch_tolerance",
@@ -75007,7 +75204,9 @@
         }
       ],
       "services": [
+        "object-frame",
         "plan-area",
+        "property-resolution",
         "proximity",
         "relationship-selection",
         "type-hierarchy"
@@ -75037,6 +75236,14 @@
           "language": "de",
           "text": "Wie viele Quellen das Bauteil erreichen; als fehlend angegeben, wo das Bauteil unter `area_property` keine Fläche angibt, was dann alles ist, was sich sagen lässt."
         }
+      ],
+      "oneOf": [
+        [
+          "range"
+        ],
+        [
+          "range_property"
+        ]
       ],
       "unit": "1",
       "available": true
@@ -75088,7 +75295,8 @@
               "grown",
               "touching",
               "travel",
-              "visible"
+              "visible",
+              "disc"
             ]
           },
           "required": false,
@@ -75096,11 +75304,11 @@
           "help": [
             {
               "language": "en",
-              "text": "How the effect reaches: a footprint grown by the range (`grown`, or `touching` counting only sources touching the element), or the free region within the range of travel (`travel`) or sight (`visible`)."
+              "text": "How the effect reaches: a footprint grown by the range (`grown`, or `touching` counting only sources touching the element), the free region within the range of travel (`travel`) or sight (`visible`), or the disc of the range about the source's placement point (`disc`)."
             },
             {
               "language": "de",
-              "text": "Wie die Wirkung reicht: ein um die Reichweite vergrößerter Grundriss (`grown`, oder `touching` nur mit berührenden Quellen), oder der freie Bereich in Reichweite zu Fuß (`travel`) oder in Sicht (`visible`)."
+              "text": "Wie die Wirkung reicht: ein um die Reichweite vergrößerter Grundriss (`grown`, oder `touching` nur mit berührenden Quellen), der freie Bereich in Reichweite zu Fuß (`travel`) oder in Sicht (`visible`), oder der Kreis der Reichweite um den Platzierungspunkt der Quelle (`disc`)."
             }
           ],
           "references": "string"
@@ -75111,18 +75319,36 @@
             "type": "length",
             "minimum": 0.0
           },
-          "required": true,
+          "required": false,
           "help": [
             {
               "language": "en",
-              "text": "How far the effect reaches, in metres."
+              "text": "How far the effect of every source reaches, in metres; it or `range_property` is stated."
             },
             {
               "language": "de",
-              "text": "Wie weit die Wirkung reicht, in Metern."
+              "text": "Wie weit die Wirkung jeder Quelle reicht, in Metern; angegeben ist sie oder `range_property`."
             }
           ],
           "references": "length"
+        },
+        {
+          "key": "range_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where each source states how far its own effect reaches, a length, in place of `range`; a source stating none may cover anything."
+            },
+            {
+              "language": "de",
+              "text": "Wo jede Quelle angibt, wie weit ihre eigene Wirkung reicht, eine Länge, anstelle von `range`; eine Quelle ohne Angabe kann alles bedecken."
+            }
+          ],
+          "references": "property"
         },
         {
           "key": "touch_tolerance",
@@ -75290,7 +75516,9 @@
         }
       ],
       "services": [
+        "object-frame",
         "plan-area",
+        "property-resolution",
         "proximity",
         "relationship-selection",
         "type-hierarchy"
@@ -75320,6 +75548,14 @@
           "language": "de",
           "text": "Der Anteil der Fläche des Bauteils, den die Wirkungsbereiche der Quellen bedecken, von 0 bis 1, wie `effective-coverage` ihn misst; er nennt die sicher beitragenden Quellen."
         }
+      ],
+      "oneOf": [
+        [
+          "range"
+        ],
+        [
+          "range_property"
+        ]
       ],
       "unit": "1",
       "available": true
@@ -75371,7 +75607,8 @@
               "grown",
               "touching",
               "travel",
-              "visible"
+              "visible",
+              "disc"
             ]
           },
           "required": false,
@@ -75379,11 +75616,11 @@
           "help": [
             {
               "language": "en",
-              "text": "How the effect reaches: a footprint grown by the range (`grown`, or `touching` counting only sources touching the element), or the free region within the range of travel (`travel`) or sight (`visible`)."
+              "text": "How the effect reaches: a footprint grown by the range (`grown`, or `touching` counting only sources touching the element), the free region within the range of travel (`travel`) or sight (`visible`), or the disc of the range about the source's placement point (`disc`)."
             },
             {
               "language": "de",
-              "text": "Wie die Wirkung reicht: ein um die Reichweite vergrößerter Grundriss (`grown`, oder `touching` nur mit berührenden Quellen), oder der freie Bereich in Reichweite zu Fuß (`travel`) oder in Sicht (`visible`)."
+              "text": "Wie die Wirkung reicht: ein um die Reichweite vergrößerter Grundriss (`grown`, oder `touching` nur mit berührenden Quellen), der freie Bereich in Reichweite zu Fuß (`travel`) oder in Sicht (`visible`), oder der Kreis der Reichweite um den Platzierungspunkt der Quelle (`disc`)."
             }
           ],
           "references": "string"
@@ -75394,18 +75631,36 @@
             "type": "length",
             "minimum": 0.0
           },
-          "required": true,
+          "required": false,
           "help": [
             {
               "language": "en",
-              "text": "How far the effect reaches, in metres."
+              "text": "How far the effect of every source reaches, in metres; it or `range_property` is stated."
             },
             {
               "language": "de",
-              "text": "Wie weit die Wirkung reicht, in Metern."
+              "text": "Wie weit die Wirkung jeder Quelle reicht, in Metern; angegeben ist sie oder `range_property`."
             }
           ],
           "references": "length"
+        },
+        {
+          "key": "range_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where each source states how far its own effect reaches, a length, in place of `range`; a source stating none may cover anything."
+            },
+            {
+              "language": "de",
+              "text": "Wo jede Quelle angibt, wie weit ihre eigene Wirkung reicht, eine Länge, anstelle von `range`; eine Quelle ohne Angabe kann alles bedecken."
+            }
+          ],
+          "references": "property"
         },
         {
           "key": "touch_tolerance",
@@ -75573,7 +75828,9 @@
         }
       ],
       "services": [
+        "object-frame",
         "plan-area",
+        "property-resolution",
         "proximity",
         "relationship-selection",
         "type-hierarchy"
@@ -75606,10 +75863,22 @@
       ],
       "oneOf": [
         [
+          "range",
           "capacity_property",
           "capacity_multiplier"
         ],
         [
+          "range",
+          "capacity_property",
+          "capacity_multiplier_property"
+        ],
+        [
+          "range_property",
+          "capacity_property",
+          "capacity_multiplier"
+        ],
+        [
+          "range_property",
           "capacity_property",
           "capacity_multiplier_property"
         ]
@@ -100472,7 +100741,8 @@
               "grown",
               "touching",
               "travel",
-              "visible"
+              "visible",
+              "disc"
             ]
           },
           "required": false,
@@ -100480,11 +100750,11 @@
           "help": [
             {
               "language": "en",
-              "text": "How the effect reaches: a footprint grown by the range (`grown`, or `touching` counting only sources touching the element), or the free region within the range of travel (`travel`) or sight (`visible`)."
+              "text": "How the effect reaches: a footprint grown by the range (`grown`, or `touching` counting only sources touching the element), the free region within the range of travel (`travel`) or sight (`visible`), or the disc of the range about the source's placement point (`disc`)."
             },
             {
               "language": "de",
-              "text": "Wie die Wirkung reicht: ein um die Reichweite vergrößerter Grundriss (`grown`, oder `touching` nur mit berührenden Quellen), oder der freie Bereich in Reichweite zu Fuß (`travel`) oder in Sicht (`visible`)."
+              "text": "Wie die Wirkung reicht: ein um die Reichweite vergrößerter Grundriss (`grown`, oder `touching` nur mit berührenden Quellen), der freie Bereich in Reichweite zu Fuß (`travel`) oder in Sicht (`visible`), oder der Kreis der Reichweite um den Platzierungspunkt der Quelle (`disc`)."
             }
           ],
           "references": "string"
@@ -100495,18 +100765,36 @@
             "type": "length",
             "minimum": 0.0
           },
-          "required": true,
+          "required": false,
           "help": [
             {
               "language": "en",
-              "text": "How far the effect reaches, in metres."
+              "text": "How far the effect of every source reaches, in metres; it or `range_property` is stated."
             },
             {
               "language": "de",
-              "text": "Wie weit die Wirkung reicht, in Metern."
+              "text": "Wie weit die Wirkung jeder Quelle reicht, in Metern; angegeben ist sie oder `range_property`."
             }
           ],
           "references": "length"
+        },
+        {
+          "key": "range_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where each source states how far its own effect reaches, a length, in place of `range`; a source stating none may cover anything."
+            },
+            {
+              "language": "de",
+              "text": "Wo jede Quelle angibt, wie weit ihre eigene Wirkung reicht, eine Länge, anstelle von `range`; eine Quelle ohne Angabe kann alles bedecken."
+            }
+          ],
+          "references": "property"
         },
         {
           "key": "touch_tolerance",
@@ -100674,7 +100962,9 @@
         }
       ],
       "services": [
+        "object-frame",
         "plan-area",
+        "property-resolution",
         "proximity",
         "relationship-selection",
         "type-hierarchy"
@@ -100787,13 +101077,175 @@
       ],
       "oneOf": [
         [
+          "range",
           "capacity_property",
           "capacity_multiplier"
         ],
         [
+          "range",
+          "capacity_property",
+          "capacity_multiplier_property"
+        ],
+        [
+          "range_property",
+          "capacity_property",
+          "capacity_multiplier"
+        ],
+        [
+          "range_property",
           "capacity_property",
           "capacity_multiplier_property"
         ]
+      ],
+      "available": true
+    },
+    {
+      "name": "effective_ranges",
+      "parameters": [
+        {
+          "key": "sources",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The sources whose range is read (`@sources`)."
+            },
+            {
+              "language": "de",
+              "text": "Die Quellen, deren Reichweite gelesen wird (`@sources`)."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "range_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where each source states how far its effect reaches (`@range_property`)."
+            },
+            {
+              "language": "de",
+              "text": "Wo jede Quelle angibt, wie weit ihre Wirkung reicht (`@range_property`)."
+            }
+          ],
+          "references": "property"
+        }
+      ],
+      "services": [
+        "property-resolution"
+      ],
+      "exactness": "stated",
+      "subject": "project",
+      "notEvaluated": [
+        "a source's range cannot be read or is no length"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Unread ranges"
+        },
+        {
+          "language": "de",
+          "text": "Nicht gelesene Reichweiten"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Each source surely picked whose range is not stated, or cannot be read as a length, once for the whole project."
+        },
+        {
+          "language": "de",
+          "text": "Jede sicher gewählte Quelle, deren Reichweite nicht angegeben oder nicht als Länge lesbar ist, einmal für das ganze Projekt."
+        }
+      ],
+      "fields": [
+        {
+          "name": "source",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Source"
+            },
+            {
+              "language": "de",
+              "text": "Quelle"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The source."
+            },
+            {
+              "language": "de",
+              "text": "Die Quelle."
+            }
+          ]
+        },
+        {
+          "name": "missing",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Missing"
+            },
+            {
+              "language": "de",
+              "text": "Fehlend"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "True where the range is absent, null or blank; undecided where it cannot be read or is no length."
+            },
+            {
+              "language": "de",
+              "text": "Wahr, wo die Reichweite fehlt, null oder leer ist; unentschieden, wo sie nicht lesbar oder keine Länge ist."
+            }
+          ]
+        },
+        {
+          "name": "reason",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Reason"
+            },
+            {
+              "language": "de",
+              "text": "Grund"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Why the range is undecided, as a report writes it (`invalid_evidence`)."
+            },
+            {
+              "language": "de",
+              "text": "Warum die Reichweite unentschieden ist, wie ein Bericht es schreibt (`invalid_evidence`)."
+            }
+          ]
+        }
       ],
       "available": true
     },

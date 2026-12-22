@@ -8,7 +8,10 @@
 //! broad phase keeps for that one object, its boxes flattened and grown by
 //! their chord deviation as `projected_candidate_pairs` grows them. A
 //! candidate whose extent cannot be read is kept apart (`blind`): it may
-//! stand near any object.
+//! stand near any object. A candidate may instead be placed by a point
+//! ([`Candidates::at_points`]) and have a margin of its own
+//! ([`Candidates::near_by`]): a source reaching a stated radius about its
+//! placement.
 
 use std::collections::BTreeSet;
 
@@ -80,16 +83,53 @@ impl Candidates {
         )
     }
 
+    /// The candidates `matched` and `undecided` name, each standing at the
+    /// plan point `place` finds for it; one it finds none for is blind.
+    pub(crate) fn at_points(
+        matched: BTreeSet<ObjectId>,
+        undecided: &BTreeSet<ObjectId>,
+        place: impl Fn(&ObjectId) -> Option<[f64; 2]>,
+    ) -> Self {
+        let (mut flat, mut blind) = (Vec::new(), BTreeSet::new());
+        for candidate in matched.union(undecided) {
+            let point =
+                place(candidate).and_then(|[x, y]| Bounds3::try_new([x, y, 0.0], [x, y, 0.0]).ok());
+            match point {
+                Some(point) => flat.push((candidate.clone(), point)),
+                None => {
+                    blind.insert(candidate.clone());
+                }
+            }
+        }
+        Self {
+            matched,
+            flat,
+            blind,
+        }
+    }
+
     /// The candidates whose plan box lies within `margin` of `subject`'s,
     /// by identity, the subject itself left out: every pair the plan broad
     /// phase keeps for one subject.
     pub(crate) fn near(&self, subject: &ObjectBounds, margin: f64) -> Vec<ObjectId> {
+        self.near_by(subject, |_| Some(margin))
+    }
+
+    /// The candidates whose plan box lies within their own margin of
+    /// `subject`'s, as [`Self::near`]; one without a margin is left out.
+    pub(crate) fn near_by(
+        &self,
+        subject: &ObjectBounds,
+        margin: impl Fn(&ObjectId) -> Option<f64>,
+    ) -> Vec<ObjectId> {
         let Some(own) = plan_box(subject) else {
             return Vec::new();
         };
         self.flat
             .iter()
-            .filter(|(id, flat)| id != subject.object() && own.gap(flat) <= margin)
+            .filter(|(id, flat)| {
+                id != subject.object() && margin(id).is_some_and(|margin| own.gap(flat) <= margin)
+            })
             .map(|(id, _)| id.clone())
             .collect()
     }

@@ -7,7 +7,7 @@
 //! [`EffectMeasures`]; whether that suffices is the template's policy
 //! (`effective_coverage/template.rs`).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
 use axioval_engine::template::Template;
@@ -19,6 +19,7 @@ use axioval_engine::{
 use axioval_ir::{Evidence, Object, ObjectId, PropertyValue, QuantityDimension};
 
 use crate::plan_area::unavailable;
+use crate::reach_disc::Span;
 use crate::space_access::AccessIndex;
 use crate::support::{PropertyRef, Resolved, Unavailable, display, resolve, undefined};
 
@@ -42,7 +43,17 @@ pub(crate) use measured::{EffectMeasures, check_arguments};
 ///   travel from the centre of the source's footprint, going round
 ///   obstacles;
 /// - `visible`: the points of the free region the source's centre sees,
-///   no farther than `range`.
+///   no farther than `range`;
+/// - `disc`: the disc of radius `range` about the source's placement point,
+///   whatever its body is or whether it has one. It covers across walls,
+///   and its centre need not lie in the element.
+///
+/// With `range_property` in place of `range`, each source reaches as far as
+/// it states itself, in every mode. One stating no range (absent, null or
+/// blank) is one `missing value:` finding at the source, and one whose
+/// range cannot be read as a length leaves the source not evaluated; either
+/// might cover any element, so it leaves the upper bound at the whole
+/// footprint (with `touching`, only of an element it may touch).
 ///
 /// The free region is the element's footprint less the footprints of the
 /// objects `blockers` picks (travel and sight only); a source whose centre
@@ -104,7 +115,11 @@ impl RuleCapability for EffectiveCoverage {
                 "opening_selector",
                 "space_selector",
             ],
-            crate::reach::of![PlanAreaServiceHandle, ProximityServiceHandle],
+            crate::reach::of![
+                PlanAreaServiceHandle,
+                ProximityServiceHandle,
+                ObjectFrameServiceHandle
+            ],
         )
     }
 
@@ -132,6 +147,7 @@ pub(crate) enum Mode {
     Touching,
     Travel,
     Visible,
+    Disc,
 }
 
 impl Mode {
@@ -141,6 +157,7 @@ impl Mode {
             "touching" => Self::Touching,
             "travel" => Self::Travel,
             "visible" => Self::Visible,
+            "disc" => Self::Disc,
             _ => return None,
         })
     }
@@ -150,6 +167,7 @@ impl Mode {
             Self::Grown | Self::Touching => EffectReach::Grown,
             Self::Travel => EffectReach::Travel,
             Self::Visible => EffectReach::Visible,
+            Self::Disc => EffectReach::Disc,
         }
     }
 }
@@ -167,11 +185,28 @@ pub(crate) struct Capacity<'a> {
     pub(crate) multiplier: Multiplier<'a>,
 }
 
+/// The range each source states, read once per rule.
+pub(crate) struct Ranges {
+    /// Each readable range, an interval of metres, and what it cites.
+    pub(crate) stated: BTreeMap<ObjectId, (Span, Vec<Evidence>)>,
+    /// The sources stating none, and those whose range cannot be read, each
+    /// with why it may reach anything.
+    pub(crate) unread: BTreeMap<ObjectId, String>,
+}
+
+/// Each source's placement point, read once per rule.
+pub(crate) type Centres = BTreeMap<ObjectId, ([f64; 2], Evidence)>;
+
 /// How one element's coverage is measured: the reach, its range, the
 /// touch tolerance and where the area is stated.
 pub(crate) struct Setting<'a> {
     pub(crate) mode: Mode,
+    /// Every source's range, or the largest any of `ranges` may be.
     pub(crate) range: f64,
+    /// Each source's own range, where the rule reads it on them.
+    pub(crate) ranges: Option<&'a Ranges>,
+    /// Where each source's disc lies, for [`Mode::Disc`].
+    pub(crate) centres: Option<&'a Centres>,
     pub(crate) touch: f64,
     pub(crate) area: Option<PropertyRef<'a>>,
 }
@@ -179,10 +214,21 @@ pub(crate) struct Setting<'a> {
 impl Setting<'_> {
     /// How far from the element a source may stand in plan and still
     /// count: the touch tolerance, or the range.
+    #[cfg(feature = "parity-reference")]
     pub(crate) fn margin(&self) -> f64 {
         match self.mode {
             Mode::Touching => self.touch,
             _ => self.range,
+        }
+    }
+
+    /// How far from the element `source` may stand in plan and still count:
+    /// the touch tolerance, or its own range; `None` where that is not read.
+    pub(crate) fn margin_of(&self, source: &ObjectId) -> Option<f64> {
+        match (self.mode, self.ranges) {
+            (Mode::Touching, _) => Some(self.touch),
+            (_, None) => Some(self.range),
+            (_, Some(ranges)) => ranges.stated.get(source).map(|((_, most), _)| *most),
         }
     }
 }
@@ -229,6 +275,8 @@ pub(crate) struct Around<'s> {
     /// they may reach, or block in, any element.
     pub(crate) blind: usize,
     pub(crate) blind_blockers: usize,
+    /// Why sources whose range is not known may cover the element.
+    pub(crate) rangeless: Vec<&'s str>,
     pub(crate) index: Option<&'s AccessIndex>,
 }
 
@@ -374,10 +422,16 @@ impl Element<'_, '_> {
         let mut notes = Vec::new();
         if self.around.blind > 0 {
             notes.push(format!(
-                "{} source(s) have no readable extent, so they may cover it",
-                self.around.blind
+                "{} source(s) have no readable {}, so they may cover it",
+                self.around.blind,
+                if self.setting.mode == Mode::Disc {
+                    "placement"
+                } else {
+                    "extent"
+                }
             ));
         }
+        notes.extend(self.around.rangeless.iter().map(|&why| why.to_owned()));
         let mut sources = Vec::new();
         for source in self.around.reaching {
             let selected = self.around.sources.contains(source);
@@ -409,8 +463,9 @@ impl Element<'_, '_> {
             blockers,
         )
         .map_err(unavailable)?;
-        let mut open = self.around.blind > 0;
         let mut evidence = Vec::new();
+        request = self.own_reach(request, &mut evidence)?;
+        let mut open = self.around.blind > 0 || !self.around.rangeless.is_empty();
         if let Some(index) = self.around.index {
             let (joined, unknown) = index.connections(own);
             if !unknown.is_empty() {
@@ -439,6 +494,45 @@ impl Element<'_, '_> {
             open,
             evidence,
         })
+    }
+
+    /// `request` with each source's own range and centre, where they are read
+    /// on the sources, and what those cite.
+    fn own_reach(
+        &self,
+        mut request: CoverageRequest,
+        evidence: &mut Vec<Evidence>,
+    ) -> Result<CoverageRequest, Unavailable> {
+        let asked: Vec<ObjectId> = request
+            .sources()
+            .iter()
+            .map(|source| source.object().clone())
+            .collect();
+        let unread = |source: &ObjectId| {
+            (
+                NotEvaluatedReason::IncompleteEvidence,
+                format!("the reach of {source} was not read"),
+            )
+        };
+        if let Some(ranges) = self.setting.ranges {
+            let mut own = Vec::with_capacity(asked.len());
+            for source in &asked {
+                let (range, cited) = ranges.stated.get(source).ok_or_else(|| unread(source))?;
+                own.push((source.clone(), *range));
+                evidence.extend(cited.iter().cloned());
+            }
+            request = request.with_ranges(own).map_err(unavailable)?;
+        }
+        if let Some(centres) = self.setting.centres {
+            let mut own = Vec::with_capacity(asked.len());
+            for source in &asked {
+                let (centre, cited) = centres.get(source).ok_or_else(|| unread(source))?;
+                own.push((source.clone(), *centre));
+                evidence.push(cited.clone());
+            }
+            request = request.with_centres(own).map_err(unavailable)?;
+        }
+        Ok(request)
     }
 
     /// Whether a source's footprint touches the element's: `None` when the

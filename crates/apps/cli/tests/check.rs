@@ -15488,6 +15488,140 @@ fn with_geometry_rooms_are_judged_by_how_much_of_them_their_sprinklers_reach() {
     );
 }
 
+/// Tower crane `#first + 9`, placed at `at` and turned by 30 degrees: its
+/// body, 6 m high from `at`'s height up, lies wholly beside the placement
+/// point, from 10 to 12 m along the turned x axis. It states its `reach` and
+/// its hook `height` as lengths, each only where given.
+fn crane(first: u32, at: [f64; 3], reach: Option<f64>, height: Option<f64>) -> String {
+    let id = |offset: u32| first + offset;
+    let mut stated = Vec::new();
+    let mut body = format!(
+        "#{}=IFCCARTESIANPOINT(({:.2},{:.2},{:.2}));\n\
+         #{}=IFCDIRECTION((0.8660254037844386,0.5,0.));\n\
+         #{}=IFCAXIS2PLACEMENT3D(#{},#4,#{});\n\
+         #{}=IFCLOCALPLACEMENT($,#{});\n\
+         #{}=IFCCARTESIANPOINT((11.,0.));\n\
+         #{}=IFCAXIS2PLACEMENT2D(#{},$);\n\
+         #{}=IFCRECTANGLEPROFILEDEF(.AREA.,$,#{},2.,1.);\n\
+         #{}=IFCEXTRUDEDAREASOLID(#{},#2,#4,6.);\n\
+         #{}=IFCPRODUCTDEFINITIONSHAPE($,$,(#{}));\n\
+         #{}=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#{}));\n\
+         #{}=IFCBUILDINGELEMENTPROXY('{:022}',$,$,$,$,#{},#{},$,$);\n",
+        id(0),
+        at[0],
+        at[1],
+        at[2],
+        id(1),
+        id(2),
+        id(0),
+        id(1),
+        id(3),
+        id(2),
+        id(4),
+        id(5),
+        id(4),
+        id(6),
+        id(5),
+        id(7),
+        id(6),
+        id(8),
+        id(10),
+        id(10),
+        id(7),
+        id(9),
+        id(9),
+        id(3),
+        id(8),
+    );
+    for (offset, name, value) in [(11, "ClearWidth", reach), (12, "Elevation", height)] {
+        if let Some(value) = value {
+            stated.push(format!("#{}", id(offset)));
+            let _ = writeln!(
+                body,
+                "#{}=IFCPROPERTYSINGLEVALUE('{name}',$,IFCPOSITIVELENGTHMEASURE({value:.2}),$);",
+                id(offset)
+            );
+        }
+    }
+    if !stated.is_empty() {
+        let _ = writeln!(
+            body,
+            "#{}=IFCPROPERTYSET('{:022}',$,'Access',$,({}));\n\
+             #{}=IFCRELDEFINESBYPROPERTIES('{:022}',$,$,$,(#{}),#{});",
+            id(13),
+            id(13),
+            stated.join(","),
+            id(14),
+            id(14),
+            id(9),
+            id(13),
+        );
+    }
+    body
+}
+
+/// The property a crane states its reach (`clear-width`) or its hook height
+/// (`elevation`) under.
+fn crane_property(name: &str) -> Value {
+    json!({"type": "propertyReference", "propertySet": "axioval:example.ifc.pset-access",
+           "property": format!("axioval:example.ifc.{name}")})
+}
+
+#[test]
+fn with_geometry_a_yard_is_covered_by_the_jibs_its_cranes_state() {
+    // Yard #19, x 0..20 and y 0..10. Crane #119 at its middle sweeps 12 m,
+    // which holds the whole yard; #219 at (24, 5) sweeps 6 m, its east end.
+    let yard = "IFCSPACE('GID',$,$,$,$,PL,REP,$,.ELEMENT.,$,$)";
+    let model = |cranes: &[String]| {
+        ifc4_model(&format!(
+            "{}{}",
+            placed_box(10, [10.0, 5.0, 0.0], [20.0, 10.0, 3.0], yard),
+            cranes.concat()
+        ))
+    };
+    let run = |name: &str, cranes: &[String]| {
+        Case::new(name).geometry_rule(
+            &model(cranes),
+            &[("space", "IfcSpace"), ("crane", "IfcBuildingElementProxy")],
+            "axioval:capability.effective-coverage",
+            &registry_signature("axioval:capability.effective-coverage"),
+            entity("space"),
+            json!({
+                "sources": {"type": "selector", "value": entity("crane")},
+                "mode": {"type": "string", "value": "disc"},
+                "range_property": crane_property("clear-width"),
+                "minimum_ratio": {"type": "number", "value": 1.0},
+            }),
+        )
+    };
+    let middle = |reach| crane(110, [10.0, 5.0, 0.0], reach, None);
+    let east = crane(210, [24.0, 5.0, 0.0], Some(6.0), None);
+    let (output, result) = run("jib-coverage", &[middle(Some(12.0)), east.clone()]);
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}\n{result:#}",
+        stderr(&output)
+    );
+    let (output, result) = run("jib-coverage-short", &[middle(Some(5.0)), east.clone()]);
+    assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
+    let found = finding_messages(&result);
+    assert_eq!(found.len(), 1, "{result:#}");
+    assert_eq!(found[0].0, "#19");
+    // π · 5² of the middle crane; the east one's cap beyond x 18, a
+    // segment of half angle 48.19° (cos = 4/6), adds 12.39 m².
+    assert!(
+        found[0].1.starts_with("between 0.45") && found[0].1.contains("(disc by each source's"),
+        "{found:#?}"
+    );
+    // A crane stating no reach is found itself, and may sweep the yard.
+    let (output, result) = run("jib-coverage-missing", &[middle(None), east]);
+    assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
+    let (findings, open) = subjects_of(&result);
+    assert_eq!(findings, ["#119"], "{result:#}");
+    assert_eq!(open, ["#19"], "{result:#}");
+}
+
 /// Rooms #19 (x 0 to 4) and #29 (x 4.2 to 8.2), both 4 m deep, joined by
 /// the bodiless opening #39 at y 3 to 4, with sprinkler #49 in #29 at
 /// (6.2, 3.5).

@@ -2420,6 +2420,76 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             ),
         ],
     },
+    MemberDescriptor {
+        list: MeasuredDescriptor {
+            name: "effective_ranges",
+            parameters: &[
+                MeasuredParameter {
+                    key: "sources",
+                    kind: MeasuredParameterKind::Objects,
+                    required: true,
+                    default: None,
+                    help: &en_de(
+                        "The sources whose range is read (`@sources`).",
+                        "Die Quellen, deren Reichweite gelesen wird (`@sources`).",
+                    ),
+                },
+                MeasuredParameter {
+                    key: "range_property",
+                    kind: MeasuredParameterKind::Property,
+                    required: true,
+                    default: None,
+                    help: &en_de(
+                        "Where each source states how far its effect reaches \
+                         (`@range_property`).",
+                        "Wo jede Quelle angibt, wie weit ihre Wirkung reicht \
+                         (`@range_property`).",
+                    ),
+                },
+            ],
+            dimension: None,
+            services: &["property-resolution"],
+            exactness: MeasuredExactness::Stated,
+            subject: MeasuredSubject::Project,
+            not_evaluated: &["a source's range cannot be read or is no length"],
+            label: &en_de("Unread ranges", "Nicht gelesene Reichweiten"),
+            help: &en_de(
+                "Each source surely picked whose range is not stated, or cannot be read as a \
+                 length, once for the whole project.",
+                "Jede sicher gewählte Quelle, deren Reichweite nicht angegeben oder nicht als \
+                 Länge lesbar ist, einmal für das ganze Projekt.",
+            ),
+        },
+        fields: &[
+            field(
+                "source",
+                MemberFieldKind::Objects,
+                &en_de("Source", "Quelle"),
+                &en_de("The source.", "Die Quelle."),
+            ),
+            field(
+                "missing",
+                MemberFieldKind::Truth,
+                &en_de("Missing", "Fehlend"),
+                &en_de(
+                    "True where the range is absent, null or blank; undecided where it cannot \
+                     be read or is no length.",
+                    "Wahr, wo die Reichweite fehlt, null oder leer ist; unentschieden, wo sie \
+                     nicht lesbar oder keine Länge ist.",
+                ),
+            ),
+            field(
+                "reason",
+                MemberFieldKind::Text,
+                &en_de("Reason", "Grund"),
+                &en_de(
+                    "Why the range is undecided, as a report writes it (`invalid_evidence`).",
+                    "Warum die Reichweite unentschieden ist, wie ein Bericht es schreibt \
+                     (`invalid_evidence`).",
+                ),
+            ),
+        ],
+    },
     walking::END_SPACES,
     MemberDescriptor {
         list: MeasuredDescriptor {

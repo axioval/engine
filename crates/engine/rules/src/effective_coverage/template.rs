@@ -20,7 +20,8 @@ pub(crate) fn parameters() -> Vec<ParameterDescriptor> {
     vec![
         ParameterDescriptor::required("sources", ParameterType::Selector),
         ParameterDescriptor::required("mode", ParameterType::String),
-        ParameterDescriptor::required("range", ParameterType::Quantity),
+        ParameterDescriptor::optional("range", ParameterType::Quantity),
+        ParameterDescriptor::optional("range_property", ParameterType::PropertyReference),
         ParameterDescriptor::required("minimum_ratio", ParameterType::Number),
         ParameterDescriptor::optional("blockers", ParameterType::Selector),
         ParameterDescriptor::optional("touch_tolerance", ParameterType::Quantity),
@@ -45,6 +46,7 @@ macro_rules! effect {
         concat!(
             $name,
             ";sources=@sources;blockers=@blockers;mode=@mode;range=@range;\
+             range_property=@range_property;\
              touch_tolerance=@touch_tolerance;area_property=@area_property;\
              access_path=@access_path;door_selector=@door_selector;\
              opening_selector=@opening_selector;space_selector=@space_selector;\
@@ -70,10 +72,10 @@ fn measured(name: &'static str, property: &'static str) -> TemplateValue {
     }
 }
 
-/// A mode that grows the effect, which walls cannot cut.
+/// A mode whose effect ignores walls: a grown footprint, or a disc.
 const GROWN: Condition = Condition::OneOf {
     parameter: "mode",
-    values: &["grown", "touching"],
+    values: &["grown", "touching", "disc"],
 };
 
 /// What a rule's parameters must satisfy, in the order the capability
@@ -83,15 +85,23 @@ fn declaration() -> Vec<Check> {
     vec![
         Check::Choice {
             parameter: "mode",
-            options: &["grown", "touching", "travel", "visible"],
+            options: &["grown", "touching", "travel", "visible", "disc"],
         },
         Check::NonNegativeLength {
             parameter: "range",
             message: "range must be a non-negative length",
         },
         Check::AnyOf {
-            parameters: &["range"],
-            message: "range is required",
+            parameters: &["range", "range_property"],
+            message: "range or range_property is required",
+        },
+        Check::Exclusive {
+            one: &["range"],
+            other: &["range_property"],
+            message: "declare range or range_property, not both",
+        },
+        Check::Kind {
+            parameter: "range_property",
         },
         Check::Kind {
             parameter: "minimum_ratio",
@@ -256,6 +266,18 @@ fn declaration() -> Vec<Check> {
 fn texts() -> Vec<Text> {
     vec![
         Text {
+            name: "by",
+            when: Some(Condition::Stated {
+                parameter: "range_property",
+            }),
+            text: "each source's {range_property}",
+        },
+        Text {
+            name: "by",
+            when: None,
+            text: "{range:si} m",
+        },
+        Text {
             name: "named",
             when: Some(Condition::Stated {
                 parameter: "area_property",
@@ -327,9 +349,9 @@ fn coverage() -> FormCheck {
             rounding: Vec::new(),
         },
         fail: "{share:area} of {named} ({covered:area} of {area:area} m²) lies within the \
-               sources' effect areas ({mode} by {range:si} m); required {bound:plain}{unreached}",
+               sources' effect areas ({mode} by {by}); required {bound:plain}{unreached}",
         undecided: "{share:area} of {named} ({covered:area} of {area:area} m²) lies within the \
-                    sources' effect areas ({mode} by {range:si} m), which straddles the bound \
+                    sources' effect areas ({mode} by {by}), which straddles the bound \
                     {bound:plain}{share:notes3}",
         related: Some("share"),
         grading: None,
@@ -437,6 +459,58 @@ fn missing() -> FormCheck {
     }
 }
 
+/// Each source stating no range, a finding at the source, and each whose
+/// range cannot be read, open there: once for the rule, however many
+/// elements it might cover.
+fn rangeless() -> FormCheck {
+    let applies = || Applies {
+        when: &["range_property"],
+        any: &[],
+        condition: None,
+    };
+    FormCheck {
+        values: Vec::new(),
+        derived: Vec::new(),
+        decision: Decision::Items(Box::new(Items {
+            applies: applies(),
+            list: "effective_ranges;sources=@sources;range_property=@range_property",
+            refused: None,
+            checks: vec![ItemCheck::Test(Box::new(ItemTest {
+                applies: Applies::default(),
+                when: Vec::new(),
+                judge: Judge::Truth {
+                    value: "missing",
+                    finding: true,
+                },
+                fail: "missing value: its {range_property} is not stated",
+                undecided: "{why}",
+                effects: Vec::new(),
+                then: None,
+                otherwise: None,
+                straddled: None,
+                related: None,
+            }))],
+            together: None,
+            passing: None,
+            texts: Vec::new(),
+            merged: false,
+            at: Some("source"),
+            once: false,
+            combined: None,
+            reason: Some("reason"),
+            joined: None,
+        })),
+        fail: "",
+        undecided: "",
+        related: None,
+        grading: None,
+        applies: Some(applies()),
+        unless: None,
+        quiet: false,
+        ungraded: false,
+    }
+}
+
 /// `effective-coverage`, rebuilt as a composition with its outside
 /// contract kept.
 pub(crate) fn template() -> Template {
@@ -474,7 +548,7 @@ pub(crate) fn template() -> Template {
             grading: None,
             once: Vec::new(),
             joined: None,
-            project: Vec::new(),
+            project: vec![rangeless()],
         }],
     }
 }

@@ -936,14 +936,24 @@ fn missing_or_approximate_evidence_refuses() {
         "pillar",
     );
 
-    let curved =
-        model(0.9).with_tessellated_mesh(id("a"), cuboid([0.0, 0.0, 0.0], [4.0, 4.0, 3.0]), 1e-3);
+    // Nothing bounds an unmeasured surface, so it could lie anywhere.
+    let unbounded = model(0.9).with_unmeasured(id("deck"), "no body representation");
+    let request_with_deck = WalkabilityRequest::try_new(
+        vec![id("a"), id("deck")],
+        vec![id("door")],
+        Vec::new(),
+        0.8,
+        None,
+        true,
+        false,
+    )
+    .unwrap();
     refused(
         snapshot(
-            AxiolidWalkabilityService::new(curved, source()),
-            &request(0.8),
+            AxiolidWalkabilityService::new(unbounded, source()),
+            &request_with_deck,
         ),
-        "tessellation",
+        "walkable surface cad:model/deck",
     );
 
     let swings = WalkabilityRequest::try_new(

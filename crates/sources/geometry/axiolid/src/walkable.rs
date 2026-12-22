@@ -7,7 +7,9 @@
 //! # What is walkable
 //!
 //! A walkable surface is a closed exact body whose underside is one
-//! horizontal plane (a space's floor). Its **free region** is its plan
+//! horizontal plane (a space's floor). A mesh does not show whether a body
+//! is a volume walked in or a slab walked on, so a flat top over a stepped
+//! underside is never read as the floor: it may be a room's ceiling. Its **free region** is its plan
 //! footprint minus the plan footprint of every obstacle's part inside the
 //! headroom band above that floor. A portal (a door or an opening) adds a
 //! **corridor**: its plan extent along the wall, extruded through its
@@ -870,6 +872,15 @@ fn plan_box(extent: &Extent, by: f64) -> Option<Polygon> {
         Point2::new(x1, y1),
         Point2::new(x0, y1),
     ])
+}
+
+/// The plan rectangle of `extent`, a little grown, as a region.
+///
+/// # Errors
+///
+/// When the overlay fails.
+pub(crate) fn plan_rectangle(extent: &Extent) -> Result<Plan, String> {
+    union(plan_box(extent, BOUND_GROWTH).into_iter().collect())
 }
 
 impl BoundedObstacle<'_> {

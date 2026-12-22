@@ -3908,7 +3908,9 @@ fn linear_service(
     )
 }
 
-/// The walkability and metric-routing services over `geometry`.
+/// The walkability and metric-routing services over `geometry`. Every
+/// `IfcSpace` is a volume walked in; any other surface a rule selects may be
+/// a slab walked on (#514).
 fn route_services(
     geometry: &AxiolidGeometry,
     source: &SourceId,
@@ -3917,7 +3919,10 @@ fn route_services(
     voids: &[(ObjectId, Void)],
 ) -> (AxiolidWalkabilityService, AxiolidMetricRoutingService) {
     (
-        walkability_service(geometry, source, voids),
+        kinds.keys().filter(|id| is_a(id, "IfcSpace")).fold(
+            walkability_service(geometry, source, voids),
+            |service, id| service.with_volume(id.clone()),
+        ),
         routing_service(geometry, source, kinds, is_a, voids),
     )
 }

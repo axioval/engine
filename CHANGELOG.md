@@ -15,6 +15,21 @@ All notable changes are documented here. This project follows Semantic Versionin
   without a footprint, such as an opening, are not evaluated, as its
   `plan_area` is. They read as 0, so an upper limit passed every such object
   ([#502](https://github.com/axioval/engine/issues/502)).
+- One walkable surface whose floor is not known exactly no longer fails the
+  whole walkability snapshot, which left every `accessible-route` subject
+  not evaluated: a tessellated landing, a slab whose underside steps over a
+  recess, an open mesh, or an unmeasured surface the host bounds. The
+  snapshot is built from the exact surfaces, and the other one only adds
+  possible passages, within its certified deviation. A route over exact
+  surfaces passes, one that would not exist even with that surface walkable
+  all over is a finding, and only what could use it stays not evaluated,
+  naming it and why. Selected as an obstacle too, it still takes headroom
+  from what lies below, as a possible obstacle. New:
+  `WalkabilitySnapshot::with_undecided_surfaces`, `undecided_surfaces` and
+  `undecided_surfaces_between`, and `AxiolidWalkabilityService::with_volume`,
+  by which a host declares the surfaces that are volumes walked in; the IFC
+  host declares every `IfcSpace`
+  ([#514](https://github.com/axioval/engine/issues/514)).
 - `levels_above`, `levels_below` and `storey_end` (and `slab-contact`'s
   storey skipping) read the storeys' `Elevation` attribute through the
   property concept whose external name is `Elevation`, as rule properties

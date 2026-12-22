@@ -1006,6 +1006,7 @@ impl Judge<'_> {
         let mut spacing_reason = NotEvaluatedReason::IncompleteEvidence;
         let mut spacing_open: BTreeSet<String> = BTreeSet::new();
         let mut crowded = Vec::new();
+        let mut unread: BTreeSet<&ObjectId> = BTreeSet::new();
         let starts = scene
             .starts
             .decided
@@ -1041,6 +1042,13 @@ impl Judge<'_> {
                 {
                     match self.spacing(start, destination) {
                         Spacing::Met => return Verdict::Reachable,
+                        // The proven route lacks them, but another one over
+                        // an undecided surface may have them.
+                        Spacing::Missed(message, _)
+                            if self.may_use(start, destination, admit, &mut unread) =>
+                        {
+                            spacing_open.insert(message);
+                        }
                         Spacing::Missed(message, evidence) => {
                             crowded.push((start.clone(), message, evidence));
                         }
@@ -1054,6 +1062,7 @@ impl Judge<'_> {
                     WalkabilityRouteOutcome::Reachable(_) | WalkabilityRouteOutcome::Indeterminate,
                 ) => {
                     open = true;
+                    self.may_use(start, destination, admit, &mut unread);
                     if let Some(why) = why {
                         undecided.insert(format!("whether {start} is a start is undecided: {why}"));
                     }
@@ -1096,7 +1105,14 @@ impl Judge<'_> {
                 metres(self.declared.width)
             );
             undecided.extend(spacing_open);
-            let possible = self.snapshot.possible_obstacles();
+            let surfaces = self.snapshot.undecided_surfaces();
+            let (hanging, possible): (Vec<&ObjectId>, Vec<&ObjectId>) = self
+                .snapshot
+                .possible_obstacles()
+                .iter()
+                .partition(|object| surfaces.contains_key(*object));
+            unread.extend(hanging);
+            undecided.extend(self.unread(&unread));
             if !possible.is_empty() {
                 undecided.insert(format!(
                     "{} could not be measured and may obstruct within {} bound",
@@ -1115,6 +1131,7 @@ impl Judge<'_> {
             return Verdict::Undecided(NotEvaluatedReason::IncompleteEvidence, message);
         }
         if !spacing_open.is_empty() {
+            spacing_open.extend(self.unread(&unread));
             return Verdict::Undecided(
                 spacing_reason,
                 format!(
@@ -1127,6 +1144,37 @@ impl Judge<'_> {
             return Verdict::Crowded(crowded);
         }
         Verdict::Blocked(blocked)
+    }
+
+    /// Adds to `found` the surfaces a route from `start` to `destination`
+    /// could use whose floor is not known exactly; whether there are any.
+    fn may_use<'s>(
+        &'s self,
+        start: &ObjectId,
+        destination: &ObjectId,
+        admit: impl Fn(&VerifiedWalkablePassage) -> PassageAdmission,
+        found: &mut BTreeSet<&'s ObjectId>,
+    ) -> bool {
+        let surfaces = self
+            .snapshot
+            .undecided_surfaces_between(start, destination, admit)
+            .unwrap_or_default();
+        let any = !surfaces.is_empty();
+        found.extend(surfaces);
+        any
+    }
+
+    /// Names each of `surfaces` with why its floor is not known exactly.
+    fn unread(&self, surfaces: &BTreeSet<&ObjectId>) -> Vec<String> {
+        surfaces
+            .iter()
+            .filter_map(|surface| {
+                let reason = self.snapshot.undecided_surfaces().get(*surface)?;
+                Some(format!(
+                    "a route may use or be obstructed by {surface}, which is not decided: {reason}"
+                ))
+            })
+            .collect()
     }
 
     /// Whether the proven route from `start` has its passing spaces.

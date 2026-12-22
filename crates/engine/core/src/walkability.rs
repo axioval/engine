@@ -514,6 +514,7 @@ pub struct WalkabilitySnapshot {
     object_regions: BTreeMap<ObjectId, Vec<WalkabilityRegionId>>,
     evidence: Evidence,
     possible_obstacles: Vec<ObjectId>,
+    undecided_surfaces: BTreeMap<ObjectId, String>,
 }
 impl WalkabilitySnapshot {
     pub fn try_new(
@@ -614,13 +615,15 @@ impl WalkabilitySnapshot {
             object_regions,
             evidence,
             possible_obstacles: Vec::new(),
+            undecided_surfaces: BTreeMap::new(),
         })
     }
     /// Declares the requested obstacles the backend could not measure but
-    /// bounded, so they entered the snapshot as possible obstacles: no
-    /// passage's lower bound passes through their bound, and no upper bound
-    /// rests on them. A route they may block is at most `Indeterminate`;
-    /// these name why. Sorted and deduplicated.
+    /// bounded, or that are [undecided surfaces](Self::undecided_surfaces)
+    /// which may obstruct, so they entered the snapshot as possible
+    /// obstacles: no passage's lower bound passes through their bound, and
+    /// no upper bound rests on them. A route they may block is at most
+    /// `Indeterminate`; these name why. Sorted and deduplicated.
     ///
     /// # Errors
     ///
@@ -646,6 +649,70 @@ impl WalkabilitySnapshot {
     /// measured.
     pub fn possible_obstacles(&self) -> &[ObjectId] {
         &self.possible_obstacles
+    }
+    /// Declares the requested surfaces whose floor the backend does not know
+    /// exactly, each with why. No definite passage uses one, and every
+    /// connection it could give is among the possible ones, so a route it
+    /// could carry is at most `Indeterminate` and one it cannot is decided
+    /// as usual. One the request also selects as an obstacle, and that may
+    /// obstruct, is among the [possible obstacles](Self::possible_obstacles)
+    /// too.
+    ///
+    /// # Errors
+    ///
+    /// [`WalkabilityError::UnexpectedMappedObject`] when one is not a
+    /// requested surface.
+    pub fn with_undecided_surfaces(
+        mut self,
+        surfaces: impl IntoIterator<Item = (ObjectId, String)>,
+    ) -> Result<Self, WalkabilityError> {
+        let surfaces: BTreeMap<ObjectId, String> = surfaces.into_iter().collect();
+        if surfaces
+            .keys()
+            .any(|object| self.request.surfaces.binary_search(object).is_err())
+        {
+            return Err(WalkabilityError::UnexpectedMappedObject);
+        }
+        self.undecided_surfaces = surfaces;
+        Ok(self)
+    }
+    /// The surfaces whose floor is not known exactly, and why
+    /// ([`Self::with_undecided_surfaces`]).
+    pub fn undecided_surfaces(&self) -> &BTreeMap<ObjectId, String> {
+        &self.undecided_surfaces
+    }
+    /// The [undecided surfaces](Self::undecided_surfaces) a route from
+    /// `from` to `to` could use: those the possible graph reaches from both.
+    ///
+    /// # Errors
+    ///
+    /// [`WalkabilityError::ObjectUnavailable`] when an endpoint is mapped to
+    /// no region.
+    pub fn undecided_surfaces_between(
+        &self,
+        from: &ObjectId,
+        to: &ObjectId,
+        admit: impl Fn(&VerifiedWalkablePassage) -> PassageAdmission,
+    ) -> Result<Vec<&ObjectId>, WalkabilityError> {
+        let (starts, goals) = self.endpoints(from, to)?;
+        if self.undecided_surfaces.is_empty() {
+            return Ok(Vec::new());
+        }
+        let reached = self.reach(starts, |edge| self.usable(edge, true, &admit));
+        // The graph is undirected, so the goal lies in the reached part or
+        // no route between the two exists at all.
+        if !goals.iter().any(|goal| reached.contains(goal)) {
+            return Ok(Vec::new());
+        }
+        Ok(self
+            .undecided_surfaces
+            .keys()
+            .filter(|surface| {
+                self.object_regions
+                    .get(*surface)
+                    .is_some_and(|regions| regions.iter().any(|region| reached.contains(region)))
+            })
+            .collect())
     }
     pub fn request(&self) -> &WalkabilityRequest {
         &self.request

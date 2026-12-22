@@ -13152,6 +13152,115 @@ fn with_geometry_an_accessible_route_past_an_unmeasured_obstacle_is_left_open() 
     );
 }
 
+/// A round landing, whose mesh is a tessellation, and a slab thinning over
+/// a recess no longer take the whole walkability snapshot down (#514). The
+/// landing reaches under the lobby's south side, the slab lies under the
+/// room off the lobby: both rooms are reached through the exact spaces and
+/// pass, while a route onto either slab stays not evaluated, naming why.
+#[test]
+fn with_geometry_accessible_routes_past_undecided_slabs_are_decided() {
+    let reference = |value: &str| {
+        json!({"kind": "allOf", "operands": [
+            entity("space"),
+            {"kind": "property", "propertySet": "axioval:example.ifc.pset-space-common",
+             "property": "axioval:example.ifc.reference", "operator": "equals",
+             "value": {"type": "string", "value": value}},
+        ]})
+    };
+    let base = a_corridor_crossed_by_an_unmeasured_member();
+    let member = base
+        .lines()
+        .find(|line| line.trim_start().starts_with("#308="))
+        .unwrap();
+    // Slab #428: a disc of radius 0.8 m, z -0.2..0, half under the lobby.
+    // Slab #448: x -4..0, y 0..4, its underside at -0.2 and, from x -2, at
+    // -0.02; extruded along y.
+    let model = base.replace(
+        member,
+        "#420=IFCCARTESIANPOINT((2.,-0.5,-0.2));\n\
+         #421=IFCAXIS2PLACEMENT3D(#420,$,$);\n\
+         #422=IFCLOCALPLACEMENT($,#421);\n\
+         #423=IFCCIRCLEPROFILEDEF(.AREA.,$,$,0.8);\n\
+         #424=IFCEXTRUDEDAREASOLID(#423,#2,#4,0.2);\n\
+         #425=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#424));\n\
+         #426=IFCPRODUCTDEFINITIONSHAPE($,$,(#425));\n\
+         #428=IFCSLAB('0000000000000000000428',$,$,$,$,#422,#426,$,.LANDING.);\n\
+         #430=IFCCARTESIANPOINT((-4.,-0.2));\n\
+         #431=IFCCARTESIANPOINT((-2.,-0.2));\n\
+         #432=IFCCARTESIANPOINT((-2.,-0.02));\n\
+         #433=IFCCARTESIANPOINT((-0.2,-0.02));\n\
+         #434=IFCCARTESIANPOINT((-0.2,0.));\n\
+         #435=IFCCARTESIANPOINT((-4.,0.));\n\
+         #436=IFCPOLYLINE((#430,#431,#432,#433,#434,#435,#430));\n\
+         #437=IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#436);\n\
+         #438=IFCCARTESIANPOINT((0.,4.,0.));\n\
+         #439=IFCDIRECTION((0.,-1.,0.));\n\
+         #440=IFCDIRECTION((1.,0.,0.));\n\
+         #441=IFCAXIS2PLACEMENT3D(#438,#439,#440);\n\
+         #442=IFCEXTRUDEDAREASOLID(#437,#441,#4,4.);\n\
+         #443=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#442));\n\
+         #444=IFCPRODUCTDEFINITIONSHAPE($,$,(#443));\n\
+         #448=IFCSLAB('0000000000000000000448',$,$,$,$,#3,#444,$,.FLOOR.);",
+    );
+    let check = |name: &str, model: &str, starts: Value, subjects: Value| {
+        let case = Case::new(name);
+        case.geometry_rule(
+            model,
+            &[
+                ("space", "IfcSpace"),
+                ("door", "IfcDoor"),
+                ("slab", "IfcSlab"),
+            ],
+            "axioval:capability.accessible-route",
+            &registry_signature("axioval:capability.accessible-route"),
+            subjects,
+            json!({
+                "route_selector": {"type": "selector", "value":
+                    {"kind": "anyOf", "operands": [entity("space"), entity("slab")]}},
+                "start_selector": {"type": "selector", "value": starts},
+                "portal_selector": {"type": "selector", "value": entity("door")},
+                "obstacle_selector": {"type": "selector", "value": entity("slab")},
+                "width_metres": {"type": "number", "value": 0.8},
+                "clear_height_metres": {"type": "number", "value": 2.0},
+                "door_width_metres": {"type": "number", "value": 0.8},
+                "clear_width_property": {"type": "propertyReference",
+                                         "property": "axioval:example.ifc.clear-width",
+                                         "propertySet": "axioval:example.ifc.pset-access"},
+            }),
+        )
+    };
+    let (output, result) = check(
+        "geometry-accessible-route-undecided-slabs-rooms",
+        &model,
+        reference("Lobby"),
+        reference("Room"),
+    );
+    assert_eq!(output.status.code(), Some(0), "{result:#}");
+    assert!(finding_messages(&result).is_empty(), "{result:#}");
+    // A route to a slab itself could only be proven on it.
+    let (_, result) = check(
+        "geometry-accessible-route-undecided-slabs-slabs",
+        &model,
+        reference("Lobby"),
+        entity("slab"),
+    );
+    assert!(finding_messages(&result).is_empty(), "{result:#}");
+    let not_evaluated = result["report"]["not_evaluated"].as_array().unwrap();
+    assert_eq!(not_evaluated.len(), 2, "{result:#}");
+    for (entry, slab, why) in [
+        (&not_evaluated[0], "#428", "is a tessellation"),
+        (&not_evaluated[1], "#448", "is not one horizontal floor"),
+    ] {
+        assert_eq!(entry["object_id"]["local_id"], slab, "{result:#}");
+        let message = entry["message"].as_str().unwrap();
+        assert!(message.contains(why), "{message}");
+        assert!(
+            message.contains("a route may use or be obstructed by"),
+            "{message}"
+        );
+    }
+}
+
 /// With passing spaces asked for, the metric route used to refuse whenever
 /// any body was unmeasured (#430). Bounded by its authored corners the
 /// member is a possible obstacle: the room off the lobby, away from it, has

@@ -34,7 +34,7 @@ Semantic selectors run before this service. IFC placements, meshes, B-reps, and 
 
 ## Snapshot guarantees
 
-A `WalkabilitySnapshot` is accepted only when it carries complete exact provenance. A backend may declare requested obstacles it bounded rather than measured (`with_possible_obstacles`, any other object is `UnexpectedMappedObject`); no passage is proven through them and no upper bound rests on them, so a route they may block is at most `Indeterminate`. Every passage must have exact reviewable evidence, declared endpoints, and a conservative clear-width interval. Duplicate passages, unrequested object mappings, and portals outside the request policy are rejected.
+A `WalkabilitySnapshot` is accepted only when it carries complete exact provenance. A backend may declare requested obstacles it bounded rather than measured (`with_possible_obstacles`, any other object is `UnexpectedMappedObject`); no passage is proven through them and no upper bound rests on them, so a route they may block is at most `Indeterminate`. It may likewise declare requested surfaces whose floor it does not know exactly, each with why (`with_undecided_surfaces`, any other object is `UnexpectedMappedObject`); no passage is proven over them and every connection they could give is a possible one. `undecided_surfaces_between` names those a possible route between two objects could use. Every passage must have exact reviewable evidence, declared endpoints, and a conservative clear-width interval. Duplicate passages, unrequested object mappings, and portals outside the request policy are rejected.
 
 Object-to-region membership lets reusable capabilities ask whether selected spaces, entrances, or components share traversable free space without exposing backend cells as model objects.
 
@@ -92,8 +92,9 @@ bodiless opening and, optionally, a door's clear width. A clear width the
 request states counts as one the host states; where both do, the narrower
 counts, and a stated width bounds even an opening's void from above.
 
-- **Surfaces.** Each selected surface must be an exact closed body whose
-  underside is one horizontal floor. Its free region is its plan footprint
+- **Surfaces.** A surface is read as a volume a body walks in: an exact
+  closed body whose underside is one horizontal floor. Any other is an
+  undecided surface (below). A read surface's free region is its plan footprint
   minus, for every obstacle, the plan projection of the part of the obstacle
   inside the headroom band: the request's band measured from the floor, or
   the surface's own height without one. An obstacle touching the band only at
@@ -217,11 +218,40 @@ counts, and a stated width bounds even an opening's void from above.
   usual. The snapshot names these obstacles
   (`WalkabilitySnapshot::possible_obstacles`) and its locator ends in
   `:bounded-not-measured=<ids>`.
+- **Undecided surfaces.** A surface that is a tessellation, is not closed,
+  whose underside steps, or that was not measured but is bounded leaves the
+  snapshot standing (#514): the snapshot is built from the others, and the
+  undecided one, `surface:{id}`, only adds possible passages, without a
+  width bound, to whatever it may join. Its plan lies in its mesh's plan
+  grown by the certified deviation (else in the box around it), its
+  elevations within its certified extent. It joins the surfaces within the
+  surface gap of that plan, the portal faces it touches or could be the
+  nearest side of, and the connectors its floor may lie within 1 m of. A
+  surface it may touch stays one region; a portal face it may lie before
+  the nearest side of is *contested*: neither its spoke nor its crossing is
+  proven, and the crossing's upper bound takes the whole undecided plan as
+  free. A climb whose landing it may hold is unmeasured.
+
+  So a definite route uses exact surfaces only and is a real one, and a
+  route absent from the possible graph would not exist with the undecided
+  surface walkable all over. The evidence locator lists the surfaces
+  (`:undecided-surfaces=<ids>`).
+
+  Whether a surface is a volume walked in (a room) or a solid walked on (a
+  slab) does not show in a mesh: a room whose floor steps under a flat
+  ceiling and a slab thinning over a recess under a flat top have the same
+  shape, so the flat top is never taken for the floor. The host declares
+  the volumes (`AxiolidWalkabilityService::with_volume`; the IFC host
+  declares every `IfcSpace`). An undecided volume joins what overlaps its
+  own height range and obstructs nothing. Any other undecided surface may be
+  stood upon, so it also joins what lies up to the clear height (at least
+  1 m) above its top; and where the request selects it as an obstacle too,
+  it is a possible obstacle in every headroom band it may reach into, below
+  it or beside it, and over a stair.
 - **Refusals.** `WalkabilityError::Unavailable` for moving envelopes (use
-  swept doors instead), unmeasured obstacles without a bound, undescribed
-  obstacles, tessellated
-  surfaces, portals or obstacles inside a band, surfaces that are not closed
-  or not flat underneath, portals without a single through-direction and
+  swept doors instead), unmeasured obstacles or surfaces without a bound,
+  undescribed obstacles or surfaces, tessellated portals or obstacles inside
+  a band, portals without a single through-direction and
   portals opening onto two surfaces at the same distance.
 
 Verdicts available today: `Reachable` wherever a sweep is proven;

@@ -4,6 +4,37 @@
       "evidence": [
         {
           "exact": true,
+          "locator": "axiolid:walkability:complete:surfaces=3:entrances=0:obstacles=0:connectors=0:swept=0:width=0.900000:band=0.000000..2.000000:portals-traversed=true:undecided-surfaces=ifc-step:bs-ifc2x3-building-architecture.ifc/#215",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "route_verdicts;route_selector=@route_selector;start_selector=@start_selector;portal_selector=@portal_selector;lift_selector=@lift_selector;ramp_selector=@ramp_selector;stair_selector=@stair_selector;obstacle_selector=@obstacle_selector;subtract_door_swings=@subtract_door_swings;width_metres=@width_metres;clear_height_metres=@clear_height_metres;door_width_metres=@door_width_metres;ramp_width_metres=@ramp_width_metres;stair_width_metres=@stair_width_metres;forbid_stairs=@forbid_stairs;clear_width_property=@clear_width_property;obstruction_depth_metres=@obstruction_depth_metres;surface_gap_metres=@surface_gap_metres;passing_width_metres=@passing_width_metres;passing_length_metres=@passing_length_metres;passing_spacing_metres=@passing_spacing_metres;passing_reach_metres=@passing_reach_metres;selection=@selection#1",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "149c3eaa-f3d2-53ac-b154-4566104ec957",
+      "message": "no route space connects ifc-step:bs-ifc2x3-building-architecture.ifc/#296 to a start",
+      "object_id": {
+        "local_id": "#296",
+        "source": {
+          "document": "bs-ifc2x3-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "rule_id": "ar-passing",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
           "locator": "escape_verdicts;uses=@uses;widths=@widths;exit_path=@exit_path;exit_selector=@exit_selector;door_path=@door_path;door_selector=@door_selector;clear_width_property=@clear_width_property;walking_height=@walking_height;walking_step=@walking_step;sections=@sections;section_path=@section_path;passage_path=@passage_path;passage_selector=@passage_selector;passage_width_property=@passage_width_property;exit_door_direction=@exit_door_direction;walked_passages=@walked_passages;no_escape_selector=@no_escape_selector;compartment_selector=@compartment_selector;compartment_path=@compartment_path;compartment_overlap=@compartment_overlap;zones=@zones;exit_count=@exit_count;route_door_selector=@route_door_selector;common_path_factor=@common_path_factor;route_door_direction=@route_door_direction;minimum_clear_height=@minimum_clear_height;clear_height_property=@clear_height_property;overall_height=@overall_height;lining_thickness=@lining_thickness;threshold_thickness=@threshold_thickness;stair_selector=@stair_selector;ramp_selector=@ramp_selector;lift_selector=@lift_selector;stair_length=@stair_length;vertical_factor=@vertical_factor;selection=@selection#1",
           "source": {
             "document": "bs-ifc2x3-building-architecture.ifc",
@@ -455,7 +486,7 @@
   ],
   "not_evaluated": [
     {
-      "message": "no walkability snapshot: walkability unavailable: the underside of walkable surface ifc-step:bs-ifc2x3-building-architecture.ifc/#555 is not one horizontal floor",
+      "message": "no route from a start to ifc-step:bs-ifc2x3-building-architecture.ifc/#183 is proven for a body 0.9 m wide, and none is ruled out: a route may use or be obstructed by ifc-step:bs-ifc2x3-building-architecture.ifc/#606, which is not decided: the underside of walkable surface ifc-step:bs-ifc2x3-building-architecture.ifc/#606 is not one horizontal floor",
       "object_id": {
         "local_id": "#183",
         "source": {
@@ -463,11 +494,11 @@
           "system": "ifc-step"
         }
       },
-      "reason": "backend_unavailable",
+      "reason": "incomplete_evidence",
       "rule_id": "ar-basic"
     },
     {
-      "message": "no walkability snapshot: walkability unavailable: the underside of walkable surface ifc-step:bs-ifc2x3-building-architecture.ifc/#555 is not one horizontal floor",
+      "message": "no route from a start to ifc-step:bs-ifc2x3-building-architecture.ifc/#296 is proven for a body 0.9 m wide, and none is ruled out: a route may use or be obstructed by ifc-step:bs-ifc2x3-building-architecture.ifc/#606, which is not decided: the underside of walkable surface ifc-step:bs-ifc2x3-building-architecture.ifc/#606 is not one horizontal floor",
       "object_id": {
         "local_id": "#296",
         "source": {
@@ -475,7 +506,7 @@
           "system": "ifc-step"
         }
       },
-      "reason": "backend_unavailable",
+      "reason": "incomplete_evidence",
       "rule_id": "ar-basic"
     },
     {
@@ -485,7 +516,7 @@
       "rule_id": "ar-invalid"
     },
     {
-      "message": "no walkability snapshot: walkability unavailable: the underside of walkable surface ifc-step:bs-ifc2x3-building-architecture.ifc/#215 is not one horizontal floor",
+      "message": "no route from a start to ifc-step:bs-ifc2x3-building-architecture.ifc/#183 is proven for a body 0.9 m wide, and none is ruled out: a route may use or be obstructed by ifc-step:bs-ifc2x3-building-architecture.ifc/#215, which is not decided: the underside of walkable surface ifc-step:bs-ifc2x3-building-architecture.ifc/#215 is not one horizontal floor",
       "object_id": {
         "local_id": "#183",
         "source": {
@@ -493,19 +524,7 @@
           "system": "ifc-step"
         }
       },
-      "reason": "backend_unavailable",
-      "rule_id": "ar-passing"
-    },
-    {
-      "message": "no walkability snapshot: walkability unavailable: the underside of walkable surface ifc-step:bs-ifc2x3-building-architecture.ifc/#215 is not one horizontal floor",
-      "object_id": {
-        "local_id": "#296",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
+      "reason": "incomplete_evidence",
       "rule_id": "ar-passing"
     },
     {
@@ -808,10 +827,10 @@
     },
     {
       "checked": 2,
-      "failed": 0,
-      "not_evaluated": 2,
+      "failed": 1,
+      "not_evaluated": 1,
       "rule_id": "ar-passing",
-      "status": "not_evaluated"
+      "status": "failed"
     },
     {
       "checked": 2,

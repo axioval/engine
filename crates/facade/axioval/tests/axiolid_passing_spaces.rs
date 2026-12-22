@@ -166,8 +166,10 @@ impl Scene {
             .unwrap();
         if self.metric {
             let mut routes = AxiolidMetricRoutingService::new(geometry.clone(), source());
-            for surface in ["a", "b", "e"] {
-                routes = routes.with_surface(id(surface));
+            for surface in ["a", "b", "e", "deck"] {
+                if self.objects.iter().any(|object| object.id == id(surface)) {
+                    routes = routes.with_surface(id(surface));
+                }
             }
             for (opening, x0) in OPENINGS {
                 routes = routes
@@ -278,6 +280,31 @@ fn a_cabinet_run_longer_than_the_spacing_leaves_no_passing_space() {
     let outcome = Scene::new(&[(4.0, 32.0)]).check(&[("passing_spacing_metres", number(40.0))]);
     assert!(outcome.findings().is_empty(), "{outcome:#?}");
     assert!(unevaluated(&outcome).is_empty(), "{outcome:#?}");
+}
+
+/// A tessellated deck along the south side joins the lobby and the room, so
+/// another route, over it, may have the passing spaces the corridor lacks
+/// (#514): no finding, and the reason names the deck.
+#[test]
+fn a_route_without_passing_spaces_is_open_beside_an_undecided_surface() {
+    let mut scene = Scene::new(&[(4.0, 32.0)]);
+    scene.objects.push(Object::new(id("deck"), "corridor"));
+    scene.geometry = scene.geometry.with_tessellated_mesh(
+        id("deck"),
+        cuboid([0.0, -2.0, 0.0], [36.0, 0.0, 3.0]),
+        1e-3,
+    );
+    let outcome = scene.check(&[]);
+    assert!(outcome.findings().is_empty(), "{outcome:#?}");
+    let open = unevaluated(&outcome);
+    assert_eq!(open.len(), 1, "{outcome:#?}");
+    assert!(
+        open[0]
+            .1
+            .contains("a route may use or be obstructed by cad:model/deck, which is not decided"),
+        "{open:#?}"
+    );
+    assert!(open[0].1.contains("has no passing space"), "{open:#?}");
 }
 
 #[test]

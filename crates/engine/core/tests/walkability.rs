@@ -104,6 +104,38 @@ fn possible_obstacles_name_requested_obstacles_only() {
         Err(WalkabilityError::UnexpectedMappedObject)
     );
 }
+/// An undecided surface is a requested one, and is named between two objects
+/// only where a possible route could use it (#514).
+#[test]
+fn undecided_surfaces_are_requested_and_named_where_a_route_could_use_them() {
+    let (space, door) = (oid("cad", "space"), oid("cad", "door"));
+    let admit = |_: &VerifiedWalkablePassage| PassageAdmission::Admitted;
+    let declared = |upper: f64| {
+        snapshot(vec![edge("a", "b", 0.0, upper)])
+            .with_undecided_surfaces([(space.clone(), "a tessellation".to_owned())])
+            .unwrap()
+    };
+    let open = declared(1.0);
+    assert_eq!(open.undecided_surfaces()[&space], "a tessellation");
+    assert_eq!(
+        open.undecided_surfaces_between(&door, &space, admit),
+        Ok(vec![&space])
+    );
+    assert_eq!(
+        open.undecided_surfaces_between(&door, &space, |_| PassageAdmission::Refused),
+        Ok(Vec::new())
+    );
+    assert_eq!(
+        declared(0.8).undecided_surfaces_between(&door, &space, admit),
+        Ok(Vec::new())
+    );
+    assert_eq!(
+        snapshot(vec![edge("a", "b", 0.0, 1.0)])
+            .with_undecided_surfaces([(oid("cad", "wall"), String::new())])
+            .map(|_| ()),
+        Err(WalkabilityError::UnexpectedMappedObject)
+    );
+}
 #[test]
 fn width_bounds_make_routes_three_valued() {
     let from = oid("cad", "space");

@@ -60,6 +60,15 @@
 //! width (and `MARGIN` (0.1 mm)) of those, and to the hub's piece always, with no
 //! width when out of reach; faces whose such zones meet are joined too. The
 //! hub's piece is `surface:{id}`, every other `surface:{id}#{k}`.
+//!
+//! # Undecided surfaces
+//!
+//! A surface whose floor is not known exactly (`undecided`, #514) is one
+//! region that only possible passages meet, so definite routes use exact
+//! surfaces alone and a route absent from the possible graph would not exist
+//! with the undecided surface walkable all over.
+
+mod undecided;
 
 use std::collections::BTreeSet;
 
@@ -79,13 +88,15 @@ use crate::free_space::swept_rings;
 use crate::geometry::AxiolidGeometry;
 use crate::planar::{self, Morphology, PlanarRefusal};
 use crate::walkable::{
-    Blocker, Clearance, Floor, MARGIN, ON_SURFACE, Plan, PortalFacts, PortalFrame, REACH, Side,
-    UNBOUNDED, band_limits, bounded_obstacles, bounded_obstructions, centroid, closest, contains,
-    corridor, floor, grown, inner_point, intersect, join, landing, mid_line_width, obstruction,
-    obstructions, plan_gap, sides, subtract, sweep, sweep_inside, touching, trapezoids, union,
-    within, witness,
+    Blocker, Bounds2, Clearance, Floor, MARGIN, ON_SURFACE, Plan, PortalFacts, PortalFrame, REACH,
+    Side, UNBOUNDED, band_limits, bounded_obstacles, bounded_obstructions, centroid, closest,
+    contains, corridor, entry, grown, inner_point, intersect, join, landing, mid_line_width,
+    obstruction, obstructions, plan_gap, sides, subtract, sweep, sweep_inside, touching,
+    trapezoids, union, within, witness,
 };
 use crate::walking_surface::LANDING_REACH;
+
+use undecided::{Surface, Undecided};
 
 /// Walkable regions and passages from supplied geometry.
 ///
@@ -100,6 +111,7 @@ pub struct AxiolidWalkabilityService {
     geometry: AxiolidGeometry,
     source: SourceId,
     facts: PortalFacts,
+    volumes: BTreeSet<ObjectId>,
 }
 
 impl AxiolidWalkabilityService {
@@ -110,7 +122,22 @@ impl AxiolidWalkabilityService {
             geometry,
             source,
             facts: PortalFacts::default(),
+            volumes: BTreeSet::new(),
         }
+    }
+
+    /// Declares an object a volume a body walks in (a space), never a solid
+    /// it walks on.
+    ///
+    /// A mesh does not show which of the two it is, and it matters only for
+    /// a surface whose floor is not known exactly (#514): a volume then
+    /// joins what overlaps its own height range and obstructs nothing. Any
+    /// other surface may be a slab, so it may also join what stands on it
+    /// and obstruct what lies below it.
+    #[must_use]
+    pub fn with_volume(mut self, object: ObjectId) -> Self {
+        self.volumes.insert(object);
+        self
     }
 
     /// Declares the exact planar void of a bodiless opening. Its corridor is
@@ -164,6 +191,9 @@ struct Scene<'s> {
     obstacles: &'s [ObjectId],
     radius: f64,
     band: Option<LengthInterval>,
+    undecided: &'s [Undecided],
+    /// Every obstacle the request selects, surfaces included, sorted.
+    selected: &'s [ObjectId],
 }
 
 /// A passage a connector is measured to give between two surfaces.
@@ -177,7 +207,15 @@ struct Climbed {
 /// A portal measured for one request.
 struct Portal {
     frame: PortalFrame,
+    /// The surface each face opens onto; none where the face is contested.
     sides: [Option<Side>; 2],
+    /// Per face, whether an undecided surface may lie before the side found
+    /// among the decided ones (#514): nothing is proven through it.
+    contested: [bool; 2],
+    /// The sides found among the decided surfaces, contested or not.
+    nearest: [Option<Side>; 2],
+    /// Per face, the undecided surfaces it may open onto.
+    may_open: [Vec<usize>; 2],
     /// Less every obstacle, possible ones included: where sweeps are proven.
     corridor: Plan,
     /// Less the measured obstacles only: what bounds a crossing's width
@@ -896,18 +934,38 @@ impl AxiolidWalkabilityService {
         )?;
         let mut possible: BTreeSet<ObjectId> = BTreeSet::new();
 
-        let floors: Vec<Floor> = request
-            .surfaces()
-            .iter()
-            .map(|surface| floor(&self.geometry, surface))
-            .collect::<Result<_, _>>()?;
+        // A surface whose floor is not known exactly is undecided (#514):
+        // the snapshot is built from the others, and it only adds possible
+        // passages and possible obstacles.
+        let mut floors: Vec<Floor> = Vec::new();
+        let mut undecided: Vec<Undecided> = Vec::new();
+        let stand = band.map_or(0.0, |band| band.upper_metres());
+        for id in request.surfaces() {
+            let volume = self.volumes.contains(id);
+            match undecided::surface(&self.geometry, id, volume, stand, radius)? {
+                Surface::Decided(floor) => floors.push(floor),
+                Surface::Undecided(surface) => undecided.push(*surface),
+            }
+        }
+        let undecided = undecided;
+        let underfoot = |area: &Bounds2, lo: f64, hi: f64| {
+            undecided::blockers(
+                &self.geometry,
+                &undecided,
+                |id| request.obstacles().binary_search(id).is_ok(),
+                area,
+                lo,
+                hi,
+            )
+        };
         let gap = request.surface_gap_metres();
         let mut grounds = Vec::with_capacity(floors.len());
         for floor in &floors {
             let (lo, hi) = band_limits(band, floor.z0, floor.top);
             let area = grown(&floor.bounds, gap);
             let mut blockers = obstructions(&obstacles, &area, lo, hi)?;
-            let may = bounded_obstructions(&bounded, &area, lo, hi)?;
+            let mut may = bounded_obstructions(&bounded, &area, lo, hi)?;
+            may.extend(underfoot(&area, lo, hi));
             possible.extend(may.iter().map(|blocker| blocker.id.clone()));
             blockers.extend(may);
             grounds.push(Ground::new(
@@ -943,7 +1001,8 @@ impl AxiolidWalkabilityService {
             };
             let blocked = obstruction(&obstacles, &bounds, lo, hi)?;
             let open = corridor(&frame, &sides, &blocked)?;
-            let may = bounded_obstructions(&bounded, &bounds, lo, hi)?;
+            let mut may = bounded_obstructions(&bounded, &bounds, lo, hi)?;
+            may.extend(underfoot(&bounds, lo, hi));
             let corridor = if may.is_empty() {
                 open.clone()
             } else {
@@ -958,9 +1017,20 @@ impl AxiolidWalkabilityService {
                 .facts
                 .clearance(entrance)?
                 .with_stated(request.stated_clear_width(entrance));
+            let nearest = sides;
+            let (contested, may_open) = contests(&frame, &nearest, &undecided);
+            let mut sides = nearest.clone();
+            for slot in 0..2 {
+                if contested[slot] {
+                    sides[slot] = None;
+                }
+            }
             portals.push(Portal {
                 frame,
                 sides,
+                contested,
+                nearest,
+                may_open,
                 corridor,
                 open,
                 clearance,
@@ -986,7 +1056,17 @@ impl AxiolidWalkabilityService {
                         .map(|other| &other.open),
                 )
                 .collect();
-            let (upper, interval) = mid_line_width(frame, &pieces);
+            let (mut upper, interval) = mid_line_width(frame, &pieces);
+            // An undecided surface over the mid-line may widen the chord.
+            let may: Vec<&Plan> = undecided
+                .iter()
+                .filter(|surface| surface.may_hold(frame))
+                .map(|surface| &surface.plan)
+                .collect();
+            if !may.is_empty() {
+                let all: Vec<&Plan> = pieces.iter().copied().chain(may).collect();
+                upper = upper.max(mid_line_width(frame, &all).0);
+            }
             crossing_bounds.push(upper);
             let mid = interval.map(|(a, b)| {
                 let u = f64::midpoint(a, b);
@@ -1048,6 +1128,15 @@ impl AxiolidWalkabilityService {
                 touches.push((a, b, bridged));
             }
         }
+        // An undecided surface joins whatever it may touch.
+        let mut may_touch: Vec<(usize, usize)> = Vec::new();
+        for (index, surface) in undecided.iter().enumerate() {
+            for (at, floor) in floors.iter().enumerate() {
+                if surface.may_join(floor) && within(&floor.footprint, &surface.plan, gap)? {
+                    may_touch.push((index, at));
+                }
+            }
+        }
         let mut joined_by_connector = vec![false; floors.len()];
         let mut connected = Vec::new();
         for connector in request.connectors() {
@@ -1055,12 +1144,14 @@ impl AxiolidWalkabilityService {
             for index in &joined {
                 joined_by_connector[*index] = true;
             }
-            connected.push((connector, joined));
+            let may_join = self.may_join(connector, &undecided)?;
+            connected.push((connector, joined, may_join));
         }
         let mut parts: Vec<Parts> = Vec::with_capacity(floors.len());
         for (index, floor) in floors.iter().enumerate() {
             let alone = !joined_by_connector[index]
-                && touches.iter().all(|&(a, b, _)| a != index && b != index);
+                && touches.iter().all(|&(a, b, _)| a != index && b != index)
+                && may_touch.iter().all(|&(_, at)| at != index);
             parts.push(if alone {
                 Parts::split(floor, &grounds[index], hubs[index], radius)?
             } else {
@@ -1076,6 +1167,12 @@ impl AxiolidWalkabilityService {
                     vec![floor.id.clone()],
                 ));
             }
+        }
+        for surface in &undecided {
+            regions.push(WalkabilityRegion::new(
+                region_id(surface_region(&surface.id)).map_err(|e| e.to_string())?,
+                vec![surface.id.clone()],
+            ));
         }
         for portal in &portals {
             for slot in 0..2 {
@@ -1117,7 +1214,12 @@ impl AxiolidWalkabilityService {
             .enumerate()
             .flat_map(|(index, portal)| {
                 let frame = &portal.frame;
+                // A contested face may open onto a surface as far off as
+                // any side may lie.
                 let reach = |slot: usize| {
+                    if portal.contested[slot] {
+                        return REACH + 1e-5;
+                    }
                     portal.sides[slot]
                         .as_ref()
                         .map_or(0.0, |side| side.gap + 1e-5)
@@ -1209,7 +1311,11 @@ impl AxiolidWalkabilityService {
                 upper = upper.min(stated);
             }
             let proven = match mid_points[index] {
-                Some((_, mid)) if portal.clearance.admits(required) && required <= upper => {
+                Some((_, mid))
+                    if portal.clearance.admits(required)
+                        && required <= upper
+                        && !portal.contested.contains(&true) =>
+                {
                     let ends: Vec<Option<Point2>> = (0..2)
                         .map(|slot| match &portal.sides[slot] {
                             Some(_) => landings[index][slot],
@@ -1286,6 +1392,35 @@ impl AxiolidWalkabilityService {
             )?);
         }
 
+        // Whatever an undecided surface may join, without a width bound.
+        for &(index, at) in &may_touch {
+            let (surface, floor) = (&undecided[index], &floors[at]);
+            passages.push(passage(
+                &floor.id,
+                surface_region(&floor.id),
+                surface_region(&surface.id),
+                None,
+                0.0,
+                UNBOUNDED,
+                format!("undecided-surface:{}<->{}", floor.id, surface.id),
+            )?);
+        }
+        for (i, first) in undecided.iter().enumerate() {
+            for second in &undecided[i + 1..] {
+                if first.may_join_other(second) && within(&first.plan, &second.plan, gap)? {
+                    passages.push(passage(
+                        &first.id,
+                        surface_region(&first.id),
+                        surface_region(&second.id),
+                        None,
+                        0.0,
+                        UNBOUNDED,
+                        format!("undecided-surface:{}<->{}", first.id, second.id),
+                    )?);
+                }
+            }
+        }
+
         // Floor too narrow for the body between the pieces of one surface.
         for ((floor, ground), split) in floors.iter().zip(&grounds).zip(&parts) {
             for (a, b, stretch) in split.stretches(floor, ground, radius)? {
@@ -1346,6 +1481,26 @@ impl AxiolidWalkabilityService {
                 }
             }
         }
+        for (index, slot, half) in &halves {
+            let portal = &portals[*index];
+            for (at, surface) in undecided.iter().enumerate() {
+                let joins = portal.may_open[*slot].contains(&at)
+                    || (surface.may_join_portal(&portal.frame) && touching(half, &surface.plan)?);
+                if !joins {
+                    continue;
+                }
+                let face = face_region(&portal.frame.id, *slot);
+                passages.push(passage(
+                    &portal.frame.id,
+                    surface_region(&surface.id),
+                    face.clone(),
+                    None,
+                    0.0,
+                    UNBOUNDED,
+                    format!("undecided-surface:{}<->{face}", surface.id),
+                )?);
+            }
+        }
         for (i, (a_index, a_slot, a_half)) in halves.iter().enumerate() {
             for (b_index, b_slot, b_half) in halves.iter().skip(i + 1) {
                 let (a, b) = (&portals[*a_index], &portals[*b_index]);
@@ -1361,7 +1516,12 @@ impl AxiolidWalkabilityService {
                             radius,
                         )?
                     }
-                    _ => false,
+                    // Read from the decided surfaces alone, a contested face
+                    // may open onto the floor the other one does.
+                    _ => matches!(
+                        (&a.nearest[*a_slot], &b.nearest[*b_slot]),
+                        (Some(first), Some(second)) if first.floor == second.floor
+                    ),
                 };
                 if !near && !touching(a_half, b_half)? {
                     continue;
@@ -1402,9 +1562,39 @@ impl AxiolidWalkabilityService {
             obstacles: &above,
             radius,
             band,
+            undecided: &undecided,
+            selected: request.obstacles(),
         };
-        for (connector, joined) in &connected {
+        for (connector, joined, may_join) in &connected {
             let measured = self.climbs(connector, joined, &scene)?;
+            // An undecided surface the connector may meet joins every other
+            // surface it may.
+            for (i, first) in may_join.iter().enumerate() {
+                let others = may_join[i + 1..]
+                    .iter()
+                    .map(|index| &undecided[*index].id)
+                    .chain(joined.iter().map(|index| &floors[*index].id));
+                for other in others {
+                    let id = &undecided[*first].id;
+                    passages.push(
+                        passage(
+                            connector.object(),
+                            surface_region(id),
+                            surface_region(other),
+                            None,
+                            0.0,
+                            UNBOUNDED,
+                            format!(
+                                "connector:{}:{}:undecided-surface:{id}<->{other}",
+                                connector.kind().as_str(),
+                                connector.object(),
+                            ),
+                        )?
+                        .with_connector((*connector).clone())
+                        .map_err(|e| e.to_string())?,
+                    );
+                }
+            }
             for (i, a) in joined.iter().enumerate() {
                 for b in joined.iter().skip(i + 1) {
                     let found = measured
@@ -1442,6 +1632,12 @@ impl AxiolidWalkabilityService {
             |band| format!("{:.6}..{:.6}", band.lower_metres(), band.upper_metres()),
         );
         let possible: Vec<ObjectId> = possible.into_iter().collect();
+        // An undecided surface that may obstruct is named as a surface.
+        let unmeasured: Vec<ObjectId> = possible
+            .iter()
+            .filter(|id| undecided.iter().all(|surface| surface.id != **id))
+            .cloned()
+            .collect();
         let shapeless: Vec<ObjectId> = request
             .obstacles()
             .iter()
@@ -1454,18 +1650,26 @@ impl AxiolidWalkabilityService {
             .collect();
         let evidence = self.evidence(format!(
             "axiolid:walkability:complete:surfaces={}:entrances={}:obstacles={}:connectors={}:\
-             swept={}:width={required:.6}:band={band_text}:portals-traversed={}{}{}",
+             swept={}:width={required:.6}:band={band_text}:portals-traversed={}{}{}{}",
             request.surfaces().len(),
             request.entrances().len(),
             request.obstacles().len(),
             request.connectors().len(),
             request.swept_doors().len(),
             request.traverses_verified_portals(),
-            crate::free_space::within_bounds(&possible),
+            undecided::locator(&undecided),
+            crate::free_space::within_bounds(&unmeasured),
             crate::free_space::without_shape(&shapeless),
         ));
         WalkabilitySnapshot::try_new(request.clone(), regions, passages, evidence)
             .and_then(|snapshot| snapshot.with_possible_obstacles(possible))
+            .and_then(|snapshot| {
+                snapshot.with_undecided_surfaces(
+                    undecided
+                        .into_iter()
+                        .map(|surface| (surface.id, surface.reason)),
+                )
+            })
             .map_err(|e| e.to_string())
     }
 
@@ -1494,6 +1698,13 @@ impl AxiolidWalkabilityService {
         let required = 2.0 * radius;
         let landings = [climb.landing(0, radius), climb.landing(1, radius)];
         let on = |end: usize| -> Option<usize> {
+            // An undecided surface may hold the landing as well.
+            let z = climb.ends[end].z;
+            if scene.undecided.iter().any(|surface| {
+                surface.may_lie(z, z, LANDING_REACH) && contains(&surface.plan, landings[end])
+            }) {
+                return None;
+            }
             let held: Vec<usize> = joined
                 .iter()
                 .copied()
@@ -1536,9 +1747,21 @@ impl AxiolidWalkabilityService {
             }
             _ => false,
         };
+        // An undecided surface over the flight may lower its headroom; it
+        // never refuses the climb, only keeps it from being proven.
+        let hanging: Vec<ObjectId> = scene
+            .undecided
+            .iter()
+            .filter(|surface| {
+                surface.may_obstruct() && scene.selected.binary_search(&surface.id).is_ok()
+            })
+            .map(|surface| surface.id.clone())
+            .collect();
+        let clear = hanging.is_empty()
+            || climb.passable(&self.geometry, hanging, required, height) == Passable::Proven;
         let (lower, upper, state) = match &passable {
             Passable::Refused(_) => (0.0, 0.0, "refused"),
-            Passable::Proven if swept => (climb.width.0, climb.width.1, "proven"),
+            Passable::Proven if swept && clear => (climb.width.0, climb.width.1, "proven"),
             _ => (0.0, climb.width.1, "unproven"),
         };
         Ok(vec![Climbed {
@@ -1611,6 +1834,31 @@ impl AxiolidWalkabilityService {
         Ok(rides)
     }
 
+    /// The undecided surfaces a vertical connector may join, by where their
+    /// floor may lie.
+    fn may_join(
+        &self,
+        connector: &VerticalConnector,
+        undecided: &[Undecided],
+    ) -> Result<Vec<usize>, String> {
+        if undecided.is_empty() {
+            return Ok(Vec::new());
+        }
+        let object = connector.object();
+        let extent = self.geometry.enclosing_extent(object).ok_or_else(|| {
+            format!("vertical connector {object} has an empty mesh or an invalid chord deviation")
+        })?;
+        Ok(undecided
+            .iter()
+            .enumerate()
+            .filter(|(_, surface)| {
+                surface.may_lie(extent.0[2], extent.1[2], REACH)
+                    && plan_gap(&surface.bounds(), &extent) <= REACH + ON_SURFACE
+            })
+            .map(|(index, _)| index)
+            .collect())
+    }
+
     /// The surfaces a vertical connector may join: floors within [`REACH`]
     /// of its height range and plan.
     fn joined(
@@ -1634,6 +1882,41 @@ impl AxiolidWalkabilityService {
             .map(|(index, _)| index)
             .collect())
     }
+}
+
+/// What the undecided surfaces leave open about a portal's faces, given
+/// its nearest decided sides: per face, whether one may lie before the
+/// side, and which it may open onto.
+///
+/// The probe a side is found with meets an undecided surface's enclosing
+/// plan no later than the surface itself, so one entered after the nearest
+/// decided side cannot take its place.
+fn contests(
+    frame: &PortalFrame,
+    sides: &[Option<Side>; 2],
+    undecided: &[Undecided],
+) -> ([bool; 2], [Vec<usize>; 2]) {
+    let mut contested = [false; 2];
+    let mut may_open = [Vec::new(), Vec::new()];
+    for (index, surface) in undecided.iter().enumerate() {
+        if !surface.may_join_portal(frame) {
+            continue;
+        }
+        for (slot, sign) in [-1.0, 1.0].into_iter().enumerate() {
+            let face = frame.point(0.0, sign * frame.half);
+            let Some(gap) = entry(&surface.plan, face, frame.normal * sign, REACH) else {
+                continue;
+            };
+            if sides[slot]
+                .as_ref()
+                .is_none_or(|side| gap <= side.gap + ON_SURFACE)
+            {
+                may_open[slot].push(index);
+                contested[slot] |= surface.may_hold(frame);
+            }
+        }
+    }
+    (contested, may_open)
 }
 
 impl WalkabilityService for AxiolidWalkabilityService {

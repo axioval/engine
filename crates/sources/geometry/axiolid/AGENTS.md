@@ -696,6 +696,21 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   a possible blocker into `sure`. The snapshot names them
   (`with_possible_obstacles`, locator `:bounded-not-measured=`). An
   unmeasured obstacle without a bound still refuses.
+  A surface `walkable::floor` refuses (a tessellation, an open mesh, a
+  stepped underside) or that is only bounded is `undecided`
+  (`src/walkability/undecided.rs`, #514): one region with passages from zero
+  to `UNBOUNDED` to everything an exact reading could join it to. Never give
+  it a definite passage, never put it in `floors`, and whenever an exact
+  surface gains a way to join something, add the superset of it for an
+  undecided one. A portal face it may lie before the nearest side of is
+  contested (`contests`): no side, no landing, no proven crossing, its half
+  reaching `REACH`. Never read a flat top as the floor: a room with a
+  stepped floor and a flat ceiling has a slab's shape. `with_volume`
+  declares volumes (spaces); any other undecided surface also joins what
+  stands on it and, selected as an obstacle, is a possible blocker below and
+  over climbs. `tests/walkability_undecided.rs` compares random buildings
+  with their exact reading; run its ignored long sweep after changing any of
+  this.
 - `src/metric_routing.rs` implements `MetricRoutingService` on the origin's
   level. A single-pair route treats an unmeasured obstacle the host bounds
   as a possible obstacle (#430, `bounded_obstacles`, the snapshot's

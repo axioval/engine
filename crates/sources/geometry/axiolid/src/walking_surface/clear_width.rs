@@ -256,9 +256,9 @@ impl AxiolidWalkingSurfaceService {
             WalkingStretch::Flight => {
                 let (flight, frames) = self.framed_flight(subject)?;
                 if flight.walking_line().is_turning() {
-                    return Err(WalkingSurfaceError::Unsupported(format!(
-                        "{subject} is a turning flight, whose clear width across its winders is \
-                         not measured"
+                    return Err(WalkingSurfaceError::Unsupported(message!(
+                        "{subject} is a turning flight, whose clear width across its winders is not measured",
+                        subject
                     )));
                 }
                 flight_pitch(subject, &flight, &frames)?
@@ -305,10 +305,10 @@ impl AxiolidWalkingSurfaceService {
             return LandingClearWidthEvidence::try_new(request.clone(), None, evidence);
         };
         let Some(extent) = found.extent() else {
-            return Err(WalkingSurfaceError::Unsupported(format!(
-                "the landing {} at the end of {subject} fills no rectangle along the leaving \
-                 direction, so its clear width is not measured",
-                found.carrier()
+            return Err(WalkingSurfaceError::Unsupported(message!(
+                "the landing {carrier} at the end of {subject} fills no rectangle along the leaving direction, so its clear width is not measured",
+                carrier = found.carrier(),
+                subject
             )));
         };
         let end = self.walking_end(subject, request.landing().end())?;
@@ -320,7 +320,11 @@ impl AxiolidWalkingSurfaceService {
             ],
             extent.sides(),
         );
-        let what = format!("the landing {} at the end of {subject}", found.carrier());
+        let what = message!(
+            "the landing {carrier} at the end of {subject}",
+            carrier = found.carrier(),
+            subject
+        );
         let (width, governing, bounds) =
             self.narrowest_over(&what, &pitch, request.obstacles(), request.band())?;
         LandingClearWidthEvidence::try_new(
@@ -359,8 +363,9 @@ impl AxiolidWalkingSurfaceService {
             return Err(WalkingSurfaceError::InvalidMeasurement);
         };
         if line.len() < 2 {
-            return Err(WalkingSurfaceError::Unsupported(format!(
-                "the pitch line of {subject} has a single point, so no band lies along it"
+            return Err(WalkingSurfaceError::Unsupported(message!(
+                "the pitch line of {subject} has a single point, so no band lies along it",
+                subject
             )));
         }
         let slope = Pitch::slope(&line);
@@ -434,8 +439,10 @@ impl AxiolidWalkingSurfaceService {
             let sections = Sections::cut(obstacle, local, &grown);
             let Some((low, high)) = sections.span() else {
                 if encloses(local, &line, band, middle) {
-                    return Err(WalkingSurfaceError::Unsupported(format!(
-                        "{obstacle} may enclose the band over {subject} without a face in it"
+                    return Err(WalkingSurfaceError::Unsupported(message!(
+                        "{obstacle} may enclose the band over {subject} without a face in it",
+                        obstacle,
+                        subject
                     )));
                 }
                 continue;
@@ -445,9 +452,10 @@ impl AxiolidWalkingSurfaceService {
             } else if low - deviation > middle {
                 Side::High
             } else {
-                return Err(WalkingSurfaceError::Unsupported(format!(
-                    "{obstacle} reaches over the middle of {subject}, so the free width beside \
-                     it is not measured"
+                return Err(WalkingSurfaceError::Unsupported(message!(
+                    "{obstacle} reaches over the middle of {subject}, so the free width beside it is not measured",
+                    obstacle,
+                    subject
                 )));
             };
             near.push((side, sections, *deviation));
@@ -504,8 +512,10 @@ impl AxiolidWalkingSurfaceService {
             return Ok(None);
         }
         if let Some((_, reason)) = self.geometry.unmeasured_of(obstacle) {
-            return Err(WalkingSurfaceError::Unavailable(format!(
-                "obstacle {obstacle} has a body that was not measured: {reason}"
+            return Err(WalkingSurfaceError::Unavailable(message!(
+                "obstacle {obstacle} has a body that was not measured: {reason}",
+                obstacle,
+                reason
             )));
         }
         let mesh = self
@@ -516,8 +526,9 @@ impl AxiolidWalkingSurfaceService {
             .geometry
             .fidelity(obstacle)
             .map_err(|_| {
-                WalkingSurfaceError::Unavailable(format!(
-                    "obstacle {obstacle} has an invalid chord deviation"
+                WalkingSurfaceError::Unavailable(message!(
+                    "obstacle {obstacle} has an invalid chord deviation",
+                    obstacle
                 ))
             })?
             .deviation_metres();

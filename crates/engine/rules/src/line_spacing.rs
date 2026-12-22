@@ -117,7 +117,7 @@ fn placed(
             .map(|extent| Placed::of(id.clone(), &extent))
             .map_err(|error| {
                 let (reason, why) = extent_error(&error);
-                (reason, format!("{id}: {why}"))
+                (reason, message!("{id}: {why}", id, why))
             })
     };
     let line = measure(object)?;
@@ -227,9 +227,10 @@ fn items(
             ))
         };
         let undecided = |what: &str| MemberValue::Undecided {
-            why: format!(
-                "whether {} comes {what} along the line is undecided by the stations measured",
-                member.object
+            why: message!(
+                "whether {object} comes {what} along the line is undecided by the stations measured",
+                object = member.object,
+                what
             ),
         };
         let absent = |field: &str| {
@@ -249,10 +250,9 @@ fn items(
             MemberValue::Measured(interval(span, length, exact, locator("gap")))
         } else {
             MemberValue::Undecided {
-                why: format!(
-                    "which member {} follows along the line is undecided by the stations \
-                     measured",
-                    member.object
+                why: message!(
+                    "which member {object} follows along the line is undecided by the stations measured",
+                    object = member.object
                 ),
             }
         };

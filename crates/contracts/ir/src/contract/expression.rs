@@ -689,30 +689,30 @@ impl TryFrom<ParameterValue> for ScalarValue {
 /// Why an expression's structure is refused.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ExpressionError {
-    #[error("an expression nests deeper than {MAX_EXPRESSION_DEPTH} levels")]
+    #[error("{}", message!("an expression nests deeper than {MAX_EXPRESSION_DEPTH} levels", MAX_EXPRESSION_DEPTH))]
     TooDeep,
-    #[error("an expression holds more than {MAX_EXPRESSION_NODES} nodes")]
+    #[error("{}", message!("an expression holds more than {MAX_EXPRESSION_NODES} nodes", MAX_EXPRESSION_NODES))]
     TooLarge,
-    #[error("aggregates nest deeper than {MAX_AGGREGATE_NESTING} within one another")]
+    #[error("{}", message!("aggregates nest deeper than {MAX_AGGREGATE_NESTING} within one another", MAX_AGGREGATE_NESTING))]
     AggregatesTooDeep,
-    #[error("a `{kind}` expression has no operands")]
+    #[error("{}", message!("a `{kind}` expression has no operands", kind))]
     NoOperands { kind: &'static str },
     #[error("an `if` expression has no branch")]
     NoBranches,
-    #[error("a `{kind}` expression names a blank {field}")]
+    #[error("{}", message!("a `{kind}` expression names a blank {field}", kind, field))]
     Blank {
         kind: &'static str,
         field: &'static str,
     },
-    #[error("a `lookup` expression of `{table}` matches no key column")]
+    #[error("{}", message!("a `lookup` expression of `{table}` matches no key column", table))]
     NoKeys { table: String },
     #[error("a literal number is not finite")]
     NotFinite,
-    #[error("an aggregate `{function:?}` takes a `value` unless it counts, and a count takes none")]
+    #[error("{}", message!("an aggregate `{function}` takes a `value` unless it counts, and a count takes none", function = format!("{:?}", function)))]
     AggregateValue { function: AggregateFunction },
-    #[error("an aggregate over measured members: {detail}")]
+    #[error("{}", message!("an aggregate over measured members: {detail}", detail))]
     MeasuredMembers { detail: String },
-    #[error("a `{kind}` expression is read only within the `value` of a `pairs` expression")]
+    #[error("{}", message!("a `{kind}` expression is read only within the `value` of a `pairs` expression", kind))]
     OutsidePairs { kind: &'static str },
     #[error("a `zone` expression names exactly one of `zone` and `standsIn`")]
     ZoneNamed,

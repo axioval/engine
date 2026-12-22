@@ -210,18 +210,19 @@ impl FacePieceMeasures {
         context: &RuleContext<'_>,
     ) -> Result<(Vec<MeasuredMember>, Vec<Evidence>), PropertyResolutionError> {
         let refused = |why: String| {
-            PropertyResolutionError::Unavailable(format!(
-                "`{MEASURED_SET}` member list `{FACE_PIECES}` of {object}: {why}"
+            PropertyResolutionError::Unavailable(message!(
+                "`{MEASURED_SET}` member list `{FACE_PIECES}` of {object}: {why}",
+                MEASURED_SET,
+                FACE_PIECES,
+                object,
+                why
             ))
         };
         let service = context
             .services
             .get::<VerticalExtentServiceHandle>()
             .ok_or_else(|| {
-                PropertyResolutionError::MissingService(format!(
-                    "no vertical-extent service is registered, so `{FACE_PIECES}` cannot be \
-                     measured"
-                ))
+                PropertyResolutionError::MissingService(message!("no vertical-extent service is registered, so `{FACE_PIECES}` cannot be measured", FACE_PIECES))
             })?;
         let selection = Selection::of(call).map_err(refused)?;
         let pieces = service
@@ -313,9 +314,10 @@ impl MeasuredProvider for FacePieceMeasures {
         object: &ObjectId,
         _: &RuleContext<'_>,
     ) -> Result<Measurement, PropertyResolutionError> {
-        Err(PropertyResolutionError::MissingService(format!(
-            "`{}` of {object} is a member list, not a measured value",
-            call.name()
+        Err(PropertyResolutionError::MissingService(message!(
+            "`{call}` of {object} is a member list, not a measured value",
+            call = call.name(),
+            object
         )))
     }
 }

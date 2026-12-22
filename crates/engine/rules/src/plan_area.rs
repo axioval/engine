@@ -212,7 +212,7 @@ impl Sum {
         let mut sum = Self::default();
         for id in objects {
             let object = crate::selection::object_by_id(context, id)
-                .ok_or_else(|| invalid(format!("{id} is not in the project")))?;
+                .ok_or_else(|| invalid(message!("{id} is not in the project", id)))?;
             let resolved = resolve(context, object, property)?;
             let Some(PropertyValue::Quantity {
                 value,
@@ -221,9 +221,11 @@ impl Sum {
             else {
                 return Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "{id} states no area {property} ({})",
-                        display(resolved.value())
+                    message!(
+                        "{id} states no area {property} ({resolved})",
+                        id,
+                        property,
+                        resolved = display(resolved.value())
                     ),
                 ));
             };
@@ -238,12 +240,7 @@ impl Sum {
 /// A ratio interval as a reviewer reads it.
 pub(crate) fn shown(lower: f64, upper: f64) -> String {
     let round = |value: f64| (value * 1e4).round() / 1e4;
-    #[allow(clippy::float_cmp)]
-    if round(lower) == round(upper) {
-        format!("{}", round(lower))
-    } else {
-        format!("between {} and {}", round(lower), round(upper))
-    }
+    axioval_ir::wording::interval(round(lower), round(upper), None)
 }
 
 /// How far an interval failing [`judge`] misses the bound it fails,
@@ -400,9 +397,9 @@ pub(crate) fn judge_bounds(
     let holds = |order, end: f64, value: f64| numbers(order, (end, end), (value, value), tolerance);
     for (order, value, words, nearest, farthest) in bounds.into_iter().flatten() {
         match (holds(order, nearest, value), holds(order, farthest, value)) {
-            (Ok(false), _) => return Verdict::Fail(format!("{words} {value}")),
+            (Ok(false), _) => return Verdict::Fail(message!("{words} {value}", words, value)),
             (Ok(true), Ok(true)) => {}
-            _ => return Verdict::Undecided(format!("{words} {value}")),
+            _ => return Verdict::Undecided(message!("{words} {value}", words, value)),
         }
     }
     Verdict::Pass
@@ -514,7 +511,7 @@ pub(crate) fn footprint(
     if area.upper_square_metres() <= 0.0 {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!("{object} has no plan footprint (no body)"),
+            message!("{object} has no plan footprint (no body)", object),
         ));
     }
     Ok(area)
@@ -532,7 +529,11 @@ pub(crate) fn body_volume(
     service.measure_body_volume(object).map_err(|error| {
         (
             crate::pairs::reason(error),
-            format!("the volume of {object} is unavailable: {error}"),
+            message!(
+                "the volume of {object} is unavailable: {error}",
+                object,
+                error
+            ),
         )
     })
 }

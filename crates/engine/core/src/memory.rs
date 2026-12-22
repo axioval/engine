@@ -92,9 +92,12 @@ impl fmt::Display for OverBudget {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "its estimated {} is more than the check's memory budget of {}",
-            Size(self.estimate),
-            Size(self.limit)
+            "{}",
+            message!(
+                "its estimated {estimate} is more than the check's memory budget of {limit}",
+                estimate = Size(self.estimate),
+                limit = Size(self.limit)
+            )
         )
     }
 }
@@ -449,7 +452,12 @@ pub fn parse_size(text: &str) -> Result<u64, String> {
         .find(|c: char| !c.is_ascii_digit())
         .unwrap_or(text.len());
     let (number, unit) = text.split_at(digits);
-    let refused = || format!("`{text}` is not a size such as 8G, 512M or 1073741824");
+    let refused = || {
+        message!(
+            "`{text}` is not a size such as 8G, 512M or 1073741824",
+            text
+        )
+    };
     let number: u64 = number.parse().map_err(|_| refused())?;
     let shift = match unit.trim().to_ascii_uppercase().as_str() {
         "" | "B" => 0,
@@ -461,7 +469,7 @@ pub fn parse_size(text: &str) -> Result<u64, String> {
     };
     number
         .checked_mul(1 << shift)
-        .ok_or_else(|| format!("`{text}` is more bytes than can be counted"))
+        .ok_or_else(|| message!("`{text}` is more bytes than can be counted", text))
 }
 
 /// A byte count as a host reads it: in GiB, MiB or KiB, to one decimal.
@@ -475,10 +483,14 @@ impl fmt::Display for Size {
         for (shift, unit) in [(30, "GiB"), (20, "MiB"), (10, "KiB")] {
             let scale = f64::from(1_u32 << shift);
             if bytes >= scale {
-                return write!(f, "{:.1} {unit}", bytes / scale);
+                return write!(
+                    f,
+                    "{}",
+                    axioval_ir::wording::quantity(format!("{:.1}", bytes / scale), unit)
+                );
             }
         }
-        write!(f, "{} bytes", self.0)
+        write!(f, "{}", message!("{value} bytes", value = self.0))
     }
 }
 

@@ -300,14 +300,20 @@ impl Tolerance {
     #[must_use]
     pub fn describe(&self) -> String {
         match self.decimals {
-            Some(decimals) => format!("rounded to {decimals} decimal(s)"),
-            None if self.relative == 0.0 => format!("within tolerance {}", self.absolute),
-            None if self.absolute == 0.0 => {
-                format!("within relative tolerance {}", self.relative)
+            Some(decimals) => message!("rounded to {decimals} decimal(s)", decimals),
+            None if self.relative == 0.0 => {
+                message!("within tolerance {absolute}", absolute = self.absolute)
             }
-            None => format!(
-                "within tolerance {} plus relative tolerance {}",
-                self.absolute, self.relative
+            None if self.absolute == 0.0 => {
+                message!(
+                    "within relative tolerance {relative}",
+                    relative = self.relative
+                )
+            }
+            None => message!(
+                "within tolerance {absolute} plus relative tolerance {relative}",
+                absolute = self.absolute,
+                relative = self.relative
             ),
         }
     }
@@ -323,7 +329,7 @@ impl Tolerance {
         if declared.is_exact() {
             String::new()
         } else {
-            format!(" ({})", self.describe())
+            message!(" ({describe})", describe = self.describe())
         }
     }
 }

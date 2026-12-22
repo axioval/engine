@@ -179,7 +179,7 @@ impl DoorMeasures {
                 lower,
                 upper,
                 dimension,
-                format!("{}: {what}", locator("measured")),
+                message!("{locator}: {what}", locator = locator("measured"), what),
             ),
             Measurement::Rounded {
                 lower,
@@ -190,7 +190,7 @@ impl DoorMeasures {
                 lower,
                 upper,
                 dimension,
-                locator: format!("{}: {what}", locator("measured")),
+                locator: message!("{locator}: {what}", locator = locator("measured"), what),
             },
             Measurement::Cited {
                 lower,
@@ -202,7 +202,7 @@ impl DoorMeasures {
                 lower,
                 upper,
                 dimension,
-                locator: format!("{}: {what}", locator("measured")),
+                locator: message!("{locator}: {what}", locator = locator("measured"), what),
                 exact,
             },
             absent @ Measurement::Absent { .. } => absent,
@@ -259,7 +259,7 @@ impl DoorMeasures {
             let floor = extent(service, &floor).map_err(|(_, why)| {
                 (
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!("the floor of {floor} cannot be measured: {why}"),
+                    message!("the floor of {floor} cannot be measured: {why}", floor, why),
                 )
             })?;
             exact &= floor.evidence().exact;
@@ -323,7 +323,7 @@ impl DoorMeasures {
         let leaves = frames.leaves(&object.id).map_err(|error| {
             (
                 door_swing::reason(&error),
-                format!("the leaves are unknown: {error}"),
+                message!("the leaves are unknown: {error}", error),
             )
         })?;
         #[allow(clippy::cast_precision_loss)]
@@ -438,7 +438,12 @@ impl MeasuredProvider for DoorMeasures {
         context: &RuleContext<'_>,
     ) -> Result<Measurement, PropertyResolutionError> {
         let unavailable = |why: String| {
-            PropertyResolutionError::Unavailable(format!("`{}` of {object}: {why}", call.name()))
+            PropertyResolutionError::Unavailable(message!(
+                "`{call}` of {object}: {why}",
+                call = call.name(),
+                object,
+                why
+            ))
         };
         let object = context
             .project
@@ -447,7 +452,12 @@ impl MeasuredProvider for DoorMeasures {
         Self::measure_object(call, object, context).map_err(|(reason, why)| {
             crate::measured_kinds::resolution_error((
                 reason,
-                format!("`{}` of {}: {why}", call.name(), object.id),
+                message!(
+                    "`{call}` of {object}: {why}",
+                    call = call.name(),
+                    object = object.id,
+                    why
+                ),
             ))
         })
     }

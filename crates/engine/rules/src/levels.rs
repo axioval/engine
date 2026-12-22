@@ -44,11 +44,13 @@ impl<'a> Levels<'a> {
                 property,
                 facts: BTreeMap::new(),
             }),
-            Ok(None) => Err(invalid(format!(
-                "`container_relationship` `{relationship}` is not `axioval:derived.same-level`"
+            Ok(None) => Err(invalid(message!(
+                "`container_relationship` `{relationship}` is not `axioval:derived.same-level`",
+                relationship
             ))),
-            Err(_) => Err(invalid(format!(
-                "`container_relationship` `{relationship}` has an invalid parameter"
+            Err(_) => Err(invalid(message!(
+                "`container_relationship` `{relationship}` has an invalid parameter",
+                relationship
             ))),
         }
     }
@@ -84,10 +86,7 @@ impl<'a> Levels<'a> {
         let same = self.matcher.same(&left_facts, &right_facts).ok_or_else(|| {
             (
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "whether {left} and {right} are one level is unknown: one does not state {}",
-                    self.property
-                ),
+                message!("whether {left} and {right} are one level is unknown: one does not state {property}", left, right, property = self.property),
             )
         })?;
         evidence.extend(left_cited);
@@ -199,7 +198,7 @@ fn read(
     let Some(object) = context.project.object(container) else {
         return Err((
             NotEvaluatedReason::InvalidEvidence,
-            format!("container {container} is not in the project"),
+            message!("container {container} is not in the project", container),
         ));
     };
     let resolved = resolve(context, object, property)?;
@@ -223,9 +222,11 @@ fn read(
         (_, Some(_)) => {
             return Err((
                 NotEvaluatedReason::InvalidEvidence,
-                format!(
-                    "{property} of level {container} is not a {}",
-                    match matcher {
+                message!(
+                    "{property} of level {container} is not a {matcher}",
+                    property,
+                    container,
+                    matcher = match matcher {
                         LevelMatch::Elevation { .. } => "length",
                         LevelMatch::Name => "text",
                     }

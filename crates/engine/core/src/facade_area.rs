@@ -24,12 +24,12 @@ use crate::vertical_extent::FaceNormal;
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum FacadeAreaError {
     /// The service holds no geometry for this object.
-    #[error("no geometry for `{0}`")]
+    #[error("{}", message!("no geometry for `{value}`", value = _0))]
     UnknownObject(ObjectId),
     /// The geometry could not be measured, for example an object without a
     /// body, a mesh that fails its audit, or an unmeasured body that could
     /// cover the object's faces.
-    #[error("facade area unavailable: {0}")]
+    #[error("{}", message!("facade area unavailable: {value}", value = _0))]
     Unavailable(String),
     /// A measurement is non-finite, negative, its bounds are reversed, or it
     /// names another object.

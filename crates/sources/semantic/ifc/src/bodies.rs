@@ -115,9 +115,11 @@ impl Bodies {
         }
         // An unprefixed item name over several items names no one item.
         if facts.items > 1 && facts.facts.contains_key(&format!("item1.{key}")) {
-            return Err(PropertyResolutionError::Conflicting(format!(
-                "the body of {object} has {} items; read `Item<n>.{name}` for one of them",
-                facts.items
+            return Err(PropertyResolutionError::Conflicting(message!(
+                "the body of {object} has {items} items; read `Item<n>.{name}` for one of them",
+                object,
+                items = facts.items,
+                name
             )));
         }
         Ok(None)
@@ -212,10 +214,10 @@ impl Bodies {
             .iter()
             .find(|item| item.kind.is_swept_area() && item.swept.is_none())
         {
-            return Err(PropertyResolutionError::Unavailable(format!(
-                "the body cannot be described: {} ({}) is a swept solid that a mapping \
-                 scales or mirrors, so its profile parameters would not be the authored ones",
-                item.item, item.type_name
+            return Err(PropertyResolutionError::Unavailable(message!(
+                "the body cannot be described: {item} ({type_name}) is a swept solid that a mapping scales or mirrors, so its profile parameters would not be the authored ones",
+                item = item.item,
+                type_name = item.type_name
             )));
         }
         Ok(Some(body))
@@ -254,10 +256,7 @@ impl Bodies {
                     .map_err(|error| error.to_string())?;
                 match index.absent.first() {
                     None => Ok(index),
-                    Some(absent) => Err(format!(
-                        "{} {} has no `{}`, so an element's parts are not known",
-                        absent.type_name, absent.instance, absent.attribute
-                    )),
+                    Some(absent) => Err(message!("{type_name} {instance} has no `{attribute}`, so an element's parts are not known", type_name = absent.type_name, instance = absent.instance, attribute = absent.attribute)),
                 }
             })
             .as_ref()
@@ -273,8 +272,10 @@ impl Bodies {
         let mut open: Vec<EntityId> = stated.iter().rev().map(|(part, _)| *part).collect();
         while let Some(part) = open.pop() {
             if !seen.insert(part) {
-                return Err(PropertyResolutionError::Conflicting(format!(
-                    "{part} is a part of {object} more than once"
+                return Err(PropertyResolutionError::Conflicting(message!(
+                    "{part} is a part of {object} more than once",
+                    part,
+                    object
                 )));
             }
             let body = self
@@ -296,9 +297,10 @@ impl Bodies {
             } else if let Some(stated) = members(part) {
                 open.extend(stated.iter().rev().map(|(part, _)| *part));
             } else {
-                return Err(PropertyResolutionError::Incomplete(format!(
-                    "part {part} of {object} states neither a body nor parts, so the body they \
-                     make up is not known whole"
+                return Err(PropertyResolutionError::Incomplete(message!(
+                    "part {part} of {object} states neither a body nor parts, so the body they make up is not known whole",
+                    part,
+                    object
                 )));
             }
         }
@@ -321,7 +323,7 @@ impl Bodies {
 
 /// `error` as a refusal of the whole `part` belongs to.
 fn naming(part: EntityId, error: PropertyResolutionError) -> PropertyResolutionError {
-    let named = |message: String| format!("part {part}: {message}");
+    let named = |message: String| message!("part {part}: {message}", part, message);
     match error {
         PropertyResolutionError::Unavailable(message) => {
             PropertyResolutionError::Unavailable(named(message))
@@ -365,11 +367,14 @@ fn units(model: &Model) -> Result<Units, String> {
         Ok(unit) if unit.offset == 0.0 && unit.scale.is_finite() && unit.scale > 0.0 => {
             Ok(unit.scale)
         }
-        Ok(_) => Err(format!(
-            "the project {measure} unit has no positive finite scale"
+        Ok(_) => Err(message!(
+            "the project {measure} unit has no positive finite scale",
+            measure
         )),
-        Err(error) => Err(format!(
-            "the project {measure} unit cannot be resolved exactly: {error}"
+        Err(error) => Err(message!(
+            "the project {measure} unit cannot be resolved exactly: {error}",
+            measure,
+            error
         )),
     };
     let length = scale("IFCLENGTHMEASURE")?;
@@ -392,17 +397,19 @@ fn units(model: &Model) -> Result<Units, String> {
 fn geometry_error(error: GeometryError, angle: Option<&str>) -> PropertyResolutionError {
     match error {
         GeometryError::AngleUnitUndeclared { .. } if angle.is_some() => {
-            PropertyResolutionError::Incomplete(format!(
-                "the body cannot be described: {}",
-                angle.unwrap_or_default()
+            PropertyResolutionError::Incomplete(message!(
+                "the body cannot be described: {angle}",
+                angle = angle.unwrap_or_default()
             ))
         }
-        GeometryError::Unsupported { .. } => {
-            PropertyResolutionError::Unavailable(format!("the body cannot be described: {error}"))
-        }
-        other => {
-            PropertyResolutionError::Incomplete(format!("the body cannot be described: {other}"))
-        }
+        GeometryError::Unsupported { .. } => PropertyResolutionError::Unavailable(message!(
+            "the body cannot be described: {error}",
+            error
+        )),
+        other => PropertyResolutionError::Incomplete(message!(
+            "the body cannot be described: {other}",
+            other
+        )),
     }
 }
 
@@ -570,8 +577,9 @@ impl Facts {
         }
         if !body.items.is_empty() {
             let fact = if let Some(type_name) = unknown {
-                Err(PropertyResolutionError::Unavailable(format!(
-                    "{type_name} is an item kind this adapter does not name yet"
+                Err(PropertyResolutionError::Unavailable(message!(
+                    "{type_name} is an item kind this adapter does not name yet",
+                    type_name
                 )))
             } else {
                 kinds.sort_unstable();
@@ -604,9 +612,9 @@ fn write_item(writer: &mut Writer<'_>, item: &BodyItem) {
         Some(kind) => writer.text("Kind", kind),
         None => writer.put(
             "Kind",
-            Err(PropertyResolutionError::Unavailable(format!(
-                "{} is an item kind this adapter does not name yet",
-                item.type_name
+            Err(PropertyResolutionError::Unavailable(message!(
+                "{type_name} is an item kind this adapter does not name yet",
+                type_name = item.type_name
             ))),
         ),
     }
@@ -678,9 +686,9 @@ fn mirrored(body: &BodyDescription) -> Result<PropertyValue, PropertyResolutionE
     let mut answer = None;
     for item in &body.items {
         let Some(mirrored) = item.is_mirrored() else {
-            return Err(PropertyResolutionError::Unavailable(format!(
-                "the frame of item {} is degenerate, so whether it mirrors the body cannot be read",
-                item.item
+            return Err(PropertyResolutionError::Unavailable(message!(
+                "the frame of item {item} is degenerate, so whether it mirrors the body cannot be read",
+                item = item.item
             )));
         };
         match answer {
@@ -977,9 +985,9 @@ fn write_profile(writer: &mut Writer<'_>, profile: &ProfileDescription) {
         _ => {
             writer.put(
                 "Type",
-                Err(PropertyResolutionError::Unavailable(format!(
-                    "{} is a profile family this adapter does not name yet",
-                    profile.type_name
+                Err(PropertyResolutionError::Unavailable(message!(
+                    "{type_name} is a profile family this adapter does not name yet",
+                    type_name = profile.type_name
                 ))),
             );
             return;
@@ -1004,9 +1012,11 @@ fn write_outline(writer: &mut Writer<'_>, profile: EntityId, voids: usize) {
     let outline = match profile_outline(writer.model, &writer.units.scale, profile) {
         Ok(outline) if outline.inner.len() == voids => outline,
         Ok(outline) => {
-            let error = PropertyResolutionError::Conflicting(format!(
-                "the outline of {profile} has {} voids, its description {voids}",
-                outline.inner.len()
+            let error = PropertyResolutionError::Conflicting(message!(
+                "the outline of {profile} has {inner_count} voids, its description {voids}",
+                profile,
+                inner_count = outline.inner.len(),
+                voids
             ));
             for (x, y) in names {
                 writer.put(&x, Err(error.clone()));
@@ -1016,11 +1026,12 @@ fn write_outline(writer: &mut Writer<'_>, profile: EntityId, voids: usize) {
         }
         Err(error) => {
             let error = match error {
-                GeometryError::Unsupported { .. } => PropertyResolutionError::Unavailable(format!(
-                    "the outline cannot be stated as vertices: {error}"
-                )),
-                other => PropertyResolutionError::Incomplete(format!(
-                    "the outline cannot be read: {other}"
+                GeometryError::Unsupported { .. } => PropertyResolutionError::Unavailable(
+                    message!("the outline cannot be stated as vertices: {error}", error),
+                ),
+                other => PropertyResolutionError::Incomplete(message!(
+                    "the outline cannot be read: {other}",
+                    other
                 )),
             };
             for (x, y) in names {

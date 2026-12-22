@@ -32,6 +32,7 @@
 //! distance against its band and each outer element's count, of the
 //! project's `containment_counts`, against the bounds.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
@@ -125,42 +126,46 @@ pub(crate) fn declaration(rule: &CompiledRule) -> Result<Declaration, Unavailabl
     {
         let faces = row.text("faces")?.unwrap_or_default();
         let faces = FaceClass::parse(faces).ok_or_else(|| {
-            invalid(format!(
-                "cover row {index}: `faces` must be `top`, `side`, `bottom` or `any`, not `{faces}`"
-            ))
+            invalid(message!("cover row {index}: `faces` must be `top`, `side`, `bottom` or `any`, not `{faces}`", index, faces))
         })?;
         let side = match row.text("side")? {
             None | Some("inside") => Side::Inside,
             Some("outside") => Side::Outside,
             Some(other) => {
-                return Err(invalid(format!(
-                    "cover row {index}: `side` must be `inside` or `outside`, not `{other}`"
+                return Err(invalid(message!(
+                    "cover row {index}: `side` must be `inside` or `outside`, not `{other}`",
+                    index,
+                    other
                 )));
             }
         };
         let (minimum, maximum) = (row.number("minimum_metres")?, row.number("maximum_metres")?);
         if minimum.is_none() && maximum.is_none() {
-            return Err(invalid(format!(
-                "cover row {index} declares neither `minimum_metres` nor `maximum_metres`"
+            return Err(invalid(message!(
+                "cover row {index} declares neither `minimum_metres` nor `maximum_metres`",
+                index
             )));
         }
         if minimum.into_iter().chain(maximum).any(|value| value < 0.0) {
-            return Err(invalid(format!(
-                "cover row {index}: a distance must not be negative"
+            return Err(invalid(message!(
+                "cover row {index}: a distance must not be negative",
+                index
             )));
         }
         if let (Some(minimum), Some(maximum)) = (minimum, maximum)
             && minimum > maximum
         {
-            return Err(invalid(format!(
-                "cover row {index}: `minimum_metres` exceeds `maximum_metres`"
+            return Err(invalid(message!(
+                "cover row {index}: `minimum_metres` exceeds `maximum_metres`",
+                index
             )));
         }
         if !seen.insert((faces, side)) {
-            return Err(invalid(format!(
-                "cover row {index} repeats the {} faces from {}",
-                faces.name(),
-                side.name()
+            return Err(invalid(message!(
+                "cover row {index} repeats the {faces} faces from {side}",
+                index,
+                faces = faces.name(),
+                side = side.name()
             )));
         }
         bands.push(Band {
@@ -175,7 +180,7 @@ pub(crate) fn declaration(rule: &CompiledRule) -> Result<Declaration, Unavailabl
             .integer(name)?
             .map(|value| {
                 usize::try_from(value)
-                    .map_err(|_| invalid(format!("`{name}` must not be negative")))
+                    .map_err(|_| invalid(message!("`{name}` must not be negative", name)))
             })
             .transpose()
     };
@@ -238,13 +243,15 @@ fn unmeasured_volume(
     let refused: Vec<String> = [inner, outer]
         .into_iter()
         .filter_map(|object| match service.measure_body_volume(object) {
-            Err(error @ ProximityError::Refused(_)) => {
-                Some(format!("the volume of {object} is unavailable: {error}"))
-            }
+            Err(error @ ProximityError::Refused(_)) => Some(message!(
+                "the volume of {object} is unavailable: {error}",
+                object,
+                error
+            )),
             _ => None,
         })
         .collect();
-    (!refused.is_empty()).then(|| refused.join("; "))
+    (!refused.is_empty()).then(|| refused.listed("; "))
 }
 
 /// The volumes of a link, oriented: shared, inner, outer.
@@ -277,12 +284,13 @@ impl Link {
             let why = self
                 .unmeasured_volume
                 .as_ref()
-                .map_or_else(String::new, |why| format!(": {why}"));
+                .map_or_else(String::new, |why| message!(": {why}", why));
             return Verdict::Unknown(
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "the volume shared with {} is not measured, so whether it lies inside cannot be decided{why}",
-                    self.outer
+                message!(
+                    "the volume shared with {outer} is not measured, so whether it lies inside cannot be decided{why}",
+                    outer = self.outer,
+                    why
                 ),
             );
         };
@@ -305,11 +313,13 @@ fn judge_ratio(
     } else {
         Verdict::Unknown(
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "whether it lies in {outer} cannot be decided: the shared volume is {:.4} to {:.4} of the smaller body, ratio {ratio:.4}{}",
+            message!(
+                "whether it lies in {outer} cannot be decided: the shared volume is {lower:.4} to {upper:.4} of the smaller body, ratio {ratio:.4}{fidelity}",
+                outer,
                 lower,
                 upper,
-                fidelity_note(measured.fidelity())
+                ratio,
+                fidelity = fidelity_note(measured.fidelity())
             ),
         )
     }
@@ -413,7 +423,7 @@ impl Declaration {
             .iter()
             .map(|&index| links[index].outer.to_string())
             .collect::<Vec<_>>()
-            .join(", ");
+            .listed(", ");
         // The inner body's volume: every reading holds the true value.
         let mut inner = (0.0_f64, f64::INFINITY);
         let (mut shared_low, mut shared_sum_low, mut shared_high) = (0.0_f64, 0.0_f64, 0.0_f64);
@@ -439,7 +449,7 @@ impl Declaration {
         if !inner.1.is_finite() {
             return Verdict::Unknown(
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("its volume is not measured against {names}"),
+                message!("its volume is not measured against {names}", names),
             );
         }
         // What two members share is counted twice in the sums.
@@ -469,9 +479,12 @@ impl Declaration {
         } else {
             Verdict::Unknown(
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "whether it lies in {names} combined cannot be decided: the shared volume is {lower:.4} to {upper:.4} of the smaller body, ratio {:.4}",
-                    self.ratio
+                message!(
+                    "whether it lies in {names} combined cannot be decided: the shared volume is {lower:.4} to {upper:.4} of the smaller body, ratio {ratio:.4}",
+                    names,
+                    lower,
+                    upper,
+                    ratio = self.ratio
                 ),
             )
         }
@@ -576,9 +589,9 @@ pub(crate) fn face_reason(error: FaceDistanceError) -> NotEvaluatedReason {
 fn metres(lower: f64, upper: f64) -> String {
     #[allow(clippy::float_cmp)]
     if lower == upper {
-        format!("{lower:.4} m")
+        axioval_ir::wording::quantity(format!("{lower:.4}"), "m")
     } else {
-        format!("{lower:.4} to {upper:.4} m")
+        message!("{lower:.4} to {upper:.4} m", lower, upper)
     }
 }
 
@@ -605,8 +618,12 @@ impl Band {
             Side::Outside => (-signed.upper_metres(), -signed.lower_metres()),
         };
         let what = match self.side {
-            Side::Inside => format!("{} cover to {outer}", self.faces.name()),
-            Side::Outside => format!("reach past the {} faces of {outer}", self.faces.name()),
+            Side::Inside => message!("{faces} cover to {outer}", faces = self.faces.name(), outer),
+            Side::Outside => message!(
+                "reach past the {faces} faces of {outer}",
+                faces = self.faces.name(),
+                outer
+            ),
         };
         let value = metres(lower, upper);
         let note = fidelity_note(measured.fidelity());
@@ -614,13 +631,28 @@ impl Band {
             lower,
             upper,
             below: self.minimum.map_or_else(String::new, |minimum| {
-                format!("{what} is {value}, below the minimum {minimum:.4} m{note}")
+                message!(
+                    "{what} is {value}, below the minimum {minimum:.4} m{note}",
+                    what,
+                    value,
+                    minimum,
+                    note
+                )
             }),
             above: self.maximum.map_or_else(String::new, |maximum| {
-                format!("{what} is {value}, above the maximum {maximum:.4} m{note}")
+                message!(
+                    "{what} is {value}, above the maximum {maximum:.4} m{note}",
+                    what,
+                    value,
+                    maximum,
+                    note
+                )
             }),
-            straddles: format!(
-                "whether the {what} keeps its bounds cannot be decided: it is {value}{note}"
+            straddles: message!(
+                "whether the {what} keeps its bounds cannot be decided: it is {value}{note}",
+                what,
+                value,
+                note
             ),
         }
     }
@@ -686,10 +718,11 @@ impl Declaration {
                 measured: answer.clone().map(Box::new).map_err(|error| {
                     (
                         face_reason(error),
-                        format!(
-                            "its {} distance to {} could not be measured: {error}",
-                            band.faces.name(),
-                            link.outer
+                        message!(
+                            "its {faces} distance to {outer} could not be measured: {error}",
+                            faces = band.faces.name(),
+                            outer = link.outer,
+                            error
                         ),
                     )
                 }),
@@ -803,10 +836,7 @@ pub(crate) fn assess(declared: &Declaration, prepared: Prepared<'_>) -> Assessed
                         .to_owned(),
                 )),
                 (None, false) => Ok((
-                    format!(
-                        "lies in no outer element: none shares {:.4} of the smaller body's volume",
-                        declared.ratio
-                    ),
+                    message!("lies in no outer element: none shares {ratio:.4} of the smaller body's volume", ratio = declared.ratio),
                     links.iter().flat_map(Link::evidence).collect(),
                 )),
             }));
@@ -818,9 +848,10 @@ pub(crate) fn assess(declared: &Declaration, prepared: Prepared<'_>) -> Assessed
             for (index, reason, message) in &placement.undecided {
                 items.push(Item::Open((
                     reason.clone(),
-                    format!(
-                        "its cover to {} is not checked: {message}",
-                        links[*index].outer
+                    message!(
+                        "its cover to {outer} is not checked: {message}",
+                        outer = links[*index].outer,
+                        message
                     ),
                 )));
             }
@@ -835,7 +866,7 @@ pub(crate) fn assess(declared: &Declaration, prepared: Prepared<'_>) -> Assessed
             {
                 items.push(Item::Open((
                     reason.clone(),
-                    format!("its cover is not checked: {message}"),
+                    message!("its cover is not checked: {message}", message),
                 )));
             }
         }

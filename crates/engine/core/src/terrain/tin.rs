@@ -86,8 +86,9 @@ impl TerrainSurface {
     ) -> Result<Self, TerrainError> {
         let name = name.into();
         if !accuracy_metres.is_finite() || accuracy_metres < 0.0 {
-            return Err(TerrainError::Invalid(format!(
-                "a vertical accuracy of {accuracy_metres} m is not a non-negative length"
+            return Err(TerrainError::Invalid(message!(
+                "a vertical accuracy of {accuracy_metres} m is not a non-negative length",
+                accuracy_metres
             )));
         }
         if crs.is_some() && frame != TerrainFrame::Map {
@@ -99,9 +100,10 @@ impl TerrainSurface {
             .iter()
             .position(|point| !point.iter().all(|value| value.is_finite()))
         {
-            return Err(TerrainError::Invalid(format!(
-                "point {} of surface `{name}` is not finite",
-                index + 1
+            return Err(TerrainError::Invalid(message!(
+                "point {index} of surface `{name}` is not finite",
+                index = index + 1,
+                name
             )));
         }
         let count = u32::try_from(points.len())
@@ -109,9 +111,10 @@ impl TerrainSurface {
         for (index, triangle) in triangles.iter().enumerate() {
             let [a, b, c] = *triangle;
             if a >= count || b >= count || c >= count || a == b || b == c || a == c {
-                return Err(TerrainError::Invalid(format!(
-                    "triangle {} of surface `{name}` does not name three distinct points",
-                    index + 1
+                return Err(TerrainError::Invalid(message!(
+                    "triangle {index} of surface `{name}` does not name three distinct points",
+                    index = index + 1,
+                    name
                 )));
             }
         }
@@ -139,8 +142,9 @@ impl TerrainSurface {
             .filter(|triangle| plan_area(&points, *triangle) != 0.0)
             .collect();
         if triangles.is_empty() {
-            return Err(TerrainError::Invalid(format!(
-                "surface `{name}` has no triangle with plan area"
+            return Err(TerrainError::Invalid(message!(
+                "surface `{name}` has no triangle with plan area",
+                name
             )));
         }
         let grid = Grid::new(&points, &triangles);
@@ -595,8 +599,9 @@ impl TinTerrain {
         for surface in surfaces {
             let kind = surface.kind();
             if held.insert(kind, surface).is_some() {
-                return Err(TerrainError::Invalid(format!(
-                    "two {kind} terrain surfaces are supplied"
+                return Err(TerrainError::Invalid(message!(
+                    "two {kind} terrain surfaces are supplied",
+                    kind
                 )));
             }
         }

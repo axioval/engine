@@ -2,6 +2,19 @@
 #![forbid(unsafe_code)]
 #![allow(missing_docs, clippy::missing_errors_doc)]
 
+// `message!`, the wording of every message, in scope throughout.
+#[macro_use(message)]
+extern crate axioval_ir;
+
+/// This crate's message catalogue, for a host to compile
+/// ([`axioval_ir::wording::Catalogue`]).
+pub const MESSAGES: axioval_ir::wording::CatalogueFiles = axioval_ir::wording::CatalogueFiles {
+    owner: "axioval-engine",
+    en: include_str!("../messages/en.json"),
+    de: include_str!("../messages/de.json"),
+};
+
+use axioval_ir::wording::Listed as _;
 use std::{
     any::TypeId,
     collections::{BTreeMap, BTreeSet},
@@ -28,16 +41,14 @@ pub mod expression;
 /// Writes names as the MCS binder lists them: `['a', 'b']`.
 fn quoted_list(names: &[String]) -> String {
     let quoted: Vec<String> = names.iter().map(|name| format!("'{name}'")).collect();
-    format!("[{}]", quoted.join(", "))
+    format!("[{}]", quoted.listed(", "))
 }
 
 /// Errors while compiling untrusted declarations into a trusted execution plan.
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum EngineError {
     /// A package declares a schema version this compiler does not implement.
-    #[error(
-        "unsupported schema version `{version}` for {package_kind} `{package_id}`; supported: {supported}"
-    )]
+    #[error("{}", message!("unsupported schema version `{version}` for {package_kind} `{package_id}`; supported: {supported}", version, package_kind, package_id, supported))]
     UnsupportedSchemaVersion {
         package_kind: &'static str,
         package_id: String,
@@ -45,26 +56,26 @@ pub enum EngineError {
         supported: &'static str,
     },
     /// Multiple supplied definition packages declared the same package identity.
-    #[error("duplicate definition package `{0}`")]
+    #[error("{}", message!("duplicate definition package `{value}`", value = _0))]
     DuplicateDefinitionPackage(String),
     /// A capability was not registered by the host.
-    #[error("unknown capability `{0}`")]
+    #[error("{}", message!("unknown capability `{value}`", value = _0))]
     UnknownCapability(String),
     /// Two trusted implementations claimed an ID.
-    #[error("duplicate capability `{0}`")]
+    #[error("{}", message!("duplicate capability `{value}`", value = _0))]
     DuplicateCapability(String),
     /// A measured-value provider claimed a name that is not registered,
     /// that the engine measures itself, or that another provider measures.
-    #[error("measured value `{0}` cannot be provided: {1}")]
+    #[error("{}", message!("measured value `{value}` cannot be provided: {value_2}", value = _0, value_2 = _1))]
     InvalidProvider(String, String),
     /// A package supplied a non-declared parameter.
-    #[error("capability `{capability}` does not declare parameter `{parameter}`")]
+    #[error("{}", message!("capability `{capability}` does not declare parameter `{parameter}`", capability, parameter))]
     UnknownParameter {
         capability: String,
         parameter: String,
     },
     /// A required parameter was absent.
-    #[error("capability `{capability}` requires parameter `{parameter}`")]
+    #[error("{}", message!("capability `{capability}` requires parameter `{parameter}`", capability, parameter))]
     MissingParameter {
         capability: String,
         parameter: String,
@@ -72,32 +83,26 @@ pub enum EngineError {
     /// A rule instance states parameters its definition fixes. A fixed
     /// parameter takes the definition's default; changing it means forking
     /// the definition. `parameters` is sorted.
-    #[error(
-        "rule `{rule}`: parameters {} are fixed by definition '{definition}'; instances may not \
-         state them, and changing them means forking the definition",
-        quoted_list(.parameters)
-    )]
+    #[error("{}", message!("rule `{rule}`: parameters {parameters} are fixed by definition '{definition}'; instances may not state them, and changing them means forking the definition", rule, parameters = quoted_list(parameters), definition))]
     FixedParameter {
         rule: String,
         definition: String,
         parameters: Vec<String>,
     },
     /// A definition fixes a parameter without giving it a default.
-    #[error(
-        "definition `{definition}` parameter `{parameter}`: a fixed parameter requires a defaultValue"
-    )]
+    #[error("{}", message!("definition `{definition}` parameter `{parameter}`: a fixed parameter requires a defaultValue", definition, parameter))]
     FixedWithoutDefault {
         definition: String,
         parameter: String,
     },
     /// A binding type did not conform to its descriptor.
-    #[error("capability `{capability}` parameter `{parameter}` has invalid type")]
+    #[error("{}", message!("capability `{capability}` parameter `{parameter}` has invalid type", capability, parameter))]
     InvalidParameterType {
         capability: String,
         parameter: String,
     },
     /// A row of a table-valued binding does not fit the declared columns.
-    #[error("capability `{capability}` parameter `{parameter}` row {row}: {detail}")]
+    #[error("{}", message!("capability `{capability}` parameter `{parameter}` row {row}: {detail}", capability, parameter, row, detail))]
     InvalidTableRow {
         capability: String,
         parameter: String,
@@ -107,7 +112,7 @@ pub enum EngineError {
     },
     /// A table-valued binding names a data file that was not loaded, or
     /// whose declared columns do not fit the parameter's table.
-    #[error("capability `{capability}` parameter `{parameter}` table file `{path}`: {detail}")]
+    #[error("{}", message!("capability `{capability}` parameter `{parameter}` table file `{path}`: {detail}", capability, parameter, path, detail))]
     InvalidTableFile {
         capability: String,
         parameter: String,
@@ -115,38 +120,38 @@ pub enum EngineError {
         detail: String,
     },
     /// A rule binds a parameter more than once.
-    #[error("rule has duplicate parameter binding `{0}`")]
+    #[error("{}", message!("rule has duplicate parameter binding `{value}`", value = _0))]
     DuplicateBinding(String),
     /// A rule ID violates the engine identity contract.
-    #[error("invalid rule id `{0}`")]
+    #[error("{}", message!("invalid rule id `{value}`", value = _0))]
     InvalidRuleId(String),
     /// A rule references no loaded definition.
-    #[error("unknown rule definition `{0}`")]
+    #[error("{}", message!("unknown rule definition `{value}`", value = _0))]
     UnknownDefinition(String),
     /// A ruleset references a definition package that was not supplied.
-    #[error("missing definition package `{0}`")]
+    #[error("{}", message!("missing definition package `{value}`", value = _0))]
     MissingDefinitionPackage(String),
     /// A trusted capability descriptor conflicts with its portable definition.
-    #[error("definition `{definition}` conflicts with capability `{capability}`: {detail}")]
+    #[error("{}", message!("definition `{definition}` conflicts with capability `{capability}`: {detail}", definition, capability, detail))]
     CapabilityContract {
         definition: String,
         capability: String,
         detail: String,
     },
     /// Rule IDs must be unique throughout the recursive folder tree.
-    #[error("duplicate rule id `{0}`")]
+    #[error("{}", message!("duplicate rule id `{value}`", value = _0))]
     DuplicateRule(String),
     /// Two rulesets compiled together share a package ID.
-    #[error("duplicate ruleset package `{0}`")]
+    #[error("{}", message!("duplicate ruleset package `{value}`", value = _0))]
     DuplicateRuleSet(String),
     /// No ruleset was given to compile.
     #[error("no ruleset to compile")]
     NoRuleSet,
     /// Two loaded definition packages declare the same concept identity.
-    #[error("duplicate concept `{0}` across definition packages")]
+    #[error("{}", message!("duplicate concept `{value}` across definition packages", value = _0))]
     DuplicateConcept(String),
     /// A rule names a concept no loaded definition package declares.
-    #[error("rule `{rule}` references unknown {kind} concept `{concept}`")]
+    #[error("{}", message!("rule `{rule}` references unknown {kind} concept `{concept}`", rule, kind, concept))]
     UnknownConcept {
         rule: String,
         kind: String,
@@ -154,7 +159,7 @@ pub enum EngineError {
     },
     /// A rule reads an `axioval:measured` name the registry
     /// (`axioval_ir::measured`) refuses: unknown, or with a wrong parameter.
-    #[error("rule `{rule}` reads measured value `{property}`: {detail}")]
+    #[error("{}", message!("rule `{rule}` reads measured value `{property}`: {detail}", rule, property, detail))]
     InvalidMeasured {
         rule: String,
         property: String,
@@ -162,10 +167,10 @@ pub enum EngineError {
     },
     /// A derived value of the ruleset is malformed, ill-typed, reads an
     /// undeclared value, or takes part in a cycle of values.
-    #[error("value `{value}`: {detail}")]
+    #[error("{}", message!("value `{value}`: {detail}", value, detail))]
     InvalidValue { value: String, detail: String },
     /// A rule's expression parameter is malformed or ill-typed.
-    #[error("rule `{rule}` parameter `{parameter}`: {detail}")]
+    #[error("{}", message!("rule `{rule}` parameter `{parameter}`: {detail}", rule, parameter, detail))]
     InvalidExpression {
         rule: String,
         parameter: String,
@@ -174,27 +179,27 @@ pub enum EngineError {
         detail: String,
     },
     /// One rule reported two tables of one name.
-    #[error("rule `{rule}` reported table `{table}` twice")]
+    #[error("{}", message!("rule `{rule}` reported table `{table}` twice", rule, table))]
     DuplicateReportTable { rule: String, table: String },
     /// A rule refines its outcomes in a way the package or the capability
     /// cannot support, such as severity bands on a capability that reports
     /// no deviation.
-    #[error("rule `{rule}`: {detail}")]
+    #[error("{}", message!("rule `{rule}`: {detail}", rule, detail))]
     InvalidRefinement { rule: String, detail: String },
     /// The host asked the runtime to refine every outcome (locate it) and
     /// registered no outcome refiner to do so.
-    #[error("{0} needs an outcome refiner, and the host registered none")]
+    #[error("{}", message!("{value} needs an outcome refiner, and the host registered none", value = _0))]
     MissingRefiner(&'static str),
     /// A rule's gate or `ruleOutcome` selector names no rule of its
     /// ruleset, a cycle of rules depends on itself, or the host registered
     /// no outcome refiner to read another rule's selection.
-    #[error("rule `{rule}`: {detail}")]
+    #[error("{}", message!("rule `{rule}`: {detail}", rule, detail))]
     InvalidDependency { rule: String, detail: String },
     /// A classification the ruleset derives is malformed, reads a rule's
     /// outcome, depends on itself through other classifications, is declared
     /// twice with different rows, or the host registered no outcome refiner
     /// to evaluate its rows.
-    #[error("classification `{classification}`: {detail}")]
+    #[error("{}", message!("classification `{classification}`: {detail}", classification, detail))]
     InvalidClassification {
         classification: String,
         detail: String,
@@ -203,27 +208,27 @@ pub enum EngineError {
     /// or another grouping's groups, is declared twice with different
     /// definitions, or the host registered no outcome refiner to select its
     /// members.
-    #[error("grouping `{grouping}`: {detail}")]
+    #[error("{}", message!("grouping `{grouping}`: {detail}", grouping, detail))]
     InvalidGrouping { grouping: String, detail: String },
     /// A relation the ruleset declares is malformed, reads a rule's
     /// outcome or a declared relation, lists pairs that are not text,
     /// is declared twice with different definitions, is supplied pairs it
     /// does not take or rows that are not text pairs, or the host
     /// registered no outcome refiner to select its objects.
-    #[error("relation `{relation}`: {detail}")]
+    #[error("{}", message!("relation `{relation}`: {detail}", relation, detail))]
     InvalidRelation { relation: String, detail: String },
     /// A catalogue the ruleset declares is malformed (its id, its key or
     /// its columns), is declared twice with different definitions, or the
     /// host supplied entries for one no ruleset declares, twice, or whose
     /// rows its declaration refuses.
-    #[error("catalogue `{catalogue}`: {detail}")]
+    #[error("{}", message!("catalogue `{catalogue}`: {detail}", catalogue, detail))]
     InvalidCatalogue { catalogue: String, detail: String },
     /// The host supplied context zones whose id another supplied file
     /// already states.
-    #[error("context zones `{origin}`: {detail}")]
+    #[error("{}", message!("context zones `{origin}`: {detail}", origin, detail))]
     InvalidContextZones { origin: String, detail: String },
     /// The host stated the revision of a checked model twice (#323).
-    #[error("model revision of {source_id}: {detail}")]
+    #[error("{}", message!("model revision of {source_id}: {detail}", source_id, detail))]
     InvalidModelRevision { source_id: String, detail: String },
 }
 
@@ -561,13 +566,14 @@ impl CapabilityEvaluation {
             let finding = &mut self.findings[index];
             let (severity, mixed) = refinement::grade(bands, &finding.severity, deviation);
             if mixed {
-                use std::fmt::Write as _;
-                let _ = write!(
-                    finding.message,
-                    "; deviation between {} and {}, graded {} by its most severe band",
-                    percent(deviation.lower()),
-                    percent(deviation.upper()),
-                    refinement::label(&severity)
+                axioval_ir::wording::append(
+                    &mut finding.message,
+                    &message!(
+                        "; deviation between {deviation} and {deviation_2}, graded {severity} by its most severe band",
+                        deviation = percent(deviation.lower()),
+                        deviation_2 = percent(deviation.upper()),
+                        severity = refinement::label(&severity)
+                    ),
                 );
             }
             finding.severity = severity;
@@ -652,7 +658,7 @@ impl CapabilityEvaluation {
 /// A relative deviation as a reviewer reads it, `12.5 %`.
 fn percent(value: f64) -> String {
     if value.is_finite() {
-        format!("{} %", (value * 1e4).round() / 1e2)
+        message!("{e2} %", e2 = (value * 1e4).round() / 1e2)
     } else {
         "unbounded".to_owned()
     }
@@ -729,6 +735,13 @@ impl CapabilityRegistry {
             return Err(EngineError::DuplicateCapability(id));
         }
         Ok(self)
+    }
+    /// The registered capabilities built as templates, by ID, each with its
+    /// template.
+    pub fn templates(&self) -> impl Iterator<Item = (&str, &template::Template)> {
+        self.capabilities
+            .iter()
+            .filter_map(|(id, capability)| Some((id.as_str(), capability.template()?)))
     }
     /// Replaces the capability registered under `capability`'s ID with
     /// `capability`: a host running a rebuilt capability's replaced
@@ -1079,8 +1092,13 @@ impl ExecutionPlan {
         if self.supplied.contains_key(id) {
             return Err(invalid("its pairs are supplied twice".into()));
         }
-        compiler::check_pair_rows(pairs.rows())
-            .map_err(|detail| invalid(format!("the pairs of `{}`: {detail}", pairs.origin())))?;
+        compiler::check_pair_rows(pairs.rows()).map_err(|detail| {
+            invalid(message!(
+                "the pairs of `{origin}`: {detail}",
+                origin = pairs.origin(),
+                detail
+            ))
+        })?;
         self.supplied.insert(id.to_owned(), pairs);
         Ok(())
     }
@@ -1496,6 +1514,7 @@ fn collapse_source_wide(
                 .push(object),
             (reason, scope) => kept.push(NotEvaluated {
                 explanation: outcome.explanation,
+                wording: None,
                 rule_id: rule_id.clone(),
                 scope,
                 reason,
@@ -1513,20 +1532,17 @@ fn collapse_source_wide(
             .collect();
         let more = objects.len().saturating_sub(EXAMPLES);
         let tail = if more > 0 {
-            format!(", +{more} more")
+            message!(", +{more} more", more)
         } else {
             String::new()
         };
         NotEvaluated {
             explanation: None,
+            wording: None,
             rule_id: rule_id.clone(),
             scope: Scope::Source(source.clone()),
             reason,
-            message: format!(
-                "{message}; {} object(s) of source `{source}` not evaluated (e.g. {}{tail})",
-                objects.len(),
-                examples.join(", ")
-            ),
+            message: message!("{message}; {objects} object(s) of source `{source}` not evaluated (e.g. {examples}{tail})", message, objects = objects.len(), source, examples = examples.listed(", "), tail),
             location: None,
         }
     }));
@@ -2032,6 +2048,7 @@ impl Runtime {
             })
             .map(|rule| NotEvaluated {
                 explanation: None,
+                wording: None,
                 rule_id: rule.id,
                 scope: Scope::Project,
                 reason: NotEvaluatedReason::InvalidDeclaration,
@@ -2866,8 +2883,9 @@ impl Backstop {
 fn refusal(limit: u64) -> CapabilityEvaluation {
     CapabilityEvaluation::not_evaluated(
         NotEvaluatedReason::ResourceLimit,
-        format!(
-            "the rules before it spent the run's expression evaluation budget of {limit} nodes"
+        message!(
+            "the rules before it spent the run's expression evaluation budget of {limit} nodes",
+            limit
         ),
     )
 }

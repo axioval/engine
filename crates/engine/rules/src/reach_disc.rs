@@ -48,13 +48,21 @@ pub(crate) fn length(
     let Some(found) = object_by_id(context, object) else {
         return Stated::Unknown((
             NotEvaluatedReason::IncompleteEvidence,
-            format!("{object} is not in the project"),
+            message!("{object} is not in the project", object),
         ));
     };
     let resolved = match resolve(context, found, property) {
         Ok(resolved) => resolved,
         Err((reason, message)) => {
-            return Stated::Unknown((reason, format!("{property} of {object}: {message}")));
+            return Stated::Unknown((
+                reason,
+                message!(
+                    "{property} of {object}: {message}",
+                    property,
+                    object,
+                    message
+                ),
+            ));
         }
     };
     let cited = resolved.evidence();
@@ -66,7 +74,12 @@ pub(crate) fn length(
         Some(span) => Stated::Length(span, cited),
         None => Stated::Unknown((
             NotEvaluatedReason::InvalidEvidence,
-            format!("{property} of {object} is {}, not a length", display(value)),
+            message!(
+                "{property} of {object} is {value}, not a length",
+                property,
+                object,
+                value = display(value)
+            ),
         )),
     }
 }
@@ -80,12 +93,14 @@ pub(crate) fn radius(
     match length(context, object, property) {
         Stated::Length((lower, upper), _) if lower < 0.0 => Stated::Unknown((
             NotEvaluatedReason::InvalidEvidence,
-            format!(
-                "{property} of {object} is {}, and a reach is not negative",
-                if lower < upper {
-                    format!("between {lower} and {upper} m")
+            message!(
+                "{property} of {object} is {message}, and a reach is not negative",
+                property,
+                object,
+                message = if lower < upper {
+                    message!("between {lower} and {upper} m", lower, upper)
                 } else {
-                    format!("{lower} m")
+                    axioval_ir::wording::quantity(lower, "m")
                 }
             ),
         )),
@@ -131,7 +146,11 @@ pub(crate) fn centre(
         let (reason, _) = crate::body_extent::frame_error(&error);
         (
             reason,
-            format!("the placement of {object} cannot be read: {error}"),
+            message!(
+                "the placement of {object} cannot be read: {error}",
+                object,
+                error
+            ),
         )
     })?;
     let [x, y, _] = frame.frame().origin().coordinates_metres();

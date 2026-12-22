@@ -175,13 +175,17 @@ impl Void {
         let surface = Surface::measured(context, &object.id, true).map_err(|(reason, cause)| {
             (
                 reason,
-                format!("{why}, and its void cannot be measured: {cause}"),
+                message!(
+                    "{why}, and its void cannot be measured: {cause}",
+                    why,
+                    cause
+                ),
             )
         })?;
         stated_as_measured(context, &object.id).map_err(|(reason, cause)| {
             (
                 reason,
-                format!("{why}, and its void cannot be placed: {cause}"),
+                message!("{why}, and its void cannot be placed: {cause}", why, cause),
             )
         })?;
         evidence.push(cited(&object.id));
@@ -221,9 +225,9 @@ impl Void {
             exact: filled,
             section_exact: filled,
             meshed: Some(if filled {
-                format!(
-                    "it is placed from its measured void, known within {}",
-                    metres(length.inner.0 - length.outer.0)
+                message!(
+                    "it is placed from its measured void, known within {outer}",
+                    outer = metres(length.inner.0 - length.outer.0)
                 )
             } else {
                 "it is placed from its measured void, which is not shown to be a box along \

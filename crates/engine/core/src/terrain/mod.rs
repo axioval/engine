@@ -102,13 +102,10 @@ impl TerrainFrame {
 #[derive(Clone, Debug, Error, PartialEq)]
 pub enum TerrainError {
     /// No surface of the kind is supplied.
-    #[error("no {0} terrain is supplied")]
+    #[error("{}", message!("no {value} terrain is supplied", value = _0))]
     NotSupplied(TerrainKind),
     /// The plan point lies outside the surface.
-    #[error(
-        "the plan point ({}, {}) lies outside the {kind} terrain surface `{surface}`",
-        .point[0], .point[1]
-    )]
+    #[error("{}", message!("the plan point ({point}, {point_2}) lies outside the {kind} terrain surface `{surface}`", point = point[0], point_2 = point[1], kind, surface))]
     Outside {
         kind: TerrainKind,
         surface: String,
@@ -116,11 +113,7 @@ pub enum TerrainError {
         point: [f64; 2],
     },
     /// The surface holds the plan point at two different elevations.
-    #[error(
-        "the {kind} terrain surface `{surface}` folds over the plan point ({}, {}): it lies \
-         there at {} and at {}",
-        .point[0], .point[1], .elevations[0], .elevations[1]
-    )]
+    #[error("{}", message!("the {kind} terrain surface `{surface}` folds over the plan point ({point}, {point_2}): it lies there at {elevations} and at {elevations_2}", kind, surface, point = point[0], point_2 = point[1], elevations = elevations[0], elevations_2 = elevations[1]))]
     Folded {
         kind: TerrainKind,
         surface: String,
@@ -130,13 +123,13 @@ pub enum TerrainError {
     /// A surface's statements are malformed: no triangle, a point that is
     /// not finite, a face naming no point, an accuracy that is not a
     /// finite non-negative length.
-    #[error("terrain surface is invalid: {0}")]
+    #[error("{}", message!("terrain surface is invalid: {value}", value = _0))]
     Invalid(String),
     /// A terrain file cannot be read.
-    #[error("terrain cannot be read: {0}")]
+    #[error("{}", message!("terrain cannot be read: {value}", value = _0))]
     Unreadable(String),
     /// The service cannot answer the request.
-    #[error("terrain cannot be measured: {0}")]
+    #[error("{}", message!("terrain cannot be measured: {value}", value = _0))]
     Unavailable(String),
     /// A request or an answer is malformed: a point that is not finite, an
     /// interval that is empty or narrower than the accuracy allows.
@@ -173,8 +166,9 @@ impl TerrainSurfaceStatement {
     ) -> Result<Self, TerrainError> {
         let locator = locator.into();
         if !accuracy_metres.is_finite() || accuracy_metres < 0.0 {
-            return Err(TerrainError::Invalid(format!(
-                "a vertical accuracy of {accuracy_metres} m is not a non-negative length"
+            return Err(TerrainError::Invalid(message!(
+                "a vertical accuracy of {accuracy_metres} m is not a non-negative length",
+                accuracy_metres
             )));
         }
         if locator.trim().is_empty() || (crs.is_some() && frame != TerrainFrame::Map) {
@@ -530,8 +524,9 @@ impl TerrainServiceHandle {
         match (found.next(), found.next()) {
             (Some(surface), None) => Ok(surface),
             (None, _) => Err(TerrainError::NotSupplied(kind)),
-            (Some(_), Some(_)) => Err(TerrainError::Unavailable(format!(
-                "two {kind} terrain surfaces are served"
+            (Some(_), Some(_)) => Err(TerrainError::Unavailable(message!(
+                "two {kind} terrain surfaces are served",
+                kind
             ))),
         }
     }

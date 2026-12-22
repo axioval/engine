@@ -4,6 +4,7 @@
 
 use axioval_engine::{ColumnKind, Deviation, NotEvaluatedReason, TableColumn};
 use axioval_ir::QuantityDimension;
+use axioval_ir::wording::Listed as _;
 
 use super::face::{Host, Span};
 use super::{Judge, Placed, Section, misses, reaches, stated};
@@ -85,8 +86,10 @@ pub(super) fn parse(parameters: &Parameters<'_>) -> Result<Vec<Zone>, Unavailabl
             let number = index + 1;
             Ok(Zone {
                 label: match row.text("name")? {
-                    Some(name) if !name.trim().is_empty() => format!("zone `{}`", name.trim()),
-                    _ => format!("zone {number}"),
+                    Some(name) if !name.trim().is_empty() => {
+                        message!("zone `{trim}`", trim = name.trim())
+                    }
+                    _ => message!("zone {number}", number),
                 },
                 end: inset(*row, number, "end", Reference::Span)?,
                 bottom: inset(*row, number, "bottom", Reference::Depth)?,
@@ -106,8 +109,10 @@ fn inset(
         None => 0.0,
         Some(fraction) if fraction >= 0.0 => fraction,
         Some(_) => {
-            return Err(invalid(format!(
-                "`zones` row {number}'s `{side}_fraction` is negative"
+            return Err(invalid(message!(
+                "`zones` row {number}'s `{side}_fraction` is negative",
+                number,
+                side
             )));
         }
     };
@@ -116,9 +121,11 @@ fn inset(
         Some("span") => Reference::Span,
         Some("depth") => Reference::Depth,
         Some(other) => {
-            return Err(invalid(format!(
-                "`zones` row {number}'s `{side}_of` `{other}` is unsupported; use `span` or \
-                 `depth`"
+            return Err(invalid(message!(
+                "`zones` row {number}'s `{side}_of` `{other}` is unsupported; use `span` or `depth`",
+                number,
+                side,
+                other
             )));
         }
     };
@@ -127,8 +134,10 @@ fn inset(
         Some((value, unit)) => match si_quantity(value, unit)? {
             (value, QuantityDimension::Length) if value >= 0.0 => value,
             _ => {
-                return Err(invalid(format!(
-                    "`zones` row {number}'s `{side}_minimum` is not a non-negative length"
+                return Err(invalid(message!(
+                    "`zones` row {number}'s `{side}_minimum` is not a non-negative length",
+                    number,
+                    side
                 )));
             }
         },
@@ -194,9 +203,13 @@ impl Zone {
 
 fn describe(clear: Span, side: &str) -> String {
     if clear.1 < 0.0 {
-        format!("reaches {} into {side}", stated((-clear.1, -clear.0)))
+        message!(
+            "reaches {clear} into {side}",
+            clear = stated((-clear.1, -clear.0)),
+            side
+        )
     } else {
-        format!("is {} from {side}", stated(clear))
+        message!("is {clear} from {side}", clear = stated(clear), side)
     }
 }
 
@@ -273,11 +286,11 @@ impl Judge<'_, '_> {
         if !undecided.is_empty() {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "it may lie in {} of its host {}: {}",
-                    undecided.join(" or "),
-                    placed.host.local_id,
-                    placed.bounds()
+                message!(
+                    "it may lie in {undecided} of its host {host}: {bounds}",
+                    undecided = undecided.listed(" or "),
+                    host = placed.host.local_id,
+                    bounds = placed.bounds()
                 ),
             ));
         }
@@ -304,27 +317,32 @@ impl Judge<'_, '_> {
         let described = misses
             .iter()
             .map(|(index, clear, needed)| {
-                format!(
-                    "{} ({} required)",
-                    describe(*clear, sides[*index].name),
-                    metres(*needed)
+                message!(
+                    "{index} ({needed} required)",
+                    index = describe(*clear, sides[*index].name),
+                    needed = metres(*needed)
                 )
             })
             .collect::<Vec<_>>()
-            .join(" and ");
+            .listed(" and ");
         let within = if zones.len() == 1 {
-            format!("its host {}'s allowed zone", placed.host.local_id)
+            message!(
+                "its host {host}'s allowed zone",
+                host = placed.host.local_id
+            )
         } else {
-            format!(
-                "any of the {} allowed zones of its host {}",
-                zones.len(),
-                placed.host.local_id
+            message!(
+                "any of the {zones} allowed zones of its host {host}",
+                zones = zones.len(),
+                host = placed.host.local_id
             )
         };
         Ok(Some(ZoneMiss {
-            message: format!(
-                "opening lies outside {within}: nearest is {}, where it {described}",
-                zone.label
+            message: message!(
+                "opening lies outside {within}: nearest is {label}, where it {described}",
+                within,
+                label = zone.label,
+                described
             ),
             clear,
             needed,

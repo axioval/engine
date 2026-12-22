@@ -106,7 +106,7 @@ fn item(allocated: Allocated) -> MeasuredMember {
             fields.insert("at", at(&scope));
             fields.extend(refused_field(
                 "open",
-                (reason, format!("table-allocation: {message}")),
+                (reason, message!("table-allocation: {message}", message)),
             ));
         }
         Allocated::Count(row) => {
@@ -177,7 +177,12 @@ fn item(allocated: Allocated) -> MeasuredMember {
                     "sum",
                     (
                         reason,
-                        format!("table-allocation: {}{}: {message}", row.name, row.place),
+                        message!(
+                            "table-allocation: {row}{place}: {message}",
+                            row = row.name,
+                            place = row.place,
+                            message
+                        ),
                     ),
                 )),
             }

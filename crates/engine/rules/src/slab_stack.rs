@@ -317,9 +317,10 @@ impl Stacks<'_> {
             if smaller_upper <= 0.0 {
                 return Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "{} or {} has no plan footprint to stack by",
-                        self.members[first].id, self.members[second].id
+                    message!(
+                        "{members} or {second} has no plan footprint to stack by",
+                        members = self.members[first].id,
+                        second = self.members[second].id
                     ),
                 ));
             }
@@ -347,17 +348,21 @@ impl Stacks<'_> {
         } else if lower < self.ratio {
             Partnership::Unknown((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "whether {} and {} stack cannot be decided: their plan overlap ratio \
-                     straddles {}",
-                    a.id, b.id, self.ratio
+                message!(
+                    "whether {id} and {id_2} stack cannot be decided: their plan overlap ratio straddles {ratio}",
+                    id = a.id,
+                    id_2 = b.id,
+                    ratio = self.ratio
                 ),
             ))
         } else if !(a.selected && b.selected) {
             let undecided = if a.selected { &b.id } else { &a.id };
             Partnership::Unknown((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("{undecided} stacks here but whether it is selected is undecided"),
+                message!(
+                    "{undecided} stacks here but whether it is selected is undecided",
+                    undecided
+                ),
             ))
         } else {
             Partnership::Stacked(evidence)
@@ -378,10 +383,10 @@ impl Stacks<'_> {
             if !above(&self.members[slab], &self.members[other]) {
                 return Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "{} may stack with {} but which of their tops is higher cannot be \
-                         decided",
-                        self.members[slab].id, self.members[other].id
+                    message!(
+                        "{slab} may stack with {other} but which of their tops is higher cannot be decided",
+                        slab = self.members[slab].id,
+                        other = self.members[other].id
                     ),
                 ));
             }
@@ -403,9 +408,10 @@ impl Stacks<'_> {
         {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "the next slab up may be {} or {}: their tops cannot be ordered",
-                    members[next].id, members[*other].id
+                message!(
+                    "the next slab up may be {next} or {other}: their tops cannot be ordered",
+                    next = members[next].id,
+                    other = members[*other].id
                 ),
             ));
         }
@@ -413,7 +419,7 @@ impl Stacks<'_> {
             Partnership::Stacked(evidence) => Ok(Some((next, evidence))),
             Partnership::Unknown((reason, message)) => Err((
                 reason,
-                format!("the next slab up cannot be identified: {message}"),
+                message!("the next slab up cannot be identified: {message}", message),
             )),
             Partnership::Apart => unreachable!("slabs apart were skipped"),
         }

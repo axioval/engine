@@ -198,7 +198,12 @@ fn near(
         let point = start + direction * at;
         closest_point_on_triangle(point, *triangle)
             .map(|closest| (closest - point).length())
-            .map_err(|error| format!("closest point unavailable: {error:?}"))
+            .map_err(|error| {
+                message!(
+                    "closest point unavailable: {error}",
+                    error = format!("{:?}", error)
+                )
+            })
     };
     let (mut low, mut high) = (0.0, reach);
     for _ in 0..STEPS {

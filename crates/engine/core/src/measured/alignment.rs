@@ -85,9 +85,11 @@ impl Measures {
             [first, second, ..] => Err(Self::unavailable(
                 name,
                 object,
-                &format!(
-                    "{} alignments are selected ({first}, {second}, ...); name one with `path`",
-                    candidates.len()
+                &message!(
+                    "{candidates} alignments are selected ({first}, {second}, ...); name one with `path`",
+                    candidates = candidates.len(),
+                    first,
+                    second
                 ),
             )),
         }
@@ -111,8 +113,9 @@ impl Measures {
             .as_ref()
             .ok_or_else(|| Self::missing(name, "alignment"))?;
         let Some(alignment) = self.alignment_of(call, object)? else {
-            return Ok(Answer::Absent(format!(
-                "no alignment of the stated kinds is selected for {object}"
+            return Ok(Answer::Absent(message!(
+                "no alignment of the stated kinds is selected for {object}",
+                object
             )));
         };
         let request = AlignmentRequest::try_new(object.clone(), alignment.clone())
@@ -149,11 +152,17 @@ impl Measures {
         let answer = service
             .measure_alignment_parameter(&request)
             .map_err(refused)?;
-        let locator = format!("{locator}; {}", answer.evidence().locator);
+        let locator = message!(
+            "{locator}; {locator_2}",
+            locator,
+            locator_2 = answer.evidence().locator
+        );
         let exact = exact && answer.evidence().exact;
         let Some(value) = answer.value() else {
-            return Ok(Answer::Absent(format!(
-                "{alignment} states no cant ({locator})"
+            return Ok(Answer::Absent(message!(
+                "{alignment} states no cant ({locator})",
+                alignment,
+                locator
             )));
         };
         Ok(match name {
@@ -168,12 +177,7 @@ impl Measures {
                     Self::unavailable(
                         name,
                         object,
-                        &format!(
-                            "the {plane} of {alignment} there lies in [{}, {}] per metre, \
-                             which may run {straight}, so its radius is unbounded",
-                            value.lower(),
-                            value.upper()
-                        ),
+                        &message!("the {plane} of {alignment} there lies in [{lower}, {upper}] per metre, which may run {straight}, so its radius is unbounded", plane, alignment, lower = value.lower(), upper = value.upper(), straight),
                     )
                 })?;
                 Answer::Value(lower, upper, length, locator, false)

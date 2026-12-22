@@ -83,7 +83,13 @@ impl Mode {
                 ..
             } if (1..*below).contains(&required) => Some((
                 operator.holds(i128::from(provided), i128::from(*at_least)),
-                format!("{provided} {word} {at_least} for fewer than {below} required"),
+                message!(
+                    "{provided} {word} {at_least} for fewer than {below} required",
+                    provided,
+                    word,
+                    at_least,
+                    below
+                ),
             )),
             Self::Ratio {
                 provided_unit,
@@ -96,7 +102,14 @@ impl Mode {
                     i128::from(provided) * i128::from(*required_unit),
                     i128::from(required) * i128::from(*provided_unit),
                 ),
-                format!("{provided}/{provided_unit} {word} {required}/{required_unit}"),
+                message!(
+                    "{provided}/{provided_unit} {word} {required}/{required_unit}",
+                    provided,
+                    provided_unit,
+                    word,
+                    required,
+                    required_unit
+                ),
             )),
             Self::Table { rows, increment } => {
                 if rows.first().is_some_and(|(first, _)| required < *first) {
@@ -114,7 +127,11 @@ impl Mode {
                 };
                 Some((
                     provided >= minimum,
-                    format!("at least {minimum} provided for {required} required"),
+                    message!(
+                        "at least {minimum} provided for {required} required",
+                        minimum,
+                        required
+                    ),
                 ))
             }
         }
@@ -131,7 +148,7 @@ pub(super) fn parse(
     let Some(table) = parameters.strings(names.table)? else {
         let unit = |name: &str| match parameters.integer(name)? {
             Some(value) if value > 0 => Ok(value),
-            _ => Err(invalid(format!("{name} must be a positive integer"))),
+            _ => Err(invalid(message!("{name} must be a positive integer", name))),
         };
         let word = parameters.required_string(names.operator)?;
         let small = match (
@@ -143,15 +160,17 @@ pub(super) fn parse(
                 Some((below.unsigned_abs(), provided.unsigned_abs()))
             }
             (Some(_), Some(_)) => {
-                return Err(invalid(format!(
-                    "{} must be positive and {} not negative",
-                    names.small_below, names.small_provided
+                return Err(invalid(message!(
+                    "{small_below} must be positive and {small_provided} not negative",
+                    small_below = names.small_below,
+                    small_provided = names.small_provided
                 )));
             }
             _ => {
-                return Err(invalid(format!(
-                    "{} and {} go together",
-                    names.small_below, names.small_provided
+                return Err(invalid(message!(
+                    "{small_below} and {small_provided} go together",
+                    small_below = names.small_below,
+                    small_provided = names.small_provided
                 )));
             }
         };
@@ -159,7 +178,7 @@ pub(super) fn parse(
             provided_unit: unit(names.provided_unit)?,
             required_unit: unit(names.required_unit)?,
             operator: Operator::parse(word)
-                .ok_or_else(|| invalid(format!("operator `{word}` is unsupported")))?,
+                .ok_or_else(|| invalid(message!("operator `{word}` is unsupported", word)))?,
             word: word.to_owned(),
             small,
         });
@@ -172,7 +191,10 @@ pub(super) fn parse(
         names.small_provided,
     ] {
         if rule.parameters.contains_key(ratio) {
-            return Err(invalid(format!("`{ratio}` does not apply in table mode")));
+            return Err(invalid(message!(
+                "`{ratio}` does not apply in table mode",
+                ratio
+            )));
         }
     }
     let count = |text: &str| {
@@ -187,7 +209,12 @@ pub(super) fn parse(
         .map(|row| {
             row.split_once(':')
                 .and_then(|(from, at_least)| Some((count(from)?, count(at_least)?)))
-                .ok_or_else(|| invalid(format!("table row `{row}` is not `required:provided`")))
+                .ok_or_else(|| {
+                    invalid(message!(
+                        "table row `{row}` is not `required:provided`",
+                        row
+                    ))
+                })
         })
         .collect::<Result<Vec<_>, _>>()?;
     rows.sort_unstable();
@@ -197,7 +224,7 @@ pub(super) fn parse(
     let positive = |name: &str| match parameters.integer(name)? {
         None => Ok(None),
         Some(value) if value > 0 => Ok(Some(value.unsigned_abs())),
-        Some(_) => Err(invalid(format!("{name} must be positive"))),
+        Some(_) => Err(invalid(message!("{name} must be positive", name))),
     };
     let increment = match (
         positive(names.additional_required)?,
@@ -206,9 +233,10 @@ pub(super) fn parse(
         (Some(step), Some(extra)) => Some((step, extra)),
         (None, None) => None,
         _ => {
-            return Err(invalid(format!(
-                "{} and {} go together",
-                names.additional_required, names.additional_provided
+            return Err(invalid(message!(
+                "{additional_required} and {additional_provided} go together",
+                additional_required = names.additional_required,
+                additional_provided = names.additional_provided
             )));
         }
     };

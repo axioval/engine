@@ -81,7 +81,7 @@ impl City {
         attribute: &Attribute,
     ) -> Result<Property, PropertyResolutionError> {
         let value = attribute.value.clone().map_err(|why| {
-            PropertyResolutionError::Incomplete(format!("the attribute `{name}` {why}"))
+            PropertyResolutionError::Incomplete(message!("the attribute `{name}` {why}", name, why))
         })?;
         let property =
             Property::new(set, name, value).map_err(|_| PropertyResolutionError::InvalidRequest)?;
@@ -124,9 +124,10 @@ impl PropertyResolutionService for City {
         let attributes = self.attributes(request.object_id())?;
         let id = &request.object_id().local_id;
         if let Some(set) = request.property_set().filter(|set| is_reserved_set(set)) {
-            return Err(PropertyResolutionError::Unavailable(format!(
-                "a {} file states nothing the set `{set}` reads",
-                self.model.format.name
+            return Err(PropertyResolutionError::Unavailable(message!(
+                "a {name} file states nothing the set `{set}` reads",
+                name = self.model.format.name,
+                set
             )));
         }
         let mut stated = attributes.filter(|((set, name), _)| {
@@ -134,9 +135,11 @@ impl PropertyResolutionService for City {
         });
         let found = stated.next();
         if let (Some((first, _)), Some((second, _))) = (found, stated.next()) {
-            return Err(PropertyResolutionError::Conflicting(format!(
-                "`{}` and `{}` both state an attribute `{}`",
-                first.0, second.0, first.1
+            return Err(PropertyResolutionError::Conflicting(message!(
+                "`{first}` and `{second}` both state an attribute `{first_2}`",
+                first = first.0,
+                second = second.0,
+                first_2 = first.1
             )));
         }
         match found {
@@ -201,9 +204,10 @@ impl City {
             Some(RelationshipKind::Aggregation) => Ok(Edges::Aggregation),
             Some(RelationshipKind::GroupMembership) => Ok(Edges::Members),
             None if name == CHILDREN => Ok(Edges::All),
-            _ => Err(RelationshipSelectionError::Unavailable(format!(
-                "a {} file states no relationship `{name}`",
-                self.model.format.name
+            _ => Err(RelationshipSelectionError::Unavailable(message!(
+                "a {name_2} file states no relationship `{name}`",
+                name_2 = self.model.format.name,
+                name
             ))),
         }
     }
@@ -352,13 +356,15 @@ impl TypeHierarchyService for City {
             return Ok(true);
         }
         if !kinds::is_known(kind) {
-            return Err(TypeHierarchyError::UnknownType(format!(
-                "`{kind}` is no city object type; an extension's may be of any class"
+            return Err(TypeHierarchyError::UnknownType(message!(
+                "`{kind}` is no city object type; an extension's may be of any class",
+                kind
             )));
         }
         if !kinds::is_class(ancestor) {
-            return Err(TypeHierarchyError::UnknownAncestor(format!(
-                "`{ancestor}` is no city object type or class"
+            return Err(TypeHierarchyError::UnknownAncestor(message!(
+                "`{ancestor}` is no city object type or class",
+                ancestor
             )));
         }
         Ok(kinds::is_a(kind, ancestor))
@@ -461,10 +467,7 @@ impl SourceIntegrityService for City {
             }
             issues.push(issue(
                 ONE_SIDED_RELATION,
-                format!(
-                    "only one of `{parent}` and its child `{child}` names the other; they are \
-                     read as parent and child"
-                ),
+                message!("only one of `{parent}` and its child `{child}` names the other; they are read as parent and child", parent, child),
                 format!("one-sided:{parent}/{child}"),
             ));
         }
@@ -487,11 +490,7 @@ impl SourceIntegrityService for City {
             if !kinds::is_known(&object.kind) {
                 issues.push(issue(
                     EXTENSION_TYPE,
-                    format!(
-                        "`{id}` is a `{}`, a type of an extension that is not read: which \
-                         class it is of is unknown",
-                        object.kind
-                    ),
+                    message!("`{id}` is a `{kind}`, a type of an extension that is not read: which class it is of is unknown", id, kind = object.kind),
                     format!("{id}:type"),
                 ));
             }
@@ -499,10 +498,7 @@ impl SourceIntegrityService for City {
         if pointwise > 0 {
             issues.push(issue(
                 POINTS_NOT_READ,
-                format!(
-                    "{pointwise} object(s) state points or lines, which bound no body and are \
-                     not read"
-                ),
+                message!("{pointwise} object(s) state points or lines, which bound no body and are not read", pointwise),
                 "points-and-lines".into(),
             ));
         }
@@ -533,7 +529,11 @@ pub fn session(
         .collect::<Result<Vec<_>, axioval_ir::IrError>>()
         .map_err(|error| words(&error))?;
     let project = Project::new(objects).map_err(|error| words(&error))?;
-    let schema = format!("{} {}", model.format.name, model.format.version);
+    let schema = message!(
+        "{name} {version}",
+        name = model.format.name,
+        version = model.format.version
+    );
     let snapshot = SourceSnapshot::try_new(source.clone(), fingerprint.clone(), fingerprint)
         .and_then(|snapshot| snapshot.with_schema(schema))
         .and_then(|snapshot| snapshot.with_type_system(crate::CITY_TYPE_SYSTEM))

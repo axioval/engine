@@ -246,16 +246,18 @@ impl AxiolidFacadeAreaService {
             .unmeasured()
             .find(|(object, _)| self.geometry.certified_boxes(object).is_none())
         {
-            return Err(FacadeAreaError::Unavailable(format!(
-                "{object} has a body that was not measured ({reason}), so what the faces look \
-                 at is unknown"
+            return Err(FacadeAreaError::Unavailable(message!(
+                "{object} has a body that was not measured ({reason}), so what the faces look at is unknown",
+                object,
+                reason
             )));
         }
         if let Some(space) = self.spaces.iter().find(|space| {
             self.geometry.mesh(space).is_none() && !self.geometry.is_unmeasured(space)
         }) {
-            return Err(FacadeAreaError::Unavailable(format!(
-                "space {space} has no measured body, so which faces look into it is unknown"
+            return Err(FacadeAreaError::Unavailable(message!(
+                "space {space} has no measured body, so which faces look into it is unknown",
+                space
             )));
         }
         Ok(())
@@ -347,9 +349,10 @@ impl AxiolidFacadeAreaService {
                 continue;
             }
             if deviation.is_some() && faces == Faces::All {
-                return Err(FacadeAreaError::Unavailable(format!(
-                    "{id} is a tessellation within reach of {subject}, so which faces it \
-                     covers is approximate"
+                return Err(FacadeAreaError::Unavailable(message!(
+                    "{id} is a tessellation within reach of {subject}, so which faces it covers is approximate",
+                    id,
+                    subject
                 )));
             }
             let met = if id == subject {
@@ -515,10 +518,11 @@ impl AxiolidFacadeAreaService {
                 .geometry
                 .unmeasured_of(body.id)
                 .map_or("", |(_, reason)| reason);
-            return Err(FacadeAreaError::Unavailable(format!(
-                "{} has a body that was not measured ({reason}) and may lie within reach of \
-                 {object}, so where the envelope runs is undecided",
-                body.id
+            return Err(FacadeAreaError::Unavailable(message!(
+                "{body} has a body that was not measured ({reason}) and may lie within reach of {object}, so where the envelope runs is undecided",
+                body = body.id,
+                reason,
+                object
             )));
         }
         let mut part = EnvelopePart {
@@ -559,9 +563,9 @@ impl AxiolidFacadeAreaService {
                     .any(|look| matches!(look, Look::Covered | Look::Space));
                 match (outside, held) {
                     (true, true) => {
-                        return Err(FacadeAreaError::Unavailable(format!(
-                            "a face of {object} only partly looks outside, so where the \
-                             envelope runs is undecided"
+                        return Err(FacadeAreaError::Unavailable(message!(
+                            "a face of {object} only partly looks outside, so where the envelope runs is undecided",
+                            object
                         )));
                     }
                     (_, true) => {}
@@ -582,13 +586,16 @@ impl AxiolidFacadeAreaService {
         faces: Faces,
     ) -> Result<Scene<'s>, FacadeAreaError> {
         if self.geometry.has_no_body(object) {
-            return Err(FacadeAreaError::Unavailable(format!(
-                "{object} is declared to have no body"
+            return Err(FacadeAreaError::Unavailable(message!(
+                "{object} is declared to have no body",
+                object
             )));
         }
         if let Some((_, reason)) = self.geometry.unmeasured_of(object) {
-            return Err(FacadeAreaError::Unavailable(format!(
-                "{object} has a body that was not measured ({reason})"
+            return Err(FacadeAreaError::Unavailable(message!(
+                "{object} has a body that was not measured ({reason})",
+                object,
+                reason
             )));
         }
         self.refuse_unknown()?;
@@ -600,8 +607,9 @@ impl AxiolidFacadeAreaService {
         let soup = triangles(mesh);
         let health = audit_mesh(mesh, tolerance);
         if soup.is_empty() || !health.is_surface_usable() {
-            return Err(FacadeAreaError::Unavailable(format!(
-                "the mesh of {object} cannot be measured"
+            return Err(FacadeAreaError::Unavailable(message!(
+                "the mesh of {object} cannot be measured",
+                object
             )));
         }
         // Outward faces need an outside: a closed body, its winding told
@@ -611,24 +619,26 @@ impl AxiolidFacadeAreaService {
             Faces::All => {
                 let volume = crate::face_normals::signed_volume(&soup);
                 if !health.is_closed_two_manifold() || volume == 0.0 || !volume.is_finite() {
-                    return Err(FacadeAreaError::Unavailable(format!(
-                        "the mesh of {object} encloses no volume, so its faces have no outside"
+                    return Err(FacadeAreaError::Unavailable(message!(
+                        "the mesh of {object} encloses no volume, so its faces have no outside",
+                        object
                     )));
                 }
                 volume.signum()
             }
         };
         let extent = mesh_extent(mesh).ok_or_else(|| {
-            FacadeAreaError::Unavailable(format!("the mesh of {object} is empty"))
+            FacadeAreaError::Unavailable(message!("the mesh of {object} is empty", object))
         })?;
         let near = self.near(object, &extent, faces)?;
         let windings = near
             .iter()
             .map(|body| {
                 WindingMesh::prepare(body.mesh, tolerance).map_err(|error| {
-                    FacadeAreaError::Unavailable(format!(
-                        "winding number of {} unavailable: {error:?}",
-                        body.id
+                    FacadeAreaError::Unavailable(message!(
+                        "winding number of {body} unavailable: {error}",
+                        body = body.id,
+                        error = format!("{:?}", error)
                     ))
                 })
             })
@@ -996,8 +1006,9 @@ impl FacadeAreaService for AxiolidFacadeAreaService {
 
     fn measure_face_area(&self, object: &ObjectId) -> Result<FacadeArea, FacadeAreaError> {
         if self.geometry.has_no_body(object) {
-            return Err(FacadeAreaError::Unavailable(format!(
-                "{object} is declared to have no body"
+            return Err(FacadeAreaError::Unavailable(message!(
+                "{object} is declared to have no body",
+                object
             )));
         }
         let mesh = self
@@ -1007,20 +1018,23 @@ impl FacadeAreaService for AxiolidFacadeAreaService {
         // A tessellated body's planes are chords of curved faces, so its
         // largest group of coplanar triangles is not a face of the object.
         if !matches!(self.geometry.fidelity(object), Ok(GeometryFidelity::Exact)) {
-            return Err(FacadeAreaError::Unavailable(format!(
-                "{object} is tessellated, so its plane faces are not certified"
+            return Err(FacadeAreaError::Unavailable(message!(
+                "{object} is tessellated, so its plane faces are not certified",
+                object
             )));
         }
         let soup = triangles(mesh);
         if soup.is_empty() || !audit_mesh(mesh, tolerance()?).is_surface_usable() {
-            return Err(FacadeAreaError::Unavailable(format!(
-                "the mesh of {object} cannot be measured"
+            return Err(FacadeAreaError::Unavailable(message!(
+                "the mesh of {object} cannot be measured",
+                object
             )));
         }
         let (area, planes) = largest_plane(&soup);
         if area <= 0.0 {
-            return Err(FacadeAreaError::Unavailable(format!(
-                "the mesh of {object} has no face with area"
+            return Err(FacadeAreaError::Unavailable(message!(
+                "the mesh of {object} has no face with area",
+                object
             )));
         }
         FacadeArea::try_new(
@@ -1142,9 +1156,10 @@ fn covered(
             continue;
         }
         let number = winding.winding_number(point).map_err(|error| {
-            FacadeAreaError::Unavailable(format!(
-                "winding number of {} unavailable: {error:?}",
-                body.id
+            FacadeAreaError::Unavailable(message!(
+                "winding number of {body} unavailable: {error}",
+                body = body.id,
+                error = format!("{:?}", error)
             ))
         })?;
         if number.value.abs() >= INSIDE_WINDING {
@@ -1194,7 +1209,10 @@ fn first_met_at(
         let reach = if unbounded { f64::INFINITY } else { REACH };
         for (index, triangle) in body.triangles.iter().enumerate() {
             let hit = intersect_triangle(&ray, *triangle, tolerance, index).map_err(|error| {
-                FacadeAreaError::Unavailable(format!("ray intersection unavailable: {error:?}"))
+                FacadeAreaError::Unavailable(message!(
+                    "ray intersection unavailable: {error}",
+                    error = format!("{:?}", error)
+                ))
             })?;
             let Some(t) = hit.map(|hit| hit.t).filter(|t| (0.0..=reach).contains(t)) else {
                 continue;
@@ -1292,16 +1310,18 @@ pub(crate) fn enclosed(
     origin: axioval_engine::LocalOrigin,
 ) -> Result<(f64, f64), String> {
     if faces.len() * 3 > MAX_ENVELOPE_EDGES {
-        return Err(format!(
-            "the envelope has more than {MAX_ENVELOPE_EDGES} face edges to match, too many to \
-             prove it closed"
+        return Err(message!(
+            "the envelope has more than {MAX_ENVELOPE_EDGES} face edges to match, too many to prove it closed",
+            MAX_ENVELOPE_EDGES
         ));
     }
     // Reported in model coordinates (#372).
     if let Some([x, y, z]) = open_edge(faces).map(|edge| origin.point_to_model(edge)) {
-        return Err(format!(
-            "the faces looking outside do not close: nothing lies beyond the edge at \
-             ({x:.3}, {y:.3}, {z:.3})"
+        return Err(message!(
+            "the faces looking outside do not close: nothing lies beyond the edge at ({x:.3}, {y:.3}, {z:.3})",
+            x,
+            y,
+            z
         ));
     }
     let origin = faces.first().map_or([0.0; 3], |face| face[0]);
@@ -1484,9 +1504,9 @@ fn split(triangle: [[f64; 3]; 3], covers: &[[[f64; 3]; 3]]) -> Result<Vec<[[f64;
         }
         pieces = next;
         if pieces.len() > MAX_PIECES {
-            return Err(format!(
-                "a face is cut into more than {MAX_PIECES} pieces by the faces in its plane, too \
-                 many to place the envelope"
+            return Err(message!(
+                "a face is cut into more than {MAX_PIECES} pieces by the faces in its plane, too many to place the envelope",
+                MAX_PIECES
             ));
         }
     }
@@ -1610,9 +1630,9 @@ fn admit(
         })
         .collect();
     if owned.len() > MAX_CANDIDATE_EDGES {
-        return Err(format!(
-            "the envelope has more than {MAX_CANDIDATE_EDGES} edges of faces that may close it, \
-             too many to match"
+        return Err(message!(
+            "the envelope has more than {MAX_CANDIDATE_EDGES} edges of faces that may close it, too many to match",
+            MAX_CANDIDATE_EDGES
         ));
     }
     // Union-find over the candidates.

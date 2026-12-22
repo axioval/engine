@@ -30,18 +30,18 @@ use thiserror::Error;
 pub enum BoundaryCoverageError {
     /// The service holds no space boundaries for this object: it is not a
     /// space the host registered.
-    #[error("no space boundaries registered for `{0}`")]
+    #[error("{}", message!("no space boundaries registered for `{value}`", value = _0))]
     UnknownSpace(ObjectId),
     /// The space occupies no volume, so it has no surface to cover.
-    #[error("space `{0}` has no body")]
+    #[error("{}", message!("space `{value}` has no body", value = _0))]
     NoBody(ObjectId),
     /// The space's body or one of its boundary surfaces could not be
     /// measured, for example a surface the host could not read, a curved
     /// body or an overlay that cannot be computed.
-    #[error("boundary coverage unavailable: {0}")]
+    #[error("{}", message!("boundary coverage unavailable: {value}", value = _0))]
     Unavailable(String),
     /// The request is malformed.
-    #[error("invalid boundary coverage request: {0}")]
+    #[error("{}", message!("invalid boundary coverage request: {value}", value = _0))]
     InvalidRequest(String),
     /// The service does not measure boundary coverage.
     #[error("the geometry service does not measure space-boundary coverage")]
@@ -70,9 +70,9 @@ impl BoundaryCoverageRequest {
         plane_tolerance_metres: f64,
     ) -> Result<Self, BoundaryCoverageError> {
         if !plane_tolerance_metres.is_finite() || plane_tolerance_metres < 0.0 {
-            return Err(BoundaryCoverageError::InvalidRequest(format!(
-                "plane tolerance must be a finite length of at least zero, not \
-                 {plane_tolerance_metres}"
+            return Err(BoundaryCoverageError::InvalidRequest(message!(
+                "plane tolerance must be a finite length of at least zero, not {plane_tolerance_metres}",
+                plane_tolerance_metres
             )));
         }
         Ok(Self {

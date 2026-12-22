@@ -19,6 +19,7 @@
 //! package serves every project. Without them nothing is related surely:
 //! every object's partners are undecided, never none.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -188,9 +189,9 @@ impl SuppliedPairs {
         sheet: Option<&str>,
     ) -> Result<Self, String> {
         let RelationKey::Supplied { columns, .. } = &definition.by else {
-            return Err(format!(
-                "relation `{}` states its own pairs; none are supplied",
-                definition.id
+            return Err(message!(
+                "relation `{definition}` states its own pairs; none are supplied",
+                definition = definition.id
             ));
         };
         let columns = crate::compiler::supplied_columns(columns.as_deref())?;
@@ -320,14 +321,19 @@ fn resolve(
 ) -> Result<ObjectId, String> {
     match index.get(identity).map(Vec::as_slice) {
         Some([object]) => Ok(object.clone()),
-        Some(several) if several.len() > 1 => Err(format!(
-            "`{identity}` names {} objects in `{}`",
-            several.len(),
-            scheme.unwrap_or("identity")
+        Some(several) if several.len() > 1 => Err(message!(
+            "`{identity}` names {several_count} objects in `{scheme}`",
+            identity,
+            several_count = several.len(),
+            scheme = scheme.unwrap_or("identity")
         )),
         _ => Err(match scheme {
-            Some(scheme) => format!("no object of the model carries `{identity}` in `{scheme}`"),
-            None => format!("`{identity}` is no object of the model"),
+            Some(scheme) => message!(
+                "no object of the model carries `{identity}` in `{scheme}`",
+                identity,
+                scheme
+            ),
+            None => message!("`{identity}` is no object of the model", identity),
         }),
     }
 }
@@ -369,9 +375,11 @@ pub(crate) fn derive(
                         from_keys.push((object.id.clone(), key, evidence));
                     }
                     Some(Err(why)) => {
-                        let why = format!(
-                            "whether {} relates in `{}` is undecided: {why}",
-                            object.id, definition.id
+                        let why = message!(
+                            "whether {object} relates in `{definition}` is undecided: {why}",
+                            object = object.id,
+                            definition = definition.id,
+                            why
                         );
                         relation.open_from(&object.id, &why);
                         relation.all_backward.get_or_insert(why);
@@ -386,9 +394,11 @@ pub(crate) fn derive(
                             .push((object.id.clone(), evidence));
                     }
                     Some(Err(why)) => {
-                        let why = format!(
-                            "whether {} is related in `{}` is undecided: {why}",
-                            object.id, definition.id
+                        let why = message!(
+                            "whether {object} is related in `{definition}` is undecided: {why}",
+                            object = object.id,
+                            definition = definition.id,
+                            why
                         );
                         relation.open_to(&object.id, &why);
                         relation.all_forward.get_or_insert(why);
@@ -440,9 +450,9 @@ pub(crate) fn derive(
 /// A supplied relation given no pairs: no pair is known, so none is ruled
 /// out, and every walk is undecided.
 fn unsupplied(definition: &RelationDefinition) -> Relation {
-    let why = format!(
-        "relation `{}` takes its pairs from the host at check time, and none were supplied",
-        definition.id
+    let why = message!(
+        "relation `{definition}` takes its pairs from the host at check time, and none were supplied",
+        definition = definition.id
     );
     Relation {
         all_forward: Some(why.clone()),
@@ -474,11 +484,16 @@ fn derive_pairs(
                     });
                     let why = match verdict {
                         Some(SelectorVerdict::Match(_)) => None,
-                        Some(SelectorVerdict::NoMatch(_)) | None => Some(format!(
-                            "{object_id} is not selected as the relation's `{role}`"
+                        Some(SelectorVerdict::NoMatch(_)) | None => Some(message!(
+                            "{object_id} is not selected as the relation's `{role}`",
+                            object_id,
+                            role
                         )),
-                        Some(SelectorVerdict::Undecided(_, why)) => Some(format!(
-                            "whether {object_id} is the relation's `{role}` is undecided: {why}"
+                        Some(SelectorVerdict::Undecided(_, why)) => Some(message!(
+                            "whether {object_id} is the relation's `{role}` is undecided: {why}",
+                            object_id,
+                            role,
+                            why
                         )),
                     };
                     (Some(object_id), why)
@@ -498,13 +513,17 @@ fn derive_pairs(
                 relation.relate(from_id, to_id, evidence);
             }
             (_, from_fails, _, to_fails) => {
-                let why = format!(
-                    "relation `{id}` row {row} ({from} -> {to}) is undecided: {}",
-                    [from_fails, to_fails]
+                let why = message!(
+                    "relation `{id}` row {row} ({from} -> {to}) is undecided: {flatten}",
+                    id,
+                    row,
+                    from,
+                    to,
+                    flatten = [from_fails, to_fails]
                         .into_iter()
                         .flatten()
                         .collect::<Vec<_>>()
-                        .join("; ")
+                        .listed("; ")
                 );
                 if let Some(from_id) = &from_id {
                     relation.open_from(from_id, &why);
@@ -685,9 +704,9 @@ impl RelationshipSelectionService for RelationRelationships {
             .as_str()
             .starts_with(DERIVED_RELATIONSHIP_PREFIX)
         {
-            return Err(RelationshipSelectionError::Unavailable(format!(
-                "derived relationships are answered per object; the edges of `{}` are not listed",
-                request.relationship().as_str()
+            return Err(RelationshipSelectionError::Unavailable(message!(
+                "derived relationships are answered per object; the edges of `{relationship}` are not listed",
+                relationship = request.relationship().as_str()
             )));
         }
         match &self.inner {

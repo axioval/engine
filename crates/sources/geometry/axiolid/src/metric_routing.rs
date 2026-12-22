@@ -65,6 +65,7 @@
 mod climb;
 mod weighted;
 
+use axioval_ir::wording::Listed as _;
 use std::any::TypeId;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -363,8 +364,9 @@ impl Routing {
         for connector in &self.connectors {
             match self.geometry.enclosing_extent(connector) {
                 Some(extent) => connectors.push((connector.clone(), extent)),
-                None => gaps.push(format!(
-                    "vertical connector {connector} has no measured body"
+                None => gaps.push(message!(
+                    "vertical connector {connector} has no measured body",
+                    connector
                 )),
             }
         }
@@ -422,8 +424,10 @@ impl Routing {
                 && !self.portals.contains(*id)
                 && !self.geometry.is_shapeless(id)
         }) {
-            return Err(format!(
-                "{id} has a body that was not measured, so free space is unknown: {reason}"
+            return Err(message!(
+                "{id} has a body that was not measured, so free space is unknown: {reason}",
+                id,
+                reason
             ));
         }
         obstacles(
@@ -454,8 +458,10 @@ impl Routing {
                     .unmeasured_bound(id)
                     .is_none_or(<[crate::geometry::Extent]>::is_empty)
         }) {
-            return Err(format!(
-                "{id} has a body that was not measured, so free space is unknown: {reason}"
+            return Err(message!(
+                "{id} has a body that was not measured, so free space is unknown: {reason}",
+                id,
+                reason
             ));
         }
         bounded_obstacles(
@@ -534,17 +540,18 @@ impl Routing {
             .collect();
         match holding.as_slice() {
             [single] => Ok(*single),
-            [] if prepared.gaps.is_empty() => {
-                Err(format!("{} lies on no walkable surface", point.subject()))
-            }
-            [] => Err(format!(
-                "{} lies on no measured walkable surface, and some were not measured: {}",
-                point.subject(),
-                prepared.gaps.join("; ")
+            [] if prepared.gaps.is_empty() => Err(message!(
+                "{subject} lies on no walkable surface",
+                subject = point.subject()
             )),
-            _ => Err(format!(
-                "{} lies on more than one walkable surface",
-                point.subject()
+            [] => Err(message!(
+                "{subject} lies on no measured walkable surface, and some were not measured: {gaps}",
+                subject = point.subject(),
+                gaps = prepared.gaps.listed("; ")
+            )),
+            _ => Err(message!(
+                "{subject} lies on more than one walkable surface",
+                subject = point.subject()
             )),
         }
     }
@@ -578,7 +585,10 @@ impl Routing {
         match inside.as_slice() {
             [single] => Ok(Place::Portal(*single)),
             [] => Err(on_surface),
-            _ => Err(format!("{} lies in more than one portal", point.subject())),
+            _ => Err(message!(
+                "{subject} lies in more than one portal",
+                subject = point.subject()
+            )),
         }
     }
 
@@ -645,10 +655,10 @@ impl Routing {
                 && level.contains(b)
                 && (floors[*a].z0 - floors[*b].z0).abs() > step + ON_SURFACE
             {
-                return Err(format!(
-                    "{} and {} share a boundary with a step higher than the profile allows, \
-                     and both are on the route's level",
-                    floors[*a].id, floors[*b].id
+                return Err(message!(
+                    "{floors} and {floors_2} share a boundary with a step higher than the profile allows, and both are on the route's level",
+                    floors = floors[*a].id,
+                    floors_2 = floors[*b].id
                 ));
             }
         }
@@ -678,7 +688,7 @@ impl Routing {
                             && plan_gap(&floor.bounds, extent) <= REACH + ON_SURFACE
                     })
                 })
-                .map(|(id, _)| format!("vertical connector {id} leaves the level")),
+                .map(|(id, _)| message!("vertical connector {id} leaves the level", id)),
         );
         let text = level
             .iter()
@@ -897,10 +907,10 @@ impl Routing {
         for pair in path.windows(2) {
             for (frame, _, clearance) in &prepared.portals {
                 if crosses_mid_line(frame, pair[0], pair[1]) && !clearance.admits(body) {
-                    return Err(format!(
-                        "the route crosses {} whose clear width ({}) does not admit the body",
-                        frame.id,
-                        clearance.label()
+                    return Err(message!(
+                        "the route crosses {frame} whose clear width ({label}) does not admit the body",
+                        frame = frame.id,
+                        label = clearance.label()
                     ));
                 }
             }
@@ -964,9 +974,9 @@ impl Routing {
             if complete {
                 return blocked("destination-off-level");
             }
-            return Err(format!(
-                "the destination is off the origin's level and the level is not closed: {}",
-                level.incomplete.join("; ")
+            return Err(message!(
+                "the destination is off the origin's level and the level is not closed: {incomplete}",
+                incomplete = level.incomplete.listed("; ")
             ));
         }
 
@@ -1040,24 +1050,28 @@ impl Routing {
             let open = if complete {
                 String::new()
             } else {
-                format!("; the level is not closed: {}", level.incomplete.join("; "))
+                message!(
+                    "; the level is not closed: {incomplete}",
+                    incomplete = level.incomplete.listed("; ")
+                )
             };
             let bounds = if named.is_empty() {
                 String::new()
             } else {
-                format!(
-                    "; {} could not be measured and may obstruct within its bound",
-                    named
+                message!(
+                    "; {named} could not be measured and may obstruct within its bound",
+                    named = named
                         .iter()
                         .map(ToString::to_string)
                         .collect::<Vec<_>>()
-                        .join(", ")
+                        .listed(", ")
                 )
             };
-            return Err(format!(
-                "no route wide enough for the body could be proven, and a blocking gap cannot \
-                 be proven without one-sided erosion; shortest distance is at least \
-                 {lower:.6}{open}{bounds}"
+            return Err(message!(
+                "no route wide enough for the body could be proven, and a blocking gap cannot be proven without one-sided erosion; shortest distance is at least {lower:.6}{open}{bounds}",
+                lower,
+                open,
+                bounds
             ));
         };
         Self::admitted(prepared, &path, 2.0 * radius)?;
@@ -1108,7 +1122,10 @@ impl Routing {
                 Ok(_) if level.complete() => {}
                 Ok(_) => sorted.straight.push((
                     index,
-                    format!("{} is off the level, which is not closed", target.subject()),
+                    message!(
+                        "{subject} is off the level, which is not closed",
+                        subject = target.subject()
+                    ),
                 )),
                 Err(reason) => sorted.straight.push((index, reason)),
             }
@@ -1126,11 +1143,14 @@ impl Routing {
         let points: Vec<Point2> = placed.iter().map(|index| plan(&targets[*index])).collect();
         axiolid_route::distance_map_within(domain.polygons(), barriers, &points, ROUTE_BUDGET)
             .map_err(|error| match error {
-                MapError::TargetOutside { index } => format!(
-                    "{} is not in free walkable space",
-                    targets[placed[index]].subject()
+                MapError::TargetOutside { index } => message!(
+                    "{subject} is not in free walkable space",
+                    subject = targets[placed[index]].subject()
                 ),
-                other => format!("the distance map could not be built: {other:?}"),
+                other => message!(
+                    "the distance map could not be built: {other}",
+                    other = format!("{:?}", other)
+                ),
             })
     }
 
@@ -1185,7 +1205,7 @@ impl Routing {
                 .map(|(_, reason)| reason.clone())
                 .collect();
             reasons.extend(level.incomplete.iter().cloned());
-            reasons.join("; ")
+            reasons.listed("; ")
         };
         let avoided = request
             .avoided()
@@ -1213,10 +1233,10 @@ impl Routing {
             if sorted.straight.is_empty() {
                 return unreachable("targets-off-level");
             }
-            return Err(format!(
-                "no target is placed on the origin's level; the nearest is at least \
-                 {straight:.6} away in a straight line: {}",
-                why()
+            return Err(message!(
+                "no target is placed on the origin's level; the nearest is at least {straight:.6} away in a straight line: {why}",
+                straight,
+                why = why()
             ));
         }
         let costed = self.costed(prepared, request.costs())?;
@@ -1239,9 +1259,9 @@ impl Routing {
         let reach = match map.nearest(from) {
             Ok(Ok(reach)) => reach,
             Ok(Err(Unreachable::StartOutside)) => {
-                return Err(format!(
-                    "{} is not in free walkable space",
-                    request.origin().subject()
+                return Err(message!(
+                    "{subject} is not in free walkable space",
+                    subject = request.origin().subject()
                 ));
             }
             Ok(Err(_)) => {
@@ -1258,10 +1278,9 @@ impl Routing {
                         narrow.names.join(",")
                     ));
                 }
-                return Err(format!(
-                    "no placed target is reachable for a point, and the targets cannot be \
-                     proven cut off: {}",
-                    why()
+                return Err(message!(
+                    "no placed target is reachable for a point, and the targets cannot be proven cut off: {why}",
+                    why = why()
                 ));
             }
             Err(error) => return Err(error),
@@ -1306,10 +1325,7 @@ impl Routing {
                 }
             }
             found.ok_or_else(|| {
-                format!(
-                    "no route wide enough for the body to any target could be proven; the \
-                     nearest target is at least {lower:.6} away"
-                )
+                message!("no route wide enough for the body to any target could be proven; the nearest target is at least {lower:.6} away", lower)
             })?
         };
         // A point's walk is the map's own, weighted or not; a body's is the
@@ -1390,12 +1406,13 @@ impl Routing {
             .position(|floor| &floor.id == region_id)
             .ok_or_else(|| {
                 if self.surfaces.contains(region_id) {
-                    format!(
-                        "{region_id} was not measured as a walkable surface: {}",
-                        prepared.gaps.join("; ")
+                    message!(
+                        "{region_id} was not measured as a walkable surface: {gaps}",
+                        region_id,
+                        gaps = prepared.gaps.listed("; ")
                     )
                 } else {
-                    format!("{region_id} is not a declared walkable surface")
+                    message!("{region_id} is not a declared walkable surface", region_id)
                 }
             })?;
         let floor = &prepared.floors[region];
@@ -1411,7 +1428,7 @@ impl Routing {
                 .map(|(_, reason)| reason.clone())
                 .collect();
             reasons.extend(level.incomplete.iter().cloned());
-            reasons.join("; ")
+            reasons.listed("; ")
         };
         let at = |point: Point2| {
             MetricPoint::try_new(region_id.clone(), [point.x, point.y, floor.z0])
@@ -1439,12 +1456,13 @@ impl Routing {
         if sorted.placed.is_empty() {
             if closed {
                 let point = inner_point(&free)
-                    .ok_or_else(|| format!("{region_id} has no free walkable area"))?;
+                    .ok_or_else(|| message!("{region_id} has no free walkable area", region_id))?;
                 return unreachable(point, "targets-off-level");
             }
-            return Err(format!(
-                "no target is placed on {region_id}'s level: {}",
-                why()
+            return Err(message!(
+                "no target is placed on {region_id}'s level: {why}",
+                region_id,
+                why = why()
             ));
         }
         let tolerance = request.tolerance_metres();
@@ -1471,9 +1489,9 @@ impl Routing {
                     cells += found.cells;
                     upper = upper.max(found.distance.upper);
                     let Some(witness) = found.witness else {
-                        return Err(format!(
-                            "the farthest point of {region_id} was bounded without sampling \
-                             any point of it"
+                        return Err(message!(
+                            "the farthest point of {region_id} was bounded without sampling any point of it",
+                            region_id
                         ));
                     };
                     if best.is_none_or(|(lower, _, _)| found.distance.lower > lower) {
@@ -1483,32 +1501,31 @@ impl Routing {
                 Err(FarthestError::Empty) => {}
                 Err(FarthestError::Unreachable { triangle }) => {
                     if !closed {
-                        return Err(format!(
-                            "part of {region_id} reaches no placed target, and the level is \
-                             not closed: {}",
-                            why()
+                        return Err(message!(
+                            "part of {region_id} reaches no placed target, and the level is not closed: {why}",
+                            region_id,
+                            why = why()
                         ));
                     }
                     let cell = polygon(triangle.to_vec())
                         .ok_or_else(|| "an unreachable cell is degenerate".to_owned())?;
                     let part = intersect(&Plan::piece(cell), &Plan::piece(piece.clone()))?;
                     let point = inner_point(&part).ok_or_else(|| {
-                        format!(
-                            "part of {region_id} reaches no target, but no point of it could \
-                             be placed inside the region"
-                        )
+                        message!("part of {region_id} reaches no target, but no point of it could be placed inside the region", region_id)
                     })?;
                     return unreachable(point, "cut-off");
                 }
                 Err(error) => {
-                    return Err(format!(
-                        "the farthest point of {region_id} could not be bracketed: {error:?}"
+                    return Err(message!(
+                        "the farthest point of {region_id} could not be bracketed: {error}",
+                        region_id,
+                        error = format!("{:?}", error)
                     ));
                 }
             }
         }
         let Some((bracket, _, witness)) = best else {
-            return Err(format!("{region_id} has no free walkable area"));
+            return Err(message!("{region_id} has no free walkable area", region_id));
         };
         // Missing free space only lengthens map routes, so the upper bound
         // stands; the lower bound needs every shortcut and target known.
@@ -1606,7 +1623,10 @@ impl Routing {
         if self.geometry.is_tessellated(object) {
             let ([x0, y0, _], [x1, y1, _]) =
                 self.geometry.enclosing_extent(object).ok_or_else(|| {
-                    format!("{object} has an empty mesh or an invalid chord deviation")
+                    message!(
+                        "{object} has an empty mesh or an invalid chord deviation",
+                        object
+                    )
                 })?;
             // Grown by the margin, so even a flat body has an area.
             let (x0, y0, x1, y1) = (x0 - MARGIN, y0 - MARGIN, x1 + MARGIN, y1 + MARGIN);

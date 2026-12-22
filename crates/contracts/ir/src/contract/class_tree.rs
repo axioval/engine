@@ -56,20 +56,26 @@ impl ClassTree {
         let mut codes = BTreeSet::new();
         for (index, class) in definition.classes.iter().enumerate() {
             if class.id.trim().is_empty() {
-                return Err(format!("class {index} has a blank id"));
+                return Err(message!("class {index} has a blank id", index));
             }
             if parents
                 .insert(class.id.as_str(), class.parent.as_deref())
                 .is_some()
             {
-                return Err(format!("the class `{}` is declared twice", class.id));
+                return Err(message!(
+                    "the class `{class}` is declared twice",
+                    class = class.id
+                ));
             }
             if let Some(code) = &class.code {
                 if code.trim().is_empty() {
-                    return Err(format!("the class `{}` has a blank code", class.id));
+                    return Err(message!(
+                        "the class `{class}` has a blank code",
+                        class = class.id
+                    ));
                 }
                 if !codes.insert(code.as_str()) {
-                    return Err(format!("two classes have the code `{code}`"));
+                    return Err(message!("two classes have the code `{code}`", code));
                 }
             }
         }
@@ -77,9 +83,10 @@ impl ClassTree {
             if let Some(parent) = &class.parent
                 && !parents.contains_key(parent.as_str())
             {
-                return Err(format!(
-                    "the class `{}` names the undeclared parent `{parent}`",
-                    class.id
+                return Err(message!(
+                    "the class `{class}` names the undeclared parent `{parent}`",
+                    class = class.id,
+                    parent
                 ));
             }
         }
@@ -92,9 +99,9 @@ impl ClassTree {
             let mut at = class.parent.as_deref();
             while let Some(parent) = at {
                 if level > parents.len() {
-                    return Err(format!(
-                        "the parents of the class `{}` form a cycle",
-                        class.id
+                    return Err(message!(
+                        "the parents of the class `{class}` form a cycle",
+                        class = class.id
                     ));
                 }
                 level += 1;
@@ -110,9 +117,10 @@ impl ClassTree {
         }
         for (index, row) in definition.rows.iter().enumerate() {
             if !classes.contains_key(&row.class) {
-                return Err(format!(
-                    "row {index} assigns the undeclared class `{}`",
-                    row.class
+                return Err(message!(
+                    "row {index} assigns the undeclared class `{class}`",
+                    index,
+                    class = row.class
                 ));
             }
         }
@@ -207,8 +215,9 @@ impl<'a> ClassificationProperty<'a> {
             });
         };
         let Some(level) = parameter.strip_prefix("level=") else {
-            return Err(format!(
-                "`{parameter}` is not a classification parameter; only `level=<n>` is"
+            return Err(message!(
+                "`{parameter}` is not a classification parameter; only `level=<n>` is",
+                parameter
             ));
         };
         match level.parse::<usize>() {
@@ -216,7 +225,10 @@ impl<'a> ClassificationProperty<'a> {
                 classification,
                 level: Some(value),
             }),
-            _ => Err(format!("the level `{level}` is not a positive integer")),
+            _ => Err(message!(
+                "the level `{level}` is not a positive integer",
+                level
+            )),
         }
     }
 }

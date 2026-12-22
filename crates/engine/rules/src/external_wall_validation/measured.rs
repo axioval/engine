@@ -52,8 +52,9 @@ fn derivation_of(name: &str) -> Result<EnvelopeDerivation, Unavailable> {
     match name {
         "all-spaces" => Ok(EnvelopeDerivation::AllSpaces),
         "gross-area-groups" => Ok(EnvelopeDerivation::GrossAreaGroups),
-        other => Err(invalid(format!(
-            "envelope derivation `{other}` must be 'all-spaces' or 'gross-area-groups'"
+        other => Err(invalid(message!(
+            "envelope derivation `{other}` must be 'all-spaces' or 'gross-area-groups'",
+            other
         ))),
     }
 }
@@ -137,7 +138,7 @@ fn selection(
 ) -> Result<MeasuredSelection, Unavailable> {
     crate::measured_kinds::selection(context, call, key, None)
         .map_err(crate::selection::property_error)?
-        .ok_or_else(|| invalid(format!("`{key}` names no objects")))
+        .ok_or_else(|| invalid(message!("`{key}` names no objects", key)))
 }
 
 /// The objects a selection picks, when it decides every object and picks
@@ -147,17 +148,20 @@ fn decided(selection: &MeasuredSelection) -> Result<Vec<ObjectId>, Unavailable> 
     if !selection.undecided.is_empty() {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "`{}` cannot be decided for {} object(s)",
-                selection.parameter,
-                selection.undecided.len()
+            message!(
+                "`{parameter}` cannot be decided for {undecided_count} object(s)",
+                parameter = selection.parameter,
+                undecided_count = selection.undecided.len()
             ),
         ));
     }
     if selection.matched.is_empty() {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!("`{}` selects no object", selection.parameter),
+            message!(
+                "`{parameter}` selects no object",
+                parameter = selection.parameter
+            ),
         ));
     }
     Ok(selection.matched.iter().cloned().collect())
@@ -188,10 +192,10 @@ fn bounding(
     if members.is_empty() {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "the {} selected gross-area group(s) have no member along `{}`",
-                groups.len(),
-                call.bound_from("group_path").unwrap_or("group_path")
+            message!(
+                "the {groups} selected gross-area group(s) have no member along `{bound_from}`",
+                groups = groups.len(),
+                bound_from = call.bound_from("group_path").unwrap_or("group_path")
             ),
         ));
     }
@@ -209,10 +213,10 @@ pub(super) fn undecided(
             EnvelopeUndecidedCause::OverBudget => NotEvaluatedReason::ResourceLimit,
             _ => NotEvaluatedReason::IncompleteEvidence,
         },
-        format!(
-            "undecided whether it is on the {} envelope: {}",
-            measured.request().derivation().as_str(),
-            open.reason
+        message!(
+            "undecided whether it is on the {derivation} envelope: {reason}",
+            derivation = measured.request().derivation().as_str(),
+            reason = open.reason
         ),
     )
 }
@@ -267,10 +271,9 @@ impl EnvelopeMeasures {
                 if holds(measured.undeclared(), object) {
                     return Err((
                         NotEvaluatedReason::IncompleteEvidence,
-                        format!(
-                            "not compared with the {} envelope: the model states neither \
-                             external nor internal, or its body could not be measured",
-                            measured.request().derivation().as_str()
+                        message!(
+                            "not compared with the {derivation} envelope: the model states neither external nor internal, or its body could not be measured",
+                            derivation = measured.request().derivation().as_str()
                         ),
                     ));
                 }
@@ -348,7 +351,11 @@ impl EnvelopeMeasures {
                 lower,
                 upper,
                 dimension: None,
-                locator: format!("{EXTERNAL_DECLARATIONS}: {source}"),
+                locator: message!(
+                    "{EXTERNAL_DECLARATIONS}: {source}",
+                    EXTERNAL_DECLARATIONS,
+                    source
+                ),
                 exact: measured.iter().all(|evidence| evidence.evidence().exact),
             },
             Citation {
@@ -367,7 +374,12 @@ fn refused(
     name: &str,
     subject: impl std::fmt::Display,
 ) -> impl Fn(Unavailable) -> PropertyResolutionError {
-    move |(reason, why)| resolution_error((reason, format!("`{name}` of {subject}: {why}")))
+    move |(reason, why)| {
+        resolution_error((
+            reason,
+            message!("`{name}` of {subject}: {why}", name, subject, why),
+        ))
+    }
 }
 
 impl MeasuredProvider for EnvelopeMeasures {

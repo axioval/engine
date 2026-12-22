@@ -549,7 +549,7 @@ fn place(brep: ExactBRep, transform: &Transform3) -> Result<ExactBRep, String> {
         return Ok(brep);
     }
     brep.transformed(transform)
-        .map_err(|error| format!("the placement has no exact rigid copy: {error}"))
+        .map_err(|error| message!("the placement has no exact rigid copy: {error}", error))
 }
 
 /// A boolean of placed extrusions and half-space clips, built by the
@@ -870,9 +870,9 @@ fn construct(
                 transform,
             ))
         }
-        Some(GeometryNode::SolidOperation(operation)) => Err(format!(
-            "{} has no exact construction",
-            solid_family(operation)
+        Some(GeometryNode::SolidOperation(operation)) => Err(message!(
+            "{operation} has no exact construction",
+            operation = solid_family(operation)
         )),
         _ => Err("the body is not a solid with an exact construction".into()),
     }
@@ -915,7 +915,7 @@ fn solid_family(operation: &SolidOperation) -> &'static str {
 }
 
 fn refused(error: impl std::fmt::Display) -> String {
-    format!("the kernel refused the exact construction: {error}")
+    message!("the kernel refused the exact construction: {error}", error)
 }
 
 /// A profile's outer boundary in its own plane, for its extent.
@@ -1175,9 +1175,9 @@ impl AxiolidGeometry {
     ) -> Result<(), String> {
         let mesh = self
             .mesh(object)
-            .ok_or_else(|| format!("{object} has no mesh"))?;
+            .ok_or_else(|| message!("{object} has no mesh", object))?;
         let (mesh_min, mesh_max) =
-            mesh_extent(mesh).ok_or_else(|| format!("{object} has an empty mesh"))?;
+            mesh_extent(mesh).ok_or_else(|| message!("{object} has an empty mesh", object))?;
         let deviation = self
             .fidelity(object)
             .map_err(|error| error.to_string())?
@@ -1195,9 +1195,11 @@ impl AxiolidGeometry {
                 .abs()
                 .max((max[axis] - mesh_max[axis]).abs());
             if gap.is_nan() || gap > allowed {
-                return Err(format!(
-                    "the exact boundary's extent differs from the mesh's by {gap} m along axis \
-                     {axis}, more than the {allowed} m allowed"
+                return Err(message!(
+                    "the exact boundary's extent differs from the mesh's by {gap} m along axis {axis}, more than the {allowed} m allowed",
+                    gap,
+                    axis,
+                    allowed
                 ));
             }
         }

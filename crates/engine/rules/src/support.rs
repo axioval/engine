@@ -8,6 +8,7 @@ use axioval_engine::{
     RelationshipSelectionServiceHandle, RuleContext, SessionSources,
 };
 use axioval_ir::contract::{CategoryLevel, ParameterValue, Selector};
+use axioval_ir::wording::Listed as _;
 use axioval_ir::{
     Date, DateTime, Evidence, Finding, Object, ObjectId, Property, PropertyValue,
     QuantityDimension, Severity, SourceId, TemporalPrecision,
@@ -82,12 +83,12 @@ impl<'a> Parameters<'a> {
             None => Ok(None),
             Some(value) => read(value)
                 .map(Some)
-                .ok_or_else(|| invalid(format!("parameter `{name}` has the wrong type"))),
+                .ok_or_else(|| invalid(message!("parameter `{name}` has the wrong type", name))),
         }
     }
 
     fn required<T>(name: &str, value: Option<T>) -> Result<T, Unavailable> {
-        value.ok_or_else(|| invalid(format!("parameter `{name}` is required")))
+        value.ok_or_else(|| invalid(message!("parameter `{name}` is required", name)))
     }
 
     pub(crate) fn string(&self, name: &str) -> Result<Option<&'a str>, Unavailable> {
@@ -117,7 +118,7 @@ impl<'a> Parameters<'a> {
             _ => None,
         })? {
             Some(value) if !value.is_finite() => {
-                Err(invalid(format!("parameter `{name}` is not finite")))
+                Err(invalid(message!("parameter `{name}` is not finite", name)))
             }
             other => Ok(other),
         }
@@ -142,8 +143,9 @@ impl<'a> Parameters<'a> {
         match self.string("precision")? {
             None => Ok(None),
             Some("day") => Ok(Some(TemporalPrecision::Day)),
-            Some(other) => Err(invalid(format!(
-                "precision `{other}` is unsupported; the only precision is `day`"
+            Some(other) => Err(invalid(message!(
+                "precision `{other}` is unsupported; the only precision is `day`",
+                other
             ))),
         }
     }
@@ -202,6 +204,13 @@ pub(crate) struct PropertyRef<'a> {
     pub(crate) name: &'a str,
 }
 
+/// A property's name is the model's or the author's, never translated.
+impl axioval_ir::wording::Shown for PropertyRef<'_> {
+    fn shown_as(&self, _: Option<usize>) -> axioval_ir::wording::Raw {
+        axioval_ir::wording::Verbatim(self).shown_as(None)
+    }
+}
+
 impl std::fmt::Display for PropertyRef<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self.set {
@@ -217,12 +226,21 @@ impl std::fmt::Display for PropertyRef<'_> {
 /// for every name the material goes by.
 pub(crate) fn property_label(set: Option<&str>, name: &str) -> String {
     match set {
-        Some(axioval_ir::ATTRIBUTE_SET) => format!("attribute {name}"),
-        Some(axioval_ir::TYPE_ATTRIBUTE_SET) => format!("type attribute {name}"),
+        Some(axioval_ir::ATTRIBUTE_SET) => message!(
+            "attribute {name}",
+            name = axioval_ir::wording::Verbatim(name)
+        ),
+        Some(axioval_ir::TYPE_ATTRIBUTE_SET) => message!(
+            "type attribute {name}",
+            name = axioval_ir::wording::Verbatim(name)
+        ),
         Some(axioval_ir::MATERIAL_SET) if name.eq_ignore_ascii_case(axioval_ir::MATERIAL_NAMES) => {
             "material".to_owned()
         }
-        Some(axioval_ir::MATERIAL_SET) => format!("material {name}"),
+        Some(axioval_ir::MATERIAL_SET) => message!(
+            "material {name}",
+            name = axioval_ir::wording::Verbatim(name)
+        ),
         Some(set) => format!("{set}.{name}"),
         None => name.to_owned(),
     }
@@ -235,7 +253,7 @@ pub(crate) fn property_subject(set: Option<&str>, name: &str) -> String {
         Some(
             axioval_ir::ATTRIBUTE_SET | axioval_ir::TYPE_ATTRIBUTE_SET | axioval_ir::MATERIAL_SET,
         ) => property_label(set, name),
-        _ => format!("property {}", property_label(set, name)),
+        _ => message!("property {set}", set = property_label(set, name)),
     }
 }
 
@@ -384,7 +402,10 @@ fn direction(value: Option<&str>) -> Result<&'static str, Unavailable> {
         None | Some("forward") => Ok("forward"),
         Some("backward") => Ok("backward"),
         Some("either") => Ok("either"),
-        Some(other) => Err(invalid(format!("direction `{other}` is unsupported"))),
+        Some(other) => Err(invalid(message!(
+            "direction `{other}` is unsupported",
+            other
+        ))),
     }
 }
 
@@ -399,8 +420,9 @@ fn single_step(relationship: &str, direction: &str) -> Result<PathSegment, Unava
     let step = PathSegment::parse(&format!("{relationship}:{direction}")).map_err(invalid)?;
     match step.relationships() {
         [parsed] if parsed.as_str() == relationship.trim() => Ok(step),
-        _ => Err(invalid(format!(
-            "`relationship` `{relationship}` is no single relationship identity"
+        _ => Err(invalid(message!(
+            "`relationship` `{relationship}` is no single relationship identity",
+            relationship
         ))),
     }
 }
@@ -422,7 +444,7 @@ impl Traversal {
                 .iter()
                 .map(PathSegment::shown)
                 .collect::<Vec<_>>()
-                .join(" then "),
+                .listed(" then "),
             steps,
             follow_chain,
             absent_ends,
@@ -651,6 +673,7 @@ pub(crate) fn finding(
     evidence.dedup();
     Finding {
         explanation: None,
+        wording: None,
         id: None,
         decision: None,
         rule_id: rule.id.clone(),
@@ -675,34 +698,36 @@ pub(crate) fn display(value: Option<&PropertyValue>) -> String {
         None => "absent".into(),
         Some(PropertyValue::Null) => "null".into(),
         Some(PropertyValue::Boolean(value)) => value.to_string(),
-        Some(PropertyValue::Integer(value)) => value.to_string(),
-        Some(PropertyValue::Decimal(value)) => value.to_string(),
+        Some(PropertyValue::Integer(value)) => axioval_ir::wording::number_text(value),
+        Some(PropertyValue::Decimal(value)) => axioval_ir::wording::number_text(value),
         Some(PropertyValue::Quantity { value, dimension }) => {
-            format!("{value} {}", dimension.unit_symbol())
+            axioval_ir::wording::quantity(value, dimension.unit_symbol())
         }
         Some(PropertyValue::Measured {
             lower,
             upper,
             dimension,
-        }) => format!(
-            "{lower} to {upper}{} (measured)",
-            dimension.map_or(String::new(), |dimension| format!(
-                " {}",
-                dimension.unit_symbol()
+        }) => message!(
+            "{lower} to {upper}{unit_symbol} (measured)",
+            lower,
+            upper,
+            unit_symbol = dimension.map_or(String::new(), |dimension| message!(
+                " {unit_symbol}",
+                unit_symbol = dimension.unit_symbol()
             ))
         ),
         Some(PropertyValue::String(value)) => format!("`{value}`"),
         Some(PropertyValue::Date(value)) => value.to_string(),
         Some(PropertyValue::DateTime(value)) => value.to_string(),
-        Some(PropertyValue::Reference(target)) => format!("a reference to {target}"),
+        Some(PropertyValue::Reference(target)) => message!("a reference to {target}", target),
         Some(PropertyValue::Complex) => "a complex property".into(),
-        Some(PropertyValue::List(values)) => format!(
-            "[{}]",
-            values
+        Some(PropertyValue::List(values)) => message!(
+            "[{values}]",
+            values = values
                 .iter()
                 .map(|value| display(Some(value)))
                 .collect::<Vec<_>>()
-                .join(", ")
+                .listed(", ")
         ),
         Some(PropertyValue::Bounded {
             lower,
@@ -713,26 +738,26 @@ pub(crate) fn display(value: Option<&PropertyValue>) -> String {
                 part.as_deref().map(|value| display(Some(value)))
             };
             let range = match (shown(lower), shown(upper)) {
-                (Some(lower), Some(upper)) => format!("from {lower} to {upper}"),
-                (Some(lower), None) => format!("from {lower}, open above"),
-                (None, Some(upper)) => format!("up to {upper}, open below"),
+                (Some(lower), Some(upper)) => message!("from {lower} to {upper}", lower, upper),
+                (Some(lower), None) => message!("from {lower}, open above", lower),
+                (None, Some(upper)) => message!("up to {upper}, open below", upper),
                 (None, None) => "open".to_owned(),
             };
             match shown(set_point) {
-                Some(point) => format!("[range {range}, set point {point}]"),
-                None => format!("[range {range}]"),
+                Some(point) => message!("[range {range}, set point {point}]", range, point),
+                None => message!("[range {range}]", range),
             }
         }
         Some(PropertyValue::Table(rows)) => format!(
             "{{{}}}",
             rows.iter()
-                .map(|row| format!(
-                    "{} -> {}",
-                    display(Some(&row.defining)),
-                    display(Some(&row.defined))
+                .map(|row| message!(
+                    "{defining} -> {defined}",
+                    defining = display(Some(&row.defining)),
+                    defined = display(Some(&row.defined))
                 ))
                 .collect::<Vec<_>>()
-                .join(", ")
+                .listed(", ")
         ),
     }
 }
@@ -761,7 +786,7 @@ pub(crate) fn category_prefix(
 ) -> Result<(String, Vec<Evidence>), Unavailable> {
     let resolved = resolve(context, object, category)?;
     let prefix = heading(resolved.value())
-        .map(|text| format!("[{text}] "))
+        .map(|text| message!("[{text}] ", text = axioval_ir::wording::Verbatim(text)))
         .unwrap_or_default();
     Ok((prefix, resolved.evidence()))
 }
@@ -821,7 +846,7 @@ pub(crate) fn category_headings(
         let text = if values.is_empty() {
             "-".to_owned()
         } else {
-            values.into_iter().collect::<Vec<_>>().join(", ")
+            values.into_iter().collect::<Vec<_>>().listed(", ")
         };
         headings.push(text);
     }
@@ -944,7 +969,7 @@ pub(crate) fn si_quantity(value: f64, unit: &str) -> Result<(f64, QuantityDimens
         "l" | "L" => (1e-3, Volume),
         "rad" => (1.0, PlaneAngle),
         "deg" => (std::f64::consts::PI / 180.0, PlaneAngle),
-        other => return Err(invalid(format!("unit `{other}` is not supported"))),
+        other => return Err(invalid(message!("unit `{other}` is not supported", other))),
     };
     // The double nearest the decimal stated, so `950 mm` is `0.95 m`.
     let si = axioval_engine::decimal::coherent(value, scale);
@@ -965,9 +990,16 @@ impl Parameters<'_> {
             ParameterValue::Quantity { value, unit } => Some((*value, unit.as_str())),
             _ => None,
         })? {
-            Some((value, unit)) => si_quantity(value, unit)
-                .map(Some)
-                .map_err(|(reason, message)| (reason, format!("parameter `{name}`: {message}"))),
+            Some((value, unit)) => {
+                si_quantity(value, unit)
+                    .map(Some)
+                    .map_err(|(reason, message)| {
+                        (
+                            reason,
+                            message!("parameter `{name}`: {message}", name, message),
+                        )
+                    })
+            }
             None => Ok(None),
         }
     }
@@ -994,8 +1026,9 @@ impl Parameters<'_> {
                 Some(u32::try_from(value).expect("bounded above"))
             }
             Some(_) => {
-                return Err(invalid(format!(
-                    "`decimals` must be between 0 and {MAX_DECIMALS}"
+                return Err(invalid(message!(
+                    "`decimals` must be between 0 and {MAX_DECIMALS}",
+                    MAX_DECIMALS
                 )));
             }
         };
@@ -1063,9 +1096,12 @@ pub(crate) mod table {
         ) -> Result<Option<T>, Unavailable> {
             match self.0.get(column) {
                 None => Ok(None),
-                Some(value) => read(value)
-                    .map(Some)
-                    .ok_or_else(|| invalid(format!("table column `{column}` has the wrong type"))),
+                Some(value) => read(value).map(Some).ok_or_else(|| {
+                    invalid(message!(
+                        "table column `{column}` has the wrong type",
+                        column
+                    ))
+                }),
             }
         }
 
@@ -1189,7 +1225,7 @@ pub(crate) mod table {
             let regex = RegexBuilder::new(&wildcard(pattern)?)
                 .case_insensitive(!case_sensitive)
                 .build()
-                .map_err(|error| format!("invalid wildcard pattern: {error}"))?;
+                .map_err(|error| message!("invalid wildcard pattern: {error}", error))?;
             let mut literals = 0_u32;
             let mut chars = pattern.chars();
             while let Some(c) = chars.next() {

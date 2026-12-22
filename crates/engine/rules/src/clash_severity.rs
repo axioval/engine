@@ -23,6 +23,7 @@ use axioval_engine::LengthInterval;
 use axioval_engine::{
     ColumnKind, ParameterDescriptor, ParameterType, ProximityEvidence, RuleContext, TableColumn,
 };
+use axioval_ir::wording::Listed as _;
 use axioval_ir::{Evidence, ObjectId, Severity};
 
 use crate::clash::Class;
@@ -63,8 +64,9 @@ pub(crate) fn parse_severity(text: &str) -> Result<Severity, Unavailable> {
         "error" => Ok(Severity::Error),
         "warning" => Ok(Severity::Warning),
         "info" => Ok(Severity::Info),
-        other => Err(invalid(format!(
-            "severity `{other}` is not `error`, `warning` or `info`"
+        other => Err(invalid(message!(
+            "severity `{other}` is not `error`, `warning` or `info`",
+            other
         ))),
     }
 }
@@ -120,9 +122,14 @@ impl Measure {
             Self::Volume => (6, "m³"),
         };
         if lower.total_cmp(&upper).is_eq() {
-            format!("{lower:.digits$} {unit}")
+            axioval_ir::wording::quantity(format!("{lower:.digits$}"), unit)
         } else {
-            format!("{lower:.digits$} to {upper:.digits$} {unit}")
+            message!(
+                "{lower} to {upper} {unit}",
+                lower = format!("{lower:.digits$}"),
+                upper = format!("{upper:.digits$}"),
+                unit
+            )
         }
     }
 }
@@ -153,16 +160,16 @@ pub(crate) fn severities(parameters: &Parameters<'_>) -> Result<Severities, Unav
             "intersection" => Class::Intersection,
             "clearance" => Class::Clearance,
             other => {
-                return Err(invalid(format!(
-                    "`severity_by_class` class `{other}` is not `duplicate`, `containment`, \
-                     `intersection` or `clearance`"
+                return Err(invalid(message!(
+                    "`severity_by_class` class `{other}` is not `duplicate`, `containment`, `intersection` or `clearance`",
+                    other
                 )));
             }
         };
         if by_class.iter().any(|(known, _)| *known == class) {
-            return Err(invalid(format!(
-                "`severity_by_class` states class `{}` twice",
-                class.name()
+            return Err(invalid(message!(
+                "`severity_by_class` states class `{class}` twice",
+                class = class.name()
             )));
         }
         by_class.push((class, row_severity(row)?));
@@ -173,8 +180,9 @@ pub(crate) fn severities(parameters: &Parameters<'_>) -> Result<Severities, Unav
         .map(|measure| match measure {
             "smallest_extent" => Ok(Measure::SmallestExtent),
             "volume" => Ok(Measure::Volume),
-            other => Err(invalid(format!(
-                "`grade_by` `{other}` is not `smallest_extent` or `volume`"
+            other => Err(invalid(message!(
+                "`grade_by` `{other}` is not `smallest_extent` or `volume`",
+                other
             ))),
         })
         .transpose()?;
@@ -259,7 +267,11 @@ impl Severities {
         );
         match objects {
             (Some(a), Some(b)) if a.kind != b.kind => {
-                differ.push(format!("type ({} and {})", a.kind, b.kind));
+                differ.push(message!(
+                    "type ({kind} and {kind_2})",
+                    kind = axioval_ir::wording::Verbatim(&a.kind),
+                    kind_2 = axioval_ir::wording::Verbatim(&b.kind)
+                ));
             }
             (Some(_), Some(_)) => agree.push("type".to_owned()),
             _ => unknown.push("type".to_owned()),
@@ -270,10 +282,12 @@ impl Severities {
                 if a.upper_cubic_metres() < b.lower_cubic_metres()
                     || b.upper_cubic_metres() < a.lower_cubic_metres()
                 {
-                    differ.push(format!(
-                        "volume ({} and {})",
-                        Measure::Volume.describe((a.lower_cubic_metres(), a.upper_cubic_metres())),
-                        Measure::Volume.describe((b.lower_cubic_metres(), b.upper_cubic_metres()))
+                    differ.push(message!(
+                        "volume ({upper_cubic_metres} and {upper_cubic_metres_2})",
+                        upper_cubic_metres = Measure::Volume
+                            .describe((a.lower_cubic_metres(), a.upper_cubic_metres())),
+                        upper_cubic_metres_2 = Measure::Volume
+                            .describe((b.lower_cubic_metres(), b.upper_cubic_metres()))
                     ));
                 } else if a.is_exact() && b.is_exact() {
                     agree.push("volume".to_owned());
@@ -302,10 +316,11 @@ impl Severities {
                     if key(a.value()) == key(b.value()) {
                         agree.push(property.to_string());
                     } else {
-                        differ.push(format!(
-                            "{property} ({} and {})",
-                            display(a.value()),
-                            display(b.value())
+                        differ.push(message!(
+                            "{property} ({value} and {value_2})",
+                            property,
+                            value = display(a.value()),
+                            value_2 = display(b.value())
                         ));
                     }
                 }
@@ -313,16 +328,20 @@ impl Severities {
             }
         }
         let mut suffix = if !differ.is_empty() {
-            format!("; the copies differ in {}", differ.join(", "))
+            message!(
+                "; the copies differ in {differ}",
+                differ = differ.listed(", ")
+            )
         } else if !agree.is_empty() {
-            format!("; the copies agree in {}", agree.join(", "))
+            message!("; the copies agree in {agree}", agree = agree.listed(", "))
         } else {
             String::new()
         };
         if !unknown.is_empty() {
-            suffix = format!(
-                "{suffix}; whether they differ in {} is unknown",
-                unknown.join(", ")
+            suffix = message!(
+                "{suffix}; whether they differ in {unknown} is unknown",
+                suffix,
+                unknown = unknown.listed(", ")
             );
         }
         (suffix, evidence)

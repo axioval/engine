@@ -71,11 +71,14 @@ impl AxiolidVerticalExtentService {
                         .map_err(|_| VerticalExtentError::InvalidMeasurement)?;
                     Self::measurable(object, mesh, fidelity)
                 }
-                Some(Err(reason)) => Err(VerticalExtentError::Unavailable(format!(
-                    "{object} has a void that was not measured: {reason}"
+                Some(Err(reason)) => Err(VerticalExtentError::Unavailable(message!(
+                    "{object} has a void that was not measured: {reason}",
+                    object,
+                    reason
                 ))),
-                None => Err(VerticalExtentError::Unavailable(format!(
-                    "{object} is declared to have no body"
+                None => Err(VerticalExtentError::Unavailable(message!(
+                    "{object} is declared to have no body",
+                    object
                 ))),
             };
         }
@@ -108,8 +111,9 @@ impl AxiolidVerticalExtentService {
         let soup = triangles(mesh);
         let health = audit_mesh(mesh, tolerance);
         if soup.is_empty() || !health.is_surface_usable() {
-            return Err(VerticalExtentError::Unavailable(format!(
-                "the mesh of {object} cannot be measured"
+            return Err(VerticalExtentError::Unavailable(message!(
+                "the mesh of {object} cannot be measured",
+                object
             )));
         }
         // A tessellation is never exact, even with a zero declared deviation.

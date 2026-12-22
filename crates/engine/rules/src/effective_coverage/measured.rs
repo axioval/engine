@@ -203,12 +203,14 @@ fn ranges(
                     ranges.stated.insert(source.clone(), (range, cited));
                     continue;
                 }
-                Stated::Missing(_) => format!("{property} of {source} is not stated"),
+                Stated::Missing(_) => {
+                    message!("{property} of {source} is not stated", property, source)
+                }
                 Stated::Unknown((_, why)) => why,
             };
             ranges
                 .unread
-                .insert(source.clone(), format!("{why}, so it may cover it"));
+                .insert(source.clone(), message!("{why}, so it may cover it", why));
         }
         Arc::new(ranges)
     })
@@ -474,7 +476,10 @@ fn summary(
             area: property(call, "area_property"),
         };
         let own = bounds(services.proximity, &object.id).map_err(|(reason, message)| {
-            Unsummed::Unavailable((reason, format!("{message}; its coverage was not checked")))
+            Unsummed::Unavailable((
+                reason,
+                message!("{message}; its coverage was not checked", message),
+            ))
         })?;
         let index = index(context, call).map_err(Unsummed::Unavailable)?;
         let mut reaching = placed
@@ -505,10 +510,12 @@ fn summary(
         let measured = match element.measure() {
             Ok(measured) => measured,
             Err(Unmeasured::Missing(message, cited)) => {
-                let read = cited
-                    .first()
-                    .map_or_else(String::new, |cited| format!("{}: ", cited.locator));
-                return Err(Unsummed::Missing(format!("{read}{message}")));
+                let read = cited.first().map_or_else(String::new, |cited| {
+                    message!("{locator}: ", locator = cited.locator)
+                });
+                return Err(Unsummed::Missing(axioval_ir::wording::concat(&[
+                    &read, &message,
+                ])));
             }
             Err(Unmeasured::Unavailable(refused)) => return Err(Unsummed::Unavailable(refused)),
         };
@@ -562,7 +569,7 @@ fn value(
         Err(Unsummed::Missing(why)) if call.name() == REACHING => {
             return Ok((
                 Measurement::Absent {
-                    locator: format!("{}: {why}", self::locator(object)),
+                    locator: message!("{object}: {why}", object = self::locator(object), why),
                 },
                 Citation::default(),
             ));

@@ -45,10 +45,18 @@ use crate::xsd_pattern;
 /// Checks a rule's facet declaration as the capability checked it: the
 /// property it names, then the constraints, each refusal worded in full.
 pub(super) fn check(rule: &CompiledRule, names: &FacetParameters) -> Result<(), Unavailable> {
-    Target::read(rule, names)
-        .map_err(|message| refused(format!("{}{message}", names.target_refusal)))?;
-    Constraints::read(rule, names)
-        .map_err(|message| refused(format!("{}{message}", names.constraint_refusal)))?;
+    Target::read(rule, names).map_err(|message| {
+        refused(axioval_ir::wording::concat(&[
+            names.target_refusal,
+            &message,
+        ]))
+    })?;
+    Constraints::read(rule, names).map_err(|message| {
+        refused(axioval_ir::wording::concat(&[
+            names.constraint_refusal,
+            &message,
+        ]))
+    })?;
     Ok(())
 }
 
@@ -165,7 +173,10 @@ impl<'r> Constraints<'r> {
                 Some("any") => Some(Quantifier::Any),
                 Some("all") => Some(Quantifier::All),
                 Some(other) => {
-                    return Err(format!("quantifier `{other}` is not `any` or `all`"));
+                    return Err(message!(
+                        "quantifier `{other}` is not `any` or `all`",
+                        other
+                    ));
                 }
             },
             si_units: matches!(
@@ -176,8 +187,9 @@ impl<'r> Constraints<'r> {
                 None => None,
                 Some("day") => Some(TemporalPrecision::Day),
                 Some(other) => {
-                    return Err(format!(
-                        "precision `{other}` is unsupported; the only precision is `day`"
+                    return Err(message!(
+                        "precision `{other}` is unsupported; the only precision is `day`",
+                        other
                     ));
                 }
             },
@@ -264,7 +276,7 @@ impl<'r> Target<'r> {
         let text = |name: &str| match rule.parameters.get(name) {
             Some(ParameterValue::String { value }) => Ok(Some(value.as_str())),
             None => Ok(None),
-            Some(_) => Err(format!("`{name}` is not a string")),
+            Some(_) => Err(message!("`{name}` is not a string", name)),
         };
         let reference = match rule.parameters.get(names.property) {
             Some(ParameterValue::PropertyReference {
@@ -277,7 +289,13 @@ impl<'r> Target<'r> {
         let set_pattern = text(names.property_set_pattern)?;
         let name_pattern = text(names.property_pattern)?;
         let compile = |pattern: &str| {
-            xsd_name_pattern(pattern).map_err(|why| format!("name pattern {pattern:?}: {why}"))
+            xsd_name_pattern(pattern).map_err(|why| {
+                message!(
+                    "name pattern {pattern}: {why}",
+                    pattern = format!("{:?}", pattern),
+                    why
+                )
+            })
         };
         match (reference, set_pattern, name_pattern) {
             (Some((set, name)), None, None) => Ok(Self::Exact { set, name }),
@@ -336,7 +354,7 @@ fn check_exact(
                 evaluation.push_finding(finding(
                     rule,
                     object,
-                    format!("missing required {subject}"),
+                    message!("missing required {subject}", subject),
                     vec![proof.evidence().clone()],
                 ));
             }
@@ -375,12 +393,17 @@ fn judge_unreadable(
     if let Some(expected) = constraints.data_type
         && !actual.eq_ignore_ascii_case(expected)
     {
-        return Verdict::Fails(format!("{subject} is {actual}, not {expected}"));
+        return Verdict::Fails(message!(
+            "{subject} is {actual}, not {expected}",
+            subject,
+            actual,
+            expected
+        ));
     }
     if constraints.constrains_value() {
         return Verdict::Inapplicable(
             NotEvaluatedReason::IncompleteEvidence,
-            format!("{subject}: {}", unreadable.reason()),
+            message!("{subject}: {reason}", subject, reason = unreadable.reason()),
         );
     }
     Verdict::Meets
@@ -410,7 +433,10 @@ fn check_matched(
             evaluation.push_finding(finding(
                 rule,
                 object,
-                format!("missing required property {shown}: no property matches"),
+                message!(
+                    "missing required property {shown}: no property matches",
+                    shown
+                ),
                 vec![enumeration.evidence().clone()],
             ));
         }
@@ -423,7 +449,7 @@ fn check_matched(
                     evaluation.push_finding(finding(
                         rule,
                         object,
-                        format!("missing required property {shown} in set {set}"),
+                        message!("missing required property {shown} in set {set}", shown, set),
                         vec![evidence.clone()],
                     ));
                 }
@@ -456,17 +482,22 @@ fn judge(property: &Property, subject: &str, constraints: &Constraints<'_>) -> V
         return Verdict::Meets;
     }
     if !constraints.optional && is_empty(value) {
-        return Verdict::Fails(format!("missing required {subject}"));
+        return Verdict::Fails(message!("missing required {subject}", subject));
     }
     // A complex property is present but holds no value of any type: its
     // presence meets the rule, any type or value it must have fails it.
     if matches!(value, PropertyValue::Complex) {
         if let Some(expected) = constraints.data_type {
-            return Verdict::Fails(format!("{subject} is a complex property, not {expected}"));
+            return Verdict::Fails(message!(
+                "{subject} is a complex property, not {expected}",
+                subject,
+                expected
+            ));
         }
         if constraints.constrains_value() {
-            return Verdict::Fails(format!(
-                "{subject} is a complex property, which holds no value"
+            return Verdict::Fails(message!(
+                "{subject} is a complex property, which holds no value",
+                subject
             ));
         }
         return Verdict::Meets;
@@ -480,12 +511,21 @@ fn judge(property: &Property, subject: &str, constraints: &Constraints<'_>) -> V
         ) {
             (Some(actual), _) if actual.eq_ignore_ascii_case(expected) => {}
             (Some(actual), _) => {
-                return Verdict::Fails(format!("{subject} is {actual}, not {expected}"));
+                return Verdict::Fails(message!(
+                    "{subject} is {actual}, not {expected}",
+                    subject,
+                    actual,
+                    expected
+                ));
             }
             // A table whose columns differ: the cells of the expected type
             // are its values.
             (None, Some(cells)) if cells.is_empty() => {
-                return Verdict::Fails(format!("{subject} has no column of type {expected}"));
+                return Verdict::Fails(message!(
+                    "{subject} has no column of type {expected}",
+                    subject,
+                    expected
+                ));
             }
             (None, Some(cells)) => {
                 typed = PropertyValue::List(cells.into_iter().cloned().collect());
@@ -494,15 +534,15 @@ fn judge(property: &Property, subject: &str, constraints: &Constraints<'_>) -> V
             (None, None) => {
                 return Verdict::Inapplicable(
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!("the source does not report the type of {subject}"),
+                    message!("the source does not report the type of {subject}", subject),
                 );
             }
         }
     }
     match verdict(value, constraints) {
-        Verdict::Fails(why) => Verdict::Fails(format!("{subject} {why}")),
+        Verdict::Fails(why) => Verdict::Fails(message!("{subject} {why}", subject, why)),
         Verdict::Inapplicable(reason, message) => {
-            Verdict::Inapplicable(reason, format!("{subject}: {message}"))
+            Verdict::Inapplicable(reason, message!("{subject}: {message}", subject, message))
         }
         Verdict::Meets => Verdict::Meets,
     }
@@ -525,6 +565,7 @@ fn finding(
 ) -> Finding {
     Finding {
         explanation: None,
+        wording: None,
         id: None,
         decision: None,
         rule_id: rule.id.clone(),
@@ -556,8 +597,9 @@ fn verdict(value: &PropertyValue, constraints: &Constraints<'_>) -> Verdict {
     let Some(quantifier) = constraints.quantifier else {
         return Verdict::Inapplicable(
             NotEvaluatedReason::InvalidEvidence,
-            format!(
-                "the value is {shown}; declare `quantifier` `any` or `all` to judge its values"
+            message!(
+                "the value is {shown}; declare `quantifier` `any` or `all` to judge its values",
+                shown
             ),
         );
     };
@@ -574,14 +616,15 @@ fn verdict(value: &PropertyValue, constraints: &Constraints<'_>) -> Verdict {
                 }
             }
             open.unwrap_or_else(|| {
-                Verdict::Fails(format!(
-                    "is {shown}, and none of its values meets the constraints"
+                Verdict::Fails(message!(
+                    "is {shown}, and none of its values meets the constraints",
+                    shown
                 ))
             })
         }
         Quantifier::All => {
             if stated.is_empty() {
-                return Verdict::Fails(format!("is {shown}, which holds no value"));
+                return Verdict::Fails(message!("is {shown}, which holds no value", shown));
             }
             // A range holds every value between its bounds: an open end
             // passes every bound on that side.
@@ -591,13 +634,15 @@ fn verdict(value: &PropertyValue, constraints: &Constraints<'_>) -> Verdict {
                 let above =
                     constraints.max_inclusive.is_some() || constraints.max_exclusive.is_some();
                 if below && lower.is_none() {
-                    return Verdict::Fails(format!(
-                        "is {shown}, open below, so not all its values meet the lower bound"
+                    return Verdict::Fails(message!(
+                        "is {shown}, open below, so not all its values meet the lower bound",
+                        shown
                     ));
                 }
                 if above && upper.is_none() {
-                    return Verdict::Fails(format!(
-                        "is {shown}, open above, so not all its values meet the upper bound"
+                    return Verdict::Fails(message!(
+                        "is {shown}, open above, so not all its values meet the upper bound",
+                        shown
                     ));
                 }
             }
@@ -605,7 +650,11 @@ fn verdict(value: &PropertyValue, constraints: &Constraints<'_>) -> Verdict {
                 match scalar_verdict(part, constraints) {
                     Verdict::Meets => {}
                     Verdict::Fails(why) => {
-                        return Verdict::Fails(format!("is {shown}: one of its values {why}"));
+                        return Verdict::Fails(message!(
+                            "is {shown}: one of its values {why}",
+                            shown,
+                            why
+                        ));
                     }
                     inapplicable @ Verdict::Inapplicable(..) => {
                         open.get_or_insert(inapplicable);
@@ -654,7 +703,10 @@ fn scalar_verdict(value: &PropertyValue, constraints: &Constraints<'_>) -> Verdi
                 |literal| match literal {
                     "true" | "1" => Ok(*actual),
                     "false" | "0" => Ok(!*actual),
-                    other => Err(format!("{other:?} is not a boolean literal")),
+                    other => Err(message!(
+                        "{other} is not a boolean literal",
+                        other = format!("{:?}", other)
+                    )),
                 },
                 &actual.to_string(),
             )
@@ -668,7 +720,12 @@ fn scalar_verdict(value: &PropertyValue, constraints: &Constraints<'_>) -> Verdi
                 |literal| {
                     parse_integer(literal)
                         .map(|expected| expected == *actual)
-                        .ok_or_else(|| format!("{literal:?} is not an integer literal"))
+                        .ok_or_else(|| {
+                            message!(
+                                "{literal} is not an integer literal",
+                                literal = format!("{:?}", literal)
+                            )
+                        })
                 },
                 &actual.to_string(),
             );
@@ -691,7 +748,12 @@ fn scalar_verdict(value: &PropertyValue, constraints: &Constraints<'_>) -> Verdi
                 |literal| {
                     parse_double(literal)
                         .map(|expected| within_tolerance(*actual, expected))
-                        .ok_or_else(|| format!("{literal:?} is not a number literal"))
+                        .ok_or_else(|| {
+                            message!(
+                                "{literal} is not a number literal",
+                                literal = format!("{:?}", literal)
+                            )
+                        })
                 },
                 &actual.to_string(),
             );
@@ -748,15 +810,21 @@ fn digits(numeral: &str, constraints: &Constraints<'_>) -> Verdict {
     if let Some(limit) = constraints.total_digits
         && total_digits > limit
     {
-        return Verdict::Fails(format!(
-            "is {numeral}, with {total_digits} digits, more than {limit}"
+        return Verdict::Fails(message!(
+            "is {numeral}, with {total_digits} digits, more than {limit}",
+            numeral,
+            total_digits,
+            limit
         ));
     }
     if let Some(limit) = constraints.fraction_digits
         && fraction_digits > limit
     {
-        return Verdict::Fails(format!(
-            "is {numeral}, with {fraction_digits} fraction digits, more than {limit}"
+        return Verdict::Fails(message!(
+            "is {numeral}, with {fraction_digits} fraction digits, more than {limit}",
+            numeral,
+            fraction_digits,
+            limit
         ));
     }
     Verdict::Meets
@@ -772,10 +840,21 @@ fn temporal_verdict(value: &PropertyValue, constraints: &Constraints<'_>) -> Ver
             .parse::<Date>()
             .map(PropertyValue::Date)
             .or_else(|_| literal.parse::<DateTime>().map(PropertyValue::DateTime))
-            .map_err(|_| format!("{literal:?} is not a date or date-time literal"))?;
+            .map_err(|_| {
+                message!(
+                    "{literal} is not a date or date-time literal",
+                    literal = format!("{:?}", literal)
+                )
+            })?;
         temporal_order(value, &literal_value, constraints.precision)
             .unwrap_or_else(|| Err("not a date".into()))
-            .map_err(|message| format!("{literal:?}: {message}"))
+            .map_err(|message| {
+                message!(
+                    "{literal}: {message}",
+                    literal = format!("{:?}", literal),
+                    message
+                )
+            })
     };
     let shown = crate::support::display(Some(value));
     // A zoned and an unzoned date XML Schema cannot order are unequal.
@@ -797,11 +876,22 @@ fn temporal_verdict(value: &PropertyValue, constraints: &Constraints<'_>) -> Ver
         let Some(bound) = bound else { continue };
         match order(bound) {
             Ok(Some(ordering)) if required.holds(ordering) => {}
-            Ok(Some(_)) => return Verdict::Fails(format!("is {shown}, not {symbol} {bound}")),
+            Ok(Some(_)) => {
+                return Verdict::Fails(message!(
+                    "is {shown}, not {symbol} {bound}",
+                    shown,
+                    symbol,
+                    bound
+                ));
+            }
             Ok(None) => {
                 return Verdict::Inapplicable(
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!("{bound:?}: {}", crate::support::INCOMPARABLE_DATES),
+                    message!(
+                        "{bound}: {support}",
+                        bound = format!("{:?}", bound),
+                        support = crate::support::INCOMPARABLE_DATES
+                    ),
                 );
             }
             Err(message) => return invalid(message),
@@ -815,18 +905,30 @@ fn text_verdict(text: &str, constraints: &Constraints<'_>) -> Verdict {
         return invalid("text takes no numeric bounds");
     }
     if !constraints.values.is_empty() && !constraints.values.iter().any(|value| value == text) {
-        return Verdict::Fails(format!("is {text:?}, not one of the required values"));
+        return Verdict::Fails(message!(
+            "is {text}, not one of the required values",
+            text = format!("{:?}", text)
+        ));
     }
     if !constraints.patterns.is_empty() {
         let mut any = false;
         for pattern in constraints.patterns {
             match xsd_pattern::compile(pattern) {
                 Ok(regex) => any |= regex.is_match(text),
-                Err(error) => return invalid(format!("pattern {pattern:?}: {error}")),
+                Err(error) => {
+                    return invalid(message!(
+                        "pattern {pattern}: {error}",
+                        pattern = format!("{:?}", pattern),
+                        error
+                    ));
+                }
             }
         }
         if !any {
-            return Verdict::Fails(format!("is {text:?}, which matches no required pattern"));
+            return Verdict::Fails(message!(
+                "is {text}, which matches no required pattern",
+                text = format!("{:?}", text)
+            ));
         }
     }
     let length = i64::try_from(text.chars().count()).unwrap_or(i64::MAX);
@@ -836,8 +938,9 @@ fn text_verdict(text: &str, constraints: &Constraints<'_>) -> Verdict {
         || constraints.min_length.is_some_and(|min| length < min)
         || constraints.max_length.is_some_and(|max| length > max);
     if fails_length {
-        return Verdict::Fails(format!(
-            "is {length} characters long, outside the required length"
+        return Verdict::Fails(message!(
+            "is {length} characters long, outside the required length",
+            length
         ));
     }
     Verdict::Meets
@@ -862,7 +965,10 @@ fn one_of(
     if any {
         Verdict::Meets
     } else {
-        Verdict::Fails(format!("is {shown}, not one of the required values"))
+        Verdict::Fails(message!(
+            "is {shown}, not one of the required values",
+            shown
+        ))
     }
 }
 
@@ -896,8 +1002,20 @@ fn bounds(number: Number, actual: f64, constraints: &Constraints<'_>) -> Verdict
             }),
         };
         match holds {
-            None => return invalid(format!("{bound:?} is not a number literal")),
-            Some(false) => return Verdict::Fails(format!("is {actual}, not {symbol} {bound}")),
+            None => {
+                return invalid(message!(
+                    "{bound} is not a number literal",
+                    bound = format!("{:?}", bound)
+                ));
+            }
+            Some(false) => {
+                return Verdict::Fails(message!(
+                    "is {actual}, not {symbol} {bound}",
+                    actual,
+                    symbol,
+                    bound
+                ));
+            }
             Some(true) => {}
         }
     }

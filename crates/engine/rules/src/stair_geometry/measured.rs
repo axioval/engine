@@ -86,7 +86,10 @@ fn refused(
     error: &axioval_engine::WalkingSurfaceError,
 ) -> PropertyResolutionError {
     let (reason, why) = service_error(error);
-    crate::measured_kinds::resolution_error((reason, format!("`{name}` of {object}: {why}")))
+    crate::measured_kinds::resolution_error((
+        reason,
+        message!("`{name}` of {object}: {why}", name, object, why),
+    ))
 }
 
 /// The flight `object`, walked where `call` places its line.
@@ -103,7 +106,12 @@ fn flight(
     super::items::flight(context, object, offset).map_err(|(reason, why)| {
         crate::measured_kinds::resolution_error((
             reason,
-            format!("`{}` of {object}: {why}", call.name()),
+            message!(
+                "`{call}` of {object}: {why}",
+                call = call.name(),
+                object,
+                why
+            ),
         ))
     })
 }
@@ -156,7 +164,11 @@ fn steps(flight: &TreadFlight, object: &ObjectId) -> Vec<MeasuredMember> {
                 "winder_angle",
                 match before.map(|before| winders.get(before).copied()) {
                     Some(Some(None)) => MemberValue::Undecided {
-                        why: format!("winder angle {index} of {total} is not measured"),
+                        why: message!(
+                            "winder angle {index} of {total} is not measured",
+                            index,
+                            total
+                        ),
                     },
                     Some(Some(Some(angle))) => number(
                         Some(angle),
@@ -178,9 +190,10 @@ fn steps(flight: &TreadFlight, object: &ObjectId) -> Vec<MeasuredMember> {
                         locator: at("open_riser"),
                     },
                     _ => MemberValue::Undecided {
-                        why: format!(
-                            "whether riser {} of {total} is closed is not measured",
-                            index + 1
+                        why: message!(
+                            "whether riser {index} of {total} is closed is not measured",
+                            index = index + 1,
+                            total
                         ),
                     },
                 },
@@ -255,7 +268,10 @@ fn length(call: &MeasuredCall, key: &str) -> f64 {
 /// Why the side of `rail` is unknown: it may reach over the middle, or lie
 /// wholly in either half.
 fn unplaced(rail: &ObjectId) -> String {
-    format!("whether {rail} runs along a side or over the middle is undecided")
+    message!(
+        "whether {rail} runs along a side or over the middle is undecided",
+        rail
+    )
 }
 
 /// Where a rail lies among the pieces along its side, as its index and
@@ -274,13 +290,14 @@ fn position(
         return (Err(why.clone()), MemberValue::Undecided { why });
     };
     let Ok(pieces) = measured.side_rail(side) else {
-        let why = format!(
-            "the pieces along the side of {rail} lie beside one another, not one after another"
+        let why = message!(
+            "the pieces along the side of {rail} lie beside one another, not one after another",
+            rail
         );
         return (Err(why.clone()), MemberValue::Undecided { why });
     };
     let Some(index) = pieces.iter().position(|(piece, _)| piece == rail) else {
-        let why = format!("{rail} is not among the pieces along its own side");
+        let why = message!("{rail} is not among the pieces along its own side", rail);
         return (Err(why.clone()), MemberValue::Undecided { why });
     };
     let gap = match pieces.get(index + 1) {
@@ -288,7 +305,7 @@ fn position(
         Some((_, next)) => match measured.gap(measurement, next) {
             Some(gap) => number(Some(gap), LENGTH, locator.to_owned()),
             None => MemberValue::Undecided {
-                why: format!("the gap after {rail} is not measured"),
+                why: message!("the gap after {rail} is not measured", rail),
             },
         },
     };
@@ -338,7 +355,7 @@ fn rails_along(
         let rise = |rise: Option<MeasuredInterval>, field: &str| match rise {
             Some(rise) => number(Some(rise), LENGTH, at(field)),
             None => MemberValue::Undecided {
-                why: format!("whether {rail} runs level is not measured"),
+                why: message!("whether {rail} runs level is not measured", rail),
             },
         };
         #[allow(clippy::cast_precision_loss)]
@@ -474,9 +491,9 @@ fn end_landing(
     let size = |size: Option<MeasuredInterval>| match size {
         Some(size) => number(Some(size), LENGTH, locator.clone()),
         None => MemberValue::Undecided {
-            why: format!(
-                "the landing {} fills no rectangle along the walking direction",
-                landing.carrier()
+            why: message!(
+                "the landing {carrier} fills no rectangle along the walking direction",
+                carrier = landing.carrier()
             ),
         },
     };
@@ -516,11 +533,19 @@ fn landing_clear_width(
     match super::clear_width::landing_width(&stairs, &check, &candidates, &landings, (object, top))
     {
         None => Ok(Measurement::Absent {
-            locator: format!("{locator}: no selected object carries a landing there"),
+            locator: message!(
+                "{locator}: no selected object carries a landing there",
+                locator
+            ),
         }),
         Some(width) => {
             let (width, exact) = width.interval().map_err(|why| {
-                PropertyResolutionError::Incomplete(format!("`{name}` of {object}: {why}"))
+                PropertyResolutionError::Incomplete(message!(
+                    "`{name}` of {object}: {why}",
+                    name,
+                    object,
+                    why
+                ))
             })?;
             Ok(measured(width, exact, locator))
         }
@@ -545,7 +570,7 @@ fn stair_rise(
         .map_err(|(reason, why)| {
             crate::measured_kinds::resolution_error((
                 reason,
-                format!("`{name}` of {object}: {why}"),
+                message!("`{name}` of {object}: {why}", name, object, why),
             ))
         })?;
     let kinds = crate::measured_kinds::objects_of_kinds(context, call, "flights", object)?;
@@ -559,8 +584,10 @@ fn stair_rise(
         );
     }
     let Some(rise) = super::whole::rise(flights.iter()) else {
-        return Err(PropertyResolutionError::Incomplete(format!(
-            "`{name}` of {object}: the path reaches no flight"
+        return Err(PropertyResolutionError::Incomplete(message!(
+            "`{name}` of {object}: the path reaches no flight",
+            name,
+            object
         )));
     };
     let rise = MeasuredInterval::try_new(rise.lower, rise.upper)
@@ -616,7 +643,10 @@ impl StairMeasures {
         }
         let Some(landing) = measured_landing.landing() else {
             return Ok(Measurement::Absent {
-                locator: format!("{locator}: no selected object carries a landing there"),
+                locator: message!(
+                    "{locator}: no selected object carries a landing there",
+                    locator
+                ),
             });
         };
         let size = if name == "landing_depth" {
@@ -625,11 +655,7 @@ impl StairMeasures {
             measured_landing.width()
         };
         let size = size.ok_or_else(|| {
-            PropertyResolutionError::Incomplete(format!(
-                "`{name}` of {object}: the landing {} at its {place} fills no rectangle along \
-                 the walking direction",
-                landing.carrier()
-            ))
+            PropertyResolutionError::Incomplete(message!("`{name}` of {object}: the landing {carrier} at its {place} fills no rectangle along the walking direction", name, object, carrier = landing.carrier(), place))
         })?;
         Ok(measured(
             size,
@@ -699,8 +725,10 @@ impl MeasuredProvider for StairMeasures {
                 flight.width()
             };
             let width = width.ok_or_else(|| {
-                PropertyResolutionError::Incomplete(format!(
-                    "`{name}` of {object}: the width at that end is not measured"
+                PropertyResolutionError::Incomplete(message!(
+                    "`{name}` of {object}: the width at that end is not measured",
+                    name,
+                    object
                 ))
             })?;
             return Ok(measured(width, flight.evidence().exact, locator));
@@ -723,10 +751,7 @@ impl MeasuredProvider for StairMeasures {
             ));
         }
         let width = flight.width().ok_or_else(|| {
-            PropertyResolutionError::Incomplete(format!(
-                "`{name}` of {object}: a tread fills no rectangle along the flight, so its \
-                 width is not measured"
-            ))
+            PropertyResolutionError::Incomplete(message!("`{name}` of {object}: a tread fills no rectangle along the flight, so its width is not measured", name, object))
         })?;
         Ok(measured(width, flight.evidence().exact, locator))
     }
@@ -781,7 +806,7 @@ impl MeasuredProvider for StairMeasures {
                 (
                     "label",
                     MemberValue::Text {
-                        text: format!("run {} of {total}", index + 1),
+                        text: message!("run {index} of {total}", index = index + 1, total),
                     },
                 ),
                 (

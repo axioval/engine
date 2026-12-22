@@ -16,6 +16,7 @@
 //! `boundary_area;kind=<kind>[;plane=<metres>]`. `level_height` is stated by
 //! the source, not measured, and is answered by the host's resolver.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, LazyLock, Mutex};
 
@@ -175,11 +176,11 @@ pub(crate) fn measured_by_core(name: &str) -> bool {
 pub(crate) fn parse(name: &str) -> Result<MeasuredName, String> {
     let call = axioval_ir::measured::parse(name).map_err(|error| error.to_string())?;
     if let Some((key, argument)) = call.references().next() {
-        return Err(format!(
-            "`{}` parameter `{key}`: `{}` names a rule parameter, which only a rule's own \
-             expression binds",
-            call.name(),
-            argument.written().unwrap_or_default()
+        return Err(message!(
+            "`{call}` parameter `{key}`: `{written}` names a rule parameter, which only a rule's own expression binds",
+            call = call.name(),
+            key,
+            written = argument.written().unwrap_or_default()
         ));
     }
     of_call(call)
@@ -505,10 +506,11 @@ impl BoundKey {
 
 /// The refusal of a call whose reference `key` is left unbound.
 fn unbound(call: &MeasuredCall, key: &str, argument: &MeasuredArgument) -> PropertyResolutionError {
-    PropertyResolutionError::InvalidArgument(format!(
-        "`{}` parameter `{key}`: `{}` is not bound",
-        call.name(),
-        argument.written().unwrap_or_default()
+    PropertyResolutionError::InvalidArgument(message!(
+        "`{call}` parameter `{key}`: `{written}` is not bound",
+        call = call.name(),
+        key,
+        written = argument.written().unwrap_or_default()
     ))
 }
 
@@ -1016,9 +1018,11 @@ impl Measures {
     }
 
     fn missing(name: &str, service: &str) -> PropertyResolutionError {
-        PropertyResolutionError::MissingService(format!(
-            "no {service} service is registered, so `{MEASURED_SET}` value `{name}` cannot be \
-             measured"
+        PropertyResolutionError::MissingService(message!(
+            "no {service} service is registered, so `{MEASURED_SET}` value `{name}` cannot be measured",
+            service,
+            MEASURED_SET,
+            name
         ))
     }
 
@@ -1041,14 +1045,22 @@ impl Measures {
     /// evidence the model does not hold, as `plan_area` says it, not a
     /// service that failed.
     fn without_footprint(name: &str, object: &ObjectId) -> PropertyResolutionError {
-        PropertyResolutionError::Incomplete(format!(
-            "`{MEASURED_SET}` value `{name}` of {object}: it {NO_FOOTPRINT}"
+        PropertyResolutionError::Incomplete(message!(
+            "`{MEASURED_SET}` value `{name}` of {object}: it {NO_FOOTPRINT}",
+            MEASURED_SET,
+            name,
+            object,
+            NO_FOOTPRINT
         ))
     }
 
     fn unavailable(name: &str, object: &ObjectId, error: &str) -> PropertyResolutionError {
-        PropertyResolutionError::Unavailable(format!(
-            "`{MEASURED_SET}` value `{name}` of {object}: {error}"
+        PropertyResolutionError::Unavailable(message!(
+            "`{MEASURED_SET}` value `{name}` of {object}: {error}",
+            MEASURED_SET,
+            name,
+            object,
+            error
         ))
     }
 
@@ -1505,9 +1517,9 @@ impl Measures {
         }
         let (reached, cited) = self.reach(name, steps, object)?;
         if reached.is_empty() {
-            return Ok(Answer::Absent(format!(
-                "the path reaches no object ({})",
-                cited.join("; ")
+            return Ok(Answer::Absent(message!(
+                "the path reaches no object ({cited})",
+                cited = cited.listed("; ")
             )));
         }
         let faces = name == ANGLE_TO && call.choice("between") == Some("face_normal");
@@ -1553,7 +1565,7 @@ impl Measures {
             }
         }
         let value = hull.ok_or(PropertyResolutionError::InvalidRequest)?;
-        Ok(answer(value, locators.join("; "), exact))
+        Ok(answer(value, locators.listed("; "), exact))
     }
 
     /// The plan bearing of one of `object`'s axes, its locator, and
@@ -1709,8 +1721,12 @@ impl Measures {
                         RelationshipSelectionError::InvalidRequest => {
                             PropertyResolutionError::InvalidRequest
                         }
-                        other => PropertyResolutionError::Incomplete(format!(
-                            "`{MEASURED_SET}` value `{name}` of {object}: {other}"
+                        other => PropertyResolutionError::Incomplete(message!(
+                            "`{MEASURED_SET}` value `{name}` of {object}: {other}",
+                            MEASURED_SET,
+                            name,
+                            object,
+                            other
                         )),
                     })?;
                 cited.extend(evidence.iter().map(|e| e.locator.clone()));
@@ -1733,9 +1749,9 @@ impl Measures {
         let name = MEASURED_BOTTOM_ABOVE_LEVEL;
         let (frontier, cited) = self.reach(name, steps, object)?;
         if frontier.is_empty() {
-            return Ok(Answer::Absent(format!(
-                "the path reaches no level ({})",
-                cited.join("; ")
+            return Ok(Answer::Absent(message!(
+                "the path reaches no level ({cited})",
+                cited = cited.listed("; ")
             )));
         }
         let mut elevations = Vec::new();
@@ -1746,8 +1762,11 @@ impl Measures {
         let (first, elevation) = elevations[0];
         #[allow(clippy::float_cmp)]
         if let Some((other, _)) = elevations.iter().find(|(_, other)| *other != elevation) {
-            return Err(PropertyResolutionError::Conflicting(format!(
-                "the path from {object} reaches levels {first} and {other} at different elevations"
+            return Err(PropertyResolutionError::Conflicting(message!(
+                "the path from {object} reaches levels {first} and {other} at different elevations",
+                object,
+                first,
+                other
             )));
         }
         let extent = self
@@ -1769,7 +1788,10 @@ impl Measures {
             lower,
             upper,
             Some(QuantityDimension::Length),
-            format!("{} above level {first}", extent.evidence().locator),
+            format!(
+                "{locator} above level {first}",
+                locator = extent.evidence().locator
+            ),
             extent.evidence().exact,
         ))
     }
@@ -1797,9 +1819,9 @@ impl Measures {
         let mut sum = span(0.0, 0.0);
         for boundary in coverage.boundaries() {
             let Some(element) = boundary.element() else {
-                return Err(unavailable(format!(
-                    "boundary {} names no bounding element, so its kind is unknown",
-                    boundary.boundary()
+                return Err(unavailable(message!(
+                    "boundary {boundary} names no bounding element, so its kind is unknown",
+                    boundary = boundary.boundary()
                 )));
             };
             if !self.is_kind(element, kind).map_err(unavailable)? {
@@ -1815,7 +1837,10 @@ impl Measures {
             sum.lower,
             sum.upper,
             Some(QuantityDimension::Area),
-            format!("{} kind={kind}", coverage.evidence().locator),
+            format!(
+                "{locator} kind={kind}",
+                locator = coverage.evidence().locator
+            ),
             coverage.evidence().exact,
         ))
     }
@@ -1826,7 +1851,7 @@ impl Measures {
         let held = self
             .kinds
             .get(element)
-            .ok_or_else(|| format!("bounding element {element} is not in the project"))?;
+            .ok_or_else(|| message!("bounding element {element} is not in the project", element))?;
         if held.eq_ignore_ascii_case(kind) {
             return Ok(true);
         }

@@ -60,11 +60,11 @@ pub enum FreeSpaceError {
     ConflictingSweptDoors,
     #[error("free-space backend returned evidence for another request")]
     ResponseRequestMismatch,
-    #[error("free-space geometry is unavailable for `{0}`")]
+    #[error("{}", message!("free-space geometry is unavailable for `{value}`", value = _0))]
     MissingGeometry(Box<ObjectId>),
-    #[error("free space is undecided: {0}")]
+    #[error("{}", message!("free space is undecided: {value}", value = _0))]
     UnmeasuredObstacles(Box<UnmeasuredObstacles>),
-    #[error("free-space query unavailable: {0}")]
+    #[error("{}", message!("free-space query unavailable: {value}", value = _0))]
     Unavailable(String),
 }
 
@@ -97,8 +97,11 @@ impl std::fmt::Display for UnmeasuredObstacles {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "{} unmeasured obstacle(s) could reach it: ",
-            self.obstacles.len()
+            "{}",
+            message!(
+                "{obstacles} unmeasured obstacle(s) could reach it: ",
+                obstacles = self.obstacles.len()
+            )
         )?;
         for (index, (object, reason)) in self
             .obstacles
@@ -109,14 +112,14 @@ impl std::fmt::Display for UnmeasuredObstacles {
             if index > 0 {
                 f.write_str(", ")?;
             }
-            write!(f, "{object} ({reason})")?;
+            write!(f, "{}", message!("{object} ({reason})", object, reason))?;
         }
         let more = self
             .obstacles
             .len()
             .saturating_sub(NAMED_UNMEASURED_OBSTACLES);
         if more > 0 {
-            write!(f, ", +{more} more")?;
+            write!(f, "{}", message!(", +{more} more", more))?;
         }
         Ok(())
     }

@@ -11,6 +11,7 @@
 //! template judges both; the words naming the pairs, the requirement and
 //! why pairs are open are the capability's.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -149,7 +150,7 @@ fn items(
     let space = context
         .project
         .object(object)
-        .ok_or_else(|| invalid(format!("{object} is not in the project")))?;
+        .ok_or_else(|| invalid(message!("{object} is not in the project", object)))?;
     let reached = Reached::of(
         context,
         &declared.exits,
@@ -221,9 +222,9 @@ fn items(
                 vec![(
                     "separation",
                     MemberValue::Undecided {
-                        why: format!(
-                            "fewer than two certain exits: {}",
-                            reached.undecided(&picked.undecided)
+                        why: message!(
+                            "fewer than two certain exits: {undecided}",
+                            undecided = reached.undecided(&picked.undecided)
                         ),
                     },
                 )],
@@ -281,13 +282,13 @@ fn items(
         .map(|pair| pair.describe(declared.separation))
         .collect();
     let failed = if declared.pairs == Pairs::Any && exits.len() > 2 {
-        format!(
-            "no two of its {} exits are far enough apart: {}",
-            exits.len(),
-            described.join("; ")
+        message!(
+            "no two of its {exits} exits are far enough apart: {described}",
+            exits = exits.len(),
+            described = described.listed("; ")
         )
     } else {
-        format!("exits {}", described.join("; "))
+        message!("exits {described}", described = described.listed("; "))
     };
     // What a finding cites and relates: the path, the flag, the diagonal
     // and the pairs too close.
@@ -319,7 +320,7 @@ fn items(
                 "undecided_pass",
                 truth(declared.pairs == Pairs::All && unsettled),
             ),
-            ("open", text(open.join("; "))),
+            ("open", text(open.listed("; "))),
             ("requirement", text(measured.requirement())),
             ("failed", text(failed)),
             (

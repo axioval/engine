@@ -57,19 +57,20 @@ pub(super) fn validate(call: &MeasuredCall) -> Result<(), String> {
     let of = call.choice("of");
     if call.choice("reference") == Some("beneath") {
         if of != Some("point") {
-            return Err(format!(
-                "`{name}` measures `reference=beneath` only `of=point`: beneath an extent or a \
-                 level the terrain is no one height"
+            return Err(message!(
+                "`{name}` measures `reference=beneath` only `of=point`: beneath an extent or a level the terrain is no one height",
+                name
             ));
         }
         if stated("outline") {
-            return Err(format!(
-                "`{name}` takes no `outline` with `reference=beneath`"
+            return Err(message!(
+                "`{name}` takes no `outline` with `reference=beneath`",
+                name
             ));
         }
     }
     if stated("path") && of != Some("level") {
-        return Err(format!("`{name}` takes `path` only `of=level`"));
+        return Err(message!("`{name}` takes `path` only `of=level`", name));
     }
     Ok(())
 }
@@ -201,8 +202,9 @@ impl Measures {
             }
             Some("level") => {
                 let Some((level, elevation)) = self.level(call, object)? else {
-                    return Ok(Answer::Absent(format!(
-                        "the path from {object} reaches no level"
+                    return Ok(Answer::Absent(message!(
+                        "the path from {object} reaches no level",
+                        object
                     )));
                 };
                 ((elevation, elevation), true, format!("level:{level}"), None)
@@ -269,9 +271,10 @@ impl Measures {
             Self::unavailable(
                 name,
                 object,
-                &format!(
-                    "the {} terrain is in map coordinates, and {why}",
-                    surface.kind()
+                &message!(
+                    "the {kind} terrain is in map coordinates, and {why}",
+                    kind = surface.kind(),
+                    why
                 ),
             )
         };
@@ -280,21 +283,26 @@ impl Measures {
             .as_ref()
             .ok_or_else(|| Self::missing(name, "coordinate-system"))?
             .coordinate_system(&object.source)
-            .map_err(|error| refused(&format!("its source's coordinate system: {error}")))?;
+            .map_err(|error| {
+                refused(&message!("its source's coordinate system: {error}", error))
+            })?;
         let placement = MapPlacement::of(&system, surface.crs()).map_err(|refusal| {
             Self::unavailable(
                 name,
                 object,
                 &match (&refusal, surface.crs()) {
                     (MapPlacementRefusal::OtherTarget { .. }, Some(crs)) => {
-                        format!(
-                            "the {} terrain names `{crs}`, and {refusal}",
-                            surface.kind()
+                        message!(
+                            "the {kind} terrain names `{crs}`, and {refusal}",
+                            kind = surface.kind(),
+                            crs,
+                            refusal
                         )
                     }
-                    _ => format!(
-                        "the {} terrain is in map coordinates, and {refusal}",
-                        surface.kind()
+                    _ => message!(
+                        "the {kind} terrain is in map coordinates, and {refusal}",
+                        kind = surface.kind(),
+                        refusal
                     ),
                 },
             )
@@ -372,7 +380,7 @@ impl Measures {
                 Self::unavailable(
                     name,
                     object,
-                    &format!("its outline cannot be traced: {error}"),
+                    &message!("its outline cannot be traced: {error}", error),
                 )
             })?;
         let rings = outline

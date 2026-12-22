@@ -66,5 +66,5 @@ fn count_error(error: &TriangleCountError) -> Unavailable {
         }
         TriangleCountError::InvalidMeasurement => NotEvaluatedReason::InvalidEvidence,
     };
-    (reason, format!("triangle count: {error}"))
+    (reason, message!("triangle count: {error}", error))
 }

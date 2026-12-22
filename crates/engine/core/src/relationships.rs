@@ -26,12 +26,12 @@ pub enum RelationshipSelectionError {
     #[error("relationship selection evidence is not exact and reviewable")]
     InexactEvidence,
     /// The source cannot currently provide a conclusive selection.
-    #[error("relationship selection unavailable: {0}")]
+    #[error("{}", message!("relationship selection unavailable: {value}", value = _0))]
     Unavailable(String),
     /// A walk read more than its budget allows and was refused rather than
     /// walked on (#428): the reason names the step, what it read and the
     /// budget.
-    #[error("relationship walk refused: {0}")]
+    #[error("{}", message!("relationship walk refused: {value}", value = _0))]
     OverBudget(String),
 }
 
@@ -709,9 +709,9 @@ pub trait RelationshipSelectionService: Send + Sync {
         &self,
         request: &RelationshipEdgesRequest,
     ) -> Result<CompleteRelationshipEdges, RelationshipSelectionError> {
-        Err(RelationshipSelectionError::Unavailable(format!(
-            "the relationship service cannot list the edges of `{}`",
-            request.relationship().as_str()
+        Err(RelationshipSelectionError::Unavailable(message!(
+            "the relationship service cannot list the edges of `{relationship}`",
+            relationship = request.relationship().as_str()
         )))
     }
 }

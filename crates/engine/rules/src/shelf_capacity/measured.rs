@@ -90,7 +90,7 @@ fn index(call: &MeasuredCall, context: &RuleContext<'_>) -> Result<Arc<AccessInd
             picked.openings.as_ref().map(Pick::Selected),
             picked.spaces.as_ref().map(Pick::Selected),
         )
-        .map_err(|(reason, message)| (reason, format!("shelf-capacity: {message}")))?;
+        .map_err(|(reason, message)| (reason, message!("shelf-capacity: {message}", message)))?;
         Ok(Arc::new(access.index(context)))
     })
 }

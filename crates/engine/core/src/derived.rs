@@ -89,7 +89,11 @@ impl Classifications {
         let (Some(tree), Some(outcome)) = (self.tree(id), self.outcome(id, object)) else {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("classification `{id}` did not classify {object} in this run"),
+                message!(
+                    "classification `{id}` did not classify {object} in this run",
+                    id,
+                    object
+                ),
             ));
         };
         match outcome {
@@ -127,7 +131,11 @@ impl Classifications {
                     }
                     Err(error) => ClassOutcome::Undecided(
                         NotEvaluatedReason::InvalidEvidence,
-                        format!("classification `{}` is invalid: {error}", definition.id),
+                        message!(
+                            "classification `{definition}` is invalid: {error}",
+                            definition = definition.id,
+                            error
+                        ),
                     ),
                 };
                 (object.id.clone(), outcome)
@@ -151,8 +159,9 @@ impl Classifications {
         let object = request.object_id();
         let Some(outcome) = self.outcome(id, object) else {
             return Err(if self.contains(id) {
-                PropertyResolutionError::Unavailable(format!(
-                    "{object} is not an object of this run"
+                PropertyResolutionError::Unavailable(message!(
+                    "{object} is not an object of this run",
+                    object
                 ))
             } else {
                 PropertyResolutionError::InvalidRequest
@@ -262,9 +271,11 @@ fn classify_one(
             SelectorVerdict::Undecided(reason, message) => {
                 return ClassOutcome::Undecided(
                     reason,
-                    format!(
-                        "row {index} of classification `{}` cannot be decided: {message}",
-                        definition.id
+                    message!(
+                        "row {index} of classification `{definition}` cannot be decided: {message}",
+                        index,
+                        definition = definition.id,
+                        message
                     ),
                 );
             }
@@ -359,9 +370,10 @@ impl SourceFacts {
                 })?
                 .values(source, field)
                 .ok_or_else(|| {
-                    PropertyResolutionError::NotRecorded(format!(
-                        "source `{source}` does not record its {}",
-                        field.as_str()
+                    PropertyResolutionError::NotRecorded(message!(
+                        "source `{source}` does not record its {field}",
+                        source,
+                        field = field.as_str()
                     ))
                 })?
                 .to_vec(),

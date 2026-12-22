@@ -10,6 +10,7 @@ use axioval_engine::comparison::{self as shared, Order, Pattern, TextOptions, To
 use axioval_engine::expression::Unit;
 use axioval_engine::template::{Comparison, ComparisonTarget, TargetKind, Test};
 use axioval_ir::contract::{Expression, ParameterValue, ScalarValue};
+use axioval_ir::wording::Listed as _;
 use axioval_ir::{PropertyValue, QuantityDimension, TemporalPrecision};
 use regex::Regex;
 
@@ -92,8 +93,10 @@ fn precision(
     match parameters.string(name)? {
         None => Ok(None),
         Some("day") => Ok(Some(TemporalPrecision::Day)),
-        Some(other) => Err(invalid(format!(
-            "{name} `{other}` is unsupported; the only {name} is `day`"
+        Some(other) => Err(invalid(message!(
+            "{name} `{other}` is unsupported; the only {name} is `day`",
+            name,
+            other
         ))),
     }
 }
@@ -101,14 +104,14 @@ fn precision(
 /// A parameter as the rule declares it, after a space.
 fn shown(value: &ParameterValue) -> String {
     match value {
-        ParameterValue::Integer { value } => format!(" {value}"),
-        ParameterValue::Number { value } => format!(" {value}"),
-        ParameterValue::Quantity { value, unit } => format!(" {value} {unit}"),
-        ParameterValue::String { value } => format!(" `{value}`"),
-        ParameterValue::StringList { value } => format!(" [{}]", value.join(", ")),
-        ParameterValue::Boolean { value } => format!(" {value}"),
-        ParameterValue::Date { value } => format!(" {value}"),
-        ParameterValue::DateTime { value } => format!(" {value}"),
+        ParameterValue::Integer { value } => message!(" {value}", value),
+        ParameterValue::Number { value } => message!(" {value}", value),
+        ParameterValue::Quantity { value, unit } => message!(" {value} {unit}", value, unit),
+        ParameterValue::String { value } => message!(" `{value}`", value),
+        ParameterValue::StringList { value } => message!(" [{value}]", value = value.listed(", ")),
+        ParameterValue::Boolean { value } => message!(" {value}", value),
+        ParameterValue::Date { value } => message!(" {value}", value),
+        ParameterValue::DateTime { value } => message!(" {value}", value),
         _ => String::new(),
     }
 }
@@ -145,7 +148,7 @@ fn judge(value: Declared, wanted: Test, options: TextOptions) -> Result<Option<J
         }
         (Declared::Text(text), Test::Matches) => Some(Judge::Pattern(
             shared::pattern(Pattern::Matches, &text, options.case_sensitive)
-                .map_err(|error| format!("invalid regular expression: {error}"))?,
+                .map_err(|error| message!("invalid regular expression: {error}", error))?,
             text,
             options.case_sensitive,
         )),
@@ -175,8 +178,11 @@ pub(super) fn bind(rule: &CompiledRule, comparison: &Comparison) -> Result<Bound
         .find(|presence| presence.word == operator);
     let expected = usize::from(presence.is_none());
     if given != expected {
-        return Err(invalid(format!(
-            "operator `{operator}` takes {expected} target value(s); {given} given"
+        return Err(invalid(message!(
+            "operator `{operator}` takes {expected} target value(s); {given} given",
+            operator,
+            expected,
+            given
         )));
     }
     let temporal: Vec<&str> = comparison
@@ -186,9 +192,10 @@ pub(super) fn bind(rule: &CompiledRule, comparison: &Comparison) -> Result<Bound
         .map(|target| target.parameter)
         .collect();
     let refuse_precision = |name: &str| {
-        invalid(format!(
-            "`{name}` applies to a {} target only",
-            temporal.join(" or ")
+        invalid(message!(
+            "`{name}` applies to a {temporal} target only",
+            name,
+            temporal = temporal.listed(" or ")
         ))
     };
     let mut stated_precision = None;
@@ -218,9 +225,10 @@ pub(super) fn bind(rule: &CompiledRule, comparison: &Comparison) -> Result<Bound
                 None => None,
             };
             let judge = judged.ok_or_else(|| {
-                invalid(format!(
-                    "operator `{operator}` does not apply to {}",
-                    target.kind.noun()
+                invalid(message!(
+                    "operator `{operator}` does not apply to {noun}",
+                    operator,
+                    noun = target.kind.noun()
                 ))
             })?;
             bound = Some((judge, target));
@@ -243,7 +251,12 @@ pub(super) fn bind(rule: &CompiledRule, comparison: &Comparison) -> Result<Bound
         }
         match presence {
             Some(presence) => (Judge::Presence(presence.defined), String::new()),
-            None => return Err(invalid(format!("operator `{operator}` is unsupported"))),
+            None => {
+                return Err(invalid(message!(
+                    "operator `{operator}` is unsupported",
+                    operator
+                )));
+            }
         }
     };
     let tolerance = if comparison.tolerance {
@@ -304,10 +317,10 @@ impl Bound {
                 return if held == dimension {
                     Ok(number(*order, *value, *expected, tolerance))
                 } else {
-                    Err(format!(
-                        "a quantity in {} cannot be compared with one in {}",
-                        held.unit_symbol(),
-                        dimension.unit_symbol()
+                    Err(message!(
+                        "a quantity in {unit_symbol} cannot be compared with one in {unit_symbol_2}",
+                        unit_symbol = held.unit_symbol(),
+                        unit_symbol_2 = dimension.unit_symbol()
                     ))
                 };
             }

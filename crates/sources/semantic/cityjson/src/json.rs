@@ -98,7 +98,7 @@ impl<'de> Deserialize<'de> for Boundary {
             fn visit_u64<E: de::Error>(self, index: u64) -> Result<Boundary, E> {
                 u32::try_from(index)
                     .map(Boundary::Index)
-                    .map_err(|_| E::custom(format!("vertex index {index} is out of range")))
+                    .map_err(|_| E::custom(message!("vertex index {index} is out of range", index)))
             }
             fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Boundary, A::Error> {
                 let mut list = Vec::new();
@@ -128,8 +128,9 @@ impl<'de> Deserialize<'de> for Objects {
                 let mut objects = BTreeMap::new();
                 while let Some(id) = map.next_key::<String>()? {
                     if objects.contains_key(&id) {
-                        return Err(de::Error::custom(format!(
-                            "two city objects have the id `{id}`"
+                        return Err(de::Error::custom(message!(
+                            "two city objects have the id `{id}`",
+                            id
                         )));
                     }
                     let object = map.next_value()?;
@@ -198,8 +199,9 @@ impl<'de> Deserialize<'de> for Strict {
                 let mut object = Map::new();
                 while let Some(key) = map.next_key::<String>()? {
                     if object.contains_key(&key) {
-                        return Err(de::Error::custom(format!(
-                            "the key `{key}` is stated twice"
+                        return Err(de::Error::custom(message!(
+                            "the key `{key}` is stated twice",
+                            key
                         )));
                     }
                     let Strict(value) = map.next_value()?;

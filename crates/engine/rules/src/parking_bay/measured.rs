@@ -5,6 +5,7 @@
 //! one member per object, so its orientation to an aisle is an expression
 //! with a tolerance.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::FRAC_PI_2;
 
@@ -44,7 +45,7 @@ fn service<'a, T: Send + Sync + 'static>(
     context.services.get::<T>().ok_or_else(|| {
         (
             NotEvaluatedReason::MissingService,
-            format!("{what} service is not registered"),
+            message!("{what} service is not registered", what),
         )
     })
 }
@@ -81,7 +82,7 @@ impl BayMeasures {
         let sides = own.width_and_length().map_err(|reason| {
             (
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("its own axes are unknown: {reason}"),
+                message!("its own axes are unknown: {reason}", reason),
             )
         })?;
         let side = sides[usize::from(call.choice("side") == Some("length"))];
@@ -157,7 +158,7 @@ impl BayMeasures {
             (surely as f64, most as f64),
             None,
             exact,
-            locators.join("; "),
+            locators.listed("; "),
         ))
     }
 
@@ -188,14 +189,21 @@ impl BayMeasures {
         let mut members: Vec<MeasuredMember> = near
             .blind
             .iter()
-            .map(|other| undecided(format!("{other} has no readable extent and may be near")))
+            .map(|other| {
+                undecided(message!(
+                    "{other} has no readable extent and may be near",
+                    other
+                ))
+            })
             .collect();
         for other in near.near(&bay.id) {
             let within = match within_reach(proximity, &bay.id, other, reach) {
                 Ok((within, _)) => within,
                 Err((_, message)) => {
-                    members.push(undecided(format!(
-                        "whether {other} is near is unknown: {message}"
+                    members.push(undecided(message!(
+                        "whether {other} is near is unknown: {message}",
+                        other,
+                        message
                     )));
                     continue;
                 }
@@ -235,7 +243,11 @@ fn angles(
         }
     };
     let exact = own.is_exact() && theirs.is_exact();
-    let locator = format!("{}; {}", own.evidence().locator, theirs.evidence().locator);
+    let locator = message!(
+        "{locator}; {locator_2}",
+        locator = own.evidence().locator,
+        locator_2 = theirs.evidence().locator
+    );
     let value = |degrees: Result<(f64, f64), String>| match degrees {
         Ok(degrees) => {
             let (lower, upper) = radians(degrees);
@@ -260,12 +272,17 @@ fn bay<'a>(
     object: &ObjectId,
 ) -> Result<&'a Object, PropertyResolutionError> {
     context.project.object(object).ok_or_else(|| {
-        PropertyResolutionError::Unavailable(format!("{object} is not in the project"))
+        PropertyResolutionError::Unavailable(message!("{object} is not in the project", object))
     })
 }
 
 fn refused(name: &str, object: &ObjectId) -> impl Fn(Unavailable) -> PropertyResolutionError {
-    move |(reason, why)| resolution_error((reason, format!("`{name}` of {object}: {why}")))
+    move |(reason, why)| {
+        resolution_error((
+            reason,
+            message!("`{name}` of {object}: {why}", name, object, why),
+        ))
+    }
 }
 
 impl MeasuredProvider for BayMeasures {

@@ -11,6 +11,8 @@
 //! are reported once per object, reason and message, as a set, the rule's
 //! own selections' outcomes among them.
 
+use axioval_ir::wording;
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 
 use axioval_engine::template::{
@@ -200,22 +202,7 @@ impl Judge<'_, '_> {
     /// numeric format, `{penetration:fixed4}`), then the rule's
     /// parameters.
     fn render(&self, member: &MeasuredMember, template: &str, named: &[(&str, String)]) -> String {
-        let mut out = String::with_capacity(template.len() * 2);
-        let mut rest = template;
-        while let Some(open) = rest.find('{') {
-            let Some(close) = rest[open..].find('}') else {
-                break;
-            };
-            out.push_str(&rest[..open]);
-            let key = &rest[open + 1..open + close];
-            match self.placeholder(member, key, named) {
-                Some(text) => out.push_str(&text),
-                None => out.push_str(&rest[open..=open + close]),
-            }
-            rest = &rest[open + close + 1..];
-        }
-        out.push_str(rest);
-        out
+        wording::fill(template, |key| self.placeholder(member, key, named))
     }
 
     fn placeholder(
@@ -257,7 +244,7 @@ impl Judge<'_, '_> {
                         .iter()
                         .map(ToString::to_string)
                         .collect::<Vec<_>>()
-                        .join(", "),
+                        .listed(", "),
                 );
             }
             Field::Truth(value) if format.is_empty() => return Some(value.to_string()),
@@ -501,9 +488,14 @@ impl Judge<'_, '_> {
             .unwrap_or_else(|| grade_of(lower));
         let digits = measure.digits;
         let value = if lower.total_cmp(&upper).is_eq() {
-            format!("{lower:.digits$} {}", measure.unit)
+            axioval_ir::wording::quantity(format!("{lower:.digits$}"), measure.unit)
         } else {
-            format!("{lower:.digits$} to {upper:.digits$} {}", measure.unit)
+            message!(
+                "{lower} to {upper} {unit}",
+                lower = format!("{lower:.digits$}"),
+                upper = format!("{upper:.digits$}"),
+                unit = measure.unit
+            )
         };
         let words = if worst == grade_of(upper) && worst == grade_of(lower) {
             grades.graded
@@ -669,9 +661,9 @@ pub(super) fn run(
                 let class = pairs.classes[class].name;
                 let (severity, graded) = judge.severity(&member, class);
                 let mut message = message;
-                message.push_str(&graded);
+                wording::append(&mut message, &graded);
                 if let Some(suffix) = pairs.suffix {
-                    message.push_str(&judge.render(&member, suffix, &[]));
+                    wording::append(&mut message, &judge.render(&member, suffix, &[]));
                 }
                 let related = match field(&member, pairs.related) {
                     Field::Objects(objects) => objects.to_vec(),
@@ -781,10 +773,10 @@ fn group(
             other => {
                 let why = match other {
                     Field::Undecided(why) => why.to_owned(),
-                    _ => format!("the members state no `{}`", groups.key),
+                    _ => message!("the members state no `{key}`", key = groups.key),
                 };
                 let words = judge.render(&member, groups.alone, &[("why", why)]);
-                found.message.push_str(&words);
+                wording::append(&mut found.message, &words);
                 alone.push(found);
             }
         }
@@ -840,7 +832,7 @@ fn group(
             &[
                 ("count", count.to_string()),
                 ("class", class.to_owned()),
-                ("parts", parts.join("; ")),
+                ("parts", parts.listed("; ")),
             ],
         );
         push(

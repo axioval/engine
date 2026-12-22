@@ -101,8 +101,10 @@ fn length_cell(row: Row<'_>, column: &str, number: usize) -> Result<Option<f64>,
         None => Ok(None),
         Some((value, unit)) => match si_quantity(value, unit)? {
             (value, QuantityDimension::Length) if value >= 0.0 => Ok(Some(value)),
-            _ => Err(invalid(format!(
-                "`dimensions` row {number}'s `{column}` is not a non-negative length"
+            _ => Err(invalid(message!(
+                "`dimensions` row {number}'s `{column}` is not a non-negative length",
+                number,
+                column
             ))),
         },
     }
@@ -120,7 +122,13 @@ pub(super) fn parse<'a>(parameters: &Parameters<'a>) -> Result<Vec<Dimension<'a>
 }
 
 fn parse_row(row: Row<'_>, number: usize) -> Result<Dimension<'_>, Unavailable> {
-    let row_invalid = |message: &str| invalid(format!("`dimensions` row {number}: {message}"));
+    let row_invalid = |message: &str| {
+        invalid(message!(
+            "`dimensions` row {number}: {message}",
+            number,
+            message
+        ))
+    };
     let source = row
         .selector("source")?
         .ok_or_else(|| row_invalid("`source` is required"))?;
@@ -129,8 +137,9 @@ fn parse_row(row: Row<'_>, number: usize) -> Result<Dimension<'_>, Unavailable> 
         Some("length") => Some(Along::Length),
         Some("height") => Some(Along::Height),
         Some(other) => {
-            return Err(row_invalid(&format!(
-                "`direction` `{other}` is unsupported; use `length` or `height`"
+            return Err(row_invalid(&message!(
+                "`direction` `{other}` is unsupported; use `length` or `height`",
+                other
             )));
         }
     };
@@ -156,16 +165,17 @@ fn parse_row(row: Row<'_>, number: usize) -> Result<Dimension<'_>, Unavailable> 
                 "bottom" => (Edge::Bottom, Along::Height),
                 "side" => (Edge::Side, Along::Length),
                 other => {
-                    return Err(row_invalid(&format!(
-                        "`edge` `{other}` is unsupported; use `top`, `bottom` or `side`"
+                    return Err(row_invalid(&message!(
+                        "`edge` `{other}` is unsupported; use `top`, `bottom` or `side`",
+                        other
                     )));
                 }
             };
             if direction.is_some_and(|direction| direction != along) {
-                return Err(row_invalid(&format!(
-                    "the `{}` edge is measured along the `{}`",
-                    edge.name(),
-                    along.name()
+                return Err(row_invalid(&message!(
+                    "the `{edge}` edge is measured along the `{along}`",
+                    edge = edge.name(),
+                    along = along.name()
                 )));
             }
             (To::Edge(edge), along)
@@ -195,8 +205,10 @@ fn parse_row(row: Row<'_>, number: usize) -> Result<Dimension<'_>, Unavailable> 
     };
     Ok(Dimension {
         label: match row.text("name")? {
-            Some(name) if !name.trim().is_empty() => format!("dimension `{}`", name.trim()),
-            _ => format!("dimension row {number}"),
+            Some(name) if !name.trim().is_empty() => {
+                message!("dimension `{trim}`", trim = name.trim())
+            }
+            _ => message!("dimension row {number}", number),
         },
         source,
         to,
@@ -252,21 +264,32 @@ impl Bound {
     /// What the row requires, as a finding words it.
     pub(super) fn required(self, tolerance: f64) -> String {
         let required = match self {
-            Self::Fixed(fixed) => format!("{} required", metres(fixed)),
+            Self::Fixed(fixed) => message!("{fixed} required", fixed = metres(fixed)),
             Self::Range {
                 minimum: Some(minimum),
                 maximum: Some(maximum),
-            } => format!("{} to {} allowed", metres(minimum), metres(maximum)),
+            } => message!(
+                "{minimum} to {maximum} allowed",
+                minimum = metres(minimum),
+                maximum = metres(maximum)
+            ),
             Self::Range {
                 minimum: Some(minimum),
                 maximum: None,
-            } => format!("at least {} required", metres(minimum)),
+            } => message!("at least {minimum} required", minimum = metres(minimum)),
             Self::Range { maximum, .. } => {
-                format!("at most {} allowed", metres(maximum.unwrap_or(0.0)))
+                message!(
+                    "at most {maximum} allowed",
+                    maximum = metres(maximum.unwrap_or(0.0))
+                )
             }
         };
         if tolerance > 0.0 {
-            format!("{required} within {}", metres(tolerance))
+            message!(
+                "{required} within {tolerance}",
+                required,
+                tolerance = metres(tolerance)
+            )
         } else {
             required
         }
@@ -360,9 +383,9 @@ impl Judge<'_, '_> {
             .enumerate()
         {
             if sources.undecided.contains(&opening.id) {
-                applied.push(Applied::Undecided(format!(
-                    "whether {} applies to it is undecided",
-                    dimension.label
+                applied.push(Applied::Undecided(message!(
+                    "whether {label} applies to it is undecided",
+                    label = dimension.label
                 )));
                 continue;
             }
@@ -406,21 +429,21 @@ impl Judge<'_, '_> {
         let exact = distance.1.is_finite();
         Some(Measure {
             distance,
-            words: format!(
-                "opening is {}{} from the {} of its host {} along its {}",
-                if exact { "" } else { "at least " },
-                stated_clear(distance),
-                edge.name(),
-                placed.host.local_id,
-                dimension.along.name(),
+            words: message!(
+                "opening is {exact}{distance} from the {edge} of its host {host} along its {along}",
+                exact = if exact { "" } else { "at least " },
+                distance = stated_clear(distance),
+                edge = edge.name(),
+                host = placed.host.local_id,
+                along = dimension.along.name()
             ),
             target: None,
-            open: format!(
-                "its distance from the {} of its host {} may miss {}: {}",
-                edge.name(),
-                placed.host.local_id,
-                dimension.label,
-                placed.bounds()
+            open: message!(
+                "its distance from the {edge} of its host {host} may miss {label}: {bounds}",
+                edge = edge.name(),
+                host = placed.host.local_id,
+                label = dimension.label,
+                bounds = placed.bounds()
             ),
         })
     }
@@ -489,19 +512,19 @@ impl Judge<'_, '_> {
         );
         Ok(Some(Measure {
             distance: (lower, nearest.1),
-            words: format!(
-                "opening is {} from opening {} along the {} of its host {}",
-                stated(nearest),
-                target.local_id,
-                dimension.along.name(),
-                placed.host.local_id,
+            words: message!(
+                "opening is {nearest} from opening {target} along the {along} of its host {host}",
+                nearest = stated(nearest),
+                target = target.local_id,
+                along = dimension.along.name(),
+                host = placed.host.local_id
             ),
             target: Some((target, neighbour)),
             open: if unknown.is_empty() {
-                format!(
-                    "its distance from opening {} may miss {}: the openings' extents are known \
-                     only within bounds",
-                    target.local_id, dimension.label
+                message!(
+                    "its distance from opening {target} may miss {label}: the openings' extents are known only within bounds",
+                    target = target.local_id,
+                    label = dimension.label
                 )
             } else {
                 undecided(dimension, &unknown).1
@@ -525,10 +548,10 @@ fn overlap_of(a: Span, b: Span) -> f64 {
 fn undecided(dimension: &Dimension<'_>, unknown: &[ObjectId]) -> Unavailable {
     (
         NotEvaluatedReason::IncompleteEvidence,
-        format!(
-            "{} may be measured to {}, whose place or selection is undecided",
-            dimension.label,
-            list(unknown)
+        message!(
+            "{label} may be measured to {unknown}, whose place or selection is undecided",
+            label = dimension.label,
+            unknown = list(unknown)
         ),
     )
 }

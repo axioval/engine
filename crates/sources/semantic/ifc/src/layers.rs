@@ -21,7 +21,7 @@ pub(crate) fn index(schema: &Schema, model: &Model) -> Result<LayerIndex, String
         names
             .iter()
             .position(|candidate| *candidate == name)
-            .ok_or_else(|| format!("IfcPresentationLayerAssignment declares no {name}"))
+            .ok_or_else(|| message!("IfcPresentationLayerAssignment declares no {name}", name))
     };
     let (name_slot, items_slot) = (slot("Name")?, slot("AssignedItems")?);
     let mut types = vec!["IfcPresentationLayerAssignment"];
@@ -29,7 +29,14 @@ pub(crate) fn index(schema: &Schema, model: &Model) -> Result<LayerIndex, String
     let mut index = LayerIndex::new();
     for type_name in types {
         for assignment in model.ids_of_type(type_name) {
-            let malformed = |what: &str| format!("{assignment} ({type_name}) {what}");
+            let malformed = |what: &str| {
+                message!(
+                    "{assignment} ({type_name}) {what}",
+                    assignment,
+                    type_name,
+                    what
+                )
+            };
             let entity = model
                 .get(*assignment)
                 .ok_or_else(|| malformed("is indexed but absent"))?;
@@ -95,8 +102,10 @@ fn visit(
         return Ok(());
     }
     if depth > MAX_DEPTH {
-        return Err(format!(
-            "{representation} maps geometry deeper than {MAX_DEPTH} levels"
+        return Err(message!(
+            "{representation} maps geometry deeper than {MAX_DEPTH} levels",
+            representation,
+            MAX_DEPTH
         ));
     }
     record(index, representation, found);
@@ -129,7 +138,7 @@ fn slot_value<'m>(
 ) -> Result<Option<&'m Value>, String> {
     let entity = model
         .get(id)
-        .ok_or_else(|| format!("{id} is referenced but absent"))?;
+        .ok_or_else(|| message!("{id} is referenced but absent", id))?;
     let Some(slot) = schema
         .attribute_names(&entity.type_name)
         .iter()
@@ -149,7 +158,11 @@ pub(crate) fn reference(
     match slot_value(schema, model, id, attribute)? {
         None | Some(Value::Null) => Ok(None),
         Some(Value::Ref(target)) => Ok(Some(*target)),
-        Some(_) => Err(format!("{id}.{attribute} is not a reference")),
+        Some(_) => Err(message!(
+            "{id}.{attribute} is not a reference",
+            id,
+            attribute
+        )),
     }
 }
 
@@ -165,11 +178,13 @@ pub(crate) fn references(
             .iter()
             .map(|value| match value {
                 Value::Ref(target) => Ok(*target),
-                _ => Err(format!(
-                    "{id}.{attribute} lists something that is not a reference"
+                _ => Err(message!(
+                    "{id}.{attribute} lists something that is not a reference",
+                    id,
+                    attribute
                 )),
             })
             .collect(),
-        Some(_) => Err(format!("{id}.{attribute} is not a list")),
+        Some(_) => Err(message!("{id}.{attribute} is not a list", id, attribute)),
     }
 }

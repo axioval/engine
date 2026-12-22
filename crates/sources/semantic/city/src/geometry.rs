@@ -6,6 +6,7 @@
 //! each solid, and the loose surfaces together, handed over as polygons with
 //! holes over positions of their own.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 
@@ -206,9 +207,10 @@ impl Coordinates {
             } => {
                 let axis = |axis: usize| {
                     Axis::new(scale[axis], translate[axis]).ok_or_else(|| {
-                        format!(
-                            "axis {axis} is scaled by {}; a scale must be positive",
-                            scale[axis]
+                        message!(
+                            "axis {axis} is scaled by {axis_2}; a scale must be positive",
+                            axis,
+                            axis_2 = scale[axis]
                         )
                     })
                 };
@@ -566,9 +568,9 @@ impl CityModel {
         else {
             return Err(if !levels.is_empty() {
                 let stated: Vec<String> = levels.keys().map(ToString::to_string).collect();
-                Unshaped::OtherLod(format!(
-                    "it states no surface at the level of detail chosen, only at {}",
-                    stated.join(", ")
+                Unshaped::OtherLod(message!(
+                    "it states no surface at the level of detail chosen, only at {stated}",
+                    stated = stated.listed(", ")
                 ))
             } else if footprint {
                 Unshaped::NoBody(

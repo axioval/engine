@@ -38,9 +38,10 @@ fn incomplete(message: impl Into<String>) -> Unavailable {
 /// The dimension `column` of `profile`, required.
 fn needed(profile: &Profile, column: &str, body: &mut BodyFacts<'_>) -> Result<f64, Unavailable> {
     dimension_value(profile, column, body)?.ok_or_else(|| {
-        incomplete(format!(
-            "the `{}` profile states no {column}",
-            profile.family
+        incomplete(message!(
+            "the `{family}` profile states no {column}",
+            family = profile.family,
+            column
         ))
     })
 }
@@ -59,13 +60,15 @@ fn stated(
 fn zero(profile: &Profile, column: &str, body: &mut BodyFacts<'_>) -> Result<(), Unavailable> {
     match dimension_value(profile, column, body)? {
         Some(0.0) => Ok(()),
-        Some(_) => Err(incomplete(format!(
-            "the `{}` profile has a {column}, which the section formula leaves out",
-            profile.family
+        Some(_) => Err(incomplete(message!(
+            "the `{family}` profile has a {column}, which the section formula leaves out",
+            family = profile.family,
+            column
         ))),
-        None => Err(incomplete(format!(
-            "the `{}` profile states no {column}, so the section it shapes is unknown",
-            profile.family
+        None => Err(incomplete(message!(
+            "the `{family}` profile states no {column}, so the section it shapes is unknown",
+            family = profile.family,
+            column
         ))),
     }
 }
@@ -223,8 +226,9 @@ fn area(profile: &Profile, body: &mut BodyFacts<'_>) -> Result<Section, Unavaila
             }
         }
         family => {
-            return Err(incomplete(format!(
-                "a `{family}` profile defines no section area here"
+            return Err(incomplete(message!(
+                "a `{family}` profile defines no section area here",
+                family
             )));
         }
     })
@@ -259,8 +263,9 @@ fn modulus(
                 .map_err(no_section)?
         }
         family => {
-            return Err(incomplete(format!(
-                "a `{family}` profile defines no section modulus here"
+            return Err(incomplete(message!(
+                "a `{family}` profile defines no section modulus here",
+                family
             )));
         }
     };
@@ -283,7 +288,11 @@ impl ProfileMeasures {
                 let column = call.choice("name").unwrap_or("width");
                 let Some(value) = dimension_value(&profile, column, &mut body)? else {
                     return Ok(Measurement::Absent {
-                        locator: format!("the `{}` profile has no {column}", profile.family),
+                        locator: message!(
+                            "the `{family}` profile has no {column}",
+                            family = profile.family,
+                            column
+                        ),
                     });
                 };
                 let dimension = if call.name() == "profile_slope" {
@@ -335,12 +344,17 @@ impl MeasuredProvider for ProfileMeasures {
         context: &RuleContext<'_>,
     ) -> Result<Measurement, PropertyResolutionError> {
         let object = context.project.object(object).ok_or_else(|| {
-            PropertyResolutionError::Unavailable(format!("{object} is not in the project"))
+            PropertyResolutionError::Unavailable(message!("{object} is not in the project", object))
         })?;
         Self::value(call, object, context).map_err(|(reason, why)| {
             crate::measured_kinds::resolution_error((
                 reason,
-                format!("`{}` of {}: {why}", call.name(), object.id),
+                message!(
+                    "`{call}` of {object}: {why}",
+                    call = call.name(),
+                    object = object.id,
+                    why
+                ),
             ))
         })
     }

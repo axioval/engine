@@ -109,7 +109,10 @@ impl RuleRecord {
             ..Self::default()
         };
         for (index, finding) in evaluation.findings().iter().enumerate() {
-            let message = format!("it reported `{}` about it", finding.message);
+            let message = message!(
+                "it reported `{message}` about it",
+                message = finding.message
+            );
             match &finding.scope {
                 Scope::Object(object) => {
                     record.failed.insert(object.clone());
@@ -241,7 +244,7 @@ impl RuleRecord {
             return Ok(true);
         }
         match open.get(&object.id) {
-            Some(why) => Err(format!("its selection is undecided: {why}")),
+            Some(why) => Err(message!("its selection is undecided: {why}", why)),
             None => Ok(false),
         }
     }
@@ -269,7 +272,7 @@ impl RuleRecord {
             return ObjectVerdict::NotSelected;
         }
         if let Some(why) = self.undecided.get(id) {
-            return ObjectVerdict::Undecided(format!("it was not evaluated: {why}"));
+            return ObjectVerdict::Undecided(message!("it was not evaluated: {why}", why));
         }
         let Some((selected, open)) = &self.selection else {
             return ObjectVerdict::Undecided("its selection was not recorded".into());
@@ -280,16 +283,22 @@ impl RuleRecord {
             return ObjectVerdict::NotSelected;
         }
         if let Some(why) = &self.project {
-            return ObjectVerdict::Undecided(format!("it reported about the whole model: {why}"));
+            return ObjectVerdict::Undecided(message!(
+                "it reported about the whole model: {why}",
+                why
+            ));
         }
         if let Some(why) = self.sources.get(&id.source) {
-            return ObjectVerdict::Undecided(format!(
-                "it reported about source `{}` as a whole: {why}",
-                id.source
+            return ObjectVerdict::Undecided(message!(
+                "it reported about source `{source}` as a whole: {why}",
+                source = id.source,
+                why
             ));
         }
         match doubt {
-            Some(why) => ObjectVerdict::Undecided(format!("its selection is undecided: {why}")),
+            Some(why) => {
+                ObjectVerdict::Undecided(message!("its selection is undecided: {why}", why))
+            }
             None => ObjectVerdict::Passed,
         }
     }
@@ -343,7 +352,10 @@ impl RuleOutcomes {
         let Some(record) = self.get(rule) else {
             return Err((
                 NotEvaluatedReason::InvalidDeclaration,
-                format!("the outcomes of rule `{rule}` are not available: it has not run before"),
+                message!(
+                    "the outcomes of rule `{rule}` are not available: it has not run before",
+                    rule
+                ),
             ));
         };
         match record.object(object) {
@@ -352,7 +364,12 @@ impl RuleOutcomes {
             ObjectVerdict::NotSelected => Ok(false),
             ObjectVerdict::Undecided(why) => Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("rule `{rule}` left {} undecided: {why}", object.id),
+                message!(
+                    "rule `{rule}` left {object} undecided: {why}",
+                    rule,
+                    object = object.id,
+                    why
+                ),
             )),
         }
     }
@@ -420,10 +437,10 @@ pub(crate) fn gate(parent: &RuleId, condition: GateCondition, verdict: RuleVerdi
         GateCondition::PassedObjects | GateCondition::FailedObjects => return Gate::Open,
     };
     match verdict {
-        RuleVerdict::Undecided => Gate::Undecided(format!(
-            "the rule runs only if rule `{parent}` {}, and `{parent}` left outcomes not \
-             evaluated without a finding, so whether it passed is undecided",
-            if wants == RuleVerdict::Passed {
+        RuleVerdict::Undecided => Gate::Undecided(message!(
+            "the rule runs only if rule `{parent}` {wants}, and `{parent}` left outcomes not evaluated without a finding, so whether it passed is undecided",
+            parent,
+            wants = if wants == RuleVerdict::Passed {
                 "passed"
             } else {
                 "failed"

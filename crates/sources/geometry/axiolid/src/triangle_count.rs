@@ -52,8 +52,10 @@ impl TriangleCountService for AxiolidTriangleCountService {
             return TriangleCount::try_new(object.clone(), 0, evidence(true));
         }
         if let Some((_, reason)) = self.geometry.unmeasured_of(object) {
-            return Err(TriangleCountError::Unavailable(format!(
-                "{object} has a body that was not meshed: {reason}"
+            return Err(TriangleCountError::Unavailable(message!(
+                "{object} has a body that was not meshed: {reason}",
+                object,
+                reason
             )));
         }
         let mesh = self
@@ -65,8 +67,9 @@ impl TriangleCountService for AxiolidTriangleCountService {
         // Bad indices or non-finite positions: the triangles are not all
         // triangles of a body, so their number is not its count.
         if !audit_mesh(mesh, tolerance).is_surface_usable() {
-            return Err(TriangleCountError::Unavailable(format!(
-                "the mesh of {object} cannot be read"
+            return Err(TriangleCountError::Unavailable(message!(
+                "the mesh of {object} cannot be read",
+                object
             )));
         }
         let fidelity = self

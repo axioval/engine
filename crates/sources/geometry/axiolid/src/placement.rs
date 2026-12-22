@@ -88,7 +88,11 @@ const STANDING_MARGIN_METRES: f64 = 1.0e-5;
 const VERIFY_SIDES: u32 = 64;
 
 fn unavailable(context: &str, error: impl std::fmt::Debug) -> FreeSpaceError {
-    FreeSpaceError::Unavailable(format!("{context}: {error:?}"))
+    FreeSpaceError::Unavailable(message!(
+        "{context}: {error}",
+        context,
+        error = format!("{:?}", error)
+    ))
 }
 
 /// How far a shadow the overlay refuses is grown before it joins an outer
@@ -2021,9 +2025,11 @@ pub(crate) const MORPHOLOGY_POINTS: usize = 200_000;
 fn within_budget<'a>(region: &'a Region, what: &str) -> Result<&'a Region, FreeSpaceError> {
     let corners = region_points(region);
     if corners > MORPHOLOGY_POINTS {
-        return Err(FreeSpaceError::Unavailable(format!(
-            "{what} has {corners} corners, more than the {MORPHOLOGY_POINTS} a disc search \
-             erodes or dilates"
+        return Err(FreeSpaceError::Unavailable(message!(
+            "{what} has {corners} corners, more than the {MORPHOLOGY_POINTS} a disc search erodes or dilates",
+            what,
+            corners,
+            MORPHOLOGY_POINTS
         )));
     }
     Ok(region)

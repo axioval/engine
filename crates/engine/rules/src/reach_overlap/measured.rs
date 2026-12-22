@@ -84,7 +84,7 @@ impl<'c> Height<'c> {
                     let (reason, why) = crate::orientation::extent_unavailable(&error);
                     (
                         reason,
-                        format!("the top of {object} cannot be measured: {why}"),
+                        message!("the top of {object} cannot be measured: {why}", object, why),
                     )
                 })?;
                 let top = extent.top();
@@ -100,7 +100,7 @@ impl<'c> Height<'c> {
 fn not_stated(property: PropertyRef<'_>, object: &ObjectId) -> Unavailable {
     (
         NotEvaluatedReason::IncompleteEvidence,
-        format!("{property} of {object} is not stated"),
+        message!("{property} of {object} is not stated", property, object),
     )
 }
 
@@ -147,11 +147,13 @@ impl Reaches {
                 let why = picked
                     .reasons
                     .get(object)
-                    .map_or_else(String::new, |(_, why)| format!(" ({why})"));
+                    .map_or_else(String::new, |(_, why)| message!(" ({why})", why));
                 (
                     object,
-                    Some(format!(
-                        "whether {object} is a counterpart is undecided{why}"
+                    Some(message!(
+                        "whether {object} is a counterpart is undecided{why}",
+                        object,
+                        why
                     )),
                 )
             });
@@ -200,10 +202,11 @@ fn overlap(own: &Disc, other: &Disc, counterpart: &ObjectId) -> Option<Result<()
     } else if gap.1 < touching {
         Some(Ok(()))
     } else {
-        Some(Err(format!(
-            "its disc and that of {counterpart} lie between {:.4} and {:.4} m apart, negative \
-             where they overlap",
-            gap.0, gap.1
+        Some(Err(message!(
+            "its disc and that of {counterpart} lie between {gap:.4} and {gap_2:.4} m apart, negative where they overlap",
+            counterpart,
+            gap = gap.0,
+            gap_2 = gap.1
         )))
     }
 }
@@ -242,7 +245,7 @@ fn pair(
     let doubt = match &counterpart.disc {
         Err((reason, why)) => {
             // Its reach is not known: the pair is open whatever else is.
-            let why = format!("the reach of {id} is not known: {why}");
+            let why = message!("the reach of {id} is not known: {why}", id, why);
             fields.extend(refused_field("overlaps", (reason.clone(), why.clone())));
             for name in ["depth", "difference"] {
                 fields.insert(name, MemberValue::Undecided { why: why.clone() });
@@ -300,7 +303,7 @@ fn pair(
                 rounding = length("rounding", &at, (allowed, allowed), true);
             }
             Err((reason, why)) => {
-                let why = format!("the elevation of {id} is not known: {why}");
+                let why = message!("the elevation of {id} is not known: {why}", id, why);
                 let [undecided, stated] = refused_field("difference", (reason.clone(), why));
                 difference = undecided.1;
                 fields.insert(stated.0, stated.1);

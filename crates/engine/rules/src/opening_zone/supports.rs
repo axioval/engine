@@ -1,6 +1,7 @@
 //! A host's supports and connecting members, and where they lie in its
 //! face.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -46,8 +47,9 @@ impl Reference {
         match value {
             "span" => Ok(Self::Span),
             "depth" => Ok(Self::Depth),
-            other => Err(invalid(format!(
-                "`support_distance_reference` `{other}` is unsupported; use `span` or `depth`"
+            other => Err(invalid(message!(
+                "`support_distance_reference` `{other}` is unsupported; use `span` or `depth`",
+                other
             ))),
         }
     }
@@ -161,19 +163,24 @@ impl SupportConfig<'_> {
         let floor = self.distance.unwrap_or(0.0);
         let low = floor.max(((extent - off).next_down() * ratio).next_down().max(0.0));
         let high = floor.max(((extent + off).next_up() * ratio).next_up());
-        let scaled = format!(
-            "{ratio} × the host's {} {}",
-            reference.noun(),
-            metres(extent)
+        let scaled = message!(
+            "{ratio} × the host's {noun} {extent}",
+            ratio,
+            noun = reference.noun(),
+            extent = metres(extent)
         );
         let why = match self.distance {
-            Some(fixed) => format!("the larger of {} and {scaled}", metres(fixed)),
+            Some(fixed) => message!(
+                "the larger of {fixed} and {scaled}",
+                fixed = metres(fixed),
+                scaled
+            ),
             None => scaled,
         };
         Some(Required {
             low,
             high,
-            text: format!("{} ({why})", shown(low, high)),
+            text: message!("{high} ({why})", high = shown(low, high), why),
         })
     }
 }
@@ -376,7 +383,7 @@ impl<'r, 'c> Supports<'r, 'c> {
             self.context
                 .project
                 .object(id)
-                .ok_or_else(|| invalid(format!("{id} is not in the project")))
+                .ok_or_else(|| invalid(message!("{id} is not in the project", id)))
                 .and_then(|object| Solid::member(self.context, object, "support"))
         })
     }
@@ -384,15 +391,17 @@ impl<'r, 'c> Supports<'r, 'c> {
     /// Judges an opening against the supports of its host: its distance
     /// from each along the length, and its clearance from each footprint,
     /// each requirement the rule makes once in that order.
+    #[allow(clippy::too_many_lines)]
     pub(super) fn judge(&self, opening: &Opening<'_>, host: &Host, axes: FaceAxes) -> Vec<Decided> {
         let found = match self.found(opening.host) {
             Ok(found) => found,
             Err((reason, message)) => {
                 return vec![Decided::Unfound((
                     reason,
-                    format!(
-                        "the supports of its host {} cannot be found: {message}",
-                        opening.host
+                    message!(
+                        "the supports of its host {host} cannot be found: {message}",
+                        host = opening.host,
+                        message
                     ),
                 ))];
             }
@@ -433,11 +442,13 @@ impl<'r, 'c> Supports<'r, 'c> {
                     } else {
                         "at most "
                     };
-                    format!(
-                        "opening is {bound}{} from support {} along its host {host_id}; {text} \
-                         required",
-                        metres(near),
-                        member.local_id,
+                    message!(
+                        "opening is {bound}{near} from support {member} along its host {host_id}; {text} required",
+                        bound,
+                        near = metres(near),
+                        member = member.local_id,
+                        host_id,
+                        text
                     )
                 },
                 what: "distance along its host from its supports",
@@ -462,21 +473,21 @@ impl<'r, 'c> Supports<'r, 'c> {
                     let exact =
                         opening_exact && footprint.length.is_exact() && footprint.height.is_exact();
                     if near < 0.0 {
-                        format!(
-                            "opening overlaps connecting member {} by {}{} in the face of its \
-                             host {host_id}",
-                            member.local_id,
-                            if exact { "" } else { "at least " },
-                            metres(-near)
+                        message!(
+                            "opening overlaps connecting member {member} by {exact}{near} in the face of its host {host_id}",
+                            member = member.local_id,
+                            exact = if exact { "" } else { "at least " },
+                            near = metres(-near),
+                            host_id
                         )
                     } else {
-                        format!(
-                            "opening is {}{} clear of connecting member {} in the face of its \
-                             host {host_id}; {} required",
-                            if exact { "" } else { "at most " },
-                            metres(near),
-                            member.local_id,
-                            metres(required)
+                        message!(
+                            "opening is {exact}{near} clear of connecting member {member} in the face of its host {host_id}; {required} required",
+                            exact = if exact { "" } else { "at most " },
+                            near = metres(near),
+                            member = member.local_id,
+                            host_id,
+                            required = metres(required)
                         )
                     }
                 },
@@ -520,14 +531,18 @@ impl Check<'_> {
                     Some(near) => sure.push((member, near, footprint, solid)),
                     None if (self.clear)(footprint) => {}
                     None if member.decided => {
-                        unknown.push(format!("{} ({})", member.id, self.bounds));
+                        unknown.push(message!(
+                            "{member} ({bounds})",
+                            member = member.id,
+                            bounds = self.bounds
+                        ));
                     }
-                    None => unknown.push(format!(
-                        "{} (whether it is a selected support of the host is undecided)",
-                        member.id
+                    None => unknown.push(message!(
+                        "{member} (whether it is a selected support of the host is undecided)",
+                        member = member.id
                     )),
                 },
-                Err(why) => unknown.push(format!("{} ({why})", member.id)),
+                Err(why) => unknown.push(message!("{member} ({why})", member = member.id, why)),
             }
         }
         let Some((nearest, near, footprint, _)) = sure
@@ -537,11 +552,11 @@ impl Check<'_> {
             if unknown.is_empty() {
                 return Decided::Pass;
             }
-            return Decided::Open(format!(
-                "its {} may be under {}: {}",
-                self.what,
-                self.required,
-                unknown.join("; ")
+            return Decided::Open(message!(
+                "its {what} may be under {required}: {unknown}",
+                what = self.what,
+                required = self.required,
+                unknown = unknown.listed("; ")
             ));
         };
         let mut evidence = found.evidence.clone();

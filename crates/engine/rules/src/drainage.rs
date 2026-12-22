@@ -76,7 +76,10 @@ fn trace(
     service.measure_drainage(&request).map_err(|error| {
         (
             proximity_reason(&error),
-            format!("how water runs off its top could not be traced: {error}"),
+            message!(
+                "how water runs off its top could not be traced: {error}",
+                error
+            ),
         )
     })
 }
@@ -151,9 +154,9 @@ fn drainage(
     if !possible.is_empty() {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "whether {} takes water is undecided, so where the longest path ends is unknown",
-                possible[0]
+            message!(
+                "whether {possible} takes water is undecided, so where the longest path ends is unknown",
+                possible = possible[0]
             ),
         ));
     }

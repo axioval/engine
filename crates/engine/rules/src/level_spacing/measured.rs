@@ -150,17 +150,17 @@ fn one_reached<'a>(
     let (found, _) = traversal.related(context, object, &everything)?;
     match found.as_slice() {
         [] => Ok(None),
-        [one] => {
-            Ok(Some(context.project.object(one).ok_or_else(|| {
-                invalid(format!("{one} is not in the project"))
-            })?))
-        }
+        [one] => Ok(Some(context.project.object(one).ok_or_else(|| {
+            invalid(message!("{one} is not in the project", one))
+        })?)),
         several => Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "{object} reaches {} {what} via {}, not one",
-                several.len(),
-                traversal.relationship
+            message!(
+                "{object} reaches {several_count} {what} via {relationship}, not one",
+                object,
+                several_count = several.len(),
+                what,
+                relationship = traversal.relationship
             ),
         )),
     }
@@ -185,7 +185,10 @@ fn peers<'a>(
     if let Some(outcome) = outcomes.not_evaluated_outcomes().first() {
         return Err((
             outcome.reason().clone(),
-            format!("level selection is undecided: {}", outcome.message()),
+            message!(
+                "level selection is undecided: {message}",
+                message = outcome.message()
+            ),
         ));
     }
     let reached = candidates
@@ -214,7 +217,7 @@ impl LevelMeasures {
     ) -> Result<Measurement, Unavailable> {
         let locator = format!("{}:{object}", call.name());
         let absent = |why: &str| Measurement::Absent {
-            locator: format!("{locator}: {why}"),
+            locator: message!("{locator}: {why}", locator, why),
         };
         let level = match steps(call, "path") {
             None => object.clone(),
@@ -284,7 +287,7 @@ impl LevelMeasures {
     ) -> Result<Measurement, Unavailable> {
         let locator = format!("{}:{object}", call.name());
         let absent = |why: &str| Measurement::Absent {
-            locator: format!("{locator}: {why}"),
+            locator: message!("{locator}: {why}", locator, why),
         };
         let Some(spaces) = steps(call, "spaces") else {
             return Err(invalid("`spaces` is required"));
@@ -334,10 +337,10 @@ impl LevelMeasures {
             )),
             None => Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "no space of level {} has an exact {} elevation to compare with",
-                    level.id,
-                    if top { "top" } else { "bottom" }
+                message!(
+                    "no space of level {level} has an exact {top} elevation to compare with",
+                    level = level.id,
+                    top = if top { "top" } else { "bottom" }
                 ),
             )),
         }

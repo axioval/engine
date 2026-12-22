@@ -25,11 +25,11 @@ use crate::MetricDirection;
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum VerticalExtentError {
     /// The service holds no geometry for this object.
-    #[error("no geometry for `{0}`")]
+    #[error("{}", message!("no geometry for `{value}`", value = _0))]
     UnknownObject(ObjectId),
     /// The geometry could not be measured, for example a body the host could
     /// not mesh, or an object declared to have no body.
-    #[error("vertical extent unavailable: {0}")]
+    #[error("{}", message!("vertical extent unavailable: {value}", value = _0))]
     Unavailable(String),
     /// An elevation is non-finite, its bounds are reversed, the bottom lies
     /// above the top, or the extent names another object.

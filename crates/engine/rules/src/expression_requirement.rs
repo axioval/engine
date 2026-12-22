@@ -1,6 +1,7 @@
 //! A requirement stated as an expression over each selected object.
 
 use axioval_engine::expression::{Evaluation, NotEvaluated, Reason, Value, evaluate};
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
 
 use axioval_engine::draft::{ExpressionTraces, ObjectTrace};
@@ -135,14 +136,15 @@ fn judge(
             };
             let message = match rule.parameters.get(MESSAGE) {
                 Some(ParameterValue::String { value: template }) => render(template, &labelled),
-                _ if result.outcome == Ok(Value::Null) => format!(
-                    "requirement cannot be confirmed: {failed} is null, as a value \
-                     it needs is stated absent{}",
-                    read_values(&result)
+                _ if result.outcome == Ok(Value::Null) => message!(
+                    "requirement cannot be confirmed: {failed} is null, as a value it needs is stated absent{result}",
+                    failed,
+                    result = read_values(&result)
                 ),
-                _ => format!(
-                    "requirement does not hold: {failed} is false{}",
-                    read_values(&result)
+                _ => message!(
+                    "requirement does not hold: {failed} is false{result}",
+                    failed,
+                    result = read_values(&result)
                 ),
             };
             // What the measured values bound from the rule were
@@ -157,9 +159,9 @@ fn judge(
         Ok(other) => evaluation.push_object_not_evaluated(
             object.id.clone(),
             NotEvaluatedReason::InvalidDeclaration,
-            format!(
-                "expression: the requirement is {}, not a truth",
-                other.kind()
+            message!(
+                "expression: the requirement is {kind}, not a truth",
+                kind = other.kind()
             ),
         ),
         Err(why) => {
@@ -170,7 +172,11 @@ fn judge(
             evaluation.push_object_not_evaluated_explained(
                 object.id.clone(),
                 reason,
-                format!("expression: {why}{}", read_values(&result)),
+                message!(
+                    "expression: {why}{result}",
+                    why,
+                    result = read_values(&result)
+                ),
                 result.explain(&why.path),
             );
         }
@@ -197,7 +203,7 @@ fn render(template: &str, labelled: &BTreeMap<String, String>) -> String {
     for (label, value) in labelled {
         message = message.replace(&format!("{{{label}}}"), value);
     }
-    message
+    axioval_ir::wording::authored(message)
 }
 
 /// Every labelled subexpression's value as the evaluation shows it (an
@@ -254,7 +260,7 @@ fn descend(
 ) -> (String, String) {
     let name = match expression.label() {
         Some(label) => format!("`{label}`"),
-        None => format!("`{path}` ({})", expression.kind()),
+        None => message!("`{path}` ({kind})", path, kind = expression.kind()),
     };
     let is = |path: &str, wanted: &str| value(path).as_deref() == Some(wanted);
     let here = || (path.to_owned(), name.clone());
@@ -307,14 +313,29 @@ fn read_values(evaluation: &Evaluation) -> String {
                 column,
                 at,
             } => match at {
-                None => format!("catalogue {catalogue}[{key}].{column}"),
-                Some(at) => format!("catalogue {catalogue}[{key} at {at}].{column}"),
+                None => message!(
+                    "catalogue {catalogue}[{key}].{column}",
+                    catalogue = axioval_ir::wording::Verbatim(catalogue),
+                    key = axioval_ir::wording::Verbatim(key),
+                    column = axioval_ir::wording::Verbatim(column)
+                ),
+                Some(at) => message!(
+                    "catalogue {catalogue}[{key} at {at}].{column}",
+                    catalogue = axioval_ir::wording::Verbatim(catalogue),
+                    key = axioval_ir::wording::Verbatim(key),
+                    at,
+                    column = axioval_ir::wording::Verbatim(column)
+                ),
             },
             // A context zone's statement, never the model's, by its id.
             axioval_engine::expression::Source::Zone { zone, value } => match value {
                 None if zone.is_empty() => continue,
-                None => format!("zone {zone}"),
-                Some(value) => format!("zone {zone}.{value}"),
+                None => message!("zone {zone}", zone),
+                Some(value) => message!(
+                    "zone {zone}.{value}",
+                    zone = axioval_ir::wording::Verbatim(zone),
+                    value = axioval_ir::wording::Verbatim(value)
+                ),
             },
             // Its members' values are cited, not listed; a value read within
             // a pair is shown by the pair's.
@@ -325,10 +346,10 @@ fn read_values(evaluation: &Evaluation) -> String {
                 if chosen.is_empty() {
                     continue;
                 }
-                let entry = format!(
-                    "{} chose {}",
-                    if *greatest { "argmax" } else { "argmin" },
-                    chosen.join(", ")
+                let entry = message!(
+                    "{greatest} chose {chosen}",
+                    greatest = if *greatest { "argmax" } else { "argmin" },
+                    chosen = chosen.listed(", ")
                 );
                 if !values.contains(&entry) {
                     values.push(entry);
@@ -340,7 +361,7 @@ fn read_values(evaluation: &Evaluation) -> String {
                 if chosen.is_empty() {
                     continue;
                 }
-                let entry = format!("pairs {}", chosen.join(", "));
+                let entry = message!("pairs {chosen}", chosen = chosen.listed(", "));
                 if !values.contains(&entry) {
                     values.push(entry);
                 }
@@ -358,9 +379,9 @@ fn read_values(evaluation: &Evaluation) -> String {
         };
         let value = match &read.leaf.value {
             Ok(value) => value.to_string(),
-            Err(why) => format!("unreadable ({why})"),
+            Err(why) => message!("unreadable ({why})", why),
         };
-        let entry = format!("{source} = {value}");
+        let entry = message!("{source} = {value}", source, value);
         if !values.contains(&entry) {
             values.push(entry);
         }
@@ -368,7 +389,7 @@ fn read_values(evaluation: &Evaluation) -> String {
     if values.is_empty() {
         String::new()
     } else {
-        format!("; read {}", values.join(", "))
+        message!("; read {values}", values = values.listed(", "))
     }
 }
 

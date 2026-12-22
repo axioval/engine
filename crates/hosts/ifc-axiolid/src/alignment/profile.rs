@@ -146,7 +146,11 @@ impl Law<'_> {
             }
             Law::Arc { law, origin } => {
                 let grade = elevation_grade(law, at - origin).map_err(|error| {
-                    format!("the vertical arc has no grade at {at} m ({error})")
+                    message!(
+                        "the vertical arc has no grade at {at} m ({error})",
+                        at,
+                        error
+                    )
                 })?;
                 Ok(widen((grade, grade)))
             }
@@ -306,9 +310,9 @@ fn ends(segment: &CantSegment) -> Result<(Bounds, Bounds), String> {
         (Some(left), Some(right)) => difference(left, right),
         (None, None) => start,
         _ => {
-            return Err(format!(
-                "cant segment {} states one end cant without the other",
-                segment.entity
+            return Err(message!(
+                "cant segment {entity} states one end cant without the other",
+                entity = segment.entity
             ));
         }
     };
@@ -334,8 +338,13 @@ fn cant(segment: &CantSegment, rail: f64, at: f64) -> Result<(f64, f64), String>
         let value = rail * psi.sin();
         return Ok(widen((value, value)));
     }
-    let rails = ifc_alignment::cant_at(segment, xi, Some(rail))
-        .map_err(|error| format!("cant segment {} cannot be read ({error})", segment.entity))?;
+    let rails = ifc_alignment::cant_at(segment, xi, Some(rail)).map_err(|error| {
+        message!(
+            "cant segment {entity} cannot be read ({error})",
+            entity = segment.entity,
+            error
+        )
+    })?;
     let value = rails.left - rails.right;
     Ok(widen((value, value)))
 }
@@ -372,9 +381,9 @@ fn cant_rate(segment: &CantSegment, rail: f64, (a, b): (f64, f64)) -> Result<(f6
         ),
         CantSegmentType::VienneseBend => {
             if !(rail.is_finite() && rail > 0.0) || start.0.abs() > rail || end.0.abs() > rail {
-                return Err(format!(
-                    "Viennese bend {} has no cant within its rail head distance",
-                    segment.entity
+                return Err(message!(
+                    "Viennese bend {entity} has no cant within its rail head distance",
+                    entity = segment.entity
                 ));
             }
             // dD/dd = b cos(psi) (psi2 - psi1) blend'(xi) / L, with psi
@@ -396,10 +405,10 @@ fn cant_rate(segment: &CantSegment, rail: f64, (a, b): (f64, f64)) -> Result<(f6
             )
         }
         other => {
-            return Err(format!(
-                "cant segment {} follows a law ({other:?}) whose rate has no certified bound \
-                 here",
-                segment.entity
+            return Err(message!(
+                "cant segment {entity} follows a law ({other}) whose rate has no certified bound here",
+                entity = segment.entity,
+                other = format!("{:?}", other)
             ));
         }
     })
@@ -608,7 +617,7 @@ pub(super) fn vertical_curvature(
             out = Some(out.map_or(value, |seen| (seen.0.min(value.0), seen.1.max(value.1))));
         }
     }
-    out.ok_or_else(|| format!("no vertical segment states [{a}, {b}] m along it"))
+    out.ok_or_else(|| message!("no vertical segment states [{a}, {b}] m along it", a, b))
 }
 
 /// The leaves of the signed cant of `layout`.
@@ -642,7 +651,11 @@ impl Centreline {
         {
             None => Ok(at),
             Some(stationing) => stationing.station_at(at).map_err(|error| {
-                AlignmentError::Unavailable(format!("no station labels {at} m along it ({error})"))
+                AlignmentError::Unavailable(message!(
+                    "no station labels {at} m along it ({error})",
+                    at,
+                    error
+                ))
             }),
         }
     }
@@ -683,9 +696,10 @@ impl Centreline {
                 continue;
             }
             if low > covered + RESOLUTION {
-                return Err(unavailable(format!(
-                    "nothing of {} states it at {covered} m along it",
-                    self.locator
+                return Err(unavailable(message!(
+                    "nothing of {locator} states it at {covered} m along it",
+                    locator = self.locator,
+                    covered
                 )));
             }
             // Seams written as sums may differ by rounding: snap to the
@@ -701,8 +715,10 @@ impl Centreline {
                     let width = pair[1] - pair[0];
                     let count = (width / step).ceil().max(1.0);
                     if count > 1.0e5 {
-                        return Err(unavailable(format!(
-                            "a step of {step} m samples more than {PIECES} pieces"
+                        return Err(unavailable(message!(
+                            "a step of {step} m samples more than {PIECES} pieces",
+                            step,
+                            PIECES
                         )));
                     }
                     let mut k = 1.0;
@@ -718,16 +734,18 @@ impl Centreline {
                 cuts.push((index, pair[0], pair[1]));
             }
             if cuts.len() > PIECES {
-                return Err(unavailable(format!(
-                    "the range holds more than {PIECES} pieces"
+                return Err(unavailable(message!(
+                    "the range holds more than {PIECES} pieces",
+                    PIECES
                 )));
             }
             covered = high;
         }
         if cuts.is_empty() || (!point && covered + RESOLUTION < to) {
-            return Err(unavailable(format!(
-                "nothing of {} states it at {covered} m along it",
-                self.locator
+            return Err(unavailable(message!(
+                "nothing of {locator} states it at {covered} m along it",
+                locator = self.locator,
+                covered
             )));
         }
         let mut pieces = Vec::with_capacity(cuts.len());
@@ -764,10 +782,11 @@ impl IfcAlignmentService {
             .transpose()?
             .unwrap_or(centreline.length);
         if from > to {
-            return Err(AlignmentError::Unavailable(format!(
-                "station {} lies beyond station {} along {alignment}",
-                request.from().unwrap_or(0.0),
-                request.to().unwrap_or(0.0)
+            return Err(AlignmentError::Unavailable(message!(
+                "station {from} lies beyond station {to} along {alignment}",
+                from = request.from().unwrap_or(0.0),
+                to = request.to().unwrap_or(0.0),
+                alignment
             )));
         }
         let elevated = centreline.elevated();
@@ -796,7 +815,10 @@ impl IfcAlignmentService {
                     .as_ref()
                     .map_err(|reason| unavailable(reason.clone()))?;
                 let Some(layout) = layout else {
-                    let locator = format!("{} states no cant layout", centreline.locator);
+                    let locator = message!(
+                        "{locator} states no cant layout",
+                        locator = centreline.locator
+                    );
                     return AlignmentProfile::try_new(
                         request.clone(),
                         None,
@@ -814,8 +836,9 @@ impl IfcAlignmentService {
         let mut pieces = centreline.pieces(&leaves, (from, to), request.step())?;
         if let Some((rail, ratio)) = rail {
             if ratio && !(rail.is_finite() && rail > 0.0) {
-                return Err(unavailable(format!(
-                    "the cant layout of {alignment} states no positive rail head distance"
+                return Err(unavailable(message!(
+                    "the cant layout of {alignment} states no positive rail head distance",
+                    alignment
                 )));
             }
             let mut unsigned = Vec::with_capacity(pieces.len());
@@ -833,11 +856,9 @@ impl IfcAlignmentService {
             piece.start().is_exact() && piece.end().is_exact() && piece.rate().is_exact()
         });
         let locator = format!(
-            "{what} of {} from {} m to {} m along it, {} pieces",
-            centreline.locator,
-            from,
-            to,
-            pieces.len()
+            "{what} of {locator} from {from} m to {to} m along it, {pieces} pieces",
+            locator = centreline.locator,
+            pieces = pieces.len()
         );
         AlignmentProfile::try_new(
             request.clone(),

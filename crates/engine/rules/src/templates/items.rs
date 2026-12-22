@@ -20,6 +20,8 @@ use axioval_engine::template::{
 };
 use axioval_engine::{MeasuredMember, Measurement, MemberValue};
 use axioval_ir::contract::{ParameterValue, ScalarValue};
+use axioval_ir::wording;
+use axioval_ir::wording::Listed as _;
 use axioval_ir::{Evidence, NotEvaluatedReason, Object, ObjectId};
 
 use super::{Constant, Outcome, Plan, Read, placeholder};
@@ -134,22 +136,7 @@ impl<'p, 't> Scope<'_, 'p, 't> {
 
     /// `template` with its placeholders rendered.
     fn render(&self, template: &str) -> String {
-        let mut out = String::with_capacity(template.len() * 2);
-        let mut rest = template;
-        while let Some(open) = rest.find('{') {
-            let Some(close) = rest[open..].find('}') else {
-                break;
-            };
-            out.push_str(&rest[..open]);
-            let key = &rest[open + 1..open + close];
-            match self.placeholder(key) {
-                Some(text) => out.push_str(&text),
-                None => out.push_str(&rest[open..=open + close]),
-            }
-            rest = &rest[open + close + 1..];
-        }
-        out.push_str(rest);
-        out
+        wording::fill(template, |key| self.placeholder(key))
     }
 
     fn placeholder(&self, key: &str) -> Option<String> {
@@ -163,8 +150,8 @@ impl<'p, 't> Scope<'_, 'p, 't> {
                 return Some(text.clone());
             }
             match (name, self.place) {
-                ("index", Some((index, _))) => return Some(index.to_string()),
-                ("count", Some((_, count))) => return Some(count.to_string()),
+                ("index", Some((index, _))) => return Some(wording::number_text(index)),
+                ("count", Some((_, count))) => return Some(wording::number_text(count)),
                 _ => {}
             }
             let mut texts = self
@@ -209,7 +196,7 @@ impl<'p, 't> Scope<'_, 'p, 't> {
                             .iter()
                             .map(ToString::to_string)
                             .collect::<Vec<_>>()
-                            .join(if format == "and" { " and " } else { ", " }),
+                            .listed(if format == "and" { " and " } else { ", " }),
                     );
                 }
                 Field::Number(span) => return Some(show(span, unit.unwrap_or(ItemUnit::Length))),
@@ -259,11 +246,13 @@ fn applies(plan: &Plan<'_>, applies: &Applies) -> bool {
 fn point(value: f64, unit: ItemUnit) -> String {
     match unit {
         ItemUnit::Length => metres(value),
-        ItemUnit::Degrees => format!("{}°", (value.to_degrees() * 1e4).round() / 1e4),
-        ItemUnit::Ratio => format!("{}", (value * 1e6).round() / 1e6),
+        ItemUnit::Degrees => {
+            axioval_ir::wording::attached((value.to_degrees() * 1e4).round() / 1e4, "°")
+        }
+        ItemUnit::Ratio => wording::number_text((value * 1e6).round() / 1e6),
         #[allow(clippy::cast_possible_truncation)]
-        ItemUnit::Count => format!("{}", value.round() as i64),
-        ItemUnit::Area => format!("{}", (value * 1e4).round() / 1e4),
+        ItemUnit::Count => wording::number_text(value.round() as i64),
+        ItemUnit::Area => wording::number_text((value * 1e4).round() / 1e4),
     }
 }
 
@@ -276,7 +265,7 @@ fn show((lower, upper): Span, unit: ItemUnit) -> String {
     if low == high {
         low
     } else {
-        format!("between {low} and {high}")
+        message!("between {low} and {high}", low, high)
     }
 }
 
@@ -285,10 +274,14 @@ fn show((lower, upper): Span, unit: ItemUnit) -> String {
 fn bound_words(minimum: Option<f64>, maximum: Option<f64>, unit: ItemUnit) -> String {
     match (minimum, maximum) {
         (Some(minimum), Some(maximum)) => {
-            format!("{} to {}", point(minimum, unit), point(maximum, unit))
+            message!(
+                "{unit} to {unit_2}",
+                unit = point(minimum, unit),
+                unit_2 = point(maximum, unit)
+            )
         }
-        (Some(minimum), None) => format!("at least {}", point(minimum, unit)),
-        (None, Some(maximum)) => format!("at most {}", point(maximum, unit)),
+        (Some(minimum), None) => message!("at least {unit}", unit = point(minimum, unit)),
+        (None, Some(maximum)) => message!("at most {unit}", unit = point(maximum, unit)),
         (None, None) => String::new(),
     }
 }
@@ -305,8 +298,8 @@ fn plain_bound(
 ) -> String {
     let below = below.unwrap_or_else(|| minimum.is_some_and(|(low, _)| lower < low));
     match (minimum, maximum) {
-        (Some((low, _)), _) if below || maximum.is_none() => format!("at least {low}"),
-        (_, Some((_, high))) => format!("at most {high}"),
+        (Some((low, _)), _) if below || maximum.is_none() => message!("at least {low}", low),
+        (_, Some((_, high))) => message!("at most {high}", high),
         _ => String::new(),
     }
 }
@@ -604,7 +597,7 @@ fn joined(outcomes: Vec<Outcome>, separator: &str) -> Outcome {
     }
     Outcome::Finding {
         severity: None,
-        message: messages.join(separator),
+        message: messages.listed(separator),
         evidence: cited,
         related: relating,
         deviation: deviations
@@ -880,7 +873,7 @@ fn combine(
     // Worded over the first item: what every item shares (its row).
     let mut whole = scope.with(members.first());
     if !messages.is_empty() {
-        whole.named("findings", messages.join(combined.separator));
+        whole.named("findings", messages.listed(combined.separator));
         related.sort();
         related.dedup();
         return vec![Outcome::Finding {
@@ -901,7 +894,7 @@ fn combine(
             .into_iter()
             .map(|(_, message)| message)
             .collect::<Vec<_>>()
-            .join(combined.separator),
+            .listed(combined.separator),
     );
     vec![Outcome::Open(reason, whole.render(combined.open))]
 }
@@ -1123,9 +1116,10 @@ fn guarded(scope: &Scope<'_, '_, '_>, guard: &Guard, listed: &[Evidence], object
         }
         Field::Missing => Stop::Here(Some(Outcome::Open(
             NotEvaluatedReason::InvalidEvidence,
-            format!(
-                "the members of `{}` state no `{}`",
-                scope.items.list, guard.field
+            message!(
+                "the members of `{list}` state no `{field}`",
+                list = scope.items.list,
+                field = guard.field
             ),
         ))),
         Field::Null => null(scope, guard.null, listed, object),
@@ -1224,9 +1218,10 @@ fn test_item(
             }
             _ => Outcome::Open(
                 NotEvaluatedReason::InvalidEvidence,
-                format!(
-                    "`{value}` of the members of `{}` is no truth",
-                    scope.items.list
+                message!(
+                    "`{value}` of the members of `{list}` is no truth",
+                    value,
+                    list = scope.items.list
                 ),
             ),
         },
@@ -1247,7 +1242,7 @@ fn test_item(
                 .iter()
                 .map(|words| scope.render(words))
                 .collect::<Vec<_>>()
-                .join(" and ");
+                .listed(" and ");
             scope.named("requirements", requirements);
             scope.named(
                 "bound",
@@ -1282,9 +1277,10 @@ fn test_item(
                 _ => {
                     return Outcome::Open(
                         NotEvaluatedReason::InvalidEvidence,
-                        format!(
-                            "`{}` of the members of `{}` is no number",
-                            range.value, scope.items.list
+                        message!(
+                            "`{range}` of the members of `{list}` is no number",
+                            range = range.value,
+                            list = scope.items.list
                         ),
                     );
                 }
@@ -1369,13 +1365,17 @@ fn judge_rows(
             let Some(limit) = cell(row, column.column) else {
                 continue;
             };
-            described.push_str(&column.words.replace("{}", &point(limit, column.unit)));
+            wording::append(
+                &mut described,
+                &wording::fill(column.words, |_| Some(point(limit, column.unit))),
+            );
             let Field::Number((lower, upper)) = field(member, column.value) else {
                 return Outcome::Open(
                     NotEvaluatedReason::InvalidEvidence,
-                    format!(
-                        "`{}` of the members of `{}` is no number",
-                        column.value, scope.items.list
+                    message!(
+                        "`{column}` of the members of `{list}` is no number",
+                        column = column.value,
+                        list = scope.items.list
                     ),
                 );
             };
@@ -1416,7 +1416,7 @@ fn judge_rows(
         return Outcome::Passed;
     }
     let mut scope = scope.with(Some(member));
-    scope.named("rows", words.join(rows.joiner));
+    scope.named("rows", words.listed(rows.joiner));
     if verdicts.iter().all(|verdict| *verdict == Some(false)) {
         let graded = scope.plan.template.grades;
         Outcome::Finding {
@@ -1481,9 +1481,10 @@ fn judge_every(
             _ => {
                 return Outcome::Open(
                     NotEvaluatedReason::InvalidEvidence,
-                    format!(
-                        "`{}` of the members of `{}` is no number",
-                        range.value, scope.items.list
+                    message!(
+                        "`{range}` of the members of `{list}` is no number",
+                        range = range.value,
+                        list = scope.items.list
                     ),
                 );
             }
@@ -1518,7 +1519,7 @@ fn judge_every(
         }
     }
     if !failing.is_empty() {
-        scope.named("failing", failing.join(", "));
+        scope.named("failing", failing.listed(", "));
         let graded = scope.plan.template.grades && range.grade;
         return Outcome::Finding {
             severity: None,
@@ -1538,16 +1539,16 @@ fn judge_every(
         } => {
             let mut parts = Vec::new();
             if !straddling.is_empty() {
-                scope.named("items", straddling.join(", "));
+                scope.named("items", straddling.listed(", "));
                 parts.push(scope.render(straddles));
             }
             if !unmeasured.is_empty() {
-                scope.named("items", unmeasured.join(", "));
+                scope.named("items", unmeasured.listed(", "));
                 parts.push(scope.render(unmeasured_words));
             }
-            open(parts.join("; "))
+            open(parts.listed("; "))
         }
-        OpenItems::Each { .. } => open(open_items.join("; ")),
+        OpenItems::Each { .. } => open(open_items.listed("; ")),
     }
 }
 
@@ -1567,12 +1568,36 @@ fn unsure(member: &MeasuredMember) -> Option<&str> {
     })
 }
 
+/// The names of a template's items that count them, without the count: how
+/// an item not surely there is named.
+const UNCOUNTED: [&str; 8] = [
+    "going {index}",
+    "leaf {index}",
+    "member {index}",
+    "nosing {index}",
+    "riser {index}",
+    "run width {index}",
+    "step length (2r + g) {index}",
+    "winder angle {index}",
+];
+
+/// `name` without the count it ends in.
+fn uncounted(name: &str) -> &str {
+    let short = name.strip_suffix(" of {count}").unwrap_or(name);
+    debug_assert!(short == name || UNCOUNTED.contains(&short), "{short}");
+    short
+}
+
 /// An item's name; one not surely there is counted out of nothing, and says
 /// why.
 fn named(item: &Scope<'_, '_, '_>, member: &MeasuredMember, name: &str) -> String {
     match unsure(member) {
         None => item.render(name),
-        Some(why) => format!("{} ({why})", item.render(&name.replace(" of {count}", ""))),
+        Some(why) => message!(
+            "{replace} ({why})",
+            replace = item.render(uncounted(name)),
+            why
+        ),
     }
 }
 
@@ -1601,7 +1626,7 @@ fn judge_truths(
         }
     }
     if !failing.is_empty() {
-        scope.named("failing", failing.join(", "));
+        scope.named("failing", failing.listed(", "));
         return Outcome::Finding {
             severity: None,
             message: scope.render(truths.fail),
@@ -1613,7 +1638,7 @@ fn judge_truths(
     if unknown.is_empty() {
         return Outcome::Passed;
     }
-    scope.named("items", unknown.join(truths.joiner));
+    scope.named("items", unknown.listed(truths.joiner));
     open(scope.render(truths.undecided))
 }
 
@@ -1663,7 +1688,7 @@ fn judge_any(
     if failing.is_empty() {
         return Outcome::Passed;
     }
-    scope.named("failing", failing.join(", "));
+    scope.named("failing", failing.listed(", "));
     Outcome::Finding {
         message: scope.render(any.fail),
         evidence: cited(&scope, listed, object),
@@ -1716,7 +1741,7 @@ fn judge_spread(
             }
         })
         .collect::<Vec<_>>()
-        .join(", ");
+        .listed(", ");
     scope.named("values", listed_values);
     scope.named("spread", show((lower, upper), unit));
     scope.named("tolerance", point(tolerance, unit));
@@ -1822,7 +1847,7 @@ fn judge_least(
             witness: None,
         });
     }
-    scope.named("unknown", unknown.join("; "));
+    scope.named("unknown", unknown.listed("; "));
     scope.named(
         "some",
         if unknown.len() == 1 {

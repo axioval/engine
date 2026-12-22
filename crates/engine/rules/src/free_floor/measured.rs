@@ -116,7 +116,7 @@ fn search(
     context: &RuleContext<'_>,
 ) -> Result<Search, Unavailable> {
     let required =
-        |key: &str| length(call, key).ok_or_else(|| invalid(format!("`{key}` is required")));
+        |key: &str| length(call, key).ok_or_else(|| invalid(message!("`{key}` is required", key)));
     let height = required(keys.height)?;
     let shape = if call.choice("shape") == Some("rectangle") {
         let shape = BoxClearance::try_new(required(keys.width)?, required(keys.length)?, height)
@@ -208,7 +208,7 @@ fn placed(
     let space = context
         .project
         .object(object)
-        .ok_or_else(|| invalid(format!("{object} is not in the project")))?;
+        .ok_or_else(|| invalid(message!("{object} is not in the project", object)))?;
     Ok(memoized(call, keys, context)?.place(context, space))
 }
 
@@ -455,7 +455,15 @@ impl MeasuredProvider for PlacementMeasures {
         context: &RuleContext<'_>,
     ) -> Result<Vec<MeasuredMember>, PropertyResolutionError> {
         placements(call, object, context).map_err(|(reason, why)| {
-            resolution_error((reason, format!("`{}` of {object}: {why}", call.name())))
+            resolution_error((
+                reason,
+                message!(
+                    "`{call}` of {object}: {why}",
+                    call = call.name(),
+                    object,
+                    why
+                ),
+            ))
         })
     }
 }

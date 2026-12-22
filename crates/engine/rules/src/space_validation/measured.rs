@@ -113,7 +113,7 @@ fn elements<'c>(
         Some(_) => {
             return Err((
                 NotEvaluatedReason::InvalidDeclaration,
-                format!("`{key}` names no selection"),
+                message!("`{key}` names no selection", key),
             ));
         }
     };
@@ -124,7 +124,11 @@ fn elements<'c>(
         ));
         return Err((
             reason,
-            format!("{name} elements could not be selected: {message}"),
+            message!(
+                "{name} elements could not be selected: {message}",
+                name,
+                message
+            ),
         ));
     }
     Ok(if picked.matched.is_empty() {
@@ -321,7 +325,7 @@ fn value(
         }
         _ => Err((
             NotEvaluatedReason::InvalidDeclaration,
-            format!("`{}` is measured of the project", call.name()),
+            message!("`{call}` is measured of the project", call = call.name()),
         )),
     }
 }

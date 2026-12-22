@@ -67,7 +67,7 @@ impl Continuity<'_> {
             Err(_) => {
                 return Side::Broken(
                     Tri::Maybe,
-                    format!("cannot be put in order below {named}"),
+                    message!("cannot be put in order below {named}", named),
                     vec![],
                     vec![],
                 );
@@ -78,7 +78,7 @@ impl Continuity<'_> {
             Err(_) => {
                 return Side::Broken(
                     Tri::Maybe,
-                    format!("cannot be put in order above {named}"),
+                    message!("cannot be put in order above {named}", named),
                     vec![],
                     vec![],
                 );
@@ -93,9 +93,11 @@ impl Continuity<'_> {
             (None, None) => Side::Nothing,
             (Some(rail), None) | (None, Some(rail)) => Side::Broken(
                 sure,
-                format!(
-                    "runs along one {} only and stops at {named} ({rail})",
-                    self.noun
+                message!(
+                    "runs along one {noun} only and stops at {named} ({rail})",
+                    noun = self.noun,
+                    named,
+                    rail
                 ),
                 vec![],
                 vec![rail],
@@ -106,20 +108,24 @@ impl Continuity<'_> {
                     (Tri::Sure, _) => Side::Joined,
                     (Tri::No, false) => Side::Broken(
                         Tri::Sure,
-                        format!(
-                            "stops at {named}: {from} and {to} are not joined by selected rails \
-                             within {} of each other",
-                            metres(self.gap)
+                        message!(
+                            "stops at {named}: {from} and {to} are not joined by selected rails within {gap} of each other",
+                            named,
+                            from,
+                            to,
+                            gap = metres(self.gap)
                         ),
                         cited,
                         vec![from, to],
                     ),
                     _ => Side::Broken(
                         Tri::Maybe,
-                        format!(
-                            "may stop at {named}: whether {from} and {to} are joined by rails \
-                             within {} of each other is not decided",
-                            metres(self.gap)
+                        message!(
+                            "may stop at {named}: whether {from} and {to} are joined by rails within {gap} of each other is not decided",
+                            named,
+                            from,
+                            to,
+                            gap = metres(self.gap)
                         ),
                         cited,
                         vec![from, to],
@@ -239,7 +245,7 @@ pub(super) fn across_runs(
         Err((_, message)) => return vec![(Check::Undecided(message.clone()), vec![], vec![])],
     };
     let total = runs.len();
-    let label = |index: usize| format!("run {} of {total}", index + 1);
+    let label = |index: usize| message!("run {index} of {total}", index = index + 1, total);
     let measure = |index: usize| {
         let label = label(index);
         handrails::measure(
@@ -266,24 +272,17 @@ pub(super) fn across_runs(
     };
     let mut checks = Vec::new();
     for index in 1..total {
-        let named = format!(
-            "the landing between {} and {}",
-            label(index - 1),
-            label(index)
+        let named = message!(
+            "the landing between {index} and {index_2}",
+            index = label(index - 1),
+            index_2 = label(index)
         );
         let (arrives, starts) = (runs[index - 1].top(), runs[index].bottom());
         if arrives.lower_metres() - MEETING > starts.upper_metres()
             || starts.lower_metres() - MEETING > arrives.upper_metres()
         {
             checks.push((
-                Check::Undecided(format!(
-                    "{} arrives at {} and {} starts from {}, so the handrail across {named} is \
-                     not judged",
-                    label(index - 1),
-                    shown(arrives.lower_metres(), arrives.upper_metres()),
-                    label(index),
-                    shown(starts.lower_metres(), starts.upper_metres())
-                )),
+                Check::Undecided(message!("{index} arrives at {upper_metres} and {index_2} starts from {upper_metres_2}, so the handrail across {named} is not judged", index = label(index - 1), upper_metres = shown(arrives.lower_metres(), arrives.upper_metres()), index_2 = label(index), upper_metres_2 = shown(starts.lower_metres(), starts.upper_metres()), named)),
                 vec![],
                 vec![],
             ));
@@ -310,7 +309,11 @@ pub(super) fn across_runs(
                     }
                 };
             cited.extend(evidence.iter().cloned());
-            let message = format!("the handrail along the {words} side {message}");
+            let message = message!(
+                "the handrail along the {words} side {message}",
+                words,
+                message
+            );
             checks.push(match verdict {
                 Tri::Sure => (Check::Fail(message), cited, rails),
                 _ => (Check::Undecided(message), cited, rails),

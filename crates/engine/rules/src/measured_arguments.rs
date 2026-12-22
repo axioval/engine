@@ -10,6 +10,7 @@
 //! state, of another kind or not realisable, or a selection whose objects
 //! cannot all be listed) leaves the value not evaluated, never a default.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -231,9 +232,10 @@ fn selection_of_selected(
             None => {
                 return Err((
                     outcome.reason().clone(),
-                    format!(
-                        "the objects `@{parameter}` selects cannot all be listed: {}",
-                        outcome.message()
+                    message!(
+                        "the objects `@{parameter}` selects cannot all be listed: {message}",
+                        parameter,
+                        message = outcome.message()
                     ),
                 ));
             }
@@ -525,7 +527,7 @@ fn measure(
     (dimension, minimum): (QuantityDimension, f64),
     (plain, quantity, unit): (&str, &str, &str),
 ) -> Result<f64, Unavailable> {
-    let not = |what: &str| invalid(format!("{reference} is not {what}"));
+    let not = |what: &str| invalid(message!("{reference} is not {what}", reference, what));
     #[allow(clippy::cast_precision_loss)]
     let measured = match value {
         ParameterValue::Number { value } => *value,
@@ -537,8 +539,13 @@ fn measure(
         _ => return Err(not(plain)),
     };
     if !(measured.is_finite() && measured >= minimum) {
-        return Err(invalid(format!(
-            "{reference} is {measured} {unit}, not {quantity} of at least {minimum} {unit}"
+        return Err(invalid(message!(
+            "{reference} is {measured} {unit}, not {quantity} of at least {minimum} {unit}",
+            reference,
+            measured,
+            unit,
+            quantity,
+            minimum
         )));
     }
     Ok(measured)
@@ -556,7 +563,7 @@ fn bound(
 ) -> Result<MeasuredArgument, Unavailable> {
     // Worded only when a refusal needs it.
     let reference = Reference(parameter);
-    let not = |what: &str| invalid(format!("{reference} is not {what}"));
+    let not = |what: &str| invalid(message!("{reference} is not {what}", reference, what));
     Ok(match (kind, value) {
         (MeasuredParameterKind::Objects, ParameterValue::Selector { value: selector }) => {
             MeasuredArgument::Objects(match arguments {
@@ -573,14 +580,17 @@ fn bound(
         )?),
         (MeasuredParameterKind::Path, ParameterValue::StringList { value: steps }) => {
             if steps.is_empty() || steps.iter().any(|step| step.trim().is_empty()) {
-                return Err(invalid(format!("{reference} holds an empty step")));
+                return Err(invalid(message!(
+                    "{reference} holds an empty step",
+                    reference
+                )));
             }
             MeasuredArgument::Path(steps.iter().map(|step| step.trim().to_owned()).collect())
         }
         (MeasuredParameterKind::Choices { options }, ParameterValue::StringList { value }) => {
             MeasuredArgument::Choices(
                 axioval_ir::measured::choices(options, value.iter().map(String::as_str))
-                    .map_err(|why| invalid(format!("{reference}: {why}")))?,
+                    .map_err(|why| invalid(message!("{reference}: {why}", reference, why)))?,
             )
         }
         // Each path as the rule states it; an empty list states none.
@@ -598,7 +608,7 @@ fn bound(
         // A pattern binds exactly as stated: its spaces match spaces.
         (MeasuredParameterKind::Pattern, ParameterValue::String { value: text }) => {
             if text.is_empty() {
-                return Err(invalid(format!("{reference} is empty")));
+                return Err(invalid(message!("{reference} is empty", reference)));
             }
             MeasuredArgument::Text(text.clone())
         }
@@ -613,13 +623,17 @@ fn bound(
                     .iter()
                     .find(|option| option.eq_ignore_ascii_case(text.trim()))
                     .ok_or_else(|| {
-                        invalid(format!(
-                            "{reference} `{text}` is none of {}",
-                            options.join(", ")
+                        invalid(message!(
+                            "{reference} `{text}` is none of {options}",
+                            reference,
+                            text,
+                            options = options.listed(", ")
                         ))
                     })?,
             ),
-            _ if text.trim().is_empty() => return Err(invalid(format!("{reference} is empty"))),
+            _ if text.trim().is_empty() => {
+                return Err(invalid(message!("{reference} is empty", reference)));
+            }
             MeasuredParameterKind::Text => MeasuredArgument::Text(text.trim().to_owned()),
             _ => MeasuredArgument::SourceKind(text.trim().to_owned()),
         },
@@ -659,8 +673,11 @@ fn bound(
                 _ => return Err(not("a number")),
             };
             if !(number.is_finite() && number >= minimum) {
-                return Err(invalid(format!(
-                    "{reference} is {number}, not a number of at least {minimum}"
+                return Err(invalid(message!(
+                    "{reference} is {number}, not a number of at least {minimum}",
+                    reference,
+                    number,
+                    minimum
                 )));
             }
             MeasuredArgument::Number(number)
@@ -678,15 +695,20 @@ fn bound(
                 _ => return Err(not("a plane angle")),
             };
             if !(0.0..below).contains(&degrees) {
-                return Err(invalid(format!(
-                    "{reference} is {degrees} degrees, not an angle of at least 0 and below \
-                     {below} degrees"
+                return Err(invalid(message!(
+                    "{reference} is {degrees} degrees, not an angle of at least 0 and below {below} degrees",
+                    reference,
+                    degrees,
+                    below
                 )));
             }
             MeasuredArgument::Number(degrees)
         }
         (MeasuredParameterKind::Vector | MeasuredParameterKind::Polygon, _) => {
-            return Err(invalid(format!("{reference} names no value of a rule")));
+            return Err(invalid(message!(
+                "{reference} names no value of a rule",
+                reference
+            )));
         }
     })
 }
@@ -731,8 +753,9 @@ fn bind_references(
             },
             MeasuredArgument::Parameter(parameter) => {
                 let Some(parameters) = parameters else {
-                    return Err(invalid(format!(
-                        "`@{parameter}` names a rule parameter, which a selector never reads"
+                    return Err(invalid(message!(
+                        "`@{parameter}` names a rule parameter, which a selector never reads",
+                        parameter
                     )));
                 };
                 // A template's own selection, as `@selection`.
@@ -749,12 +772,15 @@ fn bind_references(
                     continue;
                 }
                 let value = parameters.get(parameter).ok_or_else(|| {
-                    invalid(format!("the rule states no parameter `{parameter}`"))
+                    invalid(message!(
+                        "the rule states no parameter `{parameter}`",
+                        parameter
+                    ))
                 })?;
                 let kind = call
                     .parameter(key)
                     .map(|declared| declared.kind)
-                    .ok_or_else(|| invalid(format!("`{key}` is no parameter")))?;
+                    .ok_or_else(|| invalid(message!("`{key}` is no parameter", key)))?;
                 bound(context, arguments, kind, parameter, value)?
             }
             _ => continue,
@@ -786,15 +812,18 @@ fn bind_values(
         let kind = call
             .parameter(key)
             .map(|declared| declared.kind)
-            .ok_or_else(|| invalid(format!("`{key}` is no parameter")))?;
+            .ok_or_else(|| invalid(message!("`{key}` is no parameter", key)))?;
         if parameter == axioval_engine::template::SELECTION
             || matches!(kind, MeasuredParameterKind::Objects)
         {
             continue;
         }
-        let value = parameters
-            .get(&parameter)
-            .ok_or_else(|| invalid(format!("the rule states no parameter `{parameter}`")))?;
+        let value = parameters.get(&parameter).ok_or_else(|| {
+            invalid(message!(
+                "the rule states no parameter `{parameter}`",
+                parameter
+            ))
+        })?;
         let argument = bound(context, None, kind, &parameter, value)?;
         call.bind(key, argument)
             .map_err(|error| (NotEvaluatedReason::InvalidDeclaration, error.to_string()))?;

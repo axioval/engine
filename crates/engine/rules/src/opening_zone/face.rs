@@ -88,8 +88,10 @@ impl Axis {
             "extrusion" => Ok(Self::Extrusion),
             "profile-x" => Ok(Self::ProfileX),
             "profile-y" => Ok(Self::ProfileY),
-            other => Err(invalid(format!(
-                "`{name}` `{other}` is unsupported; use `extrusion`, `profile-x` or `profile-y`"
+            other => Err(invalid(message!(
+                "`{name}` `{other}` is unsupported; use `extrusion`, `profile-x` or `profile-y`",
+                name,
+                other
             ))),
         }
     }
@@ -271,7 +273,7 @@ pub(crate) fn read_host(context: &RuleContext<'_>, id: &ObjectId) -> Result<Host
     let object = context
         .project
         .object(id)
-        .ok_or_else(|| invalid(format!("host {id} is not in the project")))?;
+        .ok_or_else(|| invalid(message!("host {id} is not in the project", id)))?;
     let mut body = BodyFacts::of(context, object)?;
     let host = (|| {
         let swept = swept(&mut body, "host")?;
@@ -318,7 +320,7 @@ pub(crate) fn read_host(context: &RuleContext<'_>, id: &ObjectId) -> Result<Host
             host.evidence = body.into_evidence();
             Ok(host)
         }
-        Err((reason, message)) => Err((reason, format!("host {id}: {message}"))),
+        Err((reason, message)) => Err((reason, message!("host {id}: {message}", id, message))),
     }
 }
 
@@ -468,7 +470,10 @@ impl Solid {
         let shape = exact_shape(&mut body, &family, "opening")?.ok_or_else(|| {
             (
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("the opening's `{family}` profile has no outline its extent is known for"),
+                message!(
+                    "the opening's `{family}` profile has no outline its extent is known for",
+                    family
+                ),
             )
         })?;
         Ok(Self {
@@ -574,24 +579,27 @@ pub(super) fn unswept(body: &mut BodyFacts<'_>, role: &str) -> Result<Option<Str
         None => {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("the {role} has no body"),
+                message!("the {role} has no body", role),
             ));
         }
         Some(1) => {}
         Some(count) => {
-            return Ok(Some(format!(
-                "the {role}'s body has {count} items; one straight extrusion is needed"
+            return Ok(Some(message!(
+                "the {role}'s body has {count} items; one straight extrusion is needed",
+                role,
+                count
             )));
         }
     }
-    not_extruded(body, &format!("the {role}'s body"))
+    not_extruded(body, &message!("the {role}'s body", role))
 }
 
 /// Why the item the facts are read of, named `what`, is no straight
 /// extrusion; `None` where it is one.
 fn not_extruded(body: &mut BodyFacts<'_>, what: &str) -> Result<Option<String>, Unavailable> {
     let kind = body.text("Kind")?.unwrap_or_else(|| "unstated".to_owned());
-    Ok((kind != "extrusion").then(|| format!("{what} is a `{kind}`, not a straight extrusion")))
+    Ok((kind != "extrusion")
+        .then(|| message!("{what} is a `{kind}`, not a straight extrusion", what, kind)))
 }
 
 /// Reads a straight extrusion of one item and its section frame.
@@ -713,7 +721,11 @@ fn boxed_section(
         other => {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("the {role}'s `{other}` profile states no outline to bound it by"),
+                message!(
+                    "the {role}'s `{other}` profile states no outline to bound it by",
+                    role,
+                    other
+                ),
             ));
         }
     })
@@ -757,7 +769,7 @@ fn l_outline(body: &mut BodyFacts<'_>) -> Result<Option<Polygon>, Unavailable> {
     .map_err(|message| {
         (
             NotEvaluatedReason::InvalidEvidence,
-            format!("the host's L section is not one region: {message}"),
+            message!("the host's L section is not one region: {message}", message),
         )
     })
 }
@@ -773,11 +785,12 @@ fn polygon(body: &mut BodyFacts<'_>, family: &str, role: &str) -> Result<Polygon
         if x.len() != y.len() {
             return Err((
                 NotEvaluatedReason::InvalidEvidence,
-                format!(
-                    "the {role}'s `Profile.{prefix}OutlineX` has {} coordinates, \
-                     `Profile.{prefix}OutlineY` {}",
-                    x.len(),
-                    y.len()
+                message!(
+                    "the {role}'s `Profile.{prefix}OutlineX` has {x} coordinates, `Profile.{prefix}OutlineY` {y}",
+                    role,
+                    prefix,
+                    x = x.len(),
+                    y = y.len()
                 ),
             ));
         }
@@ -791,7 +804,7 @@ fn polygon(body: &mut BodyFacts<'_>, family: &str, role: &str) -> Result<Polygon
     if family == "arbitrary-with-voids" {
         let count = body
             .integer("Profile.VoidCount")?
-            .ok_or_else(|| invalid(format!("the {role}'s profile states no `VoidCount`")))?;
+            .ok_or_else(|| invalid(message!("the {role}'s profile states no `VoidCount`", role)))?;
         for void in 1..=count {
             voids.push(ring(body, &format!("Void{void}."))?);
         }
@@ -799,7 +812,11 @@ fn polygon(body: &mut BodyFacts<'_>, family: &str, role: &str) -> Result<Polygon
     Polygon::new(outer, voids).map_err(|message| {
         (
             NotEvaluatedReason::InvalidEvidence,
-            format!("the {role}'s profile outline is not one region: {message}"),
+            message!(
+                "the {role}'s profile outline is not one region: {message}",
+                role,
+                message
+            ),
         )
     })
 }

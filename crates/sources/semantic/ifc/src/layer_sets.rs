@@ -78,8 +78,9 @@ impl IfcMaterialLayers {
             .ok_or("IfcMaterialLayer declares no LayerThickness")?;
         match si_value(&self.model, &declared, None, value) {
             Ok(Some(PropertyValue::Quantity { value, .. })) => Ok(value),
-            Ok(_) => Err(format!(
-                "LayerThickness is declared {declared}, not a length"
+            Ok(_) => Err(message!(
+                "LayerThickness is declared {declared}, not a length",
+                declared
             )),
             Err(error) => Err(error.to_string()),
         }
@@ -111,9 +112,10 @@ impl IfcMaterialLayers {
                 let ResolvedMaterialSelect::Definition(MaterialDefinition::LayerSet(set)) =
                     view.resolve_material_select(target).map_err(refusal)?
                 else {
-                    return Err(MaterialLayerError::Unreadable(format!(
-                        "{} references {target}, not an IfcMaterialLayerSet",
-                        usage.id()
+                    return Err(MaterialLayerError::Unreadable(message!(
+                        "{usage} references {target}, not an IfcMaterialLayerSet",
+                        usage = usage.id(),
+                        target
                     )));
                 };
                 let axis = match usage.layer_set_direction().map_err(refusal)? {
@@ -146,8 +148,9 @@ impl IfcMaterialLayers {
                 | MaterialDefinition::Profile(_)
                 | MaterialDefinition::ProfileWithOffsets(_),
             ) => {
-                return Err(MaterialLayerError::Unreadable(format!(
-                    "{id} is associated with a lone layer, constituent or profile, not a set"
+                return Err(MaterialLayerError::Unreadable(message!(
+                    "{id} is associated with a lone layer, constituent or profile, not a set",
+                    id
                 )));
             }
         };
@@ -199,9 +202,10 @@ impl IfcMaterialLayers {
                     read_layer!(layer)
                 }
                 _ => {
-                    return Err(MaterialLayerError::Unreadable(format!(
-                        "{} references {id}, not an IfcMaterialLayer",
-                        set.id()
+                    return Err(MaterialLayerError::Unreadable(message!(
+                        "{set} references {id}, not an IfcMaterialLayer",
+                        set = set.id(),
+                        id
                     )));
                 }
             });

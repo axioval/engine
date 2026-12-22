@@ -145,7 +145,11 @@ pub(super) fn along_body(
         lower,
         upper,
         Some(QuantityDimension::Length),
-        format!("{}; {rectangle}", evidence.locator),
+        message!(
+            "{locator}; {rectangle}",
+            locator = evidence.locator,
+            rectangle
+        ),
         evidence.exact && slack == 0.0,
     )
 }
@@ -253,11 +257,13 @@ impl Measures {
         Err(Self::unavailable(
             name,
             object,
-            &format!(
-                "`{axis}` of its placement runs {:.2}° off the axes of its body ({}), so the \
-                 extent along it is not the body's {own}; `{body}` follows the body",
-                off.to_degrees(),
-                rectangle.evidence().locator
+            &message!(
+                "`{axis}` of its placement runs {off:.2}° off the axes of its body ({locator}), so the extent along it is not the body's {own}; `{body}` follows the body",
+                axis,
+                off = off.to_degrees(),
+                locator = rectangle.evidence().locator,
+                own,
+                body
             ),
         ))
     }

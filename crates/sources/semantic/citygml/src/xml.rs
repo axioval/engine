@@ -162,7 +162,7 @@ impl Node {
     pub(crate) fn label(&self) -> String {
         match self.attribute(Key::Id) {
             Some(id) => format!("`{id}`"),
-            None => format!("a `{}` without an id", self.name),
+            None => message!("a `{name}` without an id", name = self.name),
         }
     }
 }
@@ -249,8 +249,9 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Document, Refusal> {
             return Err(Refusal::Malformed("it has a second root element".into()));
         }
         if stack.len() >= MAX_DEPTH {
-            return Err(Refusal::Malformed(format!(
-                "its elements lie more than {MAX_DEPTH} deep"
+            return Err(Refusal::Malformed(message!(
+                "its elements lie more than {MAX_DEPTH} deep",
+                MAX_DEPTH
             )));
         }
         let node = open(&reader, &start, &mut names, &mut version)?;
@@ -290,7 +291,7 @@ fn characters(event: &Event<'_>) -> Result<Option<String>, String> {
                 let name = reference.xml_content(XmlVersion::Implicit1_0);
                 let known =
                     quick_xml::escape::resolve_predefined_entity(&name).ok_or_else(|| {
-                        format!("it refers to the entity `{name}`, which is not read")
+                        message!("it refers to the entity `{name}`, which is not read", name)
                     })?;
                 Some(known.to_owned())
             }
@@ -315,8 +316,10 @@ fn open(
                     None => *version = Some(stated.to_owned()),
                     Some(known) if known == stated => {}
                     Some(known) => {
-                        return Err(Refusal::Malformed(format!(
-                            "it mixes elements of CityGML {known} and {stated}"
+                        return Err(Refusal::Malformed(message!(
+                            "it mixes elements of CityGML {known} and {stated}",
+                            known,
+                            stated
                         )));
                     }
                 }
@@ -327,8 +330,9 @@ fn open(
         },
         ResolveResult::Unbound => Space::Other,
         ResolveResult::Unknown(prefix) => {
-            return Err(Refusal::Malformed(format!(
-                "the prefix `{prefix}` is bound to no namespace"
+            return Err(Refusal::Malformed(message!(
+                "the prefix `{prefix}` is bound to no namespace",
+                prefix
             )));
         }
     };
@@ -341,8 +345,10 @@ fn open(
     let mut attributes = Vec::new();
     for (count, attribute) in start.attributes().enumerate() {
         if count >= MAX_ATTRIBUTES {
-            return Err(Refusal::Malformed(format!(
-                "a `{name}` has more than {MAX_ATTRIBUTES} attributes"
+            return Err(Refusal::Malformed(message!(
+                "a `{name}` has more than {MAX_ATTRIBUTES} attributes",
+                name,
+                MAX_ATTRIBUTES
             )));
         }
         let attribute = attribute.map_err(|error| malformed(&error))?;

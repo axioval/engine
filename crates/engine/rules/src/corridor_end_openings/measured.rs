@@ -9,6 +9,7 @@ use axioval_engine::{
     NotEvaluatedReason, PlanSpanServiceHandle, PropertyResolutionError, RuleContext,
 };
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
+use axioval_ir::wording::Listed as _;
 use axioval_ir::{Evidence, Object, ObjectId};
 
 use super::{Judged, Margins, described, judge, unavailable};
@@ -96,7 +97,7 @@ impl CorridorEndSearch {
                     Judged::Out => (truth(false), String::new()),
                     Judged::Unknown(why) => (
                         MemberValue::Undecided {
-                            why: why.join("; "),
+                            why: why.listed("; "),
                         },
                         String::new(),
                     ),
@@ -105,7 +106,7 @@ impl CorridorEndSearch {
                     _ if picked.matched.contains(opening) => (truth(true), String::new()),
                     Some((_, why)) => (MemberValue::Undecided { why: why.clone() }, why.clone()),
                     None => {
-                        let why = format!("whether {opening} is selected is undecided");
+                        let why = message!("whether {opening} is selected is undecided", opening);
                         (MemberValue::Undecided { why: why.clone() }, why)
                     }
                 };
@@ -167,10 +168,18 @@ impl MeasuredProvider for CorridorEndSearch {
         context: &RuleContext<'_>,
     ) -> Result<(Vec<MeasuredMember>, Vec<Evidence>), PropertyResolutionError> {
         let space = context.project.object(object).ok_or_else(|| {
-            PropertyResolutionError::Unavailable(format!("{object} is not in the project"))
+            PropertyResolutionError::Unavailable(message!("{object} is not in the project", object))
         })?;
         Self::openings(call, space, context).map_err(|(reason, why)| {
-            resolution_error((reason, format!("`{}` of {object}: {why}", call.name())))
+            resolution_error((
+                reason,
+                message!(
+                    "`{call}` of {object}: {why}",
+                    call = call.name(),
+                    object,
+                    why
+                ),
+            ))
         })
     }
 }

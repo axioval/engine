@@ -239,7 +239,10 @@ pub(crate) fn prepare_among<'a>(
                 unevaluated.push(
                     object.id.clone(),
                     reason,
-                    format!("{message}; pairs involving this object were not checked"),
+                    message!(
+                        "{message}; pairs involving this object were not checked",
+                        message
+                    ),
                 );
                 unmeasurable.insert(object.id.clone());
             }
@@ -298,9 +301,9 @@ pub(crate) fn fidelity_note(fidelity: GeometryFidelity) -> String {
     if fidelity.is_exact() {
         String::new()
     } else {
-        format!(
-            " (approximate: tessellated geometry, true surfaces within {:.4} m)",
-            fidelity.deviation_metres()
+        message!(
+            " (approximate: tessellated geometry, true surfaces within {deviation_metres:.4} m)",
+            deviation_metres = fidelity.deviation_metres()
         )
     }
 }

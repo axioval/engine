@@ -48,8 +48,11 @@ impl Measures {
         };
         #[allow(clippy::float_cmp)]
         if let Some((other, _)) = levels.iter().find(|(_, other)| *other != elevation) {
-            return Err(PropertyResolutionError::Conflicting(format!(
-                "the path from {object} reaches levels {first} and {other} at different elevations"
+            return Err(PropertyResolutionError::Conflicting(message!(
+                "the path from {object} reaches levels {first} and {other} at different elevations",
+                object,
+                first,
+                other
             )));
         }
         Ok(Some((first, elevation)))
@@ -63,8 +66,9 @@ impl Measures {
     ) -> Result<Answer, PropertyResolutionError> {
         let name = call.name();
         let Some((level, elevation)) = self.level(call, object)? else {
-            return Ok(Answer::Absent(format!(
-                "the path from {object} reaches no level"
+            return Ok(Answer::Absent(message!(
+                "the path from {object} reaches no level",
+                object
             )));
         };
         let locator = format!("{name}:{object}:{level}");
@@ -82,7 +86,7 @@ impl Measures {
             Self::unavailable(
                 name,
                 object,
-                &format!("level {level} is not in the project"),
+                &message!("level {level} is not in the project", level),
             )
         })?;
         let mut elevations = Vec::new();
@@ -100,7 +104,7 @@ impl Measures {
                 Self::unavailable(
                     name,
                     object,
-                    &format!("no {kind} lies at or above {datum} m"),
+                    &message!("no {kind} lies at or above {datum} m", kind, datum),
                 )
             })?;
         if name == "height_above_ground" {
@@ -114,7 +118,7 @@ impl Measures {
             .iter()
             .position(|other| other.to_bits() == elevation.to_bits())
             .ok_or_else(|| {
-                Self::unavailable(name, object, &format!("level {level} has no index"))
+                Self::unavailable(name, object, &message!("level {level} has no index", level))
             })?;
         #[allow(clippy::cast_precision_loss, clippy::cast_possible_wrap)]
         let index = (own as i64 - ground as i64) as f64;

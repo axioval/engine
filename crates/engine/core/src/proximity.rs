@@ -70,7 +70,7 @@ pub enum ProximityError {
     /// on them, for the reason given (the plan overlay refusing a
     /// footprint, say). Distinct from [`Self::Unavailable`] so a report
     /// tells a kernel refusal from a body that could not be read.
-    #[error("the geometry kernel refused the measurement: {0}")]
+    #[error("{}", message!("the geometry kernel refused the measurement: {value}", value = _0))]
     Refused(&'static str),
     /// The object is declared to occupy no material, such as a storey or an
     /// opening. A fact about the object, not a failure to measure it: an

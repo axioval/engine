@@ -20,6 +20,7 @@
 //! rule reading the value binds it ([`MeasuredCall::bind`](crate::measured::MeasuredCall::bind)) before
 //! anything is measured, and a reference it cannot bind leaves the value
 //! not evaluated, never a default.
+use crate::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
@@ -612,30 +613,30 @@ impl MeasuredArgument {
 /// Why a name is no measured value.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum MeasuredError {
-    #[error("`{name}` is no {what}; known: {known}")]
+    #[error("{}", message!("`{name}` is no {what}; known: {known}", name, what, known))]
     Unknown {
         name: String,
         what: &'static str,
         known: String,
     },
-    #[error("`{part}` of `{name}` is not `key=value`")]
+    #[error("{}", message!("`{part}` of `{name}` is not `key=value`", part, name))]
     NotKeyValue { name: String, part: String },
-    #[error("`{name}` states `{key}` twice")]
+    #[error("{}", message!("`{name}` states `{key}` twice", name, key))]
     Repeated { name: String, key: String },
-    #[error("`{name}` takes no parameter `{key}`{}", takes(.accepted))]
+    #[error("{}", message!("`{name}` takes no parameter `{key}`{accepted}", name, key, accepted = takes(accepted)))]
     UnknownParameter {
         name: String,
         key: String,
         accepted: String,
     },
-    #[error("`{name}` needs `{key}`")]
+    #[error("{}", message!("`{name}` needs `{key}`", name, key))]
     Missing { name: String, key: String },
     /// No alternative of the value's one-of group
     /// ([`MeasuredDescriptor::one_of`]) is stated; `alternatives` lists
     /// what would complete one, quoted.
-    #[error("`{name}` needs {alternatives}")]
+    #[error("{}", message!("`{name}` needs {alternatives}", name, alternatives))]
     MissingOneOf { name: String, alternatives: String },
-    #[error("`{name}` parameter `{key}`: {detail}")]
+    #[error("{}", message!("`{name}` parameter `{key}`: {detail}", name, key, detail))]
     Invalid {
         name: String,
         key: String,
@@ -647,7 +648,7 @@ fn takes(accepted: &str) -> String {
     if accepted.is_empty() {
         String::new()
     } else {
-        format!("; it takes {accepted}")
+        message!("; it takes {accepted}", accepted)
     }
 }
 
@@ -688,7 +689,7 @@ fn parse_in(
             known: descriptors
                 .map(|descriptor| descriptor.name)
                 .collect::<Vec<_>>()
-                .join(", "),
+                .listed(", "),
         })?;
     let name = || descriptor.name.to_owned();
     let mut stated = BTreeMap::new();
@@ -711,7 +712,7 @@ fn parse_in(
                         .iter()
                         .map(|parameter| format!("`{}`", parameter.key))
                         .collect::<Vec<_>>()
-                        .join(", "),
+                        .listed(", "),
                 })?;
         if stated.insert(parameter.key, value.trim()).is_some() {
             return Err(MeasuredError::Repeated { name: name(), key });
@@ -736,11 +737,11 @@ fn parse_in(
         let argument = argument(parameter.kind, value).map_err(invalid)?;
         // No object is measured for a source or the project.
         if argument == MeasuredArgument::Anchor && !descriptor.subject.is_object() {
-            return Err(invalid(format!(
-                "`{value}` names the anchor, but `{}` is measured for each {}, never for an \
-                 object",
-                descriptor.name,
-                match descriptor.subject {
+            return Err(invalid(message!(
+                "`{value}` names the anchor, but `{descriptor}` is measured for each {subject}, never for an object",
+                value,
+                descriptor = descriptor.name,
+                subject = match descriptor.subject {
                     MeasuredSubject::Project => "project",
                     _ => "source",
                 }
@@ -802,7 +803,7 @@ fn facing(
         return Err(MeasuredError::Invalid {
             name: name(),
             key: "tolerance".into(),
-            detail: format!("{degrees} degrees is more than 180"),
+            detail: message!("{degrees} degrees is more than 180", degrees),
         });
     }
     Ok(())
@@ -883,7 +884,7 @@ fn reach(
                     return Err(MeasuredError::Invalid {
                         name: name(),
                         key: key.to_owned(),
-                        detail: format!("{by} reaches the counterparts at no distance"),
+                        detail: message!("{by} reaches the counterparts at no distance", by),
                     });
                 }
                 return Ok(());
@@ -941,13 +942,15 @@ fn reference(
         if kind == MeasuredParameterKind::Objects {
             return Ok(MeasuredArgument::Anchor);
         }
-        return Err(format!(
-            "`{value}` names the anchor, which only objects measured against take"
+        return Err(message!(
+            "`{value}` names the anchor, which only objects measured against take",
+            value
         ));
     }
     if kind.reference().is_none() {
-        return Err(format!(
-            "`{value}` names a rule parameter, which it never takes"
+        return Err(message!(
+            "`{value}` names a rule parameter, which it never takes",
+            value
         ));
     }
     if name.is_empty()
@@ -955,7 +958,7 @@ fn reference(
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
     {
-        return Err(format!("`{value}` names no rule parameter"));
+        return Err(message!("`{value}` names no rule parameter", value));
     }
     Ok(MeasuredArgument::Parameter(name.to_owned()))
 }
@@ -968,7 +971,13 @@ fn plain(kind: MeasuredParameterKind, value: &str) -> Result<MeasuredArgument, S
                 .parse::<f64>()
                 .ok()
                 .filter(|number| number.is_finite() && *number >= minimum)
-                .ok_or_else(|| format!("`{value}` is no number of at least {minimum}"))?,
+                .ok_or_else(|| {
+                    message!(
+                        "`{value}` is no number of at least {minimum}",
+                        value,
+                        minimum
+                    )
+                })?,
         )),
         MeasuredParameterKind::Angle { below } => Ok(MeasuredArgument::Number(
             value
@@ -976,7 +985,11 @@ fn plain(kind: MeasuredParameterKind, value: &str) -> Result<MeasuredArgument, S
                 .ok()
                 .filter(|degrees| (0.0..below).contains(degrees))
                 .ok_or_else(|| {
-                    format!("`{value}` is no angle of at least 0 and below {below} degrees")
+                    message!(
+                        "`{value}` is no angle of at least 0 and below {below} degrees",
+                        value,
+                        below
+                    )
                 })?,
         )),
         MeasuredParameterKind::Area { minimum } => Ok(MeasuredArgument::Number(
@@ -984,18 +997,25 @@ fn plain(kind: MeasuredParameterKind, value: &str) -> Result<MeasuredArgument, S
                 .parse::<f64>()
                 .ok()
                 .filter(|area| area.is_finite() && *area >= minimum)
-                .ok_or_else(|| format!("`{value}` is no area of at least {minimum} m²"))?,
+                .ok_or_else(|| {
+                    message!(
+                        "`{value}` is no area of at least {minimum} m²",
+                        value,
+                        minimum
+                    )
+                })?,
         )),
         _ => match value.to_ascii_lowercase().as_str() {
             "true" => Ok(MeasuredArgument::Truth(true)),
             "false" => Ok(MeasuredArgument::Truth(false)),
-            _ => Err(format!("`{value}` is neither `true` nor `false`")),
+            _ => Err(message!("`{value}` is neither `true` nor `false`", value)),
         },
     }
 }
 
 /// The argument `value` states for a parameter of `kind`, or why it is
 /// none.
+#[allow(clippy::too_many_lines)]
 fn argument(kind: MeasuredParameterKind, value: &str) -> Result<MeasuredArgument, String> {
     if let Some(name) = value.strip_prefix('@') {
         return reference(kind, value, name.trim());
@@ -1023,13 +1043,25 @@ fn argument(kind: MeasuredParameterKind, value: &str) -> Result<MeasuredArgument
                 .parse::<f64>()
                 .ok()
                 .filter(|length| length.is_finite() && *length >= minimum)
-                .ok_or_else(|| format!("`{value}` is no length of at least {minimum} m"))?,
+                .ok_or_else(|| {
+                    message!(
+                        "`{value}` is no length of at least {minimum} m",
+                        value,
+                        minimum
+                    )
+                })?,
         ),
         MeasuredParameterKind::Choice { options } => MeasuredArgument::Choice(
             options
                 .iter()
                 .find(|option| option.eq_ignore_ascii_case(value))
-                .ok_or_else(|| format!("`{value}` is none of {}", options.join(", ")))?,
+                .ok_or_else(|| {
+                    message!(
+                        "`{value}` is none of {options}",
+                        value,
+                        options = options.listed(", ")
+                    )
+                })?,
         ),
         MeasuredParameterKind::Choices { options } => {
             MeasuredArgument::Choices(choices(options, value.split(','))?)
@@ -1046,7 +1078,7 @@ fn argument(kind: MeasuredParameterKind, value: &str) -> Result<MeasuredArgument
                 None => (None, value.trim().to_owned()),
             };
             if name.is_empty() || set.as_ref().is_some_and(String::is_empty) {
-                return Err(format!("`{value}` is no `set/name` property"));
+                return Err(message!("`{value}` is no `set/name` property", value));
             }
             MeasuredArgument::Property { set, name }
         }
@@ -1055,7 +1087,7 @@ fn argument(kind: MeasuredParameterKind, value: &str) -> Result<MeasuredArgument
                 .split(',')
                 .map(|component| component.trim().parse::<f64>())
                 .collect::<Result<_, _>>()
-                .map_err(|_| format!("`{value}` is no `x,y,z` direction"))?;
+                .map_err(|_| message!("`{value}` is no `x,y,z` direction", value))?;
             match components[..] {
                 [x, y, z]
                     if [x, y, z].iter().all(|c| c.is_finite())
@@ -1063,7 +1095,7 @@ fn argument(kind: MeasuredParameterKind, value: &str) -> Result<MeasuredArgument
                 {
                     MeasuredArgument::Vector([x, y, z])
                 }
-                _ => return Err(format!("`{value}` is no `x,y,z` direction")),
+                _ => return Err(message!("`{value}` is no `x,y,z` direction", value)),
             }
         }
         MeasuredParameterKind::Polygon => {
@@ -1077,10 +1109,17 @@ fn argument(kind: MeasuredParameterKind, value: &str) -> Result<MeasuredArgument
                 })
                 .collect::<Option<_>>()
                 .ok_or_else(|| {
-                    format!("`{value}` is no polygon of `lateral:up` vertices, `,`-separated")
+                    message!(
+                        "`{value}` is no polygon of `lateral:up` vertices, `,`-separated",
+                        value
+                    )
                 })?;
             if let Some(problem) = polygon_problem(&vertices) {
-                return Err(format!("`{value}` is no simple polygon: {problem}"));
+                return Err(message!(
+                    "`{value}` is no simple polygon: {problem}",
+                    value,
+                    problem
+                ));
             }
             MeasuredArgument::Polygon(vertices)
         }
@@ -1091,8 +1130,9 @@ fn argument(kind: MeasuredParameterKind, value: &str) -> Result<MeasuredArgument
             return plain(kind, value);
         }
         MeasuredParameterKind::Table => {
-            return Err(format!(
-                "`{value}` is no table; a table is named only as a rule parameter, `@name`"
+            return Err(message!(
+                "`{value}` is no table; a table is named only as a rule parameter, `@name`",
+                value
             ));
         }
     })
@@ -1115,9 +1155,15 @@ pub fn choices<'w>(
         let option = options
             .iter()
             .find(|option| option.eq_ignore_ascii_case(value))
-            .ok_or_else(|| format!("`{value}` is none of {}", options.join(", ")))?;
+            .ok_or_else(|| {
+                message!(
+                    "`{value}` is none of {options}",
+                    value,
+                    options = options.listed(", ")
+                )
+            })?;
         if chosen.contains(option) {
-            return Err(format!("`{value}` is chosen twice"));
+            return Err(message!("`{value}` is chosen twice", value));
         }
         chosen.push(*option);
     }
@@ -1134,7 +1180,7 @@ pub fn choices<'w>(
 pub fn polygon_problem(vertices: &[[f64; 2]]) -> Option<String> {
     let count = vertices.len();
     if count < 3 {
-        return Some(format!("it has {count} vertices, fewer than three"));
+        return Some(message!("it has {count} vertices, fewer than three", count));
     }
     if vertices.iter().flatten().any(|value| !value.is_finite()) {
         return Some("a coordinate is not finite".into());
@@ -1152,9 +1198,9 @@ pub fn polygon_problem(vertices: &[[f64; 2]]) -> Option<String> {
     for i in 0..count {
         let (a, b) = edge(i);
         if a[0].to_bits() == b[0].to_bits() && a[1].to_bits() == b[1].to_bits() {
-            return Some(format!(
-                "vertex {} repeats the one before it",
-                (i + 1) % count + 1
+            return Some(message!(
+                "vertex {count} repeats the one before it",
+                count = (i + 1) % count + 1
             ));
         }
         for j in i + 1..count {
@@ -1169,10 +1215,18 @@ pub fn polygon_problem(vertices: &[[f64; 2]]) -> Option<String> {
                 let dot = (other_a[0] - shared[0]) * (other_b[0] - shared[0])
                     + (other_a[1] - shared[1]) * (other_b[1] - shared[1]);
                 if cross == 0.0 && dot > 0.0 {
-                    return Some(format!("edges {} and {} overlap", i + 1, j + 1));
+                    return Some(message!(
+                        "edges {value} and {value_2} overlap",
+                        value = i + 1,
+                        value_2 = j + 1
+                    ));
                 }
             } else if segments_meet(a, b, c, d) {
-                return Some(format!("edges {} and {} cross or touch", i + 1, j + 1));
+                return Some(message!(
+                    "edges {value} and {value_2} cross or touch",
+                    value = i + 1,
+                    value_2 = j + 1
+                ));
             }
         }
     }

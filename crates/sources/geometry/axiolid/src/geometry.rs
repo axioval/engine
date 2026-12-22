@@ -486,15 +486,23 @@ impl AxiolidGeometry {
     pub(crate) fn why_no_mesh(&self, object: &ObjectId) -> String {
         if let Some((_, reason)) = self.unmeasured_of(object) {
             return if self.is_shapeless(object) {
-                format!("the model states no body for {object}: {reason}")
+                message!(
+                    "the model states no body for {object}: {reason}",
+                    object,
+                    reason
+                )
             } else {
-                format!("{object} has a body that was not measured: {reason}")
+                message!(
+                    "{object} has a body that was not measured: {reason}",
+                    object,
+                    reason
+                )
             };
         }
         if self.has_no_body(object) {
-            format!("{object} has no body")
+            message!("{object} has no body", object)
         } else {
-            format!("{object} has no described geometry")
+            message!("{object} has no described geometry", object)
         }
     }
 
@@ -1129,6 +1137,7 @@ impl AxiolidGeometry {
     /// # Errors
     ///
     /// Returns the reason the whole stays unmeasured.
+    #[allow(clippy::too_many_lines)]
     pub fn compose(&self, parts: &[ObjectId]) -> Result<ComposedBody, String> {
         for part in parts {
             self.ask(part);
@@ -1138,10 +1147,19 @@ impl AxiolidGeometry {
         parts.dedup();
         let stated = parts.len();
         let union = |rest: String| {
-            format!(
-                "its body is the union of its {stated} part{}, and {rest}",
-                if stated == 1 { "" } else { "s" }
-            )
+            if stated == 1 {
+                message!(
+                    "its body is the union of its {stated} part, and {rest}",
+                    stated,
+                    rest
+                )
+            } else {
+                message!(
+                    "its body is the union of its {stated} parts, and {rest}",
+                    stated,
+                    rest
+                )
+            }
         };
         if parts.is_empty() {
             return Err("it states no parts to measure it by".to_owned());
@@ -1149,12 +1167,16 @@ impl AxiolidGeometry {
         let mut meshed: Vec<&ObjectId> = Vec::new();
         for part in &parts {
             if let Some(reason) = self.data.unmeasured.get(part) {
-                return Err(union(format!("part {part} is unmeasured: {reason}")));
+                return Err(union(message!(
+                    "part {part} is unmeasured: {reason}",
+                    part,
+                    reason
+                )));
             }
             if self.data.meshes.contains_key(part) {
                 meshed.push(part);
             } else if !self.data.bodiless.contains(part) {
-                return Err(union(format!("part {part} has no measured body")));
+                return Err(union(message!("part {part} has no measured body", part)));
             }
         }
         if meshed.is_empty() {

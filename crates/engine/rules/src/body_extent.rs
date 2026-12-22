@@ -94,8 +94,9 @@ impl Axis {
             "right" => Ok(Self::Right),
             "forward" => Ok(Self::Forward),
             "up" => Ok(Self::Up),
-            other => Err(invalid(format!(
-                "axis `{other}` is unsupported; use `right`, `forward` or `up`"
+            other => Err(invalid(message!(
+                "axis `{other}` is unsupported; use `right`, `forward` or `up`",
+                other
             ))),
         }
     }
@@ -139,7 +140,7 @@ pub(crate) fn frame_error(error: &ObjectFrameError) -> Unavailable {
         | ObjectFrameError::InexactEvidence
         | ObjectFrameError::ResponseRequestMismatch => NotEvaluatedReason::InvalidEvidence,
     };
-    (reason, format!("object frame: {error}"))
+    (reason, message!("object frame: {error}", error))
 }
 
 pub(crate) fn extent_error(error: &VerticalExtentError) -> Unavailable {
@@ -151,7 +152,7 @@ pub(crate) fn extent_error(error: &VerticalExtentError) -> Unavailable {
             NotEvaluatedReason::InvalidEvidence
         }
     };
-    (reason, format!("body extent: {error}"))
+    (reason, message!("body extent: {error}", error))
 }
 
 /// A few units in the last place of the largest magnitude involved: decimal

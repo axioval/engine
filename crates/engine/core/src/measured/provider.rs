@@ -181,9 +181,9 @@ pub trait MeasuredProvider: Send + Sync + 'static {
         context: &RuleContext<'_>,
     ) -> Result<Vec<MeasuredMember>, PropertyResolutionError> {
         let _ = (object, context);
-        Err(PropertyResolutionError::MissingService(format!(
-            "no built-in code measures `{}`",
-            call.name()
+        Err(PropertyResolutionError::MissingService(message!(
+            "no built-in code measures `{call}`",
+            call = call.name()
         )))
     }
 
@@ -248,9 +248,9 @@ pub trait MeasuredProvider: Send + Sync + 'static {
         context: &RuleContext<'_>,
     ) -> Result<(Measurement, Citation), PropertyResolutionError> {
         let _ = (source, context);
-        Err(PropertyResolutionError::MissingService(format!(
-            "no built-in code measures `{}` of a source",
-            call.name()
+        Err(PropertyResolutionError::MissingService(message!(
+            "no built-in code measures `{call}` of a source",
+            call = call.name()
         )))
     }
 
@@ -268,9 +268,9 @@ pub trait MeasuredProvider: Send + Sync + 'static {
         context: &RuleContext<'_>,
     ) -> Result<(Measurement, Citation), PropertyResolutionError> {
         let _ = context;
-        Err(PropertyResolutionError::MissingService(format!(
-            "no built-in code measures `{}` of the project",
-            call.name()
+        Err(PropertyResolutionError::MissingService(message!(
+            "no built-in code measures `{call}` of the project",
+            call = call.name()
         )))
     }
 
@@ -288,9 +288,9 @@ pub trait MeasuredProvider: Send + Sync + 'static {
         context: &RuleContext<'_>,
     ) -> Result<(Vec<MeasuredMember>, Vec<Evidence>), PropertyResolutionError> {
         let _ = (source, context);
-        Err(PropertyResolutionError::MissingService(format!(
-            "no built-in code measures `{}` of a source",
-            call.name()
+        Err(PropertyResolutionError::MissingService(message!(
+            "no built-in code measures `{call}` of a source",
+            call = call.name()
         )))
     }
 
@@ -308,9 +308,9 @@ pub trait MeasuredProvider: Send + Sync + 'static {
         context: &RuleContext<'_>,
     ) -> Result<(Vec<MeasuredMember>, Vec<Evidence>), PropertyResolutionError> {
         let _ = context;
-        Err(PropertyResolutionError::MissingService(format!(
-            "no built-in code measures `{}` of the project",
-            call.name()
+        Err(PropertyResolutionError::MissingService(message!(
+            "no built-in code measures `{call}` of the project",
+            call = call.name()
         )))
     }
 
@@ -410,9 +410,9 @@ pub fn measured_members_bound(
     call.check_parameters()
         .map_err(|error| PropertyResolutionError::InvalidArgument(error.to_string()))?;
     let providers = services.get::<Providers>().ok_or_else(|| {
-        PropertyResolutionError::MissingService(format!(
-            "no built-in code measures `{}` outside a run",
-            call.name()
+        PropertyResolutionError::MissingService(message!(
+            "no built-in code measures `{call}` outside a run",
+            call = call.name()
         ))
     })?;
     let provider = providers
@@ -420,9 +420,9 @@ pub fn measured_members_bound(
         .iter()
         .find(|provider| provider.member_lists().contains(&call.name()))
         .ok_or_else(|| {
-            PropertyResolutionError::MissingService(format!(
-                "no built-in code measures `{}`",
-                call.name()
+            PropertyResolutionError::MissingService(message!(
+                "no built-in code measures `{call}`",
+                call = call.name()
             ))
         })?;
     let context = RuleContext {

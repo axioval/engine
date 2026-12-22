@@ -76,10 +76,10 @@ impl FromStr for FindingId {
 pub enum IdentityError {
     /// The report names an object neither the project nor the report's
     /// resource objects contain, so it was not computed over this project.
-    #[error("report names {0}, which is not in the project")]
+    #[error("{}", message!("report names {value}, which is not in the project", value = _0))]
     UnknownObject(ObjectId),
     /// The text is not a UUID.
-    #[error("`{0}` is not a finding identity (a UUID)")]
+    #[error("{}", message!("`{value}` is not a finding identity (a UUID)", value = _0))]
     NotAnIdentity(String),
 }
 

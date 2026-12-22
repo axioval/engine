@@ -11,6 +11,10 @@ use std::{collections::BTreeMap, fmt};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+// First, so that its `message!` is in scope throughout.
+#[macro_use]
+pub mod wording;
+
 /// Canonical normalized package contract emitted by `axioval/schema`.
 pub mod contract;
 pub use contract::{DefinitionPackage, RuleSetPackage};
@@ -65,21 +69,19 @@ pub use table::{
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum IrError {
     /// An identity component was blank.
-    #[error("{kind} must not be blank")]
+    #[error("{}", message!("{kind} must not be blank", kind))]
     Blank { kind: &'static str },
     /// A project contains an ambiguous identity.
-    #[error("duplicate object id: {0}")]
+    #[error("{}", message!("duplicate object id: {value}", value = _0))]
     DuplicateObject(ObjectId),
     /// One object states two identities in the same external scheme.
-    #[error("object {object} has more than one `{scheme}` identity")]
+    #[error("{}", message!("object {object} has more than one `{scheme}` identity", object, scheme))]
     ConflictingExternalId { object: ObjectId, scheme: String },
     /// Two objects of one source claim the same external identity.
-    #[error("external id {} is claimed by both {} and {}", .0.id, .0.first, .0.second)]
+    #[error("{}", message!("external id {value} is claimed by both {value_2} and {second}", value = _0.id, value_2 = _0.first, second = _0.second))]
     DuplicateExternalId(Box<ExternalIdClash>),
     /// A discipline name is not a lowercase token.
-    #[error(
-        "invalid discipline `{0}`: use 1 to 64 lowercase ASCII letters, digits, `-` or `_`, starting with a letter or digit"
-    )]
+    #[error("{}", message!("invalid discipline `{value}`: use 1 to 64 lowercase ASCII letters, digits, `-` or `_`, starting with a letter or digit", value = _0))]
     InvalidDiscipline(String),
     /// Column types were given for a property value that is no table.
     #[error("column types describe a table value only")]
@@ -143,6 +145,10 @@ impl ObjectId {
 }
 impl fmt::Display for ObjectId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if wording::recording() {
+            // An identity written into a text is known there as the object.
+            wording::note_object(self);
+        }
         write!(f, "{}/{}", self.source, self.local_id)
     }
 }
@@ -1193,8 +1199,10 @@ impl Scope {
             (None, None) => Ok(Self::Project),
             (None, Some(source)) => Ok(Self::Source(source)),
             (Some(object), None) => Ok(Self::Object(object)),
-            (Some(object), Some(source)) => Err(format!(
-                "outcome names both object {object} and source {source}; an object already names its source"
+            (Some(object), Some(source)) => Err(message!(
+                "outcome names both object {object} and source {source}; an object already names its source",
+                object,
+                source
             )),
         }
     }
@@ -1216,7 +1224,7 @@ impl fmt::Display for Scope {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Project => f.write_str("project"),
-            Self::Source(source) => write!(f, "source {source}"),
+            Self::Source(source) => write!(f, "{}", message!("source {source}", source)),
             Self::Object(object) => object.fmt(f),
         }
     }
@@ -1301,6 +1309,17 @@ pub struct Finding {
     /// How an expression rule reached the finding. `None` (and absent on
     /// the wire) for every other rule.
     pub explanation: Option<Explanation>,
+    /// What the message says, by code and arguments, and its text in
+    /// another language, when the host asked ([`Report::word`]). `None`
+    /// (and absent on the wire) otherwise.
+    pub wording: Option<Box<wording::Wording>>,
+}
+
+/// `message`, or its translation where `wording` holds one.
+fn shown_message<'a>(message: &'a str, wording: Option<&'a wording::Wording>) -> &'a str {
+    wording
+        .and_then(|wording| wording.translation.as_ref())
+        .map_or(message, |translation| &translation.message)
 }
 
 impl Finding {
@@ -1314,6 +1333,7 @@ impl Finding {
     ) -> Self {
         Self {
             explanation: None,
+            wording: None,
             id: None,
             rule_id,
             scope: scope.into(),
@@ -1325,6 +1345,11 @@ impl Finding {
             categories: Vec::new(),
             decision: None,
         }
+    }
+    /// The message in the language the host asked for, or else in English.
+    #[must_use]
+    pub fn shown_message(&self) -> &str {
+        shown_message(&self.message, self.wording.as_deref())
     }
     /// The object the finding is reported against, if it is about one.
     #[must_use]
@@ -1382,6 +1407,8 @@ struct FindingWire {
     decision: Option<FindingDecision>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     explanation: Option<Explanation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    wording: Option<Box<wording::Wording>>,
 }
 
 impl From<Finding> for FindingWire {
@@ -1400,6 +1427,7 @@ impl From<Finding> for FindingWire {
             categories: finding.categories,
             decision: finding.decision,
             explanation: finding.explanation,
+            wording: finding.wording,
         }
     }
 }
@@ -1419,6 +1447,7 @@ impl TryFrom<FindingWire> for Finding {
             categories: wire.categories,
             decision: wire.decision,
             explanation: wire.explanation,
+            wording: wire.wording,
         })
     }
 }
@@ -1463,9 +1492,18 @@ pub struct NotEvaluated {
     /// How an expression rule left it open. `None` (and absent on the
     /// wire) for every other rule.
     pub explanation: Option<Explanation>,
+    /// What the message says, by code and arguments, and its text in
+    /// another language, when the host asked ([`Report::word`]). `None`
+    /// (and absent on the wire) otherwise.
+    pub wording: Option<Box<wording::Wording>>,
 }
 
 impl NotEvaluated {
+    /// The message in the language the host asked for, or else in English.
+    #[must_use]
+    pub fn shown_message(&self) -> &str {
+        shown_message(&self.message, self.wording.as_deref())
+    }
     /// The object that could not be evaluated, if the outcome is about one.
     #[must_use]
     pub fn object_id(&self) -> Option<&ObjectId> {
@@ -1487,6 +1525,8 @@ struct NotEvaluatedWire {
     location: Option<Location>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     explanation: Option<Explanation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    wording: Option<Box<wording::Wording>>,
 }
 
 impl From<NotEvaluated> for NotEvaluatedWire {
@@ -1500,6 +1540,7 @@ impl From<NotEvaluated> for NotEvaluatedWire {
             message: outcome.message,
             location: outcome.location,
             explanation: outcome.explanation,
+            wording: outcome.wording,
         }
     }
 }
@@ -1514,6 +1555,7 @@ impl TryFrom<NotEvaluatedWire> for NotEvaluated {
             message: wire.message,
             location: wire.location,
             explanation: wire.explanation,
+            wording: wire.wording,
         })
     }
 }

@@ -1,6 +1,7 @@
 //! The leaves of an expression evaluated for one object of a rule: its
 //! properties, derived values, and the rule's parameters and tables.
 
+use axioval_ir::wording::Listed as _;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -490,7 +491,12 @@ impl<'a> ObjectLeaves<'a> {
         ) {
             return Err((
                 reason,
-                format!("`{}` of {}: {why}", call.name(), self.object.id),
+                message!(
+                    "`{call}` of {object}: {why}",
+                    call = call.name(),
+                    object = self.object.id,
+                    why
+                ),
             ));
         }
         self.measure_bound(name, call)
@@ -602,10 +608,11 @@ impl<'a> ObjectLeaves<'a> {
                     None,
                     Err((
                         reason,
-                        format!(
-                            "`{}` of {}: {why}",
-                            name.split(';').next().unwrap_or(name),
-                            self.object.id
+                        message!(
+                            "`{next}` of {object}: {why}",
+                            next = name.split(';').next().unwrap_or(name),
+                            object = self.object.id,
+                            why
                         ),
                     )),
                 ),
@@ -645,10 +652,11 @@ impl<'a> ObjectLeaves<'a> {
             }
             Err((reason, why)) => Err((
                 reason,
-                format!(
-                    "`{}` of {}: {why}",
-                    name.split(';').next().unwrap_or(name),
-                    self.object.id
+                message!(
+                    "`{next}` of {object}: {why}",
+                    next = name.split(';').next().unwrap_or(name),
+                    object = self.object.id,
+                    why
                 ),
             )),
         };
@@ -711,9 +719,10 @@ impl<'a> ObjectLeaves<'a> {
             self.reasons
                 .borrow_mut()
                 .push(NotEvaluatedReason::InvalidEvidence);
-            return Leaf::unreadable(format!(
-                "`{}` `{name}` is read only inside an aggregate over measured members",
-                axioval_ir::MEMBER_SET
+            return Leaf::unreadable(message!(
+                "`{value}` `{name}` is read only inside an aggregate over measured members",
+                value = axioval_ir::MEMBER_SET,
+                name
             ));
         };
         let source = self.object.id.source.clone();
@@ -741,13 +750,13 @@ impl<'a> ObjectLeaves<'a> {
                 self.reasons
                     .borrow_mut()
                     .push(NotEvaluatedReason::InvalidEvidence);
-                Leaf::unreadable(format!("the members state no `{name}`"))
+                Leaf::unreadable(message!("the members state no `{name}`", name))
             }
             Some(MemberValue::Undecided { why }) => {
                 self.reasons
                     .borrow_mut()
                     .push(NotEvaluatedReason::IncompleteEvidence);
-                Leaf::unreadable(format!("`{name}` is undecided: {why}"))
+                Leaf::unreadable(message!("`{name}` is undecided: {why}", name, why))
             }
             Some(MemberValue::Truth { value, locator }) => Leaf {
                 value: Ok(Value::Boolean(*value)),
@@ -763,7 +772,7 @@ impl<'a> ObjectLeaves<'a> {
                         .iter()
                         .map(ToString::to_string)
                         .collect::<Vec<_>>()
-                        .join(", "),
+                        .listed(", "),
                 )),
                 evidence: cited(name),
             },
@@ -856,7 +865,12 @@ impl<'a> ObjectLeaves<'a> {
             Some(Ok(call)) => call,
             Some(Err((reason, why))) => {
                 self.reasons.borrow_mut().push(reason);
-                return Err(format!("`{list}` of {}: {why}", self.object.id));
+                return Err(message!(
+                    "`{list}` of {object}: {why}",
+                    list,
+                    object = self.object.id,
+                    why
+                ));
             }
             None => axioval_ir::measured::parse_members(list).map_err(|error| {
                 self.reasons
@@ -875,7 +889,12 @@ impl<'a> ObjectLeaves<'a> {
             &mut call,
         ) {
             self.reasons.borrow_mut().push(reason);
-            return Err(format!("`{list}` of {}: {why}", self.object.id));
+            return Err(message!(
+                "`{list}` of {object}: {why}",
+                list,
+                object = self.object.id,
+                why
+            ));
         }
         let (measured, listed) =
             axioval_engine::measured_members_bound(self.context.services, &self.object.id, &call)
@@ -883,7 +902,12 @@ impl<'a> ObjectLeaves<'a> {
                 self.reasons
                     .borrow_mut()
                     .push(crate::selection::property_error(error.clone()).0);
-                format!("`{list}` of {}: {error}", self.object.id)
+                message!(
+                    "`{list}` of {object}: {error}",
+                    list,
+                    object = self.object.id,
+                    error
+                )
             })?;
         self.listed = listed;
         Ok(measured)
@@ -902,14 +926,20 @@ impl<'a> ObjectLeaves<'a> {
                 let everything: Vec<&Object> = context.project.objects().collect();
                 let (reached, cited) = traversal
                     .related(context, &self.object.id, &everything)
-                    .map_err(|(_, why)| format!("via {}: {why}", traversal.relationship))?;
+                    .map_err(|(_, why)| {
+                        message!(
+                            "via {relationship}: {why}",
+                            relationship = traversal.relationship,
+                            why
+                        )
+                    })?;
                 reached
                     .iter()
                     .map(|id| {
                         object_by_id(context, id)
                             .map(|object| (object, true, cited.clone()))
                             .ok_or_else(|| {
-                                format!("the path reached {id}, which is not in the run")
+                                message!("the path reached {id}, which is not in the run", id)
                             })
                     })
                     .collect()
@@ -919,26 +949,31 @@ impl<'a> ObjectLeaves<'a> {
                     .services
                     .get::<std::sync::Arc<axioval_engine::DerivedGroups>>()
                     .ok_or("no derived groups are available outside a run")?;
-                let derived = groups
-                    .grouping(grouping)
-                    .ok_or_else(|| format!("the run derives no grouping `{grouping}`"))?;
+                let derived = groups.grouping(grouping).ok_or_else(|| {
+                    message!("the run derives no grouping `{grouping}`", grouping)
+                })?;
                 let group = match derived.group(&self.object.id) {
                     Some(group) => group,
                     None => match derived.membership(&self.object.id) {
                         Some(axioval_engine::Membership::Grouped(group, _)) => derived
                             .group(group)
-                            .ok_or_else(|| format!("group {group} is not derived"))?,
+                            .ok_or_else(|| message!("group {group} is not derived", group))?,
                         Some(axioval_engine::Membership::Undecided(_, why)) => {
-                            return Err(format!(
-                                "whether {} belongs to a group of `{grouping}` is undecided: {why}",
-                                self.object.id
+                            return Err(message!(
+                                "whether {object} belongs to a group of `{grouping}` is undecided: {why}",
+                                object = self.object.id,
+                                grouping,
+                                why
                             ));
                         }
                         _ => return Ok(Vec::new()),
                     },
                 };
                 if let Some(why) = group.undecided() {
-                    return Err(format!("the members of the group are not all known: {why}"));
+                    return Err(message!(
+                        "the members of the group are not all known: {why}",
+                        why
+                    ));
                 }
                 group
                     .members()
@@ -946,7 +981,7 @@ impl<'a> ObjectLeaves<'a> {
                     .map(|id| {
                         object_by_id(context, id)
                             .map(|object| (object, true, Vec::new()))
-                            .ok_or_else(|| format!("member {id} is not in the run"))
+                            .ok_or_else(|| message!("member {id} is not in the run", id))
                     })
                     .collect()
             }
@@ -1010,7 +1045,8 @@ fn measured_words(member: &MeasuredMember, index: usize, count: usize) -> (Strin
         MemberValue::Text { text } => Some(text.clone()),
         _ => None,
     });
-    let name = words.unwrap_or_else(|| format!("member {} of {count}", index + 1));
+    let name =
+        words.unwrap_or_else(|| message!("member {index} of {count}", index = index + 1, count));
     let objects = member
         .fields
         .values()
@@ -1066,10 +1102,11 @@ impl ExpressionContext for ObjectLeaves<'_> {
                 Some(Err((reason, why))) => {
                     let read = Err((
                         reason,
-                        format!(
-                            "`{}` of {}: {why}",
-                            name.split(';').next().unwrap_or(name),
-                            self.object.id
+                        message!(
+                            "`{next}` of {object}: {why}",
+                            next = name.split(';').next().unwrap_or(name),
+                            object = self.object.id,
+                            why
                         ),
                     ));
                     return self.bound_leaf(name, read);
@@ -1207,15 +1244,20 @@ impl ExpressionContext for ObjectLeaves<'_> {
 
     fn parameter(&mut self, name: &str) -> Leaf {
         let Some(parameters) = self.parameters else {
-            return Leaf::unreadable(format!("a selector reads no rule parameter, not `{name}`"));
+            return Leaf::unreadable(message!(
+                "a selector reads no rule parameter, not `{name}`",
+                name
+            ));
         };
         match parameters.get(name).cloned().map(ScalarValue::try_from) {
             Some(Ok(scalar)) => match Value::from_literal(&scalar) {
                 Ok(value) => Leaf::stated(value),
                 Err(why) => Leaf::unreadable(why),
             },
-            Some(Err(_)) => Leaf::unreadable(format!("parameter `{name}` is no single value")),
-            None => Leaf::unreadable(format!("the rule has no parameter `{name}`")),
+            Some(Err(_)) => {
+                Leaf::unreadable(message!("parameter `{name}` is no single value", name))
+            }
+            None => Leaf::unreadable(message!("the rule has no parameter `{name}`", name)),
         }
     }
 
@@ -1232,7 +1274,7 @@ impl ExpressionContext for ObjectLeaves<'_> {
             return Leaf::unreadable("no rule outcomes are available outside a run");
         };
         let Some(record) = outcomes.get(rule) else {
-            return Leaf::unreadable(format!("rule `{rule}` has not run"));
+            return Leaf::unreadable(message!("rule `{rule}` has not run", rule));
         };
         let verdict = if read == RuleRead::Selected {
             // Whether it was selected, however it was then judged.
@@ -1255,7 +1297,7 @@ impl ExpressionContext for ObjectLeaves<'_> {
                 } else {
                     "left it open"
                 };
-                return Leaf::unreadable(format!("rule `{rule}` {what}: {why}"));
+                return Leaf::unreadable(message!("rule `{rule}` {what}: {why}", rule, what, why));
             }
             (RuleRead::Outcome, ObjectVerdict::Passed) => Value::Boolean(true),
             (RuleRead::Outcome, ObjectVerdict::Failed) => Value::Boolean(false),
@@ -1474,7 +1516,7 @@ impl ExpressionContext for ObjectLeaves<'_> {
         let Some(ParameterValue::Table { value: rows }) =
             self.parameters.and_then(|parameters| parameters.get(table))
         else {
-            return Leaf::unreadable(format!("the rule has no table `{table}`"));
+            return Leaf::unreadable(message!("the rule has no table `{table}`", table));
         };
         lookup(rows, keys, column).map_or_else(Leaf::unreadable, Leaf::stated)
     }
@@ -1483,7 +1525,7 @@ impl ExpressionContext for ObjectLeaves<'_> {
         let Some(ParameterValue::Table { value: rows }) =
             self.parameters.and_then(|parameters| parameters.get(table))
         else {
-            return Leaf::unreadable(format!("the rule has no table `{table}`"));
+            return Leaf::unreadable(message!("the rule has no table `{table}`", table));
         };
         read(rows)
     }
@@ -1552,7 +1594,7 @@ impl ExpressionContext for ObjectLeaves<'_> {
             }
             Err((reason, why)) => {
                 self.reasons.borrow_mut().push(reason);
-                Err(format!("{zone}: {why}"))
+                Err(message!("{zone}: {why}", zone, why))
             }
         }
     }
@@ -1701,18 +1743,19 @@ fn lookup(
                 None => Value::Null,
                 Some(cell) => {
                     let scalar = ScalarValue::try_from(cell.clone())
-                        .map_err(|_| format!("column `{column}` holds no single value"))?;
+                        .map_err(|_| message!("column `{column}` holds no single value", column))?;
                     Value::from_literal(&scalar)?
                 }
             },
         }),
         Matched::Undecided => Err(problem.unwrap_or_else(|| "a row cannot be decided".into())),
-        Matched::Ambiguous(tied) => Err(format!(
-            "rows {} tie for the most specific",
-            tied.iter()
+        Matched::Ambiguous(tied) => Err(message!(
+            "rows {tied} tie for the most specific",
+            tied = tied
+                .iter()
                 .map(ToString::to_string)
                 .collect::<Vec<_>>()
-                .join(", ")
+                .listed(", ")
         )),
     }
 }

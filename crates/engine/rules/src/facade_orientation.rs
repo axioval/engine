@@ -27,6 +27,7 @@
 //! refused where such a face lies in that direction, since the centroid
 //! looked from would move. Every refusal names the unmeasured bodies.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeSet;
 use std::f64::consts::{PI, TAU};
 
@@ -286,7 +287,7 @@ fn named(parts: &[&Part]) -> Vec<ObjectId> {
 /// `objects` in a sentence, comma separated.
 fn listed(objects: &[ObjectId]) -> String {
     let named: Vec<String> = objects.iter().map(ToString::to_string).collect();
-    named.join(", ")
+    named.listed(", ")
 }
 
 impl Part {
@@ -414,10 +415,9 @@ pub(crate) fn dominant(parts: &[Part]) -> Result<Vec<&Part>, Unavailable> {
     }
     Err((
         NotEvaluatedReason::IncompleteEvidence,
-        format!(
-            "which faces look outside is undecided: the bodies of {} were not measured and may \
-             cover or face them",
-            listed(&unmeasured)
+        message!(
+            "which faces look outside is undecided: the bodies of {unmeasured} were not measured and may cover or face them",
+            unmeasured = listed(&unmeasured)
         ),
     ))
 }
@@ -525,10 +525,9 @@ fn obstruction(
     if !facing.undecided_by.is_empty() {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "which of the faces it looks out of look outside is undecided, so the point it \
-                 looks from is: the bodies of {} were not measured and may cover or face them",
-                listed(&facing.undecided_by)
+            message!(
+                "which of the faces it looks out of look outside is undecided, so the point it looks from is: the bodies of {undecided_by} were not measured and may cover or face them",
+                undecided_by = listed(&facing.undecided_by)
             ),
         ));
     }
@@ -586,14 +585,15 @@ fn obstruction(
     }
     let mut notes = Vec::new();
     if most.angle_radians().1 > least.angle_radians().1 {
-        notes.push(format!(
-            "objects the selection leaves undecided may rise higher: {}",
-            most.highest()
+        notes.push(message!(
+            "objects the selection leaves undecided may rise higher: {obstacle}",
+            obstacle = most
+                .highest()
                 .iter()
                 .filter(|obstacle| possible.contains(obstacle))
                 .map(ToString::to_string)
                 .collect::<Vec<_>>()
-                .join(", ")
+                .listed(", ")
         ));
     }
     Ok((

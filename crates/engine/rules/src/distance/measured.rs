@@ -155,9 +155,9 @@ fn extreme(all: &[&Candidate], farthest: bool) -> Result<Measurement, String> {
         )
     };
     if !(lower.is_finite() && upper.is_finite()) {
-        return Err(format!(
-            "the {} counterpart is undecided: one may or may not count",
-            if farthest { "farthest" } else { "nearest" }
+        return Err(message!(
+            "the {farthest} counterpart is undecided: one may or may not count",
+            farthest = if farthest { "farthest" } else { "nearest" }
         ));
     }
     Ok(Measurement::Cited {
@@ -270,8 +270,11 @@ impl<'c> Reached<'c> {
                         .route(&MetricRouteRequest::new(origin.clone(), end, profile).approaching())
                         .map(|outcome| (outcome, cited))
                         .map_err(|error| {
-                            crate::space_distance::incomplete(format!(
-                                "walking from {object} to {counterpart}: {error}"
+                            crate::space_distance::incomplete(message!(
+                                "walking from {object} to {counterpart}: {error}",
+                                object,
+                                counterpart,
+                                error
                             ))
                         })
                 });
@@ -322,7 +325,10 @@ impl<'c> Reached<'c> {
                 )
             })?;
         let derived = groups.grouping(grouping).ok_or_else(|| {
-            crate::support::invalid(format!("the run derives no grouping `{grouping}`"))
+            crate::support::invalid(message!(
+                "the run derives no grouping `{grouping}`",
+                grouping
+            ))
         })?;
         let exact = |cited: &[Evidence]| cited.iter().all(|evidence| evidence.exact);
         let mut reached = Self {
@@ -335,16 +341,18 @@ impl<'c> Reached<'c> {
                 Some(Membership::Grouped(id, cited)) => {
                     reached.exact &= exact(cited);
                     let group = derived.group(id).ok_or_else(|| {
-                        crate::space_distance::incomplete(format!("group {id} is not derived"))
+                        crate::space_distance::incomplete(message!("group {id} is not derived", id))
                     })?;
                     (id, group)
                 }
                 Some(Membership::Undecided(reason, why)) => {
                     return Err((
                         reason.clone(),
-                        format!(
-                            "whether {object} belongs to a group of `{grouping}` is undecided: \
-                             {why}"
+                        message!(
+                            "whether {object} belongs to a group of `{grouping}` is undecided: {why}",
+                            object,
+                            grouping,
+                            why
                         ),
                     ));
                 }
@@ -403,7 +411,11 @@ impl<'c> Reached<'c> {
                         .push((counterpart, within == InZone::Surely));
                 }
                 Location::Unlocated(why) => {
-                    notes.push(format!("{counterpart} may lie in the zone: {why}"));
+                    notes.push(message!(
+                        "{counterpart} may lie in the zone: {why}",
+                        counterpart,
+                        why
+                    ));
                     reached.counterparts.push((counterpart, false));
                 }
             }
@@ -433,7 +445,11 @@ impl<'c> Reached<'c> {
 fn profile(call: &MeasuredCall) -> Result<MobilityProfile, Unavailable> {
     let needed = |key: &str| {
         length(call, key).ok_or_else(|| {
-            crate::support::invalid(format!("`{}` walking needs `{key}`", call.name()))
+            crate::support::invalid(message!(
+                "`{call}` walking needs `{key}`",
+                call = call.name(),
+                key
+            ))
         })
     };
     let slope = match call.argument("walking_slope") {
@@ -488,11 +504,21 @@ fn stated(
     let object = crate::selection::object_by_id(context, counterpart).ok_or_else(|| {
         (
             NotEvaluatedReason::IncompleteEvidence,
-            format!("{counterpart} is not in the run"),
+            message!("{counterpart} is not in the run", counterpart),
         )
     })?;
-    let resolved = crate::support::resolve(context, object, property)
-        .map_err(|(reason, why)| (reason, format!("{property} of {counterpart}: {why}")))?;
+    let resolved =
+        crate::support::resolve(context, object, property).map_err(|(reason, why)| {
+            (
+                reason,
+                message!(
+                    "{property} of {counterpart}: {why}",
+                    property,
+                    counterpart,
+                    why
+                ),
+            )
+        })?;
     let crate::support::Resolved::Present(found) = resolved else {
         return Ok((Stated::Nothing, true));
     };
@@ -504,11 +530,18 @@ fn stated(
     match Value::from_property(&found.value) {
         Ok(Value::Null) => Ok((Stated::Nothing, exact)),
         Ok(Value::Number { value, unit }) if unit.is_plain() => Ok((Stated::Number(value), exact)),
-        Ok(other) => Err(invalid(format!(
-            "{property} of {counterpart} is {}, not a plain number",
-            other.kind()
+        Ok(other) => Err(invalid(message!(
+            "{property} of {counterpart} is {kind}, not a plain number",
+            property,
+            counterpart,
+            kind = other.kind()
         ))),
-        Err(why) => Err(invalid(format!("{property} of {counterpart}: {why}"))),
+        Err(why) => Err(invalid(message!(
+            "{property} of {counterpart}: {why}",
+            property,
+            counterpart,
+            why
+        ))),
     }
 }
 
@@ -547,7 +580,7 @@ fn aggregate_within(
         .find(|(_, surely, value)| *surely && matches!(value, Ok((Stated::Nothing, _))))
     {
         return Ok(Measurement::Absent {
-            locator: format!("{counterpart} states no {property}"),
+            locator: message!("{counterpart} states no {property}", counterpart, property),
         });
     }
     let mut sure = Vec::new();
@@ -560,8 +593,10 @@ fn aggregate_within(
             Stated::Number(value) if surely => sure.push(value),
             Stated::Number(value) => possible.push(value),
             Stated::Nothing => {
-                return Err(unreadable(format!(
-                    "{counterpart} may or may not be within and states no {property}"
+                return Err(unreadable(message!(
+                    "{counterpart} may or may not be within and states no {property}",
+                    counterpart,
+                    property
                 )));
             }
         }
@@ -596,7 +631,10 @@ fn combine(
     let undecided = || {
         (
             NotEvaluatedReason::IncompleteEvidence,
-            format!("{} counterpart(s) may or may not be within", possible.len()),
+            message!(
+                "{possible_count} counterpart(s) may or may not be within",
+                possible_count = possible.len()
+            ),
         )
     };
     let value = match name {
@@ -678,7 +716,10 @@ fn in_zone(
         return Err(PropertyResolutionError::InvalidRequest);
     };
     let refused = |(reason, why): Unavailable| {
-        crate::measured_kinds::resolution_error((reason, format!("`{name}` of {object}: {why}")))
+        crate::measured_kinds::resolution_error((
+            reason,
+            message!("`{name}` of {object}: {why}", name, object, why),
+        ))
     };
     let counterparts = crate::measured_kinds::objects_of_kinds(context, call, "to", object)?;
     let (reached, notes) = Reached::zoned(context, call, &counterparts).map_err(refused)?;
@@ -733,13 +774,18 @@ impl MeasuredProvider for DistanceMeasures {
         }
         let name = call.name();
         let unavailable = |why: String| {
-            PropertyResolutionError::Unavailable(format!("`{name}` of {object}: {why}"))
+            PropertyResolutionError::Unavailable(message!(
+                "`{name}` of {object}: {why}",
+                name,
+                object,
+                why
+            ))
         };
         let counterparts = crate::measured_kinds::objects_of_kinds(context, call, "to", object)?;
         let refused = |(reason, why): Unavailable| {
             crate::measured_kinds::resolution_error((
                 reason,
-                format!("`{name}` of {object}: {why}"),
+                message!("`{name}` of {object}: {why}", name, object, why),
             ))
         };
         if let Some(group) = call.argument("group") {
@@ -765,7 +811,7 @@ impl MeasuredProvider for DistanceMeasures {
         let declared = declaration(&rule).map_err(|(reason, why)| {
             crate::measured_kinds::resolution_error((
                 reason,
-                format!("`{name}` of {object}: {why}"),
+                message!("`{name}` of {object}: {why}", name, object, why),
             ))
         })?;
         let prepared = prepare(
@@ -826,7 +872,7 @@ fn located(mut measurement: Measurement, locator: String) -> Measurement {
     *cited = if cited.is_empty() {
         locator
     } else {
-        format!("{locator}: {cited}")
+        message!("{locator}: {cited}", locator, cited)
     };
     measurement
 }

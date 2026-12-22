@@ -40,19 +40,16 @@ pub const POINT_CLOUD_VALUES: [&str; 3] = ["scan_coverage", "scan_deviation", "s
 #[derive(Clone, Debug, Error, PartialEq)]
 pub enum PointCloudError {
     /// No point lies near enough, which shows nothing.
-    #[error(
-        "the point clouds have no point within {reach_metres} m of it, which shows neither that \
-         something is there nor that nothing is"
-    )]
+    #[error("{}", message!("the point clouds have no point within {reach_metres} m of it, which shows neither that something is there nor that nothing is", reach_metres))]
     NoPoints {
         /// How far was looked.
         reach_metres: f64,
     },
     /// The points near it are too sparse for the spacing claimed.
-    #[error("the point clouds are too sparse there: {0}")]
+    #[error("{}", message!("the point clouds are too sparse there: {value}", value = _0))]
     Sparse(String),
     /// The clouds cannot answer the request.
-    #[error("the point clouds cannot be measured against: {0}")]
+    #[error("{}", message!("the point clouds cannot be measured against: {value}", value = _0))]
     Unavailable(String),
     /// A request or an answer is malformed.
     #[error("point cloud measurement is invalid")]

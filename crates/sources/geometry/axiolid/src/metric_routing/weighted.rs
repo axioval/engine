@@ -24,6 +24,7 @@
 //! it is answered only on a closed level with every target placed; its
 //! upper bound only for a point and an exact footprint.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -83,7 +84,12 @@ impl Map {
                         }
                     })
                 })
-                .map_err(|error| format!("the nearest target was not found: {error:?}")),
+                .map_err(|error| {
+                    message!(
+                        "the nearest target was not found: {error}",
+                        error = format!("{:?}", error)
+                    )
+                }),
             Self::Weighted(map, _) => map
                 .nearest(from)
                 .map(|reach| {
@@ -94,7 +100,12 @@ impl Map {
                         upper: reach.cost.upper,
                     })
                 })
-                .map_err(|error| format!("the nearest target was not found: {error:?}")),
+                .map_err(|error| {
+                    message!(
+                        "the nearest target was not found: {error}",
+                        error = format!("{:?}", error)
+                    )
+                }),
         }
     }
 
@@ -131,11 +142,14 @@ pub(super) fn costs_text(costs: &[TravelCost]) -> String {
 /// Why a map could not be built, for a refusal.
 pub(super) fn describe(error: MapError) -> String {
     match error {
-        MapError::CostCrossing { .. } => format!(
-            "the costed footprints cannot be weighed: one crosses another or runs along a \
-             narrow portal's mid-line ({error:?})"
+        MapError::CostCrossing { .. } => message!(
+            "the costed footprints cannot be weighed: one crosses another or runs along a narrow portal's mid-line ({error})",
+            error = format!("{:?}", error)
         ),
-        other => format!("the distance map could not be built: {other:?}"),
+        other => message!(
+            "the distance map could not be built: {other}",
+            other = format!("{:?}", other)
+        ),
     }
 }
 
@@ -236,19 +250,26 @@ impl Routing {
         for cost in costs {
             let (footprint, exact) = self.footprint(prepared, cost.object())?;
             if !exact {
-                return Err(format!(
-                    "{} is tessellated: its footprint is known only as a box around it, which \
-                     would overstate its cost",
-                    cost.object()
+                return Err(message!(
+                    "{object} is tessellated: its footprint is known only as a box around it, which would overstate its cost",
+                    object = cost.object()
                 ));
             }
             if footprint.is_empty() {
-                return Err(format!("{} has no plan footprint to weigh", cost.object()));
+                return Err(message!(
+                    "{object} has no plan footprint to weigh",
+                    object = cost.object()
+                ));
             }
             let extent = self
                 .geometry
                 .enclosing_extent(cost.object())
-                .ok_or_else(|| format!("{} has no measured body to weigh", cost.object()))?;
+                .ok_or_else(|| {
+                    message!(
+                        "{object} has no measured body to weigh",
+                        object = cost.object()
+                    )
+                })?;
             costed.push(Costed {
                 object: cost.object().clone(),
                 factor: cost.factor(),
@@ -281,10 +302,10 @@ impl Routing {
                 if free.is_empty() {
                     continue;
                 }
-                return Err(format!(
-                    "the level of {} cannot be resolved: its body lies in the storey of no \
-                     walkable surface, yet its footprint meets the free region of level [{}]",
-                    cost.object, level.text
+                return Err(message!(
+                    "the level of {object} cannot be resolved: its body lies in the storey of no walkable surface, yet its footprint meets the free region of level [{text}]",
+                    object = cost.object,
+                    text = level.text
                 ));
             }
             regions.extend(
@@ -392,18 +413,17 @@ impl Routing {
                 .map(|(_, reason)| reason.clone())
                 .collect();
             reasons.extend(level.incomplete.iter().cloned());
-            return Err(format!(
-                "a walk forced through {} is bounded only on a closed level with every target \
-                 placed: {}",
-                request.through(),
-                reasons.join("; ")
+            return Err(message!(
+                "a walk forced through {through} is bounded only on a closed level with every target placed: {reasons}",
+                through = request.through(),
+                reasons = reasons.listed("; ")
             ));
         }
         let (footprint, exact) = self.footprint(prepared, request.through())?;
         if footprint.is_empty() {
-            return Err(format!(
-                "{} has no plan footprint to enter",
-                request.through()
+            return Err(message!(
+                "{through} has no plan footprint to enter",
+                through = request.through()
             ));
         }
         let avoided = request
@@ -450,9 +470,10 @@ impl Routing {
         for piece in footprint.polygons() {
             let walk =
                 axiolid_route::forced_walk(&from, &to, piece, tolerance).map_err(|error| {
-                    format!(
-                        "the walk forced through {} could not be bracketed: {error:?}",
-                        request.through()
+                    message!(
+                        "the walk forced through {through} could not be bracketed: {error}",
+                        through = request.through(),
+                        error = format!("{:?}", error)
                     )
                 })?;
             cells += walk.cells;

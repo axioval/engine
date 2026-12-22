@@ -17,6 +17,7 @@
 //! capability left it open: `space-boundary coverage: …`, for the reason
 //! [`coverage_error`] gives.
 
+use axioval_ir::wording::Listed as _;
 use std::sync::Arc;
 
 use axioval_engine::{
@@ -79,7 +80,7 @@ fn summarise(measured: &BoundaryCoverage) -> Covered {
         off.iter()
             .map(|boundary| boundary.boundary().to_string())
             .collect::<Vec<_>>()
-            .join(", ")
+            .listed(", ")
     });
     let sure: Vec<&axioval_engine::BoundaryOverlap> = measured
         .overlaps()
@@ -88,9 +89,15 @@ fn summarise(measured: &BoundaryCoverage) -> Covered {
         .collect();
     let sure_named = (!sure.is_empty()).then(|| {
         sure.iter()
-            .map(|pair| format!("{} and {}", pair.first(), pair.second()))
+            .map(|pair| {
+                message!(
+                    "{pair} and {second}",
+                    pair = pair.first(),
+                    second = pair.second()
+                )
+            })
             .collect::<Vec<_>>()
-            .join("; ")
+            .listed("; ")
     });
     let involved = sure
         .iter()

@@ -104,8 +104,10 @@ impl Requirement {
             "allowed" => Ok(Self::Allowed),
             "required" => Ok(Self::Required),
             "forbidden" => Ok(Self::Forbidden),
-            other => Err(invalid(format!(
-                "`{column}` `{other}` is unsupported (allowed, required, forbidden)"
+            other => Err(invalid(message!(
+                "`{column}` `{other}` is unsupported (allowed, required, forbidden)",
+                column,
+                other
             ))),
         }
     }
@@ -136,12 +138,12 @@ pub(crate) fn rows(
         .enumerate()
         .map(|(index, row)| {
             let name = match row.text("label")? {
-                Some(label) => format!("row {index} ({label})"),
-                None => format!("row {index}"),
+                Some(label) => message!("row {index} ({label})", index, label = axioval_ir::wording::Verbatim(label)),
+                None => message!("row {index}", index),
             };
             let from = row
                 .selector("from")?
-                .ok_or_else(|| invalid(format!("{name} has no `from`")))?
+                .ok_or_else(|| invalid(message!("{name} has no `from`", name)))?
                 .clone();
             let to = row.selector("to")?.cloned();
             let required = Requirement::parse("access", row.text("access")?)?;
@@ -150,15 +152,10 @@ pub(crate) fn rows(
             if let Some(access) = access {
                 access.admits(access_type)?;
                 if required != Requirement::Allowed && to.is_none() {
-                    return Err(invalid(format!(
-                        "{name} requires or forbids access without `to`"
-                    )));
+                    return Err(invalid(message!("{name} requires or forbids access without `to`", name)));
                 }
                 if exit != Requirement::Allowed && !access.sided {
-                    return Err(invalid(format!(
-                        "{name} judges an exit to the outside, which only \
-                         `axioval:derived.adjacent-space` records"
-                    )));
+                    return Err(invalid(message!("{name} judges an exit to the outside, which only `axioval:derived.adjacent-space` records", name)));
                 }
             }
             Ok(Row {

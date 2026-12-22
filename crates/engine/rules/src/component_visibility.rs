@@ -100,7 +100,7 @@ impl<'a> Services<'a> {
         let missing = |what: &str| {
             (
                 NotEvaluatedReason::MissingService,
-                format!("{what} service is not registered"),
+                message!("{what} service is not registered", what),
             )
         };
         Ok(Self {
@@ -177,15 +177,16 @@ impl View {
         let centre = services.centres.measure_centre(own).map_err(|error| {
             (
                 NotEvaluatedReason::BackendUnavailable,
-                format!("the centre of {own} cannot be located: {error}"),
+                message!("the centre of {own} cannot be located: {error}", own, error),
             )
         })?;
         if !centre.is_exact() {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "the centre of {own} is known only within {} m, so the eye is not a point",
-                    centre.radius_metres()
+                message!(
+                    "the centre of {own} is known only within {radius_metres} m, so the eye is not a point",
+                    own,
+                    radius_metres = centre.radius_metres()
                 ),
             ));
         }
@@ -195,14 +196,17 @@ impl View {
             .map_err(|error| {
                 (
                     NotEvaluatedReason::BackendUnavailable,
-                    format!("the base of {own} cannot be measured: {error}"),
+                    message!("the base of {own} cannot be measured: {error}", own, error),
                 )
             })?;
         let base = extent.bottom();
         if !base.is_exact() {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("the base of {own} is not known exactly, so the eye is not a point"),
+                message!(
+                    "the base of {own} is not known exactly, so the eye is not a point",
+                    own
+                ),
             ));
         }
         let [x, y] = centre.point();
@@ -265,14 +269,23 @@ impl View {
             return (Seen::No, String::new());
         }
         let in_range = far <= radius;
-        let straddles = || format!("lies between {near:.3} and {far:.3} m from the eye");
+        let straddles = || {
+            message!(
+                "lies between {near:.3} and {far:.3} m from the eye",
+                near,
+                far
+            )
+        };
         match outcome {
             SightOutcome::Visible { .. } => {
                 self.evidence.push(answer.evidence().clone());
                 if in_range {
                     (Seen::Surely, String::new())
                 } else {
-                    (Seen::Maybe, format!("is in view but {}", straddles()))
+                    (
+                        Seen::Maybe,
+                        message!("is in view but {straddles}", straddles = straddles()),
+                    )
                 }
             }
             SightOutcome::Hidden { occluders }
@@ -305,5 +318,5 @@ impl View {
 }
 
 fn describe(error: &SightError) -> String {
-    format!("cannot be assessed: {error}")
+    message!("cannot be assessed: {error}", error)
 }

@@ -81,6 +81,7 @@ fn report() -> Report {
         findings: vec![finding],
         not_evaluated: vec![NotEvaluated {
             explanation: None,
+            wording: None,
             rule_id: RuleId::new("doors").unwrap(),
             scope: wall(2).into(),
             reason: NotEvaluatedReason::MissingService,
@@ -529,6 +530,7 @@ fn hostile_text_stays_text_everywhere() {
             message: evil(),
             location: Some(location),
             explanation: Some(explanation),
+            wording: None,
         }],
         tables: vec![table],
         superseded: vec![Superseded {
@@ -632,6 +634,7 @@ fn a_large_report_renders_in_linear_size() {
                 message: "the source states no width".to_owned(),
                 location: None,
                 explanation: None,
+                wording: None,
             });
         }
         let project = Project::new(

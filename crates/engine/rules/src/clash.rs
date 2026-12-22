@@ -142,7 +142,7 @@ impl Profile {
         let length = |name: &str| -> Result<Option<f64>, Unavailable> {
             match number(name)? {
                 Some(value) if value < 0.0 => {
-                    Err(invalid(format!("`{name}` must not be negative")))
+                    Err(invalid(message!("`{name}` must not be negative", name)))
                 }
                 other => Ok(other),
             }
@@ -318,12 +318,12 @@ pub(crate) fn described(interval: Option<axioval_engine::LengthInterval>) -> Str
         || "unmeasured".to_owned(),
         |interval| {
             if interval.is_exact() {
-                format!("{:.4} m", interval.lower_metres())
+                axioval_ir::wording::quantity(format!("{:.4}", interval.lower_metres()), "m")
             } else {
-                format!(
-                    "{:.4} to {:.4} m",
-                    interval.lower_metres(),
-                    interval.upper_metres()
+                message!(
+                    "{lower_metres:.4} to {upper_metres:.4} m",
+                    lower_metres = interval.lower_metres(),
+                    upper_metres = interval.upper_metres()
                 )
             }
         },
@@ -336,12 +336,12 @@ pub(crate) fn described_volume(shared: Option<axioval_engine::VolumeInterval>) -
         || "an unmeasured volume".to_owned(),
         |shared| {
             if shared.is_exact() {
-                format!("{:.6} m³", shared.lower_cubic_metres())
+                axioval_ir::wording::quantity(format!("{:.6}", shared.lower_cubic_metres()), "m³")
             } else {
-                format!(
-                    "{:.6} to {:.6} m³",
-                    shared.lower_cubic_metres(),
-                    shared.upper_cubic_metres()
+                message!(
+                    "{lower_cubic_metres:.6} to {upper_cubic_metres:.6} m³",
+                    lower_cubic_metres = shared.lower_cubic_metres(),
+                    upper_cubic_metres = shared.upper_cubic_metres()
                 )
             }
         },
@@ -435,7 +435,7 @@ impl<'r> Exclusions<'r> {
             let Some(object) = context.project.object(target) else {
                 return Err((
                     NotEvaluatedReason::InvalidEvidence,
-                    format!("the reached target {target} is not in the project"),
+                    message!("the reached target {target} is not in the project", target),
                 ));
             };
             let resolved = resolve(context, object, property)?;
@@ -532,13 +532,13 @@ impl<'r> Exclusions<'r> {
                         PropertyValue::String(layer) => Ok(layer.clone()),
                         _ => Err((
                             NotEvaluatedReason::InvalidEvidence,
-                            format!("a presentation layer of {object} is not text"),
+                            message!("a presentation layer of {object} is not text", object),
                         )),
                     })
                     .collect(),
                 Some(_) => Err((
                     NotEvaluatedReason::InvalidEvidence,
-                    format!("the presentation layers of {object} are not a list"),
+                    message!("the presentation layers of {object} are not a list", object),
                 )),
             }
         })
@@ -565,9 +565,9 @@ impl<'r> Exclusions<'r> {
             };
             match shared {
                 Some(true) => {
-                    return Ok(Some(format!(
-                        "they share a target through {}",
-                        self.paths[path].relationship
+                    return Ok(Some(message!(
+                        "they share a target through {relationship}",
+                        relationship = self.paths[path].relationship
                     )));
                 }
                 Some(false) => {
@@ -578,19 +578,18 @@ impl<'r> Exclusions<'r> {
                     };
                     match self.labelled(property, (a, from_a), (b, from_b)) {
                         Labelled::Same(value) => {
-                            return Ok(Some(format!(
-                                "they reach targets stating {property} {value} through {}",
-                                self.paths[path].relationship
+                            return Ok(Some(message!(
+                                "they reach targets stating {property} {value} through {relationship}",
+                                property,
+                                value,
+                                relationship = self.paths[path].relationship
                             )));
                         }
                         Labelled::Different => {}
                         Labelled::Undecided((reason, message)) => {
                             undecided.get_or_insert((
                                 reason,
-                                format!(
-                                    "whether they reach targets stating the same {property} through {} cannot be decided: {message}",
-                                    self.paths[path].relationship
-                                ),
+                                message!("whether they reach targets stating the same {property} through {relationship} cannot be decided: {message}", property, relationship = self.paths[path].relationship, message),
                             ));
                         }
                     }
@@ -602,10 +601,7 @@ impl<'r> Exclusions<'r> {
                         .unwrap_or_else(|| unreachable!("an undecided path has a failed walk"));
                     undecided.get_or_insert((
                         reason,
-                        format!(
-                            "whether they share a target through {} cannot be decided: {message}",
-                            self.paths[path].relationship
-                        ),
+                        message!("whether they share a target through {relationship} cannot be decided: {message}", relationship = self.paths[path].relationship, message),
                     ));
                 }
             }
@@ -617,14 +613,18 @@ impl<'r> Exclusions<'r> {
             match (on_a, on_b) {
                 (Ok(on_a), Ok(on_b)) => {
                     if let Some(layer) = on_a.intersection(&on_b).next() {
-                        return Ok(Some(format!("they share the presentation layer {layer}")));
+                        return Ok(Some(message!(
+                            "they share the presentation layer {layer}",
+                            layer
+                        )));
                     }
                 }
                 (Err((reason, message)), _) | (_, Err((reason, message))) => {
                     undecided.get_or_insert((
                         reason,
-                        format!(
-                            "whether they share a presentation layer cannot be decided: {message}"
+                        message!(
+                            "whether they share a presentation layer cannot be decided: {message}",
+                            message
                         ),
                     ));
                 }
@@ -648,12 +648,16 @@ pub(crate) fn excluded_words(
     if *reason == NotEvaluatedReason::NotRecorded {
         (
             NotEvaluatedReason::NotRecorded,
-            format!("a clash may be excluded: {message}"),
+            message!("a clash may be excluded: {message}", message),
         )
     } else {
         (
             reason.clone(),
-            format!("the pair with {counterpart} may be excluded: {message}"),
+            message!(
+                "the pair with {counterpart} may be excluded: {message}",
+                counterpart,
+                message
+            ),
         )
     }
 }

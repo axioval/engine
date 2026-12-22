@@ -50,6 +50,7 @@ impl RuleCapability for EveryObject {
                     evidence: Vec::new(),
                     location: None,
                     explanation: None,
+                    wording: None,
                     categories: Vec::new(),
                     decision: None,
                 }

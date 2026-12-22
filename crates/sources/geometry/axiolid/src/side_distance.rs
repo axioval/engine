@@ -150,10 +150,10 @@ pub(crate) fn measure(
     let object = request.object();
     let rectangle = service.measure_rectangle(object)?;
     if rectangle.orientation() != RectangleOrientation::Unique {
-        return Err(PlanSpanError::Unavailable(format!(
-            "the least-area rectangle of {object} is {}, so its sides are not the footprint's \
-             own",
-            rectangle.orientation().name()
+        return Err(PlanSpanError::Unavailable(message!(
+            "the least-area rectangle of {object} is {orientation}, so its sides are not the footprint's own",
+            object,
+            orientation = rectangle.orientation().name()
         )));
     }
     let reach = request.reach_metres();
@@ -178,9 +178,11 @@ pub(crate) fn measure(
             + ROUNDING
             + ROUNDING_SCALE * (scale + reach);
         if slack > MAXIMUM_SLACK {
-            return Err(PlanSpanError::Unavailable(format!(
-                "the rectangle of {object} or the footprint of {candidate} is known only within \
-                 {slack} m, too loosely to tell which side {candidate} lies beside"
+            return Err(PlanSpanError::Unavailable(message!(
+                "the rectangle of {object} or the footprint of {candidate} is known only within {slack} m, too loosely to tell which side {candidate} lies beside",
+                object,
+                candidate,
+                slack
             )));
         }
         for side in RectangleSide::ALL {

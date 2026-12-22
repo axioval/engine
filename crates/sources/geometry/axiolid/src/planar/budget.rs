@@ -133,9 +133,13 @@ impl fmt::Display for OverBudget {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "the plan overlay was not built: its {} edges meet in {} pairs, past the \
-             overlay budget of {} pairs",
-            self.edges, self.pairs, self.budget
+            "{}",
+            message!(
+                "the plan overlay was not built: its {edges} edges meet in {pairs} pairs, past the overlay budget of {budget} pairs",
+                edges = self.edges,
+                pairs = self.pairs,
+                budget = self.budget
+            )
         )
     }
 }
@@ -814,23 +818,35 @@ impl fmt::Display for Refusal {
         match self {
             Self::Step { what, cost } => write!(
                 f,
-                "the {what} was not built: its {} edges meet in {} pairs, past the {} \
-                 budget of {} pairs",
-                cost.edges,
-                cost.pairs,
-                cost.named(),
-                cost.budget()
+                "{}",
+                message!(
+                    "the {what} was not built: its {edges} edges meet in {pairs} pairs, past the {named} budget of {budget} pairs",
+                    what,
+                    edges = cost.edges,
+                    pairs = cost.pairs,
+                    named = cost.named(),
+                    budget = cost.budget()
+                )
             ),
             Self::Search { what, cost } => write!(
                 f,
-                "the {what} was not built: its {} pairs of meeting edges would take the \
-                 search past its budget of {SEARCH_STEPS} steps at their budgets",
-                cost.pairs
+                "{}",
+                message!(
+                    "the {what} was not built: its {pairs} pairs of meeting edges would take the search past its budget of {SEARCH_STEPS} steps at their budgets",
+                    what,
+                    pairs = cost.pairs,
+                    SEARCH_STEPS
+                )
             ),
             Self::Memory { what, cost, over } => write!(
                 f,
-                "the {what} was not built: at its {} pairs of meeting edges {over}",
-                cost.pairs
+                "{}",
+                message!(
+                    "the {what} was not built: at its {pairs} pairs of meeting edges {over}",
+                    what,
+                    pairs = cost.pairs,
+                    over
+                )
             ),
         }
     }

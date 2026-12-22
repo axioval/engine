@@ -35,7 +35,7 @@ pub(crate) struct SwingMeasures;
 fn missing(service: &str) -> Unavailable {
     (
         NotEvaluatedReason::MissingService,
-        format!("the {service} service is not registered"),
+        message!("the {service} service is not registered", service),
     )
 }
 
@@ -168,9 +168,10 @@ impl SwingMeasures {
                 >| match selection {
                     None => truth(true),
                     Some(picked) if picked.matched.contains(space) => truth(true),
-                    Some(picked) if picked.undecided.contains(space) => {
-                        undecided(format!("whether the selection picks {space} is undecided"))
-                    }
+                    Some(picked) if picked.undecided.contains(space) => undecided(message!(
+                        "whether the selection picks {space} is undecided",
+                        space
+                    )),
                     Some(_) => truth(false),
                 };
                 let mut exact = false;
@@ -183,8 +184,9 @@ impl SwingMeasures {
                             match relation {
                                 Relation::Away => truth(true),
                                 Relation::Into | Relation::BothWays => truth(false),
-                                Relation::Apart => undecided(format!(
-                                    "neither side of the door lies in {space} at its probes"
+                                Relation::Apart => undecided(message!(
+                                    "neither side of the door lies in {space} at its probes",
+                                    space
                                 )),
                             },
                         )
@@ -265,10 +267,18 @@ impl MeasuredProvider for SwingMeasures {
         context: &RuleContext<'_>,
     ) -> Result<Vec<MeasuredMember>, PropertyResolutionError> {
         let door = context.project.object(object).ok_or_else(|| {
-            PropertyResolutionError::Unavailable(format!("{object} is not in the project"))
+            PropertyResolutionError::Unavailable(message!("{object} is not in the project", object))
         })?;
         Self::spaces(call, door, context).map_err(|(reason, why)| {
-            resolution_error((reason, format!("`{}` of {object}: {why}", call.name())))
+            resolution_error((
+                reason,
+                message!(
+                    "`{call}` of {object}: {why}",
+                    call = call.name(),
+                    object,
+                    why
+                ),
+            ))
         })
     }
 }

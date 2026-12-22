@@ -41,7 +41,7 @@ fn declared(call: &MeasuredCall) -> Result<Config<'_>, Unavailable> {
             set: set.as_deref(),
             name,
         }),
-        _ => Err(invalid(format!("`{key}` is required"))),
+        _ => Err(invalid(message!("`{key}` is required", key))),
     };
     #[allow(clippy::cast_possible_truncation)]
     let integer = |key: &str| match call.argument(key) {
@@ -85,7 +85,7 @@ fn items(
     let anchor = context
         .project
         .object(object)
-        .ok_or_else(|| invalid(format!("{object} is not in the project")))?;
+        .ok_or_else(|| invalid(message!("{object} is not in the project", object)))?;
     // The candidates in the project's order, listed once per selection.
     let candidates = MeasuredMemo::of(
         context.services,

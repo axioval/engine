@@ -105,16 +105,19 @@ impl<'a> Reader<'a> {
             return Ok(None);
         };
         let id = href.strip_prefix('#').ok_or_else(|| {
-            format!(
-                "a `{}` refers to `{href}`, outside the document, which is not read",
-                property.name
+            message!(
+                "a `{name}` refers to `{href}`, outside the document, which is not read",
+                name = property.name,
+                href
             )
         })?;
-        self.by_id
-            .get(id)
-            .copied()
-            .map(Some)
-            .ok_or_else(|| format!("a `{}` refers to `{href}`, no element", property.name))
+        self.by_id.get(id).copied().map(Some).ok_or_else(|| {
+            message!(
+                "a `{name}` refers to `{href}`, no element",
+                name = property.name,
+                href
+            )
+        })
     }
 
     /// What `property` holds: its element, or the one it refers to.
@@ -124,9 +127,9 @@ impl<'a> Reader<'a> {
         }
         match self.target(property).map_err(Unread::Malformed)? {
             Some(target) => Ok(vec![target]),
-            None => Err(malformed(format!(
-                "a `{}` holds no geometry and refers to none",
-                property.name
+            None => Err(malformed(message!(
+                "a `{name}` holds no geometry and refers to none",
+                name = property.name
             ))),
         }
     }
@@ -139,15 +142,16 @@ impl<'a> Reader<'a> {
     ) -> Result<T, Unread> {
         let at = std::ptr::from_ref(node);
         if self.open.contains(&at) {
-            return Err(malformed(format!(
-                "a reference leads from {} back to itself",
-                node.label()
+            return Err(malformed(message!(
+                "a reference leads from {label} back to itself",
+                label = node.label()
             )));
         }
         if self.open.len() >= MAX_NESTING {
-            return Err(malformed(format!(
-                "references nest more than {MAX_NESTING} deep at {}",
-                node.label()
+            return Err(malformed(message!(
+                "references nest more than {MAX_NESTING} deep at {label}",
+                MAX_NESTING,
+                label = node.label()
             )));
         }
         self.open.push(at);
@@ -172,9 +176,9 @@ impl<'a> Reader<'a> {
 
     fn geometry(&mut self, node: &'a Node, context: Context) -> Result<Vec<StatedKind>, Unread> {
         if node.space != Space::Gml {
-            return Err(Unread::Kind(format!(
-                "a `{}` is no GML geometry",
-                node.name
+            return Err(Unread::Kind(message!(
+                "a `{name}` is no GML geometry",
+                name = node.name
             )));
         }
         let context = context.under(node)?;
@@ -190,9 +194,9 @@ impl<'a> Reader<'a> {
                             match kind {
                                 StatedKind::Solids(more) => solids.extend(more),
                                 _ => {
-                                    return Err(malformed(format!(
-                                        "{} has a member that is no solid",
-                                        node.label()
+                                    return Err(malformed(message!(
+                                        "{label} has a member that is no solid",
+                                        label = node.label()
                                     )));
                                 }
                             }
@@ -222,7 +226,10 @@ impl<'a> Reader<'a> {
     fn solid(&mut self, node: &'a Node, context: Context) -> Result<Vec<Polygon>, Unread> {
         let mut faces = Vec::new();
         if node.child("exterior").is_none() {
-            return Err(malformed(format!("{} has no `exterior`", node.label())));
+            return Err(malformed(message!(
+                "{label} has no `exterior`",
+                label = node.label()
+            )));
         }
         for name in ["exterior", "interior"] {
             for shell in members(node, &[name]) {
@@ -241,7 +248,10 @@ impl<'a> Reader<'a> {
         faces: &mut Vec<Polygon>,
     ) -> Result<(), Unread> {
         if node.space != Space::Gml {
-            return Err(Unread::Kind(format!("a `{}` is no GML surface", node.name)));
+            return Err(Unread::Kind(message!(
+                "a `{name}` is no GML surface",
+                name = node.name
+            )));
         }
         let context = context.under(node)?;
         self.within(node, |reader| reader.faces_of(node, context, faces))
@@ -257,10 +267,10 @@ impl<'a> Reader<'a> {
         // An empty composite counts too, or a chain of them would be free.
         self.faces += 1;
         if self.faces > self.most_faces {
-            return Err(malformed(format!(
-                "its geometries, references followed, have more than {} faces, {FACES_PER_ELEMENT} \
-                 for each of its elements",
-                self.most_faces
+            return Err(malformed(message!(
+                "its geometries, references followed, have more than {most_faces} faces, {FACES_PER_ELEMENT} for each of its elements",
+                most_faces = self.most_faces,
+                FACES_PER_ELEMENT
             )));
         }
         match &*node.name {
@@ -272,15 +282,19 @@ impl<'a> Reader<'a> {
                     None | Some("+") => context.flipped,
                     Some("-") => !context.flipped,
                     Some(other) => {
-                        return Err(malformed(format!(
-                            "{} has the orientation `{other}`, neither `+` nor `-`",
-                            node.label()
+                        return Err(malformed(message!(
+                            "{label} has the orientation `{other}`, neither `+` nor `-`",
+                            label = node.label(),
+                            other
                         )));
                     }
                 };
-                let base = node
-                    .child("baseSurface")
-                    .ok_or_else(|| malformed(format!("{} has no `baseSurface`", node.label())))?;
+                let base = node.child("baseSurface").ok_or_else(|| {
+                    malformed(message!(
+                        "{label} has no `baseSurface`",
+                        label = node.label()
+                    ))
+                })?;
                 for surface in self.held(base)? {
                     self.surface(surface, Context { flipped, ..context }, faces)?;
                 }
@@ -300,8 +314,9 @@ impl<'a> Reader<'a> {
                 }
             }
             other => {
-                return Err(Unread::Kind(format!(
-                    "its geometry holds a `{other}`, which is not read"
+                return Err(Unread::Kind(message!(
+                    "its geometry holds a `{other}`, which is not read",
+                    other
                 )));
             }
         }
@@ -313,26 +328,31 @@ impl<'a> Reader<'a> {
         for name in ["exterior", "interior"] {
             for boundary in members(node, &[name]) {
                 let [ring] = boundary.children.as_slice() else {
-                    return Err(malformed(format!(
-                        "an `{name}` of {} holds no single ring",
-                        node.label()
+                    return Err(malformed(message!(
+                        "an `{name}` of {label} holds no single ring",
+                        name,
+                        label = node.label()
                     )));
                 };
                 if !ring.is_gml("LinearRing") {
-                    return Err(Unread::Kind(format!(
-                        "its geometry holds a `{}` for a ring, which is not read",
-                        ring.name
+                    return Err(Unread::Kind(message!(
+                        "its geometry holds a `{name}` for a ring, which is not read",
+                        name = ring.name
                     )));
                 }
                 let mut ring = self
                     .ring(ring, context.under(ring)?)
                     .map_err(|why| match why {
-                        Unread::Malformed(why) => {
-                            malformed(format!("a ring of {}: {why}", node.label()))
-                        }
-                        Unread::Kind(why) => {
-                            Unread::Kind(format!("a ring of {}: {why}", node.label()))
-                        }
+                        Unread::Malformed(why) => malformed(message!(
+                            "a ring of {label}: {why}",
+                            label = node.label(),
+                            why
+                        )),
+                        Unread::Kind(why) => Unread::Kind(message!(
+                            "a ring of {label}: {why}",
+                            label = node.label(),
+                            why
+                        )),
                     })?;
                 if context.flipped {
                     ring.reverse();
@@ -340,7 +360,10 @@ impl<'a> Reader<'a> {
                 rings.push(ring);
             }
             if rings.is_empty() {
-                return Err(malformed(format!("{} has no `exterior`", node.label())));
+                return Err(malformed(message!(
+                    "{label} has no `exterior`",
+                    label = node.label()
+                )));
             }
         }
         let holes = rings.split_off(1);
@@ -358,25 +381,26 @@ impl<'a> Reader<'a> {
                 "posList" | "pos" => {
                     let context = context.under(positions)?;
                     if context.dimension != 3 {
-                        return Err(malformed(format!(
-                            "its positions have {} numbers, and a city model's have three",
-                            context.dimension
+                        return Err(malformed(message!(
+                            "its positions have {dimension} numbers, and a city model's have three",
+                            dimension = context.dimension
                         )));
                     }
                     numbers.extend(self::numbers(positions.text()).map_err(Unread::Malformed)?);
                 }
                 other => {
-                    return Err(Unread::Kind(format!(
-                        "its geometry states positions by `{other}`, which is not read"
+                    return Err(Unread::Kind(message!(
+                        "its geometry states positions by `{other}`, which is not read",
+                        other
                     )));
                 }
             }
         }
         let (points, rest) = numbers.as_chunks::<3>();
         if !rest.is_empty() {
-            return Err(malformed(format!(
-                "it has {} numbers, no whole positions",
-                numbers.len()
+            return Err(malformed(message!(
+                "it has {numbers} numbers, no whole positions",
+                numbers = numbers.len()
             )));
         }
         let pool = if self.in_library {
@@ -389,9 +413,9 @@ impl<'a> Reader<'a> {
             .map(|point| pool.add(*point))
             .collect::<Result<Vec<u32>, Unread>>()?;
         if vertices.len() < 4 {
-            return Err(Unread::Kind(format!(
-                "it has {} positions, fewer than four",
-                vertices.len()
+            return Err(Unread::Kind(message!(
+                "it has {vertices} positions, fewer than four",
+                vertices = vertices.len()
             )));
         }
         if vertices.pop().as_ref() != vertices.first() {
@@ -409,9 +433,10 @@ impl<'a> Reader<'a> {
         let mut stated = Vec::new();
         for implicit in self.held(property)? {
             if &*implicit.name != "ImplicitGeometry" {
-                return Err(malformed(format!(
-                    "a `{}` holds a `{}`, no implicit geometry",
-                    property.name, implicit.name
+                return Err(malformed(message!(
+                    "a `{name}` holds a `{name_2}`, no implicit geometry",
+                    name = property.name,
+                    name_2 = implicit.name
                 )));
             }
             // 2.0 and 3.0 name it differently.
@@ -472,9 +497,9 @@ impl<'a> Reader<'a> {
     fn template(&mut self, relative: &'a Node) -> Result<Range<usize>, Unread> {
         let held = self.held(relative)?;
         let [geometry] = held.as_slice() else {
-            return Err(malformed(format!(
-                "a `{}` holds no single geometry",
-                relative.name
+            return Err(malformed(message!(
+                "a `{name}` holds no single geometry",
+                name = relative.name
             )));
         };
         let key = std::ptr::from_ref(*geometry);
@@ -505,9 +530,9 @@ impl Context {
     fn under(self, node: &Node) -> Result<Self, Unread> {
         let dimension = match node.attribute(Key::Dimension) {
             None => self.dimension,
-            Some(text) => text
-                .parse()
-                .map_err(|_| malformed(format!("an `srsDimension` is `{text}`, no number")))?,
+            Some(text) => text.parse().map_err(|_| {
+                malformed(message!("an `srsDimension` is `{text}`, no number", text))
+            })?,
         };
         Ok(Self { dimension, ..self })
     }
@@ -531,7 +556,7 @@ pub(crate) fn numbers(text: &str) -> Result<Vec<f64>, String> {
                 .parse()
                 .ok()
                 .filter(|value: &f64| value.is_finite())
-                .ok_or_else(|| format!("`{number}` is no finite number"))
+                .ok_or_else(|| message!("`{number}` is no finite number", number))
         })
         .collect()
 }

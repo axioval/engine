@@ -71,21 +71,21 @@ impl Readers {
         let parsed = self
             .parsed
             .get(&door.source)
-            .ok_or_else(|| format!("no model for source `{}`", door.source))?;
+            .ok_or_else(|| message!("no model for source `{source}`", source = door.source))?;
         let reader = self
             .readers
             .get(&door.source)
-            .ok_or_else(|| format!("no model for source `{}`", door.source))?
+            .ok_or_else(|| message!("no model for source `{source}`", source = door.source))?
             .get_or_init(|| GlazingReader::new(&parsed.model))
             .as_ref()
-            .map_err(|why| format!("the model's styles cannot be read: {why}"))?;
+            .map_err(|why| message!("the model's styles cannot be read: {why}", why))?;
         let entity = entity_id(door).ok_or_else(|| "not a STEP instance id".to_owned())?;
         if let Some(reason) = parsed.linear.refusal(&parsed.model, entity) {
             return Err(reason);
         }
         let units = parsed.units()?;
         let Some(description) = ifc_geometry::body_description(&parsed.model, units, entity)
-            .map_err(|error| format!("the body cannot be described: {error}"))?
+            .map_err(|error| message!("the body cannot be described: {error}", error))?
         else {
             return Ok(None);
         };
@@ -96,14 +96,22 @@ impl Readers {
             let label = format!("#{}", item.item.0);
             let mut lowering = session(&parsed.model, units);
             let node = lower_representation_item(&mut lowering, item.item, item.item_world)
-                .map_err(|error| format!("item {label} cannot be lowered: {error}"))?;
-            let lowered = lowering
-                .finish(node)
-                .map_err(|error| format!("item {label} cannot be lowered: {error}"))?;
+                .map_err(|error| {
+                    message!("item {label} cannot be lowered: {error}", label, error)
+                })?;
+            let lowered = lowering.finish(node).map_err(|error| {
+                message!("item {label} cannot be lowered: {error}", label, error)
+            })?;
             let (mesh, fit) = match compile(&backend, &lowered.graph, lowered.root, reach) {
                 Ok(compiled) => compiled,
                 Err(reason) if reason == NO_TRIANGLES => continue,
-                Err(reason) => return Err(format!("item {label} cannot be meshed: {reason}")),
+                Err(reason) => {
+                    return Err(message!(
+                        "item {label} cannot be meshed: {reason}",
+                        label,
+                        reason
+                    ));
+                }
             };
             let material =
                 match reader.item_glazing(&parsed.model, entity, &item.mapped_by, item.item) {

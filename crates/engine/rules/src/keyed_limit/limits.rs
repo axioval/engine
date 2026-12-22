@@ -122,7 +122,7 @@ fn row(
         // A derived group is a resource object of the run, not the
         // project's.
         let subject = crate::selection::object_by_id(context, object)
-            .ok_or_else(|| invalid(format!("{object} is not in the project")))?;
+            .ok_or_else(|| invalid(message!("{object} is not in the project", object)))?;
         let declared = declared(&Parameters(&prepared.rule))?;
         selected(context, &declared, &prepared.limits, subject).map(Arc::new)
     })
@@ -224,7 +224,7 @@ impl LimitMeasures {
         // A derived group is a resource object of the run, not the
         // project's.
         let subject = crate::selection::object_by_id(context, object)
-            .ok_or_else(|| invalid(format!("{object} is not in the project")))?;
+            .ok_or_else(|| invalid(message!("{object} is not in the project", object)))?;
         let parameters = Parameters(&prepared.rule);
         let quantity = quantity(&parameters, || Ok(prepared.defaults.clone()))?;
         let locator = format!("{LIMITED_VALUES}:{object}");
@@ -268,7 +268,7 @@ impl LimitMeasures {
                     .floors
                     .into_iter()
                     .map(|(floor, measured)| {
-                        let what = text(format!("sill height above the floor of {floor}"));
+                        let what = text(message!("sill height above the floor of {floor}", floor));
                         match measured {
                             Ok((height, cited)) => {
                                 let exact = cited.exact && sills.window.exact;
@@ -361,8 +361,10 @@ impl LimitMeasures {
                             .each
                             .iter()
                             .map(|leaf| {
-                                let what =
-                                    text(format!("glazing ratio of {} (measured)", leaf.name));
+                                let what = text(message!(
+                                    "glazing ratio of {leaf} (measured)",
+                                    leaf = leaf.name
+                                ));
                                 match leaf.ratio() {
                                     Ok((lower, upper)) => item(
                                         vec![
@@ -409,18 +411,20 @@ impl LimitMeasures {
                 evidence.extend(measured.evidence);
                 // Undecided members can only add area: with any, only a sum
                 // already above the maximum stands.
-                let value =
-                    if undecided > 0 && !maximum.is_some_and(|maximum| measured.lower > maximum) {
-                        MemberValue::Undecided {
-                            why: format!(
-                                "{undecided} reached object(s) may be members, so the {} is known \
-                             only from below (limit row {index})",
-                                measured.what
-                            ),
-                        }
-                    } else {
-                        span((measured.lower, measured.upper), exact)
-                    };
+                let value = if undecided > 0
+                    && !maximum.is_some_and(|maximum| measured.lower > maximum)
+                {
+                    MemberValue::Undecided {
+                        why: message!(
+                            "{undecided} reached object(s) may be members, so the {what} is known only from below (limit row {index})",
+                            undecided,
+                            what = measured.what,
+                            index
+                        ),
+                    }
+                } else {
+                    span((measured.lower, measured.upper), exact)
+                };
                 vec![item(
                     vec![
                         ("value", value),
@@ -478,7 +482,15 @@ impl MeasuredProvider for LimitMeasures {
             Self::values(call, object, context)
         };
         measured.map_err(|(reason, why)| {
-            resolution_error((reason, format!("`{}` of {object}: {why}", call.name())))
+            resolution_error((
+                reason,
+                message!(
+                    "`{call}` of {object}: {why}",
+                    call = call.name(),
+                    object,
+                    why
+                ),
+            ))
         })
     }
 }

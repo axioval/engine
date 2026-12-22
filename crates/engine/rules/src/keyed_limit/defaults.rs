@@ -14,6 +14,7 @@ use axioval_engine::{
     ColumnKind, NotEvaluatedReason, ObjectFrameServiceHandle, RuleContext, TableColumn,
 };
 use axioval_ir::contract::Selector;
+use axioval_ir::wording::Listed as _;
 use axioval_ir::{Evidence, Object, QuantityDimension};
 
 use crate::plan_area::shown;
@@ -124,20 +125,25 @@ impl DoorDefaults {
                 };
                 let (value, dimension) =
                     si_quantity(value, unit).map_err(|(reason, message)| {
-                        (reason, format!("door_type_defaults row {index}: {message}"))
+                        (
+                            reason,
+                            message!("door_type_defaults row {index}: {message}", index, message),
+                        )
                     })?;
                 if dimension != QuantityDimension::Length || value < 0.0 {
-                    return Err(invalid(format!(
-                        "door_type_defaults row {index}: `{}` must be a non-negative length",
-                        which.column()
+                    return Err(invalid(message!(
+                        "door_type_defaults row {index}: `{column}` must be a non-negative length",
+                        index,
+                        column = which.column()
                     )));
                 }
                 values[slot] = Some(value);
             }
             if let Some(ratio) = row.number("glazing_ratio")? {
                 if !(0.0..=1.0).contains(&ratio) {
-                    return Err(invalid(format!(
-                        "door_type_defaults row {index}: `glazing_ratio` must lie between 0 and 1"
+                    return Err(invalid(message!(
+                        "door_type_defaults row {index}: `glazing_ratio` must lie between 0 and 1",
+                        index
                     )));
                 }
                 values[3] = Some(ratio);
@@ -184,7 +190,7 @@ impl DoorDefaults {
                     Selection::Match => RowTest::Match(0),
                     Selection::NoMatch => RowTest::NoMatch,
                     Selection::NotEvaluated(_, why) => {
-                        unknown.push(format!("its `applies_to` cannot be decided: {why}"));
+                        unknown.push(message!("its `applies_to` cannot be decided: {why}", why));
                         RowTest::Undecided
                     }
                 },
@@ -201,10 +207,10 @@ impl DoorDefaults {
                 unknown.dedup();
                 return Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "the door states no {} and its type's default cannot be decided: {}",
-                        which.noun(),
-                        unknown.join("; ")
+                    message!(
+                        "the door states no {noun} and its type's default cannot be decided: {unknown}",
+                        noun = which.noun(),
+                        unknown = unknown.listed("; ")
                     ),
                 ));
             }
@@ -225,13 +231,15 @@ impl DoorDefaults {
         let shown_value = if which == Item::GlazingRatio {
             shown(value, value)
         } else {
-            format!("{} m", shown(value, value))
+            axioval_ir::wording::quantity(shown(value, value), "m")
         };
         Ok(Some(Used {
             value,
-            words: format!(
-                "the door type's default {} {shown_value} (door_type_defaults row {index})",
-                which.noun()
+            words: message!(
+                "the door type's default {noun} {shown_value} (door_type_defaults row {index})",
+                noun = which.noun(),
+                shown_value,
+                index
             ),
             evidence,
         }))
@@ -255,6 +263,9 @@ fn operation(
             evidence.push(leaves.evidence().clone());
             Ok(leaves.operation().to_owned())
         }
-        Err(error) => Err(format!("the door's operation type is unknown: {error}")),
+        Err(error) => Err(message!(
+            "the door's operation type is unknown: {error}",
+            error
+        )),
     }
 }

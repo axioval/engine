@@ -125,7 +125,7 @@ impl<T: SnapshotBoundService + Clone> Router<T> {
 }
 
 fn uncovered(source: &SourceId) -> String {
-    format!("no federated service covers source `{source}`")
+    message!("no federated service covers source `{source}`", source)
 }
 
 impl PropertyResolutionService for Router<PropertyResolutionServiceHandle> {

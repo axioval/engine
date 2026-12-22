@@ -229,7 +229,10 @@ pub(crate) fn voided(
     if let Some(undecided) = reached.iter().find(|id| !population.matched.contains(*id)) {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!("whether {undecided} is one of its openings is undecided"),
+            message!(
+                "whether {undecided} is one of its openings is undecided",
+                undecided
+            ),
         ));
     }
     let face = read_face(context, &host.id, openings.axes)?;
@@ -240,9 +243,11 @@ pub(crate) fn voided(
         let object = context
             .project
             .object(id)
-            .ok_or_else(|| invalid(format!("opening {id} is not in the project")))?;
+            .ok_or_else(|| invalid(message!("opening {id} is not in the project", id)))?;
         let Some((area, rectangle)) = opening_area(context, openings, &face, object, evidence)
-            .map_err(|(reason, message)| (reason, format!("opening {id}: {message}")))?
+            .map_err(|(reason, message)| {
+                (reason, message!("opening {id}: {message}", id, message))
+            })?
         else {
             continue;
         };
@@ -253,9 +258,10 @@ pub(crate) fn voided(
             {
                 return Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "openings {other} and {id} may overlap in its face, so their areas \
-                         cannot be summed"
+                    message!(
+                        "openings {other} and {id} may overlap in its face, so their areas cannot be summed",
+                        other,
+                        id
                     ),
                 ));
             }
@@ -312,7 +318,7 @@ fn parts_voided_too(
         let object = context
             .project
             .object(id)
-            .ok_or_else(|| invalid(format!("opening {id} is not in the project")))?;
+            .ok_or_else(|| invalid(message!("opening {id} is not in the project", id)))?;
         Solid::opening(context, object)
     };
     let mut whole: Option<Vec<Solid>> = None;
@@ -331,9 +337,11 @@ fn parts_voided_too(
             let unknown = |why: &str| {
                 (
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "its part {part} is voided by {id}, which is no opening of the whole, \
-                         and {why}, so what is taken from its face is not known"
+                    message!(
+                        "its part {part} is voided by {id}, which is no opening of the whole, and {why}, so what is taken from its face is not known",
+                        part,
+                        id,
+                        why
                     ),
                 )
             };
@@ -411,9 +419,9 @@ pub(crate) fn opening_area(
         ));
     }
     let area = solid.section_area().ok_or_else(|| {
-        incomplete(format!(
-            "its `{}` section has no area known exactly",
-            solid.family()
+        incomplete(message!(
+            "its `{family}` section has no area known exactly",
+            family = solid.family()
         ))
     })?;
     if below(area) {

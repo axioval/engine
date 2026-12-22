@@ -39,13 +39,15 @@ impl Leaf {
     /// otherwise.
     pub(super) fn ratio(&self) -> Result<(f64, f64), String> {
         match &self.glazing {
-            LeafGlazing::Undecided(why) => {
-                Err(format!("the glazing of {} is undecided: {why}", self.name))
-            }
+            LeafGlazing::Undecided(why) => Err(message!(
+                "the glazing of {name} is undecided: {why}",
+                name = self.name,
+                why
+            )),
             measured @ LeafGlazing::Measured { .. } => {
-                let (lower, upper) = measured
-                    .ratio()
-                    .ok_or_else(|| format!("the glazing of {} is undecided", self.name))?;
+                let (lower, upper) = measured.ratio().ok_or_else(|| {
+                    message!("the glazing of {name} is undecided", name = self.name)
+                })?;
                 Ok((lower.clamp(0.0, 1.0), upper.clamp(0.0, 1.0)))
             }
         }
@@ -84,12 +86,12 @@ pub(super) fn measured(
     let leaves = match frames.leaves(door) {
         Ok(leaves) => leaves,
         Err(DoorLeavesError::NotStated(why)) => {
-            return Ok(Err(format!("the door states no leaves ({why})")));
+            return Ok(Err(message!("the door states no leaves ({why})", why)));
         }
         Err(error) => {
             return Err((
                 door_swing::reason(&error),
-                format!("the door's leaves are unknown: {error}"),
+                message!("the door's leaves are unknown: {error}", error),
             ));
         }
     };
@@ -103,7 +105,7 @@ pub(super) fn measured(
         Err(error) => {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("the leaves' glazing cannot be measured: {error}"),
+                message!("the leaves' glazing cannot be measured: {error}", error),
             ));
         }
     };
@@ -114,7 +116,7 @@ pub(super) fn measured(
             .iter()
             .enumerate()
             .map(|(index, glazing)| Leaf {
-                name: format!("leaf {} of {count}", index + 1),
+                name: message!("leaf {index} of {count}", index = index + 1, count),
                 glazing: glazing.clone(),
             })
             .collect(),
@@ -152,9 +154,9 @@ fn members(
                     MemberValue::Measured(interval(ratio, None, exact, at("ratio"))),
                 ),
                 (_, ratio) => {
-                    let why = ratio
-                        .err()
-                        .unwrap_or_else(|| format!("the glazing of {} is undecided", leaf.name));
+                    let why = ratio.err().unwrap_or_else(|| {
+                        message!("the glazing of {leaf} is undecided", leaf = leaf.name)
+                    });
                     let undecided = || MemberValue::Undecided { why: why.clone() };
                     (undecided(), undecided(), undecided())
                 }

@@ -44,7 +44,7 @@ impl std::fmt::Display for ConceptKind {
 #[derive(Clone, Debug, Error, Eq, PartialEq)]
 pub enum BindingError {
     /// The concept is not declared by any loaded definition package.
-    #[error("unknown {kind} concept `{concept}`")]
+    #[error("{}", message!("unknown {kind} concept `{concept}`", kind, concept))]
     UnknownConcept {
         /// Catalog the concept was looked up in.
         kind: ConceptKind,
@@ -52,10 +52,10 @@ pub enum BindingError {
         concept: String,
     },
     /// The source declares no type system, so no concept can bind to it.
-    #[error("source `{0}` declares no type system, so package concepts cannot bind to it")]
+    #[error("{}", message!("source `{value}` declares no type system, so package concepts cannot bind to it", value = _0))]
     UndeclaredTypeSystem(SourceId),
     /// The concept has no name in any type system the source declared.
-    #[error("{kind} concept `{concept}` has no external name in type systems {type_systems:?}")]
+    #[error("{}", message!("{kind} concept `{concept}` has no external name in type systems {type_systems}", kind, concept, type_systems = format!("{:?}", type_systems)))]
     Unbound {
         /// Catalog the concept belongs to.
         kind: ConceptKind,
@@ -68,7 +68,7 @@ pub enum BindingError {
     ///
     /// Picking one would decide which vocabulary the source "really" uses,
     /// which only the source can say, so the binding is refused.
-    #[error("{kind} concept `{concept}` binds ambiguously to {names:?}")]
+    #[error("{}", message!("{kind} concept `{concept}` binds ambiguously to {names}", kind, concept, names = format!("{:?}", names)))]
     Ambiguous {
         /// Catalog the concept belongs to.
         kind: ConceptKind,
@@ -79,7 +79,7 @@ pub enum BindingError {
     },
     /// No property concept has the external name in the source's declared
     /// type systems.
-    #[error("no {kind} concept has the external name `{name}` in type systems {type_systems:?}")]
+    #[error("{}", message!("no {kind} concept has the external name `{name}` in type systems {type_systems}", kind, name, type_systems = format!("{:?}", type_systems)))]
     NoConceptNamed {
         /// Catalog the concept was looked up in.
         kind: ConceptKind,
@@ -90,7 +90,7 @@ pub enum BindingError {
     },
     /// Several concepts have the external name in the source's declared
     /// type systems, and none is the concept whose id is the name itself.
-    #[error("{kind} concepts {concepts:?} all have the external name `{name}`")]
+    #[error("{}", message!("{kind} concepts {concepts} all have the external name `{name}`", kind, concepts = format!("{:?}", concepts), name))]
     AmbiguousName {
         /// Catalog the concepts were looked up in.
         kind: ConceptKind,
@@ -339,19 +339,19 @@ impl ConceptBindings {
 #[derive(Clone, Debug, Error, Eq, PartialEq)]
 pub enum TypeHierarchyError {
     /// The service does not cover this source.
-    #[error("type hierarchy does not cover source `{0}`")]
+    #[error("{}", message!("type hierarchy does not cover source `{value}`", value = _0))]
     UncoveredSource(SourceId),
     /// The type is not declared by the source's schema: for
     /// [`TypeHierarchyService::is_a`], the kind asked about, which the
     /// hierarchy cannot place and so may be anything.
-    #[error("type `{0}` is not declared by the source schema")]
+    #[error("{}", message!("type `{value}` is not declared by the source schema", value = _0))]
     UnknownType(String),
     /// [`TypeHierarchyService::is_a`] was asked about an ancestor no
     /// release of the source's schema the service knows declares, for a
     /// kind it does (#449): most likely a misspelt name, so what the rule
     /// meant is unknown. A selection refuses it, as it refuses
     /// [`Self::UnknownType`]; no object of a declared kind is one of it.
-    #[error("type `{0}` is not declared by the source schema")]
+    #[error("{}", message!("type `{value}` is not declared by the source schema", value = _0))]
     UnknownAncestor(String),
     /// [`TypeHierarchyService::is_a`] was asked about an ancestor the
     /// source's release does not declare while another release of the same
@@ -359,10 +359,10 @@ pub enum TypeHierarchyError {
     /// name is a real class that no object of this source can be, so a
     /// selection reads "no"; the hierarchy still says so rather than
     /// answering "no", and the run reports it once per rule and source.
-    #[error("type `{0}` is declared by another release of the source schema only")]
+    #[error("{}", message!("type `{value}` is declared by another release of the source schema only", value = _0))]
     OtherReleaseAncestor(String),
     /// The service does not say what objects of this type are.
-    #[error("the type hierarchy does not say what `{0}` objects are")]
+    #[error("{}", message!("the type hierarchy does not say what `{value}` objects are", value = _0))]
     Unmapped(String),
 }
 

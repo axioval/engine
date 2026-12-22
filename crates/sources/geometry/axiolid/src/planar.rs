@@ -58,10 +58,10 @@ impl PlanarRefusal {
     /// the operands for (#510), or a budget's reason with its counts.
     pub(crate) fn note(&self) -> String {
         match self {
-            Self::Overlay(error) => format!(": {}", overlay_refusal(error)),
-            Self::OverBudget(over) => format!(": {over}"),
-            Self::Memory(over) => format!(": the plan overlay was not built: {over}"),
-            Self::Subdivision(_) | Self::Morphology(_) => format!(": {self}"),
+            Self::Overlay(error) => message!(": {error}", error = overlay_refusal(error)),
+            Self::OverBudget(over) => message!(": {over}", over),
+            Self::Memory(over) => message!(": the plan overlay was not built: {over}", over),
+            Self::Subdivision(_) | Self::Morphology(_) => message!(": {self}", self),
         }
     }
 
@@ -94,15 +94,27 @@ impl std::fmt::Display for PlanarRefusal {
         match self {
             Self::Overlay(error) => f.write_str(overlay_refusal(error)),
             Self::OverBudget(over) => over.fmt(f),
-            Self::Memory(over) => write!(f, "the plan overlay was not built: {over}"),
+            Self::Memory(over) => write!(
+                f,
+                "{}",
+                message!("the plan overlay was not built: {over}", over)
+            ),
             Self::Subdivision(OverlayRefusal::BudgetExceeded { needed, budget }) => write!(
                 f,
-                "the plan overlay was not built: its subdivision needs more than the \
-                 overlay memory budget of {} ({} charged when it was refused)",
-                axioval_engine::memory::Size(u64::try_from(*budget).unwrap_or(u64::MAX)),
-                axioval_engine::memory::Size(u64::try_from(*needed).unwrap_or(u64::MAX)),
+                "{}",
+                message!(
+                    "the plan overlay was not built: its subdivision needs more than the overlay memory budget of {budget} ({needed} charged when it was refused)",
+                    budget =
+                        axioval_engine::memory::Size(u64::try_from(*budget).unwrap_or(u64::MAX)),
+                    needed =
+                        axioval_engine::memory::Size(u64::try_from(*needed).unwrap_or(u64::MAX))
+                )
             ),
-            Self::Subdivision(refusal) => write!(f, "the plan overlay was not built: {refusal}"),
+            Self::Subdivision(refusal) => write!(
+                f,
+                "{}",
+                message!("the plan overlay was not built: {refusal}", refusal)
+            ),
             Self::Morphology(refusal) => refusal.fmt(f),
         }
     }

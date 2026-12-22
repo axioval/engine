@@ -54,6 +54,7 @@ fn report() -> Report {
                 message: format!("the body of #{n} has no certified distance to its neighbour"),
                 location: None,
                 explanation: None,
+                wording: None,
             });
         }
     }

@@ -132,7 +132,7 @@ fn push_escape(
         }
         'p' | 'P' => {
             if chars.next() != Some('{') {
-                return Err(format!("`\\{escaped}` needs a braced name"));
+                return Err(message!("`\\{escaped}` needs a braced name", escaped));
             }
             let mut name = String::new();
             loop {
@@ -143,10 +143,13 @@ fn push_escape(
                 }
             }
             if name.starts_with("Is") {
-                return Err(format!("block escape `\\p{{{name}}}` is not supported"));
+                return Err(message!(
+                    "block escape `\\p{{{name}}}` is not supported",
+                    name
+                ));
             }
             if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphabetic()) {
-                return Err(format!("`{name}` is not a Unicode category"));
+                return Err(message!("`{name}` is not a Unicode category", name));
             }
             out.push('\\');
             out.push(escaped);
@@ -155,8 +158,11 @@ fn push_escape(
             out.push('}');
             Ok(())
         }
-        'i' | 'I' | 'c' | 'C' => Err(format!("name escape `\\{escaped}` is not supported")),
-        other => Err(format!("`\\{other}` is not an XML Schema escape")),
+        'i' | 'I' | 'c' | 'C' => Err(message!(
+            "name escape `\\{escaped}` is not supported",
+            escaped
+        )),
+        other => Err(message!("`\\{other}` is not an XML Schema escape", other)),
     }
 }
 

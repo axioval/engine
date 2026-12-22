@@ -101,9 +101,17 @@ pub(super) fn check(
     // A template drops what stands before the object, so the value is named
     // again after it.
     let refused = |why: &str| {
-        Err(PropertyResolutionError::InvalidArgument(format!(
-            "`{MEASURED_SET}` value `{name}` of {object}: `{name}` is defined for {} only, and {why}",
-            domain.described()
+        Err(PropertyResolutionError::InvalidArgument(message!(
+            "`{MEASURED_SET}` value `{name}` of {object}: {refused}",
+            MEASURED_SET,
+            name,
+            object,
+            refused = message!(
+                "`{name}` is defined for {described} only, and {why}",
+                name,
+                described = domain.described(),
+                why
+            )
         )))
     };
     let source = &object.source;
@@ -120,5 +128,5 @@ pub(super) fn check(
     if held {
         return Ok(());
     }
-    refused(&format!("the object is of kind `{kind}`"))
+    refused(&message!("the object is of kind `{kind}`", kind))
 }

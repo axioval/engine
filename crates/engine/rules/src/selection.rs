@@ -164,7 +164,7 @@ fn select_in(
         evaluation.push_source_not_evaluated(
             source,
             NotEvaluatedReason::IncompleteEvidence,
-            format!("its resource objects cannot be listed: {why}"),
+            message!("its resource objects cannot be listed: {why}", why),
         );
     }
     // An entity type selects by the object's source and kind alone: each
@@ -542,14 +542,17 @@ fn expression_matches(
         Ok(Value::Null) => Selection::NoMatch,
         Ok(other) => Selection::NotEvaluated(
             NotEvaluatedReason::InvalidDeclaration,
-            format!("the selector's expression is {}, not a truth", other.kind()),
+            message!(
+                "the selector's expression is {kind}, not a truth",
+                kind = other.kind()
+            ),
         ),
         Err(why) => Selection::NotEvaluated(
             leaves
                 .first_reason()
                 .filter(|_| matches!(why.reason, Reason::Unreadable(_)))
                 .unwrap_or_else(|| crate::expression_requirement::reason_of(&why)),
-            format!("the selector's expression: {why}"),
+            message!("the selector's expression: {why}", why),
         ),
     }
 }
@@ -603,7 +606,7 @@ fn derived_group(context: &RuleContext<'_>, object: &Object, grouping: &str) -> 
         Some(derived) => verdict(derived.group(&object.id).is_some()),
         None => Selection::NotEvaluated(
             NotEvaluatedReason::InvalidDeclaration,
-            format!("the run derives no grouping `{grouping}`"),
+            message!("the run derives no grouping `{grouping}`", grouping),
         ),
     }
 }
@@ -657,7 +660,10 @@ fn source_matches(context: &RuleContext<'_>, object: &Object, selector: &Selecto
         Err(Selection::NotEvaluated(reason, message)) => {
             return Selection::NotEvaluated(
                 reason,
-                message.replacen("property selector", "source selector", 1),
+                match message.strip_prefix("property selector: ") {
+                    Some(message) => message!("source selector: {message}", message),
+                    None => message.replacen("property selector", "source selector", 1),
+                },
             );
         }
         Err(other) => return other,
@@ -672,9 +678,10 @@ fn source_matches(context: &RuleContext<'_>, object: &Object, selector: &Selecto
     let Some(values) = index.values(source, field) else {
         return Selection::NotEvaluated(
             NotEvaluatedReason::NotRecorded,
-            format!(
-                "source `{source}` does not record its {}, so the `source` selector cannot decide",
-                field.as_str()
+            message!(
+                "source `{source}` does not record its {field}, so the `source` selector cannot decide",
+                source,
+                field = field.as_str()
             ),
         );
     };
@@ -692,9 +699,11 @@ fn source_matches(context: &RuleContext<'_>, object: &Object, selector: &Selecto
         Ok(matches) => verdict(matches),
         Err(message) => Selection::NotEvaluated(
             NotEvaluatedReason::InvalidEvidence,
-            format!(
-                "source selector on the {} of `{source}`: {message}",
-                field.as_str()
+            message!(
+                "source selector on the {field} of `{source}`: {message}",
+                field = field.as_str(),
+                source,
+                message
             ),
         ),
     }
@@ -755,9 +764,10 @@ pub(crate) fn discipline_of<'c>(
     disciplines.of(&object.id.source).ok_or_else(|| {
         (
             NotEvaluatedReason::NotRecorded,
-            format!(
-                "source `{}` declares no discipline, so {reader} cannot decide",
-                object.id.source
+            message!(
+                "source `{source}` declares no discipline, so {reader} cannot decide",
+                source = object.id.source,
+                reader
             ),
         )
     })
@@ -780,7 +790,10 @@ fn related_matches(
     let traversal = match Traversal::path(path) {
         Ok(traversal) => traversal,
         Err((reason, message)) => {
-            return Selection::NotEvaluated(reason, format!("related selector: {message}"));
+            return Selection::NotEvaluated(
+                reason,
+                message!("related selector: {message}", message),
+            );
         }
     };
     // The project's universe is built once per run, not once per object.
@@ -792,7 +805,11 @@ fn related_matches(
         Err((reason, message)) => {
             return Selection::NotEvaluated(
                 reason,
-                format!("related selector via {}: {message}", traversal.relationship),
+                message!(
+                    "related selector via {relationship}: {message}",
+                    relationship = traversal.relationship,
+                    message
+                ),
             );
         }
     };
@@ -801,7 +818,10 @@ fn related_matches(
         Some(target) => selector_matches(context, selector, target, evidence),
         None => Selection::NotEvaluated(
             NotEvaluatedReason::InvalidEvidence,
-            format!("related selector reached {id}, which is not in the project"),
+            message!(
+                "related selector reached {id}, which is not in the project",
+                id
+            ),
         ),
     });
     match quantifier {
@@ -959,7 +979,7 @@ fn classification_matches(
         Err(message) => {
             return Selection::NotEvaluated(
                 NotEvaluatedReason::InvalidDeclaration,
-                format!("classification selector: {message}"),
+                message!("classification selector: {message}", message),
             );
         }
     };
@@ -1020,7 +1040,13 @@ impl CodeTest {
             (Some(code), None) => Ok(Self::Exact(code.to_owned(), include_descendants)),
             (None, Some(pattern)) => crate::xsd_pattern::compile(pattern)
                 .map(|regex| Self::Pattern(regex, include_descendants))
-                .map_err(|error| format!("code pattern {pattern:?}: {error}")),
+                .map_err(|error| {
+                    message!(
+                        "code pattern {pattern}: {error}",
+                        pattern = format!("{:?}", pattern),
+                        error
+                    )
+                }),
             (None, None) if include_descendants => {
                 Err("`includeDescendants` needs a `code` or a `codePattern`".into())
             }
@@ -1083,7 +1109,7 @@ fn property_selector_matches(
                 Ok(matches) => verdict(matches),
                 Err(message) => Selection::NotEvaluated(
                     crate::support::undecided_reason(&[&property.value]),
-                    format!("property selector on `{name}`: {message}"),
+                    message!("property selector on `{name}`: {message}", name, message),
                 ),
             }
         }
@@ -1110,7 +1136,7 @@ fn selector_test(
         .map_err(|message| {
             Selection::NotEvaluated(
                 NotEvaluatedReason::InvalidDeclaration,
-                format!("property selector: {message}"),
+                message!("property selector: {message}", message),
             )
         })
 }
@@ -1140,7 +1166,11 @@ fn property_pattern_matches(
         xsd_name_pattern(pattern).map_err(|message| {
             Selection::NotEvaluated(
                 NotEvaluatedReason::InvalidDeclaration,
-                format!("property selector: name pattern {pattern:?}: {message}"),
+                message!(
+                    "property selector: name pattern {pattern}: {message}",
+                    pattern = format!("{:?}", pattern),
+                    message
+                ),
             )
         })
     };
@@ -1170,9 +1200,11 @@ fn property_pattern_matches(
             Ok(held) if held == decisive => return verdict(decisive),
             Ok(_) => {}
             Err(message) => {
-                undecided.get_or_insert(format!(
-                    "property selector on `{}.{}`: {message}",
-                    property.property_set, property.name
+                undecided.get_or_insert(message!(
+                    "property selector on `{property_set}.{property}`: {message}",
+                    property_set = property.property_set,
+                    property = property.name,
+                    message
                 ));
             }
         }
@@ -1247,9 +1279,7 @@ pub(crate) fn bound_enumeration_request(
         .map_err(|_| {
             (
                 NotEvaluatedReason::InvalidDeclaration,
-                format!(
-                    "properties {set}.{property} cannot be enumerated: a name is blank or a reserved set"
-                ),
+                message!("properties {set}.{property} cannot be enumerated: a name is blank or a reserved set", set, property),
             )
         })
 }
@@ -1429,15 +1459,19 @@ impl Test {
         };
         let string = |kind: &str| match expected {
             ParameterValue::String { value } => Ok(value.as_str()),
-            _ => Err(format!("`{}` takes {kind}", operator_name(operator))),
+            _ => Err(message!(
+                "`{operator}` takes {kind}",
+                operator = operator_name(operator),
+                kind
+            )),
         };
         let test = match operator {
             ComparisonOperator::Exists
             | ComparisonOperator::IsEmpty
             | ComparisonOperator::IsNotEmpty => {
-                return Err(format!(
-                    "the {} operator must not have a value",
-                    operator_name(operator)
+                return Err(message!(
+                    "the {operator} operator must not have a value",
+                    operator = operator_name(operator)
                 ));
             }
             ComparisonOperator::Matches | ComparisonOperator::Like => {
@@ -1451,7 +1485,7 @@ impl Test {
                         |error| match error {
                             shared::PatternError::Wildcard(why) => why,
                             shared::PatternError::Compile(why) => {
-                                format!("invalid {}: {why}", kind.kind())
+                                message!("invalid {kind}: {why}", kind = kind.kind(), why)
                             }
                         },
                     )?,
@@ -1464,7 +1498,10 @@ impl Test {
                     none: matches!(operator, ComparisonOperator::NoneOf),
                 },
                 _ => {
-                    return Err(format!("`{}` takes a string list", operator_name(operator)));
+                    return Err(message!(
+                        "`{operator}` takes a string list",
+                        operator = operator_name(operator)
+                    ));
                 }
             },
             ordered => {
@@ -1491,9 +1528,9 @@ impl Test {
                         Expected::Text(options.fold(value))
                     }
                     _ => {
-                        return Err(format!(
-                            "`{}` does not apply to this value",
-                            operator_name(operator)
+                        return Err(message!(
+                            "`{operator}` does not apply to this value",
+                            operator = operator_name(operator)
                         ));
                     }
                 };
@@ -1527,9 +1564,9 @@ impl Test {
     ) -> Result<bool, String> {
         let Some(quantifier) = quantifier else {
             if actual.stated_values().is_some() && !self.judges_presence() {
-                return Err(format!(
-                    "the value is {}; state `quantifier` `any` or `all` to compare its values",
-                    kind(actual)
+                return Err(message!(
+                    "the value is {actual}; state `quantifier` `any` or `all` to compare its values",
+                    actual = kind(actual)
                 ));
             }
             return self.holds(actual, options, geometry);
@@ -1541,9 +1578,9 @@ impl Test {
         };
         for element in &elements {
             if !element.is_scalar() {
-                return Err(format!(
-                    "{} nested in a value cannot be compared",
-                    kind(element)
+                return Err(message!(
+                    "{element} nested in a value cannot be compared",
+                    element = kind(element)
                 ));
             }
             match self.holds(element, options, geometry) {
@@ -1585,10 +1622,10 @@ impl Test {
                     _ => unreachable!("matched above"),
                 };
                 if held != dimension {
-                    return Err(format!(
-                        "a measured value in {} cannot be compared with one in {}",
-                        unit(held),
-                        unit(dimension)
+                    return Err(message!(
+                        "a measured value in {held} cannot be compared with one in {dimension}",
+                        held = unit(held),
+                        dimension = unit(dimension)
                     ));
                 }
                 shared::numbers(
@@ -1599,16 +1636,12 @@ impl Test {
                 )
                 .map_err(|undecided| match undecided {
                     Undecided::NotFinite => "the measured value is not finite".into(),
-                    Undecided::Straddles => format!(
-                        "the measured value lies between {lower} and {upper} ({}), which \
-                         straddles the bound",
-                        unit(held)
-                    ),
+                    Undecided::Straddles => message!("the measured value lies between {lower} and {upper} ({held}), which straddles the bound", lower, upper, held = unit(held)),
                 })
             }
-            _ => Err(format!(
-                "the value is measured in {} but the selector compares another kind",
-                unit(held)
+            _ => Err(message!(
+                "the value is measured in {held} but the selector compares another kind",
+                held = unit(held)
             )),
         }
     }
@@ -1637,9 +1670,10 @@ impl Test {
             return self.holds_measured((*lower, *upper), *dimension, geometry);
         }
         let mismatch = |declared: &str| {
-            Err(format!(
-                "the value is {} but the selector compares {declared}",
-                kind(actual)
+            Err(message!(
+                "the value is {actual} but the selector compares {declared}",
+                actual = kind(actual),
+                declared
             ))
         };
         match self {
@@ -1694,10 +1728,10 @@ impl Test {
                         },
                     ) => {
                         if held != dimension {
-                            return Err(format!(
-                                "a quantity in {} cannot be compared with one in {}",
-                                held.unit_symbol(),
-                                dimension.unit_symbol()
+                            return Err(message!(
+                                "a quantity in {unit_symbol} cannot be compared with one in {unit_symbol_2}",
+                                unit_symbol = held.unit_symbol(),
+                                unit_symbol_2 = dimension.unit_symbol()
                             ));
                         }
                         shared::numbers(
@@ -1715,9 +1749,10 @@ impl Test {
                     (Expected::Integer(_) | Expected::Number(_), _) => {
                         mismatch("a unit-less number")
                     }
-                    (Expected::Quantity(_, dimension), _) => {
-                        mismatch(&format!("a quantity in {}", dimension.unit_symbol()))
-                    }
+                    (Expected::Quantity(_, dimension), _) => mismatch(&message!(
+                        "a quantity in {unit_symbol}",
+                        unit_symbol = dimension.unit_symbol()
+                    )),
                     (Expected::Text(_), _) => mismatch("text"),
                     (Expected::Date(_), _) => mismatch("a date"),
                     (Expected::DateTime(_), _) => mismatch("a date-time"),
@@ -1750,7 +1785,10 @@ fn kind(value: &PropertyValue) -> String {
         PropertyValue::Integer(_) => "an integer".into(),
         PropertyValue::Decimal(_) => "a number".into(),
         PropertyValue::Quantity { dimension, .. } => {
-            format!("a quantity in {}", dimension.unit_symbol())
+            message!(
+                "a quantity in {unit_symbol}",
+                unit_symbol = dimension.unit_symbol()
+            )
         }
         PropertyValue::String(_) => "text".into(),
         PropertyValue::Date(_) => "a date".into(),
@@ -1761,7 +1799,10 @@ fn kind(value: &PropertyValue) -> String {
         PropertyValue::Table(_) => "a table".into(),
         PropertyValue::Complex => "a complex property".into(),
         PropertyValue::Measured { dimension, .. } => match dimension {
-            Some(dimension) => format!("a measured quantity in {}", dimension.unit_symbol()),
+            Some(dimension) => message!(
+                "a measured quantity in {unit_symbol}",
+                unit_symbol = dimension.unit_symbol()
+            ),
             None => "a measured number".into(),
         },
     }

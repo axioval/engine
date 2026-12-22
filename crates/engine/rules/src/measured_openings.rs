@@ -93,7 +93,10 @@ fn openings_rule(call: &MeasuredCall, path_key: &str) -> Result<CompiledRule, Un
         value: value.to_owned(),
     };
     let Some(MeasuredArgument::Path(steps)) = call.argument(path_key) else {
-        return Err(crate::support::invalid(format!("`{path_key}` is required")));
+        return Err(crate::support::invalid(message!(
+            "`{path_key}` is required",
+            path_key
+        )));
     };
     let mut parameters = BTreeMap::from([
         (
@@ -189,8 +192,9 @@ fn voids(
         }
         Ok(None) => {
             let population = crate::counts::every_object(context);
-            let subject = crate::selection::object_by_id(context, host)
-                .ok_or_else(|| crate::support::invalid(format!("{host} is not in the project")))?;
+            let subject = crate::selection::object_by_id(context, host).ok_or_else(|| {
+                crate::support::invalid(message!("{host} is not in the project", host))
+            })?;
             let mut evidence = Vec::new();
             let placed = voided(
                 context,
@@ -214,7 +218,7 @@ fn voids(
         }
     };
     let subject = crate::selection::object_by_id(context, host)
-        .ok_or_else(|| crate::support::invalid(format!("{host} is not in the project")))?;
+        .ok_or_else(|| crate::support::invalid(message!("{host} is not in the project", host)))?;
     let mut evidence = Vec::new();
     let placed = voided(context, &openings, picks, subject, &mut evidence)?;
     Ok(Voids {
@@ -262,8 +266,10 @@ impl MeasuredProvider for OpeningMeasures {
                 let rule = openings_rule(call, "host_path").map_err(&refused)?;
                 let openings = Openings::parse(&Parameters(&rule)).map_err(&refused)?;
                 let subject = context.project.object(object).ok_or_else(|| {
-                    PropertyResolutionError::Unavailable(format!(
-                        "`{OPENING_AREA}` of {object}: it is not in the project"
+                    PropertyResolutionError::Unavailable(message!(
+                        "`{OPENING_AREA}` of {object}: it is not in the project",
+                        OPENING_AREA,
+                        object
                     ))
                 })?;
                 section(context, &openings, subject)
@@ -333,14 +339,17 @@ fn section(
     let [host] = &hosts[..] else {
         return if hosts.is_empty() {
             Ok(Measurement::Absent {
-                locator: format!("{OPENING_SECTION_AREA}:{}: it voids no host", opening.id),
+                locator: format!(
+                    "{OPENING_SECTION_AREA}:{opening}: it voids no host",
+                    opening = opening.id
+                ),
             })
         } else {
             Err((
                 axioval_engine::NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "it voids {} hosts, so its section is ambiguous",
-                    hosts.len()
+                message!(
+                    "it voids {hosts} hosts, so its section is ambiguous",
+                    hosts = hosts.len()
                 ),
             ))
         };

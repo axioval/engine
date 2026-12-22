@@ -13,6 +13,7 @@
 //! names itself (the kinds of its levels, the path to its members) needs no
 //! domain, and a doubtful value has the wider one.
 
+use crate::wording::Listed as _;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -125,6 +126,27 @@ impl ObjectKind {
             Self::RampFlight => en_de("Ramp flights", "Rampenläufe"),
             Self::Slab => en_de("Slabs", "Decken und Platten"),
             Self::Alignment => en_de("Alignments", "Achsen"),
+        }
+    }
+
+    /// The name of its objects within a message.
+    const fn plural(self) -> &'static str {
+        match self {
+            Self::Physical => "physical elements",
+            Self::Spatial => "spatial elements",
+            Self::Void => "openings",
+            Self::Virtual => "virtual elements",
+            Self::Abstract => "abstract objects",
+            Self::Space => "spaces",
+            Self::Storey => "storeys",
+            Self::Door => "doors",
+            Self::Window => "windows",
+            Self::Stair => "stairs",
+            Self::StairFlight => "stair flights",
+            Self::Ramp => "ramps",
+            Self::RampFlight => "ramp flights",
+            Self::Slab => "slabs",
+            Self::Alignment => "alignments",
         }
     }
 
@@ -241,14 +263,11 @@ impl MeasuredDomain {
             Self::AnyBody => return "every object with a body".to_owned(),
             Self::Kinds(kinds) => kinds,
         };
-        let names: Vec<String> = kinds
-            .iter()
-            .map(|kind| kind.label()[0].text.to_ascii_lowercase())
-            .collect();
+        let names: Vec<&str> = kinds.iter().map(|kind| kind.plural()).collect();
         match names.as_slice() {
             [] => String::new(),
-            [one] => one.clone(),
-            [first @ .., last] => format!("{} and {last}", first.join(", ")),
+            [one] => (*one).to_owned(),
+            [first @ .., last] => message!("{first} and {last}", first = first.listed(", "), last),
         }
     }
 }

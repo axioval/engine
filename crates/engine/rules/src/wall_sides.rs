@@ -155,9 +155,10 @@ impl Walls {
         if gaps.iter().all(|(_, gap)| gap.lower.is_none()) {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "front not decided: no wall lies within {} of {object}'s centre lines",
-                    metres(measured.request().reach_metres())
+                message!(
+                    "front not decided: no wall lies within {reach_metres} of {object}'s centre lines",
+                    reach_metres = metres(measured.request().reach_metres()),
+                    object
                 ),
             ));
         }
@@ -190,8 +191,9 @@ impl Walls {
         }
         Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "front not decided: no side of {object} is surely nearer a wall than the others"
+            message!(
+                "front not decided: no side of {object} is surely nearer a wall than the others",
+                object
             ),
         ))
     }
@@ -222,6 +224,10 @@ pub(crate) fn unavailable(object: &ObjectId, error: &PlanSpanError) -> Unavailab
     };
     (
         reason,
-        format!("the walls beside {object} cannot be measured: {error}"),
+        message!(
+            "the walls beside {object} cannot be measured: {error}",
+            object,
+            error
+        ),
     )
 }

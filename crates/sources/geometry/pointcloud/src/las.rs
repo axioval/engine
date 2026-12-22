@@ -69,8 +69,10 @@ impl Las {
         bytes.read_exact(&mut header.0[..227]).map_err(short)?;
         let (major, minor) = (header.0[24], header.0[25]);
         if major != 1 || minor > 4 {
-            return Err(unsupported(format!(
-                "LAS {major}.{minor} is not read, only 1.0 to 1.4"
+            return Err(unsupported(message!(
+                "LAS {major}.{minor} is not read, only 1.0 to 1.4",
+                major,
+                minor
             )));
         }
         let size = u64::from(header.u16(94));
@@ -91,12 +93,15 @@ impl Las {
         let compressed = header.0[104] & 0x80 != 0;
         let format = header.0[104] & 0x3f;
         let record = header.u16(105);
-        let least = RECORD_LENGTHS
-            .get(usize::from(format))
-            .ok_or_else(|| unsupported(format!("LAS point format {format} is not read")))?;
+        let least = RECORD_LENGTHS.get(usize::from(format)).ok_or_else(|| {
+            unsupported(message!("LAS point format {format} is not read", format))
+        })?;
         if record < *least {
-            return Err(invalid(format!(
-                "its points of format {format} are {record} bytes long, less than {least}"
+            return Err(invalid(message!(
+                "its points of format {format} are {record} bytes long, less than {least}",
+                format,
+                record,
+                least
             )));
         }
         let count = match (minor, header.u32(107)) {
@@ -122,16 +127,21 @@ impl Las {
         let data = length - points_at;
         if compressed {
             if count > data.saturating_mul(MOST_POINTS_A_BYTE) {
-                return Err(invalid(format!(
-                    "it states {count} compressed points in {data} bytes"
+                return Err(invalid(message!(
+                    "it states {count} compressed points in {data} bytes",
+                    count,
+                    data
                 )));
             }
         } else if count
             .checked_mul(u64::from(record))
             .is_none_or(|needed| needed > data)
         {
-            return Err(invalid(format!(
-                "it states {count} points of {record} bytes in {data} bytes"
+            return Err(invalid(message!(
+                "it states {count} points of {record} bytes in {data} bytes",
+                count,
+                record,
+                data
             )));
         }
         let mut records = Records::default();
@@ -200,7 +210,7 @@ impl Las {
         };
         let mut source: Box<Source> = if let (Some(vlr), 1..) = (self.compression, self.count) {
             let mut points = LasZipDecompressor::new(self.bytes, vlr)
-                .map_err(|error| invalid(format!("its points cannot be read: {error}")))?;
+                .map_err(|error| invalid(message!("its points cannot be read: {error}", error)))?;
             Box::new(move |block| points.decompress_many(block))
         } else {
             let mut bytes = self.bytes;
@@ -210,10 +220,11 @@ impl Las {
             let points = usize::try_from(left).unwrap_or(BLOCK).min(BLOCK);
             let block = &mut buffer[..points * record];
             source(block).map_err(|error| {
-                invalid(format!(
-                    "its points end after {} of {}: {error}",
-                    self.count - left,
-                    self.count
+                invalid(message!(
+                    "its points end after {left} of {count}: {error}",
+                    left = self.count - left,
+                    count = self.count,
+                    error
                 ))
             })?;
             for bytes in block.chunks_exact(record) {
@@ -347,16 +358,15 @@ impl Records {
             return Ok(());
         }
         if length > LONGEST_RECORD {
-            return Err(invalid(format!("its record {id} is over 1 MiB")));
+            return Err(invalid(message!("its record {id} is over 1 MiB", id)));
         }
         let mut data = Vec::new();
         bytes.by_ref().take(length).read_to_end(&mut data)?;
         match id {
             22204 => {
-                self.laszip =
-                    Some(LazVlr::read_from(data.as_slice()).map_err(|error| {
-                        invalid(format!("how its points are compressed: {error}"))
-                    })?);
+                self.laszip = Some(LazVlr::read_from(data.as_slice()).map_err(|error| {
+                    invalid(message!("how its points are compressed: {error}", error))
+                })?);
             }
             2112 => self.text = Some(String::from_utf8_lossy(&data).into_owned()),
             _ => self.keys = Some(data),

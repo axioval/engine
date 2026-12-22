@@ -186,14 +186,17 @@ impl ContextZone {
         let (id, kind) = (id.into(), kind.into());
         check_id(&id)?;
         if !check_kind(&kind) {
-            return Err(format!(
-                "zone `{id}`: the kind `{kind}` is not lowercase letters, digits and `-`"
+            return Err(message!(
+                "zone `{id}`: the kind `{kind}` is not lowercase letters, digits and `-`",
+                id,
+                kind
             ));
         }
         if !accuracy_metres.is_finite() || accuracy_metres < 0.0 {
-            return Err(format!(
-                "zone `{id}`: the accuracy {accuracy_metres} is not a non-negative number of \
-                 metres"
+            return Err(message!(
+                "zone `{id}`: the accuracy {accuracy_metres} is not a non-negative number of metres",
+                id,
+                accuracy_metres
             ));
         }
         Ok(Self {
@@ -342,23 +345,30 @@ impl ContextZone {
             ZoneReference::Map(name) => name,
         };
         let system = system.ok_or_else(|| {
-            format!(
-                "zone `{}` is stated in `{name}`, and the model's coordinate system cannot be read",
-                self.id
-            )
+            message!("zone `{id}` is stated in `{name}`, and the model's coordinate system cannot be read", id = self.id, name)
         })?;
         let placement = MapPlacement::of(system, Some(name)).map_err(|refusal| match refusal {
             MapPlacementRefusal::NoConversion
             | MapPlacementRefusal::NoTarget
             | MapPlacementRefusal::OtherTarget { .. } => {
-                format!("zone `{}` is stated in `{name}`, and {refusal}", self.id)
+                message!(
+                    "zone `{id}` is stated in `{name}`, and {refusal}",
+                    id = self.id,
+                    name,
+                    refusal
+                )
             }
-            MapPlacementRefusal::WorldNotIdentity => format!(
-                "{refusal}, so zone `{}` cannot be placed through its map conversion",
-                self.id
+            MapPlacementRefusal::WorldNotIdentity => message!(
+                "{refusal}, so zone `{id}` cannot be placed through its map conversion",
+                refusal,
+                id = self.id
             ),
             MapPlacementRefusal::UnitUnknown { .. } | MapPlacementRefusal::Scaled(_) => {
-                format!("{refusal}, so zone `{}` cannot be placed", self.id)
+                message!(
+                    "{refusal}, so zone `{id}` cannot be placed",
+                    refusal,
+                    id = self.id
+                )
             }
         })?;
         let (metres, offset, scale) = (
@@ -478,9 +488,9 @@ fn check_id(id: &str) -> Result<(), String> {
             .chars()
             .any(|c| matches!(c, ';' | '=' | '#' | '|' | ',') || c.is_whitespace())
     {
-        return Err(format!(
-            "the id `{id}` must not be blank, start with `@` or hold `;`, `=`, `#`, `|`, `,` \
-             or whitespace"
+        return Err(message!(
+            "the id `{id}` must not be blank, start with `@` or hold `;`, `=`, `#`, `|`, `,` or whitespace",
+            id
         ));
     }
     Ok(())
@@ -499,7 +509,12 @@ fn accuracy(value: &Value) -> Result<f64, String> {
     value
         .as_f64()
         .filter(|metres| metres.is_finite() && *metres >= 0.0)
-        .ok_or_else(|| format!("the accuracy {value} is not a non-negative number of metres"))
+        .ok_or_else(|| {
+            message!(
+                "the accuracy {value} is not a non-negative number of metres",
+                value
+            )
+        })
 }
 
 /// A position: two or three finite numbers, of which the plan two are
@@ -508,12 +523,12 @@ fn position(value: &Value) -> Result<[f64; 2], String> {
     let numbers = value
         .as_array()
         .filter(|numbers| (2..=3).contains(&numbers.len()))
-        .ok_or_else(|| format!("{value} is not a position of two or three numbers"))?;
+        .ok_or_else(|| message!("{value} is not a position of two or three numbers", value))?;
     let coordinate = |index: usize| {
         numbers[index]
             .as_f64()
             .filter(|value| value.is_finite())
-            .ok_or_else(|| format!("{value} is not a position of finite numbers"))
+            .ok_or_else(|| message!("{value} is not a position of finite numbers", value))
     };
     Ok([coordinate(0)?, coordinate(1)?])
 }
@@ -565,9 +580,9 @@ fn shape(geometry: &Value) -> Result<ZoneShape, String> {
             }
             Ok(ZoneShape::Line(points))
         }
-        Some(other) => Err(format!(
-            "a `{other}` geometry states no zone; a zone is a Polygon, a MultiPolygon or a \
-             LineString"
+        Some(other) => Err(message!(
+            "a `{other}` geometry states no zone; a zone is a Polygon, a MultiPolygon or a LineString",
+            other
         )),
         None => Err("it has no geometry".into()),
     }
@@ -590,7 +605,7 @@ impl ContextZones {
         for zone in &zones {
             check_id(&zone.id)?;
             if !seen.insert(zone.id.as_str()) {
-                return Err(format!("two zones have the id `{}`", zone.id));
+                return Err(message!("two zones have the id `{zone}`", zone = zone.id));
             }
         }
         Ok(Self {
@@ -671,7 +686,7 @@ impl ContextZones {
     /// Why the file is refused, naming the feature.
     pub fn read_geojson(bytes: &[u8], name: &str) -> Result<Self, String> {
         let document: Value =
-            serde_json::from_slice(bytes).map_err(|error| format!("not JSON: {error}"))?;
+            serde_json::from_slice(bytes).map_err(|error| message!("not JSON: {error}", error))?;
         if document["type"].as_str() != Some("FeatureCollection") {
             return Err("it is not a GeoJSON FeatureCollection".into());
         }
@@ -679,14 +694,16 @@ impl ContextZones {
             Some(MODEL_REFERENCE) => ZoneReference::Model,
             Some(name) if !name.trim().is_empty() => ZoneReference::Map(name.trim().to_owned()),
             _ => {
-                return Err(format!(
-                    "it names no coordinate reference system (`crs`, `{MODEL_REFERENCE}` for \
-                     the model's coordinates or a map system such as `EPSG:25832`)"
+                return Err(message!(
+                    "it names no coordinate reference system (`crs`, `{MODEL_REFERENCE}` for the model's coordinates or a map system such as `EPSG:25832`)",
+                    MODEL_REFERENCE
                 ));
             }
         };
         let default_accuracy = match document.get("accuracy") {
-            Some(value) => Some(accuracy(value).map_err(|why| format!("the collection: {why}"))?),
+            Some(value) => {
+                Some(accuracy(value).map_err(|why| message!("the collection: {why}", why))?)
+            }
             None => None,
         };
         let features = document["features"]
@@ -695,7 +712,7 @@ impl ContextZones {
         let mut zones = Vec::with_capacity(features.len());
         for (index, feature) in features.iter().enumerate() {
             let number = index + 1;
-            let refuse = |why: String| format!("feature {number}: {why}");
+            let refuse = |why: String| message!("feature {number}: {why}", number, why);
             let properties = &feature["properties"];
             let id = match (&feature["id"], &properties["id"]) {
                 (Value::String(id), _) | (Value::Null, Value::String(id)) => id.clone(),
@@ -707,29 +724,25 @@ impl ContextZones {
                 .as_str()
                 .filter(|kind| check_kind(kind))
                 .ok_or_else(|| {
-                    refuse(format!(
-                        "zone `{id}` states no `kind` of lowercase letters, digits and `-` (such \
-                         as `parcel`, `zone`, `building-limit` or `building-line`)"
-                    ))
+                    refuse(message!("zone `{id}` states no `kind` of lowercase letters, digits and `-` (such as `parcel`, `zone`, `building-limit` or `building-line`)", id))
                 })?
                 .to_owned();
             let accuracy_metres = match properties.get("accuracy") {
-                Some(value) => {
-                    accuracy(value).map_err(|why| refuse(format!("zone `{id}`: {why}")))?
-                }
+                Some(value) => accuracy(value)
+                    .map_err(|why| refuse(message!("zone `{id}`: {why}", id, why)))?,
                 None => default_accuracy.ok_or_else(|| {
-                    refuse(format!(
-                        "zone `{id}` states no `accuracy`, and the collection none for every zone"
+                    refuse(message!(
+                        "zone `{id}` states no `accuracy`, and the collection none for every zone",
+                        id
                     ))
                 })?,
             };
-            let shape =
-                shape(&feature["geometry"]).map_err(|why| refuse(format!("zone `{id}`: {why}")))?;
+            let shape = shape(&feature["geometry"])
+                .map_err(|why| refuse(message!("zone `{id}`: {why}", id, why)))?;
             let values = match properties.get("values") {
                 None | Some(Value::Null) => BTreeMap::new(),
-                Some(values) => {
-                    stated_values(values).map_err(|why| refuse(format!("zone `{id}`: {why}")))?
-                }
+                Some(values) => stated_values(values)
+                    .map_err(|why| refuse(message!("zone `{id}`: {why}", id, why)))?,
             };
             zones.push(ContextZone {
                 id,
@@ -858,9 +871,10 @@ impl SuppliedZones {
             .iter()
             .find(|zone| self.zone(&zone.id).is_some())
         {
-            return Err(format!(
-                "zone `{}` of {} is also stated in an earlier file",
-                zone.id, zones.origin
+            return Err(message!(
+                "zone `{zone}` of {origin} is also stated in an earlier file",
+                zone = zone.id,
+                origin = zones.origin
             ));
         }
         self.files.push(Arc::new(zones));
@@ -890,12 +904,13 @@ fn stated_values(values: &Value) -> Result<BTreeMap<String, ZoneValue>, String> 
                 .chars()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
         {
-            return Err(format!(
-                "the value key `{key}` is not lowercase letters, digits and `_`"
+            return Err(message!(
+                "the value key `{key}` is not lowercase letters, digits and `_`",
+                key
             ));
         }
         let statement = format!("properties.values.{key}");
-        let refuse = |why: &str| format!("its value `{key}` {why}");
+        let refuse = |why: &str| message!("its value `{key}` {why}", key, why);
         let read = match value {
             Value::Null => continue,
             Value::String(text) if text.trim().is_empty() => return Err(refuse("is blank")),
@@ -904,7 +919,10 @@ fn stated_values(values: &Value) -> Result<BTreeMap<String, ZoneValue>, String> 
                     || ZONE_LENGTHS.contains(&key.as_str())
                     || ZONE_ANGLES.contains(&key.as_str()) =>
             {
-                return Err(refuse(&format!("is the text `{text}`, not a number")));
+                return Err(refuse(&message!(
+                    "is the text `{text}`, not a number",
+                    text
+                )));
             }
             Value::String(text) => ZoneValue::Text {
                 text: text.clone(),
@@ -942,11 +960,11 @@ fn stated_quantity(
     statement: String,
 ) -> Result<ZoneValue, String> {
     use axioval_ir::measured::{ZONE_ANGLES, ZONE_LENGTHS, ZONE_NUMBERS};
-    let refuse = |why: &str| format!("its value `{key}` {why}");
+    let refuse = |why: &str| message!("its value `{key}` {why}", key, why);
     let dimension = |unit: &str| {
         crate::expression::parse_whole_unit(unit)
             .map(|written| written.unit().clone())
-            .map_err(|why| refuse(&format!("states the unit `{unit}`: {why}")))
+            .map_err(|why| refuse(&message!("states the unit `{unit}`: {why}", unit, why)))
     };
     let (Some(number), Some(Value::String(unit)), 2) = (
         quantity.get("value").and_then(Value::as_f64),
@@ -985,7 +1003,13 @@ fn stated_quantity(
             degrees: false,
             statement,
         },
-        Some((what, _)) => return Err(refuse(&format!("is {what}, not stated in `{unit}`"))),
+        Some((what, _)) => {
+            return Err(refuse(&message!(
+                "is {what}, not stated in `{unit}`",
+                what,
+                unit
+            )));
+        }
         None => ZoneValue::Quantity {
             value: number,
             unit: unit.clone(),

@@ -73,3 +73,33 @@ pub fn catalogue(
 ) -> Result<engine::catalogue::Catalogue, Box<dyn std::error::Error + Send + Sync>> {
     Ok(rules::catalogue::catalogue(&default_registry()?, packages)?)
 }
+
+/// The message catalogues of every crate the enabled features link, in the
+/// languages of [`ir::wording::Locale`]: what words a report's messages by
+/// code ([`ir::Report::word`]).
+///
+/// # Errors
+///
+/// When two crates give one code different texts, which the message gate
+/// excludes.
+pub fn messages() -> Result<ir::wording::Catalogue, ir::wording::CatalogueError> {
+    ir::wording::Catalogue::compile(&[
+        ir::wording::MESSAGES,
+        engine::MESSAGES,
+        rules::MESSAGES,
+        #[cfg(feature = "ifc")]
+        ifc::MESSAGES,
+        #[cfg(feature = "axiolid")]
+        axiolid::MESSAGES,
+        #[cfg(feature = "ifc-geometry")]
+        ifc_geometry::MESSAGES,
+        #[cfg(feature = "city")]
+        city::MESSAGES,
+        #[cfg(feature = "citygml")]
+        citygml::MESSAGES,
+        #[cfg(feature = "cityjson")]
+        cityjson::MESSAGES,
+        #[cfg(feature = "pointcloud")]
+        pointcloud::MESSAGES,
+    ])
+}

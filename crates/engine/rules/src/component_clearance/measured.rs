@@ -100,7 +100,7 @@ fn checks(
     let component = context
         .project
         .object(object)
-        .ok_or_else(|| invalid(format!("{object} is not in the project")))?;
+        .ok_or_else(|| invalid(message!("{object} is not in the project", object)))?;
     Ok(
         judged(context, &config, &services, &ruled.obstacles, component)
             .into_iter()

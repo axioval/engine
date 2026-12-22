@@ -111,10 +111,9 @@ fn beside(stacks: &Stacks<'_>, bounded: &[Bounded], slab: usize, found: Next) ->
         None => Ok(found),
         Some(other) => Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "the vertical extent of {} could not be measured, and within its bound it may \
-                 be the next slab up",
-                other.id
+            message!(
+                "the vertical extent of {other} could not be measured, and within its bound it may be the next slab up",
+                other = other.id
             ),
         )),
     }
@@ -258,9 +257,9 @@ fn distance(
         // Its elevation is unknown, so it could sit between any two.
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "the vertical extent of {slab} could not be measured, so the stacks it may \
-                 belong to are unknown"
+            message!(
+                "the vertical extent of {slab} could not be measured, so the stacks it may belong to are unknown",
+                slab
             ),
         ));
     }
@@ -268,12 +267,12 @@ fn distance(
     let lower = *run
         .places
         .get(object)
-        .ok_or_else(|| invalid(format!("{object} is no slab of the stacks")))?;
+        .ok_or_else(|| invalid(message!("{object} is no slab of the stacks", object)))?;
     let Some((upper, stacked)) = run
         .next
         .get(object)
         .cloned()
-        .ok_or_else(|| invalid(format!("{object} is not measured from")))??
+        .ok_or_else(|| invalid(message!("{object} is not measured from", object)))??
     else {
         return Ok((
             Measurement::Absent {
@@ -301,7 +300,7 @@ fn distance(
                 (between.lower, between.upper),
                 Some(QuantityDimension::Length),
                 exact((lower, upper), &stacked),
-                format!("{locator}: to {}", run.members[upper].id),
+                format!("{locator}: to {members}", members = run.members[upper].id),
             ),
             Citation {
                 // The next slab up, which a finding relates.
@@ -322,9 +321,9 @@ fn distance(
     if let Some(slab) = run.joined.get(object) {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "the vertical extent of {slab} could not be measured, and within its bound it \
-                 may belong to the stack, whose prevailing distance is unknown"
+            message!(
+                "the vertical extent of {slab} could not be measured, and within its bound it may belong to the stack, whose prevailing distance is unknown",
+                slab
             ),
         ));
     }
@@ -364,8 +363,9 @@ fn distance(
             Some(QuantityDimension::Length),
             exact((reference_lower, reference_upper), &reference_stacked),
             format!(
-                "{locator}: from {} to {}",
-                run.members[reference_lower].id, run.members[reference_upper].id
+                "{locator}: from {reference_lower} to {reference_upper}",
+                reference_lower = run.members[reference_lower].id,
+                reference_upper = run.members[reference_upper].id
             ),
         ),
         Citation::default(),

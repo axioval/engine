@@ -36,10 +36,10 @@ pub enum MetricRoutingError {
     #[error("metric routing backend returned mismatched endpoints")]
     ResponseEndpointMismatch,
     /// Required geometry was not available for the named object.
-    #[error("metric geometry is unavailable for `{0}`")]
+    #[error("{}", message!("metric geometry is unavailable for `{value}`", value = _0))]
     MissingGeometry(Box<ObjectId>),
     /// The backend deliberately refused an unsupported or partial query.
-    #[error("metric routing query unavailable: {0}")]
+    #[error("{}", message!("metric routing query unavailable: {value}", value = _0))]
     Unavailable(String),
     /// A many-target query named no target.
     #[error("a metric routing query needs at least one target")]

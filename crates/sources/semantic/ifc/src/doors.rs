@@ -46,8 +46,9 @@ fn operation_name(operation: DoorOperationType) -> Result<&'static str, DoorLeav
         T::SwingFixedLeft => "SWING_FIXED_LEFT",
         T::SwingFixedRight => "SWING_FIXED_RIGHT",
         other => {
-            return Err(DoorLeavesError::Refused(format!(
-                "operation {other:?} is not mapped"
+            return Err(DoorLeavesError::Refused(message!(
+                "operation {other} is not mapped",
+                other = format!("{:?}", other)
             )));
         }
     })
@@ -78,7 +79,10 @@ fn operation_error(object: &ObjectId, error: &DoorOperationError) -> DoorLeavesE
 }
 
 fn property_error(error: &ExactPropertyError) -> DoorLeavesError {
-    DoorLeavesError::Unreadable(format!("a door property cannot be read exactly: {error}"))
+    DoorLeavesError::Unreadable(message!(
+        "a door property cannot be read exactly: {error}",
+        error
+    ))
 }
 
 pub(crate) fn direction(vector: [f64; 3]) -> Result<MetricDirection, DoorLeavesError> {
@@ -99,32 +103,43 @@ fn length(
         ExactValue::Null => return Ok(None),
         ExactValue::Real(value) => *value,
         other => {
-            return Err(DoorLeavesError::Unreadable(format!(
-                "{}.{attribute} of #{} is not a length: {other:?}",
-                set.entity, set.set_id.0
+            return Err(DoorLeavesError::Unreadable(message!(
+                "{entity}.{attribute} of #{set_id} is not a length: {other}",
+                entity = set.entity,
+                attribute,
+                set_id = set.set_id.0,
+                other = format!("{:?}", other)
             )));
         }
     };
     let declared = property.value_type.as_deref().ok_or_else(|| {
-        DoorLeavesError::Unreadable(format!("{}.{attribute} has no declared type", set.entity))
+        DoorLeavesError::Unreadable(message!(
+            "{entity}.{attribute} has no declared type",
+            entity = set.entity,
+            attribute
+        ))
     })?;
     let unit = exact_unit(model, &declared.to_ascii_uppercase(), None).map_err(|error| {
-        DoorLeavesError::Unreadable(format!(
-            "the unit of {}.{attribute} cannot be resolved exactly: {error}",
-            set.entity
+        DoorLeavesError::Unreadable(message!(
+            "the unit of {entity}.{attribute} cannot be resolved exactly: {error}",
+            entity = set.entity,
+            attribute,
+            error
         ))
     })?;
     if unit.dimensions != [1, 0, 0, 0, 0, 0, 0] || unit.offset != 0.0 {
-        return Err(DoorLeavesError::Unreadable(format!(
-            "{}.{attribute} is not a length",
-            set.entity
+        return Err(DoorLeavesError::Unreadable(message!(
+            "{entity}.{attribute} is not a length",
+            entity = set.entity,
+            attribute
         )));
     }
     let metres = axioval_engine::decimal::coherent(value, unit.scale);
     if !metres.is_finite() || metres < 0.0 {
-        return Err(DoorLeavesError::Unreadable(format!(
-            "{}.{attribute} is not a finite non-negative length",
-            set.entity
+        return Err(DoorLeavesError::Unreadable(message!(
+            "{entity}.{attribute} is not a finite non-negative length",
+            entity = set.entity,
+            attribute
         )));
     }
     Ok(Some(metres))
@@ -157,9 +172,9 @@ fn unplaced(
         let panels = exact_predefined_sets(model, id, "IfcDoorPanelProperties")
             .map_err(|error| property_error(&error))?;
         let Some(panel) = panels.iter().find(|panel| panel.set_id == set) else {
-            return Err(DoorLeavesError::Unreadable(format!(
-                "panel set #{} is not the door's",
-                set.0
+            return Err(DoorLeavesError::Unreadable(message!(
+                "panel set #{set} is not the door's",
+                set = set.0
             )));
         };
         let text = |name: &str| match panel.attribute(name).map(|property| &property.value) {
@@ -219,8 +234,13 @@ fn unplaced(
 /// `IfcDoor.OverallWidth` of `door` in metres, through the exact project
 /// length unit.
 fn overall_width(model: &Model, schema: &Schema, door: EntityId) -> Result<f64, DoorLeavesError> {
-    let unreadable =
-        |why: &str| DoorLeavesError::Unreadable(format!("OverallWidth of #{} {why}", door.0));
+    let unreadable = |why: &str| {
+        DoorLeavesError::Unreadable(message!(
+            "OverallWidth of #{door} {why}",
+            door = door.0,
+            why
+        ))
+    };
     let entity = model.get(door).ok_or_else(|| unreadable("has no door"))?;
     let slot = schema
         .attributes(&entity.type_name)
@@ -236,8 +256,9 @@ fn overall_width(model: &Model, schema: &Schema, door: EntityId) -> Result<f64, 
         _ => return Err(unreadable("is not a stated length")),
     };
     let unit = exact_unit(model, "IFCPOSITIVELENGTHMEASURE", None).map_err(|error| {
-        unreadable(&format!(
-            "has a unit that cannot be resolved exactly: {error}"
+        unreadable(&message!(
+            "has a unit that cannot be resolved exactly: {error}",
+            error
         ))
     })?;
     if unit.dimensions != [1, 0, 0, 0, 0, 0, 0] || unit.offset != 0.0 {
@@ -274,9 +295,9 @@ pub(crate) fn lining(
     match sets.as_slice() {
         [] => Ok((None, None)),
         [set] => Ok((length(model, set, "LiningThickness")?, Some(set.set_id))),
-        _ => Err(DoorLeavesError::Refused(format!(
-            "{} lining property sets govern the object",
-            sets.len()
+        _ => Err(DoorLeavesError::Refused(message!(
+            "{sets} lining property sets govern the object",
+            sets = sets.len()
         ))),
     }
 }
@@ -291,7 +312,7 @@ fn panel_depth(
         .iter()
         .find(|panel| panel.set_id == set)
         .ok_or_else(|| {
-            DoorLeavesError::Unreadable(format!("panel set #{} is not the door's", set.0))
+            DoorLeavesError::Unreadable(message!("panel set #{set} is not the door's", set = set.0))
         })?;
     // Upstream reads `PanelDepth` as a positive length; zero is no depth.
     Ok(length(model, panel, "PanelDepth")?.filter(|depth| *depth > 0.0))
@@ -306,8 +327,9 @@ fn leaf(leaf: &Leaf, depth: Option<f64>) -> Result<DoorLeaf, DoorLeavesError> {
         PanelPosition::Right => LeafPosition::Right,
         PanelPosition::NotDefined => LeafPosition::NotDefined,
         other => {
-            return Err(DoorLeavesError::Refused(format!(
-                "panel position {other:?} is not mapped"
+            return Err(DoorLeavesError::Refused(message!(
+                "panel position {other} is not mapped",
+                other = format!("{:?}", other)
             )));
         }
     };
@@ -318,8 +340,9 @@ fn leaf(leaf: &Leaf, depth: Option<f64>) -> Result<DoorLeaf, DoorLeavesError> {
         openbim_ifc::LeafMotion::RollUp => LeafMotion::RollUp,
         openbim_ifc::LeafMotion::Fixed => LeafMotion::Fixed,
         other => {
-            return Err(DoorLeavesError::Refused(format!(
-                "leaf motion {other:?} is not mapped"
+            return Err(DoorLeavesError::Refused(message!(
+                "leaf motion {other} is not mapped",
+                other = format!("{:?}", other)
             )));
         }
     };

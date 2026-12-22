@@ -18,6 +18,7 @@ use axioval_engine::{
     WalkingSurfaceServiceHandle,
 };
 use axioval_ir::Evidence;
+use axioval_ir::wording::Listed as _;
 
 use super::continuity::{Continuity, Side, Tri};
 use super::handrails::{self, HandrailCheck};
@@ -66,9 +67,9 @@ impl Across<'_> {
     ) -> Checks {
         if !missing.is_empty() {
             return vec![(
-                Check::Undecided(format!(
-                    "whether the handrails continue across the stair's landings is not judged: {}",
-                    missing.join("; ")
+                Check::Undecided(message!(
+                    "whether the handrails continue across the stair's landings is not judged: {missing}",
+                    missing = missing.listed("; ")
                 )),
                 vec![],
                 vec![],
@@ -91,13 +92,15 @@ impl Across<'_> {
         upper: &TreadFlight,
     ) -> Checks {
         let (a, b) = (lower.object(), upper.object());
-        let named = format!("the landing between {a} and {b}");
+        let named = message!("the landing between {a} and {b}", a, b);
         let related = vec![a.clone(), b.clone()];
         if !meets(lower, upper) {
             return vec![(
-                Check::Undecided(format!(
-                    "{a} and {b} do not meet at one level, so the handrail across {named} is not \
-                     judged"
+                Check::Undecided(message!(
+                    "{a} and {b} do not meet at one level, so the handrail across {named} is not judged",
+                    a,
+                    b,
+                    named
                 )),
                 vec![],
                 related,
@@ -162,12 +165,16 @@ impl Across<'_> {
             cited.extend(cited_doors);
             cited.extend(evidence.iter().cloned());
             objects.extend(related.iter().cloned());
-            let message = format!("the handrail along the {words} side {message}");
+            let message = message!(
+                "the handrail along the {words} side {message}",
+                words,
+                message
+            );
             checks.push(match (verdict, exempt) {
                 (_, Tri::Sure) => continue,
                 (Tri::Sure, Tri::No) => (Check::Fail(message), cited, objects),
                 (_, Tri::Maybe) => (
-                    Check::Undecided(format!("{message}; {why}")),
+                    Check::Undecided(message!("{message}; {why}", message, why)),
                     cited,
                     objects,
                 ),
@@ -206,9 +213,10 @@ impl Across<'_> {
             Err(error) => {
                 return (
                     Tri::Maybe,
-                    format!(
-                        "whether a door stands at {named} is not known: {}",
-                        service_error(&error).1
+                    message!(
+                        "whether a door stands at {named} is not known: {error}",
+                        named,
+                        error = service_error(&error).1
                     ),
                     vec![],
                 );
@@ -224,12 +232,12 @@ impl Across<'_> {
             Err(why) => {
                 return (
                     Tri::Maybe,
-                    format!("whether a door stands there is not known: {why}"),
+                    message!("whether a door stands there is not known: {why}", why),
                     vec![measured.evidence().clone()],
                 );
             }
         };
-        let what = format!("the column over {named}");
+        let what = message!("the column over {named}", named);
         let (found, mut evidence, _) = ramp_ends::reaches_into(
             self.free,
             &placed,
@@ -246,7 +254,7 @@ impl Across<'_> {
             Check::Pass => (Tri::No, String::new(), evidence),
             Check::Undecided(message) => (
                 Tri::Maybe,
-                format!("a selected door may stand there: {message}"),
+                message!("a selected door may stand there: {message}", message),
                 evidence,
             ),
         }

@@ -7,6 +7,7 @@
 //! stated, measured, classified and other derived values; compilation
 //! refuses a cycle. Its evidence cites every read it was computed from.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
@@ -73,7 +74,10 @@ pub(crate) fn order(
             cycle.push(name);
             return Err(EngineError::InvalidValue {
                 value: path[start].clone(),
-                detail: format!("the values read one another: {}", cycle.join(" → ")),
+                detail: message!(
+                    "the values read one another: {cycle}",
+                    cycle = cycle.listed(" → ")
+                ),
             });
         }
         let definition = &values[name];
@@ -82,7 +86,10 @@ pub(crate) fn order(
             if !values.contains_key(&read) {
                 return Err(EngineError::InvalidValue {
                     value: name.to_owned(),
-                    detail: format!("it reads `{read}`, which the ruleset does not declare"),
+                    detail: message!(
+                        "it reads `{read}`, which the ruleset does not declare",
+                        read
+                    ),
                 });
             }
             visit(&read, values, path, done, ordered)?;
@@ -178,7 +185,7 @@ impl DerivedValues {
     /// The value `name` of `object`, computed now.
     fn build(&self, object: &ObjectId, name: &str, resolver: &Resolver<'_>) -> Computed {
         match self.definitions.get(name) {
-            None => Err(format!("the ruleset declares no value `{name}`")),
+            None => Err(message!("the ruleset declares no value `{name}`", name)),
             Some(expression) => {
                 let mut leaves = ObjectReads {
                     values: self,
@@ -208,8 +215,12 @@ impl DerivedValues {
         let object = request.object_id();
         let name = request.property();
         let (value, read) = self.compute(object, name, resolver).map_err(|why| {
-            PropertyResolutionError::Incomplete(format!(
-                "`{VALUE_SET}` value `{name}` of {object}: {why}"
+            PropertyResolutionError::Incomplete(message!(
+                "`{VALUE_SET}` value `{name}` of {object}: {why}",
+                VALUE_SET,
+                name,
+                object,
+                why
             ))
         })?;
         let mut locators: Vec<String> = read
@@ -218,7 +229,12 @@ impl DerivedValues {
             .collect();
         locators.sort();
         locators.dedup();
-        let locator = format!("{VALUE_SET}/{name}: {}", locators.join("; "));
+        let locator = message!(
+            "{VALUE_SET}/{name}: {locators}",
+            VALUE_SET,
+            name,
+            locators = locators.listed("; ")
+        );
         let mut evidence = Evidence::exact(object.source.clone(), locator);
         // A number is exact only where everything it was computed from is:
         // a point computed from an approximation is as approximate as an
@@ -232,8 +248,12 @@ impl DerivedValues {
                 ));
             }
             Err(why) => {
-                return Err(PropertyResolutionError::Incomplete(format!(
-                    "`{VALUE_SET}` value `{name}` of {object}: {why}"
+                return Err(PropertyResolutionError::Incomplete(message!(
+                    "`{VALUE_SET}` value `{name}` of {object}: {why}",
+                    VALUE_SET,
+                    name,
+                    object,
+                    why
                 )));
             }
         };
@@ -314,7 +334,10 @@ impl ExpressionContext for ObjectReads<'_> {
     }
 
     fn parameter(&mut self, name: &str) -> Leaf {
-        Leaf::unreadable(format!("a value reads no rule parameter, not `{name}`"))
+        Leaf::unreadable(message!(
+            "a value reads no rule parameter, not `{name}`",
+            name
+        ))
     }
 
     fn declared_types(&self) -> Option<&crate::expression::DeclaredTypes> {
@@ -324,14 +347,20 @@ impl ExpressionContext for ObjectReads<'_> {
     fn catalogue(&mut self, catalogue: &str, key: &str, column: &str) -> Leaf {
         match &self.values.catalogues {
             Some(catalogues) => catalogues.read(catalogue, key, column, &self.object.source),
-            None => Leaf::unreadable(format!("catalogue `{catalogue}` cannot be read here")),
+            None => Leaf::unreadable(message!(
+                "catalogue `{catalogue}` cannot be read here",
+                catalogue
+            )),
         }
     }
 
     fn catalogue_at(&mut self, catalogue: &str, key: &str, at: &Value, column: &str) -> Leaf {
         match &self.values.catalogues {
             Some(catalogues) => catalogues.read_at(catalogue, key, at, column, &self.object.source),
-            None => Leaf::unreadable(format!("catalogue `{catalogue}` cannot be read here")),
+            None => Leaf::unreadable(message!(
+                "catalogue `{catalogue}` cannot be read here",
+                catalogue
+            )),
         }
     }
 
@@ -354,7 +383,7 @@ pub fn derived_value(services: &crate::ServiceRegistry, object: &ObjectId, name:
         services.get::<Arc<DerivedValues>>(),
         services.get::<crate::PropertyResolutionServiceHandle>(),
     ) else {
-        return Leaf::unreadable(format!("the run derives no value `{name}`"));
+        return Leaf::unreadable(message!("the run derives no value `{name}`", name));
     };
     match values.compute(object, name, &|request: &PropertyRequest| {
         resolver.resolve(request)

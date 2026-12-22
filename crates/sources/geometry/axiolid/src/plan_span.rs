@@ -143,8 +143,9 @@ impl AxiolidPlanSpanService {
     fn hull(object: &ObjectId, footprint: &Footprint) -> Result<Vec<Point>, PlanSpanError> {
         let hull = convex_hull(&footprint.soup);
         if hull.is_empty() {
-            return Err(PlanSpanError::Unavailable(format!(
-                "{object} has no footprint (no body)"
+            return Err(PlanSpanError::Unavailable(message!(
+                "{object} has no footprint (no body)",
+                object
             )));
         }
         Ok(hull)
@@ -178,7 +179,10 @@ impl AxiolidPlanSpanService {
         let tolerance = tolerance()
             .map_err(|_| PlanSpanError::Unavailable("invalid overlay tolerance".into()))?;
         let polygons = footprint_polygons(&footprint.soup, tolerance).ok_or_else(|| {
-            PlanSpanError::Unavailable(format!("the footprint of {object} cannot be computed"))
+            PlanSpanError::Unavailable(message!(
+                "the footprint of {object} cannot be computed",
+                object
+            ))
         })?;
         let (area, x, y) = polygons
             .iter()
@@ -187,8 +191,9 @@ impl AxiolidPlanSpanService {
                 (a + pa, x + px, y + py)
             });
         if area <= 0.0 {
-            return Err(PlanSpanError::Unavailable(format!(
-                "{object}'s footprint has no area, so it has no centre"
+            return Err(PlanSpanError::Unavailable(message!(
+                "{object}'s footprint has no area, so it has no centre",
+                object
             )));
         }
         let centre = (x / area, y / area);
@@ -197,8 +202,9 @@ impl AxiolidPlanSpanService {
         }
         let slack = band(footprint.perimeter, footprint.deviation);
         if area <= slack {
-            return Err(PlanSpanError::Unavailable(format!(
-                "{object}'s footprint is too small for its chord deviation to bound its centre"
+            return Err(PlanSpanError::Unavailable(message!(
+                "{object}'s footprint is too small for its chord deviation to bound its centre",
+                object
             )));
         }
         let reach = hull
@@ -1020,7 +1026,7 @@ impl PlanSpanService for AxiolidPlanSpanService {
             orientation,
         } = least_area_rectangle(&points, deviation).map_err(|error| match error {
             RectangleError::Empty => {
-                PlanSpanError::Unavailable(format!("{object} has no footprint (no body)"))
+                PlanSpanError::Unavailable(message!("{object} has no footprint (no body)", object))
             }
             _ => PlanSpanError::InvalidMeasurement,
         })?;
@@ -1061,8 +1067,9 @@ impl PlanSpanService for AxiolidPlanSpanService {
         let footprint = self.known(object, about)?;
         let polygons = Self::polygons(object, &footprint.soup)?;
         if polygons.is_empty() {
-            return Err(PlanSpanError::Unavailable(format!(
-                "{object} has no footprint (no body)"
+            return Err(PlanSpanError::Unavailable(message!(
+                "{object} has no footprint (no body)",
+                object
             )));
         }
         let mut recesses = Vec::new();
@@ -1070,10 +1077,12 @@ impl PlanSpanService for AxiolidPlanSpanService {
         let found: Vec<Bounded> = if footprint.deviation > 0.0 {
             recesses::recesses(&polygons, footprint.deviation, footprint.is_rounded()).map_err(
                 |why| {
-                    PlanSpanError::Unavailable(format!(
-                        "{object} {}, known within {:.1e} m: {why}",
-                        footprint.inexact(),
-                        footprint.deviation
+                    PlanSpanError::Unavailable(message!(
+                        "{object} {inexact}, known within {deviation} m: {why}",
+                        object,
+                        inexact = footprint.inexact(),
+                        deviation = format!("{:.1e}", footprint.deviation),
+                        why
                     ))
                 },
             )?
@@ -1130,8 +1139,9 @@ impl PlanSpanService for AxiolidPlanSpanService {
             let footprint = self.known(object, about)?;
             let polygons = Self::polygons(object, &footprint.soup)?;
             if polygons.is_empty() {
-                return Err(PlanSpanError::Unavailable(format!(
-                    "{object} has no footprint (no body)"
+                return Err(PlanSpanError::Unavailable(message!(
+                    "{object} has no footprint (no body)",
+                    object
                 )));
             }
             footprints.push((footprint, polygons));
@@ -1151,10 +1161,10 @@ impl PlanSpanService for AxiolidPlanSpanService {
                         return self.bounded_section(objects, footprints, tolerance);
                     }
                     Err(refusal) => {
-                        return Err(PlanSpanError::Unavailable(format!(
-                            "the section through {} cannot be computed{}",
-                            listed(objects),
-                            refusal.note()
+                        return Err(PlanSpanError::Unavailable(message!(
+                            "the section through {objects} cannot be computed{note}",
+                            objects = listed(objects),
+                            note = refusal.note()
                         )));
                     }
                 },
@@ -1173,13 +1183,13 @@ impl PlanSpanService for AxiolidPlanSpanService {
             // The same rectangle `measure_rectangle` answers: its sides are
             // the section's only for a unique orientation.
             let rectangle = least_area_rectangle(&points, 0.0).map_err(|_| {
-                PlanSpanError::Unavailable(format!("the section {locator} has no rectangle"))
+                PlanSpanError::Unavailable(message!(
+                    "the section {locator} has no rectangle",
+                    locator
+                ))
             })?;
             let [short, long] = rectangle.sides().ok_or_else(|| {
-                PlanSpanError::Unavailable(format!(
-                    "several orientations enclose the section {locator} with the least area, so \
-                     its width is not known"
-                ))
+                PlanSpanError::Unavailable(message!("several orientations enclose the section {locator} with the least area, so its width is not known", locator))
             })?;
             Some((
                 self.interval(short, format!("{locator}:width"))?,
@@ -1254,7 +1264,11 @@ impl AxiolidPlanSpanService {
             })
             .collect();
         let shared = section::section(&known, rounded, tolerance).map_err(|why| {
-            PlanSpanError::Unavailable(format!("the footprints of {}: {why}", listed(objects)))
+            PlanSpanError::Unavailable(message!(
+                "the footprints of {objects}: {why}",
+                objects = listed(objects),
+                why
+            ))
         })?;
         let locator = format!("plan-section:{}", listed(objects));
         let (area, sides) = match shared {
@@ -1288,9 +1302,10 @@ impl AxiolidPlanSpanService {
         let tolerance = tolerance()
             .map_err(|_| PlanSpanError::Unavailable("invalid overlay tolerance".into()))?;
         plan_footprint(soup, tolerance).map_err(|refusal| {
-            PlanSpanError::Unavailable(format!(
-                "the footprint of {object} cannot be computed{}",
-                refusal.note()
+            PlanSpanError::Unavailable(message!(
+                "the footprint of {object} cannot be computed{note}",
+                object,
+                note = refusal.note()
             ))
         })
     }

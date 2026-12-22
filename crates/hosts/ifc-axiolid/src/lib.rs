@@ -142,6 +142,19 @@
 //! representation, is refused as before and leaves its host unmeasured; an
 //! IFC2X3 file states no such reading, so none is taken there.
 
+// `message!`, the wording of every message, in scope throughout.
+#[macro_use(message)]
+extern crate axioval_ir;
+
+/// This crate's message catalogue, for a host to compile
+/// ([`axioval_ir::wording::Catalogue`]).
+pub const MESSAGES: axioval_ir::wording::CatalogueFiles = axioval_ir::wording::CatalogueFiles {
+    owner: "axioval-host-ifc-axiolid",
+    en: include_str!("../messages/en.json"),
+    de: include_str!("../messages/de.json"),
+};
+
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 
@@ -412,9 +425,9 @@ const NO_TRIANGLES: &str = "mesh compilation produced no triangles";
 /// The reason a product is unmeasured when its openings remove its whole
 /// body, `count` of them subtracted.
 fn voided_body_reason(count: usize) -> String {
-    format!(
-        "its openings remove its whole body: nothing is left once the {count} opening(s) \
-         voiding it are subtracted"
+    message!(
+        "its openings remove its whole body: nothing is left once the {count} opening(s) voiding it are subtracted",
+        count
     )
 }
 
@@ -633,7 +646,10 @@ impl Bodiless {
                 "no body representation".to_owned()
             }
             Self::Shapes(identifiers) => {
-                format!("no body representation; it has {}", identifiers.join(", "))
+                message!(
+                    "no body representation; it has {identifiers}",
+                    identifiers = identifiers.listed(", ")
+                )
             }
         }
     }
@@ -981,11 +997,7 @@ impl Linear {
                 })?;
                 Some((
                     placement,
-                    format!(
-                        "{placement} (IFCLINEARPLACEMENT): {reason}, which deriving the \
-                         placement does not compose (openbimrs/ifc#357), so the product is not \
-                         placed"
-                    ),
+                    message!("{placement} (IFCLINEARPLACEMENT): {reason}, which deriving the placement does not compose (openbimrs/ifc#357), so the product is not placed", placement, reason),
                 ))
             })
             .collect();
@@ -1014,7 +1026,11 @@ impl Linear {
                 Some(if object == product {
                     reason.clone()
                 } else {
-                    format!("its opening {object} is not placed: {reason}")
+                    message!(
+                        "its opening {object} is not placed: {reason}",
+                        object,
+                        reason
+                    )
                 })
             })
     }
@@ -1042,20 +1058,27 @@ fn relative_to(
 ) -> Result<(), String> {
     let entity = model
         .get(placement)
-        .ok_or_else(|| format!("{placement} does not exist"))?;
+        .ok_or_else(|| message!("{placement} does not exist", placement))?;
     let Some(relative) = ifc_geometry::Slots::new(placement, entity).opt_ref(PLACEMENT_REL_TO)
     else {
         return Ok(());
     };
     let frame = PlacementResolver::new()
         .world_transform(model, relative)
-        .map_err(|error| format!("its PlacementRelTo {relative} cannot be resolved ({error})"))?
+        .map_err(|error| {
+            message!(
+                "its PlacementRelTo {relative} cannot be resolved ({error})",
+                relative,
+                error
+            )
+        })?
         .to_metres(units);
     if frame.is_identity(IDENTITY) {
         Ok(())
     } else {
-        Err(format!(
-            "its PlacementRelTo {relative} places it off the identity"
+        Err(message!(
+            "its PlacementRelTo {relative} places it off the identity",
+            relative
         ))
     }
 }
@@ -1122,14 +1145,16 @@ fn curve_frame(
         for &(product, representation) in owners {
             let placement = ifc_geometry::product_world_transform(model, units, product)
                 .map_err(|error| {
-                    format!("the placement of {product}, which holds its basis curve {curve}, cannot be resolved ({error})")
+                    message!("the placement of {product}, which holds its basis curve {curve}, cannot be resolved ({error})", product, curve, error)
                 })?;
             let frame = context_frame(model, units, representation).ok_or_else(|| {
-                format!("the context of {representation}, which holds its basis curve {curve}, cannot be read")
+                message!("the context of {representation}, which holds its basis curve {curve}, cannot be read", representation, curve)
             })?;
             if !frame.compose(&placement).is_identity(IDENTITY) {
-                return Err(format!(
-                    "its basis curve {curve} is held by {product}, which is placed off the identity"
+                return Err(message!(
+                    "its basis curve {curve} is held by {product}, which is placed off the identity",
+                    curve,
+                    product
                 ));
             }
         }
@@ -1146,9 +1171,10 @@ fn curve_frame(
             let placed = ifc_geometry::product_world_transform(model, units, alignment)
                 .is_ok_and(|placement| placement.is_identity(IDENTITY));
             if !placed {
-                return Err(format!(
-                    "its basis curve {curve} is held by no representation, and the alignment \
-                     {alignment} is placed off the identity, so the curve's frame is not known"
+                return Err(message!(
+                    "its basis curve {curve} is held by no representation, and the alignment {alignment} is placed off the identity, so the curve's frame is not known",
+                    curve,
+                    alignment
                 ));
             }
         }
@@ -1246,15 +1272,19 @@ fn alignment(session: &EvidenceSession, snapshots: &[SourceSnapshot], declared: 
         // says whether only missing or ambiguous statements leave it open.
         let open: Option<(String, bool)> = match (&base, service.coordinate_system(source)) {
             (Err(error), other) => Some((
-                format!(
-                    "the coordinate system of `{reference}` cannot be read, so its frame and this model's are not known to be one: {error}"
+                message!(
+                    "the coordinate system of `{reference}` cannot be read, so its frame and this model's are not known to be one: {error}",
+                    reference,
+                    error
                 ),
                 matches!(error, CoordinateSystemError::Ambiguous(_))
                     && matches!(other, Ok(_) | Err(CoordinateSystemError::Ambiguous(_))),
             )),
             (Ok(_), Err(error)) => Some((
-                format!(
-                    "not in the coordinate system of `{reference}`: its coordinate system cannot be read: {error}"
+                message!(
+                    "not in the coordinate system of `{reference}`: its coordinate system cannot be read: {error}",
+                    reference,
+                    error
                 ),
                 matches!(error, CoordinateSystemError::Ambiguous(_)),
             )),
@@ -1263,7 +1293,11 @@ fn alignment(session: &EvidenceSession, snapshots: &[SourceSnapshot], declared: 
                     compare_coordinate_systems(base, &system, CoordinateTolerance::default());
                 consistency.shares_frame().err().map(|reason| {
                     (
-                        format!("not in the coordinate system of `{reference}`: {reason}"),
+                        message!(
+                            "not in the coordinate system of `{reference}`: {reason}",
+                            reference,
+                            reason
+                        ),
                         only_unstated(&consistency),
                     )
                 })
@@ -1296,7 +1330,7 @@ fn parse(
                 source.clone(),
                 Parsed {
                     model: Model::default(),
-                    units: Err(format!("source `{source}` has no geometry input")),
+                    units: Err(message!("source `{source}` has no geometry input", source)),
                     net: NetOptions::default(),
                     linear: Linear::default(),
                 },
@@ -1310,7 +1344,7 @@ fn parse(
                 source.clone(),
                 Parsed {
                     model: Model::default(),
-                    units: Err(format!("source `{source}` is a city model")),
+                    units: Err(message!("source `{source}` is a city model", source)),
                     net: NetOptions::default(),
                     linear: Linear::default(),
                 },
@@ -1324,9 +1358,9 @@ fn parse(
         } else {
             axioval_ifc::read_ifc_step(bytes).map_err(|error| error.to_string())
         }
-        .map_err(|error| format!("{}: {error}", source.document))?;
+        .map_err(|error| message!("{document}: {error}", document = source.document, error))?;
         let units = ifc_geometry::units::resolve(&model)
-            .map_err(|error| format!("its model's units cannot be resolved: {error}"));
+            .map_err(|error| message!("its model's units cannot be resolved: {error}", error));
         let net = net_options(snapshot.schema());
         // Nothing is placed in a source whose units do not resolve, so
         // there is no linear placement to scan.
@@ -1523,7 +1557,7 @@ pub fn attach(
             linear,
         }) = parsed.get(&id.source)
         else {
-            return Err(format!("no model for source `{}`", id.source).into());
+            return Err(message!("no model for source `{source}`", source = id.source).into());
         };
         let is_space = is_a(&id, "IfcSpace");
         let bodiless = !bodied(&id, &is_a);
@@ -1574,7 +1608,10 @@ pub fn attach(
                             })
                             .and_then(|void| void)
                             .map_err(|reason| {
-                                format!("no body representation, and no closed Reference: {reason}")
+                                message!(
+                                    "no body representation, and no closed Reference: {reason}",
+                                    reason
+                                )
                             }),
                     });
                 voids.push((id.clone(), void));
@@ -2233,9 +2270,10 @@ impl Composer<'_> {
         let parts = match &self.parts {
             Ok(decompositions) => decompositions.get(whole).cloned().unwrap_or_default(),
             Err(error) => {
-                let reason = format!(
-                    "{bodiless}, and whether it decomposes into parts that carry its body \
-                     cannot be read: {error}"
+                let reason = message!(
+                    "{bodiless}, and whether it decomposes into parts that carry its body cannot be read: {error}",
+                    bodiless,
+                    error
                 );
                 self.unmeasured(whole, reason, None);
                 return;
@@ -2264,7 +2302,7 @@ impl Composer<'_> {
             let bound = self.geometry.parts_bounds(&parts);
             self.unmeasured(
                 whole,
-                format!("no body representation of its own, and {reason}"),
+                message!("no body representation of its own, and {reason}", reason),
                 bound,
             );
             return;
@@ -2312,7 +2350,7 @@ impl Composer<'_> {
                 let bound = self.geometry.parts_bounds(&parts);
                 self.unmeasured(
                     whole,
-                    format!("no body representation of its own, and {error}"),
+                    message!("no body representation of its own, and {error}", error),
                     bound,
                 );
             }
@@ -2430,7 +2468,11 @@ impl WholeOpenings {
             Err(error) => {
                 self.refused.insert(
                     whole.clone(),
-                    format!("its opening #{} cannot be named: {error}", opening.0),
+                    message!(
+                        "its opening #{opening} cannot be named: {error}",
+                        opening = opening.0,
+                        error
+                    ),
                 );
                 return;
             }
@@ -2471,10 +2513,7 @@ impl WholeOpenings {
             Err(reason) => {
                 self.refused.insert(
                     whole.clone(),
-                    format!(
-                        "whether its opening {id} cuts its parts cannot be decided, so it \
-                         cannot be subtracted from them: {reason}"
-                    ),
+                    message!("whether its opening {id} cuts its parts cannot be decided, so it cannot be subtracted from them: {reason}", id, reason),
                 );
                 return;
             }
@@ -2499,16 +2538,19 @@ impl WholeOpenings {
                 }
                 Cut::Clear => {}
                 Cut::Inside => {
-                    let reason = format!(
-                        "it lies wholly within the opening {id} voiding {whole}, which it is a \
-                         part of"
+                    let reason = message!(
+                        "it lies wholly within the opening {id} voiding {whole}, which it is a part of",
+                        id,
+                        whole
                     );
                     self.unmeasured_parts.insert(leaf, refuse(reason));
                 }
                 Cut::Undecided(why) => {
-                    let reason = format!(
-                        "whether the opening {id} voiding {whole}, which it is a part of, cuts \
-                         it is undecided: {why}"
+                    let reason = message!(
+                        "whether the opening {id} voiding {whole}, which it is a part of, cuts it is undecided: {why}",
+                        id,
+                        whole,
+                        why
                     );
                     self.unmeasured_parts.insert(leaf, refuse(reason));
                 }
@@ -2546,7 +2588,7 @@ impl WholeOpenings {
                 .iter()
                 .map(ToString::to_string)
                 .collect::<Vec<_>>()
-                .join(", ");
+                .listed(", ");
             let entities: Vec<EntityId> = ids.iter().filter_map(entity_id).collect();
             let cut = match (parsed.get(&part.source), entity_id(part)) {
                 (Some(source), Some(entity)) if entities.len() == ids.len() => source
@@ -2573,9 +2615,10 @@ impl WholeOpenings {
                 }
                 Ok(None) => {}
                 Err(error) => {
-                    let reason = format!(
-                        "the whole's opening(s) {names} cut it but cannot be subtracted from \
-                         it: {error}"
+                    let reason = message!(
+                        "the whole's opening(s) {names} cut it but cannot be subtracted from it: {error}",
+                        names,
+                        error
                     );
                     self.unmeasured_parts.insert(part.clone(), (reason, bound));
                 }
@@ -3400,7 +3443,12 @@ fn shared_volume_cut(
         .and_then(|request| AxiolidProximityService::new(probe).measure_proximity(&request))
     {
         Ok(measured) => measured,
-        Err(error) => return Cut::Undecided(format!("they cannot be measured: {error:?}")),
+        Err(error) => {
+            return Cut::Undecided(message!(
+                "they cannot be measured: {error}",
+                error = format!("{:?}", error)
+            ));
+        }
     };
     match measured.containment() {
         Some(BodyContainment::SubjectInsideCounterpart) => return Cut::Inside,
@@ -3431,13 +3479,13 @@ fn shared_volume_cut(
     match measured.intersection_volume() {
         Some(volume) if volume.shared().lower_cubic_metres() > layer => Cut::Cuts,
         Some(volume) if volume.shared().upper_cubic_metres() <= TOUCHING_VOLUME => Cut::Clear,
-        Some(volume) => Cut::Undecided(format!(
-            "they meet, and the volume they share, {:.3e} to {:.3e} m³, is neither within \
-             the rounding of bodies that only touch, {TOUCHING_VOLUME:.0e} m³, nor beyond \
-             {layer:.3e} m³, a layer 10 µm thick over the {area:.3e} m² of the opening's \
-             faces where they can meet",
-            volume.shared().lower_cubic_metres(),
-            volume.shared().upper_cubic_metres()
+        Some(volume) => Cut::Undecided(message!(
+            "they meet, and the volume they share, {lower_cubic_metres} to {upper_cubic_metres} m³, is neither within the rounding of bodies that only touch, {TOUCHING_VOLUME} m³, nor beyond {layer} m³, a layer 10 µm thick over the {area} m² of the opening's faces where they can meet",
+            lower_cubic_metres = format!("{:.3e}", volume.shared().lower_cubic_metres()),
+            upper_cubic_metres = format!("{:.3e}", volume.shared().upper_cubic_metres()),
+            TOUCHING_VOLUME = format!("{:.0e}", TOUCHING_VOLUME),
+            layer = format!("{:.3e}", layer),
+            area = format!("{:.3e}", area)
         )),
         None => Cut::Undecided("they meet, and the volume they share cannot be measured".into()),
     }
@@ -3585,15 +3633,11 @@ fn model_data_notes(
         let edges = if *edges == 1 {
             "an edge that bounds".to_owned()
         } else {
-            format!("{edges} edges that bound")
+            message!("{edges} edges that bound", edges)
         };
         ModelData {
             code: OPEN_SURFACE,
-            message: format!(
-                "{local} {kind} has faces that, as authored, leave {edges} one face only, so \
-                 its body is an open surface with no inside; measurements that need one are \
-                 not evaluated"
-            ),
+            message: message!("{local} {kind} has faces that, as authored, leave {edges} one face only, so its body is an open surface with no inside; measurements that need one are not evaluated", local, kind, edges),
             locator: format!("ifc:{fingerprint}:open-surface:{local}"),
         }
     });
@@ -3606,37 +3650,18 @@ fn model_data_notes(
                 let part_kind = kinds.get(part).map_or("", String::as_str);
                 return Some(ModelData {
                     code,
-                    message: format!(
-                        "{local} {kind} has no body of its own, and its part {} {part_kind} \
-                         is unmeasured for its model data ({code}); every measurement of it \
-                         is not evaluated",
-                        part.local_id
-                    ),
+                    message: message!("{local} {kind} has no body of its own, and its part {part} {part_kind} is unmeasured for its model data ({code}); every measurement of it is not evaluated", local, kind, part = part.local_id, part_kind, code),
                     locator: format!("ifc:{fingerprint}:{}:{local}", model_data_detail(code)),
                 });
             }
             let code = model_data_code(reason)?;
             let message = match code {
-                NO_SHAPE_REPRESENTATION => format!(
-                    "{local} {kind} has no shape representation and no parts; every \
-                     measurement of it is not evaluated"
-                ),
-                VOIDED_BODY => format!(
-                    "{local} {kind} has openings that remove its whole body; every \
-                     measurement of it is not evaluated"
-                ),
-                SELF_INTERSECTING_FACE => format!(
-                    "{local} {kind} has a face whose boundary {}, so it bounds no region; \
-                     every measurement of it is not evaluated",
-                    self_intersecting_face(reason)?
-                ),
+                NO_SHAPE_REPRESENTATION => message!("{local} {kind} has no shape representation and no parts; every measurement of it is not evaluated", local, kind),
+                VOIDED_BODY => message!("{local} {kind} has openings that remove its whole body; every measurement of it is not evaluated", local, kind),
+                SELF_INTERSECTING_FACE => message!("{local} {kind} has a face whose boundary {reason}, so it bounds no region; every measurement of it is not evaluated", local, kind, reason = self_intersecting_face(reason)?),
                 _ => {
                     let (entity, detail) = invalid_geometry(reason)?;
-                    format!(
-                        "{local} {kind} has geometry that cannot exist as written ({entity} \
-                         is geometrically invalid: {detail}); every measurement of it is not \
-                         evaluated"
-                    )
+                    message!("{local} {kind} has geometry that cannot exist as written ({entity} is geometrically invalid: {detail}); every measurement of it is not evaluated", local, kind, entity, detail)
                 }
             };
             Some(ModelData {
@@ -4324,16 +4349,26 @@ fn boundary_surface(
         Ok(Some(connection)) => connection,
         Ok(None) => return Err("the boundary states no connection geometry".into()),
         Err(ConnectionGeometryAnomaly::Dangling { target, .. }) => {
-            return Err(format!("the connection geometry {target} does not exist"));
+            return Err(message!(
+                "the connection geometry {target} does not exist",
+                target
+            ));
         }
         Err(ConnectionGeometryAnomaly::WrongKind {
             target, type_name, ..
         }) => {
-            return Err(format!(
-                "{target} is a {type_name}, not a connection geometry"
+            return Err(message!(
+                "{target} is a {type_name}, not a connection geometry",
+                target,
+                type_name
             ));
         }
-        Err(anomaly) => return Err(format!("unreadable connection geometry: {anomaly:?}")),
+        Err(anomaly) => {
+            return Err(message!(
+                "unreadable connection geometry: {anomaly}",
+                anomaly = format!("{:?}", anomaly)
+            ));
+        }
     };
     let frame = space_frame(model, units, linear, space)?;
     let reach = entity_id(space).map_or(0.0, |space| chain::placement_reach(model, units, space));
@@ -4528,12 +4563,7 @@ fn compile_unplaced(
                 if why == NO_TRIANGLES {
                     return why;
                 }
-                format!(
-                    "an authored face warped off its plane (its corners span a slab {} wide) is \
-                     an operand of a boolean, and nothing bounds how far the boolean's result \
-                     lies from its mesh: {why}",
-                    small_length(widest)
-                )
+                message!("an authored face warped off its plane (its corners span a slab {widest} wide) is an operand of a boolean, and nothing bounds how far the boolean's result lies from its mesh: {why}", widest = small_length(widest), why)
             });
     }
     if planar(graph, root, &mut NODE_BUDGET.clone()) {
@@ -4653,11 +4683,10 @@ fn declared_width(report: &DeviationReport) -> Result<f64, Undeclared> {
         .collect();
     Err(Undeclared {
         near: Some(near),
-        why: format!(
-            "the mesh compiler certifies how far the true surface lies from its mesh ({}), but \
-             not how far its mesh may lie from the surface ({}), so nothing is measured on it",
-            small_length(near),
-            parts.into_iter().collect::<Vec<_>>().join("; ")
+        why: message!(
+            "the mesh compiler certifies how far the true surface lies from its mesh ({near}), but not how far its mesh may lie from the surface ({paths}), so nothing is measured on it",
+            near = small_length(near),
+            paths = parts.into_iter().collect::<Vec<_>>().listed("; ")
         ),
     })
 }
@@ -4684,7 +4713,7 @@ fn part_name(contribution: &DeviationContribution) -> String {
     if contribution.detail.is_empty() {
         path.to_owned()
     } else {
-        format!("{path}: {}", contribution.detail)
+        message!("{path}: {detail}", path, detail = contribution.detail)
     }
 }
 
@@ -4759,7 +4788,7 @@ fn small_length(metres: f64) -> String {
     } else {
         2
     };
-    format!("{value:.digits$} {unit}")
+    axioval_ir::wording::quantity(format!("{value:.digits$}"), unit)
 }
 
 /// The details under which the mesh compiler reports a face warped off
@@ -4948,15 +4977,14 @@ fn uncertified(report: &DeviationReport) -> String {
             _ => None,
         })
         .collect();
-    format!(
-        "the mesh compiler certifies no bound on how far the true surface lies from its \
-         mesh ({}), so it is not declared within the {} m chord tolerance",
-        if paths.is_empty() {
+    message!(
+        "the mesh compiler certifies no bound on how far the true surface lies from its mesh ({paths}), so it is not declared within the {linear} m chord tolerance",
+        paths = if paths.is_empty() {
             "no path reported one".to_owned()
         } else {
-            paths.join("; ")
+            paths.listed("; ")
         },
-        TOLERANCE.linear()
+        linear = TOLERANCE.linear()
     )
 }
 
@@ -4969,13 +4997,12 @@ fn uncertified(report: &DeviationReport) -> String {
 /// measured at all.
 fn compilation_refused(error: &GeomError) -> String {
     match error {
-        GeomError::BudgetExceeded { resource } => format!(
-            "mesh compilation refused: keeping the surface within the {} m chord tolerance \
-             needs more {resource} than the kernel's budget allows, and a coarser mesh \
-             would break that tolerance",
-            TOLERANCE.linear()
+        GeomError::BudgetExceeded { resource } => message!(
+            "mesh compilation refused: keeping the surface within the {linear} m chord tolerance needs more {resource} than the kernel's budget allows, and a coarser mesh would break that tolerance",
+            linear = TOLERANCE.linear(),
+            resource
         ),
-        error => format!("mesh compilation refused: {error}"),
+        error => message!("mesh compilation refused: {error}", error),
     }
 }
 
@@ -5037,14 +5064,19 @@ fn applied(host: &ObjectId, body: Option<Body>) -> Meshed {
     for taken in std::mem::take(&mut body.taken) {
         let opening = format!("#{}", taken.opening.0);
         let Some(reason) = applied_reason(taken.reason) else {
-            return Err(format!(
-                "the opening {opening} is taken as already applied for a reason this \
-                 bridge does not know: {:?}",
-                taken.reason
+            return Err(message!(
+                "the opening {opening} is taken as already applied for a reason this bridge does not know: {reason}",
+                opening,
+                reason = format!("{:?}", taken.reason)
             ));
         };
-        let opening = ObjectId::new(host.source.clone(), opening)
-            .map_err(|error| format!("the opening #{}: {error}", taken.opening.0))?;
+        let opening = ObjectId::new(host.source.clone(), opening).map_err(|error| {
+            message!(
+                "the opening #{opening}: {error}",
+                opening = taken.opening.0,
+                error
+            )
+        })?;
         body.applied.push((opening, reason));
     }
     Ok(Some(body))
@@ -5245,8 +5277,19 @@ fn mesh_less(
     let mut root = net.root;
     for &opening in openings {
         let tool = lower_product_representation(&mut session, opening, RepresentationPurpose::Body)
-            .map_err(|error| format!("the opening #{}: {error}", opening.0))?
-            .ok_or_else(|| format!("the opening #{} has no body representation", opening.0))?;
+            .map_err(|error| {
+                message!(
+                    "the opening #{opening}: {error}",
+                    opening = opening.0,
+                    error
+                )
+            })?
+            .ok_or_else(|| {
+                message!(
+                    "the opening #{opening} has no body representation",
+                    opening = opening.0
+                )
+            })?;
         root = session
             .node_for(
                 opening,
@@ -5256,7 +5299,13 @@ fn mesh_less(
                     operator: BooleanOperator::Difference,
                 }),
             )
-            .map_err(|error| format!("the opening #{} cannot be subtracted: {error}", opening.0))?;
+            .map_err(|error| {
+                message!(
+                    "the opening #{opening} cannot be subtracted: {error}",
+                    opening = opening.0,
+                    error
+                )
+            })?;
     }
     let lowered = session.finish(root).map_err(|e| e.to_string())?;
     let reach = std::iter::once(&product)
@@ -5578,7 +5627,7 @@ fn reference_void(
     }
     let entity = model
         .get(opening)
-        .ok_or_else(|| format!("the opening {opening} does not exist"))?;
+        .ok_or_else(|| message!("the opening {opening} does not exist", opening))?;
     let shape = ifc_geometry::Slots::new(opening, entity)
         .opt_ref(PRODUCT_REPRESENTATION)
         .ok_or("the opening has no representation")?;
@@ -5586,7 +5635,7 @@ fn reference_void(
         shape,
         model
             .get(shape)
-            .ok_or_else(|| format!("the representation {shape} does not exist"))?,
+            .ok_or_else(|| message!("the representation {shape} does not exist", shape))?,
     )
     .representations()
     .map_err(|error| error.to_string())?;
@@ -5598,15 +5647,16 @@ fn reference_void(
             id,
             model
                 .get(id)
-                .ok_or_else(|| format!("the representation {id} does not exist"))?,
+                .ok_or_else(|| message!("the representation {id} does not exist", id))?,
         );
         if representation.identifier().as_deref() != Some("Reference") {
-            return Err(format!(
-                "the representation {id} of the opening is not 'Reference'"
+            return Err(message!(
+                "the representation {id} of the opening is not 'Reference'",
+                id
             ));
         }
         let frame = context_frame(model, units, id)
-            .ok_or_else(|| format!("the context of the representation {id} is unreadable"))?
+            .ok_or_else(|| message!("the context of the representation {id} is unreadable", id))?
             .compose(&placement);
         for item in representation.items().map_err(|error| error.to_string())? {
             roots.push(

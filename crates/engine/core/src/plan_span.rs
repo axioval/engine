@@ -35,11 +35,11 @@ use crate::side_distance::{self, SideDistanceRequest, SideDistances};
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum PlanSpanError {
     /// The service holds no geometry for this object.
-    #[error("no geometry for `{0}`")]
+    #[error("{}", message!("no geometry for `{value}`", value = _0))]
     UnknownObject(ObjectId),
     /// The geometry could not be measured, for example an object without a
     /// footprint or an overlay that cannot be computed.
-    #[error("plan span unavailable: {0}")]
+    #[error("{}", message!("plan span unavailable: {value}", value = _0))]
     Unavailable(String),
     /// A measurement is non-finite, negative, or its bounds are reversed.
     #[error("plan span measurement is invalid")]
@@ -386,14 +386,13 @@ impl PlanRectangle {
     fn unoriented(&self) -> Option<String> {
         match self.orientation {
             RectangleOrientation::Unique => None,
-            RectangleOrientation::Tied => Some(format!(
-                "several orientations enclose {} with the least area",
-                self.object
+            RectangleOrientation::Tied => Some(message!(
+                "several orientations enclose {object} with the least area",
+                object = self.object
             )),
-            RectangleOrientation::Unproven => Some(format!(
-                "{} is tessellated, so the orientation enclosing its true footprint with the \
-                 least area is not known",
-                self.object
+            RectangleOrientation::Unproven => Some(message!(
+                "{object} is tessellated, so the orientation enclosing its true footprint with the least area is not known",
+                object = self.object
             )),
         }
     }
@@ -428,9 +427,9 @@ impl PlanRectangle {
         } else if b0 > a1 {
             Ok(1)
         } else {
-            Err(format!(
-                "the sides of {} are too close to equal to tell its long axis",
-                self.object
+            Err(message!(
+                "the sides of {object} are too close to equal to tell its long axis",
+                object = self.object
             ))
         }
     }
@@ -658,8 +657,9 @@ pub trait PlanSpanService: Send + Sync + 'static {
     /// default, never answering with another point.
     // gate: measures length
     fn measure_centre(&self, object: &ObjectId) -> Result<PlanCentre, PlanSpanError> {
-        Err(PlanSpanError::Unavailable(format!(
-            "this plan-span service does not locate the centre of {object}"
+        Err(PlanSpanError::Unavailable(message!(
+            "this plan-span service does not locate the centre of {object}",
+            object
         )))
     }
     /// The rectangle of least area enclosing `object`'s footprint. A
@@ -667,8 +667,9 @@ pub trait PlanSpanService: Send + Sync + 'static {
     /// answering with the footprint's axis-aligned box.
     // gate: measures length, plane_angle
     fn measure_rectangle(&self, object: &ObjectId) -> Result<PlanRectangle, PlanSpanError> {
-        Err(PlanSpanError::Unavailable(format!(
-            "this plan-span service does not orient the footprint of {object}"
+        Err(PlanSpanError::Unavailable(message!(
+            "this plan-span service does not orient the footprint of {object}",
+            object
         )))
     }
     /// The recesses of `object`'s footprint: the pockets between its outer
@@ -676,8 +677,9 @@ pub trait PlanSpanService: Send + Sync + 'static {
     /// refuses by default, never answering that there are none.
     // gate: measures length
     fn measure_recesses(&self, object: &ObjectId) -> Result<PlanRecesses, PlanSpanError> {
-        Err(PlanSpanError::Unavailable(format!(
-            "this plan-span service does not measure the recesses of {object}"
+        Err(PlanSpanError::Unavailable(message!(
+            "this plan-span service does not measure the recesses of {object}",
+            object
         )))
     }
     /// The plan section `objects` share: the intersection of their
@@ -685,9 +687,9 @@ pub trait PlanSpanService: Send + Sync + 'static {
     /// does not intersect footprints refuses by default.
     // gate: measures length
     fn measure_section(&self, objects: &[ObjectId]) -> Result<PlanSection, PlanSpanError> {
-        Err(PlanSpanError::Unavailable(format!(
-            "this plan-span service does not measure the section of {} objects",
-            objects.len()
+        Err(PlanSpanError::Unavailable(message!(
+            "this plan-span service does not measure the section of {objects} objects",
+            objects = objects.len()
         )))
     }
     /// The ends of the paths through the request's space footprint, the
@@ -699,9 +701,9 @@ pub trait PlanSpanService: Send + Sync + 'static {
         &self,
         request: &CorridorEndRequest,
     ) -> Result<CorridorEnds, PlanSpanError> {
-        Err(PlanSpanError::Unavailable(format!(
-            "this plan-span service does not find the corridor ends of {}",
-            request.space()
+        Err(PlanSpanError::Unavailable(message!(
+            "this plan-span service does not find the corridor ends of {space}",
+            space = request.space()
         )))
     }
     /// The request's candidates beside each side of its object's
@@ -713,9 +715,9 @@ pub trait PlanSpanService: Send + Sync + 'static {
         &self,
         request: &SideDistanceRequest,
     ) -> Result<SideDistances, PlanSpanError> {
-        Err(PlanSpanError::Unavailable(format!(
-            "this plan-span service does not measure what lies beside {}",
-            request.object()
+        Err(PlanSpanError::Unavailable(message!(
+            "this plan-span service does not measure what lies beside {object}",
+            object = request.object()
         )))
     }
 }
@@ -745,8 +747,9 @@ impl PlanSpanServiceHandle {
         between: PlanSpan,
     ) -> Result<PlanLength, PlanSpanError> {
         if first == second {
-            return Err(PlanSpanError::Unavailable(format!(
-                "a span needs two objects, not {first} twice"
+            return Err(PlanSpanError::Unavailable(message!(
+                "a span needs two objects, not {first} twice",
+                first
             )));
         }
         crate::timing::host("plan-span", || self.0.measure_span(first, second, between))
@@ -757,9 +760,10 @@ impl PlanSpanServiceHandle {
     pub fn measure_centre(&self, object: &ObjectId) -> Result<PlanCentre, PlanSpanError> {
         let centre = crate::timing::host("plan-span", || self.0.measure_centre(object))?;
         if centre.object() != object {
-            return Err(PlanSpanError::Unavailable(format!(
-                "a centre of {} was returned for {object}",
-                centre.object()
+            return Err(PlanSpanError::Unavailable(message!(
+                "a centre of {object_2} was returned for {object}",
+                object_2 = centre.object(),
+                object
             )));
         }
         Ok(centre)
@@ -770,9 +774,10 @@ impl PlanSpanServiceHandle {
     pub fn measure_rectangle(&self, object: &ObjectId) -> Result<PlanRectangle, PlanSpanError> {
         let rectangle = crate::timing::host("plan-span", || self.0.measure_rectangle(object))?;
         if rectangle.object() != object {
-            return Err(PlanSpanError::Unavailable(format!(
-                "a rectangle of {} was returned for {object}",
-                rectangle.object()
+            return Err(PlanSpanError::Unavailable(message!(
+                "a rectangle of {object_2} was returned for {object}",
+                object_2 = rectangle.object(),
+                object
             )));
         }
         Ok(rectangle)
@@ -783,9 +788,10 @@ impl PlanSpanServiceHandle {
     pub fn measure_recesses(&self, object: &ObjectId) -> Result<PlanRecesses, PlanSpanError> {
         let recesses = crate::timing::host("plan-span", || self.0.measure_recesses(object))?;
         if recesses.object() != object {
-            return Err(PlanSpanError::Unavailable(format!(
-                "the recesses of {} were returned for {object}",
-                recesses.object()
+            return Err(PlanSpanError::Unavailable(message!(
+                "the recesses of {object_2} were returned for {object}",
+                object_2 = recesses.object(),
+                object
             )));
         }
         Ok(recesses)

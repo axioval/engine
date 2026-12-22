@@ -119,9 +119,9 @@ fn tokens(text: &str) -> Result<Vec<Token>, String> {
             let literal: String = characters[start..at].iter().collect();
             let value: f64 = literal
                 .parse()
-                .map_err(|_| format!("`{literal}` is no number"))?;
+                .map_err(|_| message!("`{literal}` is no number", literal))?;
             if !value.is_finite() {
-                return Err(format!("`{literal}` is not finite"));
+                return Err(message!("`{literal}` is not finite", literal));
             }
             while at < characters.len() && characters[at] == ' ' {
                 at += 1;
@@ -159,7 +159,10 @@ fn tokens(text: &str) -> Result<Vec<Token>, String> {
             }
             tokens.push(Token::Name(characters[start..at].iter().collect()));
         } else {
-            return Err(format!("`{character}` is no part of an expression"));
+            return Err(message!(
+                "`{character}` is no part of an expression",
+                character
+            ));
         }
     }
     Ok(tokens)
@@ -167,8 +170,8 @@ fn tokens(text: &str) -> Result<Vec<Token>, String> {
 
 fn shown(token: &Token) -> String {
     match token {
-        Token::Number(value, _) => format!("number `{value}`"),
-        Token::Text(text) => format!("text `\"{text}\"`"),
+        Token::Number(value, _) => message!("number `{value}`", value),
+        Token::Text(text) => message!("text `\"{text}\"`", text),
         Token::Name(name) => format!("`{name}`"),
         Token::Plus => "`+`".into(),
         Token::Minus => "`-`".into(),
@@ -192,8 +195,9 @@ pub fn parse_text(text: &str) -> Result<Expression, String> {
         return Err("the expression is empty".into());
     }
     if text.chars().count() > MAX_TEXT_LENGTH {
-        return Err(format!(
-            "the expression is longer than {MAX_TEXT_LENGTH} characters"
+        return Err(message!(
+            "the expression is longer than {MAX_TEXT_LENGTH} characters",
+            MAX_TEXT_LENGTH
         ));
     }
     let tokens = tokens(text)?;
@@ -204,7 +208,7 @@ pub fn parse_text(text: &str) -> Result<Expression, String> {
     };
     let expression = parser.or()?;
     if let Some(token) = parser.tokens.get(parser.at) {
-        return Err(format!("unexpected {}", shown(token)));
+        return Err(message!("unexpected {token}", token = shown(token)));
     }
     Ok(expression)
 }
@@ -233,8 +237,9 @@ impl Parser<'_> {
     fn deeper(&mut self) -> Result<(), String> {
         self.depth += 1;
         if self.depth > MAX_EXPRESSION_DEPTH {
-            return Err(format!(
-                "the expression nests deeper than {MAX_EXPRESSION_DEPTH}"
+            return Err(message!(
+                "the expression nests deeper than {MAX_EXPRESSION_DEPTH}",
+                MAX_EXPRESSION_DEPTH
             ));
         }
         Ok(())
@@ -394,7 +399,7 @@ impl Parser<'_> {
                 "null" => Expression::Null { label: None },
                 _ => Expression::Parameter { name, label: None },
             }),
-            Some(token) => Err(format!("unexpected {}", shown(&token))),
+            Some(token) => Err(message!("unexpected {token}", token = shown(&token))),
             None => Err("the expression ends early".into()),
         }
     }
@@ -416,14 +421,14 @@ impl Parser<'_> {
             if arguments.len() == wanted {
                 Ok(())
             } else {
-                Err(format!("`{name}` takes {wanted} value(s)"))
+                Err(message!("`{name}` takes {wanted} value(s)", name, wanted))
             }
         };
         let label = None;
         Ok(match name {
             "min" | "max" => {
                 if arguments.len() < 2 {
-                    return Err(format!("`{name}` takes at least two values"));
+                    return Err(message!("`{name}` takes at least two values", name));
                 }
                 if name == "min" {
                     Expression::Min {
@@ -452,7 +457,10 @@ impl Parser<'_> {
             }
             "floor" | "ceil" => {
                 if !(1..=2).contains(&arguments.len()) {
-                    return Err(format!("`{name}` takes a value and an optional step"));
+                    return Err(message!(
+                        "`{name}` takes a value and an optional step",
+                        name
+                    ));
                 }
                 let step = (arguments.len() == 2).then(|| boxed(arguments.remove(1)));
                 let operand = boxed(arguments.remove(0));
@@ -492,14 +500,14 @@ impl Parser<'_> {
                     label,
                 }
             }
-            other => return Err(format!("`{other}` is no function")),
+            other => return Err(message!("`{other}` is no function", other)),
         })
     }
 
     fn expect_close(&mut self) -> Result<(), String> {
         match self.next() {
             Some(Token::Close) => Ok(()),
-            Some(token) => Err(format!("expected `)`, not {}", shown(&token))),
+            Some(token) => Err(message!("expected `)`, not {token}", token = shown(&token))),
             None => Err("a `(` is not closed".into()),
         }
     }

@@ -136,9 +136,11 @@ fn nearest_separation(
 
 /// Why the plan overlap of two bodies was not measured.
 fn no_overlap(first: &ObjectId, second: &ObjectId, error: &PlanarRefusal) -> ContactError {
-    ContactError::Unmeasured(format!(
-        "the plan overlap of {first} and {second} cannot be computed{}",
-        error.note()
+    ContactError::Unmeasured(message!(
+        "the plan overlap of {first} and {second} cannot be computed{note}",
+        first,
+        second,
+        note = error.note()
     ))
 }
 
@@ -151,8 +153,10 @@ fn whole_area(
     surface_properties(mesh, tolerance)
         .map(|properties| properties.area)
         .map_err(|error| {
-            ContactError::Unmeasured(format!(
-                "the surface area of {object} cannot be measured: {error}"
+            ContactError::Unmeasured(message!(
+                "the surface area of {object} cannot be measured: {error}",
+                object,
+                error
             ))
         })
 }
@@ -359,8 +363,9 @@ impl ContactService for AxiolidContactService {
 
 /// The refusal of a contact with `object`, a chord approximation.
 fn curved_contact(object: &ObjectId) -> ContactError {
-    ContactError::Approximate(format!(
-        "{object} is a tessellation of curved faces, so which part of it touches is not known"
+    ContactError::Approximate(message!(
+        "{object} is a tessellation of curved faces, so which part of it touches is not known",
+        object
     ))
 }
 

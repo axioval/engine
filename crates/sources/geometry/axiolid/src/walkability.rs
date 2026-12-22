@@ -467,7 +467,13 @@ struct Split {
 /// An overlay's refusal as it always read, or the budget's by name (#432):
 /// every boolean and disc morphology here is held to its budget.
 fn overlay_error<E: Into<PlanarRefusal>>(context: &str) -> impl Fn(E) -> String + '_ {
-    move |error| format!("{context}: {}", error.into().described())
+    move |error| {
+        message!(
+            "{context}: {described}",
+            context,
+            described = error.into().described()
+        )
+    }
 }
 
 /// The union of counter-clockwise rings as a region, as
@@ -478,11 +484,15 @@ fn united(rings: &[Ring], t: Tolerance) -> Result<Region, String> {
         return Ok(Region::empty());
     }
     let footprint = |error: &dyn std::fmt::Debug| {
-        FreeSpaceError::Unavailable(format!("footprint: {error:?}")).to_string()
+        FreeSpaceError::Unavailable(message!(
+            "footprint: {error}",
+            error = format!("{:?}", error)
+        ))
+        .to_string()
     };
     let polygons = planar::soup_union(rings, t).map_err(|refusal| match refusal {
         PlanarRefusal::Overlay(error) => footprint(&error),
-        budget => FreeSpaceError::Unavailable(format!("footprint: {budget}")).to_string(),
+        budget => FreeSpaceError::Unavailable(message!("footprint: {budget}", budget)).to_string(),
     })?;
     Region::new(polygons, t).map_err(|error| footprint(&error))
 }
@@ -1546,9 +1556,9 @@ impl AxiolidWalkabilityService {
             // Why two floors are not joined for certain, in words that name
             // each slab once however many rooms stand on it.
             let room = |slab: &Floor| {
-                format!(
-                    "no portal shows whether a room opens onto {} beyond it",
-                    slab.id
+                message!(
+                    "no portal shows whether a room opens onto {slab} beyond it",
+                    slab = slab.id
                 )
             };
             let doubt = match (first.solid, second.solid) {
@@ -1556,11 +1566,11 @@ impl AxiolidWalkabilityService {
                     if step.is_none()
                         && !level_with(first, (second.z0, second.base, second.z0)) =>
                 {
-                    Some(format!(
-                        "the floors of {} and {} lie {:.6} m apart",
-                        first.id,
-                        second.id,
-                        level_apart(first, second)
+                    Some(message!(
+                        "the floors of {id} and {second} lie {second_2:.6} m apart",
+                        id = first.id,
+                        second = second.id,
+                        second_2 = level_apart(first, second)
                     ))
                 }
                 (true, false) => Some(room(first)),
@@ -2347,8 +2357,9 @@ impl AxiolidWalkabilityService {
     /// [`REACH`], and its own radius, of the box around it.
     fn connector_zone(&self, connector: &ObjectId, radius: f64) -> Result<Region, String> {
         let extent = self.geometry.enclosing_extent(connector).ok_or_else(|| {
-            format!(
-                "vertical connector {connector} has an empty mesh or an invalid chord deviation"
+            message!(
+                "vertical connector {connector} has an empty mesh or an invalid chord deviation",
+                connector
             )
         })?;
         morphed(
@@ -2371,7 +2382,10 @@ impl AxiolidWalkabilityService {
         }
         let object = connector.object();
         let extent = self.geometry.enclosing_extent(object).ok_or_else(|| {
-            format!("vertical connector {object} has an empty mesh or an invalid chord deviation")
+            message!(
+                "vertical connector {object} has an empty mesh or an invalid chord deviation",
+                object
+            )
         })?;
         Ok(undecided
             .iter()
@@ -2394,7 +2408,10 @@ impl AxiolidWalkabilityService {
         let object = connector.object();
         crate::walkable::body(&self.geometry, object, "vertical connector")?;
         let extent = self.geometry.enclosing_extent(object).ok_or_else(|| {
-            format!("vertical connector {object} has an empty mesh or an invalid chord deviation")
+            message!(
+                "vertical connector {object} has an empty mesh or an invalid chord deviation",
+                object
+            )
         })?;
         Ok(floors
             .iter()
@@ -2554,17 +2571,19 @@ fn sill_doubt(
         |step| (floor.z0 - frame.z0).abs() > step + ON_SURFACE,
     );
     if off_level {
-        return Some(format!(
-            "the sill of {} lies {:.6} m off the floor of {}",
-            frame.id,
-            (frame.z0 - floor.z0).abs(),
-            floor.id
+        return Some(message!(
+            "the sill of {frame} lies {z0:.6} m off the floor of {floor}",
+            frame = frame.id,
+            z0 = (frame.z0 - floor.z0).abs(),
+            floor = floor.id
         ));
     }
     (floor.solid && off > joined + LANDING_REACH).then(|| {
-        format!(
-            "{} begins {off:.6} m from the face of {}",
-            floor.id, frame.id
+        message!(
+            "{floor} begins {off:.6} m from the face of {frame}",
+            floor = floor.id,
+            off,
+            frame = frame.id
         )
     })
 }

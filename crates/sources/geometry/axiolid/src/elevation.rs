@@ -77,15 +77,21 @@ enum Side {
 }
 
 fn unavailable(object: &ObjectId, what: &str) -> PlanAreaError {
-    PlanAreaError::Unavailable(format!("the {what} of {object} cannot be computed"))
+    PlanAreaError::Unavailable(message!(
+        "the {what} of {object} cannot be computed",
+        what,
+        object
+    ))
 }
 
 /// [`unavailable`], with why the overlay was not built: its refusal or the
 /// overlay budget (#419).
 fn refused(object: &ObjectId, what: &str, error: &PlanarRefusal) -> PlanAreaError {
-    PlanAreaError::Unavailable(format!(
-        "the {what} of {object} cannot be computed{}",
-        error.note()
+    PlanAreaError::Unavailable(message!(
+        "the {what} of {object} cannot be computed{note}",
+        what,
+        object,
+        note = error.note()
     ))
 }
 
@@ -346,8 +352,9 @@ fn within(
     for part in [below, above] {
         polygons.extend(
             even_odd(projected_polygons(&part), tolerance).ok_or_else(|| {
-                PlanAreaError::Unavailable(format!(
-                    "a cross-section of a cover of {object} cannot be computed"
+                PlanAreaError::Unavailable(message!(
+                    "a cross-section of a cover of {object} cannot be computed",
+                    object
                 ))
             })?,
         );

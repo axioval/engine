@@ -14,6 +14,7 @@ pub(crate) use glazing::GlazingMeasures;
 pub(crate) use limits::LimitMeasures;
 pub(crate) use measured::DoorMeasures;
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
@@ -80,7 +81,11 @@ impl KeySource<'_> {
     fn describe(&self) -> String {
         match &self.path {
             None => self.property.to_string(),
-            Some(path) => format!("{} (via {})", self.property, path.relationship),
+            Some(path) => message!(
+                "{property} (via {relationship})",
+                property = self.property,
+                relationship = path.relationship
+            ),
         }
     }
 }
@@ -148,9 +153,9 @@ impl LeafMode {
             None => Ok(None),
             Some("passage") => Ok(Some(Self::Passage)),
             Some("widest-leaf") => Ok(Some(Self::WidestLeaf)),
-            Some(other) => Err(invalid(format!(
-                "`clear_width_from_leaves` `{other}` is unsupported; use `passage` or \
-                 `widest-leaf`"
+            Some(other) => Err(invalid(message!(
+                "`clear_width_from_leaves` `{other}` is unsupported; use `passage` or `widest-leaf`",
+                other
             ))),
         }
     }
@@ -226,7 +231,7 @@ impl<'a> ClearWidth<'a> {
                 lower,
                 upper,
                 unit: " m".into(),
-                what: format!("clear width ({stated})"),
+                what: message!("clear width ({stated})", stated),
                 evidence,
             });
         }
@@ -242,19 +247,23 @@ impl<'a> ClearWidth<'a> {
             }
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "{} absent and the rule states no deduction to derive it",
-                    absent.join(" and ")
+                message!(
+                    "{absent} absent and the rule states no deduction to derive it",
+                    absent = absent.listed(" and ")
                 ),
             ));
         };
         let Some(width) = LightArea::length(context, object, overall, &mut evidence)? else {
             let stated = self
                 .stated
-                .map_or_else(String::new, |stated| format!("{stated} and "));
+                .map_or_else(String::new, |stated| message!("{stated} and ", stated));
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("{stated}{overall} are absent, so no clear width can be derived"),
+                message!(
+                    "{stated}{overall} are absent, so no clear width can be derived",
+                    stated,
+                    overall
+                ),
             ));
         };
         let typed = match &self.defaults {
@@ -272,14 +281,18 @@ impl<'a> ClearWidth<'a> {
             }
             (None, Some(deduction)) => (
                 deduction,
-                format!("the rule's deduction {} m", shown(deduction, deduction)),
+                message!(
+                    "the rule's deduction {deduction} m",
+                    deduction = shown(deduction, deduction)
+                ),
                 format!("overall-width-less-deduction;deduction={deduction}"),
             ),
             (None, None) => {
                 return Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "the clear width is not stated, the door's type gives no width                          deduction and the rule states none, so {overall} cannot be reduced                          to a clear width"
+                    message!(
+                        "the clear width is not stated, the door's type gives no width                          deduction and the rule states none, so {overall} cannot be reduced                          to a clear width",
+                        overall
                     ),
                 ));
             }
@@ -288,10 +301,11 @@ impl<'a> ClearWidth<'a> {
         if upper <= 0.0 {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "{overall} {} m less the deduction {} m leaves no clear width",
-                    shown(width, width),
-                    shown(deduction, deduction)
+                message!(
+                    "{overall} {width} m less the deduction {deduction} m leaves no clear width",
+                    overall,
+                    width = shown(width, width),
+                    deduction = shown(deduction, deduction)
                 ),
             ));
         }
@@ -300,9 +314,11 @@ impl<'a> ClearWidth<'a> {
             lower,
             upper,
             unit: " m".into(),
-            what: format!(
-                "clear width ({overall} {} m less {words}, an approximation)",
-                shown(width, width),
+            what: message!(
+                "clear width ({overall} {width} m less {words}, an approximation)",
+                overall,
+                width = shown(width, width),
+                words
             ),
             evidence,
         })
@@ -348,7 +364,7 @@ impl<'a> ClearWidth<'a> {
             Err(error) => {
                 return Err((
                     door_swing::reason(&error),
-                    format!("the door's leaves are unknown: {error}"),
+                    message!("the door's leaves are unknown: {error}", error),
                 ));
             }
         };
@@ -359,11 +375,11 @@ impl<'a> ClearWidth<'a> {
         if upper <= 0.0 {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "the {} {} m less its lining and leaves {} m leaves no clear width",
-                    derived.from,
-                    shown(derived.width, derived.width),
-                    shown(derived.deduction, derived.deduction)
+                message!(
+                    "the {from} {width} m less its lining and leaves {deduction} m leaves no clear width",
+                    from = derived.from,
+                    width = shown(derived.width, derived.width),
+                    deduction = shown(derived.deduction, derived.deduction)
                 ),
             ));
         }
@@ -478,10 +494,10 @@ impl<'a> DoorClearWidth<'a> {
         let verdict = judge(measured.lower, measured.upper, Some(minimum), None);
         Ok((
             verdict,
-            format!(
-                "{} is {} m",
-                measured.what,
-                shown(measured.lower, measured.upper)
+            message!(
+                "{what} is {measured} m",
+                what = measured.what,
+                measured = shown(measured.lower, measured.upper)
             ),
             measured.evidence,
         ))
@@ -552,12 +568,11 @@ fn whole_passage(overall: f64, lining: f64, depths: &[f64]) -> FromLeaves {
         deduction: 2.0 * lining + depth,
         deductions,
         step: "lining-and-leaves",
-        what: format!(
-            "clear width (overall width {} m less 2 × {} m lining and {} m of open leaf, as the \
-             door states them)",
-            shown(overall, overall),
-            shown(lining, lining),
-            shown(depth, depth)
+        what: message!(
+            "clear width (overall width {overall} m less 2 × {lining} m lining and {depth} m of open leaf, as the door states them)",
+            overall = shown(overall, overall),
+            lining = shown(lining, lining),
+            depth = shown(depth, depth)
         ),
     }
 }
@@ -618,8 +633,11 @@ fn widest_leaf(leaves: &DoorLeaves) -> Option<FromLeaves> {
 fn leaf_passage(width: f64, jambs: u8, lining: f64, depth: f64) -> FromLeaves {
     let jamb_words = match jambs {
         0 => String::new(),
-        1 => format!(" {} m lining at one jamb and", shown(lining, lining)),
-        _ => format!(" 2 × {} m lining and", shown(lining, lining)),
+        1 => message!(
+            " {lining} m lining at one jamb and",
+            lining = shown(lining, lining)
+        ),
+        _ => message!(" 2 × {lining} m lining and", lining = shown(lining, lining)),
     };
     FromLeaves {
         from: "widest leaf",
@@ -629,11 +647,11 @@ fn leaf_passage(width: f64, jambs: u8, lining: f64, depth: f64) -> FromLeaves {
             .chain([depth])
             .collect(),
         step: "widest-leaf",
-        what: format!(
-            "clear width of the widest leaf (leaf {} m less{jamb_words} {} m of open leaf, as the \
-             door states them)",
-            shown(width, width),
-            shown(depth, depth)
+        what: message!(
+            "clear width of the widest leaf (leaf {width} m less{jamb_words} {depth} m of open leaf, as the door states them)",
+            width = shown(width, width),
+            jamb_words,
+            depth = shown(depth, depth)
         ),
     }
 }
@@ -653,6 +671,7 @@ struct ClearHeight<'a> {
 }
 
 impl ClearHeight<'_> {
+    #[allow(clippy::too_many_lines)]
     fn measure(&self, context: &RuleContext<'_>, object: &Object) -> Result<Measured, Unavailable> {
         let mut evidence = Vec::new();
         if let Some(stated) = self.stated
@@ -663,30 +682,43 @@ impl ClearHeight<'_> {
                 lower: height,
                 upper: height,
                 unit: " m".into(),
-                what: format!("clear height ({stated})"),
+                what: message!("clear height ({stated})", stated),
                 evidence,
             });
         }
         let stated = self
             .stated
-            .map_or_else(String::new, |stated| format!("{stated} and "));
+            .map_or_else(String::new, |stated| message!("{stated} and ", stated));
         let Some(overall) = self.overall else {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "{}is absent and the rule states no overall height to derive it from",
-                    stated.trim_end_matches("and ")
-                ),
+                match self.stated {
+                    Some(stated) => message!(
+                        "{stated} is absent and the rule states no overall height to derive it from",
+                        stated
+                    ),
+                    None => {
+                        "is absent and the rule states no overall height to derive it from".into()
+                    }
+                },
             ));
         };
         let Some(height) = LightArea::length(context, object, overall, &mut evidence)? else {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("{stated}{overall} are absent, so no clear height can be derived"),
+                message!(
+                    "{stated}{overall} are absent, so no clear height can be derived",
+                    stated,
+                    overall
+                ),
             ));
         };
         let (mut lower, mut upper) = (height, height);
-        let mut words = vec![format!("{overall} {} m", shown(height, height))];
+        let mut words = vec![message!(
+            "{overall} {height} m",
+            overall,
+            height = shown(height, height)
+        )];
         let mut unknown = false;
         for (declared, noun, item) in [
             (self.lining, "lining", Item::HeightDeduction),
@@ -695,13 +727,17 @@ impl ClearHeight<'_> {
             let Some(property) = declared else { continue };
             let typed = match thickness(context, object, property, &mut evidence)? {
                 Some(value) => {
-                    words.push(format!("less the {noun} {} m", shown(value, value)));
+                    words.push(message!(
+                        "less the {noun} {value} m",
+                        noun,
+                        value = shown(value, value)
+                    ));
                     Some(value)
                 }
                 None => match &self.defaults {
                     Some(defaults) => defaults.lookup(context, object, item)?.map(|used| {
                         evidence.extend(used.evidence);
-                        words.push(format!("less {}", used.words));
+                        words.push(message!("less {words}", words = used.words));
                         used.value
                     }),
                     None => None,
@@ -719,13 +755,17 @@ impl ClearHeight<'_> {
                 };
             } else {
                 unknown = true;
-                words.push(format!("less a {noun} {property} does not state"));
+                words.push(message!(
+                    "less a {noun} {property} does not state",
+                    noun,
+                    property
+                ));
             }
         }
         if upper <= 0.0 {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("{} leaves no clear height", words.join(" ")),
+                message!("{words} leaves no clear height", words = words.listed(" ")),
             ));
         }
         evidence.push(clear_height_record(
@@ -737,7 +777,7 @@ impl ClearHeight<'_> {
             lower: if unknown { 0.0 } else { lower.max(0.0) },
             upper,
             unit: " m".into(),
-            what: format!("clear height ({})", words.join(" ")),
+            what: message!("clear height ({words})", words = words.listed(" ")),
             evidence,
         })
     }
@@ -812,10 +852,11 @@ impl GlazingRatio<'_> {
             other => {
                 return Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "{} {stated} is {}, not a ratio between 0 and 1",
-                        object.id,
-                        display(other)
+                    message!(
+                        "{object} {stated} is {other}, not a ratio between 0 and 1",
+                        object = object.id,
+                        stated,
+                        other = display(other)
                     ),
                 ));
             }
@@ -824,7 +865,7 @@ impl GlazingRatio<'_> {
             lower: ratio,
             upper: ratio,
             unit: String::new(),
-            what: format!("glazing ratio ({stated})"),
+            what: message!("glazing ratio ({stated})", stated),
             evidence: std::mem::take(evidence),
         }))
     }
@@ -845,7 +886,7 @@ impl GlazingRatio<'_> {
         let Some(used) = typed else {
             let mut absent = Vec::new();
             if let Some(stated) = self.stated {
-                absent.push(format!("{stated} is absent"));
+                absent.push(message!("{stated} is absent", stated));
             }
             absent.extend(unmeasured);
             return Err((
@@ -853,9 +894,9 @@ impl GlazingRatio<'_> {
                 if absent.is_empty() {
                     "the door's type gives no default glazing ratio".into()
                 } else {
-                    format!(
-                        "{} and the door's type gives no default glazing ratio",
-                        absent.join(", ")
+                    message!(
+                        "{absent} and the door's type gives no default glazing ratio",
+                        absent = absent.listed(", ")
                     )
                 },
             ));
@@ -865,7 +906,7 @@ impl GlazingRatio<'_> {
             lower: used.value,
             upper: used.value,
             unit: String::new(),
-            what: format!("glazing ratio ({})", used.words),
+            what: message!("glazing ratio ({words})", words = used.words),
             evidence,
         })
     }
@@ -927,10 +968,11 @@ fn thickness(
         }) if value.is_finite() && *value >= 0.0 => Ok(Some(*value)),
         other => Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "{} {property} is {}, not a non-negative length",
-                object.id,
-                display(other)
+            message!(
+                "{object} {property} is {other}, not a non-negative length",
+                object = object.id,
+                property,
+                other = display(other)
             ),
         )),
     }
@@ -950,7 +992,11 @@ impl Key {
         match self {
             Self::Known(text) => format!("`{text}`"),
             Self::Unknown(_) => "unknown".into(),
-            Self::Pair(sides) => format!("{} and {}", sides[0].shown(), sides[1].shown()),
+            Self::Pair(sides) => message!(
+                "{sides} and {sides_2}",
+                sides = sides[0].shown(),
+                sides_2 = sides[1].shown()
+            ),
         }
     }
 }
@@ -1162,7 +1208,10 @@ fn declared<'a>(parameters: &Parameters<'a>) -> Result<Declared<'a>, Unavailable
                 path: path.map(Traversal::path).transpose()?,
             }),
             (None, Some(_)) => {
-                return Err(invalid(format!("`{key}_path` is declared without `{key}`")));
+                return Err(invalid(message!(
+                    "`{key}_path` is declared without `{key}`",
+                    key
+                )));
             }
             (None, None) => None,
         });
@@ -1195,22 +1244,26 @@ fn limits(
         for (slot, column) in KEY_COLUMNS.iter().enumerate() {
             patterns[slot] = row.pattern_by(column, case_sensitive, compile)?;
             if patterns[slot].is_some() && keys[slot].is_none() {
-                return Err(invalid(format!(
-                    "limit row {index} keys `{column}`, which the rule does not declare"
+                return Err(invalid(message!(
+                    "limit row {index} keys `{column}`, which the rule does not declare",
+                    index,
+                    column
                 )));
             }
         }
         let other = row.pattern_by("other_side", case_sensitive, compile)?;
         if other.is_some() && pair.is_none() {
-            return Err(invalid(format!(
-                "limit row {index} keys `other_side`, which needs `pair_key`"
+            return Err(invalid(message!(
+                "limit row {index} keys `other_side`, which needs `pair_key`",
+                index
             )));
         }
         let minimum = row.number("minimum")?;
         let maximum = row.number("maximum")?;
         if matches!((minimum, maximum), (Some(low), Some(high)) if low > high) {
-            return Err(invalid(format!(
-                "limit row {index}: minimum exceeds maximum"
+            return Err(invalid(message!(
+                "limit row {index}: minimum exceeds maximum",
+                index
             )));
         }
         limits.push(Limit {
@@ -1236,10 +1289,18 @@ fn pair_key(
     let slot = KEY_COLUMNS
         .iter()
         .position(|column| *column == name)
-        .ok_or_else(|| invalid(format!("`pair_key` `{name}` is none of `key_1` … `key_4`")))?;
-    let source = keys[slot]
-        .as_ref()
-        .ok_or_else(|| invalid(format!("`pair_key` names `{name}`, which is not declared")))?;
+        .ok_or_else(|| {
+            invalid(message!(
+                "`pair_key` `{name}` is none of `key_1` … `key_4`",
+                name
+            ))
+        })?;
+    let source = keys[slot].as_ref().ok_or_else(|| {
+        invalid(message!(
+            "`pair_key` names `{name}`, which is not declared",
+            name
+        ))
+    })?;
     let sided = source.path.as_ref().is_some_and(|path| {
         matches!(path.steps(), [step]
             if step.direction() == TraversalDirection::Forward
@@ -1247,9 +1308,9 @@ fn pair_key(
                     if is_adjacency(relationship.as_str())))
     });
     if !sided {
-        return Err(invalid(format!(
-            "`pair_key` `{name}` reads the spaces on each face of the object, so `{name}_path` \
-             must be `axioval:derived.adjacent-space` alone, forward"
+        return Err(invalid(message!(
+            "`pair_key` `{name}` reads the spaces on each face of the object, so `{name}_path` must be `axioval:derived.adjacent-space` alone, forward",
+            name
         )));
     }
     Ok(Some(slot))
@@ -1295,7 +1356,7 @@ fn measured_quantity<'a>(parameters: &Parameters<'a>) -> Result<Quantity<'a>, Un
         .string("measured_value")?
         .ok_or_else(|| invalid("`quantity` `measured` needs `measured_value`"))?;
     axioval_ir::measured::parse(name)
-        .map_err(|error| invalid(format!("`measured_value`: {error}")))?;
+        .map_err(|error| invalid(message!("`measured_value`: {error}", error)))?;
     Ok(Quantity::Measured(PropertyRef {
         set: Some(axioval_ir::MEASURED_SET),
         name,
@@ -1327,7 +1388,10 @@ fn quantity_name<'a>(parameters: &Parameters<'a>) -> Result<&'a str, Unavailable
             | "glazing-ratio"
             | "measured"
     ) {
-        return Err(invalid(format!("quantity `{named}` is unsupported")));
+        return Err(invalid(message!(
+            "quantity `{named}` is unsupported",
+            named
+        )));
     }
     for (parameter, quantities) in APPLIES {
         if parameters.0.parameters.contains_key(*parameter) && !quantities.contains(&named) {
@@ -1335,9 +1399,12 @@ fn quantity_name<'a>(parameters: &Parameters<'a>) -> Result<&'a str, Unavailable
                 .iter()
                 .map(|quantity| format!("`{quantity}`"))
                 .collect::<Vec<_>>()
-                .join(", ");
-            return Err(invalid(format!(
-                "`{parameter}` applies only to {quantities}, not `{named}`"
+                .listed(", ");
+            return Err(invalid(message!(
+                "`{parameter}` applies only to {quantities}, not `{named}`",
+                parameter,
+                quantities,
+                named
             )));
         }
     }
@@ -1411,8 +1478,9 @@ fn quantity<'a>(
                 None | Some("door") => false,
                 Some("leaf") => true,
                 Some(other) => {
-                    return Err(invalid(format!(
-                        "`glazing_ratio_per` `{other}` is unsupported; use `door` or `leaf`"
+                    return Err(invalid(message!(
+                        "`glazing_ratio_per` `{other}` is unsupported; use `door` or `leaf`",
+                        other
                     )));
                 }
             };
@@ -1485,9 +1553,9 @@ impl Keys {
                 let (reached, cited) = path.related(context, &object.id, &everything)?;
                 self.evidence.extend(cited);
                 if reached.is_empty() {
-                    return Ok(Key::Unknown(format!(
-                        "{} reaches no object",
-                        path.relationship
+                    return Ok(Key::Unknown(message!(
+                        "{relationship} reaches no object",
+                        relationship = path.relationship
                     )));
                 }
                 reached
@@ -1524,15 +1592,20 @@ impl Keys {
                 [side] => spaces[usize::from(*side == AdjacentSide::Negative)].push(space),
                 [] => {
                     misplaced.get_or_insert_with(|| {
-                        format!(
-                            "the adjacency evidence of {} records no face for {space}",
-                            object.id
+                        message!(
+                            "the adjacency evidence of {object} records no face for {space}",
+                            object = object.id,
+                            space
                         )
                     });
                 }
                 _ => {
                     misplaced.get_or_insert_with(|| {
-                        format!("{space} lies on both faces of {}", object.id)
+                        message!(
+                            "{space} lies on both faces of {object}",
+                            space,
+                            object = object.id
+                        )
                     });
                 }
             }
@@ -1550,22 +1623,11 @@ impl Keys {
             let open = outside.contains(&face);
             sides.push(match (held.is_empty(), open) {
                 (true, true) => Key::Known(EXTERIOR.into()),
-                (true, false) => Key::Unknown(format!(
-                    "the adjacency evidence of {} records neither a space nor the outside on \
-                     its {face} face",
-                    object.id
-                )),
-                (false, true) => Key::Unknown(format!(
-                    "the adjacency evidence of {} records both a space and the outside on its \
-                     {face} face",
-                    object.id
-                )),
+                (true, false) => Key::Unknown(message!("the adjacency evidence of {object} records neither a space nor the outside on its {face} face", object = object.id, face)),
+                (false, true) => Key::Unknown(message!("the adjacency evidence of {object} records both a space and the outside on its {face} face", object = object.id, face)),
                 (false, false) => match self.agreed(context, source.property, held, &object.id)? {
                     Key::Known(text) if text.eq_ignore_ascii_case(EXTERIOR) => {
-                        Key::Unknown(format!(
-                            "{} on the {face} face of {} states the reserved key `{EXTERIOR}`",
-                            source.property, object.id
-                        ))
+                        Key::Unknown(message!("{property} on the {face} face of {object} states the reserved key `{EXTERIOR}`", property = source.property, face, object = object.id, EXTERIOR))
                     }
                     other => other,
                 },
@@ -1588,7 +1650,7 @@ impl Keys {
         let mut found: Option<(String, ObjectId)> = None;
         for holder in holders {
             let target = crate::selection::object_by_id(context, &holder)
-                .ok_or_else(|| invalid(format!("{holder} is not in the project")))?;
+                .ok_or_else(|| invalid(message!("{holder} is not in the project", holder)))?;
             let resolved = resolve(context, target, property)?;
             self.evidence.extend(resolved.evidence());
             if holder != *object {
@@ -1596,27 +1658,34 @@ impl Keys {
             }
             let text = match resolved.value() {
                 value if undefined(value) => {
-                    return Ok(Key::Unknown(format!(
-                        "{} of {holder} is {}",
+                    return Ok(Key::Unknown(message!(
+                        "{property} of {holder} is {value}",
                         property,
-                        display(value)
+                        holder,
+                        value = display(value)
                     )));
                 }
                 Some(PropertyValue::String(text)) => text.clone(),
                 Some(PropertyValue::Boolean(value)) => value.to_string(),
-                Some(PropertyValue::Integer(value)) => value.to_string(),
+                Some(PropertyValue::Integer(value)) => axioval_ir::wording::number_text(value),
                 other => {
-                    return Ok(Key::Unknown(format!(
-                        "{} of {holder} is {}, not text, a boolean or an integer",
+                    return Ok(Key::Unknown(message!(
+                        "{property} of {holder} is {other}, not text, a boolean or an integer",
                         property,
-                        display(other)
+                        holder,
+                        other = display(other)
                     )));
                 }
             };
             match &found {
                 Some((held, first)) if *held != text => {
-                    return Ok(Key::Unknown(format!(
-                        "{property} differs between {first} (`{held}`) and {holder} (`{text}`)"
+                    return Ok(Key::Unknown(message!(
+                        "{property} differs between {first} (`{held}`) and {holder} (`{text}`)",
+                        property,
+                        first,
+                        held,
+                        holder,
+                        text
                     )));
                 }
                 Some(_) => {}
@@ -1624,7 +1693,7 @@ impl Keys {
             }
         }
         Ok(found.map_or_else(
-            || Key::Unknown(format!("{property} has no value")),
+            || Key::Unknown(message!("{property} has no value", property)),
             |(text, _)| Key::Known(text),
         ))
     }
@@ -1655,12 +1724,16 @@ impl Keys {
             .filter_map(|(source, value)| {
                 let source = source.as_ref()?;
                 Some(match value {
-                    Some(value) => format!("{} {}", source.describe(), value.shown()),
-                    None => format!("{} unknown", source.describe()),
+                    Some(value) => message!(
+                        "{describe} {value}",
+                        describe = source.describe(),
+                        value = value.shown()
+                    ),
+                    None => message!("{describe} unknown", describe = source.describe()),
                 })
             })
             .collect::<Vec<_>>()
-            .join(", ")
+            .listed(", ")
     }
 
     fn unknown(&self) -> Vec<&str> {
@@ -1728,6 +1801,7 @@ struct Measured {
     evidence: Vec<Evidence>,
 }
 
+#[allow(clippy::too_many_lines)]
 fn measure(
     context: &RuleContext<'_>,
     quantity: &Quantity<'_>,
@@ -1754,9 +1828,11 @@ fn measure(
         Quantity::Measured(property) => {
             let resolved = resolve(context, object, *property)?;
             let (lower, upper, unit) = match resolved.value() {
-                Some(PropertyValue::Quantity { value, dimension }) => {
-                    (*value, *value, format!(" {}", dimension.unit_symbol()))
-                }
+                Some(PropertyValue::Quantity { value, dimension }) => (
+                    *value,
+                    *value,
+                    message!(" {unit_symbol}", unit_symbol = dimension.unit_symbol()),
+                ),
                 Some(PropertyValue::Measured {
                     lower,
                     upper,
@@ -1765,7 +1841,7 @@ fn measure(
                     *lower,
                     *upper,
                     dimension.map_or_else(String::new, |dimension| {
-                        format!(" {}", dimension.unit_symbol())
+                        message!(" {unit_symbol}", unit_symbol = dimension.unit_symbol())
                     }),
                 ),
                 Some(PropertyValue::Decimal(value)) => (*value, *value, String::new()),
@@ -1773,7 +1849,11 @@ fn measure(
                     let value = exact_f64(*value).ok_or_else(|| {
                         (
                             NotEvaluatedReason::InvalidEvidence,
-                            format!("{property} {value} cannot be compared exactly"),
+                            message!(
+                                "{property} {value} cannot be compared exactly",
+                                property,
+                                value
+                            ),
                         )
                     })?;
                     (value, value, String::new())
@@ -1781,7 +1861,11 @@ fn measure(
                 other => {
                     return Err((
                         NotEvaluatedReason::IncompleteEvidence,
-                        format!("{property} is no number ({})", display(other)),
+                        message!(
+                            "{property} is no number ({other})",
+                            property,
+                            other = display(other)
+                        ),
                     ));
                 }
             };
@@ -1796,15 +1880,20 @@ fn measure(
         Quantity::Property(property) => {
             let resolved = resolve(context, object, *property)?;
             let (value, unit) = match resolved.value() {
-                Some(PropertyValue::Quantity { value, dimension }) if value.is_finite() => {
-                    (*value, format!(" {}", dimension.unit_symbol()))
-                }
+                Some(PropertyValue::Quantity { value, dimension }) if value.is_finite() => (
+                    *value,
+                    message!(" {unit_symbol}", unit_symbol = dimension.unit_symbol()),
+                ),
                 Some(PropertyValue::Decimal(value)) if value.is_finite() => (*value, String::new()),
                 Some(PropertyValue::Integer(value)) => (
                     exact_f64(*value).ok_or_else(|| {
                         (
                             NotEvaluatedReason::InvalidEvidence,
-                            format!("{property} {value} cannot be compared exactly"),
+                            message!(
+                                "{property} {value} cannot be compared exactly",
+                                property,
+                                value
+                            ),
                         )
                     })?,
                     String::new(),
@@ -1812,9 +1901,10 @@ fn measure(
                 other => {
                     return Err((
                         NotEvaluatedReason::IncompleteEvidence,
-                        format!(
-                            "{property} states no number or quantity ({})",
-                            display(other)
+                        message!(
+                            "{property} states no number or quantity ({other})",
+                            property,
+                            other = display(other)
                         ),
                     ));
                 }
@@ -1862,9 +1952,9 @@ impl Measuring<'_, '_> {
                 lower: sum.lower,
                 upper: sum.upper,
                 unit: " m²".into(),
-                what: format!(
-                    "summed plan area of the members {}",
-                    relation_text(traversal.as_ref())
+                what: message!(
+                    "summed plan area of the members {traversal}",
+                    traversal = relation_text(traversal.as_ref())
                 ),
                 evidence: sum.evidence,
             },
@@ -1886,21 +1976,22 @@ fn select<'l>(
         Matched::Rows(rows) => Ok(rows.first().copied()),
         Matched::Undecided => Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "the applicable limit row cannot be decided: {}",
-                keys.unknown().join("; ")
+            message!(
+                "the applicable limit row cannot be decided: {unknown}",
+                unknown = keys.unknown().listed("; ")
             ),
         )),
         Matched::Ambiguous(rows) if declared.pair.is_some() && agree(limits, &rows) => {
             Ok(Some((rows[0], &limits[rows[0]])))
         }
-        Matched::Ambiguous(rows) => Err(invalid(format!(
-            "limit rows {} apply equally to {}",
-            rows.iter()
+        Matched::Ambiguous(rows) => Err(invalid(message!(
+            "limit rows {rows} apply equally to {declared}",
+            rows = rows
+                .iter()
                 .map(ToString::to_string)
                 .collect::<Vec<_>>()
-                .join(", "),
-            keys.describe(declared)
+                .listed(", "),
+            declared = keys.describe(declared)
         ))),
     }
 }
@@ -2048,7 +2139,10 @@ pub(crate) fn sills(
     if floors.is_empty() {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!("{} reaches no floor to measure from", path.relationship),
+            message!(
+                "{relationship} reaches no floor to measure from",
+                relationship = path.relationship
+            ),
         ));
     }
     let floors = floors
@@ -2061,7 +2155,9 @@ pub(crate) fn sills(
                         measured.evidence().clone(),
                     )
                 })
-                .map_err(|(_, why)| format!("the floor of {floor} cannot be measured: {why}"));
+                .map_err(|(_, why)| {
+                    message!("the floor of {floor} cannot be measured: {why}", floor, why)
+                });
             (floor, measured)
         })
         .collect();

@@ -197,15 +197,16 @@ impl Centreline {
         .is_some()
         {
             world_transform(model, units, alignment)
-                .map_err(|error| format!("its placement cannot be resolved ({error})"))?
+                .map_err(|error| message!("its placement cannot be resolved ({error})", error))?
         } else {
             Transform::identity()
         };
         let (curve, frame, locator) = match axis_curve(source, alignment)? {
             Some((curve, representation, item)) => {
                 let context = context_frame(model, units, representation).ok_or_else(|| {
-                    format!(
-                        "the context of its axis representation {representation} cannot be read"
+                    message!(
+                        "the context of its axis representation {representation} cannot be read",
+                        representation
                     )
                 })?;
                 (
@@ -217,8 +218,9 @@ impl Centreline {
             None => (
                 ifc_alignment::gradient_curve3(model, alignment, alignment_units).map_err(
                     |error| {
-                        format!(
-                            "it has no Axis curve, and its layouts compose no centreline ({error})"
+                        message!(
+                            "it has no Axis curve, and its layouts compose no centreline ({error})",
+                            error
                         )
                     },
                 )?,
@@ -238,7 +240,7 @@ impl Centreline {
         let length = match station_length3(&curve) {
             Ok(Some(length)) if length.is_finite() && length > 0.0 => length,
             Ok(_) => return Err("its centreline has no finite length".into()),
-            Err(error) => return Err(format!("its centreline has no length ({error})")),
+            Err(error) => return Err(message!("its centreline has no length ({error})", error)),
         };
         let breaks = continuity_breaks3(&curve, 2)
             .into_iter()
@@ -247,7 +249,7 @@ impl Centreline {
         let stationing = match Stationing::resolve(model, alignment, alignment_units) {
             Ok(stationing) if stationing.equations().is_empty() => Ok(None),
             Ok(stationing) => Ok(Some(stationing)),
-            Err(error) => Err(format!("its stationing cannot be read ({error})")),
+            Err(error) => Err(message!("its stationing cannot be read ({error})", error)),
         };
         let cant = match CantLayout::for_alignment(model, alignment, alignment_units) {
             Ok(layout) => Ok(Some(layout)),
@@ -255,7 +257,7 @@ impl Centreline {
                 rule: "the alignment nests no IfcAlignmentCant layout",
                 ..
             }) => Ok(None),
-            Err(error) => Err(format!("its cant cannot be read ({error})")),
+            Err(error) => Err(message!("its cant cannot be read ({error})", error)),
         };
         Ok(Self {
             curve,
@@ -322,9 +324,10 @@ fn axis_curve(
         }
         let items = view.items().map_err(|error| error.to_string())?;
         let [item] = items.as_slice() else {
-            return Err(format!(
-                "its Axis representation {representation} holds {} items, not one curve",
-                items.len()
+            return Err(message!(
+                "its Axis representation {representation} holds {items} items, not one curve",
+                representation,
+                items = items.len()
             ));
         };
         return lower_curve(model, source.units()?, *item)
@@ -344,14 +347,25 @@ fn lower_curve(
     let mut session = session(model, units);
     let root =
         ifc_geometry::lower::curve::lower_curve_node(&mut session, item, Transform::identity())
-            .map_err(|error| format!("its axis curve {item} cannot be lowered ({error})"))?;
-    let lowered = session
-        .finish(root)
-        .map_err(|error| format!("its axis curve {item} cannot be lowered ({error})"))?;
+            .map_err(|error| {
+                message!(
+                    "its axis curve {item} cannot be lowered ({error})",
+                    item,
+                    error
+                )
+            })?;
+    let lowered = session.finish(root).map_err(|error| {
+        message!(
+            "its axis curve {item} cannot be lowered ({error})",
+            item,
+            error
+        )
+    })?;
     match lowered.graph.get(lowered.root) {
         Some(axiolid_model::GeometryNode::Curve3(curve)) => Ok(curve.clone()),
-        _ => Err(format!(
-            "its axis curve {item} lowers to no single 3D curve"
+        _ => Err(message!(
+            "its axis curve {item} lowers to no single 3D curve",
+            item
         )),
     }
 }
@@ -443,14 +457,16 @@ impl Probe<'_> {
     fn sample(&mut self, at: f64) -> Result<Sample, Refusal> {
         self.spent += 1;
         if self.spent > BUDGET {
-            return Err(Refusal::Unavailable(format!(
-                "locating the point spent {BUDGET} evaluations without isolating its foot \
-                 (it may lie at a centre of curvature)"
+            return Err(Refusal::Unavailable(message!(
+                "locating the point spent {BUDGET} evaluations without isolating its foot (it may lie at a centre of curvature)",
+                BUDGET
             )));
         }
-        let unevaluated = |error| {
-            Refusal::Unavailable(format!(
-                "the centreline cannot be evaluated at {at} m ({error})"
+        let unevaluated = |error: axiolid_contracts::GeomError| {
+            Refusal::Unavailable(message!(
+                "the centreline cannot be evaluated at {at} m ({error})",
+                at,
+                error
             ))
         };
         let point = elevated_point(self.elevated, at).map_err(unevaluated)?;
@@ -484,10 +500,7 @@ impl Probe<'_> {
         for pair in cuts.windows(2) {
             let bounds =
                 curve_derivative_bounds3(self.curve, pair[0], pair[1]).ok_or_else(|| {
-                    Refusal::Unavailable(format!(
-                        "the centreline has no certified derivative bound over [{}, {}] m",
-                        pair[0], pair[1]
-                    ))
+                    Refusal::Unavailable(message!("the centreline has no certified derivative bound over [{pair}, {pair_2}] m", pair = pair[0], pair_2 = pair[1]))
                 })?;
             first = first.max(bounds.first);
             second = second.max(bounds.second);
@@ -609,27 +622,28 @@ impl Probe<'_> {
             .skip(1)
             .find(|other| other.distance.0 <= nearest.distance.1)
         {
-            return Err(Refusal::Ambiguous(format!(
-                "points near {} m and {} m along it are equally near, {} to {} m away",
-                describe(nearest),
-                describe(*rival),
-                nearest.distance.0.min(rival.distance.0),
-                nearest.distance.1.max(rival.distance.1)
+            return Err(Refusal::Ambiguous(message!(
+                "points near {nearest} m and {rival} m along it are equally near, {distance} to {distance_2} m away",
+                nearest = describe(nearest),
+                rival = describe(*rival),
+                distance = nearest.distance.0.min(rival.distance.0),
+                distance_2 = nearest.distance.1.max(rival.distance.1)
             )));
         }
         match nearest.kind {
             Kind::Foot => self.foot(nearest.bracket),
-            Kind::Undecided => Err(Refusal::Ambiguous(format!(
-                "the nearest foot, near {} m along it, cannot be decided",
-                describe(nearest)
+            Kind::Undecided => Err(Refusal::Ambiguous(message!(
+                "the nearest foot, near {nearest} m along it, cannot be decided",
+                nearest = describe(nearest)
             ))),
-            Kind::BeforeStart => Err(Refusal::OffRange(format!(
-                "the point lies before the alignment's start, {} m from it in plan",
-                nearest.distance.1
+            Kind::BeforeStart => Err(Refusal::OffRange(message!(
+                "the point lies before the alignment's start, {distance} m from it in plan",
+                distance = nearest.distance.1
             ))),
-            Kind::BeyondEnd => Err(Refusal::OffRange(format!(
-                "the point lies beyond the alignment's end at {} m, {} m from it in plan",
-                self.length, nearest.distance.1
+            Kind::BeyondEnd => Err(Refusal::OffRange(message!(
+                "the point lies beyond the alignment's end at {length} m, {distance} m from it in plan",
+                length = self.length,
+                distance = nearest.distance.1
             ))),
         }
     }
@@ -713,9 +727,13 @@ fn stations(stationing: Option<&Stationing>, (a, b): (f64, f64)) -> Result<(f64,
         return Ok((a, b));
     };
     let at = |distance: f64| {
-        stationing
-            .station_at(distance)
-            .map_err(|error| format!("no station labels {distance} m along it ({error})"))
+        stationing.station_at(distance).map_err(|error| {
+            message!(
+                "no station labels {distance} m along it ({error})",
+                distance,
+                error
+            )
+        })
     };
     let mut values = vec![at(a)?, at(b)?];
     for equation in stationing.equations() {
@@ -885,7 +903,11 @@ fn gradient(law: &ElevationLaw, stretch: (f64, f64)) -> Result<(f64, f64), Strin
         ElevationLaw::CircularArc { .. } => {
             let at = |distance: f64| {
                 elevation_grade(law, distance).map_err(|error| {
-                    format!("the vertical arc has no grade at {distance} m ({error})")
+                    message!(
+                        "the vertical arc has no grade at {distance} m ({error})",
+                        distance,
+                        error
+                    )
                 })
             };
             let (start, end) = (at(stretch.0)?, at(stretch.1)?);
@@ -912,13 +934,20 @@ fn cant(layout: &CantLayout, (a, b): (f64, f64)) -> Result<(f64, f64), String> {
             continue;
         }
         if low > covered + RESOLUTION {
-            return Err(format!("no cant segment covers {covered} m along it"));
+            return Err(message!(
+                "no cant segment covers {covered} m along it",
+                covered
+            ));
         }
         for at in [low, high] {
             let xi = ((at - start) / segment.horizontal_length).clamp(0.0, 1.0);
             let rails = ifc_alignment::cant_at(segment, xi, Some(layout.rail_head_distance))
                 .map_err(|error| {
-                    format!("cant segment {} cannot be read ({error})", segment.entity)
+                    message!(
+                        "cant segment {entity} cannot be read ({error})",
+                        entity = segment.entity,
+                        error
+                    )
                 })?;
             left = Some(hull(left, (rails.left, rails.left)));
             right = Some(hull(right, (rails.right, rails.right)));
@@ -926,10 +955,13 @@ fn cant(layout: &CantLayout, (a, b): (f64, f64)) -> Result<(f64, f64), String> {
         covered = covered.max(high);
     }
     let (Some(left), Some(right)) = (left, right) else {
-        return Err(format!("no cant segment covers {a} m along it"));
+        return Err(message!("no cant segment covers {a} m along it", a));
     };
     if covered + RESOLUTION < b {
-        return Err(format!("no cant segment covers {covered} m along it"));
+        return Err(message!(
+            "no cant segment covers {covered} m along it",
+            covered
+        ));
     }
     let (low, high) = widen((left.0 - right.1, left.1 - right.0));
     Ok(if low >= 0.0 {
@@ -955,8 +987,10 @@ impl IfcAlignmentService {
     fn centreline(&self, alignment: &ObjectId) -> Result<&Centreline, AlignmentError> {
         match self.alignments.get(alignment) {
             None => Err(AlignmentError::NotAlignment(alignment.clone())),
-            Some(Err(reason)) => Err(AlignmentError::Unavailable(format!(
-                "{alignment} cannot be read as a centreline: {reason}"
+            Some(Err(reason)) => Err(AlignmentError::Unavailable(message!(
+                "{alignment} cannot be read as a centreline: {reason}",
+                alignment,
+                reason
             ))),
             Some(Ok(centreline)) => Ok(centreline),
         }
@@ -971,22 +1005,28 @@ impl AlignmentService for IfcAlignmentService {
         let (object, alignment) = (request.object(), request.alignment());
         let centreline = self.centreline(alignment)?;
         if object.source != alignment.source {
-            return Err(AlignmentError::Unavailable(format!(
-                "{object} and {alignment} are in different sources"
+            return Err(AlignmentError::Unavailable(message!(
+                "{object} and {alignment} are in different sources",
+                object,
+                alignment
             )));
         }
         let point = match self.points.get(object) {
             None => return Err(AlignmentError::UnknownObject(object.clone())),
             Some(Err(reason)) => {
-                return Err(AlignmentError::Unavailable(format!(
-                    "the reference point of {object} cannot be resolved: {reason}"
+                return Err(AlignmentError::Unavailable(message!(
+                    "the reference point of {object} cannot be resolved: {reason}",
+                    object,
+                    reason
                 )));
             }
             Some(Ok(point)) => *point,
         };
         let foot =
             locate(centreline, centreline.to_local(point)).map_err(|refusal| match refusal {
-                Refusal::OffRange(reason) => Refusal::OffRange(format!("{reason} ({alignment})")),
+                Refusal::OffRange(reason) => {
+                    Refusal::OffRange(message!("{reason} ({alignment})", reason, alignment))
+                }
                 other => other,
             })?;
         let stationing = centreline
@@ -996,8 +1036,11 @@ impl AlignmentService for IfcAlignmentService {
         let station =
             stations(stationing.as_ref(), foot.distance).map_err(AlignmentError::Unavailable)?;
         let locator = format!(
-            "{} along {}: foot in [{}, {}] m",
-            object.local_id, centreline.locator, foot.distance.0, foot.distance.1
+            "{object} along {locator}: foot in [{distance}, {distance_2}] m",
+            object = object.local_id,
+            locator = centreline.locator,
+            distance = foot.distance.0,
+            distance_2 = foot.distance.1
         );
         AlignmentPosition::try_new(
             request.clone(),
@@ -1017,9 +1060,11 @@ impl AlignmentService for IfcAlignmentService {
         let centreline = self.centreline(alignment)?;
         let stretch = (request.distance().lower(), request.distance().upper());
         if stretch.1 > centreline.length + RESOLUTION {
-            return Err(AlignmentError::OffRange(format!(
-                "{} m lies beyond the end of {alignment} at {} m",
-                stretch.1, centreline.length
+            return Err(AlignmentError::OffRange(message!(
+                "{stretch} m lies beyond the end of {alignment} at {length} m",
+                stretch = stretch.1,
+                alignment,
+                length = centreline.length
             )));
         }
         let elevated = centreline.elevated();
@@ -1071,8 +1116,10 @@ impl AlignmentService for IfcAlignmentService {
         let value = value.map(interval).transpose()?;
         let exact = value.is_none_or(|value| value.is_exact());
         let locator = format!(
-            "{what} of {} over [{}, {}] m",
-            centreline.locator, stretch.0, stretch.1
+            "{what} of {locator} over [{stretch}, {stretch_2}] m",
+            locator = centreline.locator,
+            stretch = stretch.0,
+            stretch_2 = stretch.1
         );
         AlignmentParameterValue::try_new(
             request.clone(),

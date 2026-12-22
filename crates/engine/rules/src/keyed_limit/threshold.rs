@@ -145,9 +145,9 @@ impl<'a> ThresholdStep<'a> {
         if spaces.is_empty() {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "{} reaches no floor to measure from",
-                    self.floor.relationship
+                message!(
+                    "{relationship} reaches no floor to measure from",
+                    relationship = self.floor.relationship
                 ),
             ));
         }
@@ -202,7 +202,7 @@ impl<'a> ThresholdStep<'a> {
                 thickness(context, subject, property, &mut Vec::new())?.ok_or_else(|| {
                     (
                         NotEvaluatedReason::IncompleteEvidence,
-                        format!("the door states no threshold {property}"),
+                        message!("the door states no threshold {property}", property),
                     )
                 })?
             }
@@ -394,15 +394,20 @@ pub(super) fn sides(
         let (elevation, evidence) = match &ramp.top {
             Ok((top, cited)) => (Ok(*top), vec![cited.clone()]),
             Err(why) => (
-                Err(format!(
-                    "the top of ramp {} cannot be measured: {why}",
-                    ramp.id
+                Err(message!(
+                    "the top of ramp {ramp} cannot be measured: {why}",
+                    ramp = ramp.id,
+                    why
                 )),
                 vec![],
             ),
         };
         let floor = Floor {
-            name: format!("the top of ramp {} beside {space}", ramp.id),
+            name: message!(
+                "the top of ramp {ramp} beside {space}",
+                ramp = ramp.id,
+                space
+            ),
             elevation,
             evidence,
             related: ramp.id.clone(),
@@ -423,12 +428,16 @@ pub(super) fn sides(
                 )
             }
             Err((_, why)) => (
-                Err(format!("the floor of {space} cannot be measured: {why}")),
+                Err(message!(
+                    "the floor of {space} cannot be measured: {why}",
+                    space,
+                    why
+                )),
                 vec![],
             ),
         };
         let floor = Floor {
-            name: format!("the floor of {space}"),
+            name: message!("the floor of {space}", space),
             elevation,
             evidence,
             related: space.clone(),
@@ -513,25 +522,33 @@ pub(super) fn named_step(
         ),
         Threshold::Stated(value) => (
             step_interval((low, high), *value, (floor_low, floor_high)),
-            format!(" with its {} m threshold", shown(*value, *value)),
+            message!(
+                " with its {value} m threshold",
+                value = shown(*value, *value)
+            ),
         ),
         Threshold::Default(value, words) => (
             step_interval((low, high), *value, (floor_low, floor_high)),
-            format!(" with {words}"),
+            message!(" with {words}", words),
         ),
         Threshold::Unknown(property) => (
             unsigned(difference(low, floor_high).0, f64::INFINITY),
-            format!(" and a threshold {property} does not state"),
+            message!(" and a threshold {property} does not state", property),
         ),
     };
     let measured = if step_high.is_finite() {
-        format!("{} m", shown(step_low, step_high))
+        axioval_ir::wording::quantity(shown(step_low, step_high), "m")
     } else {
-        format!("at least {} m", shown(step_low, step_low))
+        message!(
+            "at least {step_low} m",
+            step_low = shown(step_low, step_low)
+        )
     };
-    let named = format!(
-        "the step from {} to the door's bottom{note} is {measured}",
-        floor.name
+    let named = message!(
+        "the step from {floor} to the door's bottom{note} is {measured}",
+        floor = floor.name,
+        note,
+        measured
     );
     Ok(((step_low, step_high), named))
 }

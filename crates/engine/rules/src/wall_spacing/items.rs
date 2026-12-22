@@ -10,6 +10,7 @@
 //! band, or why it cannot be measured. The template judges the distances
 //! against the minimum and the areas against the area allowed.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -165,7 +166,7 @@ fn items(
     let storey_object = context
         .project
         .object(object)
-        .ok_or_else(|| invalid(format!("{object} is not in the project")))?;
+        .ok_or_else(|| invalid(message!("{object} is not in the project", object)))?;
     let universe = listed(context, picked, true);
     // The pairs read only which members are matched.
     let members = Members {
@@ -228,11 +229,12 @@ fn items(
             if pair.paired.and(Tri::of(high < minimum, low >= minimum)) == Tri::Maybe {
                 let mut why = pair.why.clone();
                 if why.is_empty() {
-                    why.push(format!(
-                        "{} and {} may be closer than {minimum} m ({} m)",
-                        pair.first,
-                        pair.second,
-                        shown(low, high)
+                    why.push(message!(
+                        "{pair} and {second} may be closer than {minimum} m ({high} m)",
+                        pair = pair.first,
+                        second = pair.second,
+                        minimum,
+                        high = shown(low, high)
                     ));
                 }
                 unknown.extend(why);
@@ -246,11 +248,7 @@ fn items(
                     (
                         "spacing",
                         MemberValue::Undecided {
-                            why: format!(
-                                "minimum spacing: whether every parallel pair stands {minimum} m \
-                                 apart is unknown: {}",
-                                unknown.join("; ")
-                            ),
+                            why: message!("minimum spacing: whether every parallel pair stands {minimum} m apart is unknown: {unknown}", minimum, unknown = unknown.listed("; ")),
                         },
                     ),
                 ],
@@ -273,7 +271,10 @@ fn items(
     if let Some((reason, message)) = &footprints_picked.first_undecided {
         items.push(refusal((
             reason.clone(),
-            format!("the storey's footprint objects are undecided: {message}"),
+            message!(
+                "the storey's footprint objects are undecided: {message}",
+                message
+            ),
         )));
         return Ok(items);
     }
@@ -292,7 +293,10 @@ fn items(
     if footprints.is_empty() {
         items.push(refusal((
             NotEvaluatedReason::IncompleteEvidence,
-            format!("{object} reaches no footprint object, so it has no gross footprint to cover"),
+            message!(
+                "{object} reaches no footprint object, so it has no gross footprint to cover",
+                object
+            ),
         )));
         return Ok(items);
     }
@@ -330,11 +334,7 @@ fn items(
                 ),
                 (
                     "what",
-                    text(format!(
-                        "{} m² of {footprint} lies outside every band between parallel members \
-                         at most {maximum} m apart",
-                        shown(lower, upper)
-                    )),
+                    text(message!("{upper} m² of {footprint} lies outside every band between parallel members at most {maximum} m apart", upper = shown(lower, upper), footprint, maximum)),
                 ),
                 ("unknown", text(doubts.clone())),
                 (

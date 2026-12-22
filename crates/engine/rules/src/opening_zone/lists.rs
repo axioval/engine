@@ -29,6 +29,7 @@
 //! the rule selects are measured when its list is read, so only one
 //! opening's checks are held at a time.
 
+use axioval_ir::wording::Listed as _;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -393,7 +394,7 @@ impl Judge<'_, '_> {
                 None => undecided(placed.may_cross()),
             }
         } else {
-            fields.insert("outside", text(outside.join("; ")));
+            fields.insert("outside", text(outside.listed("; ")));
             truth(false, locator)
         };
         fields.insert("inside", inside);
@@ -483,13 +484,7 @@ impl Judge<'_, '_> {
         if !open.is_empty() {
             fields.insert(
                 "far_open",
-                undecided(format!(
-                    "its distance from {} of its host {}'s outline may exceed {}: {}",
-                    open.join(" and "),
-                    placed.host.local_id,
-                    metres(maximum),
-                    placed.bounds()
-                )),
+                undecided(message!("its distance from {open} of its host {host}'s outline may exceed {maximum}: {bounds}", open = open.listed(" and "), host = placed.host.local_id, maximum = metres(maximum), bounds = placed.bounds())),
             );
         }
     }
@@ -528,11 +523,10 @@ impl Judge<'_, '_> {
                     host,
                     (
                         "spacing",
-                        undecided(format!(
-                            "its clear distance to {} may be under {}: their outlines or hosts \
-                             are not known exactly",
-                            list(&spacing.unknown),
-                            metres(required)
+                        undecided(message!(
+                            "its clear distance to {unknown} may be under {required}: their outlines or hosts are not known exactly",
+                            unknown = list(&spacing.unknown),
+                            required = metres(required)
                         )),
                     ),
                 ]));
@@ -691,7 +685,15 @@ impl MeasuredProvider for ZoneMeasures {
         context: &RuleContext<'_>,
     ) -> Result<Vec<MeasuredMember>, PropertyResolutionError> {
         let refused = |(reason, why): Unavailable| {
-            resolution_error((reason, format!("`{}` of {object}: {why}", call.name())))
+            resolution_error((
+                reason,
+                message!(
+                    "`{call}` of {object}: {why}",
+                    call = call.name(),
+                    object,
+                    why
+                ),
+            ))
         };
         let run = run(call, context).map_err(refused)?;
         // Only the openings the rule selects are checked.

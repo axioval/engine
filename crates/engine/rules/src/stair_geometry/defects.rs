@@ -43,13 +43,19 @@ fn checked(
         .map_err(|(reason, why)| {
             crate::measured_kinds::resolution_error((
                 reason,
-                format!("`{}` of {object}: {why}", call.name()),
+                message!(
+                    "`{call}` of {object}: {why}",
+                    call = call.name(),
+                    object,
+                    why
+                ),
             ))
         })?;
     if stairs.is_empty() {
-        return Err(PropertyResolutionError::Incomplete(format!(
-            "`{}` of {object}: `within` reaches no stair",
-            call.name()
+        return Err(PropertyResolutionError::Incomplete(message!(
+            "`{call}` of {object}: `within` reaches no stair",
+            call = call.name(),
+            object
         )));
     }
     Ok(Some(stairs.into_iter().collect()))

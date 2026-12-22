@@ -61,8 +61,9 @@ impl IfcObjectFrames {
                 Ok(unit.scale)
             }
             Ok(_) => Err("the project length unit has no positive finite scale".into()),
-            Err(error) => Err(format!(
-                "the project length unit cannot be resolved exactly: {error}"
+            Err(error) => Err(message!(
+                "the project length unit cannot be resolved exactly: {error}",
+                error
             )),
         };
         Self {
@@ -104,16 +105,17 @@ impl IfcObjectFrames {
             .iter()
             .position(|name| name.eq_ignore_ascii_case("ObjectPlacement"))
             .ok_or_else(|| {
-                ObjectFrameError::Unreadable(format!(
-                    "{} declares no ObjectPlacement",
-                    entity.type_name
+                ObjectFrameError::Unreadable(message!(
+                    "{type_name} declares no ObjectPlacement",
+                    type_name = entity.type_name
                 ))
             })?;
         match entity.attribute(slot) {
             Some(Value::Ref(placement)) => Ok(*placement),
             Some(Value::Null) => Err(ObjectFrameError::NotPlaced(object.clone())),
-            _ => Err(ObjectFrameError::Unreadable(format!(
-                "{id}.ObjectPlacement is not a reference"
+            _ => Err(ObjectFrameError::Unreadable(message!(
+                "{id}.ObjectPlacement is not a reference",
+                id
             ))),
         }
     }
@@ -179,22 +181,31 @@ impl ObjectFrameService for IfcObjectFrames {
             .get(placement)
             .map(|entity| entity.type_name.to_ascii_uppercase())
             .ok_or_else(|| {
-                ObjectFrameError::Unreadable(format!("{id}.ObjectPlacement {placement} is missing"))
+                ObjectFrameError::Unreadable(message!(
+                    "{id}.ObjectPlacement {placement} is missing",
+                    id,
+                    placement
+                ))
             })?;
         if kind != "IFCLOCALPLACEMENT" {
             // `IfcGridPlacement` places by grid intersections; nothing here
             // resolves it exactly, so it is refused rather than approximated.
-            return Err(ObjectFrameError::Unsupported(format!(
-                "{id} is placed by {kind} {placement}; only IfcLocalPlacement chains are resolved"
+            return Err(ObjectFrameError::Unsupported(message!(
+                "{id} is placed by {kind} {placement}; only IfcLocalPlacement chains are resolved",
+                id,
+                kind,
+                placement
             )));
         }
         // `ifc-geometry` 0.11 resolves a local placement relative to a grid
         // or linear one too; this service still refuses such a chain, as it
         // refuses the grid placement itself.
         if let Some((parent, kind)) = self.non_local_ancestor(placement) {
-            return Err(ObjectFrameError::Unsupported(format!(
-                "{id} is placed relative to {kind} {parent}; only IfcLocalPlacement chains are \
-                 resolved"
+            return Err(ObjectFrameError::Unsupported(message!(
+                "{id} is placed relative to {kind} {parent}; only IfcLocalPlacement chains are resolved",
+                id,
+                kind,
+                parent
             )));
         }
         let metres = self

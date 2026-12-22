@@ -208,7 +208,7 @@ fn item(step: Matter, filtering: Option<&Filtering>, at: &str) -> Option<Measure
                 Ok(measured) => measured,
                 Err((reason, message)) => {
                     let why = if doubtful {
-                        format!("{message}; {why}")
+                        message!("{message}; {why}", message, why)
                     } else {
                         message
                     };
@@ -224,7 +224,7 @@ fn item(step: Matter, filtering: Option<&Filtering>, at: &str) -> Option<Measure
             let suffix = match filtering {
                 Some(filtering) if applies == Tri::Yes => {
                     evidence.extend(filtering.evidence.iter().cloned());
-                    format!(" (a bay with {})", filtering.states)
+                    message!(" (a bay with {states})", states = filtering.states)
                 }
                 _ => String::new(),
             };
@@ -237,7 +237,11 @@ fn item(step: Matter, filtering: Option<&Filtering>, at: &str) -> Option<Measure
                 ),
                 (
                     "measured",
-                    text(format!("{what} is {} m", shown(measured.0, measured.1))),
+                    text(message!(
+                        "{what} is {measured} m",
+                        what,
+                        measured = shown(measured.0, measured.1)
+                    )),
                 ),
                 ("suffix", text(suffix)),
                 ("doubtful", truth(doubtful)),
@@ -245,7 +249,7 @@ fn item(step: Matter, filtering: Option<&Filtering>, at: &str) -> Option<Measure
                 (
                     "later",
                     text(if doubtful {
-                        format!("; {why}")
+                        message!("; {why}", why)
                     } else {
                         String::new()
                     }),
@@ -311,7 +315,7 @@ fn items(
     let bay_object = context
         .project
         .object(object)
-        .ok_or_else(|| invalid(format!("{object} is not in the project")))?;
+        .ok_or_else(|| invalid(message!("{object} is not in the project", object)))?;
     let bay = Bay {
         config: &config,
         services: &services,

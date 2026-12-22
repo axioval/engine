@@ -71,8 +71,12 @@ impl GlazingReader {
     /// bindings are malformed.
     pub fn new(model: &Model) -> Result<Self, String> {
         let schemas = model.header().schema.clone();
-        let release = Release::from_header(&schemas)
-            .ok_or_else(|| format!("the model declares no supported schema ({schemas:?})"))?;
+        let release = Release::from_header(&schemas).ok_or_else(|| {
+            message!(
+                "the model declares no supported schema ({schemas})",
+                schemas = format!("{:?}", schemas)
+            )
+        })?;
         let index = styles::index(release.schema, model)?;
         Ok(Self {
             release,
@@ -98,7 +102,10 @@ impl GlazingReader {
                 Ok(surfaces) if surfaces.is_empty() => {}
                 Ok(surfaces) => return classified(&surfaces),
                 Err(error) => {
-                    return ItemGlazing::Undecided(format!("its style cannot be read: {error}"));
+                    return ItemGlazing::Undecided(message!(
+                        "its style cannot be read: {error}",
+                        error
+                    ));
                 }
             }
         }
@@ -118,7 +125,10 @@ impl GlazingReader {
         let materials = match self.materials.material_ids(model, product) {
             Ok(materials) => materials,
             Err(error) => {
-                return ItemGlazing::Undecided(format!("its material cannot be read: {error}"));
+                return ItemGlazing::Undecided(message!(
+                    "its material cannot be read: {error}",
+                    error
+                ));
             }
         };
         if materials.is_empty() {
@@ -127,24 +137,26 @@ impl GlazingReader {
         let schema = self.release.schema;
         let mut found: Option<ItemGlazing> = None;
         for material in &materials {
-            let surfaces =
-                match self
-                    .index
-                    .material_surfaces(schema, model, std::slice::from_ref(material))
-                {
-                    Ok(surfaces) if surfaces.is_empty() => {
-                        return ItemGlazing::Undecided(format!(
-                            "it has no surface style of its own and its material {material} states \
-                         none"
-                        ));
-                    }
-                    Ok(surfaces) => surfaces,
-                    Err(error) => {
-                        return ItemGlazing::Undecided(format!(
-                            "the style of its material {material} cannot be read: {error}"
-                        ));
-                    }
-                };
+            let surfaces = match self.index.material_surfaces(
+                schema,
+                model,
+                std::slice::from_ref(material),
+            ) {
+                Ok(surfaces) if surfaces.is_empty() => {
+                    return ItemGlazing::Undecided(message!(
+                        "it has no surface style of its own and its material {material} states none",
+                        material
+                    ));
+                }
+                Ok(surfaces) => surfaces,
+                Err(error) => {
+                    return ItemGlazing::Undecided(message!(
+                        "the style of its material {material} cannot be read: {error}",
+                        material,
+                        error
+                    ));
+                }
+            };
             let glazing = classified(&surfaces);
             if matches!(glazing, ItemGlazing::Undecided(_)) {
                 return glazing;

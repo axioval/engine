@@ -34,22 +34,22 @@ use crate::{
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum ObjectFrameError {
     /// The service does not cover the object's source.
-    #[error("object-frame service does not cover source `{0}`")]
+    #[error("{}", message!("object-frame service does not cover source `{value}`", value = _0))]
     UncoveredSource(SourceId),
     /// The object is not part of the source.
-    #[error("object `{0}` is not in the source")]
+    #[error("{}", message!("object `{value}` is not in the source", value = _0))]
     UnknownObject(ObjectId),
     /// The source states no placement for the object, so it has no frame.
     /// Never read as the source's origin.
-    #[error("the source states no placement for `{0}`")]
+    #[error("{}", message!("the source states no placement for `{value}`", value = _0))]
     NotPlaced(ObjectId),
     /// The object is placed by a construct the service cannot resolve
     /// exactly.
-    #[error("object placement unsupported: {0}")]
+    #[error("{}", message!("object placement unsupported: {value}", value = _0))]
     Unsupported(String),
     /// The placement, or the unit it is stated in, is malformed or cannot be
     /// read exactly.
-    #[error("object placement cannot be read exactly: {0}")]
+    #[error("{}", message!("object placement cannot be read exactly: {value}", value = _0))]
     Unreadable(String),
     /// The frame is not grounded on the object, or its axes are not a
     /// right-handed orthonormal triple.

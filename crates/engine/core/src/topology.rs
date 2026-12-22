@@ -13,25 +13,25 @@ use thiserror::Error;
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum TopologyError {
     /// The declared node universe contains the same source-qualified identity twice.
-    #[error("duplicate topology node `{0}`")]
+    #[error("{}", message!("duplicate topology node `{value}`", value = _0))]
     DuplicateNode(Box<ObjectId>),
     /// A connection references an object outside the declared node universe.
-    #[error("connection endpoint `{0}` is outside the declared topology universe")]
+    #[error("{}", message!("connection endpoint `{value}` is outside the declared topology universe", value = _0))]
     UnknownEndpoint(Box<ObjectId>),
     /// A query references an object outside the declared node universe.
-    #[error("topology query references unknown node `{0}`")]
+    #[error("{}", message!("topology query references unknown node `{value}`", value = _0))]
     UnknownNode(Box<ObjectId>),
     /// A connection was asserted without exact adapter evidence.
     #[error("connectivity evidence is not exact")]
     InexactConnection,
     /// A connection joins an object to itself.
-    #[error("self connections are invalid for `{0}`")]
+    #[error("{}", message!("self connections are invalid for `{value}`", value = _0))]
     SelfConnection(Box<ObjectId>),
     /// A clear width or query threshold was non-finite or negative.
-    #[error("invalid clear width `{0}`")]
+    #[error("{}", message!("invalid clear width `{value}`", value = _0))]
     InvalidWidth(String),
     /// The same undirected connection was supplied more than once.
-    #[error("duplicate connection between `{left}` and `{right}`")]
+    #[error("{}", message!("duplicate connection between `{left}` and `{right}`", left, right))]
     DuplicateConnection {
         left: Box<ObjectId>,
         right: Box<ObjectId>,

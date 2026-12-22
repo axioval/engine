@@ -171,9 +171,12 @@ pub(super) fn recesses(
                 .collect();
             let (a, b) = (outline.point(start), outline.point(end));
             let place = || {
-                format!(
-                    "between ({:.6}, {:.6}) and ({:.6}, {:.6})",
-                    a.0, a.1, b.0, b.1
+                message!(
+                    "between ({a:.6}, {a_2:.6}) and ({b:.6}, {b_2:.6})",
+                    a = a.0,
+                    a_2 = a.1,
+                    b = b.0,
+                    b_2 = b.1
                 )
             };
             let (from, to) = match within.as_slice() {
@@ -193,10 +196,9 @@ pub(super) fn recesses(
                 }
                 [one] => **one,
                 _ => {
-                    return Err(format!(
-                        "whether its outline {} is one recess or several is undecided: it comes \
-                         nearer to its hull than it is known within",
-                        place()
+                    return Err(message!(
+                        "whether its outline {place} is one recess or several is undecided: it comes nearer to its hull than it is known within",
+                        place = place()
                     ));
                 }
             };
@@ -204,9 +206,9 @@ pub(super) fn recesses(
             let width = distance(a, b);
             let slack = 2.0f64.mul_add(d, before + after);
             if width <= slack {
-                return Err(format!(
-                    "the mouth of its recess {} is no wider than it is known within",
-                    place()
+                return Err(message!(
+                    "the mouth of its recess {place} is no wider than it is known within",
+                    place = place()
                 ));
             }
             // Every point by its place along the mouth's line and off it.
@@ -231,9 +233,9 @@ pub(super) fn recesses(
             let (first, last) = (ends(start, from), ends(to, end));
             let (near, far) = (first.1 + d, last.0 - d);
             if far <= near {
-                return Err(format!(
-                    "the mouth of its recess {} is no wider than it is known within",
-                    place()
+                return Err(message!(
+                    "the mouth of its recess {place} is no wider than it is known within",
+                    place = place()
                 ));
             }
             let line = first.2.max(last.2) + d;

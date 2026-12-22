@@ -2075,7 +2075,7 @@ impl Form {
             .filter(|unless| unless.guard)
             .map(|unless| Expression::IsDefined {
                 operand: boxed(value(unless.value.name, &unless.value.expression)),
-                label: Some(format!("guard {}", unless.value.name)),
+                label: Some(message!("guard {unless}", unless = unless.value.name)),
             })
             .collect();
         let decided = if self.unless.iter().all(|unless| unless.guard) {
@@ -2105,7 +2105,7 @@ impl Form {
                             label: None,
                         }),
                         case_sensitive: true,
-                        label: Some(format!("unless {}", unless.value.name)),
+                        label: Some(message!("unless {unless}", unless = unless.value.name)),
                     });
                     Expression::And {
                         operands: terms,
@@ -2341,7 +2341,7 @@ impl Decision {
                 let reference = match reference {
                     Reference::Value(name) => value(name),
                     Reference::Prevailing(Prevailing { value: name, .. }) => Expression::Derived {
-                        name: format!("prevailing {name}"),
+                        name: message!("prevailing {name}", name),
                         label: None,
                     },
                 };
@@ -2490,24 +2490,25 @@ impl Decision {
             // and may range over properties matched by pattern: the
             // catalogue names the test the judge makes.
             Self::Facets(facets) => Expression::Derived {
-                name: format!("`{}` meets its facets", facets.property),
+                name: message!("`{property}` meets its facets", property = facets.property),
                 label: Some("the property meets its facets".into()),
             },
             // A table's rows are judged per object, several findings each:
             // the catalogue names the test the judge makes.
             Self::Requirements(requirements) => Expression::Derived {
-                name: format!(
-                    "every applicable row of `{}` holds",
-                    requirements.requirements
+                name: message!(
+                    "every applicable row of `{requirements}` holds",
+                    requirements = requirements.requirements
                 ),
                 label: Some("the requirements table holds".into()),
             },
             // Candidates reached by modes no aggregate states (shared
             // groups, nearest containers): the catalogue names the test.
             Self::Compared(compared) => Expression::Derived {
-                name: format!(
-                    "`{}` of the candidates stands in `{}` to the target",
-                    compared.compared_property, compared.operator
+                name: message!(
+                    "`{compared_property}` of the candidates stands in `{operator}` to the target",
+                    compared_property = compared.compared_property,
+                    operator = compared.operator
                 ),
                 label: Some("the candidates satisfy the comparison".into()),
             },
@@ -2515,7 +2516,10 @@ impl Decision {
             // no operator applying a selector to the object in scope, so the
             // catalogue names the test the runner makes.
             Self::Conforms(conformance) => Expression::Derived {
-                name: format!("`{}` holds", conformance.requirement),
+                name: message!(
+                    "`{requirement}` holds",
+                    requirement = conformance.requirement
+                ),
                 label: Some("the requirement selector holds".into()),
             },
             Self::Consistent {
@@ -2655,7 +2659,11 @@ impl Comparison {
                 label: None,
             }),
             case_sensitive: true,
-            label: Some(format!("`{}` is `{word}`", self.operator)),
+            label: Some(message!(
+                "`{operator}` is `{word}`",
+                operator = self.operator,
+                word
+            )),
         };
         let mut branches: Vec<axioval_ir::contract::Branch> = self
             .presence
@@ -2682,7 +2690,10 @@ impl Comparison {
                         operands: vec![
                             Expression::IsDefined {
                                 operand: boxed(parameter(target.parameter)),
-                                label: Some(format!("`{}` is stated", target.parameter)),
+                                label: Some(message!(
+                                    "`{parameter}` is stated",
+                                    parameter = target.parameter
+                                )),
                             },
                             names(operation.word),
                         ],

@@ -10,6 +10,7 @@
 //! text value per declared group column, such as a type name and a storey,
 //! so one row sums or counts every object sharing those values.
 
+use crate::wording::Listed as _;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -21,22 +22,20 @@ use crate::{ObjectId, QuantityDimension, RuleId, Scope, SourceId};
 #[derive(Debug, Error, PartialEq)]
 pub enum ReportTableError {
     /// A table name or column id is not a lowercase token.
-    #[error(
-        "invalid {kind} `{name}`: use 1 to 64 lowercase ASCII letters, digits, `-` or `_`, starting with a letter or digit"
-    )]
+    #[error("{}", message!("invalid {kind} `{name}`: use 1 to 64 lowercase ASCII letters, digits, `-` or `_`, starting with a letter or digit", kind, name))]
     InvalidName { kind: &'static str, name: String },
     /// A table has no columns.
-    #[error("table `{0}` has no columns")]
+    #[error("{}", message!("table `{value}` has no columns", value = _0))]
     NoColumns(String),
     /// Two columns share an id, group columns included.
-    #[error("table `{table}` declares column `{column}` twice")]
+    #[error("{}", message!("table `{table}` declares column `{column}` twice", table, column))]
     DuplicateColumn { table: String, column: String },
     /// A row repeats a scope and group, has not one group value per group
     /// column or not one value per column, or holds a
     /// value that does not fit its column: text in a numeric column, a
     /// number in a text column, a non-finite number, or an interval whose
     /// lower bound is not below its upper bound.
-    #[error("table `{table}` row {row}: {detail}")]
+    #[error("{}", message!("table `{table}` row {row}: {detail}", table, row, detail))]
     InvalidRow {
         table: String,
         /// The row's scope, as displayed.
@@ -149,24 +148,30 @@ impl TryFrom<ColumnWire> for ReportColumn {
             (KindTag::Number, None) => ReportColumnKind::Number,
             (KindTag::Text, None) => ReportColumnKind::Text,
             (KindTag::Quantity, None) => {
-                return Err(format!("quantity column `{}` has no dimension", wire.id));
+                return Err(message!(
+                    "quantity column `{wire}` has no dimension",
+                    wire = wire.id
+                ));
             }
             (_, Some(_)) => {
-                return Err(format!(
-                    "column `{}` states a dimension but is not a quantity",
-                    wire.id
+                return Err(message!(
+                    "column `{wire}` states a dimension but is not a quantity",
+                    wire = wire.id
                 ));
             }
         };
         match &wire.unit {
             Some(_) if kind != ReportColumnKind::Number => {
-                return Err(format!(
-                    "column `{}` states a unit but is not a number column",
-                    wire.id
+                return Err(message!(
+                    "column `{wire}` states a unit but is not a number column",
+                    wire = wire.id
                 ));
             }
             Some(unit) if unit.trim().is_empty() => {
-                return Err(format!("column `{}` states a blank unit", wire.id));
+                return Err(message!(
+                    "column `{wire}` states a blank unit",
+                    wire = wire.id
+                ));
             }
             _ => {}
         }
@@ -448,27 +453,31 @@ impl ReportTable {
             row: if group.is_empty() {
                 scope.to_string()
             } else {
-                format!("{scope} [{}]", group.join("] ["))
+                message!("{scope} [{group}]", scope, group = group.listed("] ["))
             },
             detail,
         };
         if group.len() != self.group_by.len() {
-            return Err(refuse(format!(
-                "{} group value(s) for {} group column(s)",
-                group.len(),
-                self.group_by.len()
+            return Err(refuse(message!(
+                "{group_count} group value(s) for {group_by_count} group column(s)",
+                group_count = group.len(),
+                group_by_count = self.group_by.len()
             )));
         }
         if values.len() != self.columns.len() {
-            return Err(refuse(format!(
-                "{} value(s) for {} column(s)",
-                values.len(),
-                self.columns.len()
+            return Err(refuse(message!(
+                "{values} value(s) for {columns} column(s)",
+                values = values.len(),
+                columns = self.columns.len()
             )));
         }
         for (value, column) in values.iter().zip(&self.columns) {
             if let Some(detail) = value.misfit(column.kind) {
-                return Err(refuse(format!("column `{}`: {detail}", column.id)));
+                return Err(refuse(message!(
+                    "column `{column}`: {detail}",
+                    column = column.id,
+                    detail
+                )));
             }
         }
         match self

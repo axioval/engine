@@ -309,15 +309,18 @@ fn gather(
             {
                 continue;
             }
-            return Err(format!(
-                "{what} {floor}, which may be the floor the flight leads to, was not measured: \
-                 {reason}"
+            return Err(message!(
+                "{what} {floor}, which may be the floor the flight leads to, was not measured: {reason}",
+                what,
+                floor,
+                reason
             ));
         }
         let Some(extent) = geometry.enclosing_extent(floor) else {
-            return Err(format!(
-                "{what} {floor}, which may be the floor the flight leads to, has no body to \
-                 measure"
+            return Err(message!(
+                "{what} {floor}, which may be the floor the flight leads to, has no body to measure",
+                what,
+                floor
             ));
         };
         if !top.near(&extent) {
@@ -326,9 +329,11 @@ fn gather(
         let body = match solid_body(geometry, floor, true) {
             Ok(body) => body,
             Err(error) => {
-                return Err(format!(
-                    "{what} {floor}, which may be the floor the flight leads to, was not \
-                     measured: {error}"
+                return Err(message!(
+                    "{what} {floor}, which may be the floor the flight leads to, was not measured: {error}",
+                    what,
+                    floor,
+                    error
                 ));
             }
         };
@@ -408,9 +413,10 @@ fn find(
         return found;
     }
     if let Some((_, floor, above)) = around.first() {
-        return Found::Open(format!(
-            "{floor} lies {above:.3} m above the last tread beside it and none beyond its back \
-             edge"
+        return Found::Open(message!(
+            "{floor} lies {above:.3} m above the last tread beside it and none beyond its back edge",
+            floor,
+            above
         ));
     }
     if modelled {
@@ -439,9 +445,9 @@ fn beyond_the_edge(found: &[Surface], top: &Top, meets: Option<&ObjectId>) -> Op
     let first = found.first()?;
     let last = top.elevation;
     if let Some(sloped) = found.iter().find(|surface| !surface.level) {
-        return Some(Beyond::Open(format!(
-            "the floor of {} beyond the last tread slopes",
-            sloped.object
+        return Some(Beyond::Open(message!(
+            "the floor of {object} beyond the last tread slopes",
+            object = sloped.object
         )));
     }
     let is = |surface: &Surface, wanted: Against| top.against(surface.low, surface.high) == wanted;
@@ -462,10 +468,10 @@ fn beyond_the_edge(found: &[Surface], top: &Top, meets: Option<&ObjectId>) -> Op
         ));
     }
     if let Some(neither) = found.iter().find(|s| is(s, Against::Neither)) {
-        return Some(Beyond::Open(format!(
-            "{} lies {:.3} m above the last tread, neither level with it nor a step",
-            neither.object,
-            neither.high - last.upper_metres()
+        return Some(Beyond::Open(message!(
+            "{object} lies {upper_metres:.3} m above the last tread, neither level with it nor a step",
+            object = neither.object,
+            upper_metres = neither.high - last.upper_metres()
         )));
     }
     let low = found.iter().map(|s| s.low).fold(f64::INFINITY, f64::min);
@@ -473,17 +479,20 @@ fn beyond_the_edge(found: &[Surface], top: &Top, meets: Option<&ObjectId>) -> Op
         .iter()
         .find(|other| highest.high - other.low > FINISH + highest.slack + other.slack)
     {
-        return Some(Beyond::Open(format!(
-            "more than one floor lies beyond the last tread: {} at {:.3} m and {} at {:.3} m",
-            highest.object, highest.high, other.object, other.high
+        return Some(Beyond::Open(message!(
+            "more than one floor lies beyond the last tread: {object} at {high:.3} m and {object_2} at {high_2:.3} m",
+            object = highest.object,
+            high = highest.high,
+            object_2 = other.object,
+            high_2 = other.high
         )));
     }
     if let Some(meets) = meets {
-        return Some(Beyond::Open(format!(
-            "{} lies {:.3} m above the last tread beyond its back edge, while {meets} meets the \
-             tread at its own level",
-            first.object,
-            first.high - last.upper_metres()
+        return Some(Beyond::Open(message!(
+            "{object} lies {upper_metres:.3} m above the last tread beyond its back edge, while {meets} meets the tread at its own level",
+            object = first.object,
+            upper_metres = first.high - last.upper_metres(),
+            meets
         )));
     }
     Some(match interval((low, highest.high)) {
@@ -553,15 +562,19 @@ fn storey(floors: &Floors, object: &ObjectId, top: &Top) -> Option<Found> {
         .iter()
         .find(|(_, at, _)| (at - elevation).abs() > LEVEL)
     {
-        return Some(Found::Open(format!(
-            "storeys {storey} at {elevation:.3} m and {other} at {at:.3} m both lie above the last \
-             tread"
+        return Some(Found::Open(message!(
+            "storeys {storey} at {elevation:.3} m and {other} at {at:.3} m both lie above the last tread",
+            storey,
+            elevation,
+            other,
+            at
         )));
     }
     if against != Against::Step {
-        return Some(Found::Open(format!(
-            "storey {storey} lies {:.3} m above the last tread, neither level with it nor a step",
-            elevation - last
+        return Some(Found::Open(message!(
+            "storey {storey} lies {elevation:.3} m above the last tread, neither level with it nor a step",
+            storey,
+            elevation = elevation - last
         )));
     }
     Some(match interval((elevation, elevation)) {

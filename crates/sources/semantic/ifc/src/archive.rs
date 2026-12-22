@@ -4,6 +4,7 @@
 //! member is read with the same session as a plain STEP file, and the source
 //! is named by the archive and that member together.
 
+use axioval_ir::wording::Listed as _;
 use std::io::{Cursor, Read};
 use std::path::{Component, Path};
 
@@ -23,23 +24,23 @@ const ZIP_MAGIC: &[u8] = b"PK\x03\x04";
 #[non_exhaustive]
 pub enum IfcZipError {
     /// The bytes are not a readable zip archive.
-    #[error("not a readable ifcZIP archive: {0}")]
+    #[error("{}", message!("not a readable ifcZIP archive: {value}", value = _0))]
     Archive(String),
     /// A member path that is absolute, climbs out of the archive (`..`),
     /// holds a backslash or a NUL, or is a symbolic link.
-    #[error("ifcZIP member {0:?} has an unsafe path")]
+    #[error("{}", message!("ifcZIP member {value} has an unsafe path", value = format!("{:?}", _0)))]
     UnsafePath(String),
     /// No `.ifc` member.
     #[error("the ifcZIP archive holds no .ifc model")]
     NoModel,
     /// More than one model member; which one is meant is not stated.
-    #[error("the ifcZIP archive holds {} models ({}); exactly one is read", .0.len(), .0.join(", "))]
+    #[error("{}", message!("the ifcZIP archive holds {value} models ({value_2}); exactly one is read", value = _0.len(), value_2 = _0.listed(", ")))]
     SeveralModels(Vec<String>),
     /// The one model member is IFC-XML, which is not read yet.
-    #[error("ifcZIP member {0:?} is IFC-XML, which is not supported; only STEP (.ifc) is read")]
+    #[error("{}", message!("ifcZIP member {value} is IFC-XML, which is not supported; only STEP (.ifc) is read", value = format!("{:?}", _0)))]
     UnsupportedModel(String),
     /// The model member could not be decompressed.
-    #[error("ifcZIP member {member:?} cannot be read: {reason}")]
+    #[error("{}", message!("ifcZIP member {member} cannot be read: {reason}", member = format!("{:?}", member), reason))]
     Member {
         /// The member's path in the archive.
         member: String,
@@ -47,7 +48,7 @@ pub enum IfcZipError {
         reason: String,
     },
     /// The member was read, and the IFC session refused it.
-    #[error("{member}: {error}")]
+    #[error("{}", message!("{member}: {error}", member, error))]
     Session {
         /// The member's path in the archive.
         member: String,

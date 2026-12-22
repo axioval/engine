@@ -88,9 +88,11 @@ pub(crate) fn every_object_of_kinds(
                         Some(hierarchy) => hierarchy
                             .is_a(&candidate.id.source, held, kind)
                             .map_err(|error| {
-                                PropertyResolutionError::Unavailable(format!(
-                                    "whether {} is a {kind} is unknown: {error}",
-                                    candidate.id
+                                PropertyResolutionError::Unavailable(message!(
+                                    "whether {candidate} is a {kind} is unknown: {error}",
+                                    candidate = candidate.id,
+                                    kind,
+                                    error
                                 ))
                             })?,
                         None => false,
@@ -303,6 +305,9 @@ pub(crate) fn refused(
 /// `` `name` of object: why ``, as `format!` words it, joined without the
 /// formatting machinery: a refusal is worded for every object refused.
 fn refusal_of(name: &str, object: &ObjectId, why: &str) -> String {
+    if axioval_ir::wording::recording() {
+        return message!("`{name}` of {object}: {why}", name, object, why);
+    }
     let source = &object.source;
     let mut message = String::with_capacity(
         name.len()

@@ -4,6 +4,7 @@ use axioval_engine::{
     CapabilityEvaluation, CompiledRule, ParameterDescriptor, ParameterType, RuleCapability,
     RuleContext,
 };
+use axioval_ir::wording::Listed as _;
 
 use axioval_ir::{Finding, Scope};
 
@@ -61,7 +62,7 @@ impl RuleCapability for ManualIssue {
             Err((reason, message)) => {
                 return CapabilityEvaluation::not_evaluated(
                     reason,
-                    format!("manual-issue: {message}"),
+                    message!("manual-issue: {message}", message),
                 );
             }
         };
@@ -70,7 +71,7 @@ impl RuleCapability for ManualIssue {
             .flatten()
             .filter(|part| !part.is_empty())
             .collect::<Vec<_>>()
-            .join(": ");
+            .listed(": ");
         let (selected, mut evaluation) = select_objects(context, &rule.selector);
         let mut objects = selected.into_iter().map(|object| object.id.clone());
         if let Some(first) = objects.next() {
@@ -80,7 +81,10 @@ impl RuleCapability for ManualIssue {
                 rule.id.clone(),
                 Scope::Project,
                 severity(rule),
-                format!("{text} (no object matches the selection)"),
+                message!(
+                    "{text} (no object matches the selection)",
+                    text = axioval_ir::wording::Verbatim(text)
+                ),
             ));
         }
         evaluation

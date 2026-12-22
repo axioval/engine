@@ -34,16 +34,16 @@ use crate::{DoorLeaves, SourceSnapshot};
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum LeafGlazingError {
     /// The service does not cover the door's source.
-    #[error("leaf-glazing service does not cover source `{0}`")]
+    #[error("{}", message!("leaf-glazing service does not cover source `{value}`", value = _0))]
     UncoveredSource(SourceId),
     /// The service holds no geometry for the door.
-    #[error("no geometry for `{0}`")]
+    #[error("{}", message!("no geometry for `{value}`", value = _0))]
     UnknownObject(ObjectId),
     /// The door has no body to measure its glazing from.
-    #[error("`{0}` has no body")]
+    #[error("{}", message!("`{value}` has no body", value = _0))]
     NoBody(ObjectId),
     /// The door's body, or its items, could not be measured.
-    #[error("leaf glazing unavailable: {0}")]
+    #[error("{}", message!("leaf glazing unavailable: {value}", value = _0))]
     Unavailable(String),
     /// The measurement is malformed: an empty or reversed interval, a
     /// leaf count that does not match the request, or evidence without a

@@ -30,7 +30,7 @@ use thiserror::Error;
 
 /// Why a date or date-time literal was refused.
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
-#[error("{literal:?} is not {expected}: {reason}")]
+#[error("{}", message!("{literal} is not {expected}: {reason}", literal = format!("{:?}", literal), expected, reason))]
 pub struct TemporalError {
     literal: String,
     expected: &'static str,

@@ -70,9 +70,9 @@ impl Alignment {
             "parallel" => Ok(Self::Parallel),
             "perpendicular" => Ok(Self::Perpendicular),
             "angled" => Ok(Self::Angled),
-            other => Err(invalid(format!(
-                "orientation `{other}` is unsupported; use `parallel`, `perpendicular` or \
-                 `angled`"
+            other => Err(invalid(message!(
+                "orientation `{other}` is unsupported; use `parallel`, `perpendicular` or `angled`",
+                other
             ))),
         }
     }
@@ -113,10 +113,13 @@ pub(crate) fn angle_tolerance(
             if (0.0..45.0).contains(&degrees) {
                 Ok(Some(degrees))
             } else {
-                Err(invalid(format!("{name} must lie in [0, 45) degrees")))
+                Err(invalid(message!(
+                    "{name} must lie in [0, 45) degrees",
+                    name
+                )))
             }
         }
-        Some(_) => Err(invalid(format!("{name} must be a plane angle"))),
+        Some(_) => Err(invalid(message!("{name} must be a plane angle", name))),
     }
 }
 
@@ -159,13 +162,7 @@ pub(crate) fn aligned(
         Ok(angle) => {
             let answer = alignment.holds(angle, tolerance);
             let why = (answer == Tri::Maybe).then(|| {
-                format!(
-                    "the angle between the long axes of {} and {} ({} degrees) straddles the \
-                     {tolerance} degree tolerance",
-                    first.object(),
-                    second.object(),
-                    crate::plan_area::shown(angle.0, angle.1)
-                )
+                message!("the angle between the long axes of {object} and {object_2} ({angle} degrees) straddles the {tolerance} degree tolerance", object = first.object(), object_2 = second.object(), angle = crate::plan_area::shown(angle.0, angle.1), tolerance)
             });
             (answer, why)
         }

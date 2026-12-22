@@ -133,7 +133,12 @@ impl Grouping {
                         .incomplete
                         .entry(member.source.clone())
                         .or_insert_with(|| {
-                            format!("the membership of {member} in `{id}` is undecided: {why}")
+                            message!(
+                                "the membership of {member} in `{id}` is undecided: {why}",
+                                member,
+                                id,
+                                why
+                            )
                         });
                 }
                 Membership::Ungrouped(_) => {}
@@ -336,10 +341,11 @@ pub(crate) fn property_key(
                 other => {
                     return Err((
                         NotEvaluatedReason::InvalidEvidence,
-                        format!(
-                            "{} states {property} as {other:?}, not one text, integer, boolean \
-                             or number to key by",
-                            object.id
+                        message!(
+                            "{object} states {property} as {other}, not one text, integer, boolean or number to key by",
+                            object = object.id,
+                            property,
+                            other = format!("{:?}", other)
                         ),
                     ));
                 }
@@ -383,10 +389,10 @@ fn key(
                     None => {
                         return Err((
                             NotEvaluatedReason::IncompleteEvidence,
-                            format!(
-                                "a classification of {} names no system, so whether it is in \
-                                 `{system}` is unknown",
-                                object.id
+                            message!(
+                                "a classification of {object} names no system, so whether it is in `{system}` is unknown",
+                                object = object.id,
+                                system
                             ),
                         ));
                     }
@@ -398,7 +404,11 @@ fn key(
                         None => {
                             return Err((
                                 NotEvaluatedReason::IncompleteEvidence,
-                                format!("{} is classified in `{system}` without a code", object.id),
+                                message!(
+                                    "{object} is classified in `{system}` without a code",
+                                    object = object.id,
+                                    system
+                                ),
                             ));
                         }
                     },
@@ -416,10 +426,12 @@ fn key(
                 ))),
                 (Some(first), Some(second)) => Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "{} carries several codes in `{system}` ({first}, {second}, …), so its \
-                         group is undecided",
-                        object.id
+                    message!(
+                        "{object} carries several codes in `{system}` ({first}, {second}, …), so its group is undecided",
+                        object = object.id,
+                        system,
+                        first,
+                        second
                     ),
                 )),
             }
@@ -608,9 +620,9 @@ impl RelationshipSelectionService for GroupRelationships {
             .as_str()
             .starts_with(DERIVED_RELATIONSHIP_PREFIX)
         {
-            return Err(RelationshipSelectionError::Unavailable(format!(
-                "derived relationships are answered per object; the edges of `{}` are not listed",
-                request.relationship().as_str()
+            return Err(RelationshipSelectionError::Unavailable(message!(
+                "derived relationships are answered per object; the edges of `{relationship}` are not listed",
+                relationship = request.relationship().as_str()
             )));
         }
         match &self.inner {
@@ -635,8 +647,9 @@ impl GroupAreas {
             .iter()
             .find(|object| self.groups.group(object).is_some())
         {
-            Some(group) => Err(PlanAreaError::Unavailable(format!(
-                "{group} is a derived group, measured by its footprint only"
+            Some(group) => Err(PlanAreaError::Unavailable(message!(
+                "{group} is a derived group, measured by its footprint only",
+                group
             ))),
             None => Ok(()),
         }

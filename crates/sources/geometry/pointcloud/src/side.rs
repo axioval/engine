@@ -94,15 +94,18 @@ pub(crate) fn measure(
     let shown = direction.map(|part| (part * 1e3).round() / 1e3 + 0.0);
     let planes = planes(&solid, direction);
     if planes.is_empty() {
-        return unavailable(format!(
-            "no surface of the body faces ({}, {}, {}) within 45 degrees",
-            shown[0], shown[1], shown[2]
+        return unavailable(message!(
+            "no surface of the body faces ({x}, {y}, {z}) within 45 degrees",
+            x = shown[0],
+            y = shown[1],
+            z = shown[2]
         ));
     }
     if let Some(depth) = opposite(&solid, &planes, direction, 2.0 * reach) {
-        return unavailable(format!(
-            "an opposite side of the body lies {depth:.4} m away, so within a reach of {reach} m \
-             a point may be of either: a reach of at most half of that tells them apart"
+        return unavailable(message!(
+            "an opposite side of the body lies {depth:.4} m away, so within a reach of {reach} m a point may be of either: a reach of at most half of that tells them apart",
+            depth,
+            reach
         ));
     }
     let mut sum = Sum {
@@ -457,11 +460,11 @@ impl Plane {
         let margin = count(reach) + 1.0;
         let all = (wide[0] + 2.0 * margin) * (wide[1] + 2.0 * margin);
         if all > MOST_CELLS {
-            return Err(PointCloudError::Unavailable(format!(
-                "a surface of the body {:.1} m by {:.1} m needs too many places at a spacing of \
-                 {spacing} m",
-                self.high[0] - self.low[0],
-                self.high[1] - self.low[1]
+            return Err(PointCloudError::Unavailable(message!(
+                "a surface of the body {width:.1} m by {height:.1} m needs too many places at a spacing of {spacing} m",
+                width = self.high[0] - self.low[0],
+                height = self.high[1] - self.low[1],
+                spacing
             )));
         }
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
@@ -472,8 +475,10 @@ impl Plane {
             all as usize,
         );
         let admission = memory::admit(all as u64 * CELL_BYTES).map_err(|over| {
-            PointCloudError::Unavailable(format!(
-                "a surface of the body was not compared at a spacing of {spacing} m: {over}"
+            PointCloudError::Unavailable(message!(
+                "a surface of the body was not compared at a spacing of {spacing} m: {over}",
+                spacing,
+                over
             ))
         })?;
         let outer = inner.map(|cells| cells + 2 * margin);

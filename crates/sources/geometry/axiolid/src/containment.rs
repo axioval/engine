@@ -40,8 +40,9 @@ pub(crate) fn assess(
     let (mut sure, mut kept, mut slivers) = (Vec::new(), Vec::new(), Vec::new());
     for scope in request.scopes() {
         if geometry.is_tessellated(scope) {
-            return Err(FreeSpaceError::Unavailable(format!(
-                "scope `{scope}` is tessellated, so its footprint is only approximate"
+            return Err(FreeSpaceError::Unavailable(message!(
+                "scope `{scope}` is tessellated, so its footprint is only approximate",
+                scope
             )));
         }
         let mesh = geometry
@@ -112,7 +113,12 @@ pub(crate) fn outside(
         FillRule::NonZero,
         tolerance,
     )
-    .map_err(|error| FreeSpaceError::Unavailable(format!("overlay: {}", error.described())))?;
+    .map_err(|error| {
+        FreeSpaceError::Unavailable(message!(
+            "overlay: {described}",
+            described = error.described()
+        ))
+    })?;
     Ok(rest.polygons.iter().map(polygon_area).sum())
 }
 

@@ -54,7 +54,7 @@ pub(super) fn section(
 ) -> Result<Shared, String> {
     let refused = |error: PlanarRefusal| {
         let note = error.note();
-        format!("the section cannot be computed{note}")
+        message!("the section cannot be computed{note}", note)
     };
     // About a point of their own, so that the overlay's grid is as fine as
     // the footprints are small; the deviations hold what moving them there
@@ -114,10 +114,9 @@ pub(super) fn section(
         if rounded && least_width(&holding) <= 2.0 * grown {
             return Ok(Shared::Nothing);
         }
-        return Err(format!(
-            "whether they share a section is undecided: at most {:.6} m², within what they are \
-             known by",
-            area(&outer)
+        return Err(message!(
+            "whether they share a section is undecided: at most {outer:.6} m², within what they are known by",
+            outer = area(&outer)
         ));
     }
     let e = holding
@@ -137,10 +136,7 @@ pub(super) fn section(
         .filter(|rectangle| rectangle.orientation == RectangleOrientation::Unique)
         .and_then(|rectangle| rectangle.sides())
         .ok_or_else(|| {
-            format!(
-                "the section is known within {e:.6} m, and several orientations may enclose it \
-                 with the least area, so its width is not known"
-            )
+            message!("the section is known within {e:.6} m, and several orientations may enclose it with the least area, so its width is not known", e)
         })?;
     Ok(Shared::Section {
         area: two_sided(area(&inner), area(&outer)),

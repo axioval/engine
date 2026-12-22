@@ -15,6 +15,7 @@ use axioval_engine::{
     WalkingEnd, WalkingSurfaceServiceHandle, across,
 };
 use axioval_ir::contract::Selector;
+use axioval_ir::wording::Listed as _;
 use axioval_ir::{Evidence, ObjectId};
 
 use super::Check;
@@ -233,9 +234,9 @@ fn assess(
         .cloned()
         .collect();
     let pending = || {
-        Check::Undecided(format!(
-            "nothing selected reaches into {what}, but an object the selection could not decide \
-             may"
+        Check::Undecided(message!(
+            "nothing selected reaches into {what}, but an object the selection could not decide may",
+            what
         ))
     };
     if obstacles.is_empty() {
@@ -244,8 +245,9 @@ fn assess(
     }
     let Some(free) = free else {
         return (
-            Check::Undecided(format!(
-                "the free-space service is not registered, so {what} is not checked"
+            Check::Undecided(message!(
+                "the free-space service is not registered, so {what} is not checked",
+                what
             )),
             vec![],
             vec![],
@@ -255,7 +257,7 @@ fn assess(
         Ok(request) => request,
         Err(error) => {
             return (
-                Check::Undecided(format!("{what} cannot be placed: {error}")),
+                Check::Undecided(message!("{what} cannot be placed: {error}", what, error)),
                 vec![],
                 vec![],
             );
@@ -272,14 +274,18 @@ fn assess(
                 .iter()
                 .map(ToString::to_string)
                 .collect::<Vec<_>>()
-                .join(", ");
+                .listed(", ");
             (
                 Check::Fail(found(&names)),
                 vec![proof.evidence().clone()],
                 proof.blockers().to_vec(),
             )
         }
-        Err(error) => (Check::Undecided(format!("{what}: {error}")), vec![], vec![]),
+        Err(error) => (
+            Check::Undecided(message!("{what}: {error}", what, error)),
+            vec![],
+            vec![],
+        ),
     }
 }
 
@@ -297,9 +303,9 @@ pub(super) fn end_space(
     let end = if top { "top" } else { "bottom" };
     let Some((left, right)) = run.sides() else {
         return (
-            Check::Undecided(format!(
-                "the ramp's run at its {end} fills no rectangle, so the free space there is not \
-                 placed"
+            Check::Undecided(message!(
+                "the ramp's run at its {end} fills no rectangle, so the free space there is not placed",
+                end
             )),
             vec![],
             vec![],
@@ -319,13 +325,14 @@ pub(super) fn end_space(
         depth: check.depth,
         height: check.height,
     };
-    let what = format!(
-        "the free space at the {end} of the ramp ({} deep, {} wide)",
-        metres(check.depth),
-        metres(check.width)
+    let what = message!(
+        "the free space at the {end} of the ramp ({depth} deep, {width} wide)",
+        end,
+        depth = metres(check.depth),
+        width = metres(check.width)
     );
     assess(free, &placed, ramp, obstacles, &what, |names| {
-        format!("{names} obstructs {what}")
+        message!("{names} obstructs {what}", names, what)
     })
 }
 
@@ -356,9 +363,9 @@ pub(super) fn flight_end_space(
     };
     let Some((left, right)) = tread.and_then(Tread::sides) else {
         return (
-            Check::Undecided(format!(
-                "the tread at the {word} of the flight fills no rectangle, so the free space \
-                 there is not placed"
+            Check::Undecided(message!(
+                "the tread at the {word} of the flight fills no rectangle, so the free space there is not placed",
+                word
             )),
             vec![],
             vec![],
@@ -369,8 +376,10 @@ pub(super) fn flight_end_space(
         Ok(measured) => measured,
         Err(error) => {
             return (
-                Check::Undecided(format!(
-                    "the free space at the {word} of the flight is not placed: {error}"
+                Check::Undecided(message!(
+                    "the free space at the {word} of the flight is not placed: {error}",
+                    word,
+                    error
                 )),
                 vec![],
                 vec![],
@@ -391,14 +400,15 @@ pub(super) fn flight_end_space(
         depth,
         height: check.height,
     };
-    let what = format!(
-        "the free space at the {word} of the flight ({} deep, {} wide)",
-        metres(check.depth),
-        metres(check.width)
+    let what = message!(
+        "the free space at the {word} of the flight ({depth} deep, {width} wide)",
+        word,
+        depth = metres(check.depth),
+        width = metres(check.width)
     );
     let (check, mut evidence, related) =
         assess(free, &placed, flight.object(), obstacles, &what, |names| {
-            format!("{names} obstructs {what}")
+            message!("{names} obstructs {what}", names, what)
         });
     evidence.insert(0, measured.evidence().clone());
     (check, evidence, related)
@@ -414,12 +424,13 @@ pub(super) fn landing_column(
     label: &str,
 ) -> Result<Placed, String> {
     let Some(landing) = measured.landing() else {
-        return Err(format!("no selected landing meets {label}"));
+        return Err(message!("no selected landing meets {label}", label));
     };
     let Some(extent) = landing.extent() else {
-        return Err(format!(
-            "the landing {} at {label} fills no rectangle along the walking direction",
-            Landing::carrier(landing)
+        return Err(message!(
+            "the landing {landing} at {label} fills no rectangle along the walking direction",
+            landing = Landing::carrier(landing),
+            label
         ));
     };
     let (left, right) = extent.sides();
@@ -429,7 +440,10 @@ pub(super) fn landing_column(
     );
     let (low, high) = (left.upper_metres() - grow, right.lower_metres() + grow);
     if far <= near || high <= low {
-        return Err(format!("the landing at {label} is too small to look at"));
+        return Err(message!(
+            "the landing at {label} is too small to look at",
+            label
+        ));
     }
     Ok(Placed {
         direction: measured.direction(),
@@ -473,10 +487,10 @@ pub(super) fn doors(
     };
     let Some(extent) = landing.extent() else {
         return (
-            Check::Undecided(format!(
-                "the landing {} at {label} fills no rectangle along the walking direction, so \
-                 doors on it are not looked for",
-                Landing::carrier(landing)
+            Check::Undecided(message!(
+                "the landing {landing} at {label} fills no rectangle along the walking direction, so doors on it are not looked for",
+                landing = Landing::carrier(landing),
+                label
             )),
             vec![],
             vec![],
@@ -488,8 +502,9 @@ pub(super) fn doors(
     let (low, high) = (left.upper_metres(), right.lower_metres());
     if far <= near || high <= low {
         return (
-            Check::Undecided(format!(
-                "the landing at {label} is too small to look for doors on"
+            Check::Undecided(message!(
+                "the landing at {label} is too small to look for doors on",
+                label
             )),
             vec![],
             vec![],
@@ -504,9 +519,13 @@ pub(super) fn doors(
         depth: far - near,
         height: check.height,
     };
-    let what = format!("the landing at {label}");
+    let what = message!("the landing at {label}", label);
     let (check, mut evidence, related) = assess(free, &placed, subject, selected, &what, |names| {
-        format!("door {names} stands on the landing at {label}")
+        message!(
+            "door {names} stands on the landing at {label}",
+            names,
+            label
+        )
     });
     evidence.insert(0, measured.evidence().clone());
     (check, evidence, related)
@@ -606,10 +625,10 @@ pub(super) fn door_swings_over(
     };
     let Some(extent) = landing.extent() else {
         return (
-            Check::Undecided(format!(
-                "the landing {} at {label} fills no rectangle along the walking direction, so \
-                 door swings over it are not looked for",
-                Landing::carrier(landing)
+            Check::Undecided(message!(
+                "the landing {landing} at {label} fills no rectangle along the walking direction, so door swings over it are not looked for",
+                landing = Landing::carrier(landing),
+                label
             )),
             vec![],
             vec![],
@@ -630,7 +649,10 @@ pub(super) fn door_swings_over(
     );
     let Some(outer) = outer else {
         return (
-            Check::Undecided(format!("the landing at {label} is too small to look at")),
+            Check::Undecided(message!(
+                "the landing at {label} is too small to look at",
+                label
+            )),
             vec![],
             vec![],
         );
@@ -680,9 +702,10 @@ pub(super) fn door_swings_over(
             }
             Ok(_) => {
                 open.get_or_insert_with(|| {
-                    format!(
-                        "the swing of {} may reach over the landing at {label}",
-                        swing.door
+                    message!(
+                        "the swing of {door} may reach over the landing at {label}",
+                        door = swing.door,
+                        label
                     )
                 });
             }
@@ -694,9 +717,10 @@ pub(super) fn door_swings_over(
     if !failing.is_empty() {
         let names: Vec<String> = failing.iter().map(ToString::to_string).collect();
         return (
-            Check::Fail(format!(
-                "door {} swings over the landing at {label}",
-                names.join(", ")
+            Check::Fail(message!(
+                "door {names} swings over the landing at {label}",
+                names = names.listed(", "),
+                label
             )),
             evidence,
             failing,
@@ -705,9 +729,9 @@ pub(super) fn door_swings_over(
     match (open, undecided) {
         (Some(message), _) => (Check::Undecided(message), evidence, vec![]),
         (None, true) => (
-            Check::Undecided(format!(
-                "no selected door swings over the landing at {label}, but one the selection \
-                 could not decide may"
+            Check::Undecided(message!(
+                "no selected door swings over the landing at {label}, but one the selection could not decide may",
+                label
             )),
             evidence,
             vec![],

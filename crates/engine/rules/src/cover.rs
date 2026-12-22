@@ -15,6 +15,7 @@ use axioval_engine::{
     PropertyResolutionError, ProximityServiceHandle, RuleContext,
 };
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
+use axioval_ir::wording::Listed as _;
 use axioval_ir::{Evidence, Object, ObjectId, QuantityDimension};
 
 use crate::containment::face_reason;
@@ -90,7 +91,7 @@ fn cover(
         [] => {
             return Ok((
                 Measurement::Absent {
-                    locator: format!("{COVER}:{object}: the path reaches no host"),
+                    locator: message!("{COVER}:{object}: the path reaches no host", COVER, object),
                 },
                 Citation {
                     evidence: reached,
@@ -103,10 +104,9 @@ fn cover(
             let named: Vec<String> = several.iter().map(ToString::to_string).collect();
             return Err((
                 NotEvaluatedReason::InvalidEvidence,
-                format!(
-                    "the path reaches several hosts ({}), so the one it is embedded in is \
-                     unknown",
-                    named.join(", ")
+                message!(
+                    "the path reaches several hosts ({named}), so the one it is embedded in is unknown",
+                    named = named.listed(", ")
                 ),
             ));
         }
@@ -115,28 +115,28 @@ fn cover(
     let metres = |lower: f64, upper: f64| {
         #[allow(clippy::float_cmp)]
         if lower == upper {
-            format!("{lower:.4} m")
+            axioval_ir::wording::quantity(format!("{lower:.4}"), "m")
         } else {
-            format!("between {lower:.4} and {upper:.4} m")
+            message!("between {lower:.4} and {upper:.4} m", lower, upper)
         }
     };
     if upper < 0.0 {
         return Err((
             NotEvaluatedReason::InvalidEvidence,
-            format!(
-                "it is not wholly inside its host {host}: it reaches {} past the faces \
-                 measured to, so it has no cover",
-                metres(-upper, -lower)
+            message!(
+                "it is not wholly inside its host {host}: it reaches {metres} past the faces measured to, so it has no cover",
+                host,
+                metres = metres(-upper, -lower)
             ),
         ));
     }
     if lower < 0.0 {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "whether it lies wholly inside its host {host} cannot be decided: its signed \
-                 distance to the faces measured to is {}",
-                metres(lower, upper)
+            message!(
+                "whether it lies wholly inside its host {host} cannot be decided: its signed distance to the faces measured to is {metres}",
+                host,
+                metres = metres(lower, upper)
             ),
         ));
     }
@@ -177,11 +177,7 @@ fn distances(
             .map_err(|error| {
                 (
                     face_reason(error),
-                    format!(
-                        "its distance to the {} faces of its host {host} could not be measured: \
-                         {error}",
-                        class.name()
-                    ),
+                    message!("its distance to the {class} faces of its host {host} could not be measured: {error}", class = class.name(), host, error),
                 )
             })?;
         let signed = measured.signed();

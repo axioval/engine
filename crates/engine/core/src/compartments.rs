@@ -128,7 +128,12 @@ pub(crate) fn derive(
         if let (Some(first), Some(second)) = (group_of.get(a), group_of.get(b))
             && first != second
         {
-            let why = format!("{first} and {second} may be one compartment: {why}");
+            let why = message!(
+                "{first} and {second} may be one compartment: {why}",
+                first,
+                second,
+                why
+            );
             grouping.undecide(first, why.clone());
             grouping.undecide(second, why);
         }
@@ -181,18 +186,20 @@ fn joins(
         let selection = match derived.select(&request) {
             Ok(selection) => selection,
             Err(error) if role == Role::Boundary => {
-                joins.unknown_boundary.get_or_insert(format!(
-                    "the spaces beside boundary element {} are unknown: {error}",
-                    object.id
+                joins.unknown_boundary.get_or_insert(message!(
+                    "the spaces beside boundary element {object} are unknown: {error}",
+                    object = object.id,
+                    error
                 ));
                 continue;
             }
             Err(error) => {
                 return Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "the spaces element {} may join are unknown: {error}",
-                        object.id
+                    message!(
+                        "the spaces element {object} may join are unknown: {error}",
+                        object = object.id,
+                        error
                     ),
                 ));
             }
@@ -217,7 +224,10 @@ fn joins(
                     Role::Undecided => joins.possible.push((
                         (*a).clone(),
                         (*b).clone(),
-                        format!("whether {} separates them is undecided", object.id),
+                        message!(
+                            "whether {object} separates them is undecided",
+                            object = object.id
+                        ),
                     )),
                 }
             }
@@ -275,7 +285,11 @@ fn contacts(
             Err(error) => {
                 return Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!("what space {member} touches is unknown: {error}"),
+                    message!(
+                        "what space {member} touches is unknown: {error}",
+                        member,
+                        error
+                    ),
                 ));
             }
         }
@@ -296,7 +310,7 @@ fn contacts(
                 joins.possible.push((
                     a.clone(),
                     b.clone(),
-                    format!("whether {a} and {b} touch is unknown: {error}"),
+                    message!("whether {a} and {b} touch is unknown: {error}", a, b, error),
                 ));
                 continue;
             }
@@ -307,10 +321,15 @@ fn contacts(
         if upper <= tolerance && joins.unknown_boundary.is_none() {
             joins.sure.push((a.clone(), b.clone()));
         } else {
-            let why = joins
-                .unknown_boundary
-                .clone()
-                .unwrap_or_else(|| format!("{a} and {b} lie between {lower} and {upper} m apart"));
+            let why = joins.unknown_boundary.clone().unwrap_or_else(|| {
+                message!(
+                    "{a} and {b} lie between {lower} and {upper} m apart",
+                    a,
+                    b,
+                    lower,
+                    upper
+                )
+            });
             joins.possible.push((a.clone(), b.clone(), why));
         }
     }

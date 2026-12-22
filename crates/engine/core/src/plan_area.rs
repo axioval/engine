@@ -38,11 +38,11 @@ use crate::zone_area::{ZoneArea, ZoneAreaRequest};
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum PlanAreaError {
     /// The service holds no geometry for this object.
-    #[error("no geometry for `{0}`")]
+    #[error("{}", message!("no geometry for `{value}`", value = _0))]
     UnknownObject(ObjectId),
     /// The geometry could not be measured, for example a mesh that fails its
     /// health audit or an overlay that cannot be computed.
-    #[error("plan area unavailable: {0}")]
+    #[error("{}", message!("plan area unavailable: {value}", value = _0))]
     Unavailable(String),
     /// A measurement is non-finite, negative, or its bounds are reversed.
     #[error("plan area measurement is invalid")]
@@ -274,13 +274,15 @@ impl PlanBand {
     ) -> Result<Self, PlanAreaError> {
         let length = direction[0].hypot(direction[1]);
         if first == second {
-            return Err(PlanAreaError::Unavailable(format!(
-                "a band needs two objects, not {first} twice"
+            return Err(PlanAreaError::Unavailable(message!(
+                "a band needs two objects, not {first} twice",
+                first
             )));
         }
         if !length.is_finite() || length <= f64::EPSILON {
-            return Err(PlanAreaError::Unavailable(format!(
-                "a band needs a plan direction, not {direction:?}"
+            return Err(PlanAreaError::Unavailable(message!(
+                "a band needs a plan direction, not {direction}",
+                direction = format!("{:?}", direction)
             )));
         }
         let (first, second) = if first < second {
@@ -347,20 +349,23 @@ impl ElevationRequest {
     ) -> Result<Self, PlanAreaError> {
         let length = axis[0].hypot(axis[1]);
         if !length.is_finite() || length <= f64::EPSILON {
-            return Err(PlanAreaError::Unavailable(format!(
-                "an elevation needs a plan axis, not {axis:?}"
+            return Err(PlanAreaError::Unavailable(message!(
+                "an elevation needs a plan axis, not {axis}",
+                axis = format!("{:?}", axis)
             )));
         }
         for growth in [along_growth_metres, vertical_growth_metres] {
             if !growth.is_finite() || growth < 0.0 {
-                return Err(PlanAreaError::Unavailable(format!(
-                    "a growth of {growth} m is not a non-negative length"
+                return Err(PlanAreaError::Unavailable(message!(
+                    "a growth of {growth} m is not a non-negative length",
+                    growth
                 )));
             }
         }
         if cover.contains(&object) || frame.contains(&object) {
-            return Err(PlanAreaError::Unavailable(format!(
-                "{object} cannot cover its own elevation"
+            return Err(PlanAreaError::Unavailable(message!(
+                "{object} cannot cover its own elevation",
+                object
             )));
         }
         let sorted = |objects: &[ObjectId]| {
@@ -579,9 +584,9 @@ pub trait PlanAreaService: Send + Sync + 'static {
         &self,
         request: &CoverageRequest,
     ) -> Result<CoverageEvidence, PlanAreaError> {
-        Err(PlanAreaError::Unavailable(format!(
-            "this plan-area service does not measure the coverage of {}",
-            request.subject()
+        Err(PlanAreaError::Unavailable(message!(
+            "this plan-area service does not measure the coverage of {subject}",
+            subject = request.subject()
         )))
     }
 
@@ -595,9 +600,9 @@ pub trait PlanAreaService: Send + Sync + 'static {
         &self,
         request: &ElevationRequest,
     ) -> Result<ElevationCover, PlanAreaError> {
-        Err(PlanAreaError::Unavailable(format!(
-            "this plan-area service does not measure the elevation of {}",
-            request.object()
+        Err(PlanAreaError::Unavailable(message!(
+            "this plan-area service does not measure the elevation of {object}",
+            object = request.object()
         )))
     }
 
@@ -609,9 +614,9 @@ pub trait PlanAreaService: Send + Sync + 'static {
     /// with the whole footprint inside or outside.
     // gate: measures area
     fn measure_zone_area(&self, request: &ZoneAreaRequest) -> Result<ZoneArea, PlanAreaError> {
-        Err(PlanAreaError::Unavailable(format!(
-            "this plan-area service does not measure footprints in a zone ({} objects)",
-            request.objects().len()
+        Err(PlanAreaError::Unavailable(message!(
+            "this plan-area service does not measure footprints in a zone ({objects} objects)",
+            objects = request.objects().len()
         )))
     }
 
@@ -624,9 +629,9 @@ pub trait PlanAreaService: Send + Sync + 'static {
     /// with no setback or with the footprint.
     // gate: measures area
     fn measure_setback(&self, request: &SetbackRequest) -> Result<SetbackArea, PlanAreaError> {
-        Err(PlanAreaError::Unavailable(format!(
-            "this plan-area service does not measure setbacks ({})",
-            request.strip().object()
+        Err(PlanAreaError::Unavailable(message!(
+            "this plan-area service does not measure setbacks ({object})",
+            object = request.strip().object()
         )))
     }
 }
@@ -706,13 +711,15 @@ impl PlanAreaServiceHandle {
         growth_metres: f64,
     ) -> Result<PlanArea, PlanAreaError> {
         if !growth_metres.is_finite() || growth_metres < 0.0 {
-            return Err(PlanAreaError::Unavailable(format!(
-                "a growth of {growth_metres} m is not a non-negative length"
+            return Err(PlanAreaError::Unavailable(message!(
+                "a growth of {growth_metres} m is not a non-negative length",
+                growth_metres
             )));
         }
         if cover.contains(object) {
-            return Err(PlanAreaError::Unavailable(format!(
-                "{object} cannot cover its own footprint"
+            return Err(PlanAreaError::Unavailable(message!(
+                "{object} cannot cover its own footprint",
+                object
             )));
         }
         let mut cover = cover.to_vec();
@@ -733,8 +740,9 @@ impl PlanAreaServiceHandle {
         bands: &[PlanBand],
     ) -> Result<PlanArea, PlanAreaError> {
         if bands.iter().any(|band| band.objects().contains(&object)) {
-            return Err(PlanAreaError::Unavailable(format!(
-                "{object} cannot bound a band over its own footprint"
+            return Err(PlanAreaError::Unavailable(message!(
+                "{object} cannot bound a band over its own footprint",
+                object
             )));
         }
         let mut bands = bands.to_vec();

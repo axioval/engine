@@ -5,6 +5,7 @@
 use axioval_engine::MemberValue;
 use axioval_engine::template::Joined;
 use axioval_ir::NotEvaluatedReason;
+use axioval_ir::wording::Listed as _;
 
 use super::{Outcome, Plan, Read, render, unstated_dropped_list};
 use crate::expression_leaves::ObjectLeaves;
@@ -56,7 +57,7 @@ pub(super) fn judge(
         }
     }
     if !found.is_empty() {
-        read.named.insert("found", found.join(joined.separator));
+        read.named.insert("found", found.listed(joined.separator));
         read.evidence.extend(evidence.iter().cloned());
         return Outcome::finding(
             render(plan, read, plan.form.fail),
@@ -66,7 +67,7 @@ pub(super) fn judge(
     if open.is_empty() {
         return Outcome::Passed;
     }
-    read.named.insert("open", open.join(joined.separator));
+    read.named.insert("open", open.listed(joined.separator));
     let reason = if unrecorded {
         NotEvaluatedReason::NotRecorded
     } else {

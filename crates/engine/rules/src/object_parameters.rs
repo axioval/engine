@@ -98,7 +98,7 @@ fn literals(
                     None if descriptor.required => {
                         return Err((
                             NotEvaluatedReason::IncompleteEvidence,
-                            format!("required parameter `{name}` is computed as null"),
+                            message!("required parameter `{name}` is computed as null", name),
                         ));
                     }
                     // A computed null is a parameter not given.
@@ -168,22 +168,28 @@ fn literal(
                 .first_reason()
                 .filter(|_| matches!(why.reason, Reason::Unreadable(_)))
                 .unwrap_or_else(|| crate::expression_requirement::reason_of(&why));
-            return Err((reason, format!("a computed parameter: {why}")));
+            return Err((reason, message!("a computed parameter: {why}", why)));
         }
     };
     let mismatch = |value: &Value| {
         (
             NotEvaluatedReason::InvalidEvidence,
-            format!(
-                "computed parameter `{path}` is {value}, not a {} value",
-                kind.package_kind()
+            message!(
+                "computed parameter `{path}` is {value}, not a {package_kind} value",
+                path,
+                value,
+                package_kind = kind.package_kind()
             ),
         )
     };
     let interval = |value: &Value| {
         (
             NotEvaluatedReason::IncompleteEvidence,
-            format!("computed parameter `{path}` is {value}, an interval rather than one value"),
+            message!(
+                "computed parameter `{path}` is {value}, an interval rather than one value",
+                path,
+                value
+            ),
         )
     };
     Ok(Some(match (&value, kind) {

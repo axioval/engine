@@ -18,6 +18,7 @@ use axioval_engine::{
     ParameterDescriptor, ParameterType, WalkingEnd, WalkingStretch, WalkingSurfaceServiceHandle,
 };
 use axioval_ir::contract::Selector;
+use axioval_ir::wording::Listed as _;
 use axioval_ir::{Evidence, ObjectId};
 
 #[cfg(feature = "parity-reference")]
@@ -215,11 +216,11 @@ impl Width {
             return self.label.clone();
         }
         match self.place {
-            Place::Stretch => format!("flight {}", self.owner),
-            Place::Landing(top) => format!(
-                "the landing at the {} of flight {}",
-                if top { "top" } else { "bottom" },
-                self.owner
+            Place::Stretch => message!("flight {owner}", owner = self.owner),
+            Place::Landing(top) => message!(
+                "the landing at the {top} of flight {owner}",
+                top = if top { "top" } else { "bottom" },
+                owner = self.owner
             ),
         }
     }
@@ -245,7 +246,13 @@ pub(super) fn stretch_width(
         governing: measured.governing().to_vec(),
         evidence: measured.evidence().clone(),
     })
-    .map_err(|error| format!("the clear width of {label}: {}", service_error(&error).1));
+    .map_err(|error| {
+        message!(
+            "the clear width of {label}: {error}",
+            label,
+            error = service_error(&error).1
+        )
+    });
     Width {
         place: Place::Stretch,
         owner: object.clone(),
@@ -269,9 +276,9 @@ pub(super) fn landing_width(
     } else {
         WalkingEnd::FlightBottom
     };
-    let label = format!(
-        "the landing at the {} of the flight",
-        if top { "top" } else { "bottom" }
+    let label = message!(
+        "the landing at the {top} of the flight",
+        top = if top { "top" } else { "bottom" }
     );
     let width = |measured: Result<Measured, String>| Width {
         place: Place::Landing(top),
@@ -292,19 +299,16 @@ pub(super) fn landing_width(
     let measured = match request.and_then(|request| stairs.measure_landing_clear_width(&request)) {
         Ok(measured) => measured,
         Err(error) => {
-            return Some(width(Err(format!(
-                "the clear width of {label}: {}",
-                service_error(&error).1
+            return Some(width(Err(message!(
+                "the clear width of {label}: {error}",
+                label,
+                error = service_error(&error).1
             ))));
         }
     };
     let Some(landing) = measured.landing() else {
         return undecided.then(|| {
-            width(Err(format!(
-                "no selected slab or landing meets {}, but an object the selection could not \
-                 decide may carry one",
-                label.trim_start_matches("the landing at ")
-            )))
+            width(Err(message!("no selected slab or landing meets {trim_start_matches}, but an object the selection could not decide may carry one", trim_start_matches = label.trim_start_matches("the landing at "))))
         });
     };
     let (low, high) = landing.bounds();
@@ -314,11 +318,11 @@ pub(super) fn landing_width(
         .map(|(_, side)| *side)
         .collect();
     if !unbounded.is_empty() {
-        return Some(width(Err(format!(
-            "no selected obstacle bounds the {} side of {label} ({}), so its clear width is not \
-             measured",
-            unbounded.join(" and the "),
-            landing.carrier()
+        return Some(width(Err(message!(
+            "no selected obstacle bounds the {unbounded} side of {label} ({carrier}), so its clear width is not measured",
+            unbounded = unbounded.listed(" and the "),
+            label,
+            carrier = landing.carrier()
         ))));
     }
     Some(width(Ok(Measured {

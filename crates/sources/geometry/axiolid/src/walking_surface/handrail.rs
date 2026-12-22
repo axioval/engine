@@ -437,8 +437,9 @@ pub(super) fn flight_pitch(
 }
 
 fn unmeasured(subject: &ObjectId) -> WalkingSurfaceError {
-    WalkingSurfaceError::Unsupported(format!(
-        "the walking surface of {subject} fills no rectangle, so its sides are not measured"
+    WalkingSurfaceError::Unsupported(message!(
+        "the walking surface of {subject} fills no rectangle, so its sides are not measured",
+        subject
     ))
 }
 
@@ -451,10 +452,11 @@ impl AxiolidWalkingSurfaceService {
     ) -> Result<Pitch, WalkingSurfaceError> {
         let ramp = self.measure_sloped_runs(subject)?;
         let run = ramp.runs().get(index).ok_or_else(|| {
-            WalkingSurfaceError::Unsupported(format!(
-                "{subject} has no run {} of {}",
-                index + 1,
-                ramp.runs().len()
+            WalkingSurfaceError::Unsupported(message!(
+                "{subject} has no run {index} of {runs}",
+                subject,
+                index = index + 1,
+                runs = ramp.runs().len()
             ))
         })?;
         Ok(Pitch::straight(
@@ -517,9 +519,9 @@ impl AxiolidWalkingSurfaceService {
             return Err(WalkingSurfaceError::InvalidMeasurement);
         };
         let (Some(first), Some(last)) = (first, last) else {
-            return Err(WalkingSurfaceError::Unsupported(format!(
-                "{subject} is a turning flight starting or ending on a winder, which fills no \
-                 rectangle, so its handrails have no end to reach beyond"
+            return Err(WalkingSurfaceError::Unsupported(message!(
+                "{subject} is a turning flight starting or ending on a winder, which fills no rectangle, so its handrails have no end to reach beyond",
+                subject
             )));
         };
         let ends = (
@@ -616,9 +618,10 @@ impl AxiolidWalkingSurfaceService {
             // its parts (beside a winder zone reaching out past them) might
             // be a piece of its handrail: refused, never dropped.
             if beside(soup, (min, max), request.reach() + slack) {
-                return Err(WalkingSurfaceError::Unsupported(format!(
-                    "rail {rail} lies beside the turning flight {subject} but along none of its \
-                     straight parts"
+                return Err(WalkingSurfaceError::Unsupported(message!(
+                    "rail {rail} lies beside the turning flight {subject} but along none of its straight parts",
+                    rail,
+                    subject
                 )));
             }
             return Ok(None);
@@ -652,8 +655,11 @@ impl AxiolidWalkingSurfaceService {
             } else {
                 "runs along several straight parts at once"
             };
-            return Err(WalkingSurfaceError::Unsupported(format!(
-                "rail {rail} {why} of the turning flight {subject}"
+            return Err(WalkingSurfaceError::Unsupported(message!(
+                "rail {rail} {why} of the turning flight {subject}",
+                rail,
+                why,
+                subject
             )));
         };
         let (side_left, side_right) = parts[index].sides;
@@ -664,9 +670,10 @@ impl AxiolidWalkingSurfaceService {
         } else if left.lower_metres() > middle_high.next_up() {
             RailSide::Left
         } else {
-            return Err(WalkingSurfaceError::Unsupported(format!(
-                "rail {rail} reaches over the middle of the turning flight {subject}, whose \
-                 pitch line differs from side to side"
+            return Err(WalkingSurfaceError::Unsupported(message!(
+                "rail {rail} reaches over the middle of the turning flight {subject}, whose pitch line differs from side to side",
+                rail,
+                subject
             )));
         };
         Ok(Some((index, side)))
@@ -678,8 +685,10 @@ impl AxiolidWalkingSurfaceService {
             return Ok(None);
         }
         if let Some((_, reason)) = self.geometry.unmeasured_of(rail) {
-            return Err(WalkingSurfaceError::Unavailable(format!(
-                "rail {rail} has a body that was not measured: {reason}"
+            return Err(WalkingSurfaceError::Unavailable(message!(
+                "rail {rail} has a body that was not measured: {reason}",
+                rail,
+                reason
             )));
         }
         let mesh = self
@@ -689,8 +698,9 @@ impl AxiolidWalkingSurfaceService {
         match self.geometry.enclosing_extent(rail) {
             Some(extent) => Ok(Some(extent)),
             None if mesh_extent(mesh).is_none() => Ok(None),
-            None => Err(WalkingSurfaceError::Unavailable(format!(
-                "rail {rail} has an invalid chord deviation"
+            None => Err(WalkingSurfaceError::Unavailable(message!(
+                "rail {rail} has an invalid chord deviation",
+                rail
             ))),
         }
     }
@@ -706,7 +716,10 @@ impl AxiolidWalkingSurfaceService {
             return Ok(None);
         };
         let invalid = || {
-            WalkingSurfaceError::Unavailable(format!("rail {rail} has an invalid chord deviation"))
+            WalkingSurfaceError::Unavailable(message!(
+                "rail {rail} has an invalid chord deviation",
+                rail
+            ))
         };
         let strip = stretch.strip;
         if max[2] < stretch.elevations.0 || min[2] > stretch.elevations.1 + stretch.request.above()
@@ -806,9 +819,10 @@ impl AxiolidWalkingSurfaceService {
             .collect();
         let Some(([(start, end), across], slack)) = rounded_rectangle(&upward, frame, pitch.tilt)?
         else {
-            return Err(WalkingSurfaceError::Unsupported(format!(
-                "rail {rail} does not run straight along {subject}: its plan is no rectangle \
-                 along the walking direction"
+            return Err(WalkingSurfaceError::Unsupported(message!(
+                "rail {rail} does not run straight along {subject}: its plan is no rectangle along the walking direction",
+                rail,
+                subject
             )));
         };
         let edges = Edges::new(&body.soup, frame);
@@ -831,8 +845,10 @@ impl AxiolidWalkingSurfaceService {
             return Ok(None);
         }
         let Some((lowest, highest, steepest)) = heights(&edges, stretch, (low, high)) else {
-            return Err(WalkingSurfaceError::Unsupported(format!(
-                "rail {rail} leaves a gap along {subject}"
+            return Err(WalkingSurfaceError::Unsupported(message!(
+                "rail {rail} leaves a gap along {subject}",
+                rail,
+                subject
             )));
         };
         let scale = body.soup.iter().flatten().fold(
@@ -1012,12 +1028,14 @@ fn side_pitch(
         .flatten()
         .fold(1.0_f64, |scale, value| scale.max(value.abs()));
     let unsupported = |why: &str| {
-        WalkingSurfaceError::Unsupported(format!(
-            "the {} side of the turning flight {subject} {why}",
-            match side {
+        WalkingSurfaceError::Unsupported(message!(
+            "the {side} side of the turning flight {subject} {why}",
+            side = match side {
                 RailSide::Left => "left",
                 RailSide::Right => "right",
-            }
+            },
+            subject,
+            why
         ))
     };
     // The end of tread `i`'s nosing on the side, its position along the

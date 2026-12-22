@@ -967,9 +967,9 @@ impl RelationshipSelectionService for RoutedRelationships {
             .as_str()
             .starts_with(DERIVED_RELATIONSHIP_PREFIX)
         {
-            return Err(RelationshipSelectionError::Unavailable(format!(
-                "derived relationships are answered per object; the edges of `{}` are not listed",
-                request.relationship().as_str()
+            return Err(RelationshipSelectionError::Unavailable(message!(
+                "derived relationships are answered per object; the edges of `{relationship}` are not listed",
+                relationship = request.relationship().as_str()
             )));
         }
         match &self.semantic {
@@ -1038,9 +1038,9 @@ impl StatedFirst<'_> {
             ..
         } = self.request.query()
         else {
-            return Err(RelationshipSelectionError::Unavailable(format!(
-                "`{}` relates elements to the spaces beside them; it forms no groups",
-                self.identity
+            return Err(RelationshipSelectionError::Unavailable(message!(
+                "`{identity}` relates elements to the spaces beside them; it forms no groups",
+                identity = self.identity
             )));
         };
         let anchor = self.request.anchor();
@@ -1194,9 +1194,11 @@ impl StatedFirst<'_> {
                 && known.is_empty()
                 && matches!((own, other), (EdgeEnd::Stated(_), EdgeEnd::Omitted(_)))
             {
-                return Err(RelationshipSelectionError::Unavailable(format!(
-                    "{}: {}, so which space {object} bounds is unknown",
-                    self.identity, edge.instance,
+                return Err(RelationshipSelectionError::Unavailable(message!(
+                    "{identity}: {instance}, so which space {object} bounds is unknown",
+                    identity = self.identity,
+                    instance = edge.instance,
+                    object
                 )));
             }
             let others: &[ObjectId] = match other {
@@ -1213,12 +1215,12 @@ impl StatedFirst<'_> {
                     continue;
                 }
                 if !self.routed.surely_apart(object, candidate, self.reach) {
-                    return Err(RelationshipSelectionError::Unavailable(format!(
-                        "{}: {}, so whether {} is beside {} is unknown",
-                        self.identity,
-                        edge.instance,
-                        if space { candidate } else { object },
-                        if space { object } else { candidate },
+                    return Err(RelationshipSelectionError::Unavailable(message!(
+                        "{identity}: {instance}, so whether {object} is beside {candidate} is unknown",
+                        identity = self.identity,
+                        instance = edge.instance,
+                        object = if space { candidate } else { object },
+                        candidate = if space { object } else { candidate }
                     )));
                 }
                 apart.insert(candidate);

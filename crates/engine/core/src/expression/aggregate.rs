@@ -51,9 +51,9 @@ fn truth(member: &Member) -> Result<Can, Failure> {
     match &member.value {
         Ok(Value::Boolean(value)) => Ok(can(*value, !*value, false)),
         Ok(Value::Null) => Ok(can(false, false, true)),
-        Ok(other) => Err(Failure::Here(Reason::Mismatch(format!(
-            "a member's value is {}, not a truth",
-            other.kind()
+        Ok(other) => Err(Failure::Here(Reason::Mismatch(message!(
+            "a member's value is {kind}, not a truth",
+            kind = other.kind()
         )))),
         Err(_) => Ok(can(true, true, true)),
     }
@@ -171,8 +171,10 @@ fn numbers(members: &[Member]) -> Result<Numbers, Failure> {
             Ok(Value::Number { value, unit: own }) => {
                 unit = Some(match &unit {
                     Some(unit) if unit != own => {
-                        return Err(Failure::Here(Reason::Mismatch(format!(
-                            "the members' values are in {unit} and {own}, which differ"
+                        return Err(Failure::Here(Reason::Mismatch(message!(
+                            "the members' values are in {unit} and {own}, which differ",
+                            unit,
+                            own
                         ))));
                     }
                     Some(unit) => unit
@@ -183,9 +185,9 @@ fn numbers(members: &[Member]) -> Result<Numbers, Failure> {
                 *value
             }
             Ok(other) => {
-                return Err(Failure::Here(Reason::Mismatch(format!(
-                    "a member's value is {}, not a number",
-                    other.kind()
+                return Err(Failure::Here(Reason::Mismatch(message!(
+                    "a member's value is {kind}, not a number",
+                    kind = other.kind()
                 ))));
             }
         };
@@ -293,7 +295,9 @@ fn numeric(
 fn key(value: &Value) -> Result<Option<String>, Failure> {
     Ok(Some(match value {
         Value::Null => return Ok(None),
-        Value::Number { value, unit } if value.is_point() => format!("{} {unit}", value.lower),
+        Value::Number { value, unit } if value.is_point() => {
+            axioval_ir::wording::quantity(value.lower, unit)
+        }
         Value::Number { .. } => {
             return Err(Failure::Here(Reason::Mismatch(
                 "a member's value is an interval, which no distinct count can tell apart".into(),

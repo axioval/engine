@@ -30,6 +30,7 @@
 //! (`ROUNDING` plus `ROUNDING_SCALE` of the largest coordinate) is added
 //! to every deviation, so an exact body off the axes is not exact.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -133,7 +134,7 @@ impl GlazingItems for RegisteredGlazingItems {
         self.0
             .get(door)
             .cloned()
-            .unwrap_or_else(|| Err(format!("no geometry registered for {door}")))
+            .unwrap_or_else(|| Err(message!("no geometry registered for {door}", door)))
     }
 }
 
@@ -188,9 +189,9 @@ fn place<'a>(item: &'a GlazingItem, leaf: &DoorLeaf) -> Result<Placed<'a>, LeafG
     let (along, up) = (leaf.along().components(), leaf.up().components());
     let soup = triangles(&item.mesh);
     if soup.is_empty() {
-        return Err(LeafGlazingError::Unavailable(format!(
-            "item {} has no triangles",
-            item.label
+        return Err(LeafGlazingError::Unavailable(message!(
+            "item {label} has no triangles",
+            label = item.label
         )));
     }
     let mut largest = origin.iter().fold(0.0_f64, |m, c| m.max(c.abs()));
@@ -213,9 +214,9 @@ fn place<'a>(item: &'a GlazingItem, leaf: &DoorLeaf) -> Result<Placed<'a>, LeafG
         })
         .collect();
     if ![s.0, s.1, z.0, z.1].iter().all(|v| v.is_finite()) {
-        return Err(LeafGlazingError::Unavailable(format!(
-            "item {} has a position that is not finite",
-            item.label
+        return Err(LeafGlazingError::Unavailable(message!(
+            "item {label} has a position that is not finite",
+            label = item.label
         )));
     }
     let rounding = if on_coordinate_axis(along) && on_coordinate_axis(up) {
@@ -224,9 +225,9 @@ fn place<'a>(item: &'a GlazingItem, leaf: &DoorLeaf) -> Result<Placed<'a>, LeafG
         ROUNDING + ROUNDING_SCALE * largest
     };
     if !item.deviation.is_finite() || item.deviation < 0.0 {
-        return Err(LeafGlazingError::Unavailable(format!(
-            "item {} declares no valid deviation",
-            item.label
+        return Err(LeafGlazingError::Unavailable(message!(
+            "item {label} declares no valid deviation",
+            label = item.label
         )));
     }
     Ok(Placed {
@@ -275,22 +276,13 @@ fn leaf_glazing(
         match (&item.item.material, fit) {
             (ItemMaterial::Opaque, _) | (_, Fit::Outside) => {}
             (ItemMaterial::Glazed, Fit::Inside) => glazed.push(item),
-            (ItemMaterial::Glazed, Fit::Straddles) => undecided.push(format!(
-                "glazed item {} reaches past the edge of leaf {}, so it cannot be assigned to \
-                 one leaf",
-                item.item.label,
-                index + 1
-            )),
-            (ItemMaterial::Undecided(why), _) => undecided.push(format!(
-                "item {} reaches into leaf {} but cannot be told apart from the frame: {why}",
-                item.item.label,
-                index + 1
-            )),
+            (ItemMaterial::Glazed, Fit::Straddles) => undecided.push(message!("glazed item {label} reaches past the edge of leaf {index}, so it cannot be assigned to one leaf", label = item.item.label, index = index + 1)),
+            (ItemMaterial::Undecided(why), _) => undecided.push(message!("item {label} reaches into leaf {index} but cannot be told apart from the frame: {why}", label = item.item.label, index = index + 1, why)),
         }
     }
     let exact = placed.iter().all(|item| item.slack == 0.0);
     if !undecided.is_empty() {
-        return Ok((LeafGlazing::Undecided(undecided.join("; ")), exact));
+        return Ok((LeafGlazing::Undecided(undecided.listed("; ")), exact));
     }
     let slack = placed.iter().map(|item| item.slack).fold(0.0, f64::max);
     let (bottom, top) = placed
@@ -319,9 +311,9 @@ fn leaf_glazing(
             LeafGlazingError::Unavailable("the projection overlay has no tolerance".into())
         })?;
         let (area, perimeter) = footprint_measure(&soup, tolerance).ok_or_else(|| {
-            LeafGlazingError::Unavailable(format!(
-                "the glazed items of leaf {} cannot be projected onto its plane",
-                index + 1
+            LeafGlazingError::Unavailable(message!(
+                "the glazed items of leaf {index} cannot be projected onto its plane",
+                index = index + 1
             ))
         })?;
         let deviation = glazed.iter().map(|item| item.slack).fold(0.0, f64::max);

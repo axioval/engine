@@ -150,17 +150,19 @@ impl AxiolidBoundaryCoverageService {
             return Err(BoundaryCoverageError::NoBody(space.clone()));
         }
         if self.geometry.is_unmeasured(space) {
-            return Err(BoundaryCoverageError::Unavailable(format!(
-                "{space} has a body that was not meshed"
+            return Err(BoundaryCoverageError::Unavailable(message!(
+                "{space} has a body that was not meshed",
+                space
             )));
         }
         if self.geometry.is_tessellated(space) {
-            return Err(BoundaryCoverageError::Unavailable(format!(
-                "{space} has curved faces, whose facets are not the faces its boundaries lie on"
+            return Err(BoundaryCoverageError::Unavailable(message!(
+                "{space} has curved faces, whose facets are not the faces its boundaries lie on",
+                space
             )));
         }
         self.geometry.mesh(space).ok_or_else(|| {
-            BoundaryCoverageError::Unavailable(format!("{space} has no registered mesh"))
+            BoundaryCoverageError::Unavailable(message!("{space} has no registered mesh", space))
         })
     }
 }
@@ -179,13 +181,18 @@ impl BoundaryCoverageService for AxiolidBoundaryCoverageService {
         let mut boundaries = Vec::with_capacity(declared.len());
         for (id, boundary) in declared {
             let (mesh, deviation) = boundary.surface.as_ref().map_err(|reason| {
-                BoundaryCoverageError::Unavailable(format!(
-                    "boundary {id} of {space} has no measurable surface: {reason}"
+                BoundaryCoverageError::Unavailable(message!(
+                    "boundary {id} of {space} has no measurable surface: {reason}",
+                    id,
+                    space,
+                    reason
                 ))
             })?;
             if deviation.is_some_and(|d| !d.is_finite() || d < 0.0) {
-                return Err(BoundaryCoverageError::Unavailable(format!(
-                    "boundary {id} of {space} declares an invalid chord deviation"
+                return Err(BoundaryCoverageError::Unavailable(message!(
+                    "boundary {id} of {space} declares an invalid chord deviation",
+                    id,
+                    space
                 )));
             }
             boundaries.push(Input {
@@ -248,13 +255,17 @@ fn measure(
     body: &[Triangle],
     boundaries: &[Input],
 ) -> Result<BoundaryCoverage, BoundaryCoverageError> {
-    let tolerance = Tolerance::new(1e-9, 1e-9)
-        .map_err(|error| BoundaryCoverageError::Unavailable(format!("tolerance: {error:?}")))?;
+    let tolerance = Tolerance::new(1e-9, 1e-9).map_err(|error| {
+        BoundaryCoverageError::Unavailable(message!(
+            "tolerance: {error}",
+            error = format!("{:?}", error)
+        ))
+    })?;
     let mut planes = face_planes(body);
     if planes.is_empty() {
-        return Err(BoundaryCoverageError::Unavailable(format!(
-            "{} has a body without faces",
-            request.space()
+        return Err(BoundaryCoverageError::Unavailable(message!(
+            "{space} has a body without faces",
+            space = request.space()
         )));
     }
     let reach = request.plane_tolerance_metres() + FACE_PLANE_METRES;
@@ -586,7 +597,10 @@ fn dust(area: f64) -> f64 {
 /// An overlay's refusal as it always read, or the overlay budget's by name
 /// (#432): every union, intersection and difference here is held to it.
 fn overlay(error: impl Into<PlanarRefusal>) -> BoundaryCoverageError {
-    BoundaryCoverageError::Unavailable(format!("overlay: {}", error.into().described()))
+    BoundaryCoverageError::Unavailable(message!(
+        "overlay: {described}",
+        described = error.into().described()
+    ))
 }
 
 fn area3(triangle: &Triangle) -> f64 {

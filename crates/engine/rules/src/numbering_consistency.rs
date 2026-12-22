@@ -109,11 +109,17 @@ pub(crate) struct Config<'a> {
 impl<'a> Config<'a> {
     pub(crate) fn read(parameters: &Parameters<'a>) -> Result<Self, Unavailable> {
         let source = parameters.required_string("pattern")?;
-        let pattern = xsd_pattern::compile(source)
-            .map_err(|error| invalid(format!("pattern {source:?}: {error}")))?;
+        let pattern = xsd_pattern::compile(source).map_err(|error| {
+            invalid(message!(
+                "pattern {source}: {error}",
+                source = format!("{:?}", source),
+                error
+            ))
+        })?;
         if pattern.captures_len() != 2 {
-            return Err(invalid(format!(
-                "pattern {source:?} must have exactly one group, the number"
+            return Err(invalid(message!(
+                "pattern {source} must have exactly one group, the number",
+                source = format!("{:?}", source)
             )));
         }
         let prefix_length = match parameters.integer("prefix_length")? {
@@ -260,7 +266,12 @@ impl<'a> Collected<'a> {
                     collected.open.push((
                         object.id.clone(),
                         NotEvaluatedReason::IncompleteEvidence,
-                        format!("{} {} {message}", config.property, display(value)),
+                        message!(
+                            "{property} {value} {message}",
+                            property = config.property,
+                            value = display(value),
+                            message
+                        ),
                     ));
                     continue;
                 }
@@ -269,10 +280,10 @@ impl<'a> Collected<'a> {
                 collected.open.push((
                     object.id.clone(),
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "{} {} holds a number too large to compare",
-                        config.property,
-                        display(value)
+                    message!(
+                        "{property} {value} holds a number too large to compare",
+                        property = config.property,
+                        value = display(value)
                     ),
                 ));
                 continue;

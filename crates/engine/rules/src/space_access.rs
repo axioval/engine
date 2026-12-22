@@ -16,6 +16,7 @@
 //! type is undecided, or an element whose spaces could not be read (it might
 //! connect anything), leaves the answer unknown rather than "no".
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
 
 #[cfg(feature = "parity-reference")]
@@ -44,8 +45,9 @@ impl AccessType {
             "any" => Ok(Self::Any),
             "doors" => Ok(Self::Doors),
             "openings" => Ok(Self::Openings),
-            other => Err(invalid(format!(
-                "access type `{other}` is unsupported (any, doors, openings)"
+            other => Err(invalid(message!(
+                "access type `{other}` is unsupported (any, doors, openings)",
+                other
             ))),
         }
     }
@@ -146,7 +148,7 @@ impl Partners {
             })),
             Some(Link::Maybe(why)) => Err(why.clone()),
             None if self.unknown.is_empty() => Ok(None),
-            None => Err(self.unknown.join("; ")),
+            None => Err(self.unknown.listed("; ")),
         }
     }
 }
@@ -342,7 +344,11 @@ impl<'a> AccessDeclaration<'a> {
                 .path
                 .related(context, &object.id, &universe)
                 .map_err(|(_, why)| {
-                    format!("the spaces {} connects cannot be read: {why}", object.id)
+                    message!(
+                        "the spaces {object} connects cannot be read: {why}",
+                        object = object.id,
+                        why
+                    )
                 })
                 .and_then(|(spaces, evidence)| self.reach(&object.id, spaces, evidence));
             elements.push(Element {
@@ -383,8 +389,10 @@ impl<'a> AccessDeclaration<'a> {
             match sides.as_slice() {
                 [side] => placed.push((space, Some(*side))),
                 [] => {
-                    return Err(format!(
-                        "the adjacency evidence of {element} records no face for space {space}"
+                    return Err(message!(
+                        "the adjacency evidence of {element} records no face for space {space}",
+                        element,
+                        space
                     ));
                 }
                 // One space on both faces links no two spaces through it.
@@ -439,9 +447,9 @@ impl AccessIndex {
                 continue;
             }
             if member == Member::Undecided {
-                return Err(format!(
-                    "whether {} is a door or opening is undecided",
-                    element.id
+                return Err(message!(
+                    "whether {element} is a door or opening is undecided",
+                    element = element.id
                 ));
             }
             elements.push(element.id.clone());
@@ -485,10 +493,10 @@ impl AccessIndex {
                         evidence: reach.evidence.clone(),
                     }
                 } else {
-                    Link::Maybe(format!(
-                        "whether {} is a {} is undecided",
-                        element.id,
-                        access.describe()
+                    Link::Maybe(message!(
+                        "whether {element} is a {describe} is undecided",
+                        element = element.id,
+                        describe = access.describe()
                     ))
                 };
                 match (linked.get(other), &link) {
@@ -564,10 +572,10 @@ impl AccessIndex {
                     } else {
                         entrances.maybe.push((
                             element.id.clone(),
-                            format!(
-                                "whether {} is a {} is undecided",
-                                element.id,
-                                access.describe()
+                            message!(
+                                "whether {element} is a {describe} is undecided",
+                                element = element.id,
+                                describe = access.describe()
                             ),
                         ));
                     }
@@ -607,16 +615,16 @@ impl AccessIndex {
                     evidence: reach.evidence.clone(),
                 };
             }
-            unknown.push(format!(
-                "whether {} is a {} is undecided",
-                element.id,
-                access.describe()
+            unknown.push(message!(
+                "whether {element} is a {describe} is undecided",
+                element = element.id,
+                describe = access.describe()
             ));
         }
         if unknown.is_empty() {
             Exit::None
         } else {
-            Exit::Unknown(unknown.join("; "))
+            Exit::Unknown(unknown.listed("; "))
         }
     }
 }

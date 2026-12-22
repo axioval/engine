@@ -18,6 +18,7 @@
 //! entity does not declare, and an object with no type are exact absences;
 //! an object typed twice is a conflict.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -115,14 +116,15 @@ impl Attributes {
                     detail: format!("type-attribute:{relationship}:{type_object}:{name}"),
                 })
             }),
-            Some(several) => Err(PropertyResolutionError::Conflicting(format!(
-                "{object} is typed by {} type objects ({})",
-                several.len(),
-                several
+            Some(several) => Err(PropertyResolutionError::Conflicting(message!(
+                "{object} is typed by {several_count} type objects ({type_object})",
+                object,
+                several_count = several.len(),
+                type_object = several
                     .iter()
                     .map(|(type_object, _)| type_object.to_string())
                     .collect::<Vec<_>>()
-                    .join(", ")
+                    .listed(", ")
             ))),
         }
     }
@@ -251,9 +253,11 @@ fn read(
         return Ok(None);
     };
     let unsupported = |why: &str| {
-        Err(PropertyResolutionError::Unavailable(format!(
-            "{id}.{} {why}",
-            attribute.name
+        Err(PropertyResolutionError::Unavailable(message!(
+            "{id}.{attribute} {why}",
+            id,
+            attribute = attribute.name,
+            why
         )))
     };
     if attribute.aggregate {
@@ -265,17 +269,20 @@ fn read(
         };
     }
     match entity.attribute(slot) {
-        None => Err(PropertyResolutionError::Incomplete(format!(
-            "{id} has no slot for {}",
-            attribute.name
+        None => Err(PropertyResolutionError::Incomplete(message!(
+            "{id} has no slot for {attribute}",
+            id,
+            attribute = attribute.name
         ))),
         // A logical unknown states no truth value.
         Some(Value::Null | Value::LogicalUnknown) => Ok(None),
         Some(Value::Ref(target)) => {
             if model.get(*target).is_none() {
-                return Err(PropertyResolutionError::Incomplete(format!(
-                    "{id}.{} references {target}, which is not in the model",
-                    attribute.name
+                return Err(PropertyResolutionError::Incomplete(message!(
+                    "{id}.{attribute} references {target}, which is not in the model",
+                    id,
+                    attribute = attribute.name,
+                    target
                 )));
             }
             ObjectId::new(source.clone(), target.to_string())
@@ -371,12 +378,18 @@ fn index_types(schema: &Schema, model: &Model) -> Result<TypeIndex, String> {
         names
             .iter()
             .position(|candidate| *candidate == name)
-            .ok_or_else(|| format!("IfcRelDefinesByType declares no {name}"))
+            .ok_or_else(|| message!("IfcRelDefinesByType declares no {name}", name))
     };
     let (related, relating) = (slot("RelatedObjects")?, slot("RelatingType")?);
     let mut index = TypeIndex::new();
     for relationship in model.ids_of_type("IfcRelDefinesByType") {
-        let malformed = |what: &str| format!("{relationship} (IfcRelDefinesByType) {what}");
+        let malformed = |what: &str| {
+            message!(
+                "{relationship} (IfcRelDefinesByType) {what}",
+                relationship,
+                what
+            )
+        };
         let entity = model
             .get(*relationship)
             .ok_or_else(|| malformed("is indexed but absent"))?;

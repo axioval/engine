@@ -225,7 +225,10 @@ impl Unit {
         match self.exponents[RADIAN] {
             0 => Ok(QuantityDimension::from_exponents(si)),
             1 if si == [0; 7] => Ok(Some(QuantityDimension::PlaneAngle)),
-            _ => Err(format!("{self} names no dimension a takeoff reports")),
+            _ => Err(message!(
+                "{self} names no dimension a takeoff reports",
+                self
+            )),
         }
     }
 
@@ -273,9 +276,9 @@ impl Unit {
     pub(crate) fn compared(&self, other: &Self) -> Result<Self, String> {
         match (self.reading, other.reading) {
             (Reading::Point, Reading::Difference) | (Reading::Difference, Reading::Point) => {
-                Err(format!(
-                    "a temperature stated in {OFFSET} is compared with what a subtraction \
-                     leaves, which may be a difference of temperatures; state the limit in `K`"
+                Err(message!(
+                    "a temperature stated in {OFFSET} is compared with what a subtraction leaves, which may be a difference of temperatures; state the limit in `K`",
+                    OFFSET
                 ))
             }
             (Reading::Stated, reading) | (reading, _) => {
@@ -296,8 +299,9 @@ impl Unit {
         let reading = match (self.reading, other.reading) {
             (Point, Difference) | (Difference, Point) => Point,
             (Point, _) | (_, Point) => {
-                return Err(format!(
-                    "a temperature stated in {OFFSET} is no amount to add; state both in `K`"
+                return Err(message!(
+                    "a temperature stated in {OFFSET} is no amount to add; state both in `K`",
+                    OFFSET
                 ));
             }
             (Difference, Difference) => Difference,
@@ -316,9 +320,9 @@ impl Unit {
         self.logarithmic()?;
         let reading = match (self.reading, other.reading) {
             (Difference, Point) => {
-                return Err(format!(
-                    "a temperature stated in {OFFSET} is subtracted from a difference of \
-                     temperatures; state the amount in `K`"
+                return Err(message!(
+                    "a temperature stated in {OFFSET} is subtracted from a difference of temperatures; state the amount in `K`",
+                    OFFSET
                 ));
             }
             (reading @ (Point | Stated), Difference) => reading,
@@ -348,9 +352,9 @@ impl Unit {
     /// kelvin's.
     pub(crate) fn rounded(&self) -> Result<(), String> {
         if self.reading == Reading::Point {
-            return Err(format!(
-                "a temperature stated in {OFFSET} is not scaled, summed or rounded, since its \
-                 zero is not the kelvin's; state it in `K`"
+            return Err(message!(
+                "a temperature stated in {OFFSET} is not scaled, summed or rounded, since its zero is not the kelvin's; state it in `K`",
+                OFFSET
             ));
         }
         Ok(())
@@ -401,7 +405,11 @@ impl Unit {
                 Some((*code, own + exponent * sign))
             }
             (Some((code, _)), Some((other_code, _))) => {
-                return Err(format!("it mixes the currencies {code} and {other_code}"));
+                return Err(message!(
+                    "it mixes the currencies {code} and {other_code}",
+                    code,
+                    other_code
+                ));
             }
         };
         Ok(Self {
@@ -887,13 +895,14 @@ pub fn parse_unit(text: &str) -> Result<(f64, Unit), String> {
         return Ok((symbol.scale, Unit::DECIBEL));
     }
     if let Some(weighting) = weighting(text) {
-        return Err(format!(
-            "unit `{text}`: `{weighting}` is a frequency weighting, which says what was \
-             measured and is no part of a unit; write `dB`"
+        return Err(message!(
+            "unit `{text}`: `{weighting}` is a frequency weighting, which says what was measured and is no part of a unit; write `dB`",
+            text,
+            weighting
         ));
     }
     let (numerator, denominator) =
-        split_unit(text).map_err(|why| format!("unit `{text}`: {why}"))?;
+        split_unit(text).map_err(|why| message!("unit `{text}`: {why}", text, why))?;
     let mut scale = 1.0;
     let mut unit = Unit::NONE;
     for (part, sign) in [(numerator, 1), (denominator.unwrap_or(""), -1)] {
@@ -904,8 +913,8 @@ pub fn parse_unit(text: &str) -> Result<(f64, Unit), String> {
             continue;
         }
         for factor in part.split(['·', '*']) {
-            let (factor_scale, factor_unit) =
-                factor_unit(factor.trim()).map_err(|why| format!("unit `{text}`: {why}"))?;
+            let (factor_scale, factor_unit) = factor_unit(factor.trim())
+                .map_err(|why| message!("unit `{text}`: {why}", text, why))?;
             scale = if sign == 1 {
                 scale * factor_scale
             } else {
@@ -913,7 +922,7 @@ pub fn parse_unit(text: &str) -> Result<(f64, Unit), String> {
             };
             unit = unit
                 .times(&factor_unit, sign)
-                .map_err(|why| format!("unit `{text}`: {why}"))?;
+                .map_err(|why| message!("unit `{text}`: {why}", text, why))?;
         }
     }
     Ok((scale, unit))
@@ -940,40 +949,48 @@ fn split_unit(text: &str) -> Result<(&str, Option<&str>), String> {
         if let Some((closed, _)) = close
             && !character.is_whitespace()
         {
-            return Err(format!(
-                "`{character}` at character {position} follows the parenthesis closed at \
-                 character {closed}; write every divisor inside it"
+            return Err(message!(
+                "`{character}` at character {position} follows the parenthesis closed at character {closed}; write every divisor inside it",
+                character,
+                position,
+                closed
             ));
         }
         match character {
             '/' if solidus.is_some() => {
-                return Err(format!(
-                    "it divides twice, at character {position}; write every divisor after \
-                     one `/`, in parentheses where there are several"
+                return Err(message!(
+                    "it divides twice, at character {position}; write every divisor after one `/`, in parentheses where there are several",
+                    position
                 ));
             }
             '/' => solidus = Some(index),
             '(' if open.is_some() => {
-                return Err(format!(
-                    "`(` at character {position} nests a group; write every divisor in one \
-                     pair of parentheses"
+                return Err(message!(
+                    "`(` at character {position} nests a group; write every divisor in one pair of parentheses",
+                    position
                 ));
             }
             '(' if solidus.is_some_and(|solidus| text[solidus + 1..index].trim().is_empty()) => {
                 open = Some((position, index));
             }
             '(' => {
-                return Err(format!(
-                    "`(` at character {position} does not open the denominator; only the \
-                     factors after `/` may be enclosed in parentheses"
+                return Err(message!(
+                    "`(` at character {position} does not open the denominator; only the factors after `/` may be enclosed in parentheses",
+                    position
                 ));
             }
             ')' => match open {
-                None => return Err(format!("`)` at character {position} closes no `(`")),
+                None => {
+                    return Err(message!(
+                        "`)` at character {position} closes no `(`",
+                        position
+                    ));
+                }
                 Some((opened, start)) => {
                     if text[start + 1..index].trim().is_empty() {
-                        return Err(format!(
-                            "the parentheses at character {opened} enclose no unit"
+                        return Err(message!(
+                            "the parentheses at character {opened} enclose no unit",
+                            opened
                         ));
                     }
                     close = Some((position, index));
@@ -988,7 +1005,10 @@ fn split_unit(text: &str) -> Result<(&str, Option<&str>), String> {
     let denominator = match (open, close) {
         (None, _) => &text[solidus + 1..],
         (Some((opened, _)), None) => {
-            return Err(format!("`(` at character {opened} is never closed"));
+            return Err(message!(
+                "`(` at character {opened} is never closed",
+                opened
+            ));
         }
         (Some((_, start)), Some((_, end))) => &text[start + 1..end],
     };
@@ -1003,27 +1023,27 @@ fn factor_unit(factor: &str) -> Result<(f64, Unit), String> {
         .map_or(factor.len(), |(index, _)| index);
     let (name, exponent) = factor.split_at(split);
     if name.is_empty() {
-        return Err(format!("`{factor}` names no unit"));
+        return Err(message!("`{factor}` names no unit", factor));
     }
-    let exponent = exponent_of(exponent).ok_or_else(|| format!("`{factor}` has no exponent"))?;
+    let exponent =
+        exponent_of(exponent).ok_or_else(|| message!("`{factor}` has no exponent", factor))?;
     let (scale, exponents) = match symbol(name) {
         Some(found) if found.offset != 0.0 => {
-            return Err(format!(
-                "`{name}` has an offset, so it is only the whole unit of a literal, a table cell \
-                 or a catalogue column; write `K` in a compound unit, a power, a conversion or \
-                 for a difference"
+            return Err(message!(
+                "`{name}` has an offset, so it is only the whole unit of a literal, a table cell or a catalogue column; write `K` in a compound unit, a power, a conversion or for a difference",
+                name
             ));
         }
         Some(found) if found.level => {
-            return Err(format!(
-                "`{name}` states a level, which is logarithmic, so it is only a whole unit, \
-                 never part of one or raised to a power"
+            return Err(message!(
+                "`{name}` states a level, which is logarithmic, so it is only a whole unit, never part of one or raised to a power",
+                name
             ));
         }
         Some(found) => (found.scale, found.exponents),
         None => {
             let code = Code::parse(name)
-                .ok_or_else(|| format!("`{name}` is no unit symbol or currency code"))?;
+                .ok_or_else(|| message!("`{name}` is no unit symbol or currency code", name))?;
             let unit = Unit {
                 currency: Some((code, 1)),
                 ..Unit::NONE

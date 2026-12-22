@@ -198,28 +198,28 @@ pub enum EvidenceSessionError {
     #[error("source snapshot revision and fingerprint must be non-empty")]
     InvalidSnapshotIdentity,
     /// Two snapshot declarations name the same source.
-    #[error("duplicate source snapshot: {0}")]
+    #[error("{}", message!("duplicate source snapshot: {value}", value = _0))]
     DuplicateSource(SourceId),
     /// A project source has no immutable snapshot declaration.
-    #[error("project source has no snapshot declaration: {0}")]
+    #[error("{}", message!("project source has no snapshot declaration: {value}", value = _0))]
     MissingSource(SourceId),
     /// A service declared no immutable source binding.
     #[error("evidence service has no source snapshot binding")]
     UnboundService,
     /// A service declared the same source binding more than once.
-    #[error("evidence service has duplicate source snapshot binding: {0}")]
+    #[error("{}", message!("evidence service has duplicate source snapshot binding: {value}", value = _0))]
     DuplicateServiceSource(SourceId),
     /// A service source is absent from the session or has a different identity.
-    #[error("evidence service snapshot does not match the session: {0}")]
+    #[error("{}", message!("evidence service snapshot does not match the session: {value}", value = _0))]
     ServiceSnapshotMismatch(SourceId),
     /// A discipline was declared for a source the session does not hold.
-    #[error("discipline declared for a source outside the session: {0}")]
+    #[error("{}", message!("discipline declared for a source outside the session: {value}", value = _0))]
     UnknownSource(SourceId),
     /// A source's discipline was declared twice.
-    #[error("source already declares a discipline: {0}")]
+    #[error("{}", message!("source already declares a discipline: {value}", value = _0))]
     DuplicateDiscipline(SourceId),
     /// A source metadata field was stated twice with different values.
-    #[error("source `{0}` already states its {1} differently")]
+    #[error("{}", message!("source `{value}` already states its {value_2} differently", value = _0, value_2 = _1))]
     ConflictingMetadata(SourceId, &'static str),
     /// A federated member holds a service the engine cannot route by source.
     ///
@@ -229,30 +229,30 @@ pub enum EvidenceSessionError {
     #[error("evidence session holds a service that cannot be federated")]
     UnfederableService,
     /// A supersession names an object the session does not hold.
-    #[error("supersession names an object outside the session: {0}")]
+    #[error("{}", message!("supersession names an object outside the session: {value}", value = _0))]
     UnknownObject(ObjectId),
     /// An object is declared superseded by itself.
-    #[error("object cannot supersede itself: {0}")]
+    #[error("{}", message!("object cannot supersede itself: {value}", value = _0))]
     SelfSupersession(ObjectId),
     /// An object is declared superseded by an object of its own source;
     /// precedence is between the sources of a federation.
-    #[error("object is superseded by an object of its own source: {0}")]
+    #[error("{}", message!("object is superseded by an object of its own source: {value}", value = _0))]
     SameSourceSupersession(ObjectId),
     /// An object is declared superseded by two different objects.
-    #[error("object is superseded by two different objects: {0}")]
+    #[error("{}", message!("object is superseded by two different objects: {value}", value = _0))]
     SupersededTwice(ObjectId),
     /// An object supersedes another while being superseded itself; chains
     /// and cycles are refused, never resolved.
-    #[error("superseding object is superseded itself: {0}")]
+    #[error("{}", message!("superseding object is superseded itself: {value}", value = _0))]
     SupersessionChain(ObjectId),
     /// A source is placed in one that is placed itself, or in itself.
-    #[error("source `{0}` is placed in another one and cannot hold a placed source")]
+    #[error("{}", message!("source `{value}` is placed in another one and cannot hold a placed source", value = _0))]
     PlacementChain(SourceId),
     /// A source is placed in a session without a coordinate-system service.
     #[error("the session has no coordinate-system service to place a source through")]
     NoCoordinateSystems,
     /// A supersession states no reason.
-    #[error("supersession of {0} states no reason")]
+    #[error("{}", message!("supersession of {value} states no reason", value = _0))]
     BlankSupersessionReason(ObjectId),
     /// Typed service registration failed.
     #[error(transparent)]

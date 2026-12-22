@@ -104,7 +104,7 @@ pub(crate) fn read_face(
     let object = context
         .project
         .object(id)
-        .ok_or_else(|| invalid(format!("host {id} is not in the project")))?;
+        .ok_or_else(|| invalid(message!("host {id} is not in the project", id)))?;
     let mut body = BodyFacts::of(context, object)?;
     let stated = (|| {
         Ok(match body.integer("Count")? {
@@ -124,7 +124,7 @@ pub(crate) fn read_face(
             plate.evidence = body.into_evidence();
             Ok(Face::Plate(plate))
         }
-        Err((reason, message)) => Err((reason, format!("host {id}: {message}"))),
+        Err((reason, message)) => Err((reason, message!("host {id}: {message}", id, message))),
     }
 }
 
@@ -176,8 +176,9 @@ impl Plate {
         axes: FaceAxes,
     ) -> Result<Self, Unavailable> {
         if !(1..=MOST_ITEMS).contains(&count) {
-            return Err(incomplete(format!(
-                "the host's body has {count} items, too many to read as layers"
+            return Err(incomplete(message!(
+                "the host's body has {count} items, too many to read as layers",
+                count
             )));
         }
         let mut frame: Option<(Vector, [Vector; 3])> = None;
@@ -189,7 +190,12 @@ impl Plate {
             items.push(item.map_err(|(reason, message)| {
                 (
                     reason,
-                    format!("item {index} of the {count} making it up: {message}"),
+                    message!(
+                        "item {index} of the {count} making it up: {message}",
+                        index,
+                        count,
+                        message
+                    ),
                 )
             })?);
         }
@@ -229,10 +235,9 @@ impl Plate {
     pub(crate) fn middle_area(&self) -> Result<Span, Unavailable> {
         for pair in self.layers.windows(2) {
             if !alike(&pair[0], &pair[1]) {
-                return Err(incomplete(format!(
-                    "its layers do not form one plate with common faces: at {} through it, one \
-                     ends where the next does not",
-                    crate::level_spacing::metres(
+                return Err(incomplete(message!(
+                    "its layers do not form one plate with common faces: at {through} through it, one ends where the next does not",
+                    through = crate::level_spacing::metres(
                         pair[0].to - self.bounds[place(self.axes.through())].0
                     )
                 )));
@@ -279,8 +284,9 @@ impl Item {
         }
         let family = family(body)?;
         if family != "rectangle" && !ARBITRARY.contains(&family.as_str()) {
-            return Err(incomplete(format!(
-                "its `{family}` profile is neither a rectangle nor a free polygon"
+            return Err(incomplete(message!(
+                "its `{family}` profile is neither a rectangle nor a free polygon",
+                family
             )));
         }
         let rings = match exact_shape(body, &family, "host")? {
@@ -457,9 +463,9 @@ fn layers(items: &[Item], axes: FaceAxes) -> Result<Vec<Layer>, Unavailable> {
             .flat_map(|item| item.patches(axes, from, to))
             .collect();
         if patches.is_empty() {
-            return Err(incomplete(format!(
-                "its items do not form one plate: they leave a gap of {} through it",
-                crate::level_spacing::metres(to - from)
+            return Err(incomplete(message!(
+                "its items do not form one plate: they leave a gap of {from} through it",
+                from = crate::level_spacing::metres(to - from)
             )));
         }
         layers.push(Layer { from, to, patches });

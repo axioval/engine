@@ -24,6 +24,7 @@
 //! disagreeing value, leaves the flag unknown. Exits whose selection is undecided can only add
 //! pairs: a verdict stands only when they cannot change it.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
@@ -123,7 +124,11 @@ impl FlagSource<'_> {
     fn named(&self) -> String {
         match self.traversal() {
             None => self.property.to_string(),
-            Some(path) => format!("{} (via {})", self.property, path.relationship),
+            Some(path) => message!(
+                "{property} (via {relationship})",
+                property = self.property,
+                relationship = path.relationship
+            ),
         }
     }
 }
@@ -159,11 +164,12 @@ fn flag_sources(rows: Vec<Row<'_>>) -> Result<Vec<FlagSource<'_>>, Unavailable> 
             let property = row
                 .text("property")?
                 .filter(|name| !name.trim().is_empty())
-                .ok_or_else(|| invalid(format!("flag source {index} has no `property`")))?;
+                .ok_or_else(|| invalid(message!("flag source {index} has no `property`", index)))?;
             let set = row.text("property_set")?;
             if set.is_some_and(|set| set.trim().is_empty()) {
-                return Err(invalid(format!(
-                    "flag source {index} has a blank `property_set`"
+                return Err(invalid(message!(
+                    "flag source {index} has a blank `property_set`",
+                    index
                 )));
             }
             let path = row
@@ -176,7 +182,7 @@ fn flag_sources(rows: Vec<Row<'_>>) -> Result<Vec<FlagSource<'_>>, Unavailable> 
                 },
                 path,
             )
-            .map_err(|(reason, why)| (reason, format!("flag source {index}: {why}")))
+            .map_err(|(reason, why)| (reason, message!("flag source {index}: {why}", index, why)))
         })
         .collect()
 }
@@ -229,9 +235,10 @@ pub(crate) struct Declaration<'a> {
 
 fn fraction(parameters: &Parameters<'_>, name: &str) -> Result<Option<f64>, Unavailable> {
     match parameters.number(name)? {
-        Some(value) if !(value.is_finite() && value > 0.0) => {
-            Err(invalid(format!("`{name}` must be a positive number")))
-        }
+        Some(value) if !(value.is_finite() && value > 0.0) => Err(invalid(message!(
+            "`{name}` must be a positive number",
+            name
+        ))),
         other => Ok(other),
     }
 }
@@ -258,12 +265,17 @@ pub(crate) fn declaration<'a>(
         "closest" => Separation::Closest,
         "centres" => Separation::Span(PlanSpan::Centres),
         "farthest" => Separation::Span(PlanSpan::Farthest),
-        other => return Err(invalid(format!("separation `{other}` is unsupported"))),
+        other => {
+            return Err(invalid(message!(
+                "separation `{other}` is unsupported",
+                other
+            )));
+        }
     };
     let pairs = match parameters.string("pairs")?.unwrap_or("any") {
         "any" => Pairs::Any,
         "all" => Pairs::All,
-        other => return Err(invalid(format!("pairs `{other}` is unsupported"))),
+        other => return Err(invalid(message!("pairs `{other}` is unsupported", other))),
     };
     let minimum_exits = parameters
         .integer("minimum_exits")?
@@ -432,9 +444,15 @@ impl Reached {
     pub(crate) fn undecided(&self, why: &BTreeMap<ObjectId, String>) -> String {
         self.maybe
             .iter()
-            .map(|exit| format!("whether {exit} is an exit is undecided: {}", why[exit]))
+            .map(|exit| {
+                message!(
+                    "whether {exit} is an exit is undecided: {exit_2}",
+                    exit,
+                    exit_2 = why[exit]
+                )
+            })
             .collect::<Vec<_>>()
-            .join("; ")
+            .listed("; ")
     }
 }
 
@@ -495,12 +513,12 @@ impl Measured {
     /// The requirement as findings word it.
     pub(crate) fn requirement(&self) -> String {
         let required = self.required();
-        format!(
-            "required at least {} m ({} × the longest plan diagonal of {} m{})",
-            shown(required.0, required.1),
-            shown(self.fractions.0, self.fractions.1),
-            shown(self.diameter.lower_metres(), self.diameter.upper_metres()),
-            self.flag_note,
+        message!(
+            "required at least {required} m ({fractions} × the longest plan diagonal of {upper_metres} m{flag_note})",
+            required = shown(required.0, required.1),
+            fractions = shown(self.fractions.0, self.fractions.1),
+            upper_metres = shown(self.diameter.lower_metres(), self.diameter.upper_metres()),
+            flag_note = self.flag_note
         )
     }
 }
@@ -521,18 +539,20 @@ pub(crate) enum Standing {
 impl Pair {
     pub(crate) fn standing(&self, required: (f64, f64)) -> Standing {
         match &self.measured {
-            Err(why) => Standing::Unknown(format!(
-                "the separation of {} and {} cannot be measured: {why}",
-                self.first, self.second
+            Err(why) => Standing::Unknown(message!(
+                "the separation of {first} and {second} cannot be measured: {why}",
+                first = self.first,
+                second = self.second,
+                why
             )),
             Ok((lower, _, _)) if *lower >= required.1 => Standing::FarEnough,
             Ok((_, upper, _)) if *upper < required.0 => Standing::TooClose,
-            Ok((lower, upper, _)) => Standing::Unknown(format!(
-                "{} and {} are {} m apart, which straddles the required {} m",
-                self.first,
-                self.second,
-                shown(*lower, *upper),
-                shown(required.0, required.1)
+            Ok((lower, upper, _)) => Standing::Unknown(message!(
+                "{first} and {second} are {upper} m apart, which straddles the required {required} m",
+                first = self.first,
+                second = self.second,
+                upper = shown(*lower, *upper),
+                required = shown(required.0, required.1)
             )),
         }
     }
@@ -542,11 +562,12 @@ impl Pair {
             Ok((lower, upper, _)) => shown(*lower, *upper),
             Err(_) => "unknown".into(),
         };
-        format!(
-            "{} and {} are {apart} m apart {}",
-            self.first,
-            self.second,
-            separation.describe()
+        message!(
+            "{first} and {second} are {apart} m apart {describe}",
+            first = self.first,
+            second = self.second,
+            apart,
+            describe = separation.describe()
         )
     }
 }
@@ -568,7 +589,10 @@ pub(crate) fn span_unavailable(error: &PlanSpanError) -> Unavailable {
     };
     (
         reason,
-        format!("the longest plan diagonal cannot be measured: {error}"),
+        message!(
+            "the longest plan diagonal cannot be measured: {error}",
+            error
+        ),
     )
 }
 
@@ -658,8 +682,12 @@ pub(crate) fn fractions(
     for source in &flag.sources {
         let named = source.named();
         match read_flag(context, source, space, evidence, related)? {
-            Stated::Value(value) => return Ok((applying(value), format!(", {named} {value}"))),
-            Stated::Unknown(why) => return Ok((both, format!(", {named} unknown: {why}"))),
+            Stated::Value(value) => {
+                return Ok((applying(value), message!(", {named} {value}", named, value)));
+            }
+            Stated::Unknown(why) => {
+                return Ok((both, message!(", {named} unknown: {why}", named, why)));
+            }
             Stated::Nothing(why) => silent.push((named, why)),
         }
     }
@@ -667,13 +695,21 @@ pub(crate) fn fractions(
     if let Some(value) = flag.default {
         return Ok((
             applying(value),
-            format!(", {} not stated, default {value}", names.join(" nor ")),
+            message!(
+                ", {names} not stated, default {value}",
+                names = names.listed(" nor "),
+                value
+            ),
         ));
     }
     let why: Vec<&str> = silent.iter().map(|(_, why)| why.as_str()).collect();
     Ok((
         both,
-        format!(", {} unknown: {}", names.join(" nor "), why.join("; ")),
+        message!(
+            ", {names} unknown: {why}",
+            names = names.listed(" nor "),
+            why = why.listed("; ")
+        ),
     ))
 }
 
@@ -698,9 +734,9 @@ fn read_flag(
             };
             evidence.extend(cited);
             if reached.is_empty() {
-                return Ok(Stated::Nothing(format!(
-                    "{} reaches no object",
-                    path.relationship
+                return Ok(Stated::Nothing(message!(
+                    "{relationship} reaches no object",
+                    relationship = path.relationship
                 )));
             }
             reached
@@ -710,11 +746,18 @@ fn read_flag(
     let mut lacking: Option<ObjectId> = None;
     for holder in holders {
         let Some(object) = context.project.object(&holder) else {
-            return Err(invalid(format!("{holder} is not in the project")));
+            return Err(invalid(message!("{holder} is not in the project", holder)));
         };
         let resolved = match resolve(context, object, property) {
             Ok(resolved) => resolved,
-            Err((_, why)) => return Ok(Stated::Unknown(format!("{property} of {holder}: {why}"))),
+            Err((_, why)) => {
+                return Ok(Stated::Unknown(message!(
+                    "{property} of {holder}: {why}",
+                    property,
+                    holder,
+                    why
+                )));
+            }
         };
         evidence.extend(resolved.evidence());
         if holder != space.id {
@@ -729,23 +772,32 @@ fn read_flag(
                 PropertyValue::Boolean(value) => *value,
                 // Stated empty is not an absence: never move on from it.
                 other if undefined(Some(other)) => {
-                    return Ok(Stated::Unknown(format!(
-                        "{property} of {holder} is {}",
-                        display(Some(other))
+                    return Ok(Stated::Unknown(message!(
+                        "{property} of {holder} is {other}",
+                        property,
+                        holder,
+                        other = display(Some(other))
                     )));
                 }
                 other => {
-                    return Ok(Stated::Unknown(format!(
-                        "{property} of {holder} is {}, not a boolean",
-                        display(Some(other))
+                    return Ok(Stated::Unknown(message!(
+                        "{property} of {holder} is {other}, not a boolean",
+                        property,
+                        holder,
+                        other = display(Some(other))
                     )));
                 }
             },
         };
         match &found {
             Some((held, first)) if *held != value => {
-                return Ok(Stated::Unknown(format!(
-                    "{property} differs between {first} ({held}) and {holder} ({value})"
+                return Ok(Stated::Unknown(message!(
+                    "{property} differs between {first} ({held}) and {holder} ({value})",
+                    property,
+                    first,
+                    held,
+                    holder,
+                    value
                 )));
             }
             Some(_) => {}
@@ -754,9 +806,13 @@ fn read_flag(
     }
     Ok(match (found, lacking) {
         (Some((value, _)), None) => Stated::Value(value),
-        (Some((value, first)), Some(without)) => Stated::Unknown(format!(
-            "{first} states {property} {value}, {without} states nothing"
+        (Some((value, first)), Some(without)) => Stated::Unknown(message!(
+            "{first} states {property} {value}, {without} states nothing",
+            first,
+            property,
+            value,
+            without
         )),
-        (None, _) => Stated::Nothing(format!("{property} has no value")),
+        (None, _) => Stated::Nothing(message!("{property} has no value", property)),
     })
 }

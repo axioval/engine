@@ -147,6 +147,7 @@ mod verdicts;
 pub(crate) use measured::TravelMeasures;
 pub(crate) use verdicts::EscapeMeasures;
 
+use axioval_ir::wording::Listed as _;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
@@ -328,7 +329,11 @@ struct Declaration<'a> {
 
 fn positive(name: &str, column: &str, value: Option<f64>) -> Result<Option<f64>, Unavailable> {
     match value {
-        Some(value) if value <= 0.0 => Err(invalid(format!("{name}: `{column}` must be positive"))),
+        Some(value) if value <= 0.0 => Err(invalid(message!(
+            "{name}: `{column}` must be positive",
+            name,
+            column
+        ))),
         other => Ok(other),
     }
 }
@@ -342,29 +347,37 @@ fn declaration(rule: &CompiledRule) -> Result<Declaration<'_>, Unavailable> {
     let mut uses = Vec::new();
     for (index, row) in table.into_iter().enumerate() {
         let name = match row.text("label")? {
-            Some(label) => format!("use {index} ({label})"),
-            None => format!("use {index}"),
+            Some(label) => message!(
+                "use {index} ({label})",
+                index,
+                label = axioval_ir::wording::Verbatim(label)
+            ),
+            None => message!("use {index}", index),
         };
         let maximum_travel = match row.number("maximum_travel")? {
             Some(value) if value < 0.0 => {
-                return Err(invalid(format!(
-                    "{name}: `maximum_travel` must not be negative"
+                return Err(invalid(message!(
+                    "{name}: `maximum_travel` must not be negative",
+                    name
                 )));
             }
             other => other,
         };
         let route_start = row.text("route_start")?;
         if route_start.is_some() && maximum_travel.is_none() {
-            return Err(invalid(format!(
-                "{name}: `route_start` needs `maximum_travel`"
+            return Err(invalid(message!(
+                "{name}: `route_start` needs `maximum_travel`",
+                name
             )));
         }
         let start = match route_start {
             None | Some("farthest-point") => Start::FarthestPoint,
             Some("door") => Start::Door,
             Some(other) => {
-                return Err(invalid(format!(
-                    "{name}: route start `{other}` is unsupported (farthest-point, door)"
+                return Err(invalid(message!(
+                    "{name}: route start `{other}` is unsupported (farthest-point, door)",
+                    name,
+                    other
                 )));
             }
         };
@@ -374,18 +387,18 @@ fn declaration(rule: &CompiledRule) -> Result<Declaration<'_>, Unavailable> {
                 usize::try_from(exits)
                     .ok()
                     .filter(|exits| *exits > 0)
-                    .ok_or_else(|| invalid(format!("{name}: `exits` must be at least one")))
+                    .ok_or_else(|| invalid(message!("{name}: `exits` must be at least one", name)))
             })
             .transpose()?;
         let area_per_occupant =
             positive(&name, "area_per_occupant", row.number("area_per_occupant")?)?;
         if maximum_travel.is_none() && exits.is_none() && area_per_occupant.is_none() {
-            return Err(invalid(format!("{name} states no requirement")));
+            return Err(invalid(message!("{name} states no requirement", name)));
         }
         uses.push(Use {
             spaces: row
                 .selector("spaces")?
-                .ok_or_else(|| invalid(format!("{name} has no `spaces`")))?,
+                .ok_or_else(|| invalid(message!("{name} has no `spaces`", name)))?,
             maximum_travel,
             start,
             exits,
@@ -400,14 +413,14 @@ fn declaration(rule: &CompiledRule) -> Result<Declaration<'_>, Unavailable> {
         .into_iter()
         .enumerate()
     {
-        let name = format!("width {index}");
+        let name = message!("width {index}", index);
         let occupants = row
             .integer("occupants")?
             .and_then(|occupants| u64::try_from(occupants).ok())
             .filter(|occupants| *occupants > 0)
-            .ok_or_else(|| invalid(format!("{name}: `occupants` must be at least one")))?;
+            .ok_or_else(|| invalid(message!("{name}: `occupants` must be at least one", name)))?;
         let width = positive(&name, "width", row.number("width")?)?
-            .ok_or_else(|| invalid(format!("{name} has no `width`")))?;
+            .ok_or_else(|| invalid(message!("{name} has no `width`", name)))?;
         let total = positive(&name, "total_width", row.number("total_width")?)?;
         let passage = positive(&name, "passage_width", row.number("passage_width")?)?;
         let door = positive(&name, "door_width", row.number("door_width")?)?;
@@ -469,8 +482,9 @@ fn declaration(rule: &CompiledRule) -> Result<Declaration<'_>, Unavailable> {
         None | Some("exits") => false,
         Some("routes") => true,
         Some(other) => {
-            return Err(invalid(format!(
-                "exit count `{other}` is unsupported (exits, routes)"
+            return Err(invalid(message!(
+                "exit count `{other}` is unsupported (exits, routes)",
+                other
             )));
         }
     };
@@ -640,10 +654,10 @@ fn zones<'a>(parameters: &Parameters<'a>) -> Result<Vec<Zone<'a>>, Unavailable> 
         zones.push(Zone {
             objects: row
                 .selector("objects")?
-                .ok_or_else(|| invalid(format!("zone {index} has no `objects`")))?,
+                .ok_or_else(|| invalid(message!("zone {index} has no `objects`", index)))?,
             rank: row
                 .integer("rank")?
-                .ok_or_else(|| invalid(format!("zone {index} has no `rank`")))?,
+                .ok_or_else(|| invalid(message!("zone {index} has no `rank`", index)))?,
         });
     }
     Ok(zones)
@@ -663,23 +677,29 @@ fn sections<'a>(
         .enumerate()
     {
         let name = match row.text("label")? {
-            Some(label) => format!("section {index} ({label})"),
-            None => format!("section {index}"),
+            Some(label) => message!(
+                "section {index} ({label})",
+                index,
+                label = axioval_ir::wording::Verbatim(label)
+            ),
+            None => message!("section {index}", index),
         };
         let objects = row
             .selector("objects")?
-            .ok_or_else(|| invalid(format!("{name} has no `objects`")))?;
+            .ok_or_else(|| invalid(message!("{name} has no `objects`", name)))?;
         let factor = row
             .number("factor")?
             .filter(|factor| factor.is_finite() && *factor >= 1.0)
-            .ok_or_else(|| invalid(format!("{name}: `factor` must be at least 1")))?;
+            .ok_or_else(|| invalid(message!("{name}: `factor` must be at least 1", name)))?;
         let shared_by = row
             .integer("shared_by")?
             .map(|count| {
                 usize::try_from(count)
                     .ok()
                     .filter(|count| *count >= 2)
-                    .ok_or_else(|| invalid(format!("{name}: `shared_by` must be at least 2")))
+                    .ok_or_else(|| {
+                        invalid(message!("{name}: `shared_by` must be at least 2", name))
+                    })
             })
             .transpose()?;
         sections.push(SectionKind {
@@ -960,7 +980,7 @@ fn search(
         judge.serve_doors(&space.id, load, from_farthest, &mut served_doors);
         results.push((
             space.id.clone(),
-            format!("escape-route {}", use_.name),
+            message!("escape-route {value}", value = use_.name),
             checked,
         ));
     }
@@ -1023,7 +1043,11 @@ fn emit(evaluation: &mut CapabilityEvaluation, subject: ObjectId, prefix: &str, 
     evaluation.push_object_not_evaluated(
         subject,
         reason,
-        format!("{prefix}: {}", messages.join("; ")),
+        message!(
+            "{prefix}: {messages}",
+            prefix,
+            messages = messages.listed("; ")
+        ),
     );
 }
 
@@ -1156,7 +1180,7 @@ fn incomplete(message: String) -> Unavailable {
 fn missing(service: &str) -> Unavailable {
     (
         NotEvaluatedReason::MissingService,
-        format!("{service} service is not registered"),
+        message!("{service} service is not registered", service),
     )
 }
 
@@ -1170,9 +1194,9 @@ fn span(values: impl Iterator<Item = f64>) -> (f64, f64) {
 /// An occupant load for a message.
 fn occupants(least: u64, most: u64) -> String {
     if least == most {
-        format!("{least} occupant(s)")
+        message!("{least} occupant(s)", least)
     } else {
-        format!("between {least} and {most} occupants")
+        message!("between {least} and {most} occupants", least, most)
     }
 }
 
@@ -1191,9 +1215,11 @@ impl Reached {
         self.maybe
             .iter()
             .map(|object| {
-                format!(
-                    "whether {object} is {what} is undecided: {}",
-                    self.why[object]
+                message!(
+                    "whether {object} is {what} is undecided: {object_2}",
+                    object,
+                    what,
+                    object_2 = self.why[object]
                 )
             })
             .collect()
@@ -1217,12 +1243,12 @@ impl Reached {
         });
         for object in self.maybe.iter().chain(&doubted) {
             if let Some(why) = excluded.undecided.get(object) {
-                let doubt = format!("whether it is {what} is undecided ({why})");
+                let doubt = message!("whether it is {what} is undecided ({why})", what, why);
                 let entry = self.why.entry(object.clone()).or_default();
                 *entry = if entry.is_empty() {
                     doubt
                 } else {
-                    format!("{entry}; {doubt}")
+                    message!("{entry}; {doubt}", entry, doubt)
                 };
             }
         }
@@ -1414,7 +1440,10 @@ impl Escape {
         match &self.compartment {
             None => "the nearest exit".to_owned(),
             Some(compartment) => {
-                format!("the nearest exit or door out of compartment {compartment}")
+                message!(
+                    "the nearest exit or door out of compartment {compartment}",
+                    compartment
+                )
             }
         }
     }
@@ -1751,9 +1780,9 @@ impl Judge<'_, '_> {
             (Some(rank), possible) if possible.is_empty() => Ok(rank),
             (_, possible) if !possible.is_empty() => {
                 let why: Vec<&str> = possible.iter().map(|(_, why)| why.as_str()).collect();
-                Err(incomplete(format!(
-                    "the zone it lies in is undecided: {}",
-                    why.join("; ")
+                Err(incomplete(message!(
+                    "the zone it lies in is undecided: {why}",
+                    why = why.listed("; ")
                 )))
             }
             _ => Err(incomplete("no row of `zones` ranks it".to_owned())),
@@ -1793,7 +1822,11 @@ impl Judge<'_, '_> {
             (Some(why), _) => {
                 assigned.maybe.insert(
                     compartment.clone(),
-                    format!("whether {compartment} is a compartment is undecided: {why}"),
+                    message!(
+                        "whether {compartment} is a compartment is undecided: {why}",
+                        compartment,
+                        why
+                    ),
                 );
             }
             (None, Some(doubt)) => {
@@ -1822,8 +1855,10 @@ impl Judge<'_, '_> {
                         Err(error) => {
                             assign(
                                 compartment,
-                                Some(format!(
-                                    "its overlap with {compartment} is unknown: {error}"
+                                Some(message!(
+                                    "its overlap with {compartment} is unknown: {error}",
+                                    compartment,
+                                    error
                                 )),
                             );
                             continue;
@@ -1839,12 +1874,7 @@ impl Judge<'_, '_> {
                         continue;
                     }
                     let doubt = (least < *share).then(|| {
-                        format!(
-                            "{compartment} covers between {} and {} of its footprint, and \
-                             {share} is asked",
-                            shown(least, least),
-                            shown(most, most)
-                        )
+                        message!("{compartment} covers between {least} and {most} of its footprint, and {share} is asked", compartment, least = shown(least, least), most = shown(most, most), share)
                     });
                     assign(compartment, doubt);
                 }
@@ -1858,13 +1888,18 @@ impl Judge<'_, '_> {
         match self.assigned(space) {
             Ok(assigned) if assigned.sure.contains(compartment) => Within::Yes,
             Ok(assigned) => match assigned.maybe.get(compartment) {
-                Some(why) => Within::Unknown(format!(
-                    "whether {space} lies in {compartment} is undecided: {why}"
+                Some(why) => Within::Unknown(message!(
+                    "whether {space} lies in {compartment} is undecided: {why}",
+                    space,
+                    compartment,
+                    why
                 )),
                 None => Within::No,
             },
-            Err((_, message)) => Within::Unknown(format!(
-                "the compartments of {space} cannot be read: {message}"
+            Err((_, message)) => Within::Unknown(message!(
+                "the compartments of {space} cannot be read: {message}",
+                space,
+                message
             )),
         }
     }
@@ -1874,17 +1909,19 @@ impl Judge<'_, '_> {
         let assigned = self.assigned(space)?;
         if !assigned.maybe.is_empty() {
             let why: Vec<&str> = assigned.maybe.values().map(String::as_str).collect();
-            return Err(incomplete(format!(
-                "the compartment it lies in is undecided: {}",
-                why.join("; ")
+            return Err(incomplete(message!(
+                "the compartment it lies in is undecided: {why}",
+                why = why.listed("; ")
             )));
         }
         let mut sure = assigned.sure.into_iter();
         match (sure.next(), sure.next()) {
             (Some(compartment), None) => Ok(compartment),
             (None, _) => Err(incomplete("it lies in no compartment".to_owned())),
-            (Some(first), Some(second)) => Err(incomplete(format!(
-                "it lies in several compartments ({first}, {second})"
+            (Some(first), Some(second)) => Err(incomplete(message!(
+                "it lies in several compartments ({first}, {second})",
+                first,
+                second
             ))),
         }
     }
@@ -1929,8 +1966,10 @@ impl Judge<'_, '_> {
                 Ok(doors) => doors,
                 Err((_, message)) => {
                     boundary.known = false;
-                    boundary.doubts.push(incomplete(format!(
-                        "the doors of {member} cannot be read: {message}"
+                    boundary.doubts.push(incomplete(message!(
+                        "the doors of {member} cannot be read: {message}",
+                        member,
+                        message
                     )));
                     continue;
                 }
@@ -1945,8 +1984,10 @@ impl Judge<'_, '_> {
                 }
                 let mut why: Vec<String> = doubt.iter().cloned().collect();
                 if let Some(undecided) = doors.why.get(door) {
-                    why.push(format!(
-                        "whether {door} is a door is undecided: {undecided}"
+                    why.push(message!(
+                        "whether {door} is a door is undecided: {undecided}",
+                        door,
+                        undecided
                     ));
                 }
                 let (spaces, cited) = match back.related(self.context, door, &everything) {
@@ -1955,7 +1996,11 @@ impl Judge<'_, '_> {
                         boundary.known = false;
                         maybe.insert(
                             door.clone(),
-                            format!("the spaces of {door} cannot be read: {message}"),
+                            message!(
+                                "the spaces of {door} cannot be read: {message}",
+                                door,
+                                message
+                            ),
                         );
                         continue;
                     }
@@ -1974,14 +2019,14 @@ impl Judge<'_, '_> {
                     let avoided = avoid
                         .maybe
                         .contains(&other)
-                        .then(|| format!("a walk may have to keep out of {other}"));
+                        .then(|| message!("a walk may have to keep out of {other}", other));
                     match self.within(&other, compartment) {
                         Within::Yes => {
                             if seen.insert(other.clone()) {
                                 if why.is_empty() {
                                     surely.push(other);
                                 } else {
-                                    perhaps.push((other, why.join("; ")));
+                                    perhaps.push((other, why.listed("; ")));
                                 }
                             }
                         }
@@ -1994,7 +2039,7 @@ impl Judge<'_, '_> {
                             if seen.insert(other.clone()) {
                                 let mut doubts = why.clone();
                                 doubts.push(unknown);
-                                perhaps.push((other, doubts.join("; ")));
+                                perhaps.push((other, doubts.listed("; ")));
                             }
                         }
                     }
@@ -2003,7 +2048,7 @@ impl Judge<'_, '_> {
                     sure.insert(door.clone());
                 } else if out || !open.is_empty() {
                     why.extend(open);
-                    maybe.insert(door.clone(), why.join("; "));
+                    maybe.insert(door.clone(), why.listed("; "));
                 }
             }
         }
@@ -2142,18 +2187,18 @@ impl Judge<'_, '_> {
                 Err(error) => {
                     checked.doubts.push((
                         door_swing::reason(&error),
-                        format!("the leaves of exit {exit} are unknown: {error}"),
+                        message!(
+                            "the leaves of exit {exit} are unknown: {error}",
+                            exit,
+                            error
+                        ),
                     ));
                     continue;
                 }
             };
             if leaves.hinged().next().is_none() {
                 if sure {
-                    checked.doubts.push(incomplete(format!(
-                        "exit door {exit} has no hinged leaf ({}), so the direction it opens in \
-                         is not defined",
-                        leaves.operation()
-                    )));
+                    checked.doubts.push(incomplete(message!("exit door {exit} has no hinged leaf ({operation}), so the direction it opens in is not defined", exit, operation = leaves.operation())));
                 }
                 continue;
             }
@@ -2161,20 +2206,12 @@ impl Judge<'_, '_> {
                 Ok((Relation::Into, evidence)) if sure => checked.findings.push(finding(
                     self.rule,
                     &space.id,
-                    format!(
-                        "exit door {exit} opens into the space, against the direction of escape"
-                    ),
+                    message!("exit door {exit} opens into the space, against the direction of escape", exit),
                     evidence,
                     vec![exit.clone()],
                 )),
-                Ok((Relation::Into, _)) => checked.doubts.push(incomplete(format!(
-                    "{exit} opens into the space, and whether it is an exit is undecided: {}",
-                    exits.why[exit]
-                ))),
-                Ok((Relation::Apart, _)) if sure => checked.doubts.push(incomplete(format!(
-                    "neither side of exit door {exit} lies in the space at its probes, so the \
-                     direction it opens in is not decided"
-                ))),
+                Ok((Relation::Into, _)) => checked.doubts.push(incomplete(message!("{exit} opens into the space, and whether it is an exit is undecided: {exit_2}", exit, exit_2 = exits.why[exit]))),
+                Ok((Relation::Apart, _)) if sure => checked.doubts.push(incomplete(message!("neither side of exit door {exit} lies in the space at its probes, so the direction it opens in is not decided", exit))),
                 Ok(_) => {}
                 Err(unavailable) => checked.doubts.push(unavailable),
             }
@@ -2231,11 +2268,14 @@ impl Judge<'_, '_> {
                     evidence = cited;
                 }
                 Err((_, message)) => {
-                    served
-                        .anywhere
-                        .push(format!("the passages of {space} cannot be read: {message}"));
-                    return Some(incomplete(format!(
-                        "its passages cannot be read: {message}"
+                    served.anywhere.push(message!(
+                        "the passages of {space} cannot be read: {message}",
+                        space,
+                        message
+                    ));
+                    return Some(incomplete(message!(
+                        "its passages cannot be read: {message}",
+                        message
                     )));
                 }
             }
@@ -2248,7 +2288,9 @@ impl Judge<'_, '_> {
                     reliance.most += load.most;
                     reliance.evidence.push(load.area.evidence().clone());
                 }
-                Err(why) => reliance.unbounded.push(format!("{space}: {why}")),
+                Err(why) => reliance
+                    .unbounded
+                    .push(message!("{space}: {why}", space, why)),
             }
             reliance.spaces.push(space.clone());
             reliance.evidence.extend(evidence.iter().cloned());
@@ -2274,7 +2316,9 @@ impl Judge<'_, '_> {
                     reliance.evidence.push(load.area.evidence().clone());
                 }
                 (Ok(load), None) => reliance.most += load.most,
-                (Err(why), _) => reliance.unbounded.push(format!("{space}: {why}")),
+                (Err(why), _) => reliance
+                    .unbounded
+                    .push(message!("{space}: {why}", space, why)),
             }
             if proof.is_some() {
                 reliance.spaces.push(space.clone());
@@ -2605,7 +2649,11 @@ impl Judge<'_, '_> {
                 own.findings.extend(checked.findings);
                 own.doubts.extend(checked.doubts);
             } else {
-                results.push((passage, format!("escape-route {}", class.noun()), checked));
+                results.push((
+                    passage,
+                    message!("escape-route {noun}", noun = class.noun()),
+                    checked,
+                ));
             }
         }
     }
@@ -2643,9 +2691,11 @@ impl Judge<'_, '_> {
             .map(String::as_str)
             .collect();
         if !unknown.is_empty() {
-            checked.doubts.push(incomplete(format!(
-                "the occupants relying on {noun} {passage} are unknown: {}",
-                unknown.join("; ")
+            checked.doubts.push(incomplete(message!(
+                "the occupants relying on {noun} {passage} are unknown: {unknown}",
+                noun,
+                passage,
+                unknown = unknown.listed("; ")
             )));
             return;
         }
@@ -2658,7 +2708,7 @@ impl Judge<'_, '_> {
                 })
                 .collect::<Option<Vec<f64>>>()
                 .map(|widths| span(widths.into_iter()))
-                .ok_or_else(|| format!("a row of `widths` states no `{noun}_width`"))
+                .ok_or_else(|| message!("a row of `widths` states no `{noun}_width`", noun))
         });
         let (low, high) = match required {
             Ok(required) => required,
@@ -2670,18 +2720,25 @@ impl Judge<'_, '_> {
         let names =
             |spaces: &[ObjectId]| spaces.iter().map(ToString::to_string).collect::<Vec<_>>();
         let from = match (reliance.spaces.is_empty(), reliance.perhaps.is_empty()) {
-            (_, true) => format!("from {}", names(&reliance.spaces).join(", ")),
-            (true, false) => format!("perhaps from {}", names(&reliance.perhaps).join(", ")),
-            (false, false) => format!(
-                "from {}; perhaps also from {}",
-                names(&reliance.spaces).join(", "),
-                names(&reliance.perhaps).join(", ")
+            (_, true) => message!(
+                "from {spaces}",
+                spaces = names(&reliance.spaces).listed(", ")
+            ),
+            (true, false) => message!(
+                "perhaps from {perhaps}",
+                perhaps = names(&reliance.perhaps).listed(", ")
+            ),
+            (false, false) => message!(
+                "from {spaces}; perhaps also from {perhaps}",
+                spaces = names(&reliance.spaces).listed(", "),
+                perhaps = names(&reliance.perhaps).listed(", ")
             ),
         };
-        let basis = format!(
-            "{} relying on it ({from}) require at least {} m",
-            occupants(least, most),
-            shown(low, high)
+        let basis = message!(
+            "{most} relying on it ({from}) require at least {high} m",
+            most = occupants(least, most),
+            from,
+            high = shown(low, high)
         );
         let bounded_by = match bound {
             Bound::ShortSide => "the shorter side of the rectangle enclosing its footprint",
@@ -2689,46 +2746,69 @@ impl Judge<'_, '_> {
         };
         let (what, cited) = match self.width(passage, property, bound) {
             Width::Stated(width, cited) if width < low => (
-                format!("{noun} {passage} is {width} m wide (stated clear width)"),
+                message!(
+                    "{noun} {passage} is {width} m wide (stated clear width)",
+                    noun,
+                    passage,
+                    width
+                ),
                 cited,
             ),
             Width::Stated(width, _) if width >= high => return,
             Width::Stated(width, _) => {
-                checked.doubts.push(incomplete(format!(
-                    "{noun} {passage} is {width} m wide, and {basis}"
+                checked.doubts.push(incomplete(message!(
+                    "{noun} {passage} is {width} m wide, and {basis}",
+                    noun,
+                    passage,
+                    width,
+                    basis
                 )));
                 return;
             }
             Width::AtMost(bound, cited) if bound < low => (
-                format!(
-                    "{noun} {passage} is at most {} m wide ({bounded_by})",
-                    shown(bound, bound)
+                message!(
+                    "{noun} {passage} is at most {bound} m wide ({bounded_by})",
+                    noun,
+                    passage,
+                    bound = shown(bound, bound),
+                    bounded_by
                 ),
                 vec![cited],
             ),
             Width::AtMost(..) => {
-                checked.doubts.push(incomplete(format!(
-                    "the clear width of {noun} {passage} is not stated, and {basis}"
+                checked.doubts.push(incomplete(message!(
+                    "the clear width of {noun} {passage} is not stated, and {basis}",
+                    noun,
+                    passage,
+                    basis
                 )));
                 return;
             }
             Width::Unknown(why) => {
-                checked.doubts.push(incomplete(format!(
-                    "the width of {noun} {passage} is unknown: {why}"
+                checked.doubts.push(incomplete(message!(
+                    "the width of {noun} {passage} is unknown: {why}",
+                    noun,
+                    passage,
+                    why
                 )));
                 return;
             }
         };
         if let Some(why) = candidates.undecided.get(passage) {
-            checked.doubts.push(incomplete(format!(
-                "whether {passage} is a {noun} is undecided ({why}), and it may be too narrow"
+            checked.doubts.push(incomplete(message!(
+                "whether {passage} is a {noun} is undecided ({why}), and it may be too narrow",
+                passage,
+                noun,
+                why
             )));
             return;
         }
         // A passage no one surely walks through requires no width.
         if reliance.spaces.is_empty() {
-            checked.doubts.push(incomplete(format!(
-                "{what}, and no walk surely crosses it; {basis}"
+            checked.doubts.push(incomplete(message!(
+                "{what}, and no walk surely crosses it; {basis}",
+                what,
+                basis
             )));
             return;
         }
@@ -2737,7 +2817,7 @@ impl Judge<'_, '_> {
         checked.findings.push(finding(
             self.rule,
             passage,
-            format!("{what}; {basis}"),
+            message!("{what}; {basis}", what, basis),
             evidence,
             reliance.spaces.clone(),
         ));
@@ -2773,9 +2853,9 @@ impl Judge<'_, '_> {
         let starts = match self.start_doors(&space.id) {
             Ok(starts) if !starts.sure.is_empty() || !starts.maybe.is_empty() => starts,
             Ok(_) => {
-                checked.doubts.push(incomplete(format!(
-                    "{} reaches no door usable for escape to start from",
-                    space.id
+                checked.doubts.push(incomplete(message!(
+                    "{space} reaches no door usable for escape to start from",
+                    space = space.id
                 )));
                 return;
             }
@@ -2805,8 +2885,9 @@ impl Judge<'_, '_> {
                         finding(self.rule, &space.id, message, evidence, Vec::new())
                     });
                 }
-                Verdict::Bad(message, _) => checked.doubts.push(incomplete(format!(
-                    "{message}, and not every shortest walk is proven to cross it"
+                Verdict::Bad(message, _) => checked.doubts.push(incomplete(message!(
+                    "{message}, and not every shortest walk is proven to cross it",
+                    message
                 ))),
                 Verdict::Open(why) => checked.doubts.push(incomplete(why)),
             };
@@ -2833,15 +2914,17 @@ impl Judge<'_, '_> {
                 report(self.height(start, minimum), sure_start, &[], checked);
             }
             let Some(walk) = self.witness(routes, profile, Origin::of(start), &escape) else {
-                checked.doubts.push(incomplete(format!(
-                    "no walk from door {start} to an exit is known to judge its route by"
+                checked.doubts.push(incomplete(message!(
+                    "no walk from door {start} to an exit is known to judge its route by",
+                    start
                 )));
                 continue;
             };
             let (Some(crossed), Some(path)) = (Self::crossed(routes, &walk, &among), &walk.path)
             else {
-                checked.doubts.push(incomplete(format!(
-                    "the walk from door {start} cannot be traced over its route"
+                checked.doubts.push(incomplete(message!(
+                    "the walk from door {start} cannot be traced over its route",
+                    start
                 )));
                 continue;
             };
@@ -2874,11 +2957,15 @@ impl Judge<'_, '_> {
         match crossing(&leaves, path) {
             Some(true) => Verdict::Good,
             Some(false) => Verdict::Bad(
-                format!("door {door} on its route opens against the direction of escape"),
+                message!(
+                    "door {door} on its route opens against the direction of escape",
+                    door
+                ),
                 vec![leaves.evidence().clone()],
             ),
-            None => Verdict::Open(format!(
-                "which way the walk crosses door {door} on its route is not decided"
+            None => Verdict::Open(message!(
+                "which way the walk crosses door {door} on its route is not decided",
+                door
             )),
         }
     }
@@ -2895,15 +2982,16 @@ impl Judge<'_, '_> {
         };
         match door_swing::relation(free, &leaves, space) {
             Ok((Relation::Into, evidence)) => Verdict::Bad(
-                format!(
-                    "door {door} it is left by opens into the space, against the direction of \
-                     escape"
+                message!(
+                    "door {door} it is left by opens into the space, against the direction of escape",
+                    door
                 ),
                 evidence,
             ),
             Ok((Relation::Away | Relation::BothWays, _)) => Verdict::Good,
-            Ok((Relation::Apart, _)) => Verdict::Open(format!(
-                "neither side of door {door} lies in the space at its probes"
+            Ok((Relation::Apart, _)) => Verdict::Open(message!(
+                "neither side of door {door} lies in the space at its probes",
+                door
             )),
             Err((_, message)) => Verdict::Open(message),
         }
@@ -2929,11 +3017,17 @@ impl Judge<'_, '_> {
             }
             Err(DoorLeavesError::NotADoor(_)) => Ok(None),
             Err(DoorLeavesError::NotStated(what)) => Err(Verdict::Bad(
-                format!("door {door} on its route opens in an undefined direction ({what})"),
+                message!(
+                    "door {door} on its route opens in an undefined direction ({what})",
+                    door,
+                    what
+                ),
                 Vec::new(),
             )),
-            Err(error) => Err(Verdict::Open(format!(
-                "the leaves of door {door} are unknown: {error}"
+            Err(error) => Err(Verdict::Open(message!(
+                "the leaves of door {door} are unknown: {error}",
+                door,
+                error
             ))),
         }
     }
@@ -2942,43 +3036,56 @@ impl Judge<'_, '_> {
     fn height(&self, object: &ObjectId, minimum: f64) -> Verdict {
         let low = |what: String, cited| {
             Verdict::Bad(
-                format!("{what}; its route needs at least {minimum} m of clear height"),
+                message!(
+                    "{what}; its route needs at least {minimum} m of clear height",
+                    what,
+                    minimum
+                ),
                 cited,
             )
         };
         match self.clear_height(object) {
             Height::Stated(lower, upper, what, cited) if upper < minimum => low(
-                format!(
-                    "{object} on its route is {} m high ({what})",
-                    shown(lower, upper)
+                message!(
+                    "{object} on its route is {upper} m high ({what})",
+                    object,
+                    upper = shown(lower, upper),
+                    what
                 ),
                 cited,
             ),
-            Height::Stated(lower, upper, what, _) if lower < minimum => Verdict::Open(format!(
-                "{object} on its route is {} m high ({what}), and its route needs at least \
-                 {minimum} m",
-                shown(lower, upper)
+            Height::Stated(lower, upper, what, _) if lower < minimum => Verdict::Open(message!(
+                "{object} on its route is {upper} m high ({what}), and its route needs at least {minimum} m",
+                object,
+                upper = shown(lower, upper),
+                what,
+                minimum
             )),
             Height::Measured(height, cited) if height < minimum => low(
-                format!(
-                    "{object} on its route is {} m high (its measured clear height)",
-                    shown(height, height)
+                message!(
+                    "{object} on its route is {height} m high (its measured clear height)",
+                    object,
+                    height = shown(height, height)
                 ),
                 vec![cited],
             ),
             Height::AtMost(height, cited) if height < minimum => low(
-                format!(
-                    "{object} on its route is at most {} m high (its vertical extent)",
-                    shown(height, height)
+                message!(
+                    "{object} on its route is at most {height} m high (its vertical extent)",
+                    object,
+                    height = shown(height, height)
                 ),
                 vec![cited],
             ),
             Height::Stated(..) | Height::Measured(..) => Verdict::Good,
-            Height::AtMost(..) => Verdict::Open(format!(
-                "the clear height of {object} on its route is not stated"
+            Height::AtMost(..) => Verdict::Open(message!(
+                "the clear height of {object} on its route is not stated",
+                object
             )),
-            Height::Unknown(why) => Verdict::Open(format!(
-                "the clear height of {object} on its route is unknown: {why}"
+            Height::Unknown(why) => Verdict::Open(message!(
+                "the clear height of {object} on its route is unknown: {why}",
+                object,
+                why
             )),
         }
     }
@@ -3024,7 +3131,11 @@ impl Judge<'_, '_> {
     /// may share every passage.
     #[allow(clippy::too_many_lines)]
     fn routes(&self, space: &Object, use_: &Use<'_>, required: usize, checked: &mut Checked) {
-        let needed = format!("{} requires at least {required}", use_.name);
+        let needed = message!(
+            "{value} requires at least {required}",
+            value = use_.name,
+            required
+        );
         let (Some(routes), Some(profile), Some(candidates)) = (
             self.context.services.get::<MetricRoutingServiceHandle>(),
             self.declared.profile,
@@ -3139,13 +3250,16 @@ impl Judge<'_, '_> {
         match most {
             Some(most) if most < required => {
                 let message = match &cut {
-                    Some(passage) => format!(
-                        "every walk from it to an exit passes through {passage}, so it has at \
-                         most {most} independent route(s); {needed}"
+                    Some(passage) => message!(
+                        "every walk from it to an exit passes through {passage}, so it has at most {most} independent route(s); {needed}",
+                        passage,
+                        most,
+                        needed
                     ),
-                    None => format!(
-                        "it reaches at most {most} exit(s) walking, so it has at most {most} \
-                         independent route(s); {needed}"
+                    None => message!(
+                        "it reaches at most {most} exit(s) walking, so it has at most {most} independent route(s); {needed}",
+                        most,
+                        needed
                     ),
                 };
                 let mut related = related;
@@ -3157,12 +3271,14 @@ impl Judge<'_, '_> {
             _ if least >= required => {}
             most => {
                 checked.doubts.extend(escape.placed.doubts);
-                checked.doubts.push(incomplete(format!(
-                    "it has at least {least} and {} independent route(s), and {needed}",
-                    most.map_or_else(
+                checked.doubts.push(incomplete(message!(
+                    "it has at least {least} and {most} independent route(s), and {needed}",
+                    least,
+                    most = most.map_or_else(
                         || "perhaps more".to_owned(),
-                        |most| format!("at most {most}")
-                    )
+                        |most| message!("at most {most}", most)
+                    ),
+                    needed
                 )));
             }
         }
@@ -3181,19 +3297,22 @@ impl Judge<'_, '_> {
             checked.findings.push(finding(
                 self.rule,
                 &space.id,
-                format!(
-                    "has {} exit(s) via {}; {} requires at least {required}",
-                    sure + maybe,
-                    self.declared.exits.relationship,
-                    use_.name
+                message!(
+                    "has {maybe} exit(s) via {relationship}; {value} requires at least {required}",
+                    maybe = sure + maybe,
+                    relationship = self.declared.exits.relationship,
+                    value = use_.name,
+                    required
                 ),
                 exits.evidence.clone(),
                 exits.sure.iter().chain(&exits.maybe).cloned().collect(),
             ));
         } else if sure < required {
-            checked.doubts.push(incomplete(format!(
-                "{sure} certain exit(s), at least {required} required: {}",
-                exits.doubts("an exit").join("; ")
+            checked.doubts.push(incomplete(message!(
+                "{sure} certain exit(s), at least {required} required: {doubts}",
+                sure,
+                required,
+                doubts = exits.doubts("an exit").listed("; ")
             )));
         }
     }
@@ -3208,10 +3327,12 @@ impl Judge<'_, '_> {
         };
         if let Some(property) = property {
             match self.context.project.object(exit) {
-                None => why = format!("{exit} is not in the project"),
+                None => why = message!("{exit} is not in the project", exit),
                 Some(object) => match resolve(self.context, object, property) {
                     Ok(resolved) => match resolved.value() {
-                        None => why = format!("{property} of {exit} is not stated"),
+                        None => {
+                            why = message!("{property} of {exit} is not stated", property, exit);
+                        }
                         Some(PropertyValue::Quantity {
                             value,
                             dimension: QuantityDimension::Length,
@@ -3219,29 +3340,37 @@ impl Judge<'_, '_> {
                             return Width::Stated(*value, resolved.evidence());
                         }
                         Some(other) => {
-                            return Width::Unknown(format!(
-                                "{property} of {exit} is {}, not a positive length",
-                                display(Some(other))
+                            return Width::Unknown(message!(
+                                "{property} of {exit} is {other}, not a positive length",
+                                property,
+                                exit,
+                                other = display(Some(other))
                             ));
                         }
                     },
                     Err((_, message)) => {
-                        return Width::Unknown(format!(
-                            "{property} of {exit} cannot be read: {message}"
+                        return Width::Unknown(message!(
+                            "{property} of {exit} cannot be read: {message}",
+                            property,
+                            exit,
+                            message
                         ));
                     }
                 },
             }
         }
         let Some(spans) = self.context.services.get::<PlanSpanServiceHandle>() else {
-            return Width::Unknown(format!(
-                "{why}, and the plan-span service is not registered"
+            return Width::Unknown(message!(
+                "{why}, and the plan-span service is not registered",
+                why
             ));
         };
         match bound {
             Bound::Diagonal => match spans.measure_diameter(exit) {
                 Ok(diameter) => Width::AtMost(diameter.upper_metres(), diameter.evidence().clone()),
-                Err(error) => Width::Unknown(format!("{why}, and its footprint: {error}")),
+                Err(error) => {
+                    Width::Unknown(message!("{why}, and its footprint: {error}", why, error))
+                }
             },
             // A body that passes stands on a disc of its width inside the
             // footprint, so the footprint is at least that wide across in
@@ -3249,9 +3378,11 @@ impl Judge<'_, '_> {
             Bound::ShortSide => match spans.measure_rectangle(exit) {
                 Ok(rectangle) => match rectangle.width_and_length() {
                     Ok([(_, width), _]) => Width::AtMost(width, rectangle.evidence().clone()),
-                    Err(reason) => Width::Unknown(format!("{why}, and {reason}")),
+                    Err(reason) => Width::Unknown(message!("{why}, and {reason}", why, reason)),
                 },
-                Err(error) => Width::Unknown(format!("{why}, and its footprint: {error}")),
+                Err(error) => {
+                    Width::Unknown(message!("{why}, and its footprint: {error}", why, error))
+                }
             },
         }
     }
@@ -3263,11 +3394,11 @@ impl Judge<'_, '_> {
         let from = rows
             .iter()
             .position(|row| row.occupants >= least)
-            .ok_or_else(|| format!("no row of `widths` covers {least} occupant(s)"))?;
+            .ok_or_else(|| message!("no row of `widths` covers {least} occupant(s)", least))?;
         let to = rows
             .iter()
             .position(|row| row.occupants >= most)
-            .ok_or_else(|| format!("no row of `widths` covers {most} occupant(s)"))?;
+            .ok_or_else(|| message!("no row of `widths` covers {most} occupant(s)", most))?;
         Ok(&rows[from..=to])
     }
 
@@ -3282,9 +3413,11 @@ impl Judge<'_, '_> {
             } else if totals.len() == rows.len() {
                 Ok(Some(span(totals.into_iter())))
             } else {
-                Err(format!(
-                    "the rows of `widths` for {least} to {most} occupants state `{column}` \
-                     only in part"
+                Err(message!(
+                    "the rows of `widths` for {least} to {most} occupants state `{column}` only in part",
+                    least,
+                    most,
+                    column
                 ))
             }
         };
@@ -3324,11 +3457,13 @@ impl Judge<'_, '_> {
         let width = |exit| self.width(exit, self.declared.clear_width, Bound::Diagonal);
         let sure: Vec<Width> = exits.sure.iter().map(width).collect();
         let maybe: Vec<Width> = exits.maybe.iter().map(width).collect();
-        let basis = format!(
-            "{occupants} ({} m² at {per_occupant} m² each) require at least {} m ({})",
-            shown(area.lower_square_metres(), area.upper_square_metres()),
-            shown(low, high),
-            use_.name
+        let basis = message!(
+            "{occupants} ({upper_square_metres} m² at {per_occupant} m² each) require at least {high} m ({value})",
+            occupants,
+            upper_square_metres = shown(area.lower_square_metres(), area.upper_square_metres()),
+            per_occupant,
+            high = shown(low, high),
+            value = use_.name
         );
         for (exit, width) in exits.sure.iter().zip(&sure) {
             let mut evidence = exits.evidence.clone();
@@ -3339,43 +3474,52 @@ impl Judge<'_, '_> {
                     checked.findings.push(finding(
                         self.rule,
                         &space.id,
-                        format!("exit {exit} is {width} m wide (stated clear width); {basis}"),
+                        message!(
+                            "exit {exit} is {width} m wide (stated clear width); {basis}",
+                            exit,
+                            width,
+                            basis
+                        ),
                         evidence,
                         vec![exit.clone()],
                     ));
                 }
                 Width::Stated(width, _) if width >= high => {}
-                Width::Stated(width, _) => checked.doubts.push(incomplete(format!(
-                    "exit {exit} is {width} m wide, and {basis}"
+                Width::Stated(width, _) => checked.doubts.push(incomplete(message!(
+                    "exit {exit} is {width} m wide, and {basis}",
+                    exit,
+                    width,
+                    basis
                 ))),
                 Width::AtMost(bound, cited) if bound < low => {
                     evidence.push(cited);
                     checked.findings.push(finding(
                         self.rule,
                         &space.id,
-                        format!(
-                            "exit {exit} is at most {} m wide (its whole footprint's longest \
-                             plan diagonal); {basis}",
-                            shown(bound, bound)
-                        ),
+                        message!("exit {exit} is at most {bound} m wide (its whole footprint's longest plan diagonal); {basis}", exit, bound = shown(bound, bound), basis),
                         evidence,
                         vec![exit.clone()],
                     ));
                 }
-                Width::AtMost(..) => checked.doubts.push(incomplete(format!(
-                    "the clear width of exit {exit} is not stated, and {basis}"
+                Width::AtMost(..) => checked.doubts.push(incomplete(message!(
+                    "the clear width of exit {exit} is not stated, and {basis}",
+                    exit,
+                    basis
                 ))),
-                Width::Unknown(why) => checked.doubts.push(incomplete(format!(
-                    "the width of exit {exit} is unknown: {why}"
+                Width::Unknown(why) => checked.doubts.push(incomplete(message!(
+                    "the width of exit {exit} is unknown: {why}",
+                    exit,
+                    why
                 ))),
             }
         }
         // An undecided exit needs a width only if it is one.
         for (exit, width) in exits.maybe.iter().zip(&maybe) {
             if !matches!(width, Width::Stated(width, _) if *width >= high) {
-                checked.doubts.push(incomplete(format!(
-                    "whether {exit} is an exit is undecided ({}), and it may be too narrow",
-                    exits.why[exit]
+                checked.doubts.push(incomplete(message!(
+                    "whether {exit} is an exit is undecided ({exit_2}), and it may be too narrow",
+                    exit,
+                    exit_2 = exits.why[exit]
                 )));
             }
         }
@@ -3431,10 +3575,12 @@ impl Judge<'_, '_> {
                 Width::Unknown(_) => f64::INFINITY,
             })
             .sum();
-        let together = format!(
-            "{occupants} require at least {} m of {noun} width together ({})",
-            shown(least_total, most_total),
-            use_.name
+        let together = message!(
+            "{occupants} require at least {most_total} m of {noun} width together ({value})",
+            occupants,
+            most_total = shown(least_total, most_total),
+            noun,
+            value = use_.name
         );
         if bound < least_total {
             let mut evidence = exits.evidence.clone();
@@ -3449,18 +3595,22 @@ impl Judge<'_, '_> {
             checked.findings.push(finding(
                 self.rule,
                 &space.id,
-                format!(
-                    "its {} {noun}(s) are at most {} m wide together; {together}",
-                    sure.len() + maybe.len(),
-                    shown(bound, bound)
+                message!(
+                    "its {maybe_count} {noun}(s) are at most {bound} m wide together; {together}",
+                    maybe_count = sure.len() + maybe.len(),
+                    noun,
+                    bound = shown(bound, bound),
+                    together
                 ),
                 evidence,
                 exits.sure.iter().chain(&exits.maybe).cloned().collect(),
             ));
         } else if stated < most_total {
-            checked.doubts.push(incomplete(format!(
-                "its {noun}s are {} m wide together by their stated widths, and {together}",
-                shown(stated, stated)
+            checked.doubts.push(incomplete(message!(
+                "its {noun}s are {stated} m wide together by their stated widths, and {together}",
+                noun,
+                stated = shown(stated, stated),
+                together
             )));
         }
     }
@@ -3468,7 +3618,11 @@ impl Judge<'_, '_> {
     #[allow(clippy::too_many_lines)]
     #[allow(clippy::too_many_lines)]
     fn travel(&self, space: &Object, use_: &Use<'_>, maximum: f64, checked: &mut Checked) {
-        let allows = format!("{} allows at most {maximum} m of travel", use_.name);
+        let allows = message!(
+            "{value} allows at most {maximum} m of travel",
+            value = use_.name,
+            maximum
+        );
         let escape = match self.escape(&space.id) {
             Ok(escape) => escape,
             Err(unavailable) => {
@@ -3482,14 +3636,16 @@ impl Judge<'_, '_> {
                 .compartment
                 .as_ref()
                 .map_or_else(String::new, |compartment| {
-                    format!(" and no door out of compartment {compartment}")
+                    message!(" and no door out of compartment {compartment}", compartment)
                 });
             checked.findings.push(finding(
                 self.rule,
                 &space.id,
-                format!(
-                    "has no exit via {}{door_out} to walk to; {allows}",
-                    self.declared.exits.relationship
+                message!(
+                    "has no exit via {relationship}{door_out} to walk to; {allows}",
+                    relationship = self.declared.exits.relationship,
+                    door_out,
+                    allows
                 ),
                 escape.targets.evidence.clone(),
                 Vec::new(),
@@ -3521,9 +3677,9 @@ impl Judge<'_, '_> {
                     }
                 };
                 if doors.sure.is_empty() && doors.maybe.is_empty() {
-                    checked.doubts.push(incomplete(format!(
-                        "{} reaches no door usable for escape to start from",
-                        space.id
+                    checked.doubts.push(incomplete(message!(
+                        "{space} reaches no door usable for escape to start from",
+                        space = space.id
                     )));
                     return;
                 }
@@ -3606,7 +3762,7 @@ impl Judge<'_, '_> {
             }
         }
         let from = |start: &Option<ObjectId>| match start {
-            Some(door) => format!("door {door}"),
+            Some(door) => message!("door {door}", door),
             None => "its farthest point".to_owned(),
         };
         if let Some((start, travel)) = &worst
@@ -3617,11 +3773,14 @@ impl Judge<'_, '_> {
             let place = travel
                 .at
                 .map(|point| origin.to_model(point))
-                .map(|[x, y]| format!(", around ({x:.2}, {y:.2}),"))
+                .map(|[x, y]| message!(", around ({x:.2}, {y:.2}),", x, y))
                 .unwrap_or_default();
             let none = match &escape.compartment {
                 None => "no exit".to_owned(),
-                Some(compartment) => format!("no exit or door out of compartment {compartment}"),
+                Some(compartment) => message!(
+                    "no exit or door out of compartment {compartment}",
+                    compartment
+                ),
             };
             let counting = if travel.weighed.is_empty() {
                 String::new()
@@ -3631,24 +3790,43 @@ impl Judge<'_, '_> {
                     .iter()
                     .map(|kind| self.declared.sections[*kind].name.as_str())
                     .collect();
-                format!(", counting the walk on {} by its factors", names.join(", "))
+                message!(
+                    ", counting the walk on {names} by its factors",
+                    names = names.listed(", ")
+                )
             };
             let message = if travel.lower.is_infinite() {
                 if start.is_none() {
-                    format!("part of it{place} reaches {none} walking; {allows}")
+                    message!(
+                        "part of it{place} reaches {none} walking; {allows}",
+                        place,
+                        none,
+                        allows
+                    )
                 } else {
-                    format!("{} reaches {none} walking; {allows}", from(start))
+                    message!(
+                        "{start} reaches {none} walking; {allows}",
+                        start = from(start),
+                        none,
+                        allows
+                    )
                 }
             } else {
-                format!(
-                    "{}{place} lies {} m from {} walking{counting}; {allows}",
-                    from(start),
-                    if travel.upper.is_finite() {
+                message!(
+                    "{start}{place} lies {travel} m from {goal} walking{counting}; {allows}",
+                    start = from(start),
+                    place,
+                    travel = if travel.upper.is_finite() {
                         shown(travel.lower, travel.upper)
                     } else {
-                        format!("at least {}", shown(travel.lower, travel.lower))
+                        message!(
+                            "at least {travel}",
+                            travel = shown(travel.lower, travel.lower)
+                        )
                     },
-                    escape.goal()
+                    goal = escape.goal(),
+                    counting,
+                    allows
                 )
             };
             let mut evidence = exits.evidence.clone();
@@ -3668,7 +3846,7 @@ impl Judge<'_, '_> {
         }
         let least = worst.map_or(0.0, |(_, travel)| travel.lower);
         let common = if common_counted {
-            format!(", its common path counting {shared} times")
+            message!(", its common path counting {shared} times", shared)
         } else {
             String::new()
         };
@@ -3679,20 +3857,24 @@ impl Judge<'_, '_> {
                 .iter()
                 .map(|kind: &usize| self.declared.sections[*kind].name.as_str())
                 .collect();
-            format!(
-                ", counting the walk on {} up to {multiplied} times{common}",
-                names.join(", ")
+            message!(
+                ", counting the walk on {names} up to {multiplied} times{common}",
+                names = names.listed(", "),
+                multiplied,
+                common
             )
         };
         checked.doubts.extend(doubts);
-        checked.doubts.push(incomplete(format!(
-            "the longest travel to {} is {} m walking{counted}, and {allows}",
-            escape.goal(),
-            if most.is_finite() {
+        checked.doubts.push(incomplete(message!(
+            "the longest travel to {goal} is {least} m walking{counted}, and {allows}",
+            goal = escape.goal(),
+            least = if most.is_finite() {
                 shown(least, most)
             } else {
-                format!("at least {}", shown(least, least))
-            }
+                message!("at least {least}", least = shown(least, least))
+            },
+            counted,
+            allows
         )));
     }
 
@@ -3792,8 +3974,9 @@ impl Judge<'_, '_> {
             Start::Door => {
                 let doors = self.start_doors(space)?;
                 if doors.sure.is_empty() && doors.maybe.is_empty() {
-                    return Err(incomplete(format!(
-                        "{space} reaches no door usable for escape to start from"
+                    return Err(incomplete(message!(
+                        "{space} reaches no door usable for escape to start from",
+                        space
                     )));
                 }
                 doors
@@ -4087,10 +4270,10 @@ impl Judge<'_, '_> {
         if near.is_empty() {
             return Ok(plain);
         }
-        Err(incomplete(format!(
-            "the farthest point of {space} is measured on the plain walk only, and a walk may \
-             have to keep out of {}",
-            near.join(", ")
+        Err(incomplete(message!(
+            "the farthest point of {space} is measured on the plain walk only, and a walk may have to keep out of {near}",
+            space,
+            near = near.listed(", ")
         )))
     }
 
@@ -4159,8 +4342,10 @@ impl Judge<'_, '_> {
                     evidence: vec![cut_off.completeness().evidence().clone()],
                 })
             }
-            Err(error) => Err(incomplete(format!(
-                "the farthest point of {space} from an exit: {error}"
+            Err(error) => Err(incomplete(message!(
+                "the farthest point of {space} from an exit: {error}",
+                space,
+                error
             ))),
         }
     }
@@ -4279,12 +4464,14 @@ impl Judge<'_, '_> {
                 })
             }
             Err(error) => Err(incomplete(if avoided.is_empty() {
-                format!("walking from {from} to an exit: {error}")
+                message!("walking from {from} to an exit: {error}", from, error)
             } else {
                 let names: Vec<String> = avoided.iter().map(ToString::to_string).collect();
-                format!(
-                    "walking from {from} to an exit around {}: {error}",
-                    names.join(", ")
+                message!(
+                    "walking from {from} to an exit around {names}: {error}",
+                    from,
+                    names = names.listed(", "),
+                    error
                 )
             })),
         }

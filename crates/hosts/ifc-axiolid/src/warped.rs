@@ -738,10 +738,11 @@ impl Search {
                     && self.shifts(&middle, &shifts, &near).is_none()
                 {
                     let [x, y, z] = middle.corners[0];
-                    return Err(format!(
-                        "near ({x:.3}, {y:.3}, {z:.3}) another operand's face lies along the \
-                         warped one, or less than the warp is left beside it, so whether \
-                         material stands there is open"
+                    return Err(message!(
+                        "near ({x:.3}, {y:.3}, {z:.3}) another operand's face lies along the warped one, or less than the warp is left beside it, so whether material stands there is open",
+                        x,
+                        y,
+                        z
                     ));
                 }
                 cell.halved()

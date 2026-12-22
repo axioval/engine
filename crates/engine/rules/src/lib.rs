@@ -1,6 +1,18 @@
 //! Built-in trusted source-neutral rule capabilities.
 #![forbid(unsafe_code)]
 
+// `message!`, the wording of every message, in scope throughout.
+#[macro_use(message)]
+extern crate axioval_ir;
+
+/// This crate's message catalogue, for a host to compile
+/// ([`axioval_ir::wording::Catalogue`]).
+pub const MESSAGES: axioval_ir::wording::CatalogueFiles = axioval_ir::wording::CatalogueFiles {
+    owner: "axioval-rules",
+    en: include_str!("../messages/en.json"),
+    de: include_str!("../messages/de.json"),
+};
+
 use axioval_engine::{CapabilityRegistry, EngineError};
 
 mod accessible_route;

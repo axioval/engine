@@ -1,6 +1,7 @@
 //! Parking bays: their size along their own axes, their orientation to the
 //! aisle and the obstructions allowed at their ends and sides.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
@@ -175,8 +176,10 @@ impl Allowed {
             "none" => Ok(0),
             "one" => Ok(1),
             "both" => Ok(2),
-            other => Err(invalid(format!(
-                "{name} `{other}` is unsupported; use `none`, `one` or `both`"
+            other => Err(invalid(message!(
+                "{name} `{other}` is unsupported; use `none`, `one` or `both`",
+                name,
+                other
             ))),
         }
     }
@@ -221,10 +224,7 @@ impl State {
         match value {
             "unclear" => Ok(Self::Unclear),
             other => Alignment::parse(other).map(Self::of).map_err(|_| {
-                invalid(format!(
-                    "orientation state `{other}` is unsupported; use `parallel`, \
-                         `perpendicular`, `angled` or `unclear`"
-                ))
+                invalid(message!("orientation state `{other}` is unsupported; use `parallel`, `perpendicular`, `angled` or `unclear`", other))
             }),
         }
     }
@@ -341,8 +341,8 @@ fn length_of(parameters: &Parameters<'_>, name: &str) -> Result<Option<f64>, Una
     match parameters.quantity(name)? {
         None => Ok(None),
         Some((value, QuantityDimension::Length)) if value >= 0.0 => Ok(Some(value)),
-        Some((_, QuantityDimension::Length)) => Err(invalid(format!("{name} is negative"))),
-        Some(_) => Err(invalid(format!("{name} must be a length"))),
+        Some((_, QuantityDimension::Length)) => Err(invalid(message!("{name} is negative", name))),
+        Some(_) => Err(invalid(message!("{name} must be a length", name))),
     }
 }
 
@@ -356,7 +356,7 @@ fn states<T: Ord>(
         return Ok(None);
     };
     if values.is_empty() {
-        return Err(invalid(format!("{name} states nothing")));
+        return Err(invalid(message!("{name} states nothing", name)));
     }
     values
         .iter()
@@ -375,7 +375,7 @@ pub(crate) fn parse<'a>(parameters: &Parameters<'a>) -> Result<Config<'a>, Unava
         if let (Some(low), Some(high)) = (low, high)
             && low > high
         {
-            return Err(invalid(format!("min_{name} exceeds max_{name}")));
+            return Err(invalid(message!("min_{name} exceeds max_{name}", name)));
         }
         Ok((low, high))
     };
@@ -383,8 +383,9 @@ pub(crate) fn parse<'a>(parameters: &Parameters<'a>) -> Result<Config<'a>, Unava
         "findings" => Applies::Findings,
         "filter" => Applies::Filter,
         other => {
-            return Err(invalid(format!(
-                "applies_when `{other}` is unsupported; use `findings` or `filter`"
+            return Err(invalid(message!(
+                "applies_when `{other}` is unsupported; use `findings` or `filter`",
+                other
             )));
         }
     };
@@ -581,7 +582,7 @@ impl<'a> Services<'a> {
         let missing = |what: &str| {
             (
                 NotEvaluatedReason::MissingService,
-                format!("{what} service is not registered"),
+                message!("{what} service is not registered", what),
             )
         };
         let axes = config.sized() || config.orientation.is_some() || config.obstructions.is_some();
@@ -963,13 +964,16 @@ impl Bay<'_, '_> {
                 let mut reasons = oriented.reasons.clone();
                 reasons.sort();
                 reasons.dedup();
-                why.push(format!(
-                    "its orientation may be {} ({})",
-                    names.join(" or "),
-                    reasons.join("; ")
+                why.push(message!(
+                    "its orientation may be {names} ({reasons})",
+                    names = names.listed(" or "),
+                    reasons = reasons.listed("; ")
                 ));
             }
-            said.push(format!("orientation {}", names.join(" or ")));
+            said.push(message!(
+                "orientation {names}",
+                names = names.listed(" or ")
+            ));
             evidence.extend(oriented.evidence.iter().cloned());
             applies = applies.and(answer);
         }
@@ -987,41 +991,50 @@ impl Bay<'_, '_> {
                     if answer == Tri::Maybe {
                         let mut reasons = counted.unknown.clone();
                         if !count.open.is_empty() {
-                            reasons.push(format!("{} may obstruct them", list(&count.open)));
+                            reasons.push(message!(
+                                "{open} may obstruct them",
+                                open = list(&count.open)
+                            ));
                         }
-                        why.push(format!(
-                            "{} of its {label} may be obstructed ({})",
-                            possible
+                        why.push(message!(
+                            "{count_name} of its {label} may be obstructed ({reasons})",
+                            count_name = possible
                                 .iter()
                                 .map(|count| count_name(*count))
                                 .collect::<Vec<_>>()
-                                .join(" or "),
-                            reasons.join("; ")
+                                .listed(" or "),
+                            label,
+                            reasons = reasons.listed("; ")
                         ));
                     }
                     evidence.extend(counted.evidence.iter().cloned());
                     (answer, possible)
                 }
                 Some(Err((_, message))) => {
-                    why.push(format!("its obstructed {label} are unknown: {message}"));
+                    why.push(message!(
+                        "its obstructed {label} are unknown: {message}",
+                        label,
+                        message
+                    ));
                     (Tri::Maybe, (0..=2).collect())
                 }
                 None => (Tri::Maybe, (0..=2).collect()),
             };
-            said.push(format!(
-                "{label} obstructed {}",
-                possible
+            said.push(message!(
+                "{label} obstructed {count_name}",
+                label,
+                count_name = possible
                     .iter()
                     .map(|count| count_name(*count))
                     .collect::<Vec<_>>()
-                    .join(" or ")
+                    .listed(" or ")
             ));
             applies = applies.and(answer);
         }
         Filtering {
             applies,
-            states: said.join(", "),
-            why: why.join("; "),
+            states: said.listed(", "),
+            why: why.listed("; "),
             evidence,
         }
     }
@@ -1043,7 +1056,7 @@ impl Bay<'_, '_> {
                 return vec![Sized {
                     measured: Err((
                         NotEvaluatedReason::IncompleteEvidence,
-                        format!("its own axes are unknown: {reason}"),
+                        message!("its own axes are unknown: {reason}", reason),
                     )),
                     bounds: (None, None),
                 }];
@@ -1057,7 +1070,7 @@ impl Bay<'_, '_> {
         .filter(|(_, _, (low, high))| low.is_some() || high.is_some())
         .map(|(name, measured, bounds)| Sized {
             measured: Ok((
-                format!("{name} along the bay's own axes"),
+                message!("{name} along the bay's own axes", name),
                 measured,
                 vec![rectangle.evidence().clone()],
             )),
@@ -1110,7 +1123,7 @@ impl Bay<'_, '_> {
         let mut unknown: Vec<String> = aisles
             .blind
             .iter()
-            .map(|aisle| format!("{aisle} has no readable extent and may be near"))
+            .map(|aisle| message!("{aisle} has no readable extent and may be near", aisle))
             .collect();
         let mut evidence = vec![own.evidence().clone()];
         let mut seen = Vec::new();
@@ -1121,7 +1134,11 @@ impl Bay<'_, '_> {
                     within
                 }
                 Err((_, message)) => {
-                    unknown.push(format!("whether {aisle} is near is unknown: {message}"));
+                    unknown.push(message!(
+                        "whether {aisle} is near is unknown: {message}",
+                        aisle,
+                        message
+                    ));
                     continue;
                 }
             };
@@ -1143,7 +1160,10 @@ impl Bay<'_, '_> {
             }
             if holds.possible() {
                 unknown.push(why.unwrap_or_else(|| {
-                    format!("{aisle} may be the aisle: it is near or selected only possibly")
+                    message!(
+                        "{aisle} may be the aisle: it is near or selected only possibly",
+                        aisle
+                    )
                 }));
             }
             seen.push(aisle.clone());
@@ -1151,23 +1171,25 @@ impl Bay<'_, '_> {
         if !unknown.is_empty() {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "whether the bay is {} to an aisle is unknown: {}",
-                    wanted.name(),
-                    unknown.join("; ")
+                message!(
+                    "whether the bay is {wanted} to an aisle is unknown: {unknown}",
+                    wanted = wanted.name(),
+                    unknown = unknown.listed("; ")
                 ),
             ));
         }
         let message = if seen.is_empty() {
-            format!(
-                "no aisle lies within {reach} m of the bay, so it is not {} to one",
-                wanted.name()
+            message!(
+                "no aisle lies within {reach} m of the bay, so it is not {wanted} to one",
+                reach,
+                wanted = wanted.name()
             )
         } else {
-            format!(
-                "the bay is not {} to any aisle within {reach} m, within {} degrees",
-                wanted.name(),
-                orientation.tolerance
+            message!(
+                "the bay is not {wanted} to any aisle within {reach} m, within {tolerance} degrees",
+                wanted = wanted.name(),
+                reach,
+                tolerance = orientation.tolerance
             )
         };
         Ok(Some((message, evidence, seen)))
@@ -1212,7 +1234,10 @@ impl Bay<'_, '_> {
         for blind in &references.blind {
             if blind != self.id() {
                 open = true;
-                reasons.push(format!("{blind} has no readable extent and may be near"));
+                reasons.push(message!(
+                    "{blind} has no readable extent and may be near",
+                    blind
+                ));
             }
         }
         // States surely given, and states uncertain ones might give.
@@ -1226,7 +1251,11 @@ impl Bay<'_, '_> {
                 }
                 Err((_, message)) => {
                     open = true;
-                    reasons.push(format!("whether {other} is near is unknown: {message}"));
+                    reasons.push(message!(
+                        "whether {other} is near is unknown: {message}",
+                        other,
+                        message
+                    ));
                     continue;
                 }
             };
@@ -1290,7 +1319,11 @@ impl Bay<'_, '_> {
                 decided.insert(sure[0]);
             } else {
                 if present == Tri::Maybe {
-                    reasons.push(format!("{other} may be a {what} within reach"));
+                    reasons.push(message!(
+                        "{other} may be a {what} within reach",
+                        other,
+                        what
+                    ));
                 }
                 maybe.extend(possible);
             }
@@ -1337,8 +1370,9 @@ impl Bay<'_, '_> {
         let mut unplaced = blind;
         let mut unknown = Vec::new();
         if blind > 0 {
-            unknown.push(format!(
-                "{blind} obstacle(s) have no readable extent and may stand anywhere"
+            unknown.push(message!(
+                "{blind} obstacle(s) have no readable extent and may stand anywhere",
+                blind
             ));
         }
         let mut evidence = Vec::new();
@@ -1353,7 +1387,11 @@ impl Bay<'_, '_> {
                 }
                 Err((_, message)) => {
                     unplaced += 1;
-                    unknown.push(format!("whether {obstacle} is near is unknown: {message}"));
+                    unknown.push(message!(
+                        "whether {obstacle} is near is unknown: {message}",
+                        obstacle,
+                        message
+                    ));
                 }
             }
         }
@@ -1368,7 +1406,7 @@ impl Bay<'_, '_> {
         let long = own.long_axis().map_err(|reason| {
             (
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("its ends and sides are unknown: {reason}"),
+                message!("its ends and sides are unknown: {reason}", reason),
             )
         })?;
         evidence.push(own.evidence().clone());
@@ -1414,7 +1452,11 @@ impl Bay<'_, '_> {
                 Ok(theirs) => theirs,
                 Err((_, message)) => {
                     unplaced += 1;
-                    unknown.push(format!("where {obstacle} stands is unknown: {message}"));
+                    unknown.push(message!(
+                        "where {obstacle} stands is unknown: {message}",
+                        obstacle,
+                        message
+                    ));
                     continue;
                 }
             };
@@ -1443,18 +1485,21 @@ impl Bay<'_, '_> {
         } else {
             let mut reasons = unknown.clone();
             if !maybe_inside.is_empty() {
-                reasons.push(format!("{} may stand within the bay", list(&maybe_inside)));
+                reasons.push(message!(
+                    "{maybe_inside} may stand within the bay",
+                    maybe_inside = list(&maybe_inside)
+                ));
             }
             Some(Counting {
                 counted: within,
                 allowed: 0,
-                found: format!(
-                    "{} within the bay, past none of its edges",
-                    names(&inside, "stands", "stand")
+                found: message!(
+                    "{inside} within the bay, past none of its edges",
+                    inside = names(&inside, "stands", "stand")
                 ),
-                open: format!(
-                    "whether an obstacle stands within the bay is unknown: {}",
-                    reasons.join("; ")
+                open: message!(
+                    "whether an obstacle stands within the bay is unknown: {reasons}",
+                    reasons = reasons.listed("; ")
                 ),
                 related: inside,
                 evidence: evidence.clone(),
@@ -1506,21 +1551,26 @@ fn counts(obstructions: &Obstructions<'_>, counted: &Counted) -> Vec<Counting> {
         let Some(allowed) = allowed else { continue };
         let mut reasons = counted.unknown.clone();
         if !count.open.is_empty() {
-            reasons.push(format!("{} may obstruct them", list(&count.open)));
+            reasons.push(message!(
+                "{open} may obstruct them",
+                open = list(&count.open)
+            ));
         }
         counts.push(Counting {
             counted: (count.surely, count.most),
             allowed: allowed.0,
-            found: format!(
-                "{} of its {label} obstructed by {}, {} allowed",
-                count.surely,
-                list(&count.related),
-                allowed.name()
+            found: message!(
+                "{surely} of its {label} obstructed by {related}, {allowed} allowed",
+                surely = count.surely,
+                label,
+                related = list(&count.related),
+                allowed = allowed.name()
             ),
-            open: format!(
-                "how many of its {label} are obstructed is unknown, {} allowed: {}",
-                allowed.name(),
-                reasons.join("; ")
+            open: message!(
+                "how many of its {label} are obstructed is unknown, {allowed} allowed: {reasons}",
+                label,
+                allowed = allowed.name(),
+                reasons = reasons.listed("; ")
             ),
             related: count.related.clone(),
             evidence: counted.evidence.clone(),
@@ -1574,10 +1624,10 @@ pub(crate) fn centre_angle(
     let distance = d[0].hypot(d[1]);
     let error = own.centre_radius_metres() + theirs.centre_radius_metres();
     if distance <= error {
-        return Err(format!(
-            "the centres of {} and {} are too close to tell where one lies from the other",
-            own.object(),
-            theirs.object()
+        return Err(message!(
+            "the centres of {object} and {object_2} are too close to tell where one lies from the other",
+            object = own.object(),
+            object_2 = theirs.object()
         ));
     }
     let along = d[0].mul_add(along_axis[0], d[1] * along_axis[1]).abs();
@@ -1656,8 +1706,13 @@ fn rectangle_of(
     service: &PlanSpanServiceHandle,
     object: &ObjectId,
 ) -> Result<PlanRectangle, String> {
-    rectangle(service, object)
-        .map_err(|(_, message)| format!("the axes of {object} are unknown: {message}"))
+    rectangle(service, object).map_err(|(_, message)| {
+        message!(
+            "the axes of {object} are unknown: {message}",
+            object,
+            message
+        )
+    })
 }
 
 /// A measured length against inclusive bounds.
@@ -1689,13 +1744,13 @@ fn list(objects: &[ObjectId]) -> String {
         .iter()
         .map(ToString::to_string)
         .collect::<Vec<_>>()
-        .join(", ")
+        .listed(", ")
 }
 
 fn names(objects: &[ObjectId], one: &str, many: &str) -> String {
-    format!(
-        "{} {}",
-        list(objects),
-        if objects.len() == 1 { one } else { many }
+    message!(
+        "{objects} {many}",
+        objects = list(objects),
+        many = if objects.len() == 1 { one } else { many }
     )
 }

@@ -15,6 +15,7 @@ mod template;
 
 pub(crate) use measured::RowMeasures;
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{LazyLock, Mutex, PoisonError};
 
@@ -156,8 +157,10 @@ impl Measure {
             "straight" => Ok(Self::Straight),
             "closest" => Ok(Self::Closest),
             "walking" => Ok(Self::Walking),
-            other => Err(invalid(format!(
-                "{row}: measure `{other}` is unsupported (straight, closest, walking)"
+            other => Err(invalid(message!(
+                "{row}: measure `{other}` is unsupported (straight, closest, walking)",
+                row,
+                other
             ))),
         }
     }
@@ -199,6 +202,7 @@ pub(crate) struct Declared<'a> {
 /// # Errors
 ///
 /// An invalid declaration.
+#[allow(clippy::too_many_lines)]
 pub(crate) fn declaration(rule: &CompiledRule) -> Result<Declared<'_>, Unavailable> {
     let parameters = Parameters(rule);
     let table = parameters
@@ -207,36 +211,48 @@ pub(crate) fn declaration(rule: &CompiledRule) -> Result<Declared<'_>, Unavailab
     let mut rows = Vec::new();
     for (index, row) in table.into_iter().enumerate() {
         let name = match row.text("label")? {
-            Some(label) => format!("row {index} ({label})"),
-            None => format!("row {index}"),
+            Some(label) => message!(
+                "row {index} ({label})",
+                index,
+                label = axioval_ir::wording::Verbatim(label)
+            ),
+            None => message!("row {index}", index),
         };
         let measure = Measure::parse(&name, row.text("measure")?)?;
         let bound = |column: &str| -> Result<Option<f64>, Unavailable> {
             match row.number(column)? {
-                Some(value) if value < 0.0 => {
-                    Err(invalid(format!("{name}: `{column}` must not be negative")))
-                }
+                Some(value) if value < 0.0 => Err(invalid(message!(
+                    "{name}: `{column}` must not be negative",
+                    name,
+                    column
+                ))),
                 other => Ok(other),
             }
         };
         let (minimum, maximum) = (bound("minimum")?, bound("maximum")?);
         match (minimum, maximum) {
             (None, None) => {
-                return Err(invalid(format!("{name} states no `minimum` or `maximum`")));
+                return Err(invalid(message!(
+                    "{name} states no `minimum` or `maximum`",
+                    name
+                )));
             }
             (Some(minimum), Some(maximum)) if minimum > maximum => {
-                return Err(invalid(format!("{name}: `minimum` exceeds `maximum`")));
+                return Err(invalid(message!(
+                    "{name}: `minimum` exceeds `maximum`",
+                    name
+                )));
             }
             _ => {}
         }
         rows.push(Row {
             from: row
                 .selector("from")?
-                .ok_or_else(|| invalid(format!("{name} has no `from`")))?
+                .ok_or_else(|| invalid(message!("{name} has no `from`", name)))?
                 .clone(),
             to: row
                 .selector("to")?
-                .ok_or_else(|| invalid(format!("{name} has no `to`")))?
+                .ok_or_else(|| invalid(message!("{name} has no `to`", name)))?
                 .clone(),
             measure,
             same_storey: row.boolean("same_storey")?.unwrap_or(false),
@@ -337,7 +353,7 @@ impl Distance {
 pub(crate) fn missing(service: &str) -> Unavailable {
     (
         NotEvaluatedReason::MissingService,
-        format!("{service} service is not registered"),
+        message!("{service} service is not registered", service),
     )
 }
 
@@ -361,7 +377,14 @@ pub(crate) fn measure_pair(
                 .ok_or_else(|| missing("plan-span"))?;
             let length = spans
                 .measure_span(first, second, PlanSpan::Centres)
-                .map_err(|error| incomplete(format!("{first} to {second}: {error}")))?;
+                .map_err(|error| {
+                    incomplete(message!(
+                        "{first} to {second}: {error}",
+                        first,
+                        second,
+                        error
+                    ))
+                })?;
             Ok(Distance::Between(
                 length.lower_metres(),
                 length.upper_metres(),
@@ -378,11 +401,20 @@ pub(crate) fn measure_pair(
                 ProximityProjection::Minimum3d,
             )
             .and_then(|request| proximity.measure_distance(&request))
-            .map_err(|error| incomplete(format!("{first} to {second}: {error}")))?;
+            .map_err(|error| {
+                incomplete(message!(
+                    "{first} to {second}: {error}",
+                    first,
+                    second,
+                    error
+                ))
+            })?;
             let (lower, upper) = SolidDistance::between(context, &distance).interval();
             if !(lower.is_finite() && upper.is_finite()) {
-                return Err(incomplete(format!(
-                    "{first} to {second}: the bodies have no closest distance"
+                return Err(incomplete(message!(
+                    "{first} to {second}: the bodies have no closest distance",
+                    first,
+                    second
                 )));
             }
             Ok(Distance::Between(lower, upper, distance.evidence().clone()))
@@ -407,41 +439,43 @@ pub(crate) fn representative_point(
         .ok_or_else(|| missing("vertical-extent"))?;
     let centre = spans
         .measure_centre(object)
-        .map_err(|error| incomplete(format!("the centre of {object}: {error}")))?;
+        .map_err(|error| incomplete(message!("the centre of {object}: {error}", object, error)))?;
     if !centre.is_exact() {
-        return Err(incomplete(format!(
-            "the centre of {object} is known only within {} m, so no route starts or ends \
-             there",
-            shown(centre.radius_metres(), centre.radius_metres())
+        return Err(incomplete(message!(
+            "the centre of {object} is known only within {radius_metres} m, so no route starts or ends there",
+            object,
+            radius_metres = shown(centre.radius_metres(), centre.radius_metres())
         )));
     }
     match centre.placement() {
         CentrePlacement::Inside => {}
         CentrePlacement::Outside => {
-            return Err(incomplete(format!(
-                "the centre of {object} lies outside its footprint, so it has no \
-                 representative point to walk from"
+            return Err(incomplete(message!(
+                "the centre of {object} lies outside its footprint, so it has no representative point to walk from",
+                object
             )));
         }
         CentrePlacement::Undecided => {
-            return Err(incomplete(format!(
-                "the centre of {object} lies on its footprint's boundary"
+            return Err(incomplete(message!(
+                "the centre of {object} lies on its footprint's boundary",
+                object
             )));
         }
     }
     let extent = extents
         .measure_vertical_extent(object)
-        .map_err(|error| incomplete(format!("the floor of {object}: {error}")))?;
+        .map_err(|error| incomplete(message!("the floor of {object}: {error}", object, error)))?;
     let floor = extent.bottom();
     if !floor.is_exact() {
-        return Err(incomplete(format!(
-            "the floor of {object} lies {} m high, not at one elevation",
-            shown(floor.lower_metres(), floor.upper_metres())
+        return Err(incomplete(message!(
+            "the floor of {object} lies {upper_metres} m high, not at one elevation",
+            object,
+            upper_metres = shown(floor.lower_metres(), floor.upper_metres())
         )));
     }
     let [x, y] = centre.point();
     let point = MetricPoint::try_new(object.clone(), [x, y, floor.lower_metres()])
-        .map_err(|error| incomplete(format!("the centre of {object}: {error}")))?;
+        .map_err(|error| incomplete(message!("the centre of {object}: {error}", object, error)))?;
     Ok((
         point,
         vec![centre.evidence().clone(), extent.evidence().clone()],
@@ -668,9 +702,9 @@ impl Judge<'_, '_> {
         let mine = if row.same_storey {
             let (mine, evidence) = self.storey(&space.id)?;
             if mine.is_empty() {
-                return Err(incomplete(format!(
-                    "{} is on no storey, so no destination shares it",
-                    space.id
+                return Err(incomplete(message!(
+                    "{space} is on no storey, so no destination shares it",
+                    space = space.id
                 )));
             }
             Some((mine, evidence))
@@ -698,9 +732,10 @@ impl Judge<'_, '_> {
                 Selection::NoMatch => continue,
                 Selection::Match => {}
                 Selection::NotEvaluated(_, why) => {
-                    doubts.push(format!(
-                        "whether `to` picks {} is undecided: {why}",
-                        object.id
+                    doubts.push(message!(
+                        "whether `to` picks {object} is undecided: {why}",
+                        object = object.id,
+                        why
                     ));
                 }
             }
@@ -712,7 +747,11 @@ impl Judge<'_, '_> {
                         evidence.extend(theirs);
                     }
                     Err((_, why)) => {
-                        doubts.push(format!("the storey of {} is unknown: {why}", object.id));
+                        doubts.push(message!(
+                            "the storey of {object} is unknown: {why}",
+                            object = object.id,
+                            why
+                        ));
                     }
                 }
             }
@@ -723,16 +762,18 @@ impl Judge<'_, '_> {
                         evidence: cited, ..
                     })) => evidence.extend(cited),
                     Ok(Some(Link::Maybe(why))) | Err(why) => {
-                        doubts.push(format!(
-                            "whether {} has direct access to {} is unknown: {why}",
-                            space.id, object.id
+                        doubts.push(message!(
+                            "whether {space} has direct access to {object} is unknown: {why}",
+                            space = space.id,
+                            object = object.id,
+                            why
                         ));
                     }
                 }
             }
             candidates.push(Candidate {
                 id: object.id.clone(),
-                doubt: (!doubts.is_empty()).then(|| doubts.join("; ")),
+                doubt: (!doubts.is_empty()).then(|| doubts.listed("; ")),
                 evidence,
             });
         }
@@ -898,7 +939,11 @@ impl Judge<'_, '_> {
                 Ok(NearestTargetOutcome::Unreachable(unreachable)) => Ok(Walked::Unreachable(
                     unreachable.completeness().evidence().clone(),
                 )),
-                Err(error) => Err(incomplete(format!("walking from {space}: {error}"))),
+                Err(error) => Err(incomplete(message!(
+                    "walking from {space}: {error}",
+                    space,
+                    error
+                ))),
             }
         };
         let upper = if sure.is_empty() {
@@ -957,7 +1002,10 @@ impl Judge<'_, '_> {
         let candidates = self
             .candidates(space, index, row)
             .map_err(|(reason, message)| {
-                (reason, format!("space-distance {}: {message}", row.name))
+                (
+                    reason,
+                    message!("space-distance {row}: {message}", row = row.name, message),
+                )
             })?;
         let nearest = match row.measure {
             Measure::Straight | Measure::Closest => {
@@ -973,11 +1021,13 @@ impl Judge<'_, '_> {
             let mut evidence = cited.clone();
             evidence.push(distance.evidence().clone());
             Some(Finding {
-                words: format!(
-                    "{id} is {} m away {}; {} requires at least {minimum} m",
-                    shown(distance.lower(), distance.upper()),
-                    row.measure.describe(),
-                    row.name
+                words: message!(
+                    "{id} is {distance} m away {describe}; {row} requires at least {minimum} m",
+                    id,
+                    distance = shown(distance.lower(), distance.upper()),
+                    describe = row.measure.describe(),
+                    row = row.name,
+                    minimum
                 ),
                 related: vec![id.clone()],
                 evidence,
@@ -998,33 +1048,36 @@ impl Judge<'_, '_> {
 fn undecided(row: &Row, nearest: &Nearest) -> Unavailable {
     let (most, least) = (nearest.most, nearest.least);
     let bounds = match (row.minimum, row.maximum) {
-        (Some(minimum), Some(maximum)) => format!("between {minimum} and {maximum} m"),
-        (Some(minimum), None) => format!("at least {minimum} m"),
-        (None, Some(maximum)) => format!("at most {maximum} m"),
+        (Some(minimum), Some(maximum)) => {
+            message!("between {minimum} and {maximum} m", minimum, maximum)
+        }
+        (Some(minimum), None) => message!("at least {minimum} m", minimum),
+        (None, Some(maximum)) => message!("at most {maximum} m", maximum),
         (None, None) => unreachable!("a row states a bound"),
     };
     let shown_most = if most.is_finite() {
-        format!("at most {} m", shown(most, most))
+        message!("at most {most} m", most = shown(most, most))
     } else {
         "unknown".to_owned()
     };
     let mut doubts = nearest.doubts.clone();
     if doubts.is_empty() {
-        doubts.push(format!(
-            "it is known only to lie {} m away",
-            shown(least, most)
+        doubts.push(message!(
+            "it is known only to lie {most} m away",
+            most = shown(least, most)
         ));
     }
     doubts.sort();
     doubts.dedup();
     (
         nearest.reason.clone(),
-        format!(
-            "space-distance {}: the nearest destination is {shown_most} {}, {bounds} required, \
-             and {}",
-            row.name,
-            row.measure.describe(),
-            doubts.join("; ")
+        message!(
+            "space-distance {row}: the nearest destination is {shown_most} {describe}, {bounds} required, and {doubts}",
+            row = row.name,
+            shown_most,
+            describe = row.measure.describe(),
+            bounds,
+            doubts = doubts.listed("; ")
         ),
     )
 }
@@ -1043,14 +1096,17 @@ fn too_far(row: &Row, candidates: &[Candidate], nearest: &Nearest, maximum: f64)
     let filters = if filters.is_empty() {
         String::new()
     } else {
-        format!(" {}", filters.join(" "))
+        message!(" {filters}", filters = filters.listed(" "))
     };
     let mut evidence = Vec::new();
     let (words, related) = if candidates.is_empty() {
         (
-            format!(
-                "has no destination{filters}; {} requires one within {maximum} m {how}",
-                row.name
+            message!(
+                "has no destination{filters}; {row} requires one within {maximum} m {how}",
+                filters,
+                row = row.name,
+                maximum,
+                how
             ),
             Vec::new(),
         )
@@ -1058,22 +1114,27 @@ fn too_far(row: &Row, candidates: &[Candidate], nearest: &Nearest, maximum: f64)
         evidence.extend(cited.iter().cloned());
         evidence.push(distance.evidence().clone());
         (
-            format!(
-                "the nearest destination{filters}, {id}, is {} m away {how}; {} allows at \
-                 most {maximum} m",
-                shown(distance.lower(), distance.upper()),
-                row.name
+            message!(
+                "the nearest destination{filters}, {id}, is {distance} m away {how}; {row} allows at most {maximum} m",
+                filters,
+                id,
+                distance = shown(distance.lower(), distance.upper()),
+                how,
+                row = row.name,
+                maximum
             ),
             vec![id.clone()],
         )
     } else {
         evidence.extend(nearest.blocked.iter().cloned());
         (
-            format!(
-                "reaches none of its {} destination(s){filters} {how}; {} requires one \
-                 within {maximum} m",
-                candidates.len(),
-                row.name
+            message!(
+                "reaches none of its {candidates} destination(s){filters} {how}; {row} requires one within {maximum} m",
+                candidates = candidates.len(),
+                filters,
+                how,
+                row = row.name,
+                maximum
             ),
             candidates
                 .iter()

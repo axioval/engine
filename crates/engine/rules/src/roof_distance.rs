@@ -39,7 +39,7 @@ fn proximity_error(error: &ProximityError) -> Unavailable {
         | ProximityError::UnsupportedProjection => NotEvaluatedReason::BackendUnavailable,
         _ => NotEvaluatedReason::InvalidEvidence,
     };
-    (reason, format!("proximity: {error}"))
+    (reason, message!("proximity: {error}", error))
 }
 
 /// A line's distance from the object, and what it was measured from.
@@ -109,7 +109,7 @@ fn measured_lines(
                 let why = if selected {
                     line.why(roof)
                 } else {
-                    format!("whether {roof} is one of `roofs` is undecided")
+                    message!("whether {roof} is one of `roofs` is undecided", roof)
                 };
                 possible.push((measured, why));
             }
@@ -137,9 +137,11 @@ fn nearest(
             None => Ok((Measurement::Absent { locator }, Citation::default())),
             Some((line, why)) => Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "no line of the roofs is surely a {name}, and the line {} may be one: {why}",
-                    line.place
+                message!(
+                    "no line of the roofs is surely a {name}, and the line {place} may be one: {why}",
+                    name,
+                    place = line.place,
+                    why
                 ),
             )),
         };
@@ -147,9 +149,11 @@ fn nearest(
     if let Some((line, why)) = possible.iter().find(|(line, _)| line.lower < least_upper) {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "the line {} may be a {name} nearer than the nearest that surely is: {why}",
-                line.place
+            message!(
+                "the line {place} may be a {name} nearer than the nearest that surely is: {why}",
+                place = line.place,
+                name,
+                why
             ),
         ));
     }

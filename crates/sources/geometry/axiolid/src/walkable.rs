@@ -275,7 +275,13 @@ fn overlay_soups(
         FillRule::NonZero,
         overlay_tolerance()?,
     )
-    .map_err(|error| format!("plan {operation:?} failed: {}", error.described()))?;
+    .map_err(|error| {
+        message!(
+            "plan {operation} failed: {described}",
+            operation = format!("{:?}", operation),
+            described = error.described()
+        )
+    })?;
     Ok(Plan {
         polygons: result.polygons,
     })
@@ -505,7 +511,7 @@ fn snapped_union(
         .map(|result| result.polygons)
         .map_err(|refusal| match refusal {
             PlanarRefusal::Overlay(error) => Ok(error),
-            budget => Err(format!("plan Union failed: {budget}")),
+            budget => Err(message!("plan Union failed: {budget}", budget)),
         })
     };
     let mut refusal = None;
@@ -525,7 +531,7 @@ fn snapped_union(
     }
     Err(refusal.map_or_else(
         || "no snapping tolerance".to_owned(),
-        |error| format!("plan Union failed: {error:?}"),
+        |error| message!("plan Union failed: {error}", error = format!("{:?}", error)),
     ))
 }
 
@@ -610,10 +616,7 @@ pub(crate) fn band_footprint(
         let reaching =
             |(bottom, top): (f64, f64)| bottom <= lo + ON_SURFACE && top > lo + ON_SURFACE;
         for piece in solid_pieces(mesh, reaching).ok_or_else(|| {
-            format!(
-                "{object} reaches below the headroom band but is not a closed solid, so \
-                     what it occupies in the band is undecided"
-            )
+            message!("{object} reaches below the headroom band but is not a closed solid, so what it occupies in the band is undecided", object)
         })? {
             let [a, b, c] = faces[piece];
             let clipped = clip_z(&[a, b, c], lo, true);
@@ -626,7 +629,13 @@ pub(crate) fn band_footprint(
     let tolerances = snapping_tolerances(crossings.iter().chain(&above))?;
     snapped_union(&crossings, &above, &tolerances)
         .map(|plan| plan.moved(origin))
-        .map_err(|error| format!("the band footprint of {object} failed: {error}"))
+        .map_err(|error| {
+            message!(
+                "the band footprint of {object} failed: {error}",
+                object,
+                error
+            )
+        })
 }
 
 /// Coordinates from which a footprint is taken in a plan frame of its own
@@ -696,10 +705,7 @@ pub(crate) fn solid_column(
     }
     let straddling =
         solid_pieces(mesh, |(bottom, top)| bottom < level && level < top).ok_or_else(|| {
-            format!(
-                "{object} reaches into the band but is not a closed solid, so what it surely \
-                 occupies there is undecided"
-            )
+            message!("{object} reaches into the band but is not a closed solid, so what it surely occupies there is undecided", object)
         })?;
     let origin = local_origin(&min);
     let faces = local_faces(mesh, origin);
@@ -734,10 +740,15 @@ pub(crate) fn solid_column(
     }
     let section_tolerances = snapping_tolerances(&above)?;
     let section = snapped_union(&[], &above, &section_tolerances)
-        .map_err(|error| format!("the section of {object} failed: {error}"))?;
+        .map_err(|error| message!("the section of {object} failed: {error}", object, error))?;
     let shadow_tolerances = snapping_tolerances(&shadow)?;
-    let shadow = snapped_union(&shadow, &[], &shadow_tolerances)
-        .map_err(|error| format!("the boundary shadow of {object} failed: {error}"))?;
+    let shadow = snapped_union(&shadow, &[], &shadow_tolerances).map_err(|error| {
+        message!(
+            "the boundary shadow of {object} failed: {error}",
+            object,
+            error
+        )
+    })?;
     Ok((section.moved(origin), shadow.moved(origin)))
 }
 
@@ -775,9 +786,9 @@ pub(crate) fn deck(
 ) -> Result<Floor, String> {
     let deck = level(geometry, id, Some(height.unwrap_or(0.0)))?;
     if height.is_none() {
-        return Err(format!(
-            "{id} is walked on and no clear height is stated, so the headroom needed above it \
-             is unknown"
+        return Err(message!(
+            "{id} is walked on and no clear height is stated, so the headroom needed above it is unknown",
+            id
         ));
     }
     Ok(deck)
@@ -788,14 +799,15 @@ pub(crate) fn deck(
 fn level(geometry: &AxiolidGeometry, id: &ObjectId, above: Option<f64>) -> Result<Floor, String> {
     let mesh = body(geometry, id, "walkable surface")?;
     if geometry.is_tessellated(id) {
-        return Err(format!(
-            "walkable surface {id} is a tessellation, so its floor is approximate"
+        return Err(message!(
+            "walkable surface {id} is a tessellation, so its floor is approximate",
+            id
         ));
     }
     if !audit_mesh(mesh, tolerance()?).is_closed_two_manifold() {
-        return Err(format!("walkable surface {id} is not a closed solid"));
+        return Err(message!("walkable surface {id} is not a closed solid", id));
     }
-    let (min, max) = mesh_extent(mesh).ok_or_else(|| format!("{id} has an empty mesh"))?;
+    let (min, max) = mesh_extent(mesh).ok_or_else(|| message!("{id} has an empty mesh", id))?;
     let faces = triangles(mesh);
     let footprint = union(projected_polygons(&faces))?;
     let z0 = if above.is_some() { max[2] } else { min[2] };
@@ -807,9 +819,10 @@ fn level(geometry: &AxiolidGeometry, id: &ObjectId, above: Option<f64>) -> Resul
     let floor_area = union(projected_polygons(&flat))?.area();
     let area = footprint.area();
     if area <= ON_SURFACE || (area - floor_area).abs() > 1e-9 * area.max(1.0) {
-        return Err(format!(
-            "the {} of walkable surface {id} is not one horizontal floor",
-            if above.is_some() { "top" } else { "underside" }
+        return Err(message!(
+            "the {is_some} of walkable surface {id} is not one horizontal floor",
+            is_some = if above.is_some() { "top" } else { "underside" },
+            id
         ));
     }
     Ok(Floor {
@@ -833,14 +846,17 @@ pub(crate) fn body<'g>(
         return Ok(mesh);
     }
     if let Some((_, reason)) = geometry.unmeasured_of(id) {
-        return Err(format!(
-            "{role} {id} has a body that was not measured: {reason}"
+        return Err(message!(
+            "{role} {id} has a body that was not measured: {reason}",
+            role,
+            id,
+            reason
         ));
     }
     if geometry.has_no_body(id) {
-        return Err(format!("{role} {id} has no body to measure"));
+        return Err(message!("{role} {id} has no body to measure", role, id));
     }
-    Err(format!("{role} {id} has no described geometry"))
+    Err(message!("{role} {id} has no described geometry", role, id))
 }
 
 /// An obstacle with a mesh, and the extent enclosing its true body.
@@ -864,7 +880,10 @@ pub(crate) fn obstacles<'g>(
         }
         let mesh = body(geometry, id, "obstacle")?;
         let extent = geometry.enclosing_extent(id).ok_or_else(|| {
-            format!("obstacle {id} has an empty mesh or an invalid chord deviation")
+            message!(
+                "obstacle {id} has an empty mesh or an invalid chord deviation",
+                id
+            )
         })?;
         found.push(Obstacle {
             id,
@@ -950,7 +969,8 @@ impl BoundedObstacle<'_> {
                 .filter_map(|piece| plan_box(piece, BOUND_GROWTH))
                 .collect(),
         };
-        union(boxes).map_err(|error| format!("the bound of {} failed: {error}", self.id))
+        union(boxes)
+            .map_err(|error| message!("the bound of {id} failed: {error}", id = self.id, error))
     }
 }
 
@@ -1085,10 +1105,9 @@ pub(crate) fn obstructions(
             continue;
         }
         if obstacle.tessellated {
-            return Err(format!(
-                "obstacle {} is a tessellation inside the headroom band, so what it occupies \
-                 is approximate",
-                obstacle.id
+            return Err(message!(
+                "obstacle {obstacle} is a tessellation inside the headroom band, so what it occupies is approximate",
+                obstacle = obstacle.id
             ));
         }
         let plan = band_footprint(obstacle.id, obstacle.mesh, lo, hi)?;
@@ -1660,7 +1679,10 @@ impl PortalFacts {
         }
         match self.clear_widths.get(portal) {
             Some(width) if width.is_finite() && *width > 0.0 => Ok(Clearance::Stated(*width)),
-            Some(_) => Err(format!("the stated clear width of {portal} is invalid")),
+            Some(_) => Err(message!(
+                "the stated clear width of {portal} is invalid",
+                portal
+            )),
             None => Ok(Clearance::Unstated),
         }
     }
@@ -1674,8 +1696,10 @@ impl PortalFacts {
         let (mesh, exact) = match self.voids.get(portal) {
             Some(Ok((mesh, exact))) => (mesh, *exact),
             Some(Err(reason)) => {
-                return Err(format!(
-                    "the void of portal {portal} was not measured: {reason}"
+                return Err(message!(
+                    "the void of portal {portal} was not measured: {reason}",
+                    portal,
+                    reason
                 ));
             }
             None => (
@@ -1684,12 +1708,13 @@ impl PortalFacts {
             ),
         };
         if !exact {
-            return Err(format!(
-                "portal {portal} is a tessellation, so its faces are approximate"
+            return Err(message!(
+                "portal {portal} is a tessellation, so its faces are approximate",
+                portal
             ));
         }
-        let (min, max) =
-            mesh_extent(mesh).ok_or_else(|| format!("portal {portal} has an empty mesh"))?;
+        let (min, max) = mesh_extent(mesh)
+            .ok_or_else(|| message!("portal {portal} has an empty mesh", portal))?;
         let plan: Vec<Point2> = (0..mesh.position_count())
             .map(|index| {
                 let position = mesh.position(index);
@@ -1697,7 +1722,10 @@ impl PortalFacts {
             })
             .collect();
         let axis = thin_axis(&plan).ok_or_else(|| {
-            format!("portal {portal} has no single direction through its thickness")
+            message!(
+                "portal {portal} has no single direction through its thickness",
+                portal
+            )
         })?;
         let along = axis.normal.perp();
         let hull = convex_hull(&plan);
@@ -1779,9 +1807,11 @@ pub(crate) fn sides(frame: &PortalFrame, floors: &[Floor]) -> Result<[Option<Sid
             };
             match best {
                 Some((least, other)) if (gap - least).abs() <= ON_SURFACE => {
-                    return Err(format!(
-                        "portal {} opens onto {} and {} at the same distance",
-                        frame.id, floors[other].id, floor.id
+                    return Err(message!(
+                        "portal {frame} opens onto {other} and {floor} at the same distance",
+                        frame = frame.id,
+                        other = floors[other].id,
+                        floor = floor.id
                     ));
                 }
                 Some((least, _)) if least < gap => {}

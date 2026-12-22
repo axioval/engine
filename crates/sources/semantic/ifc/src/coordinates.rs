@@ -40,6 +40,7 @@
 //! nothing, so contexts may differ in it. IFC2X3 has no map conversion, so
 //! its files state none.
 
+use axioval_ir::wording::Listed as _;
 use std::sync::Arc;
 
 use axioval_engine::{
@@ -155,11 +156,11 @@ impl IfcCoordinateSystem {
         if !differing.is_empty() {
             differing.sort_unstable();
             differing.dedup();
-            return Err(CoordinateSystemError::Ambiguous(format!(
-                "{} model contexts ({}) state different {}",
-                one.contexts.len(),
-                joined(&one.contexts, ", "),
-                differing.join(", ")
+            return Err(CoordinateSystemError::Ambiguous(message!(
+                "{contexts} model contexts ({contexts_2}) state different {differing}",
+                contexts = one.contexts.len(),
+                contexts_2 = joined(&one.contexts, ", "),
+                differing = differing.listed(", ")
             )));
         }
         one.maps.sort_unstable();
@@ -174,15 +175,15 @@ impl IfcCoordinateSystem {
         let id = context
             .world_coordinate_system(&self.model)
             .ok_or_else(|| {
-                CoordinateSystemError::Unreadable(format!(
-                    "{}.WorldCoordinateSystem is not set",
-                    context.id()
+                CoordinateSystemError::Unreadable(message!(
+                    "{context}.WorldCoordinateSystem is not set",
+                    context = context.id()
                 ))
             })?;
         let entity = self
             .model
             .get(id)
-            .ok_or_else(|| CoordinateSystemError::Unreadable(format!("{id} is missing")))?;
+            .ok_or_else(|| CoordinateSystemError::Unreadable(message!("{id} is missing", id)))?;
         let transform = axis_placement_transform(&self.model, id, entity)
             .map_err(|error| CoordinateSystemError::Unsupported(error.to_string()))?;
         frame(transform.origin, transform.basis, self.metres()?)
@@ -197,8 +198,9 @@ impl IfcCoordinateSystem {
             Ok(_) => Err(CoordinateSystemError::Unreadable(
                 "the project length unit has no positive finite scale".into(),
             )),
-            Err(error) => Err(CoordinateSystemError::Unreadable(format!(
-                "the project length unit cannot be resolved exactly: {error}"
+            Err(error) => Err(CoordinateSystemError::Unreadable(message!(
+                "the project length unit cannot be resolved exactly: {error}",
+                error
             ))),
         }
     }
@@ -211,14 +213,14 @@ impl IfcCoordinateSystem {
             [id] => *id,
             several => {
                 return (
-                    SitePlacement::Unknown(format!(
-                        "{} sites ({}); none of them is the source's site",
-                        several.len(),
-                        several
+                    SitePlacement::Unknown(message!(
+                        "{several_count} sites ({several}); none of them is the source's site",
+                        several_count = several.len(),
+                        several = several
                             .iter()
                             .map(ToString::to_string)
                             .collect::<Vec<_>>()
-                            .join(", ")
+                            .listed(", ")
                     )),
                     None,
                 );
@@ -234,20 +236,27 @@ impl IfcCoordinateSystem {
         let entity = self
             .model
             .get(id)
-            .ok_or_else(|| format!("{id} is missing"))?;
+            .ok_or_else(|| message!("{id} is missing", id))?;
         let placement = match self.attribute(entity, "ObjectPlacement") {
             Some(Value::Ref(placement)) => *placement,
-            Some(Value::Null) | None => return Err(format!("{id}.ObjectPlacement is not set")),
-            Some(_) => return Err(format!("{id}.ObjectPlacement is not a reference")),
+            Some(Value::Null) | None => {
+                return Err(message!("{id}.ObjectPlacement is not set", id));
+            }
+            Some(_) => return Err(message!("{id}.ObjectPlacement is not a reference", id)),
         };
         let kind = self
             .model
             .get(placement)
             .map(|entity| entity.type_name.to_ascii_uppercase())
-            .ok_or_else(|| format!("{id}.ObjectPlacement {placement} is missing"))?;
+            .ok_or_else(|| {
+                message!("{id}.ObjectPlacement {placement} is missing", id, placement)
+            })?;
         if kind != "IFCLOCALPLACEMENT" {
-            return Err(format!(
-                "{id} is placed by {kind} {placement}; only IfcLocalPlacement chains are resolved"
+            return Err(message!(
+                "{id} is placed by {kind} {placement}; only IfcLocalPlacement chains are resolved",
+                id,
+                kind,
+                placement
             ));
         }
         let transform = PlacementResolver::new()
@@ -255,7 +264,7 @@ impl IfcCoordinateSystem {
             .map_err(|error| error.to_string())?;
         let metres = self.metres().map_err(|error| error.to_string())?;
         frame(transform.origin, transform.basis, metres)
-            .map_err(|error| format!("{id}'s placement: {error}"))
+            .map_err(|error| message!("{id}'s placement: {error}", id, error))
     }
 
     fn true_north(
@@ -268,14 +277,15 @@ impl IfcCoordinateSystem {
         let entity = self
             .model
             .get(id)
-            .ok_or_else(|| CoordinateSystemError::Unreadable(format!("{id} is missing")))?;
+            .ok_or_else(|| CoordinateSystemError::Unreadable(message!("{id} is missing", id)))?;
         let ratios = Direction::new(id, entity)
             .ratios()
             .map_err(|error| CoordinateSystemError::Unreadable(error.to_string()))?;
         match ratios.as_slice() {
             [x, y] | [x, y, _] => Ok(Some([*x, *y])),
-            _ => Err(CoordinateSystemError::Unreadable(format!(
-                "{id} is not a plan direction"
+            _ => Err(CoordinateSystemError::Unreadable(message!(
+                "{id} is not a plan direction",
+                id
             ))),
         }
     }
@@ -313,10 +323,10 @@ impl IfcCoordinateSystem {
             for &operation in &operations {
                 resolve_operation_source(&view, operation).map_err(|error| refused(&error))?;
             }
-            return Err(CoordinateSystemError::Unsupported(format!(
-                "coordinate operations {} convert from something other than the model context {}",
-                joined(&operations, ", "),
-                joined(contexts, ", ")
+            return Err(CoordinateSystemError::Unsupported(message!(
+                "coordinate operations {operations} convert from something other than the model context {contexts}",
+                operations = joined(&operations, ", "),
+                contexts = joined(contexts, ", ")
             )));
         }
         // A model context without an operation of its own, beside one with
@@ -326,9 +336,10 @@ impl IfcCoordinateSystem {
             .map(|&context| match own(context).as_slice() {
                 [] => Ok(None),
                 [id] => self.map(&view, *id).map(Some),
-                several => Err(CoordinateSystemError::Ambiguous(format!(
-                    "{} map conversions of the model context {context}",
-                    several.len()
+                several => Err(CoordinateSystemError::Ambiguous(message!(
+                    "{several_count} map conversions of the model context {context}",
+                    several_count = several.len(),
+                    context
                 ))),
             })
             .collect()
@@ -348,8 +359,12 @@ impl IfcCoordinateSystem {
                 #[allow(clippy::float_cmp)] // Equal as stated, not measured.
                 let uniform = x == y && y == z;
                 if !uniform {
-                    return Err(CoordinateSystemError::Unsupported(format!(
-                        "IfcMapConversionScaled {id} scales its axes unequally (FactorX {x}, FactorY {y}, FactorZ {z}); a map conversion holds one scale"
+                    return Err(CoordinateSystemError::Unsupported(message!(
+                        "IfcMapConversionScaled {id} scales its axes unequally (FactorX {x}, FactorY {y}, FactorZ {z}); a map conversion holds one scale",
+                        id,
+                        x,
+                        y,
+                        z
                     )));
                 }
                 resolved.declared_scale * x
@@ -420,9 +435,9 @@ fn refused(error: &GeorefError) -> CoordinateSystemError {
         GeorefError::UnsupportedOperation { .. }
         | GeorefError::CoordinateMeasureMismatch { .. }
         | GeorefError::UnsupportedSchema { .. } => {
-            CoordinateSystemError::Unsupported(format!("map conversion: {error}"))
+            CoordinateSystemError::Unsupported(message!("map conversion: {error}", error))
         }
-        _ => CoordinateSystemError::Unreadable(format!("map conversion: {error}")),
+        _ => CoordinateSystemError::Unreadable(message!("map conversion: {error}", error)),
     }
 }
 

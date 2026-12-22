@@ -28,6 +28,7 @@
 //! level, are never classified: such a line is listed undecided, a possible
 //! member of every list it might belong to, never guessed.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::f64::consts::PI;
@@ -370,32 +371,27 @@ fn words(point: PointBox, origin: axioval_engine::LocalOrigin) -> String {
         // `-0` reads as `0`.
         millimetres + 0.0
     });
-    format!("({x}, {y}, {z})")
+    message!("({x}, {y}, {z})", x, y, z)
 }
 
 /// The words a class's possible outcomes read in.
 fn alternatives(outcomes: &BTreeSet<Outcome>) -> String {
-    let mut names: Vec<&str> = Vec::new();
-    let mut reasons: Vec<&str> = Vec::new();
+    let mut names: Vec<String> = Vec::new();
+    let mut said: Vec<String> = Vec::new();
     for outcome in outcomes {
         match outcome {
-            Outcome::Feature(feature) => names.push(feature.name()),
-            Outcome::None => names.push("no roof feature"),
-            Outcome::Unclassifiable(why) => reasons.push(why),
+            Outcome::Feature(feature) => names.push(message!("a {name}", name = feature.name())),
+            Outcome::None => names.push("no roof feature".to_owned()),
+            Outcome::Unclassifiable(why) => said.push(why.to_string()),
         }
     }
-    let mut text = String::new();
     if names.len() > 1 {
-        text.push_str("it may be a ");
-        text.push_str(&names.join(" or a ").replace("a no ", "no "));
+        said.insert(
+            0,
+            message!("it may be {names}", names = names.listed(" or ")),
+        );
     }
-    for reason in reasons {
-        if !text.is_empty() {
-            text.push_str("; ");
-        }
-        text.push_str(reason);
-    }
-    text
+    said.listed("; ")
 }
 
 /// The elevation heights are measured from: the level's the path reaches,
@@ -423,12 +419,15 @@ fn datum(
     for level in reached {
         let frame = frames.object_frame(&level).map_err(|error| {
             let (reason, why) = frame_error(&error);
-            (reason, format!("level {level}: {why}"))
+            (reason, message!("level {level}: {why}", level, why))
         })?;
         if !frame.evidence().exact {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("the placement of level {level} is not stated exactly"),
+                message!(
+                    "the placement of level {level} is not stated exactly",
+                    level
+                ),
             ));
         }
         let height = frame.frame().origin().coordinates_metres()[2];
@@ -439,9 +438,11 @@ fn datum(
             Some((first, other)) if *other != height => {
                 return Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "the path from {object} reaches levels {first} and {level} at different \
-                         elevations"
+                    message!(
+                        "the path from {object} reaches levels {first} and {level} at different elevations",
+                        object,
+                        first,
+                        level
                     ),
                 ));
             }
@@ -451,7 +452,7 @@ fn datum(
     let (_, height) = elevation.ok_or_else(|| {
         (
             NotEvaluatedReason::IncompleteEvidence,
-            format!("the path from {object} reaches no level"),
+            message!("the path from {object} reaches no level", object),
         )
     })?;
     Ok((height, evidence))
@@ -506,19 +507,20 @@ impl Line {
 
     /// The line's ends, as words name it.
     pub(crate) fn place(&self) -> String {
-        format!(
-            "{} - {}",
-            words(self.edge.start(), self.origin),
-            words(self.edge.end(), self.origin)
+        message!(
+            "{origin} - {origin_2}",
+            origin = words(self.edge.start(), self.origin),
+            origin_2 = words(self.edge.end(), self.origin)
         )
     }
 
     /// Why the line of `roof` cannot be classified.
     pub(crate) fn why(&self, roof: &ObjectId) -> String {
-        format!(
-            "the line {} of {roof} cannot be classified: {}",
-            self.place(),
-            alternatives(&self.outcomes)
+        message!(
+            "the line {place} of {roof} cannot be classified: {outcomes}",
+            place = self.place(),
+            roof,
+            outcomes = alternatives(&self.outcomes)
         )
     }
 
@@ -556,7 +558,7 @@ pub(crate) fn lines(
         })?;
     let edges = service.measure_face_edges(roof).map_err(|error| {
         let (reason, why) = extent_error(&error);
-        (reason, format!("{roof}: {why}"))
+        (reason, message!("{roof}: {why}", roof, why))
     })?;
     let origin = crate::support::local_origin(context, &roof.source);
     let lines = edges
@@ -575,7 +577,8 @@ pub(crate) fn lines(
 pub(crate) fn chosen(call: &MeasuredCall) -> Result<Option<Feature>, Unavailable> {
     call.choice("feature")
         .map(|name| {
-            Feature::named(name).ok_or_else(|| invalid(format!("`feature` {name} is unknown")))
+            Feature::named(name)
+                .ok_or_else(|| invalid(message!("`feature` {name} is unknown", name)))
         })
         .transpose()
 }
@@ -605,13 +608,13 @@ fn items(
                 MemberValue::Text {
                     text: feature.name().to_owned(),
                 },
-                format!("the {} {place}", feature.name()),
+                message!("the {feature} {place}", feature = feature.name(), place),
             ),
             None => (
                 MemberValue::Undecided {
                     why: line.why(object),
                 },
-                format!("the line {place}"),
+                message!("the line {place}", place),
             ),
         };
         let (from, to) = (
@@ -634,7 +637,12 @@ fn items(
                 locator(field),
             )),
             None => MemberValue::Undecided {
-                why: format!("the {field} of the line {place} of {object} cannot be bounded"),
+                why: message!(
+                    "the {field} of the line {place} of {object} cannot be bounded",
+                    field,
+                    place,
+                    object
+                ),
             },
         };
         let above = |value: Interval| value.minus(Interval::point(datum)).ok();

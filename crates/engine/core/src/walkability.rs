@@ -59,7 +59,7 @@ pub enum WalkabilityError {
     InvalidStep,
     /// The backend refused: evidence it would need is missing, approximate
     /// or outside what it can measure. Never a negative verdict.
-    #[error("walkability unavailable: {0}")]
+    #[error("{}", message!("walkability unavailable: {value}", value = _0))]
     Unavailable(String),
 }
 /// What kind of vertical connector joins walkable regions on different levels.

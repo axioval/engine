@@ -91,5 +91,5 @@ pub(crate) fn coverage_error(error: &BoundaryCoverageError) -> Unavailable {
         BoundaryCoverageError::InvalidRequest(_) => NotEvaluatedReason::InvalidDeclaration,
         BoundaryCoverageError::InvalidMeasurement => NotEvaluatedReason::InvalidEvidence,
     };
-    (reason, format!("space-boundary coverage: {error}"))
+    (reason, message!("space-boundary coverage: {error}", error))
 }

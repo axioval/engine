@@ -1,5 +1,6 @@
 //! Strict binding from portable schema packages to trusted executable plans.
 
+use axioval_ir::wording::Listed as _;
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::Arc,
@@ -97,10 +98,7 @@ pub fn compile(
             Err(groups) => deferred.push(DeferredRule {
                 id,
                 capability: definition.capability.clone(),
-                reason: format!(
-                    "capability `{}` evaluates one population; applicability names {groups} target groups",
-                    definition.capability,
-                ),
+                reason: message!("capability `{capability}` evaluates one population; applicability names {groups} target groups", capability = definition.capability, groups),
             }),
         }
     }
@@ -188,8 +186,9 @@ fn relations(
             detail,
         };
         if *key != definition.id {
-            return Err(invalid(format!(
-                "is declared under the key `{key}`, not its id"
+            return Err(invalid(message!(
+                "is declared under the key `{key}`, not its id",
+                key
             )));
         }
         if definition.id.trim().is_empty()
@@ -212,9 +211,9 @@ fn relations(
             let mut rules = BTreeSet::new();
             rule_outcomes::selector_references(selector, &mut rules);
             if !rules.is_empty() || reads_relations(selector) {
-                return Err(invalid(format!(
-                    "its `{end}` reads a rule's outcome or a declared relation; relations are \
-                     derived before any rule runs"
+                return Err(invalid(message!(
+                    "its `{end}` reads a rule's outcome or a declared relation; relations are derived before any rule runs",
+                    end
                 )));
             }
         }
@@ -273,26 +272,29 @@ pub(crate) fn supplied_columns(
     };
     for column in columns {
         if !matches!(column.id.as_str(), "from" | "to") {
-            return Err(format!(
-                "its supplied column `{}` is neither `from` nor `to`",
-                column.id
+            return Err(message!(
+                "its supplied column `{column}` is neither `from` nor `to`",
+                column = column.id
             ));
         }
         if column.kind != ColumnKind::String {
-            return Err(format!(
-                "its supplied column `{}` is declared {}, not string",
-                column.id,
-                column.kind.as_str()
+            return Err(message!(
+                "its supplied column `{column}` is declared {kind}, not string",
+                column = column.id,
+                kind = column.kind.as_str()
             ));
         }
     }
     crate::table_files::check_columns(columns)
-        .map_err(|detail| format!("its supplied columns: {detail}"))?;
+        .map_err(|detail| message!("its supplied columns: {detail}", detail))?;
     if let Some(missing) = ["from", "to"]
         .into_iter()
         .find(|id| !columns.iter().any(|column| column.id == *id))
     {
-        return Err(format!("its supplied columns declare no `{missing}`"));
+        return Err(message!(
+            "its supplied columns declare no `{missing}`",
+            missing
+        ));
     }
     Ok(columns.to_vec())
 }
@@ -302,12 +304,15 @@ pub(crate) fn supplied_columns(
 pub(crate) fn check_pair_rows(rows: &[TableRow]) -> Result<(), String> {
     for (index, row) in rows.iter().enumerate() {
         validate_row(&trusted_columns(RELATION_PAIR_COLUMNS), row)
-            .map_err(|detail| format!("pairs row {}: {detail}", index + 1))?;
+            .map_err(|detail| message!("pairs row {index}: {detail}", index = index + 1, detail))?;
         if row
             .values()
             .any(|cell| matches!(cell, ParameterValue::String { value } if value.trim().is_empty()))
         {
-            return Err(format!("pairs row {} names a blank object", index + 1));
+            return Err(message!(
+                "pairs row {index} names a blank object",
+                index = index + 1
+            ));
         }
     }
     Ok(())
@@ -332,7 +337,7 @@ fn relation_pairs(pairs: &ParameterValue) -> Result<ParameterValue, String> {
         )
         .map_err(|error| match error {
             EngineError::InvalidTableFile { path, detail, .. } => {
-                format!("its pairs file `{path}`: {detail}")
+                message!("its pairs file `{path}`: {detail}", path, detail)
             }
             other => other.to_string(),
         })?,
@@ -379,8 +384,9 @@ fn groupings(
             detail,
         };
         if *key != definition.id {
-            return Err(invalid(format!(
-                "is declared under the key `{key}`, not its id"
+            return Err(invalid(message!(
+                "is declared under the key `{key}`, not its id",
+                key
             )));
         }
         if definition.id.trim().is_empty()
@@ -451,8 +457,9 @@ fn groupings(
                     let mut rules = BTreeSet::new();
                     rule_outcomes::selector_references(selector, &mut rules);
                     if !rules.is_empty() || reads_groups(selector) {
-                        return Err(invalid(format!(
-                            "its {part} read a rule's outcome or a derived group"
+                        return Err(invalid(message!(
+                            "its {part} read a rule's outcome or a derived group",
+                            part
                         )));
                     }
                 }
@@ -494,8 +501,9 @@ fn class_trees<'a>(
                 detail,
             };
             if *key != definition.id {
-                return Err(invalid(format!(
-                    "is declared under the key `{key}`, not its id"
+                return Err(invalid(message!(
+                    "is declared under the key `{key}`, not its id",
+                    key
                 )));
             }
             if definition.id.trim().is_empty() {
@@ -531,20 +539,25 @@ fn classifications(
         let mut read = BTreeSet::new();
         for (index, row) in definition.rows.iter().enumerate() {
             if row.class.trim().is_empty() {
-                return Err(invalid(format!("row {index} assigns a blank class")));
+                return Err(invalid(message!(
+                    "row {index} assigns a blank class",
+                    index
+                )));
             }
             let context = format!("{}#{index}", definition.id);
             validate_selector_concepts(concepts, &context, &row.selector)?;
             let mut rules = BTreeSet::new();
             rule_outcomes::selector_references(&row.selector, &mut rules);
             if !rules.is_empty() {
-                return Err(invalid(format!(
-                    "row {index} reads a rule's outcome; classes are derived before any rule runs"
+                return Err(invalid(message!(
+                    "row {index} reads a rule's outcome; classes are derived before any rule runs",
+                    index
                 )));
             }
             if reads_groups(&row.selector) {
-                return Err(invalid(format!(
-                    "row {index} reads derived groups, which are derived after the classes"
+                return Err(invalid(message!(
+                    "row {index} reads derived groups, which are derived after the classes",
+                    index
                 )));
             }
             classifications_read(&row.selector, &mut read);
@@ -562,13 +575,13 @@ fn classifications(
             let first = pending.iter().next().copied().unwrap_or_default();
             return Err(EngineError::InvalidClassification {
                 classification: first.to_owned(),
-                detail: format!(
-                    "the classifications {} read one another in a cycle",
-                    pending
+                detail: message!(
+                    "the classifications {pending} read one another in a cycle",
+                    pending = pending
                         .iter()
                         .map(|id| format!("`{id}`"))
                         .collect::<Vec<_>>()
-                        .join(", ")
+                        .listed(", ")
                 ),
             });
         };
@@ -616,13 +629,13 @@ fn ordered(
     let rules = rule_outcomes::dependency_order(rules, dependencies).map_err(|cycle| {
         EngineError::InvalidDependency {
             rule: cycle[0].to_string(),
-            detail: format!(
-                "the rules {} depend on one another's outcomes in a cycle",
-                cycle
+            detail: message!(
+                "the rules {cycle} depend on one another's outcomes in a cycle",
+                cycle = cycle
                     .iter()
                     .map(|id| format!("`{id}`"))
                     .collect::<Vec<_>>()
-                    .join(", ")
+                    .listed(", ")
             ),
         }
     })?;
@@ -706,8 +719,9 @@ fn rule_dependencies(
             ));
         }
         if !known.contains(name) {
-            return Err(invalid(format!(
-                "the rule depends on rule `{name}`, which the ruleset does not define"
+            return Err(invalid(message!(
+                "the rule depends on rule `{name}`, which the ruleset does not define",
+                name
             )));
         }
         RuleId::new(name).map_err(|_| EngineError::InvalidRuleId(name.into()))
@@ -763,14 +777,11 @@ fn defer_dependents(
             .filter(|parent| blocking(parent, deferred))
             .map(|parent| format!("`{parent}`"))
             .collect::<Vec<_>>()
-            .join(", ");
+            .listed(", ");
         deferred.push(DeferredRule {
             id: rule.id,
             capability: rule.capability,
-            reason: format!(
-                "the rule depends on the outcome of rule {parents}, which is disabled or \
-                 cannot run"
-            ),
+            reason: message!("the rule depends on the outcome of rule {parents}, which is disabled or cannot run", parents),
         });
     }
     rules
@@ -793,8 +804,9 @@ fn refinement(
             .get(capability)
             .is_some_and(|capability| capability.grades_deviation());
         if !grades {
-            return Err(invalid(format!(
-                "capability `{capability}` reports no deviation to grade by `severityBands`"
+            return Err(invalid(message!(
+                "capability `{capability}` reports no deviation to grade by `severityBands`",
+                capability
             )));
         }
     }
@@ -1088,7 +1100,7 @@ fn naming_rule(error: EngineError, rule: &str) -> EngineError {
         } => EngineError::CapabilityContract {
             definition,
             capability,
-            detail: format!("{detail} (used by rule `{rule}`)"),
+            detail: message!("{detail} (used by rule `{rule}`)", detail, rule),
         },
         other => other,
     }
@@ -1110,10 +1122,10 @@ fn refuse_undeclared(
         Some(undeclared) => contract_error(
             &rule.definition_id,
             &definition.capability,
-            &format!(
-                "rule `{}` states the parameter `{undeclared}`, which the definition does not \
-                 declare",
-                rule.id
+            &message!(
+                "rule `{rule}` states the parameter `{undeclared}`, which the definition does not declare",
+                rule = rule.id,
+                undeclared
             ),
         ),
     }
@@ -1215,7 +1227,7 @@ fn bind_parameters(
             return Err(EngineError::CapabilityContract {
                 definition: rule.definition_id.clone(),
                 capability: definition.capability.clone(),
-                detail: format!("parameter `{name}` is outside allowedValues"),
+                detail: message!("parameter `{name}` is outside allowedValues", name),
             });
         }
     }
@@ -1313,13 +1325,18 @@ fn bind_table_file(
         let trusted = columns
             .iter()
             .find(|trusted| trusted.id == column.id)
-            .ok_or_else(|| refuse(format!("`{}` is not a column of the table", column.id)))?;
+            .ok_or_else(|| {
+                refuse(message!(
+                    "`{column}` is not a column of the table",
+                    column = column.id
+                ))
+            })?;
         if trusted.kind != column.kind {
-            return Err(refuse(format!(
-                "column `{}` is declared {} but the table's is {}",
-                column.id,
-                column.kind.as_str(),
-                trusted.kind.as_str()
+            return Err(refuse(message!(
+                "column `{column}` is declared {kind} but the table's is {kind_2}",
+                column = column.id,
+                kind = column.kind.as_str(),
+                kind_2 = trusted.kind.as_str()
             )));
         }
     }
@@ -1327,9 +1344,9 @@ fn bind_table_file(
         .iter()
         .find(|trusted| trusted.required && !declared.iter().any(|column| column.id == trusted.id))
     {
-        return Err(refuse(format!(
-            "the table's required column `{}` is not declared",
-            missing.id
+        return Err(refuse(message!(
+            "the table's required column `{missing}` is not declared",
+            missing = missing.id
         )));
     }
     Ok(ParameterValue::Table {
@@ -1504,7 +1521,7 @@ pub(crate) fn validate_selector_concepts(
             }),
             Some(tree) if !tree.contains(class) => Err(EngineError::UnknownConcept {
                 rule: rule.into(),
-                kind: format!("{} class", axioval_ir::CLASSIFICATION_SET),
+                kind: message!("{value} class", value = axioval_ir::CLASSIFICATION_SET),
                 concept: format!("{classification}/{class}"),
             }),
             Some(_) => Ok(()),
@@ -1754,9 +1771,9 @@ fn validate_authored(
             return contract_error(
                 definition_id,
                 capability_id,
-                &format!(
-                    "authored parameter `{name}` must be a scalar value, a string list, a \
-                         selector or a table"
+                &message!(
+                    "authored parameter `{name}` must be a scalar value, a string list, a selector or a table",
+                    name
                 ),
             );
         }
@@ -1767,14 +1784,17 @@ fn validate_authored(
             return contract_error(
                 definition_id,
                 capability_id,
-                &format!("table parameter `{name}` needs distinct columns"),
+                &message!("table parameter `{name}` needs distinct columns", name),
             );
         }
         if !table && !parameter.columns.is_empty() {
             return contract_error(
                 definition_id,
                 capability_id,
-                &format!("only a table parameter declares columns, not `{name}`"),
+                &message!(
+                    "only a table parameter declares columns, not `{name}`",
+                    name
+                ),
             );
         }
     }
@@ -1807,14 +1827,20 @@ fn validate_signature(
             return contract_error(
                 definition_id,
                 capability_id,
-                &format!("parameter `{}` must be declared required", descriptor.name),
+                &message!(
+                    "parameter `{descriptor}` must be declared required",
+                    descriptor = descriptor.name
+                ),
             );
         }
         if !same_type(descriptor.parameter_type, &parameter.kind) {
             return contract_error(
                 definition_id,
                 capability_id,
-                &format!("parameter `{}` is of another kind", descriptor.name),
+                &message!(
+                    "parameter `{descriptor}` is of another kind",
+                    descriptor = descriptor.name
+                ),
             );
         }
         match descriptor.parameter_type {
@@ -1823,16 +1849,19 @@ fn validate_signature(
                     return contract_error(
                         definition_id,
                         capability_id,
-                        &format!("table parameter `{}` columns differ", descriptor.name),
+                        &message!(
+                            "table parameter `{descriptor}` columns differ",
+                            descriptor = descriptor.name
+                        ),
                     );
                 }
                 if !parameter.allowed_values.is_empty() {
                     return contract_error(
                         definition_id,
                         capability_id,
-                        &format!(
-                            "table parameter `{}` must not declare allowedValues",
-                            descriptor.name
+                        &message!(
+                            "table parameter `{descriptor}` must not declare allowedValues",
+                            descriptor = descriptor.name
                         ),
                     );
                 }
@@ -1841,9 +1870,9 @@ fn validate_signature(
                 return contract_error(
                     definition_id,
                     capability_id,
-                    &format!(
-                        "only a table parameter declares columns, not `{}`",
-                        descriptor.name
+                    &message!(
+                        "only a table parameter declares columns, not `{descriptor}`",
+                        descriptor = descriptor.name
                     ),
                 );
             }
@@ -1865,8 +1894,12 @@ fn differing_names(
 ) -> Option<String> {
     let quoted = |names: Vec<&str>| {
         let quoted: Vec<String> = names.iter().map(|name| format!("`{name}`")).collect();
-        let plural = if quoted.len() == 1 { "" } else { "s" };
-        format!("parameter{plural} {}", quoted.join(", "))
+        let names = quoted.listed(", ");
+        if quoted.len() == 1 {
+            message!("parameter {names}", names)
+        } else {
+            message!("parameters {names}", names)
+        }
     };
     let missing: Vec<&str> = descriptors
         .iter()
@@ -1885,15 +1918,18 @@ fn differing_names(
         .collect();
     let mut differences = Vec::new();
     if !missing.is_empty() {
-        differences.push(format!("it leaves out the required {}", quoted(missing)));
-    }
-    if !extra.is_empty() {
-        differences.push(format!(
-            "it declares the {}, which the capability does not have",
-            quoted(extra)
+        differences.push(message!(
+            "it leaves out the required {missing}",
+            missing = quoted(missing)
         ));
     }
-    (!differences.is_empty()).then(|| differences.join("; "))
+    if !extra.is_empty() {
+        differences.push(message!(
+            "it declares the {extra}, which the capability does not have",
+            extra = quoted(extra)
+        ));
+    }
+    (!differences.is_empty()).then(|| differences.listed("; "))
 }
 
 /// Whether a definition's columns are the descriptor's, in any order.
@@ -1929,16 +1965,20 @@ fn validate_row(columns: &[(&str, ColumnKind, bool)], row: &TableRow) -> Result<
         let (_, kind, _) = columns
             .iter()
             .find(|(column, _, _)| column == id)
-            .ok_or_else(|| format!("unknown column `{id}`"))?;
+            .ok_or_else(|| message!("unknown column `{id}`", id))?;
         if !cell_fits(*kind, cell) {
-            return Err(format!("column `{id}` takes a {} cell", kind.as_str()));
+            return Err(message!(
+                "column `{id}` takes a {kind} cell",
+                id,
+                kind = kind.as_str()
+            ));
         }
     }
     match columns
         .iter()
         .find(|(id, _, required)| *required && !row.contains_key(*id))
     {
-        Some((id, _, _)) => Err(format!("required column `{id}` is empty")),
+        Some((id, _, _)) => Err(message!("required column `{id}` is empty", id)),
         None => Ok(()),
     }
 }
@@ -1956,7 +1996,11 @@ fn computed(
         rule: rule.into(),
         parameter: name.into(),
         path,
-        detail: format!("`{name}` is constant for the rule and takes no {what}"),
+        detail: message!(
+            "`{name}` is constant for the rule and takes no {what}",
+            name,
+            what
+        ),
     };
     match value {
         // The capability parses and checks an expression's text, and the

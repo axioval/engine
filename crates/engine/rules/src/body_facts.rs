@@ -66,7 +66,10 @@ impl<'a> BodyFacts<'a> {
                 .map_err(|error| invalid(error.to_string()))?;
         match self.service.resolve(&request).map_err(|error| {
             let (reason, message) = property_error(error);
-            (reason, format!("`{BODY_SET}.{name}`: {message}"))
+            (
+                reason,
+                message!("`{BODY_SET}.{name}`: {message}", BODY_SET, name, message),
+            )
         })? {
             PropertyResolution::Present(resolved) => {
                 let property = resolved.property();
@@ -83,9 +86,12 @@ impl<'a> BodyFacts<'a> {
     fn wrong(name: &str, value: &PropertyValue, expected: &str) -> Unavailable {
         (
             NotEvaluatedReason::InvalidEvidence,
-            format!(
-                "`{BODY_SET}.{name}` is {}, not {expected}",
-                display(Some(value))
+            message!(
+                "`{BODY_SET}.{name}` is {value}, not {expected}",
+                BODY_SET,
+                name,
+                value = display(Some(value)),
+                expected
             ),
         )
     }
@@ -186,7 +192,7 @@ impl<'a> BodyFacts<'a> {
 fn missing(name: &str) -> Unavailable {
     (
         NotEvaluatedReason::IncompleteEvidence,
-        format!("the source states no `{BODY_SET}.{name}`"),
+        message!("the source states no `{BODY_SET}.{name}`", BODY_SET, name),
     )
 }
 

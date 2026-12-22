@@ -180,7 +180,7 @@ fn rows(
     let space = context
         .project
         .object(object)
-        .ok_or_else(|| invalid(format!("{object} is not in the project")))?;
+        .ok_or_else(|| invalid(message!("{object} is not in the project", object)))?;
     match search.answer(context, space) {
         Ok(answers) => Ok(answers
             .into_iter()

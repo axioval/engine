@@ -35,8 +35,9 @@ pub(crate) fn read(
         ("IFCDATETIME", Raw::Text(text)) => match text.parse::<DateTime>() {
             Ok(value) => Ok(PropertyValue::DateTime(value)),
             Err(_) if format!("{text}Z").parse::<DateTime>().is_ok() => {
-                Err(PropertyResolutionError::Incomplete(format!(
-                    "IFCDATETIME '{text}' states no UTC offset, so its instant is unknown"
+                Err(PropertyResolutionError::Incomplete(message!(
+                    "IFCDATETIME '{text}' states no UTC offset, so its instant is unknown",
+                    text
                 )))
             }
             Err(_) => Err(PropertyResolutionError::InvalidValue),

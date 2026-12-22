@@ -155,8 +155,8 @@ impl AxiolidPlanAreaService {
     pub(crate) fn void(&self, opening: &ObjectId) -> Result<&TriMesh, String> {
         match self.voids.get(opening) {
             Some(Some(mesh)) => Ok(mesh),
-            Some(None) => Err(format!("the void of {opening} was not measured")),
-            None => Err(format!("{opening} has neither a body nor a void")),
+            Some(None) => Err(message!("the void of {opening} was not measured", opening)),
+            None => Err(message!("{opening} has neither a body nor a void", opening)),
         }
     }
 
@@ -281,23 +281,27 @@ impl AxiolidPlanAreaService {
     ) -> Result<(), PlanAreaError> {
         let named = group.map_or_else(
             || object.to_string(),
-            |group| format!("{object} (a member of {group})"),
+            |group| message!("{object} (a member of {group})", object, group),
         );
         if let Some(members) = self.geometry.group_members(object) {
             let members = members.map_err(|reason| {
-                PlanAreaError::Unavailable(format!(
-                    "the members of {named} are undecided: {reason}"
+                PlanAreaError::Unavailable(message!(
+                    "the members of {named} are undecided: {reason}",
+                    named,
+                    reason
                 ))
             })?;
             if visiting.contains(object) {
-                return Err(PlanAreaError::Unavailable(format!(
-                    "{object} is a member of itself, so it has no footprint"
+                return Err(PlanAreaError::Unavailable(message!(
+                    "{object} is a member of itself, so it has no footprint",
+                    object
                 )));
             }
             // An empty group is not an empty footprint: nothing states where it is.
             if members.is_empty() {
-                return Err(PlanAreaError::Unavailable(format!(
-                    "{named} groups nothing, so it has no footprint"
+                return Err(PlanAreaError::Unavailable(message!(
+                    "{named} groups nothing, so it has no footprint",
+                    named
                 )));
             }
             visiting.push(object.clone());
@@ -312,8 +316,9 @@ impl AxiolidPlanAreaService {
             // A group member without a body leaves the group's extent unknown.
             return match group {
                 None => Ok(()),
-                Some(_) => Err(PlanAreaError::Unavailable(format!(
-                    "{named} has no body to give it a footprint"
+                Some(_) => Err(PlanAreaError::Unavailable(message!(
+                    "{named} has no body to give it a footprint",
+                    named
                 ))),
             };
         }
@@ -322,12 +327,14 @@ impl AxiolidPlanAreaService {
             let why = self.geometry.why_no_mesh(object);
             return Err(PlanAreaError::Unavailable(match group {
                 None => why,
-                Some(group) => format!("{why} (a member of {group})"),
+                Some(group) => message!("{why} (a member of {group})", why, group),
             }));
         }
         let mesh = self.geometry.mesh(object).ok_or_else(|| match group {
             None => PlanAreaError::UnknownObject(object.clone()),
-            Some(_) => PlanAreaError::Unavailable(format!("{named} has no described geometry")),
+            Some(_) => {
+                PlanAreaError::Unavailable(message!("{named} has no described geometry", named))
+            }
         })?;
         soup.extend(triangles(mesh));
         *deviation = deviation.max(self.deviation(object)?);
@@ -425,9 +432,10 @@ pub(crate) fn united(
     soup: Vec<Triangle>,
 ) -> Result<rounded::Measured, PlanAreaError> {
     rounded::footprint(soup, tolerance()?).map_err(|error| {
-        PlanAreaError::Unavailable(format!(
-            "the footprint of {named} cannot be computed{}",
-            error.note()
+        PlanAreaError::Unavailable(message!(
+            "the footprint of {named} cannot be computed{note}",
+            named,
+            note = error.note()
         ))
     })
 }
@@ -658,14 +666,19 @@ impl PlanAreaService for AxiolidPlanAreaService {
         let named = if objects.len() == 1 {
             first.to_string()
         } else {
-            format!("{first} and {} more", objects.len() - 1)
+            message!(
+                "{first} and {objects} more",
+                first,
+                objects = objects.len() - 1
+            )
         };
         let footprint = united(&named, soup)?;
         let polygons = footprint.polygons;
         let deviation = deviation + footprint.rounding;
         if polygons.is_empty() {
-            return Err(PlanAreaError::Unavailable(format!(
-                "{named} has no footprint to trace"
+            return Err(PlanAreaError::Unavailable(message!(
+                "{named} has no footprint to trace",
+                named
             )));
         }
         let rings = polygons
@@ -702,8 +715,10 @@ impl PlanAreaService for AxiolidPlanAreaService {
         let (least, greatest) = if footprint.rounding > 0.0 {
             rounded::outline_length(polygons, &footprint.soup, footprint.rounding).map_err(
                 |why| {
-                    PlanAreaError::Unavailable(format!(
-                        "the perimeter of {object} is not known: {why}"
+                    PlanAreaError::Unavailable(message!(
+                        "the perimeter of {object} is not known: {why}",
+                        object,
+                        why
                     ))
                 },
             )?
@@ -744,8 +759,10 @@ impl PlanAreaService for AxiolidPlanAreaService {
             Some(overlap) => (overlap, 0.0),
             // The corners of one may lie nanometres off the other's.
             None => settled_overlap(&one.soup, &other.soup)?.ok_or_else(|| {
-                PlanAreaError::Unavailable(format!(
-                    "the overlap of {first} and {second} cannot be computed"
+                PlanAreaError::Unavailable(message!(
+                    "the overlap of {first} and {second} cannot be computed",
+                    first,
+                    second
                 ))
             })?,
         };
@@ -771,8 +788,9 @@ impl PlanAreaService for AxiolidPlanAreaService {
         growth_metres: f64,
     ) -> Result<PlanArea, PlanAreaError> {
         if !growth_metres.is_finite() || growth_metres < 0.0 {
-            return Err(PlanAreaError::Unavailable(format!(
-                "a growth of {growth_metres} m is not a non-negative length"
+            return Err(PlanAreaError::Unavailable(message!(
+                "a growth of {growth_metres} m is not a non-negative length",
+                growth_metres
             )));
         }
         let subject = self.measure(object)?;
@@ -800,9 +818,10 @@ impl PlanAreaService for AxiolidPlanAreaService {
                 covered => (covered, false),
             };
         let covered = covered.map_err(|error| {
-            PlanAreaError::Unavailable(format!(
-                "the cover of {object} cannot be computed{}",
-                error.note()
+            PlanAreaError::Unavailable(message!(
+                "the cover of {object} cannot be computed{note}",
+                object,
+                note = error.note()
             ))
         })?;
         let (inner, outer) = (
@@ -852,9 +871,10 @@ impl PlanAreaService for AxiolidPlanAreaService {
             for member in [first, second] {
                 let footprint = self.measure(member)?;
                 if footprint.deviation > 0.0 {
-                    return Err(PlanAreaError::Unavailable(format!(
-                        "{member} {}, so the band it bounds is not measured",
-                        footprint.inexact()
+                    return Err(PlanAreaError::Unavailable(message!(
+                        "{member} {inexact}, so the band it bounds is not measured",
+                        member,
+                        inexact = footprint.inexact()
                     )));
                 }
                 let vertices: Vec<(f64, f64)> = footprint
@@ -864,8 +884,9 @@ impl PlanAreaService for AxiolidPlanAreaService {
                     .map(|point| (point.x, point.y))
                     .collect();
                 if vertices.is_empty() {
-                    return Err(PlanAreaError::Unavailable(format!(
-                        "{member} has no footprint to bound a band"
+                    return Err(PlanAreaError::Unavailable(message!(
+                        "{member} has no footprint to bound a band",
+                        member
                     )));
                 }
                 let positions = vertices
@@ -889,9 +910,10 @@ impl PlanAreaService for AxiolidPlanAreaService {
             polygons_overlap_area(projected_polygons(&subject.soup), polygons, tolerance)
                 .map(|area| area.min(subject.area))
                 .map_err(|error| {
-                    PlanAreaError::Unavailable(format!(
-                        "the bands over {object} cannot be computed{}",
-                        error.note()
+                    PlanAreaError::Unavailable(message!(
+                        "the bands over {object} cannot be computed{note}",
+                        object,
+                        note = error.note()
                     ))
                 })
         };

@@ -9,6 +9,7 @@
 //! sight line must clear besides the gradient line.
 
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
+use axioval_ir::wording::Listed as _;
 use axioval_ir::{ObjectId, QuantityDimension};
 
 use super::{Answer, Measures};
@@ -79,7 +80,7 @@ impl Measures {
             locator.push_str("; blocked at ");
             locator.push_str(&distance.upper().to_string());
             locator.push_str(" m by ");
-            locator.push_str(&named[..named.len().min(NAMED)].join(", "));
+            locator.push_str(&named[..named.len().min(NAMED)].listed(", "));
             if named.len() > NAMED {
                 locator.push_str(" and ");
                 locator.push_str(&(named.len() - NAMED).to_string());

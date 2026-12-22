@@ -101,7 +101,7 @@ pub(super) fn bind(
     let unit = match found {
         Type::Number(unit) => unit,
         Type::Integer => Unit::NONE,
-        other => return Err(format!("it computes {other}, not a number")),
+        other => return Err(message!("it computes {other}, not a number", other)),
     };
     Ok((tree, columns.read.into_inner(), unit))
 }
@@ -139,7 +139,7 @@ pub(super) fn evaluate_column(
                     .leaves
                     .first_reason()
                     .unwrap_or_else(|| crate::expression_requirement::reason_of(&why)),
-                format!("cannot be computed: {reason}"),
+                message!("cannot be computed: {reason}", reason),
             ),
         }),
     }
@@ -170,7 +170,7 @@ impl ExpressionContext for ColumnLeaves<'_> {
                 self.failure.get_or_insert_with(|| {
                     (
                         reason.clone(),
-                        format!("cannot be computed: `{name}` {why}"),
+                        message!("cannot be computed: `{name}` {why}", name, why),
                     )
                 });
                 Leaf::unreadable(why.clone())

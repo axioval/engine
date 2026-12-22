@@ -221,7 +221,7 @@ pub enum UnmappedReason {
 #[derive(Clone, Debug, Error, Eq, PartialEq)]
 pub enum DisciplineMapError {
     /// A pattern cannot be matched.
-    #[error("discipline map pattern `{0}`: {1}")]
+    #[error("{}", message!("discipline map pattern `{value}`: {value_2}", value = _0, value_2 = _1))]
     InvalidPattern(String, String),
 }
 

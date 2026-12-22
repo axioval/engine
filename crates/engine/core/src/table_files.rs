@@ -14,6 +14,7 @@
 //! workbook cell holding a formula is refused rather than read from its
 //! cached result.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::io::{Cursor, Read};
@@ -66,32 +67,33 @@ impl PackageFiles for PackageDirectory {
         let root = self
             .root
             .canonicalize()
-            .map_err(|error| format!("the package root cannot be read: {error}"))?;
+            .map_err(|error| message!("the package root cannot be read: {error}", error))?;
         let file = root
             .join(Path::new(path))
             .canonicalize()
-            .map_err(|error| format!("the file cannot be read: {error}"))?;
+            .map_err(|error| message!("the file cannot be read: {error}", error))?;
         if !file.starts_with(&root) {
             return Err("the file lies outside the package".into());
         }
         let metadata = file
             .metadata()
-            .map_err(|error| format!("the file cannot be read: {error}"))?;
+            .map_err(|error| message!("the file cannot be read: {error}", error))?;
         if !metadata.is_file() {
             return Err("not a regular file".into());
         }
         if metadata.len() > TABLE_FILE_LIMIT_BYTES {
-            return Err(format!(
-                "the file is larger than {TABLE_FILE_LIMIT_BYTES} bytes"
+            return Err(message!(
+                "the file is larger than {TABLE_FILE_LIMIT_BYTES} bytes",
+                TABLE_FILE_LIMIT_BYTES
             ));
         }
-        std::fs::read(&file).map_err(|error| format!("the file cannot be read: {error}"))
+        std::fs::read(&file).map_err(|error| message!("the file cannot be read: {error}", error))
     }
 }
 
 /// Why a table file was refused.
 #[derive(Debug, Error, PartialEq, Eq)]
-#[error("{location}: table file `{path}`: {detail}")]
+#[error("{}", message!("{location}: table file `{path}`: {detail}", location, path, detail))]
 pub struct TableFileError {
     /// Where the reference is: a rule's or definition's parameter.
     pub location: String,
@@ -111,7 +113,7 @@ pub fn load_table_files(
     load_folder(&mut ruleset.root, files)?;
     for (id, relation) in &mut ruleset.relations {
         if let RelationKey::Pairs { pairs, .. } = &mut relation.by {
-            load_value(pairs, files, &format!("relation `{id}` pairs"))?;
+            load_value(pairs, files, &message!("relation `{id}` pairs", id))?;
         }
     }
     Ok(())
@@ -133,7 +135,7 @@ pub fn load_definition_table_files(
                 load_value(
                     value,
                     files,
-                    &format!("definition `{id}` parameter `{name}`"),
+                    &message!("definition `{id}` parameter `{name}`", id, name),
                 )?;
             }
         }
@@ -147,7 +149,7 @@ fn load_folder(folder: &mut RuleFolder, files: &dyn PackageFiles) -> Result<(), 
             load_value(
                 value,
                 files,
-                &format!("rule `{}` parameter `{name}`", rule.id),
+                &message!("rule `{rule}` parameter `{name}`", rule = rule.id, name),
             )?;
         }
     }
@@ -181,8 +183,10 @@ fn load_value(
     let bytes = files.read(path).map_err(refuse)?;
     let digest = sha256_hex(&bytes);
     if *sha256 != digest {
-        return Err(refuse(format!(
-            "the file's SHA-256 is {digest}, not the declared {sha256}"
+        return Err(refuse(message!(
+            "the file's SHA-256 is {digest}, not the declared {sha256}",
+            digest,
+            sha256
         )));
     }
     *rows = Some(read_table_file(&bytes, path, sheet.as_deref(), columns).map_err(refuse)?);
@@ -253,29 +257,35 @@ pub fn read_table_file(
     let mut seen = BTreeSet::new();
     for name in &header {
         if !seen.insert(name.as_str()) {
-            return Err(format!("the header names column `{name}` twice"));
+            return Err(message!("the header names column `{name}` twice", name));
         }
         let column = columns
             .iter()
             .find(|column| column.header() == name)
-            .ok_or_else(|| format!("the header names column `{name}`, which is not declared"))?;
+            .ok_or_else(|| {
+                message!(
+                    "the header names column `{name}`, which is not declared",
+                    name
+                )
+            })?;
         order.push(column);
     }
     if let Some(missing) = columns
         .iter()
         .find(|column| !seen.contains(column.header()))
     {
-        return Err(format!(
-            "the declared column `{}` is missing from the header",
-            missing.header()
+        return Err(message!(
+            "the declared column `{header}` is missing from the header",
+            header = missing.header()
         ));
     }
     rows.map(|(number, cells)| {
         if cells.len() > order.len() {
-            return Err(format!(
-                "row {number} has {} cells; the header has {}",
-                cells.len(),
-                order.len()
+            return Err(message!(
+                "row {number} has {cells} cells; the header has {order_count}",
+                number,
+                cells = cells.len(),
+                order_count = order.len()
             ));
         }
         let mut row = TableRow::new();
@@ -283,8 +293,14 @@ pub fn read_table_file(
             if cell.is_empty() {
                 continue;
             }
-            let value = read_cell(cell, column)
-                .map_err(|detail| format!("row {number} column `{}`: {detail}", column.header()))?;
+            let value = read_cell(cell, column).map_err(|detail| {
+                message!(
+                    "row {number} column `{header}`: {detail}",
+                    number,
+                    header = column.header(),
+                    detail
+                )
+            })?;
             row.insert(column.id.clone(), value);
         }
         Ok(row)
@@ -302,32 +318,47 @@ pub(crate) fn check_columns(columns: &[TableFileColumn]) -> Result<(), String> {
     let mut headers = BTreeSet::new();
     for column in columns {
         if !ids.insert(column.id.as_str()) {
-            return Err(format!("column `{}` is declared twice", column.id));
+            return Err(message!(
+                "column `{column}` is declared twice",
+                column = column.id
+            ));
         }
         if !headers.insert(column.header()) {
-            return Err(format!("two columns are headed `{}`", column.header()));
+            return Err(message!(
+                "two columns are headed `{header}`",
+                header = column.header()
+            ));
         }
         if column.header().is_empty() {
-            return Err(format!("column `{}` has an empty header", column.id));
+            return Err(message!(
+                "column `{column}` has an empty header",
+                column = column.id
+            ));
         }
         match (column.kind, column.unit.as_deref()) {
             (ColumnKind::Selector, _) => {
-                return Err(format!(
-                    "column `{}` is a selector column, which a file cannot hold",
-                    column.id
+                return Err(message!(
+                    "column `{column}` is a selector column, which a file cannot hold",
+                    column = column.id
                 ));
             }
             (ColumnKind::Quantity, None) => {
-                return Err(format!("quantity column `{}` declares no unit", column.id));
+                return Err(message!(
+                    "quantity column `{column}` declares no unit",
+                    column = column.id
+                ));
             }
             (ColumnKind::Quantity, Some(unit)) if unit.trim().is_empty() => {
-                return Err(format!("quantity column `{}` has a blank unit", column.id));
+                return Err(message!(
+                    "quantity column `{column}` has a blank unit",
+                    column = column.id
+                ));
             }
             (ColumnKind::Quantity, Some(_)) | (_, None) => {}
             (_, Some(_)) => {
-                return Err(format!(
-                    "column `{}` declares a unit but is not a quantity column",
-                    column.id
+                return Err(message!(
+                    "column `{column}` declares a unit but is not a quantity column",
+                    column = column.id
                 ));
             }
         }
@@ -340,7 +371,7 @@ fn read_cell(cell: &str, column: &TableFileColumn) -> Result<ParameterValue, Str
         cell.parse::<f64>()
             .ok()
             .filter(|value| value.is_finite())
-            .ok_or_else(|| format!("`{cell}` is not a number"))
+            .ok_or_else(|| message!("`{cell}` is not a number", cell))
     };
     Ok(match column.kind {
         ColumnKind::String | ColumnKind::TextPattern => ParameterValue::String {
@@ -357,13 +388,13 @@ fn read_cell(cell: &str, column: &TableFileColumn) -> Result<ParameterValue, Str
         ColumnKind::Integer => ParameterValue::Integer {
             value: cell
                 .parse()
-                .map_err(|_| format!("`{cell}` is not a whole number"))?,
+                .map_err(|_| message!("`{cell}` is not a whole number", cell))?,
         },
         ColumnKind::Boolean => ParameterValue::Boolean {
             value: match cell {
                 "true" => true,
                 "false" => false,
-                _ => return Err(format!("`{cell}` is neither `true` nor `false`")),
+                _ => return Err(message!("`{cell}` is neither `true` nor `false`", cell)),
             },
         },
         ColumnKind::Date => ParameterValue::Date {
@@ -428,8 +459,15 @@ fn csv_rows(bytes: &[u8]) -> Result<Grid, String> {
                 end(&mut records, &mut record, &mut field);
                 (closed, started) = (false, false);
             }
-            '"' => return Err(format!("row {number}: a quote inside an unquoted field")),
-            _ if closed => return Err(format!("row {number}: text after a closing quote")),
+            '"' => {
+                return Err(message!(
+                    "row {number}: a quote inside an unquoted field",
+                    number
+                ));
+            }
+            _ if closed => {
+                return Err(message!("row {number}: text after a closing quote", number));
+            }
             _ => {
                 field.push(c);
                 started = true;
@@ -437,9 +475,9 @@ fn csv_rows(bytes: &[u8]) -> Result<Grid, String> {
         }
     }
     if quoted {
-        return Err(format!(
-            "row {}: a quoted field is not closed",
-            records.len() + 1
+        return Err(message!(
+            "row {records}: a quoted field is not closed",
+            records = records.len() + 1
         ));
     }
     if started || !record.is_empty() {
@@ -453,9 +491,11 @@ fn csv_rows(bytes: &[u8]) -> Result<Grid, String> {
         .iter()
         .find(|(_, cells)| cells.len() != width && cells.iter().any(|cell| !cell.is_empty()))
     {
-        return Err(format!(
-            "row {number} has {} fields; the header has {width}",
-            cells.len()
+        return Err(message!(
+            "row {number} has {cells} fields; the header has {width}",
+            number,
+            cells = cells.len(),
+            width
         ));
     }
     Ok(records)
@@ -466,26 +506,28 @@ fn csv_rows(bytes: &[u8]) -> Result<Grid, String> {
 /// as `true` or `false`. A formula or an error cell is refused.
 fn xlsx_rows(bytes: &[u8], sheet: &str) -> Result<Grid, String> {
     let mut archive = zip::ZipArchive::new(Cursor::new(bytes))
-        .map_err(|error| format!("the workbook cannot be read: {error}"))?;
+        .map_err(|error| message!("the workbook cannot be read: {error}", error))?;
     let mut member = |name: &str| -> Result<Option<String>, String> {
         let file = match archive.by_name(name) {
             Ok(file) => file,
             Err(zip::result::ZipError::FileNotFound) => return Ok(None),
-            Err(error) => return Err(format!("workbook member `{name}`: {error}")),
+            Err(error) => return Err(message!("workbook member `{name}`: {error}", name, error)),
         };
         let mut text = String::new();
         file.take(TABLE_FILE_LIMIT_BYTES + 1)
             .read_to_string(&mut text)
-            .map_err(|error| format!("workbook member `{name}`: {error}"))?;
+            .map_err(|error| message!("workbook member `{name}`: {error}", name, error))?;
         if text.len() as u64 > TABLE_FILE_LIMIT_BYTES {
-            return Err(format!(
-                "workbook member `{name}` unpacks to more than {TABLE_FILE_LIMIT_BYTES} bytes"
+            return Err(message!(
+                "workbook member `{name}` unpacks to more than {TABLE_FILE_LIMIT_BYTES} bytes",
+                name,
+                TABLE_FILE_LIMIT_BYTES
             ));
         }
         Ok(Some(text))
     };
     let required = |text: Option<String>, name: &str| {
-        text.ok_or_else(|| format!("the workbook has no `{name}`"))
+        text.ok_or_else(|| message!("the workbook has no `{name}`", name))
     };
     let workbook = required(member("xl/workbook.xml")?, "xl/workbook.xml")?;
     let relationship = sheet_relationship(&workbook, sheet)?;
@@ -528,7 +570,8 @@ pub(crate) fn walk_document(
     mut on: impl FnMut(Xml) -> Result<(), String>,
 ) -> Result<(), String> {
     let mut reader = quick_xml::Reader::from_str(xml);
-    let malformed = |error: &dyn std::fmt::Display| format!("malformed {what} XML: {error}");
+    let malformed =
+        |error: &dyn std::fmt::Display| message!("malformed {what} XML: {error}", what, error);
     loop {
         let event = reader.read_event().map_err(|error| malformed(&error))?;
         let (element, empty) = match event {
@@ -567,7 +610,8 @@ fn walk_other(
     what: &str,
     on: &mut impl FnMut(Xml) -> Result<(), String>,
 ) -> Result<bool, String> {
-    let malformed = |error: &dyn std::fmt::Display| format!("malformed {what} XML: {error}");
+    let malformed =
+        |error: &dyn std::fmt::Display| message!("malformed {what} XML: {error}", what, error);
     {
         match event {
             Event::Text(text) => on(Xml::Text(
@@ -582,7 +626,9 @@ fn walk_other(
                     Ok(None) => {
                         let name = reference.xml_content(XmlVersion::Implicit1_0);
                         quick_xml::escape::resolve_predefined_entity(&name)
-                            .ok_or_else(|| format!("malformed {what} XML: entity `{name}`"))?
+                            .ok_or_else(|| {
+                                message!("malformed {what} XML: entity `{name}`", what, name)
+                            })?
                             .to_owned()
                     }
                     Err(error) => return Err(malformed(&error)),
@@ -590,8 +636,9 @@ fn walk_other(
                 on(Xml::Text(resolved))?;
             }
             Event::DocType(_) | Event::PI(_) => {
-                return Err(format!(
-                    "{what} XML declares a document type or processing instruction"
+                return Err(message!(
+                    "{what} XML declares a document type or processing instruction",
+                    what
                 ));
             }
             Event::Eof => return Ok(true),
@@ -622,9 +669,10 @@ fn sheet_relationship(workbook: &str, sheet: &str) -> Result<String, String> {
         Ok(())
     })?;
     found.ok_or_else(|| {
-        format!(
-            "the workbook has no sheet `{sheet}` (its sheets: {})",
-            names.join(", ")
+        message!(
+            "the workbook has no sheet `{sheet}` (its sheets: {names})",
+            sheet,
+            names = names.listed(", ")
         )
     })
 }
@@ -641,10 +689,15 @@ fn relationship_target(relationships: &str, id: &str) -> Result<String, String> 
         }
         Ok(())
     })?;
-    let target = found.ok_or_else(|| format!("the workbook has no relationship `{id}`"))?;
+    let target = found.ok_or_else(|| message!("the workbook has no relationship `{id}`", id))?;
     check_path(target.trim_start_matches('/'))
         .map(|()| target.clone())
-        .map_err(|_| format!("the workbook's sheet lies at `{target}`, outside it"))
+        .map_err(|_| {
+            message!(
+                "the workbook's sheet lies at `{target}`, outside it",
+                target
+            )
+        })
 }
 
 /// The shared strings, each the text of its runs (phonetic runs left out).
@@ -702,7 +755,9 @@ fn sheet_cells(xml: &str, shared: &[String]) -> Result<Grid, String> {
                             .parse()
                             .ok()
                             .filter(|number| *number > 0)
-                            .ok_or_else(|| format!("row number `{number}` is not a row"))?,
+                            .ok_or_else(|| {
+                                message!("row number `{number}` is not a row", number)
+                            })?,
                         None => row_number + 1,
                     };
                     next_column = 0;
@@ -744,9 +799,13 @@ fn sheet_cells(xml: &str, shared: &[String]) -> Result<Grid, String> {
                     let Some(done) = cell.take() else {
                         return Ok(());
                     };
-                    let reference = format!("row {row_number} column {}", done.column + 1);
+                    let reference = message!(
+                        "row {row_number} column {column}",
+                        row_number,
+                        column = done.column + 1
+                    );
                     let text = cell_text(done.kind.as_str(), &done, shared)
-                        .map_err(|detail| format!("{reference}: {detail}"))?;
+                        .map_err(|detail| message!("{reference}: {detail}", reference, detail))?;
                     let row = rows.entry(row_number.max(1)).or_default();
                     if row.len() <= done.column {
                         row.resize(done.column + 1, String::new());
@@ -774,17 +833,17 @@ fn cell_text(kind: &str, cell: &Cell, shared: &[String]) -> Result<String, Strin
             .ok()
             .and_then(|index| shared.get(index))
             .cloned()
-            .ok_or_else(|| format!("shared string `{value}` does not exist")),
+            .ok_or_else(|| message!("shared string `{value}` does not exist", value)),
         "inlineStr" => Ok(cell.inline.clone().unwrap_or_default()),
         "str" | "d" | "n" => Ok(value),
         "b" => match value.as_str() {
             "1" => Ok("true".into()),
             "0" => Ok("false".into()),
             "" => Ok(String::new()),
-            _ => Err(format!("`{value}` is not a boolean")),
+            _ => Err(message!("`{value}` is not a boolean", value)),
         },
-        "e" => Err(format!("an error value `{value}`")),
-        _ => Err(format!("an unknown cell type `{kind}`")),
+        "e" => Err(message!("an error value `{value}`", value)),
+        _ => Err(message!("an unknown cell type `{kind}`", kind)),
     }
 }
 
@@ -795,7 +854,10 @@ fn column_index(reference: &str) -> Result<usize, String> {
         .take_while(char::is_ascii_uppercase)
         .collect();
     if letters.is_empty() || letters.len() > 3 {
-        return Err(format!("cell reference `{reference}` names no column"));
+        return Err(message!(
+            "cell reference `{reference}` names no column",
+            reference
+        ));
     }
     Ok(letters.bytes().fold(0_usize, |index, letter| {
         index * 26 + usize::from(letter - b'A') + 1

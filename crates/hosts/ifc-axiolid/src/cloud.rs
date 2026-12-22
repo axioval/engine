@@ -133,7 +133,8 @@ pub(super) fn open(clouds: PointClouds) -> Result<Opened, String> {
         .files
         .iter()
         .map(|input| {
-            let refuse = |why: &dyn std::fmt::Display| format!("{}: {why}", input.name);
+            let refuse =
+                |why: &dyn std::fmt::Display| message!("{name}: {why}", name = input.name, why);
             if !(input.accuracy_metres.is_finite() && input.accuracy_metres > 0.0) {
                 return Err(refuse(&"its accuracy is no positive length"));
             }
@@ -217,9 +218,9 @@ impl Beside<'_> {
         match heights {
             Ok(system) => record.height_system = system,
             Err((why, true)) if self.declared => {
-                record.heights = Some(format!("{why}; taken as one as declared"));
+                record.heights = Some(message!("{why}; taken as one as declared", why));
             }
-            Err((why, _)) => return Err(format!("its heights cannot be compared: {why}")),
+            Err((why, _)) => return Err(message!("its heights cannot be compared: {why}", why)),
         }
         Ok(placement)
     }
@@ -250,7 +251,11 @@ impl Opened {
         }
         // One left out, the rest is not the scan supplied.
         let missing = records.iter().find_map(|record: &PointCloudRecord| {
-            Some(format!("`{}`: {}", record.name, record.refused.as_ref()?))
+            Some(message!(
+                "`{name}`: {refused}",
+                name = record.name,
+                refused = record.refused.as_ref()?
+            ))
         });
         if let Some(why) = missing {
             return Ok((refused(why), records));
@@ -286,7 +291,7 @@ impl Opened {
                     record.refused = Some(why.clone());
                     return Ok((refused(why), records));
                 }
-                Err(error) => return Err(format!("{}: {error}", record.name)),
+                Err(error) => return Err(message!("{name}: {error}", name = record.name, error)),
             };
             record.skipped = tally.skipped;
             record.kept = builder.kept() - before;

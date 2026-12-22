@@ -37,7 +37,7 @@ fn searched(
         first: None,
     };
     let subject = crate::selection::object_by_id(context, object)
-        .ok_or_else(|| invalid(format!("{object} is not in the project")))?;
+        .ok_or_else(|| invalid(message!("{object} is not in the project", object)))?;
     search(
         context,
         traversal(call)?.as_ref(),

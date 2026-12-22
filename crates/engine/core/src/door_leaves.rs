@@ -45,23 +45,23 @@ pub type PlanRing = Vec<[f64; 2]>;
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum DoorLeavesError {
     /// The service does not cover the door's source.
-    #[error("door-leaf service does not cover source `{0}`")]
+    #[error("{}", message!("door-leaf service does not cover source `{value}`", value = _0))]
     UncoveredSource(SourceId),
     /// The object is not part of the source.
-    #[error("object `{0}` is not in the source")]
+    #[error("{}", message!("object `{value}` is not in the source", value = _0))]
     UnknownObject(ObjectId),
     /// The object is neither a door nor a window, so it has no leaves.
-    #[error("`{0}` is not a door or window")]
+    #[error("{}", message!("`{value}` is not a door or window", value = _0))]
     NotADoor(ObjectId),
     /// The source does not state what the leaves need: an operation type,
     /// an overall width or panel definitions. Nothing is defaulted.
-    #[error("the source does not state the door's leaves: {0}")]
+    #[error("{}", message!("the source does not state the door's leaves: {value}", value = _0))]
     NotStated(String),
     /// The source states the door's operation, but not precisely enough to
     /// place its leaves (a folding or revolving door, an operation whose
     /// direction the source's specification leaves open, contradictory
     /// panels).
-    #[error("the door's leaves cannot be derived exactly: {0}")]
+    #[error("{}", message!("the door's leaves cannot be derived exactly: {value}", value = _0))]
     Refused(String),
     /// The source states the door's one leaf and its width, but not where
     /// it stands along the opening (a panel narrower than the opening whose
@@ -70,17 +70,17 @@ pub enum DoorLeavesError {
     /// refused as for [`Self::Refused`], and reads it as such. A width that
     /// does not depend on the place, such as the passage a single hinged
     /// leaf leaves, may be read from the [`UnplacedLeaf`] (#378).
-    #[error("the door's leaves cannot be derived exactly: {}", .0.reason())]
+    #[error("{}", message!("the door's leaves cannot be derived exactly: {reason}", reason = _0.reason()))]
     Unplaced(Box<UnplacedLeaf>),
     /// The door, its placement or a unit cannot be read exactly.
-    #[error("the door cannot be read exactly: {0}")]
+    #[error("{}", message!("the door cannot be read exactly: {value}", value = _0))]
     Unreadable(String),
     /// The service supplies no door leaves.
     #[error("the object-frame service supplies no door leaves")]
     Unsupported,
     /// The leaves are malformed: not orthonormal, a sector not matching its
     /// leaf, or a hinge side without a swing.
-    #[error("door leaves are invalid: {0}")]
+    #[error("{}", message!("door leaves are invalid: {value}", value = _0))]
     InvalidLeaves(String),
     /// The evidence is not exact, not reviewable, or from another source.
     #[error("door-leaf evidence is not exact and reviewable")]

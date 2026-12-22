@@ -77,7 +77,12 @@ impl ObstacleKey {
                 .enclosure(&self.obstacle)
                 .map(|enclosure| &enclosure.mesh),
         }
-        .ok_or_else(|| format!("{} has no mesh to measure", self.obstacle))
+        .ok_or_else(|| {
+            message!(
+                "{obstacle} has no mesh to measure",
+                obstacle = self.obstacle
+            )
+        })
     }
 
     /// [`band_footprint`] of the key's mesh in its open band.

@@ -42,8 +42,9 @@ fn partitioning_name(partitioning: WindowPartitioning) -> Result<&'static str, D
         P::TriplePanelLeft => "TRIPLE_PANEL_LEFT",
         P::TriplePanelRight => "TRIPLE_PANEL_RIGHT",
         other => {
-            return Err(DoorLeavesError::Refused(format!(
-                "partitioning {other:?} is not mapped"
+            return Err(DoorLeavesError::Refused(message!(
+                "partitioning {other} is not mapped",
+                other = format!("{:?}", other)
             )));
         }
     })
@@ -99,8 +100,9 @@ fn leaf(panel: &WindowPanel) -> Result<DoorLeaf, DoorLeavesError> {
         WindowPanelPosition::Top => LeafPosition::Top,
         WindowPanelPosition::NotDefined => LeafPosition::NotDefined,
         other => {
-            return Err(DoorLeavesError::Refused(format!(
-                "panel position {other:?} is not mapped"
+            return Err(DoorLeavesError::Refused(message!(
+                "panel position {other} is not mapped",
+                other = format!("{:?}", other)
             )));
         }
     };
@@ -112,8 +114,9 @@ fn leaf(panel: &WindowPanel) -> Result<DoorLeaf, DoorLeavesError> {
         WindowPanelMotion::Removable => LeafMotion::Removable,
         WindowPanelMotion::Fixed => LeafMotion::Fixed,
         other => {
-            return Err(DoorLeavesError::Refused(format!(
-                "panel motion {other:?} is not mapped"
+            return Err(DoorLeavesError::Refused(message!(
+                "panel motion {other} is not mapped",
+                other = format!("{:?}", other)
             )));
         }
     };

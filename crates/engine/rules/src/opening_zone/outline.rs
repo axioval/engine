@@ -25,13 +25,20 @@ impl Polygon {
         for (index, ring) in rings.iter().enumerate() {
             let name = ring_name(index);
             if ring.len() < 3 {
-                return Err(format!("the {name} has {} vertices", ring.len()));
+                return Err(message!(
+                    "the {name} has {ring_count} vertices",
+                    name,
+                    ring_count = ring.len()
+                ));
             }
             if ring.iter().flatten().any(|value| !value.is_finite()) {
-                return Err(format!("the {name} has a coordinate that is not finite"));
+                return Err(message!(
+                    "the {name} has a coordinate that is not finite",
+                    name
+                ));
             }
             if signed_area(ring).abs() <= ROUNDING * ROUNDING {
-                return Err(format!("the {name} encloses no area"));
+                return Err(message!("the {name} encloses no area", name));
             }
         }
         let polygon = Self { rings };
@@ -44,12 +51,15 @@ impl Polygon {
                 };
                 if !neighbours && segments_meet(a.2, a.3, b.2, b.3) {
                     return Err(if a.0 == b.0 {
-                        format!("the {} crosses or touches itself", ring_name(a.0))
+                        message!(
+                            "the {ring_name} crosses or touches itself",
+                            ring_name = ring_name(a.0)
+                        )
                     } else {
-                        format!(
-                            "the {} and the {} cross or touch",
-                            ring_name(a.0),
-                            ring_name(b.0)
+                        message!(
+                            "the {ring_name} and the {ring_name_2} cross or touch",
+                            ring_name = ring_name(a.0),
+                            ring_name_2 = ring_name(b.0)
                         )
                     });
                 }
@@ -58,14 +68,20 @@ impl Polygon {
         for (index, ring) in polygon.rings.iter().enumerate().skip(1) {
             let vertex = ring[0];
             if !inside_ring(&polygon.rings[0], vertex) {
-                return Err(format!("the {} lies outside the outline", ring_name(index)));
+                return Err(message!(
+                    "the {index} lies outside the outline",
+                    index = ring_name(index)
+                ));
             }
             if polygon.rings[1..]
                 .iter()
                 .enumerate()
                 .any(|(other, void)| other + 1 != index && inside_ring(void, vertex))
             {
-                return Err(format!("the {} lies inside another void", ring_name(index)));
+                return Err(message!(
+                    "the {index} lies inside another void",
+                    index = ring_name(index)
+                ));
             }
         }
         Ok(polygon)
@@ -258,7 +274,7 @@ fn ring_name(index: usize) -> String {
     if index == 0 {
         "outline".to_owned()
     } else {
-        format!("void {index}")
+        message!("void {index}", index)
     }
 }
 

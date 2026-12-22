@@ -24,7 +24,7 @@ pub enum CandidateSearchError {
     #[error("candidate search margin must be finite and non-negative")]
     InvalidMargin,
     /// One object was supplied twice with different extents.
-    #[error("object {0} was supplied with conflicting bounds")]
+    #[error("{}", message!("object {value} was supplied with conflicting bounds", value = _0))]
     ConflictingBounds(ObjectId),
 }
 

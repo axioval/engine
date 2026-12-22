@@ -100,16 +100,18 @@ pub(crate) fn cases<'a>(parameters: &Parameters<'a>) -> Result<Cases<'a>, Unavai
             "horizontal_protrusion" => Kind::HorizontalProtrusion,
             "vertical_protrusion" => Kind::VerticalProtrusion,
             other => {
-                return Err(invalid(format!(
-                    "tolerance case {index}: `{other}` is not `horizontal_orthogonal`, \
-                     `vertical_orthogonal`, `horizontal_protrusion` or `vertical_protrusion`"
+                return Err(invalid(message!(
+                    "tolerance case {index}: `{other}` is not `horizontal_orthogonal`, `vertical_orthogonal`, `horizontal_protrusion` or `vertical_protrusion`",
+                    index,
+                    other
                 )));
             }
         };
         let tolerance = row.number("tolerance_metres")?.unwrap_or(-1.0);
         if !(tolerance >= 0.0 && tolerance.is_finite()) {
-            return Err(invalid(format!(
-                "tolerance case {index}: `tolerance_metres` must not be negative"
+            return Err(invalid(message!(
+                "tolerance case {index}: `tolerance_metres` must not be negative",
+                index
             )));
         }
         cases.push(Case {
@@ -160,12 +162,12 @@ pub(crate) fn lesser(a: LengthInterval, b: LengthInterval) -> LengthInterval {
 
 pub(crate) fn described(extent: LengthInterval) -> String {
     if extent.is_exact() {
-        format!("{:.4} m", extent.lower_metres())
+        axioval_ir::wording::quantity(format!("{:.4}", extent.lower_metres()), "m")
     } else {
-        format!(
-            "{:.4} to {:.4} m",
-            extent.lower_metres(),
-            extent.upper_metres()
+        message!(
+            "{lower_metres:.4} to {upper_metres:.4} m",
+            lower_metres = extent.lower_metres(),
+            upper_metres = extent.upper_metres()
         )
     }
 }

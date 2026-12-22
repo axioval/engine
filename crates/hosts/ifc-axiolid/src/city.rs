@@ -93,7 +93,7 @@ pub(super) fn read(models: &ModelBytes) -> Result<BTreeMap<SourceId, CityModel>,
                 axioval_citygml::read_city_gml(bytes).map_err(|error| error.to_string())
             };
             city.map(|city| (source.clone(), city))
-                .map_err(|error| format!("{}: {error}", source.document))
+                .map_err(|error| message!("{document}: {error}", document = source.document, error))
         })
         .collect()
 }
@@ -168,12 +168,15 @@ fn plan_system(city: &CityModel) -> Result<ReferenceSystem, String> {
 /// The system `name` names, in easting and northing metres.
 pub(super) fn system_named(name: &str) -> Result<ReferenceSystem, String> {
     let system = ReferenceSystem::parse(name).ok_or_else(|| {
-        format!("its coordinate reference system `{name}` names no EPSG code that can be read")
+        message!(
+            "its coordinate reference system `{name}` names no EPSG code that can be read",
+            name
+        )
     })?;
     if system.metres_per_unit().is_none() {
-        return Err(format!(
-            "its coordinate reference system `{name}` is none known to state easting before \
-             northing in metres"
+        return Err(message!(
+            "its coordinate reference system `{name}` is none known to state easting before northing in metres",
+            name
         ));
     }
     Ok(system)
@@ -189,7 +192,12 @@ fn one_height(
     match (city.height(), other) {
         (Some(own), Ok(other)) if own == other => Ok(own),
         (Some(own), Ok(other)) => Err((
-            format!("its heights are in EPSG:{own}, those of `{reference}` in EPSG:{other}"),
+            message!(
+                "its heights are in EPSG:{own}, those of `{reference}` in EPSG:{other}",
+                own,
+                reference,
+                other
+            ),
             false,
         )),
         (None, Ok(_) | Err(HeightsUnknown::Unstated)) => Err((
@@ -197,9 +205,9 @@ fn one_height(
             true,
         )),
         (Some(_), Err(why @ HeightsUnknown::Unstated)) => {
-            Err((format!("`{reference}` {why}"), true))
+            Err((message!("`{reference}` {why}", reference, why), true))
         }
-        (_, Err(why)) => Err((format!("`{reference}` {why}"), false)),
+        (_, Err(why)) => Err((message!("`{reference}` {why}", reference, why), false)),
     }
 }
 
@@ -222,16 +230,18 @@ pub(super) fn on_map(
         if plan == own.plan() {
             Ok(())
         } else {
-            Err(format!(
-                "its coordinates are in EPSG:{}, those of `{reference}` in EPSG:{plan}, and none \
-                 are converted",
-                own.plan()
+            Err(message!(
+                "its coordinates are in EPSG:{plan_2}, those of `{reference}` in EPSG:{plan}, and none are converted",
+                plan_2 = own.plan(),
+                reference,
+                plan
             ))
         }
     };
     let [x, y] = origin.metres();
     if let Some(host) = cities.get(reference) {
-        let system = plan_system(host).map_err(|why| format!("`{reference}`: {why}"))?;
+        let system =
+            plan_system(host).map_err(|why| message!("`{reference}`: {why}", reference, why))?;
         other_plan(system.plan())?;
         let heights = if same {
             // Its own heights are one system, whatever it is called.
@@ -254,26 +264,39 @@ pub(super) fn on_map(
         .ok_or("no coordinate-system service states where the models stand")?
         .coordinate_system(reference)
         .map_err(|error| {
-            format!("the coordinate system of `{reference}` cannot be read: {error}")
+            message!(
+                "the coordinate system of `{reference}` cannot be read: {error}",
+                reference,
+                error
+            )
         })?;
     let map = system.map().ok_or_else(|| {
-        format!("`{reference}` states no map conversion, so where it stands is unknown")
+        message!(
+            "`{reference}` states no map conversion, so where it stands is unknown",
+            reference
+        )
     })?;
     let target = map
         .target()
         .and_then(ReferenceSystem::parse)
         .ok_or_else(|| {
-            format!(
-                "the map conversion of `{reference}` names {}",
-                map.target().map_or_else(
+            message!(
+                "the map conversion of `{reference}` names {name}",
+                reference,
+                name = map.target().map_or_else(
                     || "no reference system".into(),
-                    |name| format!("`{name}`, no EPSG code that can be read")
+                    |name| message!("`{name}`, no EPSG code that can be read", name)
                 )
             )
         })?;
     other_plan(target.plan())?;
-    let conversion = MapPlacement::of(&system, None)
-        .map_err(|refusal| format!("`{reference}` cannot be placed on the map: {refusal}"))?;
+    let conversion = MapPlacement::of(&system, None).map_err(|refusal| {
+        message!(
+            "`{reference}` cannot be placed on the map: {refusal}",
+            reference,
+            refusal
+        )
+    })?;
     let [east, north] = conversion.to_map([x, y]);
     let [east_0, north_0, height] = conversion.offset_metres();
     let placement = Placement {
@@ -325,7 +348,7 @@ fn place(
     match heights {
         Ok(system) => placed.height_system = system,
         Err((why, true)) if declared => {
-            placed.heights = Some(format!("{why}; taken as one as declared"));
+            placed.heights = Some(message!("{why}; taken as one as declared", why));
         }
         Err((why, _)) => {
             placed.heights = Some(why.clone());
@@ -659,10 +682,12 @@ impl Cities {
             .unwrap_or_default();
         ModelData {
             code: OPEN_SURFACE,
-            message: format!(
-                "`{}` {kind} has surfaces that do not close into a solid ({} edge(s) bound one \
-                 face only), so its body is known within {within:.2} m of them",
-                id.local_id, body.open
+            message: message!(
+                "`{id}` {kind} has surfaces that do not close into a solid ({open} edge(s) bound one face only), so its body is known within {within:.2} m of them",
+                id = id.local_id,
+                kind,
+                open = body.open,
+                within
             ),
             locator: format!(
                 "{}:{}:open-surface:{}",
@@ -753,7 +778,12 @@ impl Sets {
             Ok(whole) => whole,
             Err(reason) => {
                 let bounds = self.space.parts_bounds(parts);
-                return self.unmeasured(id, format!("{why}, and {reason}"), bounds, report);
+                return self.unmeasured(
+                    id,
+                    message!("{why}, and {reason}", why, reason),
+                    bounds,
+                    report,
+                );
             }
         };
         report.composed += 1;
@@ -826,8 +856,10 @@ fn no_heights(
     why: &str,
     report: &mut GeometryReport,
 ) -> AxiolidGeometry {
-    let reason =
-        format!("its height is unknown, and only plan distances of it are measured: {why}");
+    let reason = message!(
+        "its height is unknown, and only plan distances of it are measured: {why}",
+        why
+    );
     if !body.material {
         report.no_body += 1;
         return geometry.with_unmeasured_void(id.clone(), reason);
@@ -867,10 +899,10 @@ fn compiled(
                 })
                 .collect(),
         }))
-        .map_err(|error| format!("its faces cannot be meshed: {error}"))?;
+        .map_err(|error| message!("its faces cannot be meshed: {error}", error))?;
     let graph = builder
         .finish(vec![node])
-        .map_err(|error| format!("its faces cannot be meshed: {error}"))?;
+        .map_err(|error| message!("its faces cannot be meshed: {error}", error))?;
     compile(backend, &graph, node, reach)
 }
 

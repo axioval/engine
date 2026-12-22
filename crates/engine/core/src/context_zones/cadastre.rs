@@ -18,6 +18,7 @@
 
 use super::gml::{self, Node};
 use super::{ContextZone, ContextZones, ZoneShape};
+use axioval_ir::wording::Listed as _;
 
 /// The features read: their name, the kind of zone and whether the id is
 /// the parcel's identifier (`flurstueckskennzeichen`) rather than the
@@ -35,7 +36,7 @@ fn read_names() -> String {
         .iter()
         .map(|(name, ..)| format!("`{name}`"))
         .collect::<Vec<_>>()
-        .join(", ")
+        .listed(", ")
 }
 
 impl ContextZones {
@@ -74,24 +75,34 @@ impl ContextZones {
         let mut references = Vec::new();
         for (index, feature) in gml::features(root).into_iter().enumerate() {
             let number = index + 1;
-            let refuse = |why: String| format!("feature {number} (`{}`): {why}", feature.name);
+            let refuse = |why: String| {
+                message!(
+                    "feature {number} (`{feature}`): {why}",
+                    number,
+                    feature = feature.name,
+                    why
+                )
+            };
             let &(_, kind, by_identifier) = FEATURES
                 .iter()
                 .find(|(read, ..)| *read == feature.name)
                 .ok_or_else(|| {
-                    refuse(format!(
-                        "it is not read; the cadastral reader reads {}",
-                        read_names()
+                    refuse(message!(
+                        "it is not read; the cadastral reader reads {read_names}",
+                        read_names = read_names()
                     ))
                 })?;
             let id = id(feature, by_identifier).map_err(refuse)?;
             let position = feature
                 .child("position")
-                .ok_or_else(|| refuse(format!("`{id}` states no `position`")))?;
-            let geometry =
-                gml::geometry(position, None).map_err(|why| refuse(format!("`{id}`: {why}")))?;
+                .ok_or_else(|| refuse(message!("`{id}` states no `position`", id)))?;
+            let geometry = gml::geometry(position, None)
+                .map_err(|why| refuse(message!("`{id}`: {why}", id, why)))?;
             if !matches!(geometry.shape, ZoneShape::Area(_)) {
-                return Err(refuse(format!("`{id}`: its `position` is not an area")));
+                return Err(refuse(message!(
+                    "`{id}`: its `position` is not an area",
+                    id
+                )));
             }
             references.push(geometry.srs);
             zones.push(
@@ -100,9 +111,9 @@ impl ContextZones {
             );
         }
         if zones.is_empty() {
-            return Err(format!(
-                "it states no feature the cadastral reader reads ({})",
-                read_names()
+            return Err(message!(
+                "it states no feature the cadastral reader reads ({read_names})",
+                read_names = read_names()
             ));
         }
         let reference = gml::reference(references, envelope)?;

@@ -102,7 +102,7 @@ pub(crate) fn line(
             let long = rectangle.long_axis().map_err(|reason| {
                 (
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!("the footprint has no long axis: {reason}"),
+                    message!("the footprint has no long axis: {reason}", reason),
                 )
             })?;
             let axis = if matches!(centre, Line::Long) {

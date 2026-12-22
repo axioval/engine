@@ -22,11 +22,11 @@ use thiserror::Error;
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum TriangleCountError {
     /// The service holds no geometry for this object.
-    #[error("no geometry for `{0}`")]
+    #[error("{}", message!("no geometry for `{value}`", value = _0))]
     UnknownObject(ObjectId),
     /// The object has a body the host could not mesh, or a mesh that cannot
     /// be read.
-    #[error("triangle count unavailable: {0}")]
+    #[error("{}", message!("triangle count unavailable: {value}", value = _0))]
     Unavailable(String),
     /// The count names another object, or its evidence is not reviewable.
     #[error("triangle count is invalid")]

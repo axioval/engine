@@ -55,8 +55,9 @@ const MAX_PIECE_PAIRS: usize = 250_000;
 /// `[0, π]`: the hull over every pair of their pieces.
 pub(crate) fn between_faces(own: &[FaceNormal], other: &[FaceNormal]) -> Result<Interval, String> {
     if own.len().saturating_mul(other.len()) > MAX_PIECE_PAIRS {
-        return Err(format!(
-            "the faces have too many pieces to compare: more than {MAX_PIECE_PAIRS} pairs"
+        return Err(message!(
+            "the faces have too many pieces to compare: more than {MAX_PIECE_PAIRS} pairs",
+            MAX_PIECE_PAIRS
         ));
     }
     let up = |normal: &FaceNormal| {

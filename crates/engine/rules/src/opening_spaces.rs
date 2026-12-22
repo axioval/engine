@@ -1,6 +1,7 @@
 //! The spaces a door, window or opening connects, by its host wall's
 //! declared exposure.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
@@ -211,19 +212,27 @@ pub(crate) fn declaration(
                 )),
                 PropertyValue::Null => Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!("host {host} states no value for `{external}`"),
+                    message!(
+                        "host {host} states no value for `{external}`",
+                        host,
+                        external
+                    ),
                 )),
                 _ => Err((
                     NotEvaluatedReason::InvalidEvidence,
-                    format!("`{external}` of host {host} is not a boolean"),
+                    message!(
+                        "`{external}` of host {host} is not a boolean",
+                        external,
+                        host
+                    ),
                 )),
             },
             Resolved::Absent(_) => Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("host {host} does not declare `{external}`"),
+                message!("host {host} does not declare `{external}`", host, external),
             )),
         },
-        None => Err(invalid(format!("host {host} is not in the project"))),
+        None => Err(invalid(message!("host {host} is not in the project", host))),
     }
 }
 
@@ -250,15 +259,15 @@ pub(crate) fn host(
     if let Some(undecided) = reached.iter().find(|id| !population.matched.contains(*id)) {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!("whether {undecided} is a host wall is undecided"),
+            message!("whether {undecided} is a host wall is undecided", undecided),
         ));
     }
     if reached.is_empty() {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "no host wall is reached via {}, so the spaces it needs are unknown",
-                hosts.relationship
+            message!(
+                "no host wall is reached via {relationship}, so the spaces it needs are unknown",
+                relationship = hosts.relationship
             ),
         ));
     }
@@ -271,7 +280,7 @@ pub(crate) fn host(
     if exposure.len() != 1 {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!("its host walls disagree on `{external}`"),
+            message!("its host walls disagree on `{external}`", external),
         ));
     }
     Ok((reached, exposure.contains(&true), evidence))
@@ -307,7 +316,10 @@ pub(crate) fn sides(
         if found.is_empty() {
             return Err((
                 NotEvaluatedReason::InvalidEvidence,
-                format!("the adjacency evidence records no side for space {space}"),
+                message!(
+                    "the adjacency evidence records no side for space {space}",
+                    space
+                ),
             ));
         }
         sides.insert(space, found);
@@ -316,18 +328,26 @@ pub(crate) fn sides(
         .iter()
         .map(|(space, faces)| {
             let faces: Vec<String> = faces.iter().map(ToString::to_string).collect();
-            format!("{} on side {}", space.local_id, faces.join(" and "))
+            message!(
+                "{space} on side {faces}",
+                space = space.local_id,
+                faces = faces.listed(" and ")
+            )
         })
         .collect::<Vec<_>>()
-        .join(", ");
+        .listed(", ");
     let faces: Vec<&BTreeSet<AdjacentSide>> = sides.values().collect();
     if !external {
         let opposite = faces.iter().all(|face| face.len() == 1) && faces[0] != faces[1];
-        return Ok((!opposite).then(|| format!("its spaces are not on opposite sides ({placed})")));
+        return Ok((!opposite)
+            .then(|| message!("its spaces are not on opposite sides ({placed})", placed)));
     }
     let face: Vec<AdjacentSide> = faces[0].iter().copied().collect();
     let [face] = face[..] else {
-        return Ok(Some(format!("its one space lies on both sides ({placed})")));
+        return Ok(Some(message!(
+            "its one space lies on both sides ({placed})",
+            placed
+        )));
     };
     let outside = cited
         .iter()
@@ -335,7 +355,10 @@ pub(crate) fn sides(
     if !outside {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!("{placed}; the other side enters an object outside the space selection"),
+            message!(
+                "{placed}; the other side enters an object outside the space selection",
+                placed
+            ),
         ));
     }
     Ok(None)

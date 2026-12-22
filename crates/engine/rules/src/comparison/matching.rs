@@ -160,7 +160,10 @@ fn key(
             if matches!(value, PropertyValue::Measured { .. }) {
                 return Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!("{property} is a measured interval, which identifies nothing exactly"),
+                    message!(
+                        "{property} is a measured interval, which identifies nothing exactly",
+                        property
+                    ),
                 ));
             }
             let shown = match value {
@@ -205,7 +208,7 @@ fn keyed<'a>(
                         side: pool.side,
                         object: (*id).clone(),
                         reason,
-                        message: format!("its {label} cannot be read: {message}"),
+                        message: message!("its {label} cannot be read: {message}", label, message),
                     });
                 }
             }
@@ -266,11 +269,7 @@ fn keyed<'a>(
                         side: pools[index].side,
                         object: object.id.clone(),
                         reason: NotEvaluatedReason::IncompleteEvidence,
-                        message: format!(
-                            "it may match one of {} {} object(s) whose {label} cannot be read",
-                            unknown[other],
-                            side.name()
-                        ),
+                        message: message!("it may match one of {other} {side} object(s) whose {label} cannot be read", other = unknown[other], side = side.name(), label),
                     });
                 }
             }
@@ -296,8 +295,12 @@ fn within(lower: f64, upper: f64, tolerance: f64, what: &str) -> Verdict {
     } else if lower > tolerance {
         Verdict::No
     } else {
-        Verdict::Unknown(format!(
-            "{what} lies between {lower:.4} and {upper:.4}, straddling {tolerance:.4}"
+        Verdict::Unknown(message!(
+            "{what} lies between {lower:.4} and {upper:.4}, straddling {tolerance:.4}",
+            what,
+            lower,
+            upper,
+            tolerance
         ))
     }
 }
@@ -412,8 +415,11 @@ fn overlap(
     } else if upper < minimum {
         Verdict::No
     } else {
-        Verdict::Unknown(format!(
-            "the shared share of the larger body lies between {lower:.3} and {upper:.3}, straddling {minimum}"
+        Verdict::Unknown(message!(
+            "the shared share of the larger body lies between {lower:.3} and {upper:.3}, straddling {minimum}",
+            lower,
+            upper,
+            minimum
         ))
     }
 }
@@ -451,7 +457,10 @@ fn reached(
     match <[ObjectId; 1]>::try_from(reached) {
         Ok([one]) => Ok(Some(one)),
         Err(reached) if reached.is_empty() => Ok(None),
-        Err(reached) => Err(format!("it reaches {} objects, not one", reached.len())),
+        Err(reached) => Err(message!(
+            "it reaches {reached_count} objects, not one",
+            reached_count = reached.len()
+        )),
     }
 }
 
@@ -474,7 +483,7 @@ fn pairwise<'a>(
             pools,
             matching,
             &NotEvaluatedReason::InvalidDeclaration,
-            &format!("{label} matching needs both models in one session"),
+            &message!("{label} matching needs both models in one session", label),
         );
         return;
     }
@@ -487,7 +496,10 @@ fn pairwise<'a>(
             pools,
             matching,
             &NotEvaluatedReason::MissingService,
-            &format!("{label} matching needs the proximity service, which is not registered"),
+            &message!(
+                "{label} matching needs the proximity service, which is not registered",
+                label
+            ),
         );
         return;
     };
@@ -543,7 +555,11 @@ fn pairwise<'a>(
                         side: pool.side,
                         object: id.clone(),
                         reason: NotEvaluatedReason::IncompleteEvidence,
-                        message: format!("its {label} key cannot be read: {message}"),
+                        message: message!(
+                            "its {label} key cannot be read: {message}",
+                            label,
+                            message
+                        ),
                     });
                 }
             }
@@ -706,9 +722,11 @@ fn pairwise<'a>(
                     *id,
                     (
                         NotEvaluatedReason::InvalidEvidence,
-                        format!(
-                            "by {label}, it matches {} {other} objects",
-                            candidates.len()
+                        message!(
+                            "by {label}, it matches {candidates} {other} objects",
+                            label,
+                            candidates = candidates.len(),
+                            other
                         ),
                     ),
                 );
@@ -720,7 +738,13 @@ fn pairwise<'a>(
                 undecided.entry(*id).or_insert_with(|| {
                     (
                         NotEvaluatedReason::IncompleteEvidence,
-                        format!("by {label}, it may match {other} object {candidate}: {message}"),
+                        message!(
+                            "by {label}, it may match {other} object {candidate}: {message}",
+                            label,
+                            other,
+                            candidate,
+                            message
+                        ),
                     )
                 });
             }
@@ -730,9 +754,11 @@ fn pairwise<'a>(
                 undecided.entry(*id).or_insert_with(|| {
                     (
                         NotEvaluatedReason::IncompleteEvidence,
-                        format!(
-                            "by {label}, its match {} is undecided on the {other} side",
-                            candidates[0]
+                        message!(
+                            "by {label}, its match {candidates} is undecided on the {other} side",
+                            label,
+                            candidates = candidates[0],
+                            other
                         ),
                     )
                 });
@@ -773,9 +799,10 @@ fn pairwise<'a>(
                 side: pools[index].side,
                 object: id.clone(),
                 reason: NotEvaluatedReason::IncompleteEvidence,
-                message: format!(
-                    "it may match a {} object whose {label} key cannot be read",
-                    pools[other].side.name()
+                message: message!(
+                    "it may match a {side} object whose {label} key cannot be read",
+                    side = pools[other].side.name(),
+                    label
                 ),
             });
         }

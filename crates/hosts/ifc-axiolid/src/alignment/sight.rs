@@ -59,6 +59,7 @@ use axioval_engine::{
     AlignmentError, AlignmentInterval, SightDistance, SightDistanceRequest, SightObstruction,
 };
 use axioval_ir::ObjectId;
+use axioval_ir::wording::Listed as _;
 
 use super::{Centreline, IfcAlignmentService, evidence, gradient, slack};
 
@@ -136,7 +137,11 @@ impl Look<'_> {
     /// The gradient line's height at plan distance `at`, and its error.
     fn height(&self, at: f64) -> Result<(f64, f64), String> {
         let height = elevation_height(self.law, at).map_err(|error| {
-            format!("the gradient line cannot be evaluated at {at} m ({error})")
+            message!(
+                "the gradient line cannot be evaluated at {at} m ({error})",
+                at,
+                error
+            )
         })?;
         Ok((height, slack(self.centreline.length.max(height.abs()))))
     }
@@ -219,7 +224,11 @@ impl Look<'_> {
         let mut spent = 0;
         let budget = |spent: usize, clear: f64| {
             (spent > SIGHT_BUDGET).then(|| {
-                format!("the search stopped after {SIGHT_BUDGET} steps at {clear} m ahead")
+                message!(
+                    "the search stopped after {SIGHT_BUDGET} steps at {clear} m ahead",
+                    SIGHT_BUDGET,
+                    clear
+                )
             })
         };
         'search: loop {
@@ -316,14 +325,17 @@ impl Look<'_> {
         let (low, high) = self.grades(self.start, self.start + b)?;
         let shift = half * (high - low);
         if middle <= 0.0 || self.gap(middle, shift)? != Gap::Clear {
-            return Ok(Err(format!(
-                "the sight lines to the targets from {a} to {b} m ahead come near the \
-                 gradient line"
+            return Ok(Err(message!(
+                "the sight lines to the targets from {a} to {b} m ahead come near the gradient line",
+                a,
+                b
             )));
         }
         let Some(reach) = self.reach(a, b)? else {
-            return Ok(Err(format!(
-                "between {a} and {b} m ahead the turn of the section cannot be bounded"
+            return Ok(Err(message!(
+                "between {a} and {b} m ahead the turn of the section cannot be bounded",
+                a,
+                b
             )));
         };
         let target = self.place(self.start + middle, self.target)?;
@@ -331,9 +343,12 @@ impl Look<'_> {
         if near.is_empty() {
             return Ok(Ok(()));
         }
-        Ok(Err(format!(
-            "the sight lines to the targets from {a} to {b} m ahead come within {reach} m of {}",
-            named(&near)
+        Ok(Err(message!(
+            "the sight lines to the targets from {a} to {b} m ahead come within {reach} m of {near}",
+            a,
+            b,
+            reach,
+            near = named(&near)
         )))
     }
 
@@ -382,9 +397,9 @@ impl Look<'_> {
 fn named(objects: &[&ObjectId]) -> String {
     let mut listed: Vec<String> = objects.iter().take(5).map(ToString::to_string).collect();
     if objects.len() > 5 {
-        listed.push(format!("{} more", objects.len() - 5));
+        listed.push(format!("{objects} more", objects = objects.len() - 5));
     }
-    listed.join(", ")
+    listed.listed(", ")
 }
 
 impl IfcAlignmentService {
@@ -400,8 +415,10 @@ impl IfcAlignmentService {
         let unavailable = AlignmentError::Unavailable;
         let law = &centreline.elevated().elevation;
         let ground = elevation_height(law, start).map_err(|error| {
-            unavailable(format!(
-                "the gradient line cannot be evaluated at {start} m ({error})"
+            unavailable(message!(
+                "the gradient line cannot be evaluated at {start} m ({error})",
+                start,
+                error
             ))
         })?;
         let eye = centreline
@@ -433,16 +450,14 @@ impl IfcAlignmentService {
         let lower = clear.min(upper);
         let distance = AlignmentInterval::try_new(lower, upper)?;
         let mut locator = format!(
-            "sight along {} from station {} ({start} m along it), eye at ({}, {}) and target \
-             at ({}, {}) in the section, against the gradient line and {} obstacles \
-             (terrain only as a selected body): clear to {lower} m ahead",
-            centreline.locator,
-            request.station(),
-            request.eye()[0],
-            request.eye()[1],
-            request.target()[0],
-            request.target()[1],
-            request.obstacles().len(),
+            "sight along {locator} from station {station} ({start} m along it), eye at ({eye}, {eye_2}) and target at ({target}, {target_2}) in the section, against the gradient line and {obstacles} obstacles (terrain only as a selected body): clear to {lower} m ahead",
+            locator = centreline.locator,
+            station = request.station(),
+            eye = request.eye()[0],
+            eye_2 = request.eye()[1],
+            target = request.target()[0],
+            target_2 = request.target()[1],
+            obstacles = request.obstacles().len()
         );
         if let Some(reason) = &stalled {
             locator.push_str("; undecided beyond: ");

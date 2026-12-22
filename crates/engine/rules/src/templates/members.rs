@@ -142,9 +142,9 @@ fn judge_member(
     let Some(judged) = within(plan, &read, &effective_of(plan, &check.decision)) else {
         return Some(Outcome::Open(
             NotEvaluatedReason::InvalidEvidence,
-            format!(
-                "{}: a value the member check reads is no number",
-                plan.template.name
+            message!(
+                "{template}: a value the member check reads is no number",
+                template = plan.template.name
             ),
         ));
     };

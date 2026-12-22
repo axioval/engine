@@ -41,18 +41,19 @@ impl AlignmentElementMeasures {
         context: &RuleContext<'_>,
     ) -> Result<(Vec<MeasuredMember>, Vec<Evidence>), PropertyResolutionError> {
         let refused = |why: String| {
-            PropertyResolutionError::Unavailable(format!(
-                "`{MEASURED_SET}` member list `{ALIGNMENT_ELEMENTS}` of {object}: {why}"
+            PropertyResolutionError::Unavailable(message!(
+                "`{MEASURED_SET}` member list `{ALIGNMENT_ELEMENTS}` of {object}: {why}",
+                MEASURED_SET,
+                ALIGNMENT_ELEMENTS,
+                object,
+                why
             ))
         };
         let service = context
             .services
             .get::<AlignmentServiceHandle>()
             .ok_or_else(|| {
-                PropertyResolutionError::MissingService(format!(
-                    "no alignment service is registered, so `{ALIGNMENT_ELEMENTS}` cannot be \
-                     measured"
-                ))
+                PropertyResolutionError::MissingService(message!("no alignment service is registered, so `{ALIGNMENT_ELEMENTS}` cannot be measured", ALIGNMENT_ELEMENTS))
             })?;
         let layout = match call.choice("layout") {
             Some("horizontal") => AlignmentLayout::Horizontal,
@@ -88,7 +89,7 @@ impl AlignmentElementMeasures {
             let null =
                 |field: &str| MemberValue::Measured(Measurement::Absent { locator: at(field) });
             let undecided = |why: String| MemberValue::Undecided {
-                why: format!("{}: {why}", element.locator()),
+                why: message!("{locator}: {why}", locator = element.locator(), why),
             };
             let curvature = |end: &ElementEnd, field: &str| match end.curvature() {
                 Ok(value) => interval(value, None, field),
@@ -198,9 +199,10 @@ impl MeasuredProvider for AlignmentElementMeasures {
         object: &ObjectId,
         _: &RuleContext<'_>,
     ) -> Result<Measurement, PropertyResolutionError> {
-        Err(PropertyResolutionError::MissingService(format!(
-            "`{}` of {object} is a member list, not a measured value",
-            call.name()
+        Err(PropertyResolutionError::MissingService(message!(
+            "`{call}` of {object} is a member list, not a measured value",
+            call = call.name(),
+            object
         )))
     }
 }

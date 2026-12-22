@@ -49,18 +49,18 @@ use crate::station_profile::{AlignmentProfile, AlignmentProfileRequest};
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum AlignmentError {
     /// The service holds no reference point for this object.
-    #[error("no reference point for `{0}`")]
+    #[error("{}", message!("no reference point for `{value}`", value = _0))]
     UnknownObject(ObjectId),
     /// The object is no alignment the service can read as a centreline.
-    #[error("`{0}` is no alignment the service can read")]
+    #[error("{}", message!("`{value}` is no alignment the service can read", value = _0))]
     NotAlignment(ObjectId),
     /// The point's nearest foot lies before the start or beyond the end of
     /// the alignment.
-    #[error("off the alignment's range: {0}")]
+    #[error("{}", message!("off the alignment's range: {value}", value = _0))]
     OffRange(String),
     /// Two feet are equally near within the measurement's bounds, or the
     /// nearest one cannot be decided.
-    #[error("the position along the alignment is ambiguous: {0}")]
+    #[error("{}", message!("the position along the alignment is ambiguous: {value}", value = _0))]
     Ambiguous(String),
     /// The measurement could not be made: an unbounded curve family, a
     /// stationing that cannot be read, a placement that cannot be resolved.

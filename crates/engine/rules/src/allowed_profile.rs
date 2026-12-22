@@ -1,7 +1,7 @@
 //! `allowed-profile`: each member's cross section is one of a table of
 //! allowed profiles, by type, name and dimensions within a tolerance.
 
-use std::fmt::Write as _;
+use axioval_ir::wording::Listed as _;
 
 use axioval_engine::{
     CapabilityEvaluation, ColumnKind, CompiledRule, NotEvaluatedReason, ParameterDescriptor,
@@ -229,18 +229,21 @@ impl Allowed {
             self.tolerance
         };
         let within = if tolerance > 0.0 {
-            format!(" within {}", shown(dimension, tolerance))
+            message!(
+                " within {tolerance}",
+                tolerance = shown(dimension, tolerance)
+            )
         } else {
             String::new()
         };
-        format!("{}{within}", shown(dimension, nominal))
+        axioval_ir::wording::concat(&[&shown(dimension, nominal), &within])
     }
 }
 
 /// A dimension's value as a reviewer reads it: metres, or degrees.
 fn shown(dimension: &Dimension, value: f64) -> String {
     if dimension.angle {
-        format!("{}°", (value.to_degrees() * 1e6).round() / 1e6)
+        axioval_ir::wording::attached((value.to_degrees() * 1e6).round() / 1e6, "°")
     } else {
         metres(value)
     }
@@ -261,16 +264,16 @@ struct Config {
 fn length_cell(value: f64, unit: &str, what: &str) -> Result<f64, Unavailable> {
     match si_quantity(value, unit)? {
         (value, QuantityDimension::Length) if value >= 0.0 => Ok(value),
-        (_, QuantityDimension::Length) => Err(invalid(format!("{what} is negative"))),
-        _ => Err(invalid(format!("{what} is not a length"))),
+        (_, QuantityDimension::Length) => Err(invalid(message!("{what} is negative", what))),
+        _ => Err(invalid(message!("{what} is not a length", what))),
     }
 }
 
 fn angle_cell(value: f64, unit: &str, what: &str) -> Result<f64, Unavailable> {
     match si_quantity(value, unit)? {
         (value, QuantityDimension::PlaneAngle) if value >= 0.0 => Ok(value),
-        (_, QuantityDimension::PlaneAngle) => Err(invalid(format!("{what} is negative"))),
-        _ => Err(invalid(format!("{what} is not a plane angle"))),
+        (_, QuantityDimension::PlaneAngle) => Err(invalid(message!("{what} is negative", what))),
+        _ => Err(invalid(message!("{what} is not a plane angle", what))),
     }
 }
 
@@ -287,8 +290,8 @@ fn dimension_cell(
     }
     match si_quantity(value, unit)? {
         (value, QuantityDimension::Length) if dimension.signed || value >= 0.0 => Ok(value),
-        (_, QuantityDimension::Length) => Err(invalid(format!("{what} is negative"))),
-        _ => Err(invalid(format!("{what} is not a length"))),
+        (_, QuantityDimension::Length) => Err(invalid(message!("{what} is negative", what))),
+        _ => Err(invalid(message!("{what} is not a length", what))),
     }
 }
 
@@ -314,8 +317,9 @@ impl Config {
             None | Some("rows") => Match::Rows,
             Some("per_dimension") => Match::PerDimension,
             Some(other) => {
-                return Err(invalid(format!(
-                    "`match` is `{other}`, not `rows` or `per_dimension`"
+                return Err(invalid(message!(
+                    "`match` is `{other}`, not `rows` or `per_dimension`",
+                    other
                 )));
             }
         };
@@ -330,7 +334,7 @@ impl Config {
             let number = index + 1;
             let type_text = row
                 .text("type")?
-                .ok_or_else(|| invalid(format!("row {number} states no `type`")))?;
+                .ok_or_else(|| invalid(message!("row {number} states no `type`", number)))?;
             let type_pattern = TextPattern::new(type_text, case_sensitive).map_err(invalid)?;
             let name_pattern = row
                 .text("name")?
@@ -349,21 +353,27 @@ impl Config {
                             dimension,
                             value,
                             unit,
-                            &format!("row {number}'s `{}`", dimension.column),
+                            &message!(
+                                "row {number}'s `{column}`",
+                                number,
+                                column = dimension.column
+                            ),
                         )?,
                     ));
                 }
             }
             let tolerance = match row.quantity("tolerance")? {
                 Some((value, unit)) => {
-                    length_cell(value, unit, &format!("row {number}'s `tolerance`"))?
+                    length_cell(value, unit, &message!("row {number}'s `tolerance`", number))?
                 }
                 None => tolerance,
             };
             let angle_tolerance = match row.quantity("angle_tolerance")? {
-                Some((value, unit)) => {
-                    angle_cell(value, unit, &format!("row {number}'s `angle_tolerance`"))?
-                }
+                Some((value, unit)) => angle_cell(
+                    value,
+                    unit,
+                    &message!("row {number}'s `angle_tolerance`", number),
+                )?,
                 None => angle_tolerance,
             };
             rows.push(Allowed {
@@ -409,7 +419,7 @@ impl RuleCapability for AllowedProfile {
             Err((reason, message)) => {
                 return CapabilityEvaluation::not_evaluated(
                     reason,
-                    format!("allowed-profile: {message}"),
+                    message!("allowed-profile: {message}", message),
                 );
             }
         };
@@ -455,10 +465,10 @@ impl Profile {
     fn describe(&self) -> String {
         let mut text = format!("`{}`", self.family);
         if let Some(name) = &self.name {
-            let _ = write!(text, " `{name}`");
+            text = message!("{text} `{name}`", text, name);
         }
         if self.mirrored {
-            text.push_str(" (mirrored)");
+            text = message!("{text} (mirrored)", text);
         }
         text
     }
@@ -474,7 +484,10 @@ fn profile(
         finding(
             rule,
             &object.id,
-            format!("wrong geometry: {message}; a single swept profile is required"),
+            message!(
+                "wrong geometry: {message}; a single swept profile is required",
+                message
+            ),
             body.evidence().to_vec(),
             vec![],
         )
@@ -492,13 +505,16 @@ pub(crate) fn read_profile(
         return Ok(Err("the object has no body".into()));
     };
     if count != 1 {
-        return Ok(Err(format!("the body has {count} items")));
+        return Ok(Err(message!("the body has {count} items", count)));
     }
     let Some(family) = body.text("Profile.Type")? else {
         let kind = body
             .text("Kind")?
             .unwrap_or_else(|| "of an unstated kind".into());
-        return Ok(Err(format!("the body is a `{kind}`, not a swept profile")));
+        return Ok(Err(message!(
+            "the body is a `{kind}`, not a swept profile",
+            kind
+        )));
     };
     let name = body.text("Profile.Name")?;
     let mut profile = Profile {
@@ -575,7 +591,11 @@ enum Measured {
 fn measure(profile: &Profile, dimension: &Dimension, body: &mut BodyFacts<'_>) -> Measured {
     let column = dimension.column;
     let Some(parameter) = parameter(&profile.family, column) else {
-        return Measured::Missing(format!("a `{}` has no {column}", profile.family));
+        return Measured::Missing(message!(
+            "a `{family}` has no {column}",
+            family = profile.family,
+            column
+        ));
     };
     let name = format!("{}{parameter}", profile.prefix);
     let read = if dimension.angle {
@@ -585,7 +605,7 @@ fn measure(profile: &Profile, dimension: &Dimension, body: &mut BodyFacts<'_>) -
     };
     match read {
         Ok(Some(value)) => Measured::Value(value),
-        Ok(None) => Measured::Missing(format!("states no {column}")),
+        Ok(None) => Measured::Missing(message!("states no {column}", column)),
         Err(unavailable) => Measured::Undecided(unavailable),
     }
 }
@@ -622,10 +642,10 @@ fn per_dimension(
         .collect();
     if rows.is_empty() {
         let numbers: Vec<String> = typed.iter().map(|row| row.number.to_string()).collect();
-        return Ok(Some(format!(
-            "profile {} is not an allowed profile: its name fits none of rows {} of its type",
-            profile.describe(),
-            numbers.join(", ")
+        return Ok(Some(message!(
+            "profile {describe} is not an allowed profile: its name fits none of rows {numbers} of its type",
+            describe = profile.describe(),
+            numbers = numbers.listed(", ")
         )));
     }
     let mut failures = Vec::new();
@@ -663,29 +683,34 @@ fn per_dimension(
         let allowed: Vec<String> = values
             .iter()
             .map(|(row, nominal)| {
-                format!("{} (row {})", row.allowed(dimension, *nominal), row.number)
+                message!(
+                    "{nominal} (row {number})",
+                    nominal = row.allowed(dimension, *nominal),
+                    number = row.number
+                )
             })
             .collect();
-        failures.push(format!(
-            "{} {} is none of {}",
-            dimension.column,
-            shown(dimension, actual),
-            allowed.join(", ")
+        failures.push(message!(
+            "{column} {actual} is none of {allowed}",
+            column = dimension.column,
+            actual = shown(dimension, actual),
+            allowed = allowed.listed(", ")
         ));
     }
     if !failures.is_empty() {
-        return Ok(Some(format!(
-            "profile {} is not an allowed profile: {}",
-            profile.describe(),
-            failures.join("; ")
+        return Ok(Some(message!(
+            "profile {describe} is not an allowed profile: {failures}",
+            describe = profile.describe(),
+            failures = failures.listed("; ")
         )));
     }
     match undecided {
         Some((reason, message)) => Err((
             reason,
-            format!(
-                "profile {}: a dimension it may fit is undecided: {message}",
-                profile.describe()
+            message!(
+                "profile {describe}: a dimension it may fit is undecided: {message}",
+                describe = profile.describe(),
+                message
             ),
         )),
         None => Ok(None),
@@ -695,12 +720,15 @@ fn per_dimension(
 /// The finding for a profile no row names the type of.
 fn no_row_of_type(profile: &Profile) -> String {
     if ARBITRARY_FAMILIES.contains(&profile.family.as_str()) {
-        format!(
-            "arbitrary profile {}: no allowed profile is of its type",
-            profile.describe()
+        message!(
+            "arbitrary profile {describe}: no allowed profile is of its type",
+            describe = profile.describe()
         )
     } else {
-        format!("profile {} is not of an allowed type", profile.describe())
+        message!(
+            "profile {describe} is not of an allowed type",
+            describe = profile.describe()
+        )
     }
 }
 
@@ -715,12 +743,12 @@ fn fit(row: &Allowed, profile: &Profile, body: &mut BodyFacts<'_>) -> Option<Fit
         (Some((pattern, text)), Some(name)) => {
             let off = pattern.test(name) == RowTest::NoMatch;
             if off {
-                reasons.push(format!("name is not `{text}`"));
+                reasons.push(message!("name is not `{text}`", text));
             }
             off
         }
         (Some((_, text)), None) => {
-            reasons.push(format!("states no name, `{text}` required"));
+            reasons.push(message!("states no name, `{text}` required", text));
             true
         }
     };
@@ -737,11 +765,11 @@ fn fit(row: &Allowed, profile: &Profile, body: &mut BodyFacts<'_>) -> Option<Fit
         let off = row.excess(dimension, actual, nominal);
         if off > 0.0 {
             excess += off;
-            reasons.push(format!(
-                "{} {}, allowed {}",
-                dimension.column,
-                shown(dimension, actual),
-                row.allowed(dimension, nominal)
+            reasons.push(message!(
+                "{column} {actual}, allowed {nominal}",
+                column = dimension.column,
+                actual = shown(dimension, actual),
+                nominal = row.allowed(dimension, nominal)
             ));
         }
     }
@@ -803,9 +831,10 @@ fn check(
     if let Some((reason, message)) = undecided {
         return Err((
             reason,
-            format!(
-                "profile {}: a row it may fit is undecided: {message}",
-                profile.describe()
+            message!(
+                "profile {describe}: a row it may fit is undecided: {message}",
+                describe = profile.describe(),
+                message
             ),
         ));
     }
@@ -814,13 +843,14 @@ fn check(
             let name = row
                 .name_pattern
                 .as_ref()
-                .map_or_else(String::new, |(_, text)| format!(" `{text}`"));
-            format!(
-                "profile {} is not an allowed profile; nearest is row {} (`{}`{name}): {}",
-                profile.describe(),
-                row.number,
-                row.type_text,
-                reasons.join("; ")
+                .map_or_else(String::new, |(_, text)| message!(" `{text}`", text));
+            message!(
+                "profile {describe} is not an allowed profile; nearest is row {number} (`{type_text}`{name}): {reasons}",
+                describe = profile.describe(),
+                number = row.number,
+                type_text = row.type_text,
+                name,
+                reasons = reasons.listed("; ")
             )
         }
         None => no_row_of_type(&profile),

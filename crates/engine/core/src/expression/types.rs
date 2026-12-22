@@ -7,6 +7,7 @@
 //! A leaf whose type is known only when read is [`Type::Any`]: it passes
 //! here and is checked when evaluated, where a mismatch is not evaluated.
 //! An error names the subexpression by the same path the evaluator uses.
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -73,7 +74,7 @@ impl fmt::Display for Type {
             Self::Boolean => f.write_str("a truth"),
             Self::Integer => f.write_str("an integer"),
             Self::Number(unit) if unit.is_plain() => f.write_str("a number"),
-            Self::Number(unit) => write!(f, "a quantity in {unit}"),
+            Self::Number(unit) => write!(f, "{}", message!("a quantity in {unit}", unit)),
             Self::Text => f.write_str("text"),
             Self::Enum(_) => f.write_str("an enumeration value"),
             Self::Date => f.write_str("a date"),
@@ -138,31 +139,58 @@ impl fmt::Display for TypeErrorKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Unknown(what) => f.write_str(what),
-            Self::NotBoolean(found) => write!(f, "a truth is needed, not {found}"),
-            Self::NotNumeric(found) => write!(f, "a number is needed, not {found}"),
-            Self::NotText(found) => write!(f, "text is needed, not {found}"),
-            Self::NotAngle(found) => write!(f, "a plane angle is needed, not {found}"),
+            Self::NotBoolean(found) => {
+                write!(f, "{}", message!("a truth is needed, not {found}", found))
+            }
+            Self::NotNumeric(found) => {
+                write!(f, "{}", message!("a number is needed, not {found}", found))
+            }
+            Self::NotText(found) => write!(f, "{}", message!("text is needed, not {found}", found)),
+            Self::NotAngle(found) => write!(
+                f,
+                "{}",
+                message!("a plane angle is needed, not {found}", found)
+            ),
             // As takeoff columns have always worded it: the added unit first.
             Self::UnitMismatch {
                 operation,
                 left,
                 right,
-            } => write!(f, "it {operation} {right} and {left}, which differ"),
+            } => write!(
+                f,
+                "{}",
+                message!(
+                    "it {operation} {right} and {left}, which differ",
+                    operation,
+                    right,
+                    left
+                )
+            ),
             Self::Mismatch { left, right } => {
-                write!(f, "it combines {left} and {right}, which differ")
+                write!(
+                    f,
+                    "{}",
+                    message!("it combines {left} and {right}, which differ", left, right)
+                )
             }
-            Self::NoSquareRoot(unit) => write!(f, "{unit} has no square root"),
+            Self::NoSquareRoot(unit) => {
+                write!(f, "{}", message!("{unit} has no square root", unit))
+            }
             Self::Undefined(why) | Self::InvalidUnit(why) | Self::InvalidPattern(why) => {
                 f.write_str(why)
             }
-            Self::Expected { expected, found } => write!(f, "{expected} is needed, not {found}"),
+            Self::Expected { expected, found } => write!(
+                f,
+                "{}",
+                message!("{expected} is needed, not {found}", expected, found)
+            ),
         }
     }
 }
 
 /// A type error at a subexpression.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("`{path}`: {kind}")]
+#[error("{}", message!("`{path}`: {kind}", path, kind))]
 pub struct TypeError {
     /// Where, such as `requirement.and[2].compare.left`.
     pub path: String,
@@ -192,7 +220,7 @@ pub trait TypeEnvironment {
     ///
     /// The derived value is not declared.
     fn derived(&self, name: &str) -> Result<Type, String> {
-        Err(format!("no derived value `{name}` is declared"))
+        Err(message!("no derived value `{name}` is declared", name))
     }
 
     /// The types of a table parameter's key columns and of `column`.
@@ -202,7 +230,7 @@ pub trait TypeEnvironment {
     /// The table or the column is not declared.
     fn lookup(&self, table: &str, column: &str) -> Result<(BTreeMap<String, Type>, Type), String> {
         let _ = column;
-        Err(format!("no table `{table}` is declared"))
+        Err(message!("no table `{table}` is declared", table))
     }
 
     /// The type of the column `column` of the catalogue `catalogue`.
@@ -213,7 +241,10 @@ pub trait TypeEnvironment {
     /// key.
     fn catalogue(&self, catalogue: &str, column: &str) -> Result<Type, String> {
         let _ = column;
-        Err(format!("no catalogue `{catalogue}` is declared"))
+        Err(message!(
+            "no catalogue `{catalogue}` is declared",
+            catalogue
+        ))
     }
 
     /// The type of the positions the ranges of the catalogue `catalogue`
@@ -223,7 +254,10 @@ pub trait TypeEnvironment {
     ///
     /// The catalogue is not declared.
     fn catalogue_ranges(&self, catalogue: &str) -> Result<Option<Type>, String> {
-        Err(format!("no catalogue `{catalogue}` is declared"))
+        Err(message!(
+            "no catalogue `{catalogue}` is declared",
+            catalogue
+        ))
     }
 }
 
@@ -244,10 +278,16 @@ pub fn catalogue_column(
 ) -> Result<Type, String> {
     catalogues
         .get(catalogue)
-        .ok_or_else(|| format!("the ruleset declares no catalogue `{catalogue}`"))?
+        .ok_or_else(|| message!("the ruleset declares no catalogue `{catalogue}`", catalogue))?
         .get(column)
         .cloned()
-        .ok_or_else(|| format!("catalogue `{catalogue}` has no value column `{column}`"))
+        .ok_or_else(|| {
+            message!(
+                "catalogue `{catalogue}` has no value column `{column}`",
+                catalogue,
+                column
+            )
+        })
 }
 
 /// The type of a measured value of `axioval:measured`, from the registry.
@@ -267,21 +307,23 @@ fn member_type(
 ) -> Result<Type, String> {
     use axioval_ir::measured::MemberFieldKind;
     let member = member.ok_or_else(|| {
-        format!(
-            "`{}` `{name}` is read only inside an aggregate over measured members",
-            axioval_ir::MEMBER_SET
+        message!(
+            "`{value}` `{name}` is read only inside an aggregate over measured members",
+            value = axioval_ir::MEMBER_SET,
+            name
         )
     })?;
     let field = member.field(name).ok_or_else(|| {
-        format!(
-            "`{}` members state no `{name}`; they state {}",
-            member.list.name,
-            member
+        message!(
+            "`{list}` members state no `{name}`; they state {field}",
+            list = member.list.name,
+            name,
+            field = member
                 .fields
                 .iter()
                 .map(|field| format!("`{}`", field.name))
                 .collect::<Vec<_>>()
-                .join(", ")
+                .listed(", ")
         )
     })?;
     Ok(match field.kind {
@@ -571,8 +613,9 @@ impl<'e> Checker<'e> {
                         .and_then(|call| axioval_ir::measured::members_of(&call))
                         .ok_or_else(|| TypeError {
                             path: path.to_owned(),
-                            kind: TypeErrorKind::Unknown(format!(
-                                "`{name}` is no measured member list"
+                            kind: TypeErrorKind::Unknown(message!(
+                                "`{name}` is no measured member list",
+                                name
                             )),
                         })?,
                 ),
@@ -694,8 +737,10 @@ impl<'e> Checker<'e> {
                     let key_path = format!("{path}.lookup.keys[{key}]");
                     let found = self.check(operand, &key_path)?;
                     let expected = key_types.get(key).ok_or_else(|| {
-                        here(TypeErrorKind::Unknown(format!(
-                            "table `{table}` has no key column `{key}`"
+                        here(TypeErrorKind::Unknown(message!(
+                            "table `{table}` has no key column `{key}`",
+                            table,
+                            key
                         )))
                     })?;
                     if join(expected, &found).is_none() {
@@ -766,8 +811,10 @@ impl<'e> Checker<'e> {
                     } else {
                         let found = self.check(key, &key_path)?;
                         let expected = columns.get(key_column.as_str()).ok_or_else(|| {
-                            here(TypeErrorKind::Unknown(format!(
-                                "table `{table}` has no column `{key_column}`"
+                            here(TypeErrorKind::Unknown(message!(
+                                "table `{table}` has no column `{key_column}`",
+                                table,
+                                key_column
                             )))
                         })?;
                         if join(expected, &found).is_none() {
@@ -828,15 +875,15 @@ impl<'e> Checker<'e> {
                         )?;
                     }
                     (Some(_), None) => {
-                        return Err(here(TypeErrorKind::Unknown(format!(
-                            "catalogue `{catalogue}` states one entry per key, not ranges, so \
-                             it is read without `at`"
+                        return Err(here(TypeErrorKind::Unknown(message!(
+                            "catalogue `{catalogue}` states one entry per key, not ranges, so it is read without `at`",
+                            catalogue
                         ))));
                     }
                     (None, Some(_)) => {
-                        return Err(here(TypeErrorKind::Unknown(format!(
-                            "catalogue `{catalogue}` states its entries per range, so it is \
-                             read `at` a position"
+                        return Err(here(TypeErrorKind::Unknown(message!(
+                            "catalogue `{catalogue}` states its entries per range, so it is read `at` a position",
+                            catalogue
                         ))));
                     }
                     (None, None) => {}
@@ -1201,11 +1248,11 @@ fn joined(left: &Type, right: Type, path: &str) -> Result<Type, TypeError> {
     join(left, &right).ok_or_else(|| TypeError {
         path: path.to_owned(),
         kind: match (left.unit(), right.unit()) {
-            (Some(left), Some(right)) if left == right => TypeErrorKind::Undefined(
-                left.compared(&right)
-                    .err()
-                    .unwrap_or_else(|| format!("it combines {left} and {right}, which differ")),
-            ),
+            (Some(left), Some(right)) if left == right => {
+                TypeErrorKind::Undefined(left.compared(&right).err().unwrap_or_else(|| {
+                    message!("it combines {left} and {right}, which differ", left, right)
+                }))
+            }
             (Some(left), Some(right)) => TypeErrorKind::UnitMismatch {
                 operation: "combines",
                 left,
@@ -1229,8 +1276,10 @@ fn interpolated_key<'t>(
     key_column: &str,
 ) -> Result<&'t Type, TypeErrorKind> {
     match columns.get(key_column) {
-        None => Err(TypeErrorKind::Unknown(format!(
-            "table `{table}` has no column `{key_column}`"
+        None => Err(TypeErrorKind::Unknown(message!(
+            "table `{table}` has no column `{key_column}`",
+            table,
+            key_column
         ))),
         Some(found @ (Type::Integer | Type::Number(_) | Type::Any)) => {
             averaged(found)?;

@@ -192,8 +192,8 @@ pub(crate) struct Beside {
 /// (higher than it is wide, its plan between two parallel long faces with a
 /// single narrowest direction, [`long_faces`]).
 pub(crate) fn separator(element: &ObjectId, mesh: &TriMesh) -> Result<Separator, String> {
-    let (min, max) =
-        mesh_extent(mesh).ok_or_else(|| format!("element {element} has an empty mesh"))?;
+    let (min, max) = mesh_extent(mesh)
+        .ok_or_else(|| message!("element {element} has an empty mesh", element))?;
     let (bottom, top) = (min[2], max[2]);
     let origin = if min[0].abs().max(min[1].abs()) >= LOCAL_FROM {
         [min[0].floor(), min[1].floor()]
@@ -226,27 +226,35 @@ fn shape(
     let plan: Vec<Point2> = positions.iter().map(|p| Point2::new(p.x, p.y)).collect();
     let hull = convex_hull(&plan);
     if hull.len() < 3 {
-        return Err(format!("element {element} has no plan area"));
+        return Err(message!("element {element} has no plan area", element));
     }
     let (height, width) = (top - bottom, least_width(&hull));
     if (height - width).abs() <= close {
-        return Err(format!(
-            "element {element} is neither a flat slab nor a wall: it is as high as it is wide"
+        return Err(message!(
+            "element {element} is neither a flat slab nor a wall: it is as high as it is wide",
+            element
         ));
     }
     if height < width {
         return slab(element, mesh, (bottom, top), rounding).map(Shape::Slab);
     }
     let normal = across(&hull, rounding).map_err(|why| {
-        format!(
-            "element {element} is neither a flat slab nor a wall with one direction across it{why}"
+        message!(
+            "element {element} is neither a flat slab nor a wall with one direction across it{why}",
+            element,
+            why
         )
     })?;
     let along = normal.perp();
     let sides = span(&hull, normal);
     let footprint = band_footprint(element, mesh, bottom, top)?;
-    let (faces, cuts) = long_faces(&footprint, (normal, along), sides, close)
-        .map_err(|why| format!("wall {element} is not a straight wall of one thickness: {why}"))?;
+    let (faces, cuts) = long_faces(&footprint, (normal, along), sides, close).map_err(|why| {
+        message!(
+            "wall {element} is not a straight wall of one thickness: {why}",
+            element,
+            why
+        )
+    })?;
     Ok(Shape::Wall(Wall {
         normal,
         along,
@@ -434,8 +442,9 @@ fn long_faces(
         }
         let (run, rise) = ((to.0 - from.0).abs(), (to.1 - from.1).abs());
         if run > FLATTEST_CUT * (rise + close) {
-            return Err(format!(
-                "its plan runs on at another thickness for {run:.6} m along it"
+            return Err(message!(
+                "its plan runs on at another thickness for {run:.6} m along it",
+                run
             ));
         }
         let end = usize::from(f64::midpoint(from.0, to.0) > middle);
@@ -607,17 +616,18 @@ fn slab(
     let departure = departure(heights, (bottom, top), sharp) + rounding;
     let footprint = band_footprint(element, mesh, bottom, top)?;
     if footprint.is_empty() {
-        return Err(format!("slab {element} has no footprint"));
+        return Err(message!("slab {element} has no footprint", element));
     }
     let (area, perimeter, _) = measure(&footprint);
     let face = |name: &str, (low, high): (f64, f64)| {
         let covered = band_footprint(element, mesh, low, high)?;
         let left = (area - covered.area()).max(0.0);
         if left >= 0.5 * area {
-            return Err(format!(
-                "element {element} is neither a flat slab nor a wall: it is lower than it is \
-                 wide, but its {name} face covers {:.0} % of its footprint",
-                100.0 * covered.area() / area
+            return Err(message!(
+                "element {element} is neither a flat slab nor a wall: it is lower than it is wide, but its {name} face covers {area:.0} % of its footprint",
+                element,
+                name,
+                area = 100.0 * covered.area() / area
             ));
         }
         if left <= sharp * perimeter {
@@ -706,7 +716,8 @@ fn beside_wall(
 ) -> Result<(), String> {
     let deviation = element_deviation + space_deviation;
     let margin = ROUNDING + deviation + wall.departure;
-    let (min, max) = mesh_extent(mesh).ok_or_else(|| format!("space {space} has an empty mesh"))?;
+    let (min, max) =
+        mesh_extent(mesh).ok_or_else(|| message!("space {space} has an empty mesh", space))?;
     let (low, high) = (wall.bottom.max(min[2]), wall.top.min(max[2]));
     let shared = high - low;
     if shared + deviation <= ROUNDING {
@@ -715,9 +726,12 @@ fn beside_wall(
     // A height that thin may be the rounding of coordinates that meant to
     // touch.
     if shared - deviation <= ROUNDING + 2.0 * coordinate_rounding(mesh.positions.iter()) {
-        return Err(format!(
-            "whether space {space} shares any height with wall {element} is undecided: \
-             they share {shared:.6} m within a deviation of {deviation:.6} m"
+        return Err(message!(
+            "whether space {space} shares any height with wall {element} is undecided: they share {shared:.6} m within a deviation of {deviation:.6} m",
+            space,
+            element,
+            shared,
+            deviation
         ));
     }
     let region = band_footprint(space, mesh, low, high)?;
@@ -750,12 +764,7 @@ fn beside_wall(
             .and_then(|(hit, _)| extent_along(&hit, wall.along))
             .map(|length| length - 2.0 * space_deviation);
         decide(sign, lower, upper, overlap, found).map_err(|(lower, upper)| {
-            format!(
-                "whether space {space} lies within {tolerance} m of the {} face of wall \
-                 {element} along at least {overlap} m is undecided: it does along between \
-                 {lower:.6} and {upper:.6} m",
-                if sign > 0.0 { '+' } else { '-' }
-            )
+            message!("whether space {space} lies within {tolerance} m of the {sign} face of wall {element} along at least {overlap} m is undecided: it does along between {lower:.6} and {upper:.6} m", space, tolerance, sign = if sign > 0.0 { '+' } else { '-' }, element, overlap, lower, upper)
         })?;
     }
     Ok(())
@@ -827,12 +836,7 @@ fn beside_slab(
             None
         };
         decide(sign, lower, upper, need, found).map_err(|(lower, upper)| {
-            format!(
-                "whether space {space} lies within {tolerance} m of the {} of slab \
-                 {element} over at least {need} m² is undecided: it does over between \
-                 {lower:.6} and {upper:.6} m²",
-                if sign > 0.0 { "top" } else { "bottom" }
-            )
+            message!("whether space {space} lies within {tolerance} m of the {sign} of slab {element} over at least {need} m² is undecided: it does over between {lower:.6} and {upper:.6} m²", space, tolerance, sign = if sign > 0.0 { "top" } else { "bottom" }, element, need, lower, upper)
         })?;
     }
     Ok(())

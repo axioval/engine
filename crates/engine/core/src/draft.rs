@@ -227,7 +227,10 @@ fn validate(
                     .collect();
                 return DraftValidation::refused(Diagnostic {
                     code: "unknownRule".into(),
-                    message: format!("the context has no rule `{rule}` to place the expression in"),
+                    message: message!(
+                        "the context has no rule `{rule}` to place the expression in",
+                        rule
+                    ),
                     rule: Some(rule.clone()),
                     suggestion: closest(&rule, known.iter().map(String::as_str)),
                     ..Diagnostic::default()
@@ -333,7 +336,7 @@ fn diagnose(
         EngineError::MissingParameter { parameter, .. } => {
             diagnostic.parameter = Some(parameter.clone());
             diagnostic.pointer = draft.expression.is_none().then(|| "/parameters".into());
-            diagnostic.suggestion = Some(format!("add the parameter `{parameter}`"));
+            diagnostic.suggestion = Some(message!("add the parameter `{parameter}`", parameter));
         }
         EngineError::FixedParameter {
             rule,
@@ -346,8 +349,10 @@ fn diagnose(
                 if rule == draft.id {
                     diagnostic.pointer = parameter_pointer(parameter);
                 }
-                diagnostic.suggestion = Some(format!(
-                    "remove the parameter `{parameter}`, or fork the definition `{definition}` to change it"
+                diagnostic.suggestion = Some(message!(
+                    "remove the parameter `{parameter}`, or fork the definition `{definition}` to change it",
+                    parameter,
+                    definition
                 ));
             }
         }
@@ -533,7 +538,7 @@ fn closest<'a>(unknown: &str, known: impl IntoIterator<Item = &'a str>) -> Optio
     }
     let (distance, name) = best?;
     (distance > 0 && distance <= (unknown.chars().count() / 3).max(2))
-        .then(|| format!("did you mean `{name}`?"))
+        .then(|| message!("did you mean `{name}`?", name))
 }
 
 fn edit_distance(left: &str, right: &str) -> usize {

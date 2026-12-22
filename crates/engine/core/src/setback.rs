@@ -42,9 +42,10 @@ impl SetbackDirection {
     pub fn try_new(direction: [f64; 2], sure: bool) -> Result<Self, PlanAreaError> {
         let length = direction[0].hypot(direction[1]);
         if !length.is_finite() || length == 0.0 {
-            return Err(PlanAreaError::Unavailable(format!(
-                "({}, {}) is no plan direction",
-                direction[0], direction[1]
+            return Err(PlanAreaError::Unavailable(message!(
+                "({direction}, {direction_2}) is no plan direction",
+                direction = direction[0],
+                direction_2 = direction[1]
             )));
         }
         Ok(Self {
@@ -90,14 +91,17 @@ impl SetbackStrip {
         depth_metres: (f64, f64),
     ) -> Result<Self, PlanAreaError> {
         if directions.is_empty() {
-            return Err(PlanAreaError::Unavailable(format!(
-                "{object} looks out along no plan direction, so it has no setback"
+            return Err(PlanAreaError::Unavailable(message!(
+                "{object} looks out along no plan direction, so it has no setback",
+                object
             )));
         }
         let (lower, upper) = depth_metres;
         if !(lower.is_finite() && upper.is_finite() && lower >= 0.0 && lower <= upper) {
-            return Err(PlanAreaError::Unavailable(format!(
-                "a depth of {lower}..{upper} m is not a non-negative length"
+            return Err(PlanAreaError::Unavailable(message!(
+                "a depth of {lower}..{upper} m is not a non-negative length",
+                lower,
+                upper
             )));
         }
         let key = |direction: &SetbackDirection| {
@@ -203,8 +207,9 @@ impl SetbackRequest {
             return Err(PlanAreaError::Unavailable("the zone has no polygon".into()));
         }
         if !accuracy_metres.is_finite() || accuracy_metres < 0.0 {
-            return Err(PlanAreaError::Unavailable(format!(
-                "an accuracy of {accuracy_metres} m is not a non-negative length"
+            return Err(PlanAreaError::Unavailable(message!(
+                "an accuracy of {accuracy_metres} m is not a non-negative length",
+                accuracy_metres
             )));
         }
         self.zone = Some((polygons, accuracy_metres));
@@ -224,17 +229,17 @@ impl SetbackRequest {
             .iter()
             .any(|other| other.strip.object == self.strip.object)
         {
-            return Err(PlanAreaError::Unavailable(format!(
-                "{} cannot overlap its own setback",
-                self.strip.object
+            return Err(PlanAreaError::Unavailable(message!(
+                "{object} cannot overlap its own setback",
+                object = self.strip.object
             )));
         }
         others.sort_by(|a, b| a.strip.object.cmp(&b.strip.object));
         for pair in others.windows(2) {
             if pair[0].strip.object == pair[1].strip.object && pair[0].strip != pair[1].strip {
-                return Err(PlanAreaError::Unavailable(format!(
-                    "{} is stated with two setbacks",
-                    pair[0].strip.object
+                return Err(PlanAreaError::Unavailable(message!(
+                    "{object} is stated with two setbacks",
+                    object = pair[0].strip.object
                 )));
             }
         }

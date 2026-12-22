@@ -11,6 +11,7 @@
 //! that a *different* aspect was missing, and every aspect failed together.
 //! One request per aspect makes an unavailable measurement explicit and local.
 
+use axioval_ir::wording::Listed as _;
 use std::sync::Arc;
 
 use axioval_ir::{Evidence, ObjectId};
@@ -35,7 +36,7 @@ pub enum SpaceError {
     /// refusing a footprint, say). Distinct from [`Self::Unavailable`] so
     /// a report tells a kernel refusal from a body that could not be read;
     /// never a measured zero.
-    #[error("the geometry kernel refused the space measurement: {0}")]
+    #[error("{}", message!("the geometry kernel refused the space measurement: {value}", value = _0))]
     Refused(&'static str),
     /// Objects whose bodies could not be measured could change the
     /// measurement, so it is refused rather than taken without them.
@@ -120,23 +121,24 @@ impl UnmeasuredObjects {
 impl std::fmt::Display for UnmeasuredObjects {
     /// The aspect and the first objects by name, then a count of the rest.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "space {} is unavailable: {} unmeasured object(s) could change it (",
-            self.aspect,
-            self.objects.len()
-        )?;
-        for (index, object) in self.objects.iter().take(NAMED_UNMEASURED).enumerate() {
-            if index > 0 {
-                f.write_str(", ")?;
-            }
-            write!(f, "{object}")?;
-        }
+        let named: Vec<String> = self
+            .objects
+            .iter()
+            .take(NAMED_UNMEASURED)
+            .map(ToString::to_string)
+            .collect();
         let more = self.objects.len().saturating_sub(NAMED_UNMEASURED);
-        if more > 0 {
-            write!(f, ", +{more} more")?;
-        }
-        f.write_str(")")
+        f.write_str(&message!(
+            "space {aspect} is unavailable: {objects} unmeasured object(s) could change it ({named}{rest})",
+            aspect = self.aspect,
+            objects = self.objects.len(),
+            named = named.listed(", "),
+            rest = if more > 0 {
+                message!(", +{more} more", more)
+            } else {
+                String::new()
+            }
+        ))
     }
 }
 

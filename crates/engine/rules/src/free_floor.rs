@@ -13,6 +13,7 @@ pub(crate) mod template;
 
 pub(crate) use measured::{FitMeasures, PlacementMeasures};
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 
 use axioval_engine::{
@@ -115,9 +116,9 @@ pub(crate) fn declared_shape(
     let orientation = match rule.parameters.get("orientation") {
         Some(ParameterValue::String { value }) if value == "any" => PlacementOrientation::Any,
         Some(ParameterValue::String { value }) => {
-            return Err(invalid(format!(
-                "free-floor rectangle orientation `{value}` is not supported; \
-                 only `any` has a frame source"
+            return Err(invalid(message!(
+                "free-floor rectangle orientation `{value}` is not supported; only `any` has a frame source",
+                value
             )));
         }
         _ => {
@@ -183,10 +184,7 @@ fn band(
     }
     let (from, to) = (from.unwrap_or(0.0), to.unwrap_or(height));
     ElevationBand::try_new(from, to).map(Some).map_err(|_| {
-        invalid(format!(
-            "the elevation band from {from} m to {to} m above the floor is invalid: \
-             it must start at or above the floor and end above its start"
-        ))
+        invalid(message!("the elevation band from {from} m to {to} m above the floor is invalid: it must start at or above the floor and end above its start", from, to))
     })
 }
 
@@ -461,14 +459,13 @@ impl Search {
                 let names: Vec<String> = swings
                     .unknown
                     .iter()
-                    .map(|(door, why)| format!("{door} ({why})"))
+                    .map(|(door, why)| message!("{door} ({why})", door, why))
                     .collect();
                 return Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "the shape fits, but the swing of a door whose leaves are unknown may \
-                         cover every fit: {}",
-                        names.join(", ")
+                    message!(
+                        "the shape fits, but the swing of a door whose leaves are unknown may cover every fit: {names}",
+                        names = names.listed(", ")
                     ),
                 ));
             }
@@ -495,22 +492,21 @@ impl Search {
                             swings
                                 .maybe
                                 .iter()
-                                .map(|door| format!("the swing of {}", door.door())),
+                                .map(|door| message!("the swing of {door}", door = door.door())),
                         )
                         .collect();
                     if let Some((sure, all, _)) = &entrances {
                         names.extend(
                             all.iter()
                                 .filter(|door| !sure.contains(door))
-                                .map(|door| format!("whether {door} is an entrance")),
+                                .map(|door| message!("whether {door} is an entrance", door)),
                         );
                     }
                     return Err((
                         NotEvaluatedReason::IncompleteEvidence,
-                        format!(
-                            "the shape fits only if what the selections cannot decide goes \
-                             its way: {}",
-                            names.join(", ")
+                        message!(
+                            "the shape fits only if what the selections cannot decide goes its way: {names}",
+                            names = names.listed(", ")
                         ),
                     ));
                 }

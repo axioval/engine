@@ -62,7 +62,7 @@ impl Node {
 /// The root element of the document `bytes`, `what` naming it in every
 /// refusal.
 pub(super) fn parse(bytes: &[u8], what: &str) -> Result<Node, String> {
-    let text = std::str::from_utf8(bytes).map_err(|_| format!("the {what} is not UTF-8"))?;
+    let text = std::str::from_utf8(bytes).map_err(|_| message!("the {what} is not UTF-8", what))?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut stack = vec![Node::default()];
     walk_document(text, what, |event| {
@@ -81,7 +81,12 @@ pub(super) fn parse(bytes: &[u8], what: &str) -> Result<Node, String> {
                 let node = stack.pop().filter(|_| !stack.is_empty());
                 match (node, stack.last_mut()) {
                     (Some(node), Some(parent)) => parent.children.push(node),
-                    _ => return Err(format!("malformed {what} XML: an element closes twice")),
+                    _ => {
+                        return Err(message!(
+                            "malformed {what} XML: an element closes twice",
+                            what
+                        ));
+                    }
                 }
             }
         }
@@ -90,9 +95,9 @@ pub(super) fn parse(bytes: &[u8], what: &str) -> Result<Node, String> {
     let mut document = stack
         .pop()
         .filter(|_| stack.is_empty())
-        .ok_or_else(|| format!("malformed {what} XML: an element is not closed"))?;
+        .ok_or_else(|| message!("malformed {what} XML: an element is not closed", what))?;
     if document.children.len() != 1 {
-        return Err(format!("the {what} has no single root element"));
+        return Err(message!("the {what} has no single root element", what));
     }
     Ok(document.children.remove(0))
 }
@@ -148,7 +153,7 @@ impl<'a> Inherited<'a> {
                     .parse::<usize>()
                     .ok()
                     .filter(|dimension| (2..=3).contains(dimension))
-                    .ok_or_else(|| format!("`srsDimension` {text} is not 2 or 3"))?,
+                    .ok_or_else(|| message!("`srsDimension` {text} is not 2 or 3", text))?,
             ),
             None => self.dimension,
         };
@@ -169,10 +174,10 @@ pub(super) struct Geometry {
 /// holds, stated in `srs` unless it names its own.
 pub(super) fn geometry(property: &Node, srs: Option<&str>) -> Result<Geometry, String> {
     let [geometry] = property.children.as_slice() else {
-        return Err(format!(
-            "`{}` holds {} geometries, not one",
-            property.name,
-            property.children.len()
+        return Err(message!(
+            "`{property}` holds {children_count} geometries, not one",
+            property = property.name,
+            children_count = property.children.len()
         ));
     };
     let inherited = Inherited {
@@ -194,10 +199,9 @@ pub(super) fn geometry(property: &Node, srs: Option<&str>) -> Result<Geometry, S
 }
 
 fn unread_geometry(name: &str) -> String {
-    format!(
-        "a `{name}` geometry is not read; the GML subset reads `Polygon`, `Surface`, \
-         `MultiSurface`, `CompositeSurface`, `LineString`, `Curve` and `MultiCurve` of \
-         straight segments"
+    message!(
+        "a `{name}` geometry is not read; the GML subset reads `Polygon`, `Surface`, `MultiSurface`, `CompositeSurface`, `LineString`, `Curve` and `MultiCurve` of straight segments",
+        name
     )
 }
 
@@ -213,9 +217,9 @@ fn surfaces(node: &Node, inherited: Inherited<'_>) -> Result<Vec<PlanPolygon>, S
             let mut polygons = Vec::new();
             for patch in &patches.children {
                 if patch.name != "PolygonPatch" {
-                    return Err(format!(
-                        "a `{}` patch is not read; the GML subset reads `PolygonPatch`",
-                        patch.name
+                    return Err(message!(
+                        "a `{patch}` patch is not read; the GML subset reads `PolygonPatch`",
+                        patch = patch.name
                     ));
                 }
                 polygons.extend(surfaces(patch, inherited)?);
@@ -236,7 +240,7 @@ fn surfaces(node: &Node, inherited: Inherited<'_>) -> Result<Vec<PlanPolygon>, S
                 }
             }
             if polygons.is_empty() {
-                return Err(format!("a `{}` states no surface", node.name));
+                return Err(message!("a `{node}` states no surface", node = node.name));
             }
             Ok(polygons)
         }
@@ -248,13 +252,16 @@ fn surfaces(node: &Node, inherited: Inherited<'_>) -> Result<Vec<PlanPolygon>, S
 fn polygon(node: &Node, inherited: Inherited<'_>) -> Result<PlanPolygon, String> {
     let ring_of = |boundary: &Node| -> Result<Vec<[f64; 2]>, String> {
         let [ring] = boundary.children.as_slice() else {
-            return Err(format!("`{}` holds no single ring", boundary.name));
+            return Err(message!(
+                "`{boundary}` holds no single ring",
+                boundary = boundary.name
+            ));
         };
         ring_points(ring, inherited)
     };
     let outer = ring_of(
         node.child("exterior")
-            .ok_or_else(|| format!("a `{}` states no `exterior`", node.name))?,
+            .ok_or_else(|| message!("a `{node}` states no `exterior`", node = node.name))?,
     )?;
     let holes = node
         .children_named("interior")
@@ -284,8 +291,9 @@ fn ring_points(ring: &Node, inherited: Inherited<'_>) -> Result<Vec<[f64; 2]>, S
             }
             Ok(points)
         }
-        other => Err(format!(
-            "a `{other}` ring is not read; the GML subset reads `LinearRing` and `Ring`"
+        other => Err(message!(
+            "a `{other}` ring is not read; the GML subset reads `LinearRing` and `Ring`",
+            other
         )),
     }
 }
@@ -313,10 +321,9 @@ fn line(node: &Node, inherited: Inherited<'_>) -> Result<Vec<[f64; 2]>, String> 
             let mut points = Vec::new();
             for segment in &segments.children {
                 if segment.name != "LineStringSegment" {
-                    return Err(format!(
-                        "a `{}` segment is not read; the GML subset reads straight \
-                         `LineStringSegment` segments only, never an arc approximated",
-                        segment.name
+                    return Err(message!(
+                        "a `{segment}` segment is not read; the GML subset reads straight `LineStringSegment` segments only, never an arc approximated",
+                        segment = segment.name
                     ));
                 }
                 chain(&mut points, line(segment, inherited)?)?;
@@ -331,9 +338,9 @@ fn line(node: &Node, inherited: Inherited<'_>) -> Result<Vec<[f64; 2]>, String> 
                 .flat_map(|member| &member.children)
                 .collect();
             let [curve] = curves.as_slice() else {
-                return Err(format!(
-                    "a `MultiCurve` of {} curves is not read; the GML subset reads one",
-                    curves.len()
+                return Err(message!(
+                    "a `MultiCurve` of {curves} curves is not read; the GML subset reads one",
+                    curves = curves.len()
                 ));
             };
             line(curve, inherited)?
@@ -362,7 +369,7 @@ fn positions(node: &Node, inherited: Inherited<'_>) -> Result<Vec<[f64; 2]>, Str
                     .parse::<f64>()
                     .ok()
                     .filter(|value| value.is_finite())
-                    .ok_or_else(|| format!("`{number}` is not a finite coordinate"))
+                    .ok_or_else(|| message!("`{number}` is not a finite coordinate", number))
             })
             .collect()
     };
@@ -371,9 +378,10 @@ fn positions(node: &Node, inherited: Inherited<'_>) -> Result<Vec<[f64; 2]>, Str
         let dimension = inherited.dimension.unwrap_or(2);
         let values = numbers(list.text())?;
         if values.len() % dimension != 0 {
-            return Err(format!(
-                "a `posList` of {} numbers is no list of {dimension}-dimensional positions",
-                values.len()
+            return Err(message!(
+                "a `posList` of {values} numbers is no list of {dimension}-dimensional positions",
+                values = values.len(),
+                dimension
             ));
         }
         return Ok(values
@@ -387,15 +395,18 @@ fn positions(node: &Node, inherited: Inherited<'_>) -> Result<Vec<[f64; 2]>, Str
             let values = numbers(pos.text())?;
             match values.as_slice() {
                 [x, y] | [x, y, _] => Ok([*x, *y]),
-                _ => Err(format!(
-                    "a `pos` of {} numbers is no position",
-                    values.len()
+                _ => Err(message!(
+                    "a `pos` of {values} numbers is no position",
+                    values = values.len()
                 )),
             }
         })
         .collect::<Result<Vec<_>, String>>()?;
     if points.is_empty() {
-        return Err(format!("a `{}` states no `posList` or `pos`", node.name));
+        return Err(message!(
+            "a `{node}` states no `posList` or `pos`",
+            node = node.name
+        ));
     }
     Ok(points)
 }
@@ -418,8 +429,10 @@ pub(super) fn reference(
         };
         match &stated {
             Some(first) if !same_reference_system(first, &name) => {
-                return Err(format!(
-                    "the geometries state two reference systems, `{first}` and `{name}`"
+                return Err(message!(
+                    "the geometries state two reference systems, `{first}` and `{name}`",
+                    first,
+                    name
                 ));
             }
             Some(_) => {}
@@ -431,11 +444,10 @@ pub(super) fn reference(
         return Ok(super::ZoneReference::Model);
     }
     if !easting_first(&name) {
-        return Err(format!(
-            "the reference system `{name}` is not read: the GML subset reads ETRS89 / UTM \
-             (EPSG:25828 to EPSG:25838, or `urn:adv:crs:ETRS89_UTM…`), easting first, or \
-             `{}`, and never guesses another system's axis order",
-            super::MODEL_REFERENCE
+        return Err(message!(
+            "the reference system `{name}` is not read: the GML subset reads ETRS89 / UTM (EPSG:25828 to EPSG:25838, or `urn:adv:crs:ETRS89_UTM…`), easting first, or `{value}`, and never guesses another system's axis order",
+            name,
+            value = super::MODEL_REFERENCE
         ));
     }
     Ok(super::ZoneReference::Map(name.trim().to_owned()))

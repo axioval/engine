@@ -20,6 +20,7 @@
 //! untraceable result is not evaluated, and
 //! [`crate::ExecutionPlan::stale_results`] lists them for the host.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::sync::Arc;
@@ -127,7 +128,7 @@ impl SuppliedCatalogue {
 /// of a value kind, and every quantity's unit one the engine reads.
 pub(crate) fn check_definition(id: &str, definition: &CatalogueDefinition) -> Result<(), String> {
     if id != definition.id {
-        return Err(format!("is declared under the key `{id}`, not its id"));
+        return Err(message!("is declared under the key `{id}`, not its id", id));
     }
     if definition.id.trim().is_empty()
         || definition
@@ -140,29 +141,35 @@ pub(crate) fn check_definition(id: &str, definition: &CatalogueDefinition) -> Re
         );
     }
     crate::table_files::check_columns(&definition.columns)
-        .map_err(|detail| format!("its columns: {detail}"))?;
+        .map_err(|detail| message!("its columns: {detail}", detail))?;
     let key = definition
         .columns
         .iter()
         .find(|column| column.id == definition.key)
-        .ok_or_else(|| format!("its key column `{}` is not declared", definition.key))?;
+        .ok_or_else(|| {
+            message!(
+                "its key column `{key}` is not declared",
+                key = definition.key
+            )
+        })?;
     if key.kind != ColumnKind::String {
-        return Err(format!(
-            "its key column `{}` is declared {}, not string",
-            key.id,
-            key.kind.as_str()
+        return Err(message!(
+            "its key column `{key}` is declared {kind}, not string",
+            key = key.id,
+            kind = key.kind.as_str()
         ));
     }
     for column in &definition.columns {
         if matches!(column.kind, ColumnKind::Reference | ColumnKind::TextPattern) {
-            return Err(format!(
-                "its column `{}` is declared {}, which states no value",
-                column.id,
-                column.kind.as_str()
+            return Err(message!(
+                "its column `{column}` is declared {kind}, which states no value",
+                column = column.id,
+                kind = column.kind.as_str()
             ));
         }
         if let Some(unit) = &column.unit {
-            parse_whole_unit(unit).map_err(|why| format!("its column `{}`: {why}", column.id))?;
+            parse_whole_unit(unit)
+                .map_err(|why| message!("its column `{column}`: {why}", column = column.id, why))?;
         }
     }
     if let Some(results) = &definition.results {
@@ -183,25 +190,31 @@ fn check_ranges(definition: &CatalogueDefinition, ranges: &CatalogueRanges) -> R
             .columns
             .iter()
             .find(|column| column.id == id)
-            .ok_or_else(|| format!("its ranges' {role} column `{id}` is not declared"))?;
+            .ok_or_else(|| {
+                message!("its ranges' {role} column `{id}` is not declared", role, id)
+            })?;
         if id == definition.key {
-            return Err(format!(
-                "its ranges' {role} column `{id}` is its key, which names the entries"
+            return Err(message!(
+                "its ranges' {role} column `{id}` is its key, which names the entries",
+                role,
+                id
             ));
         }
         if !matches!(column.kind, ColumnKind::Number | ColumnKind::Quantity) {
-            return Err(format!(
-                "its ranges' {role} column `{id}` is declared {}, not number or quantity",
-                column.kind.as_str()
+            return Err(message!(
+                "its ranges' {role} column `{id}` is declared {kind}, not number or quantity",
+                role,
+                id,
+                kind = column.kind.as_str()
             ));
         }
         Ok(column)
     };
     let (from, to) = (column("from", &ranges.from)?, column("to", &ranges.to)?);
     if from.id == to.id {
-        return Err(format!(
-            "its ranges name the column `{}` as both from and to",
-            from.id
+        return Err(message!(
+            "its ranges name the column `{from}` as both from and to",
+            from = from.id
         ));
     }
     let unit = |column: &TableFileColumn| column.unit.as_deref().map(parse_whole_unit);
@@ -211,9 +224,10 @@ fn check_ranges(definition: &CatalogueDefinition, ranges: &CatalogueRanges) -> R
         _ => false,
     };
     if !same {
-        return Err(format!(
-            "its ranges' columns `{}` and `{}` state positions of different kinds or units",
-            from.id, to.id
+        return Err(message!(
+            "its ranges' columns `{from}` and `{to}` state positions of different kinds or units",
+            from = from.id,
+            to = to.id
         ));
     }
     Ok(())
@@ -234,7 +248,7 @@ fn position(cell: Option<&ParameterValue>) -> Option<(f64, String)> {
     let cell = cell?;
     let stated = match cell {
         ParameterValue::Number { value } => value.to_string(),
-        ParameterValue::Quantity { value, unit } => format!("{value} {unit}"),
+        ParameterValue::Quantity { value, unit } => axioval_ir::wording::quantity(value, unit),
         _ => return None,
     };
     match ScalarValue::try_from(cell.clone())
@@ -271,10 +285,12 @@ fn positioned(
     unit: &crate::expression::Unit,
 ) -> Result<(), String> {
     match range_unit(definition) {
-        Ok(own) if own == *unit => own
-            .compared(unit)
-            .map(drop)
-            .map_err(|why| format!("states its ranges in `°C` ({why}), so it is not read at")),
+        Ok(own) if own == *unit => own.compared(unit).map(drop).map_err(|why| {
+            message!(
+                "states its ranges in `°C` ({why}), so it is not read at",
+                why
+            )
+        }),
         _ => Err("states its ranges in another unit than".into()),
     }
 }
@@ -285,7 +301,13 @@ fn cell_value(catalogue: &str, column: &str, row: &TableRow) -> Result<Value, St
     match row.get(column) {
         None => Ok(Value::Null),
         Some(cell) => ScalarValue::try_from(cell.clone())
-            .map_err(|_| format!("catalogue `{catalogue}` column `{column}` states no value"))
+            .map_err(|_| {
+                message!(
+                    "catalogue `{catalogue}` column `{column}` states no value",
+                    catalogue,
+                    column
+                )
+            })
             .and_then(|scalar| Value::from_literal(&scalar)),
     }
 }
@@ -308,15 +330,19 @@ fn index_ranges(
             position(cells.get(&ranges.from)),
             position(cells.get(&ranges.to)),
         ) else {
-            return Err(format!(
-                "entry {entry} states no range (`{}` and `{}`)",
-                ranges.from, ranges.to
+            return Err(message!(
+                "entry {entry} states no range (`{from}` and `{to}`)",
+                entry,
+                from = ranges.from,
+                to = ranges.to
             ));
         };
         if from.0 >= to.0 {
-            return Err(format!(
-                "entry {entry}'s range starts at {} and ends at {}, not after it",
-                from.1, to.1
+            return Err(message!(
+                "entry {entry}'s range starts at {from} and ends at {to}, not after it",
+                entry,
+                from = from.1,
+                to = to.1
             ));
         }
         keyed.entry(name.clone()).or_default().push(Range {
@@ -329,12 +355,13 @@ fn index_ranges(
     for (name, ranges) in &mut keyed {
         ranges.sort_by(|a, b| a.from.total_cmp(&b.from));
         if let Some(pair) = ranges.windows(2).find(|pair| pair[1].from < pair[0].to) {
-            return Err(format!(
-                "entries {} and {} of `{name}` state overlapping ranges {} and {}",
-                pair[0].row + 1,
-                pair[1].row + 1,
-                pair[0].stated,
-                pair[1].stated
+            return Err(message!(
+                "entries {row} and {row_2} of `{name}` state overlapping ranges {stated} and {stated_2}",
+                row = pair[0].row + 1,
+                row_2 = pair[1].row + 1,
+                name,
+                stated = pair[0].stated,
+                stated_2 = pair[1].stated
             ));
         }
     }
@@ -358,10 +385,18 @@ fn check_results(
             .columns
             .iter()
             .find(|column| column.id == **id)
-            .ok_or_else(|| format!("its results' {role} column `{id}` is not declared"))?;
+            .ok_or_else(|| {
+                message!(
+                    "its results' {role} column `{id}` is not declared",
+                    role,
+                    id
+                )
+            })?;
         if **id == definition.key {
-            return Err(format!(
-                "its results' {role} column `{id}` is its key, which names the entries"
+            return Err(message!(
+                "its results' {role} column `{id}` is its key, which names the entries",
+                role,
+                id
             ));
         }
         let (fits, wanted) = if *role == "date" {
@@ -373,14 +408,20 @@ fn check_results(
             (column.kind == ColumnKind::String, "string")
         };
         if !fits {
-            return Err(format!(
-                "its results' {role} column `{id}` is declared {}, not {wanted}",
-                column.kind.as_str()
+            return Err(message!(
+                "its results' {role} column `{id}` is declared {kind}, not {wanted}",
+                role,
+                id,
+                kind = column.kind.as_str(),
+                wanted
             ));
         }
         if let Some((other, _)) = named[..index].iter().find(|(_, other)| *other == *id) {
-            return Err(format!(
-                "its results name the column `{id}` as both {other} and {role}"
+            return Err(message!(
+                "its results name the column `{id}` as both {other} and {role}",
+                id,
+                other,
+                role
             ));
         }
     }
@@ -408,7 +449,10 @@ impl ModelRevision {
     pub fn new(sha256: impl Into<String>, stated: Option<String>) -> Result<Self, String> {
         let sha256 = sha256.into().to_ascii_lowercase();
         if sha256.len() != 64 || !sha256.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-            return Err(format!("`{sha256}` is not a SHA-256 digest in hex"));
+            return Err(message!(
+                "`{sha256}` is not a SHA-256 digest in hex",
+                sha256
+            ));
         }
         if stated
             .as_ref()
@@ -459,7 +503,7 @@ impl std::fmt::Display for ModelRevision {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "sha256:{}", self.sha256)?;
         if let Some(stated) = &self.stated {
-            write!(f, " (revision `{stated}`)")?;
+            write!(f, "{}", message!(" (revision `{stated}`)", stated))?;
         }
         Ok(())
     }
@@ -501,7 +545,7 @@ fn provenance(results: &CalculationResults, row: &TableRow) -> Result<Provenance
             }
             Some(ParameterValue::Date { value }) => Ok(value.to_string()),
             Some(ParameterValue::DateTime { value }) => Ok(value.to_string()),
-            _ => Err(format!("states no {role} (`{id}`)")),
+            _ => Err(message!("states no {role} (`{id}`)", role, id)),
         }
     };
     Ok(Provenance {
@@ -545,12 +589,19 @@ fn index(
                 .columns
                 .iter()
                 .find(|column| column.id == *id)
-                .ok_or_else(|| format!("entry {entry} fills the undeclared column `{id}`"))?;
-            cell_fits(column, cell).map_err(|why| format!("entry {entry} column `{id}`: {why}"))?;
+                .ok_or_else(|| {
+                    message!(
+                        "entry {entry} fills the undeclared column `{id}`",
+                        entry,
+                        id
+                    )
+                })?;
+            cell_fits(column, cell)
+                .map_err(|why| message!("entry {entry} column `{id}`: {why}", entry, id, why))?;
         }
         let key = match row.get(&definition.key) {
             Some(ParameterValue::String { value }) if !value.trim().is_empty() => value,
-            _ => return Err(format!("entry {entry} names no key")),
+            _ => return Err(message!("entry {entry} names no key", entry)),
         };
         // Stated per range, a key names an entry per range.
         if definition.ranges.is_some() {
@@ -558,9 +609,11 @@ fn index(
             continue;
         }
         if let Some(earlier) = entries.insert(key.clone(), index) {
-            return Err(format!(
-                "entries {} and {entry} both name the key `{key}`",
-                earlier + 1
+            return Err(message!(
+                "entries {earlier} and {entry} both name the key `{key}`",
+                earlier = earlier + 1,
+                entry,
+                key
             ));
         }
     }
@@ -588,7 +641,10 @@ fn cell_fits(column: &TableFileColumn, cell: &ParameterValue) -> Result<(), Stri
     if fits {
         Ok(())
     } else {
-        Err(format!("a {} cell is needed", column.kind.as_str()))
+        Err(message!(
+            "a {kind} cell is needed",
+            kind = column.kind.as_str()
+        ))
     }
 }
 
@@ -649,12 +705,24 @@ impl Catalogues {
         {
             return Err("its version is blank".into());
         }
-        let entries = index(definition, &supplied.rows)
-            .map_err(|detail| format!("the entries of `{}`: {detail}", supplied.origin))?;
+        let entries = index(definition, &supplied.rows).map_err(|detail| {
+            message!(
+                "the entries of `{origin}`: {detail}",
+                origin = supplied.origin,
+                detail
+            )
+        })?;
         let ranges = match &definition.ranges {
             None => BTreeMap::new(),
-            Some(ranges) => index_ranges(ranges, &definition.key, &supplied.rows)
-                .map_err(|detail| format!("the entries of `{}`: {detail}", supplied.origin))?,
+            Some(ranges) => {
+                index_ranges(ranges, &definition.key, &supplied.rows).map_err(|detail| {
+                    message!(
+                        "the entries of `{origin}`: {detail}",
+                        origin = supplied.origin,
+                        detail
+                    )
+                })?
+            }
         };
         self.supplied.insert(
             id.to_owned(),
@@ -674,7 +742,10 @@ impl Catalogues {
         revision: ModelRevision,
     ) -> Result<(), String> {
         if self.revisions.contains_key(&source) {
-            return Err(format!("the revision of {source} is supplied twice"));
+            return Err(message!(
+                "the revision of {source} is supplied twice",
+                source
+            ));
         }
         self.revisions.insert(source, revision);
         Ok(())
@@ -716,7 +787,7 @@ impl Catalogues {
                         key: key.clone(),
                         revision: None,
                         stale: false,
-                        why: format!("result `{key}` of catalogue `{id}` {why}"),
+                        why: message!("result `{key}` of catalogue `{id}` {why}", key, id, why),
                     }),
                     Ok(traced) => {
                         if self
@@ -729,28 +800,25 @@ impl Catalogues {
                         let checked = if self.revisions.is_empty() {
                             "no checked model's revision is stated".to_owned()
                         } else {
-                            format!(
-                                "the checked model{} {}",
-                                if self.revisions.len() == 1 {
+                            message!(
+                                "the checked model{revisions} {values}",
+                                revisions = if self.revisions.len() == 1 {
                                     " is"
                                 } else {
                                     "s are"
                                 },
-                                self.revisions
+                                values = self
+                                    .revisions
                                     .values()
                                     .map(ToString::to_string)
                                     .collect::<Vec<_>>()
-                                    .join(", ")
+                                    .listed(", ")
                             )
                         };
                         stale.push(StaleResult {
                             catalogue: id.clone(),
                             key: key.clone(),
-                            why: format!(
-                                "result `{key}` of catalogue `{id}` was computed on model \
-                                 revision `{}`, and {checked}",
-                                traced.revision
-                            ),
+                            why: message!("result `{key}` of catalogue `{id}` was computed on model revision `{revision}`, and {checked}", key, id, revision = traced.revision, checked),
                             revision: Some(traced.revision),
                             stale: true,
                         });
@@ -769,30 +837,40 @@ impl Catalogues {
     #[must_use]
     pub fn read(&self, catalogue: &str, key: &str, column: &str, source: &SourceId) -> Leaf {
         let Some(definition) = self.declared.get(catalogue) else {
-            return Leaf::unreadable(format!("no catalogue `{catalogue}` is declared"));
+            return Leaf::unreadable(message!(
+                "no catalogue `{catalogue}` is declared",
+                catalogue
+            ));
         };
         let Some(Indexed {
             supplied, entries, ..
         }) = self.supplied.get(catalogue)
         else {
-            return Leaf::unreadable(format!(
-                "catalogue `{catalogue}` takes its entries from the host at check time, and \
-                 none were supplied, so its entry `{key}` cannot be read"
+            return Leaf::unreadable(message!(
+                "catalogue `{catalogue}` takes its entries from the host at check time, and none were supplied, so its entry `{key}` cannot be read",
+                catalogue,
+                key
             ));
         };
         if definition.ranges.is_some() {
-            return Leaf::unreadable(format!(
-                "catalogue `{catalogue}` states its entries per range, so it is read at a position"
+            return Leaf::unreadable(message!(
+                "catalogue `{catalogue}` states its entries per range, so it is read at a position",
+                catalogue
             ));
         }
         let edition = supplied
             .version
             .as_ref()
-            .map_or_else(String::new, |version| format!(" (version {version})"));
+            .map_or_else(String::new, |version| {
+                message!(" (version {version})", version)
+            });
         let Some(&index) = entries.get(key) else {
-            return Leaf::unreadable(format!(
-                "catalogue `{catalogue}`{edition} has no entry whose `{}` is `{key}`",
-                definition.key
+            return Leaf::unreadable(message!(
+                "catalogue `{catalogue}`{edition} has no entry whose `{key_2}` is `{key}`",
+                catalogue,
+                edition,
+                key_2 = definition.key,
+                key
             ));
         };
         let version = supplied
@@ -832,6 +910,7 @@ impl Catalogues {
     /// values, or reaching no range or a gap between ranges, is
     /// unreadable, naming the position, never a value picked.
     #[must_use]
+    #[allow(clippy::too_many_lines)]
     pub fn read_at(
         &self,
         catalogue: &str,
@@ -841,41 +920,57 @@ impl Catalogues {
         source: &SourceId,
     ) -> Leaf {
         let Some(definition) = self.declared.get(catalogue) else {
-            return Leaf::unreadable(format!("no catalogue `{catalogue}` is declared"));
+            return Leaf::unreadable(message!(
+                "no catalogue `{catalogue}` is declared",
+                catalogue
+            ));
         };
         if definition.ranges.is_none() {
-            return Leaf::unreadable(format!(
-                "catalogue `{catalogue}` states one entry per key, not ranges, so it is not read \
-                 at a position"
+            return Leaf::unreadable(message!(
+                "catalogue `{catalogue}` states one entry per key, not ranges, so it is not read at a position",
+                catalogue
             ));
         }
         let Some(Indexed {
             supplied, ranges, ..
         }) = self.supplied.get(catalogue)
         else {
-            return Leaf::unreadable(format!(
-                "catalogue `{catalogue}` takes its entries from the host at check time, and \
-                 none were supplied, so `{key}` at {at} cannot be read"
+            return Leaf::unreadable(message!(
+                "catalogue `{catalogue}` takes its entries from the host at check time, and none were supplied, so `{key}` at {at} cannot be read",
+                catalogue,
+                key,
+                at
             ));
         };
         let edition = supplied
             .version
             .as_ref()
-            .map_or_else(String::new, |version| format!(" (version {version})"));
+            .map_or_else(String::new, |version| {
+                message!(" (version {version})", version)
+            });
         let Some(stated) = ranges.get(key) else {
-            return Leaf::unreadable(format!(
-                "catalogue `{catalogue}`{edition} has no entry whose `{}` is `{key}`",
-                definition.key
+            return Leaf::unreadable(message!(
+                "catalogue `{catalogue}`{edition} has no entry whose `{key_2}` is `{key}`",
+                catalogue,
+                edition,
+                key_2 = definition.key,
+                key
             ));
         };
         let Value::Number { value: held, unit } = at else {
-            return Leaf::unreadable(format!(
-                "catalogue `{catalogue}` is read at a number, not {}",
-                at.kind()
+            return Leaf::unreadable(message!(
+                "catalogue `{catalogue}` is read at a number, not {kind}",
+                catalogue,
+                kind = at.kind()
             ));
         };
         if let Err(why) = positioned(definition, unit) {
-            return Leaf::unreadable(format!("catalogue `{catalogue}` {why} {at}"));
+            return Leaf::unreadable(message!(
+                "catalogue `{catalogue}` {why} {at}",
+                catalogue,
+                why,
+                at
+            ));
         }
         let reached: Vec<&Range> = stated
             .iter()
@@ -888,10 +983,13 @@ impl Catalogues {
             && reached.windows(2).all(|pair| pair[0].to >= pair[1].from);
         if !covered {
             let listed: Vec<&str> = stated.iter().map(|range| range.stated.as_str()).collect();
-            return Leaf::unreadable(format!(
-                "catalogue `{catalogue}`{edition} states no range of `{key}` holding {at} \
-                 (its ranges: {})",
-                listed.join(", ")
+            return Leaf::unreadable(message!(
+                "catalogue `{catalogue}`{edition} states no range of `{key}` holding {at} (its ranges: {listed})",
+                catalogue,
+                edition,
+                key,
+                at,
+                listed = listed.listed(", ")
             ));
         }
         let version = supplied
@@ -925,11 +1023,14 @@ impl Catalogues {
                 Some(_) => {
                     let listed: Vec<&str> =
                         reached.iter().map(|range| range.stated.as_str()).collect();
-                    return Leaf::unreadable(format!(
-                        "{at} may lie in any of the ranges {} of `{key}` in catalogue \
-                         `{catalogue}`{edition}, which state different `{column}`, so which \
-                         one holds it is undecided",
-                        listed.join(", ")
+                    return Leaf::unreadable(message!(
+                        "{at} may lie in any of the ranges {listed} of `{key}` in catalogue `{catalogue}`{edition}, which state different `{column}`, so which one holds it is undecided",
+                        at,
+                        listed = listed.listed(", "),
+                        key,
+                        catalogue,
+                        edition,
+                        column
                     ));
                 }
             }
@@ -953,24 +1054,25 @@ impl Catalogues {
         source: &SourceId,
     ) -> Result<String, String> {
         let traced = provenance(results, row).map_err(|why| {
-            format!(
-                "result `{key}` of catalogue `{catalogue}` {why}, so it cannot be traced to \
-                 the calculation that computed it"
-            )
+            message!("result `{key}` of catalogue `{catalogue}` {why}, so it cannot be traced to the calculation that computed it", key, catalogue, why)
         })?;
         let Some(checked) = self.revisions.get(source) else {
-            return Err(format!(
-                "result `{key}` of catalogue `{catalogue}` was computed on model revision `{}`, \
-                 and the revision of the checked model {source} is not stated, so the result \
-                 cannot be matched to it",
-                traced.revision
+            return Err(message!(
+                "result `{key}` of catalogue `{catalogue}` was computed on model revision `{revision}`, and the revision of the checked model {source} is not stated, so the result cannot be matched to it",
+                key,
+                catalogue,
+                revision = traced.revision,
+                source
             ));
         };
         if !checked.identifies(&traced.revision) {
-            return Err(format!(
-                "result `{key}` of catalogue `{catalogue}` is stale: it was computed on model \
-                 revision `{}`, and the checked model {source} is {checked}",
-                traced.revision
+            return Err(message!(
+                "result `{key}` of catalogue `{catalogue}` is stale: it was computed on model revision `{revision}`, and the checked model {source} is {checked}",
+                key,
+                catalogue,
+                revision = traced.revision,
+                source,
+                checked
             ));
         }
         Ok(format!(
@@ -995,8 +1097,9 @@ pub fn catalogue_value_at(
 ) -> Leaf {
     match services.get::<Arc<Catalogues>>() {
         Some(catalogues) => catalogues.read_at(catalogue, key, at, column, source),
-        None => Leaf::unreadable(format!(
-            "catalogue `{catalogue}` cannot be read outside a run"
+        None => Leaf::unreadable(message!(
+            "catalogue `{catalogue}` cannot be read outside a run",
+            catalogue
         )),
     }
 }
@@ -1014,8 +1117,9 @@ pub fn catalogue_value(
 ) -> Leaf {
     match services.get::<Arc<Catalogues>>() {
         Some(catalogues) => catalogues.read(catalogue, key, column, source),
-        None => Leaf::unreadable(format!(
-            "catalogue `{catalogue}` cannot be read outside a run"
+        None => Leaf::unreadable(message!(
+            "catalogue `{catalogue}` cannot be read outside a run",
+            catalogue
         )),
     }
 }

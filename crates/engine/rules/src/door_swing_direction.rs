@@ -90,9 +90,9 @@ pub(crate) fn hinged_leaves(
     if leaves.hinged().next().is_none() {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "the door has no hinged leaf ({}), so it swings into no space",
-                leaves.operation()
+            message!(
+                "the door has no hinged leaf ({operation}), so it swings into no space",
+                operation = leaves.operation()
             ),
         ));
     }

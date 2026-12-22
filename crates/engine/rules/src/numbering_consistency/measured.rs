@@ -7,6 +7,7 @@
 //! The selection (`@selection`) is read once per rule; each object's items
 //! are taken from that one reading.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -144,10 +145,11 @@ fn measure(
                             (
                                 "lead",
                                 MemberValue::Undecided {
-                                    why: format!(
-                                        "{property} {} has fewer than {length} digit(s), so it \
-                                         has no prefix",
-                                        member.shown
+                                    why: message!(
+                                        "{property} {member} has fewer than {length} digit(s), so it has no prefix",
+                                        property,
+                                        member = member.shown,
+                                        length
                                     ),
                                 },
                             ),
@@ -168,9 +170,11 @@ fn measure(
                     .flatten();
                 let prefixes = by_prefix
                     .iter()
-                    .map(|(prefix, members)| format!("{prefix} ({})", members.len()))
+                    .map(|(prefix, members)| {
+                        message!("{prefix} ({members})", prefix, members = members.len())
+                    })
                     .collect::<Vec<_>>()
-                    .join(", ");
+                    .listed(", ");
                 let everyone: Vec<&Member<'_>> = by_prefix.values().flatten().copied().collect();
                 for (prefix, members) in &by_prefix {
                     // How far its prefix leads every other, beyond what the
@@ -187,18 +191,21 @@ fn measure(
                     for member in members {
                         let (departs, related): (String, &[&Member<'_>]) = match predominant {
                             Some((held, holders)) => (
-                                format!(
-                                    "{property} {} does not start with {held}, the prefix of {} \
-                                     other object(s)",
-                                    member.shown,
-                                    holders.len()
+                                message!(
+                                    "{property} {member} does not start with {held}, the prefix of {holders} other object(s)",
+                                    property,
+                                    member = member.shown,
+                                    held,
+                                    holders = holders.len()
                                 ),
                                 holders,
                             ),
                             None => (
-                                format!(
-                                    "{property} {}: its scope mixes the prefixes {prefixes}",
-                                    member.shown
+                                message!(
+                                    "{property} {member}: its scope mixes the prefixes {prefixes}",
+                                    property,
+                                    member = member.shown,
+                                    prefixes
                                 ),
                                 &everyone,
                             ),
@@ -238,9 +245,13 @@ fn measure(
                 };
                 let (below, above) = (**below, **above);
                 let missing = if above - below == 2 {
-                    format!("{} is missing", below + 1)
+                    message!("{below} is missing", below = below + 1)
                 } else {
-                    format!("{} to {} are missing", below + 1, above.saturating_sub(1))
+                    message!(
+                        "{below} to {saturating_sub} are missing",
+                        below = below + 1,
+                        saturating_sub = above.saturating_sub(1)
+                    )
                 };
                 // An unread number might be one of the missing ones.
                 let fillable = scope.undecided > 0

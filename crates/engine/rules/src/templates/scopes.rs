@@ -1,6 +1,7 @@
 //! Forms deciding once per source, or once for the whole project, over the
 //! objects the rule selects there ([`Scopes`]).
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 
 use axioval_engine::template::{Decision, ScopeSources, Scopes};
@@ -63,7 +64,7 @@ fn listed(disciplines: &BTreeSet<Discipline>) -> String {
         .iter()
         .map(|discipline| format!("`{discipline}`"))
         .collect::<Vec<_>>()
-        .join(" or ")
+        .listed(" or ")
 }
 
 /// Runs a form deciding per scope.
@@ -391,9 +392,9 @@ fn judge(
                 }
                 None => Outcome::Open(
                     NotEvaluatedReason::InvalidEvidence,
-                    format!(
-                        "{}: a value the decision reads is no number",
-                        plan.template.name
+                    message!(
+                        "{template}: a value the decision reads is no number",
+                        template = plan.template.name
                     ),
                 ),
             },

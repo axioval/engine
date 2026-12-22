@@ -49,10 +49,11 @@ fn count(
     let [storey] = reached.as_slice() else {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "{object} reaches {} storeys through {}, so where it lies is unknown",
-                reached.len(),
-                traversal.relationship
+            message!(
+                "{object} reaches {reached_count} storeys through {relationship}, so where it lies is unknown",
+                object,
+                reached_count = reached.len(),
+                relationship = traversal.relationship
             ),
         ));
     };
@@ -138,7 +139,7 @@ fn end(
         if let Some((reason, message)) = &picked.first_undecided {
             return Err((
                 reason.clone(),
-                format!("storey selection is undecided: {message}"),
+                message!("storey selection is undecided: {message}", message),
             ));
         }
         let universe: Vec<&Object> = picked
@@ -148,8 +149,12 @@ fn end(
             .collect();
         ordered(context, &universe)
     });
-    let storeys = storeys
-        .map_err(|(reason, message)| (reason, format!("storeys cannot be ordered: {message}")))?;
+    let storeys = storeys.map_err(|(reason, message)| {
+        (
+            reason,
+            message!("storeys cannot be ordered: {message}", message),
+        )
+    })?;
     let (top, bottom) = ends(context, &traversal, &storeys, object)?;
     let on = if call.choice("end") == Some("bottom") {
         bottom
@@ -383,7 +388,10 @@ fn contact_value(
             _ if undecided > 0 => {
                 return Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!("{undecided} object(s) the selection cannot decide may lie nearer"),
+                    message!(
+                        "{undecided} object(s) the selection cannot decide may lie nearer",
+                        undecided
+                    ),
                 ));
             }
             Some(gap) => interval(gap, Some(QuantityDimension::Length), exact, locator),

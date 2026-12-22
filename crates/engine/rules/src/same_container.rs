@@ -1,6 +1,7 @@
 //! `same-container`: an object lies in the same containers as the objects a
 //! path reaches from it, such as a door on its host wall's storey.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 
 use axioval_engine::{
@@ -113,7 +114,7 @@ impl RuleCapability for SameContainer {
             Err((reason, message)) => {
                 return CapabilityEvaluation::not_evaluated(
                     reason,
-                    format!("same-container: {message}"),
+                    message!("same-container: {message}", message),
                 );
             }
         };
@@ -201,9 +202,10 @@ impl Judge<'_, '_> {
         let undecided = || {
             (
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "{} counterpart(s) via {via} cannot be decided and may lie elsewhere",
-                    reached.undecided
+                message!(
+                    "{undecided} counterpart(s) via {via} cannot be decided and may lie elsewhere",
+                    undecided = reached.undecided,
+                    via
                 ),
             )
         };
@@ -244,10 +246,14 @@ impl Judge<'_, '_> {
         let listed = differing
             .iter()
             .map(|(counterpart, theirs)| {
-                format!("{} is in {}", counterpart.local_id, names(theirs))
+                message!(
+                    "{counterpart} is in {theirs}",
+                    counterpart = counterpart.local_id,
+                    theirs = names(theirs)
+                )
             })
             .collect::<Vec<_>>()
-            .join("; ");
+            .listed("; ");
         let mut related: Vec<ObjectId> = mine.iter().cloned().collect();
         for (counterpart, theirs) in differing {
             related.push(counterpart);
@@ -258,9 +264,11 @@ impl Judge<'_, '_> {
         Ok(Some(finding(
             self.rule,
             &object.id,
-            format!(
-                "in {}, but its counterpart via {via} is not: {listed}",
-                names(&mine)
+            message!(
+                "in {mine}, but its counterpart via {via} is not: {listed}",
+                mine = names(&mine),
+                via,
+                listed
             ),
             evidence,
             related,
@@ -277,6 +285,6 @@ fn names(containers: &BTreeSet<ObjectId>) -> String {
             .iter()
             .map(|container| container.local_id.as_str())
             .collect::<Vec<_>>()
-            .join(", ")
+            .listed(", ")
     }
 }

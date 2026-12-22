@@ -15,6 +15,7 @@
 //! The selections are the rule's, bound into the call and borrowed, and
 //! each host's declaration is read once per run for the property.
 
+use axioval_ir::wording::Listed as _;
 use std::sync::Arc;
 
 use axioval_engine::{
@@ -108,7 +109,7 @@ fn declared(
 fn path(call: &MeasuredCall, key: &str) -> Result<Traversal, Unavailable> {
     match call.argument(key) {
         Some(MeasuredArgument::Path(steps)) => Traversal::path(steps),
-        _ => Err(invalid(format!("parameter `{key}` is required"))),
+        _ => Err(invalid(message!("parameter `{key}` is required", key))),
     }
 }
 
@@ -174,7 +175,7 @@ impl HostMeasures {
             fields: [
                 (
                     "relates",
-                    text(format!("relates to {count} space(s) via {via}")),
+                    text(message!("relates to {count} space(s) via {via}", count, via)),
                 ),
                 ("count", number(count, &locator)),
                 ("possible", number(count + undecided, &locator)),
@@ -188,10 +189,7 @@ impl HostMeasures {
                         }
                     } else {
                         MemberValue::Undecided {
-                            why: format!(
-                                "relates to {count} space(s) via {via} and {undecided} more \
-                                 that may be spaces"
-                            ),
+                            why: message!("relates to {count} space(s) via {via} and {undecided} more that may be spaces", count, via, undecided),
                         }
                     },
                 ),
@@ -211,7 +209,7 @@ impl HostMeasures {
                             .iter()
                             .map(|host| host.local_id.as_str())
                             .collect::<Vec<_>>()
-                            .join(", "),
+                            .listed(", "),
                     ),
                 ),
                 ("requirement", text(requirement.to_owned())),
@@ -249,7 +247,12 @@ impl HostMeasures {
         let counted = |count: usize, name: &str| {
             #[allow(clippy::cast_precision_loss)]
             let count = count as f64;
-            interval((count, count), None, true, format!("{name}: {source}"))
+            interval(
+                (count, count),
+                None,
+                true,
+                message!("{name}: {source}", name, source),
+            )
         };
         let name = call.name();
         match name {
@@ -285,7 +288,12 @@ impl HostMeasures {
             (false, _) => (0.0, 1.0),
         };
         Ok((
-            interval((lower, upper), None, exact, format!("{name}: {source}")),
+            interval(
+                (lower, upper),
+                None,
+                exact,
+                message!("{name}: {source}", name, source),
+            ),
             Citation {
                 // A finding relates the source's walls.
                 related: if any {
@@ -331,7 +339,15 @@ impl MeasuredProvider for HostMeasures {
         context: &RuleContext<'_>,
     ) -> Result<(Measurement, Citation), PropertyResolutionError> {
         Self::source(call, source, context).map_err(|(reason, why)| {
-            resolution_error((reason, format!("`{}` of {source}: {why}", call.name())))
+            resolution_error((
+                reason,
+                message!(
+                    "`{call}` of {source}: {why}",
+                    call = call.name(),
+                    source,
+                    why
+                ),
+            ))
         })
     }
 
@@ -354,7 +370,15 @@ impl MeasuredProvider for HostMeasures {
         context: &RuleContext<'_>,
     ) -> Result<(Vec<MeasuredMember>, Vec<Evidence>), PropertyResolutionError> {
         Self::element(call, object, context).map_err(|(reason, why)| {
-            resolution_error((reason, format!("`{}` of {object}: {why}", call.name())))
+            resolution_error((
+                reason,
+                message!(
+                    "`{call}` of {object}: {why}",
+                    call = call.name(),
+                    object,
+                    why
+                ),
+            ))
         })
     }
 }

@@ -162,17 +162,18 @@ impl<'a> Separate<'a> {
         let levels = merged;
         for (across, narrow) in &faces.narrow {
             if !covered(solid, narrow, &levels, tolerance) {
-                return Err(unsupported(format!(
-                    "{object} is in several pieces, one with a level face {across:.3} m across, \
-                     which may be a tread or the edge of a stringer"
+                return Err(unsupported(message!(
+                    "{object} is in several pieces, one with a level face {across:.3} m across, which may be a tread or the edge of a stringer",
+                    object,
+                    across
                 )));
             }
         }
         for sloped in &faces.sloped {
             if !covered(solid, sloped, &levels, tolerance) {
-                return Err(unsupported(format!(
-                    "{object} is in several pieces, one with a wide sloped face looking up, \
-                     which is no tread"
+                return Err(unsupported(message!(
+                    "{object} is in several pieces, one with a wide sloped face looking up, which is no tread",
+                    object
                 )));
             }
         }
@@ -192,8 +193,9 @@ impl<'a> Separate<'a> {
             .values()
             .any(|soup| crate::face_normals::signed_volume(soup) <= 0.0)
         {
-            return Err(unsupported(format!(
-                "a piece of {object} faces inward, so which of its faces look up is unknown"
+            return Err(unsupported(message!(
+                "a piece of {object} faces inward, so which of its faces look up is unknown",
+                object
             )));
         }
         Ok(())
@@ -233,9 +235,9 @@ impl<'a> Separate<'a> {
                 && filled >= area(&hull) / 2.0
                 && !covered(solid, &members, levels, tolerance)
             {
-                return Err(unsupported(format!(
-                    "{object} is in several pieces, one a plate without a level top, which may \
-                     be a tread"
+                return Err(unsupported(message!(
+                    "{object} is in several pieces, one a plate without a level top, which may be a tread",
+                    object
                 )));
             }
         }
@@ -252,18 +254,18 @@ impl<'a> Separate<'a> {
         for pair in levels.windows(2) {
             let ((low, high, lower), (next, _, upper)) = (&pair[0], &pair[1]);
             if *next <= high + tolerance {
-                return Err(unsupported(format!(
-                    "{object} has two separate pieces walked on at one elevation ({:.3} m); \
-                     their union is not measured",
-                    *low
+                return Err(unsupported(message!(
+                    "{object} has two separate pieces walked on at one elevation ({low:.3} m); their union is not measured",
+                    object,
+                    low = *low
                 )));
             }
             if next - high > STEP {
-                return Err(unsupported(format!(
-                    "{object} is in several pieces, and the next surface above the one at {:.3} m \
-                     lies {:.3} m higher, which is no step",
-                    *high,
-                    next - high
+                return Err(unsupported(message!(
+                    "{object} is in several pieces, and the next surface above the one at {high:.3} m lies {high_2:.3} m higher, which is no step",
+                    object,
+                    high = *high,
+                    high_2 = next - high
                 )));
             }
             let (below, above) = (plans(solid, lower), plans(solid, upper));
@@ -273,17 +275,20 @@ impl<'a> Separate<'a> {
                 .sum();
             let least = |plans: &[Vec<Plan>]| plans.iter().map(|p| area(p)).sum::<f64>();
             if shared > least(&below).min(least(&above)) / 2.0 {
-                return Err(unsupported(format!(
-                    "{object} is in several pieces, and its surfaces at {:.3} m and {:.3} m lie \
-                     mostly over each other, so which is the tread is not known",
-                    *high, *next
+                return Err(unsupported(message!(
+                    "{object} is in several pieces, and its surfaces at {high:.3} m and {next:.3} m lie mostly over each other, so which is the tread is not known",
+                    object,
+                    high = *high,
+                    next = *next
                 )));
             }
             if shared == 0.0 && apart(&below, &above) > EDGE {
-                return Err(unsupported(format!(
-                    "{object} is in several pieces, and its surfaces at {:.3} m and {:.3} m lie \
-                     more than {EDGE} m apart in plan, so they are no two steps of one flight",
-                    *high, *next
+                return Err(unsupported(message!(
+                    "{object} is in several pieces, and its surfaces at {high:.3} m and {next:.3} m lie more than {EDGE} m apart in plan, so they are no two steps of one flight",
+                    object,
+                    high = *high,
+                    next = *next,
+                    EDGE
                 )));
             }
         }
@@ -321,20 +326,23 @@ impl<'a> Separate<'a> {
         }));
         if let Some(first) = found.first() {
             if let Some(sloped) = found.iter().find(|surface| !surface.level) {
-                return Err(unsupported(format!(
-                    "{object} is in several pieces, and the floor of {} under its lowest tread \
-                     slopes, so where its first riser starts is not one elevation",
-                    sloped.object
+                return Err(unsupported(message!(
+                    "{object} is in several pieces, and the floor of {object_2} under its lowest tread slopes, so where its first riser starts is not one elevation",
+                    object,
+                    object_2 = sloped.object
                 )));
             }
             if let Some(other) = found.iter().find(|other| {
                 let slack = first.slack + other.slack;
                 other.low - slack > first.high || first.low - slack > other.high
             }) {
-                return Err(unsupported(format!(
-                    "{object} is in several pieces, and more than one floor lies under its \
-                     lowest tread: {} at {:.3} m and {} at {:.3} m",
-                    first.object, first.high, other.object, other.high
+                return Err(unsupported(message!(
+                    "{object} is in several pieces, and more than one floor lies under its lowest tread: {object_2} at {high:.3} m and {object_3} at {high_2:.3} m",
+                    object,
+                    object_2 = first.object,
+                    high = first.high,
+                    object_3 = other.object,
+                    high_2 = other.high
                 )));
             }
             let floor = interval((
@@ -356,23 +364,27 @@ impl<'a> Separate<'a> {
         tread: &Tread,
     ) -> Result<(ElevationInterval, String), WalkingSurfaceError> {
         let unknown = |why: String| {
-            unsupported(format!(
-                "{object} is in several pieces; its first riser needs the floor it starts from, \
-                 and no slab or space floor lies under its lowest tread within {STEP} m, while \
-                 {why}"
+            unsupported(message!(
+                "{object} is in several pieces; its first riser needs the floor it starts from, and no slab or space floor lies under its lowest tread within {STEP} m, while {why}",
+                object,
+                STEP,
+                why
             ))
         };
         match self.floors.storeys.get(object) {
             None => Err(unknown("it is in no one storey".to_owned())),
-            Some((storey, Err(why))) => Err(unknown(format!(
-                "the elevation of its storey {storey} is unknown: {why}"
+            Some((storey, Err(why))) => Err(unknown(message!(
+                "the elevation of its storey {storey} is unknown: {why}",
+                storey,
+                why
             ))),
             Some((storey, Ok(elevation)))
                 if !(*elevation < tread.low && *elevation >= tread.high - STEP) =>
             {
-                Err(unknown(format!(
-                    "its storey {storey}, at {:.3} m, is no step below it",
-                    *elevation
+                Err(unknown(message!(
+                    "its storey {storey}, at {elevation:.3} m, is no step below it",
+                    storey,
+                    elevation = *elevation
                 )))
             }
             Some((storey, Ok(elevation))) => Ok((
@@ -410,9 +422,12 @@ impl<'a> Separate<'a> {
             {
                 return Ok(());
             }
-            return Err(WalkingSurfaceError::Unavailable(format!(
-                "{object} is in several pieces, and {what} {floor}, which may be the floor its \
-                 first riser starts from, was not measured: {reason}"
+            return Err(WalkingSurfaceError::Unavailable(message!(
+                "{object} is in several pieces, and {what} {floor}, which may be the floor its first riser starts from, was not measured: {reason}",
+                object,
+                what,
+                floor,
+                reason
             )));
         }
         let extent = self
@@ -425,9 +440,10 @@ impl<'a> Separate<'a> {
         let solid = solid_body(self.geometry, floor, true)?;
         for surface in self::surfaces(floor, slab, &solid, &extent, &tread.plan) {
             if slab && extent.0[2] < tread.low && surface.high + surface.slack >= tread.low {
-                return Err(unsupported(format!(
-                    "{object} is in several pieces, and its lowest tread lies in slab {floor}, \
-                     not on a floor below it"
+                return Err(unsupported(message!(
+                    "{object} is in several pieces, and its lowest tread lies in slab {floor}, not on a floor below it",
+                    object,
+                    floor
                 )));
             }
             if surface.high < tread.low && surface.low >= tread.high - STEP {
@@ -574,7 +590,7 @@ fn upward(
         },
     )
     .map_err(|_| {
-        WalkingSurfaceError::Unavailable(format!("the mesh of {object} cannot be read"))
+        WalkingSurfaceError::Unavailable(message!("the mesh of {object} cannot be read", object))
     })?;
     let mut upward = Upward::default();
     let parted = planes.iter().flat_map(|plane| {
@@ -603,8 +619,9 @@ fn upward(
                 continue;
             }
             if up < members.len() {
-                return Err(unsupported(format!(
-                    "a horizontal face of {object} is too small to tell whether it faces up"
+                return Err(unsupported(message!(
+                    "a horizontal face of {object} is too small to tell whether it faces up",
+                    object
                 )));
             }
             if across < WALKABLE {

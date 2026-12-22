@@ -10,6 +10,7 @@ mod template;
 
 pub(crate) use measured::CompositionMeasures;
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::LazyLock;
 
@@ -331,10 +332,7 @@ fn absent(
                 at: axioval_engine::template::scope_stand_in(None),
                 why: (
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "group-composition: whether a group matches {name} is undecided: a \
-                         group's selection or key cannot be read"
-                    ),
+                    message!("group-composition: whether a group matches {name} is undecided: a group's selection or key cannot be read", name),
                 ),
             });
         } else {
@@ -401,7 +399,11 @@ fn outside(
                 at: object.clone(),
                 why: (
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!("group-composition: no group reaches it {via}, but {why}"),
+                    message!(
+                        "group-composition: no group reaches it {via}, but {why}",
+                        via,
+                        why
+                    ),
                 ),
             });
         }
@@ -469,9 +471,10 @@ impl<'a> Declaration<'a> {
                     continue;
                 };
                 if key.is_none() {
-                    return Err(invalid(format!(
-                        "row {number} fills `{column}`, but no group key property is declared \
-                         for it"
+                    return Err(invalid(message!(
+                        "row {number} fills `{column}`, but no group key property is declared for it",
+                        number,
+                        column
                     )));
                 }
                 *slot = Some((
@@ -482,9 +485,9 @@ impl<'a> Declaration<'a> {
             }
             let count = row
                 .integer("count")?
-                .ok_or_else(|| invalid(format!("row {number} has no count")))?;
+                .ok_or_else(|| invalid(message!("row {number} has no count", number)))?;
             let count = usize::try_from(count)
-                .map_err(|_| invalid(format!("row {number} has a negative count")))?;
+                .map_err(|_| invalid(message!("row {number} has a negative count", number)))?;
             rows.push(Row {
                 number,
                 label: row.text("label")?,
@@ -495,8 +498,9 @@ impl<'a> Declaration<'a> {
         }
         for (at, column) in GROUP_COLUMNS.iter().enumerate() {
             if group_key[at].is_some() && rows.iter().all(|row| row.group[at].is_none()) {
-                return Err(invalid(format!(
-                    "a group key is declared for `{column}`, but no row fills it"
+                return Err(invalid(message!(
+                    "a group key is declared for `{column}`, but no row fills it",
+                    column
                 )));
             }
         }
@@ -546,7 +550,9 @@ impl<'a> Declaration<'a> {
     fn names(&self, rows: &[usize]) -> String {
         let names: Vec<String> = rows.iter().map(|row| self.name(*row)).collect();
         match names.split_last() {
-            Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+            Some((last, rest)) if !rest.is_empty() => {
+                message!("{rest} and {last}", rest = rest.listed(", "), last)
+            }
             _ => names.concat(),
         }
     }
@@ -573,7 +579,7 @@ impl Judge<'_, '_> {
     fn open(&mut self, group: &ObjectId, reason: NotEvaluatedReason, message: &str) {
         self.found.push(Composed::Open {
             at: group.clone(),
-            why: (reason, format!("group-composition: {message}")),
+            why: (reason, message!("group-composition: {message}", message)),
         });
     }
 
@@ -608,7 +614,10 @@ impl Judge<'_, '_> {
                 self.open(
                     &group.id,
                     reason,
-                    &format!("the group's requirements cannot be decided: {message}"),
+                    &message!(
+                        "the group's requirements cannot be decided: {message}",
+                        message
+                    ),
                 );
                 None
             }
@@ -629,7 +638,11 @@ impl Judge<'_, '_> {
             self.open(
                 &group.id,
                 NotEvaluatedReason::IncompleteEvidence,
-                &format!("{undecided} object(s) it reaches {via} may be members"),
+                &message!(
+                    "{undecided} object(s) it reaches {via} may be members",
+                    undecided,
+                    via
+                ),
             );
             return;
         }
@@ -645,9 +658,9 @@ impl Judge<'_, '_> {
             let rows: Vec<usize> = part.entries.iter().map(|entry| entries[*entry]).collect();
             let places: usize = part.entries.iter().map(|entry| capacity[*entry]).sum();
             let subject = if rows.len() == 1 {
-                format!("{} has", self.declaration.name(rows[0]))
+                message!("{rows} has", rows = self.declaration.name(rows[0]))
             } else {
-                format!("{} together have", self.declaration.names(&rows))
+                message!("{rows} together have", rows = self.declaration.names(&rows))
             };
             let (related, evidence) =
                 self.cited(&evidence, part.members.iter().map(|m| members[*m]));
@@ -724,8 +737,9 @@ impl Judge<'_, '_> {
                         at: member,
                         why: (
                             reason,
-                            format!(
-                                "group-composition: which entries it fits is undecided: {message}"
+                            message!(
+                                "group-composition: which entries it fits is undecided: {message}",
+                                message
                             ),
                         ),
                     });
@@ -734,7 +748,11 @@ impl Judge<'_, '_> {
             self.open(
                 &group.id,
                 reason,
-                &format!("{count} member(s) {via} may fit entries their keys cannot decide"),
+                &message!(
+                    "{count} member(s) {via} may fit entries their keys cannot decide",
+                    count,
+                    via
+                ),
             );
             return None;
         }

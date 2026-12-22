@@ -62,8 +62,11 @@ impl AxiolidSightService {
     /// The mesh of an object asked about, or why it cannot be used.
     fn mesh(&self, object: &ObjectId, role: &str) -> Result<&TriMesh, SightError> {
         if let Some((_, reason)) = self.geometry.unmeasured_of(object) {
-            return Err(SightError::Unavailable(format!(
-                "{role} {object} has a body that was not measured: {reason}"
+            return Err(SightError::Unavailable(message!(
+                "{role} {object} has a body that was not measured: {reason}",
+                role,
+                object,
+                reason
             )));
         }
         self.geometry
@@ -74,8 +77,10 @@ impl AxiolidSightService {
     /// Refuses a tessellation, whose mesh is not the object's shape.
     fn exact(&self, object: &ObjectId, role: &str) -> Result<(), SightError> {
         if self.geometry.is_tessellated(object) {
-            return Err(SightError::Unavailable(format!(
-                "{role} {object} is a tessellation, so its mesh is not its shape"
+            return Err(SightError::Unavailable(message!(
+                "{role} {object} is a tessellation, so its mesh is not its shape",
+                role,
+                object
             )));
         }
         Ok(())
@@ -86,21 +91,27 @@ impl SightService for AxiolidSightService {
     fn assess_sight(&self, request: &SightRequest) -> Result<SightEvidence, SightError> {
         let target = request.target();
         if self.geometry.has_no_body(target) {
-            return Err(SightError::Unavailable(format!(
-                "target {target} has no body to be seen"
+            return Err(SightError::Unavailable(message!(
+                "target {target} has no body to be seen",
+                target
             )));
         }
         let mesh = self.mesh(target, "target")?;
         let [x, y, z] = request.eye();
         let eye = Point3::new(x, y, z);
         let distance = nearest(eye, mesh).ok_or_else(|| {
-            SightError::Unavailable(format!("target {target} has no triangles to be seen"))
+            SightError::Unavailable(message!(
+                "target {target} has no triangles to be seen",
+                target
+            ))
         })?;
         // A tessellation lies within its chord deviation of the true surface.
         let deviation = self
             .geometry
             .fidelity(target)
-            .map_err(|error| SightError::Unavailable(format!("target {target}: {error}")))?
+            .map_err(|error| {
+                SightError::Unavailable(message!("target {target}: {error}", target, error))
+            })?
             .deviation_metres();
         let slack = DISTANCE_SLACK * (1.0 + distance) + deviation;
         let bounds = ((distance - slack).max(0.0), distance + slack);
@@ -130,7 +141,9 @@ impl SightService for AxiolidSightService {
                     [max[0].max(x), max[1].max(y), max[2].max(z)],
                 )
             })
-            .ok_or_else(|| SightError::Unavailable(format!("target {target} has no positions")))?;
+            .ok_or_else(|| {
+                SightError::Unavailable(message!("target {target} has no positions", target))
+            })?;
         let mut blockers: Vec<(&ObjectId, &TriMesh)> = Vec::new();
         for blocker in request.blockers() {
             if self.geometry.has_no_body(blocker) {
@@ -145,8 +158,10 @@ impl SightService for AxiolidSightService {
         }
         let meshes: Vec<&TriMesh> = blockers.iter().map(|(_, mesh)| *mesh).collect();
         let sight = line_of_sight(eye, mesh, &meshes).map_err(|error| {
-            SightError::Unavailable(format!(
-                "the view of {target} cannot be assessed: {error:?}"
+            SightError::Unavailable(message!(
+                "the view of {target} cannot be assessed: {error}",
+                target,
+                error = format!("{:?}", error)
             ))
         })?;
         let (outcome, what) = match sight {
@@ -230,9 +245,10 @@ impl SightService for AxiolidSightService {
                 .geometry
                 .unmeasured_of(obstacle)
                 .map_or("", |(_, reason)| reason);
-            return Err(SightError::Unavailable(format!(
-                "obstacle {obstacle} has a body that was not measured ({reason}) and within its \
-                 bound may rise above the others"
+            return Err(SightError::Unavailable(message!(
+                "obstacle {obstacle} has a body that was not measured ({reason}) and within its bound may rise above the others",
+                obstacle,
+                reason
             )));
         }
         let highest: Vec<ObjectId> = tops
@@ -330,8 +346,10 @@ impl<'g> SightObstacles<'g> {
                 continue;
             }
             if let Some((_, reason)) = geometry.unmeasured_of(object) {
-                return Err(SightError::Unavailable(format!(
-                    "obstacle {object} has a body that was not measured: {reason}"
+                return Err(SightError::Unavailable(message!(
+                    "obstacle {object} has a body that was not measured: {reason}",
+                    object,
+                    reason
                 )));
             }
             let mesh = geometry
@@ -339,7 +357,9 @@ impl<'g> SightObstacles<'g> {
                 .ok_or_else(|| SightError::UnknownObject(object.clone()))?;
             let deviation = geometry
                 .fidelity(object)
-                .map_err(|error| SightError::Unavailable(format!("obstacle {object}: {error}")))?
+                .map_err(|error| {
+                    SightError::Unavailable(message!("obstacle {object}: {error}", object, error))
+                })?
                 .deviation_metres();
             let Some(extent) = mesh_extent(mesh) else {
                 continue;
@@ -456,8 +476,9 @@ impl<'g> SightObstacles<'g> {
                 Ok((!named.is_empty()).then_some(named))
             }
             Ok(_) => Ok(None),
-            Err(error) => Err(SightError::InvalidRequest(format!(
-                "the sight line cannot be assessed: {error:?}"
+            Err(error) => Err(SightError::InvalidRequest(message!(
+                "the sight line cannot be assessed: {error}",
+                error = format!("{:?}", error)
             ))),
         }
     }

@@ -421,14 +421,14 @@ impl Decision {
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum DecisionError {
     /// Two decisions name one finding, so which holds is ambiguous.
-    #[error("two decisions name finding {0}")]
+    #[error("{}", message!("two decisions name finding {value}", value = _0))]
     Duplicate(FindingId),
     /// A decision names nobody who made it.
-    #[error("the decision about finding {0} has a blank author")]
+    #[error("{}", message!("the decision about finding {value} has a blank author", value = _0))]
     BlankAuthor(FindingId),
     /// A decision's assignee, priority, a label or a comment's author is
     /// blank.
-    #[error("the decision about finding {finding} has a blank {field}")]
+    #[error("{}", message!("the decision about finding {finding} has a blank {field}", finding, field))]
     Blank {
         /// The finding decided about.
         finding: FindingId,
@@ -437,7 +437,7 @@ pub enum DecisionError {
     },
     /// A finding of the report has no identity, so no decision can be
     /// matched to it; see [`Report::identify_findings`].
-    #[error("finding of rule {0} has no identity; identify the report's findings first")]
+    #[error("{}", message!("finding of rule {value} has no identity; identify the report's findings first", value = _0))]
     Unidentified(RuleId),
 }
 

@@ -42,29 +42,29 @@ use crate::temporal;
 #[derive(Debug, Error, Eq, PartialEq)]
 pub enum IfcSessionError {
     /// Source document identity was blank or otherwise invalid.
-    #[error("invalid IFC source identity: {0}")]
+    #[error("{}", message!("invalid IFC source identity: {value}", value = _0))]
     Identity(String),
     /// Strict STEP parsing failed.
-    #[error("IFC STEP parse failed: {0}")]
+    #[error("{}", message!("IFC STEP parse failed: {value}", value = _0))]
     Parse(String),
     /// The ifcXML document could not be read, or was read into values that
     /// do not conform to its schema, so the read cannot be trusted.
-    #[error("ifcXML cannot be read exactly: {0}")]
+    #[error("{}", message!("ifcXML cannot be read exactly: {value}", value = _0))]
     Xml(String),
     /// The parser recovered with diagnostics, so the snapshot is incomplete.
-    #[error("IFC model is incomplete: {diagnostics} parser diagnostics")]
+    #[error("{}", message!("IFC model is incomplete: {diagnostics} parser diagnostics", diagnostics))]
     IncompleteModel {
         /// Number of source diagnostics retained by the parser.
         diagnostics: usize,
     },
     /// The file did not declare exactly one supported schema (IFC2X3 or IFC4).
-    #[error("exact IFC sessions require one IFC2X3 or IFC4 schema declaration, found {0:?}")]
+    #[error("{}", message!("exact IFC sessions require one IFC2X3 or IFC4 schema declaration, found {value}", value = format!("{:?}", _0)))]
     UnsupportedSchema(Vec<String>),
     /// Source-neutral project construction failed.
-    #[error("failed to construct source-neutral project: {0}")]
+    #[error("{}", message!("failed to construct source-neutral project: {value}", value = _0))]
     Project(String),
     /// Immutable snapshot/session binding failed.
-    #[error("failed to construct evidence session: {0}")]
+    #[error("{}", message!("failed to construct evidence session: {value}", value = _0))]
     Session(String),
 }
 
@@ -87,15 +87,23 @@ impl TypeHierarchyService for IfcTypeHierarchy {
         // be anything; an ancestor another release declares (IFC4's
         // `IfcDuctSegment` asked of IFC2X3) has no member among this
         // release's kinds; an ancestor no release declares is a misspelling.
-        let undeclared = |name: &str| format!("`{name}` is not an {} entity", self.release.label);
+        let undeclared = |name: &str| {
+            message!(
+                "`{name}` is not an {label} entity",
+                name,
+                label = self.release.label
+            )
+        };
         if schema.entity(kind).is_none() {
             return Err(TypeHierarchyError::UnknownType(undeclared(kind)));
         }
         if schema.entity(ancestor).is_none() {
             if let Some(other) = self.release.declared_elsewhere(ancestor) {
-                return Err(TypeHierarchyError::OtherReleaseAncestor(format!(
-                    "`{ancestor}` is an {other} entity, not an {} one",
-                    self.release.label
+                return Err(TypeHierarchyError::OtherReleaseAncestor(message!(
+                    "`{ancestor}` is an {other} entity, not an {label} one",
+                    ancestor,
+                    other,
+                    label = self.release.label
                 )));
             }
             return Err(TypeHierarchyError::UnknownAncestor(undeclared(ancestor)));
@@ -112,9 +120,10 @@ impl TypeHierarchyService for IfcTypeHierarchy {
     fn nature(&self, kind: &str) -> Result<ObjectNature, TypeHierarchyError> {
         let schema = self.release.schema;
         if schema.entity(kind).is_none() {
-            return Err(TypeHierarchyError::UnknownType(format!(
-                "`{kind}` is not an {} entity",
-                self.release.label
+            return Err(TypeHierarchyError::UnknownType(message!(
+                "`{kind}` is not an {label} entity",
+                kind,
+                label = self.release.label
             )));
         }
         // An ancestor the release does not declare (IFC2X3 has no
@@ -667,8 +676,10 @@ impl IfcPropertyService {
                     ),
                 )?,
             )),
-            Err(why) => Err(PropertyResolutionError::Unavailable(format!(
-                "the level height of {object} cannot be read: {why}"
+            Err(why) => Err(PropertyResolutionError::Unavailable(message!(
+                "the level height of {object} cannot be read: {why}",
+                object,
+                why
             ))),
         }
     }
@@ -908,8 +919,9 @@ fn map_resolution_error(error: &ExactPropertyError) -> PropertyResolutionError {
         // Neither an occurrence nor a type object (a resource, a
         // relationship): refused, never read as absent.
         ExactPropertyError::InvalidQueryObject { type_name, .. } => {
-            PropertyResolutionError::Unavailable(format!(
-                "a {type_name} has no properties the IFC property library resolves"
+            PropertyResolutionError::Unavailable(message!(
+                "a {type_name} has no properties the IFC property library resolves",
+                type_name
             ))
         }
         ExactPropertyError::UnsupportedDefinition { .. }

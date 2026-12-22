@@ -135,8 +135,8 @@ pub(crate) fn read<'a>(root: &'a Node, reader: &mut Reader<'a>) -> Result<Read, 
     for (node, id, kind) in found {
         let children = children(node, reader, &ids)?;
         parents.extend(children.iter().map(|child| (child.clone(), id.clone())));
-        let mut geometry =
-            geometry(node, reader).map_err(|why| format!("the geometry of `{id}`: {why}"))?;
+        let mut geometry = geometry(node, reader)
+            .map_err(|why| message!("the geometry of `{id}`: {why}", id, why))?;
         if geometry.is_empty() && kind.starts_with('+') && holds_geometry(node) {
             geometry.push(Stated {
                 lod: None,
@@ -153,7 +153,7 @@ pub(crate) fn read<'a>(root: &'a Node, reader: &mut Reader<'a>) -> Result<Read, 
             parents: Vec::new(),
         };
         if objects.insert(id.clone(), object).is_some() {
-            return Err(format!("two city objects have the id `{id}`"));
+            return Err(message!("two city objects have the id `{id}`", id));
         }
     }
     // Only the parent states a part, so the part states it here too: the
@@ -196,10 +196,7 @@ fn find<'a>(
                 || {
                     notes.push(Note {
                         code: "object-without-id".into(),
-                        message: format!(
-                            "a {kind} has no `gml:id`; it is named by its place, `{path}`, \
-                             which another export may change"
-                        ),
+                        message: message!("a {kind} has no `gml:id`; it is named by its place, `{path}`, which another export may change", kind, path),
                         locator: path.clone(),
                     });
                     path.clone()
@@ -209,7 +206,7 @@ fn find<'a>(
             found.push((child, id, kind));
         } else if &*node.name == "cityObjectMember" || child.space == Space::City(Module::Unread) {
             // One note for each kind: a time series may have thousands.
-            let message = format!("no `{}` is read", child.name);
+            let message = message!("no `{name}` is read", name = child.name);
             if !notes.iter().any(|note| note.message == message) {
                 notes.push(Note {
                     code: "feature-not-read".into(),
@@ -220,9 +217,9 @@ fn find<'a>(
         } else if &*node.name == "reliefComponent" {
             notes.push(Note {
                 code: "relief-not-read".into(),
-                message: format!(
-                    "a `{}` is not read; of a terrain, its `TINRelief` is",
-                    child.name
+                message: message!(
+                    "a `{name}` is not read; of a terrain, its `TINRelief` is",
+                    name = child.name
                 ),
                 locator: path.clone(),
             });
@@ -286,10 +283,10 @@ fn children<'a>(
                 let referred = self::referred(member, reader)?;
                 for feature in member.children.iter().chain(referred) {
                     let id = ids.get(&std::ptr::from_ref(feature)).ok_or_else(|| {
-                        format!(
-                            "{} has the member {}, no city object",
-                            node.label(),
-                            feature.label()
+                        message!(
+                            "{label} has the member {label_2}, no city object",
+                            label = node.label(),
+                            label_2 = feature.label()
                         )
                     })?;
                     if known.insert(id) {
@@ -311,10 +308,10 @@ fn children<'a>(
             && let Some(feature) = referred
             && !ids.contains_key(&std::ptr::from_ref(feature))
         {
-            return Err(format!(
-                "{} has the member {}, no city object",
-                node.label(),
-                feature.label()
+            return Err(message!(
+                "{label} has the member {label_2}, no city object",
+                label = node.label(),
+                label_2 = feature.label()
             ));
         }
     }

@@ -33,19 +33,19 @@ use crate::{MetricDirection, SnapshotBoundService, SourceSnapshot};
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum CoordinateSystemError {
     /// The service does not cover the source.
-    #[error("coordinate-system service does not cover source `{0}`")]
+    #[error("{}", message!("coordinate-system service does not cover source `{value}`", value = _0))]
     UncoveredSource(SourceId),
     /// The source states its coordinate system more than once, for example
     /// two model contexts, and nothing says which one applies.
-    #[error("coordinate system is stated ambiguously: {0}")]
+    #[error("{}", message!("coordinate system is stated ambiguously: {value}", value = _0))]
     Ambiguous(String),
     /// The source states it by a construct the service cannot resolve
     /// exactly.
-    #[error("coordinate system unsupported: {0}")]
+    #[error("{}", message!("coordinate system unsupported: {value}", value = _0))]
     Unsupported(String),
     /// A statement, or the unit it is stated in, is malformed or cannot be
     /// read exactly.
-    #[error("coordinate system cannot be read exactly: {0}")]
+    #[error("{}", message!("coordinate system cannot be read exactly: {value}", value = _0))]
     Unreadable(String),
     /// A value is non-finite, an axis triple is not right-handed and
     /// orthonormal, or a scale is not positive.
@@ -284,10 +284,10 @@ pub enum HeightsUnknown {
     #[error("names no height reference")]
     Unstated,
     /// The source names one that is no known height system.
-    #[error("names the height reference `{0}`, which is no known height system")]
+    #[error("{}", message!("names the height reference `{value}`, which is no known height system", value = _0))]
     Unread(String),
     /// The target's name and the height reference beside it state two.
-    #[error("states two height references, EPSG:{0} and EPSG:{1}")]
+    #[error("{}", message!("states two height references, EPSG:{value} and EPSG:{value_2}", value = _0, value_2 = _1))]
     Contradictory(u32, u32),
 }
 
@@ -532,10 +532,18 @@ impl std::fmt::Display for MapPlacementRefusal {
             Self::NoConversion => f.write_str("the model states no map conversion"),
             Self::NoTarget => f.write_str("the model's map conversion names no reference system"),
             Self::OtherTarget { target } => {
-                write!(f, "the model's map conversion is to `{target}`")
+                write!(
+                    f,
+                    "{}",
+                    message!("the model's map conversion is to `{target}`", target)
+                )
             }
             Self::UnitUnknown { target } => match target {
-                Some(target) => write!(f, "the unit of `{target}` is not known exactly"),
+                Some(target) => write!(
+                    f,
+                    "{}",
+                    message!("the unit of `{target}` is not known exactly", target)
+                ),
                 None => f.write_str("the unit of the model's map is not known exactly"),
             },
             Self::WorldNotIdentity => {
@@ -543,7 +551,11 @@ impl std::fmt::Display for MapPlacementRefusal {
             }
             Self::Scaled(scale) => write!(
                 f,
-                "the model's map conversion scales by {scale}, which may convert units"
+                "{}",
+                message!(
+                    "the model's map conversion scales by {scale}, which may convert units",
+                    scale
+                )
             ),
         }
     }

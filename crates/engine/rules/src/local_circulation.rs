@@ -59,6 +59,7 @@ mod template;
 
 pub(crate) use measured::CirculationMeasures;
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::LazyLock;
 
@@ -202,7 +203,7 @@ struct Declaration<'a> {
 fn positive(parameters: &Parameters<'_>, name: &str) -> Result<Option<f64>, Unavailable> {
     match parameters.number(name)? {
         Some(value) if !(value.is_finite() && value > 0.0) => {
-            Err(invalid(format!("`{name}` must be positive")))
+            Err(invalid(message!("`{name}` must be positive", name)))
         }
         other => Ok(other),
     }
@@ -232,8 +233,9 @@ fn declaration(rule: &CompiledRule) -> Result<Declaration<'_>, Unavailable> {
         "link" => Mode::Link,
         "link_sets" => Mode::LinkSets,
         other => {
-            return Err(invalid(format!(
-                "component mode `{other}` is unsupported (touch, link, link_sets)"
+            return Err(invalid(message!(
+                "component mode `{other}` is unsupported (touch, link, link_sets)",
+                other
             )));
         }
     };
@@ -495,7 +497,7 @@ fn circulate(
             Some(why) => {
                 refuse(
                     &mut evaluation,
-                    incomplete(format!("the door swings are not all known: {why}")),
+                    incomplete(message!("the door swings are not all known: {why}", why)),
                 );
                 return evaluation;
             }
@@ -567,7 +569,7 @@ fn select_obstacles(
     let undecided = |message: &str| {
         (
             NotEvaluatedReason::IncompleteEvidence,
-            format!("the obstacle selection is undecided: {message}"),
+            message!("the obstacle selection is undecided: {message}", message),
         )
     };
     let picked = pick(context, source).map_err(|(_, message)| undecided(&message))?;
@@ -588,7 +590,7 @@ fn components(
     let picked = pick(context, declared.components).map_err(|(reason, message)| {
         (
             reason,
-            format!("the component selection is undecided: {message}"),
+            message!("the component selection is undecided: {message}", message),
         )
     })?;
     let mut sure = Vec::new();
@@ -598,7 +600,7 @@ fn components(
             Some((reason, message)) => evaluation.push_object_not_evaluated(
                 object,
                 reason,
-                format!("whether it is a component is undecided: {message}"),
+                message!("whether it is a component is undecided: {message}", message),
             ),
         }
     }
@@ -613,7 +615,7 @@ fn components(
             Err((reason, message)) => evaluation.push_object_not_evaluated(
                 component,
                 reason,
-                format!("its spaces cannot be read: {message}"),
+                message!("its spaces cannot be read: {message}", message),
             ),
         }
     }
@@ -642,7 +644,11 @@ impl Others {
             .map_err(|(reason, message)| {
                 (
                     reason,
-                    format!("the {what} selection is undecided: {message}"),
+                    message!(
+                        "the {what} selection is undecided: {message}",
+                        what,
+                        message
+                    ),
                 )
             })?
             .into_iter()
@@ -661,8 +667,11 @@ impl Others {
                         into.entry(space).or_default().push(object.clone());
                     }
                 }
-                Err((_, message)) => others.anywhere.push(format!(
-                    "the spaces of {what} {object} cannot be read: {message}"
+                Err((_, message)) => others.anywhere.push(message!(
+                    "the spaces of {what} {object} cannot be read: {message}",
+                    what,
+                    object,
+                    message
                 )),
             }
         }
@@ -731,7 +740,7 @@ impl Verdicts {
             .into_iter()
             .map(|(_, message)| message)
             .collect();
-        evaluation.push_object_not_evaluated(object.clone(), reason, messages.join("; "));
+        evaluation.push_object_not_evaluated(object.clone(), reason, messages.listed("; "));
     }
 }
 
@@ -767,7 +776,11 @@ impl Judge<'_> {
                     evaluation.push_object_not_evaluated(
                         space.clone(),
                         reason,
-                        format!("the spaces merged with {space} cannot be read: {message}"),
+                        message!(
+                            "the spaces merged with {space} cannot be read: {message}",
+                            space,
+                            message
+                        ),
                     );
                     return;
                 }
@@ -852,7 +865,11 @@ impl Judge<'_> {
             Ok(map) => map,
             Err(failure) => {
                 let (reason, message) = error(&failure);
-                let message = format!("the circulation of {space} is not mapped: {message}");
+                let message = message!(
+                    "the circulation of {space} is not mapped: {message}",
+                    space,
+                    message
+                );
                 verdicts.unknown.push((reason.clone(), message.clone()));
                 verdicts.push_into(self.rule, space, evaluation);
                 for component in &components {
@@ -899,18 +916,16 @@ impl Judge<'_> {
         if self.declared.require_entrances && doors.sure.is_empty() {
             if maybe.is_empty() {
                 verdicts.findings.push((
-                    format!(
-                        "{space} has no entrance: no door or opening reaches it along {}",
-                        self.index.relationship
-                    ),
+                    message!("{space} has no entrance: no door or opening reaches it along {relationship}", space, relationship = self.index.relationship),
                     Vec::new(),
                     Vec::new(),
                 ));
             } else {
                 let why: Vec<&str> = maybe.iter().map(|(_, why)| why.as_str()).collect();
-                verdicts.unknown.push(incomplete(format!(
-                    "whether {space} has an entrance is undecided: {}",
-                    why.join("; ")
+                verdicts.unknown.push(incomplete(message!(
+                    "whether {space} has an entrance is undecided: {why}",
+                    space,
+                    why = why.listed("; ")
                 )));
             }
         }
@@ -925,9 +940,10 @@ impl Judge<'_> {
             .chain(maybe.iter().map(|(door, why)| (door, Err(why))));
         for (door, sure) in entrances {
             let Some(object) = self.context.project.object(door) else {
-                verdicts
-                    .unknown
-                    .push(incomplete(format!("entrance {door} is not in the project")));
+                verdicts.unknown.push(incomplete(message!(
+                    "entrance {door} is not in the project",
+                    door
+                )));
                 continue;
             };
             let judged = widths.judge(self.context, object, width);
@@ -937,27 +953,35 @@ impl Judge<'_> {
                     let mut evidence = cited.clone();
                     evidence.extend(measured);
                     verdicts.findings.push((
-                        format!(
-                            "entrance {door} is narrower than the path: {what}; required \
-                             {bound} m, the path's width"
-                        ),
+                        message!("entrance {door} is narrower than the path: {what}; required {bound} m, the path's width", door, what, bound),
                         evidence,
                         vec![door.clone()],
                     ));
                 }
                 (Ok((Verdict::Undecided(bound), what, _)), _) => {
-                    verdicts.unknown.push(incomplete(format!(
-                        "entrance {door}: {what}, which straddles the bound {bound} m"
+                    verdicts.unknown.push(incomplete(message!(
+                        "entrance {door}: {what}, which straddles the bound {bound} m",
+                        door,
+                        what,
+                        bound
                     )));
                 }
                 (Ok((Verdict::Fail(bound), what, _)), Err(why)) => {
-                    verdicts.unknown.push(incomplete(format!(
-                        "{door} may be an entrance ({why}), and {what}; required {bound} m"
+                    verdicts.unknown.push(incomplete(message!(
+                        "{door} may be an entrance ({why}), and {what}; required {bound} m",
+                        door,
+                        why,
+                        what,
+                        bound
                     )));
                 }
                 (Err((reason, message)), _) => verdicts.unknown.push((
                     reason,
-                    format!("the clear width of entrance {door} cannot be judged: {message}"),
+                    message!(
+                        "the clear width of entrance {door} cannot be judged: {message}",
+                        door,
+                        message
+                    ),
                 )),
             }
         }
@@ -1048,21 +1072,16 @@ impl Context<'_> {
                 related.sort();
                 related.dedup();
                 verdicts.findings.push((
-                    format!(
-                        "no entrance of {} reaches it on a path {} wide",
-                        self.space,
-                        self.describe_width()
+                    message!(
+                        "no entrance of {space} reaches it on a path {describe_width} wide",
+                        space = self.space,
+                        describe_width = self.describe_width()
                     ),
                     evidence,
                     related,
                 ));
             } else {
-                verdicts.unknown.push(incomplete(format!(
-                    "whether a path {} wide from an entrance of {} reaches it is not proven \
-                     either way",
-                    self.describe_width(),
-                    self.space
-                )));
+                verdicts.unknown.push(incomplete(message!("whether a path {describe_width} wide from an entrance of {space} reaches it is not proven either way", describe_width = self.describe_width(), space = self.space)));
             }
             return verdicts;
         }
@@ -1091,14 +1110,17 @@ impl Context<'_> {
                 .map
                 .unmapped_reason(piece)
                 .unwrap_or("the piece has no skeleton node near it");
-            verdicts.unknown.push(incomplete(format!(
-                "the path from {door} is not traced for its passing spaces: {why}"
+            verdicts.unknown.push(incomplete(message!(
+                "the path from {door} is not traced for its passing spaces: {why}",
+                door,
+                why
             )));
             return;
         };
         let Some(nodes) = trace(self.map, from, to) else {
-            verdicts.unknown.push(incomplete(format!(
-                "the skeleton does not join {door} to it, so its passing spaces are not traced"
+            verdicts.unknown.push(incomplete(message!(
+                "the skeleton does not join {door} to it, so its passing spaces are not traced",
+                door
             )));
             return;
         };
@@ -1115,7 +1137,7 @@ impl Context<'_> {
             (self.space, self.merged),
             (self.obstacles, self.judge.swept),
             &points,
-            &format!("the path from {door}"),
+            &message!("the path from {door}", door),
         ) {
             Spacing::Met => {}
             Spacing::Missed(message, mut evidence) => {
@@ -1166,11 +1188,11 @@ impl Context<'_> {
             related.extend(partners.iter().chain(maybe_partners).cloned());
             related.extend(self.merged.iter().cloned());
             verdicts.findings.push((
-                format!(
-                    "no path {} wide in {} links it with a partner{}",
-                    self.describe_width(),
-                    self.space,
-                    if partners.is_empty() && maybe_partners.is_empty() {
+                message!(
+                    "no path {describe_width} wide in {space} links it with a partner{is_empty}",
+                    describe_width = self.describe_width(),
+                    space = self.space,
+                    is_empty = if partners.is_empty() && maybe_partners.is_empty() {
                         " (the space has none)"
                     } else {
                         ""
@@ -1180,13 +1202,15 @@ impl Context<'_> {
                 related,
             ));
         } else {
-            let mut why = format!(
-                "whether a path {} wide links it with a partner is not proven either way",
-                self.describe_width()
+            let mut why = message!(
+                "whether a path {describe_width} wide links it with a partner is not proven either way",
+                describe_width = self.describe_width()
             );
             if !anywhere.is_empty() {
-                why.push_str(": ");
-                why.push_str(&anywhere.join("; "));
+                axioval_ir::wording::append(
+                    &mut why,
+                    &message!(": {causes}", causes = anywhere.listed("; ")),
+                );
             }
             verdicts.unknown.push(incomplete(why));
         }
@@ -1204,19 +1228,17 @@ impl Context<'_> {
             }
             if possible.iter().all(|piece| !their_possible.contains(piece)) {
                 verdicts.findings.push((
-                    format!(
-                        "no path {} wide in {} links it with {other}",
-                        self.describe_width(),
-                        self.space
+                    message!(
+                        "no path {describe_width} wide in {space} links it with {other}",
+                        describe_width = self.describe_width(),
+                        space = self.space,
+                        other
                     ),
                     vec![self.map.evidence().clone()],
                     vec![self.space.clone(), other.clone()],
                 ));
             } else {
-                verdicts.unknown.push(incomplete(format!(
-                    "whether a path {} wide links it with {other} is not proven either way",
-                    self.describe_width()
-                )));
+                verdicts.unknown.push(incomplete(message!("whether a path {describe_width} wide links it with {other} is not proven either way", describe_width = self.describe_width(), other)));
             }
         }
         verdicts
@@ -1238,9 +1260,10 @@ impl Context<'_> {
         let mut proofs = vec![self.map.evidence().clone()];
         for &piece in &reached {
             if let Some(why) = self.map.unmapped_reason(piece) {
-                verdicts.unknown.push(incomplete(format!(
-                    "where the paths of {} end is unknown: {why}",
-                    self.space
+                verdicts.unknown.push(incomplete(message!(
+                    "where the paths of {space} end is unknown: {why}",
+                    space = self.space,
+                    why
                 )));
                 continue;
             }
@@ -1252,7 +1275,11 @@ impl Context<'_> {
                     Ok(End::Free | End::Exempt) => {}
                     Ok(End::Missing(proof)) => {
                         let [x, y] = self.shown(at.point());
-                        missing.push(format!("({}, {})", metres(x), metres(y)));
+                        missing.push(message!(
+                            "({metres}, {metres_2})",
+                            metres = metres(x),
+                            metres_2 = metres(y)
+                        ));
                         proofs.push(proof);
                     }
                     Err(unavailable) => verdicts.unknown.push(unavailable),
@@ -1263,14 +1290,15 @@ impl Context<'_> {
             let (cited_doors, cited) = self.judge.index.cited(self.space);
             proofs.extend(cited);
             verdicts.findings.push((
-                format!(
-                    "no free area {} by {} lies within {} of the path end{} at {}",
-                    metres(area.width),
-                    metres(area.length),
-                    metres(area.reach),
-                    if missing.len() == 1 { "" } else { "s" },
-                    missing.join(", ")
-                ),
+                {
+                    let (width, length) = (metres(area.width), metres(area.length));
+                    let (reach, at) = (metres(area.reach), missing.listed(", "));
+                    if missing.len() == 1 {
+                        message!("no free area {width} by {length} lies within {reach} of the path end at {at}", width, length, reach, at)
+                    } else {
+                        message!("no free area {width} by {length} lies within {reach} of the path ends at {at}", width, length, reach, at)
+                    }
+                },
                 proofs,
                 cited_doors,
             ));
@@ -1326,11 +1354,10 @@ impl Context<'_> {
             }
             (PlacementOutcome::NoPlacement(_), _) => {
                 let [x, y] = self.shown([x, y, z]);
-                Err(incomplete(format!(
-                    "the path end at ({}, {}) has no free area, and whether it is short or \
-                     narrow enough to need none is not proven either way",
-                    metres(x),
-                    metres(y)
+                Err(incomplete(message!(
+                    "the path end at ({metres}, {metres_2}) has no free area, and whether it is short or narrow enough to need none is not proven either way",
+                    metres = metres(x),
+                    metres_2 = metres(y)
                 )))
             }
         }

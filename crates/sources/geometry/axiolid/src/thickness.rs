@@ -255,7 +255,9 @@ pub(crate) fn measure(
     closed: bool,
     ends: impl FnOnce() -> Option<Ends>,
 ) -> Result<Thickness, VerticalExtentError> {
-    let unavailable = |reason: &str| VerticalExtentError::Unavailable(format!("{object} {reason}"));
+    let unavailable = |reason: &str| {
+        VerticalExtentError::Unavailable(message!("{object} {reason}", object, reason))
+    };
     if !closed {
         return Err(unavailable(
             "is not closed, so it has no inside to be thick",

@@ -85,11 +85,11 @@ pub struct DistributionNetwork {
 /// Why a network listing is no complete, exact statement of one source.
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum NetworkError {
-    #[error("port `{0}` is listed twice")]
+    #[error("{}", message!("port `{value}` is listed twice", value = _0))]
     DuplicatePort(Box<ObjectId>),
-    #[error("a connection names `{0}`, which is no listed port")]
+    #[error("{}", message!("a connection names `{value}`, which is no listed port", value = _0))]
     UnknownPort(Box<ObjectId>),
-    #[error("`{0}` is not of the network's source")]
+    #[error("{}", message!("`{value}` is not of the network's source", value = _0))]
     ForeignObject(Box<ObjectId>),
     #[error("network evidence is missing, inexact or blank")]
     InexactEvidence,

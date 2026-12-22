@@ -44,13 +44,13 @@ pub struct IntegrityIssue {
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum IntegrityError {
     /// The service does not cover the requested source.
-    #[error("integrity service does not cover source `{0}`")]
+    #[error("{}", message!("integrity service does not cover source `{value}`", value = _0))]
     UncoveredSource(SourceId),
     /// An issue was reported without reviewable exact evidence.
     #[error("integrity issue lacks reviewable exact evidence")]
     InexactEvidence,
     /// The service could not complete the scan.
-    #[error("integrity scan unavailable: {0}")]
+    #[error("{}", message!("integrity scan unavailable: {value}", value = _0))]
     Unavailable(String),
 }
 

@@ -66,7 +66,7 @@ struct Declaration<'a> {
 
 fn property(reference: PropertyRef<'_>) -> Result<ComparedProperty, Unavailable> {
     ComparedProperty::new(reference.set, reference.name)
-        .map_err(|error| invalid(format!("`{reference}`: {error}")))
+        .map_err(|error| invalid(message!("`{reference}`: {error}", reference, error)))
 }
 
 impl<'a> Declaration<'a> {
@@ -122,7 +122,7 @@ impl<'a> Declaration<'a> {
             .unwrap_or(0.01)
             .to_radians();
         let tolerance = ComparisonTolerance::try_new(length, angle)
-            .map_err(|error| invalid(format!("`match_*_tolerance`: {error}")))?;
+            .map_err(|error| invalid(message!("`match_*_tolerance`: {error}", error)))?;
         let mut matchers = Vec::new();
         for name in order {
             let matcher = match name.as_str() {
@@ -155,13 +155,14 @@ impl<'a> Declaration<'a> {
                     tolerance_metres: length,
                 },
                 other => {
-                    return Err(invalid(format!(
-                        "`match_by` names `{other}`; the matchers are `identity`, `property`, `geometry`, `placement`, `overlap` and `related`"
+                    return Err(invalid(message!(
+                        "`match_by` names `{other}`; the matchers are `identity`, `property`, `geometry`, `placement`, `overlap` and `related`",
+                        other
                     )));
                 }
             };
             if matchers.contains(&matcher) {
-                return Err(invalid(format!("`match_by` names `{name}` twice")));
+                return Err(invalid(message!("`match_by` names `{name}` twice", name)));
             }
             matchers.push(matcher);
         }
@@ -242,8 +243,9 @@ impl<'a> Declaration<'a> {
             });
         };
         if compare == Some(false) {
-            return Err(invalid(format!(
-                "`geometry: {mode}` compares geometry, but `compare_geometry` is false"
+            return Err(invalid(message!(
+                "`geometry: {mode}` compares geometry, but `compare_geometry` is false",
+                mode
             )));
         }
         match mode {
@@ -255,11 +257,12 @@ impl<'a> Declaration<'a> {
                 let length = mesh_tolerance
                     .ok_or_else(|| invalid("`geometry: mesh` needs `tolerance_metres`"))?;
                 let tolerance = ComparisonTolerance::try_new(length, tolerance.angle_radians())
-                    .map_err(|error| invalid(format!("`tolerance_metres`: {error}")))?;
+                    .map_err(|error| invalid(message!("`tolerance_metres`: {error}", error)))?;
                 Ok(request.with_mesh_geometry(tolerance))
             }
-            other => Err(invalid(format!(
-                "`geometry` is `{other}`; the modes are `bounds` and `mesh`"
+            other => Err(invalid(message!(
+                "`geometry` is `{other}`; the modes are `bounds` and `mesh`",
+                other
             ))),
         }
     }
@@ -283,27 +286,34 @@ impl<'a> Declaration<'a> {
             }
         }
         let [base, revised] = found;
-        let one =
-            |sources: Vec<SourceId>, discipline: &str| match <[SourceId; 1]>::try_from(sources) {
-                Ok([source]) => Ok(source),
-                Err(sources) if sources.is_empty() && undeclared > 0 => Err((
-                    NotEvaluatedReason::NotRecorded,
-                    format!(
-                        "no model declares discipline `{discipline}`, and {undeclared} declare none"
-                    ),
-                )),
-                Err(sources) if sources.is_empty() => Err((
-                    NotEvaluatedReason::IncompleteEvidence,
-                    format!("no model of discipline `{discipline}` is checked"),
-                )),
-                Err(sources) => Err((
-                    NotEvaluatedReason::InvalidEvidence,
-                    format!(
-                        "{} models declare discipline `{discipline}`; the comparison needs one",
-                        sources.len()
-                    ),
-                )),
-            };
+        let one = |sources: Vec<SourceId>, discipline: &str| match <[SourceId; 1]>::try_from(
+            sources,
+        ) {
+            Ok([source]) => Ok(source),
+            Err(sources) if sources.is_empty() && undeclared > 0 => Err((
+                NotEvaluatedReason::NotRecorded,
+                message!(
+                    "no model declares discipline `{discipline}`, and {undeclared} declare none",
+                    discipline,
+                    undeclared
+                ),
+            )),
+            Err(sources) if sources.is_empty() => Err((
+                NotEvaluatedReason::IncompleteEvidence,
+                message!(
+                    "no model of discipline `{discipline}` is checked",
+                    discipline
+                ),
+            )),
+            Err(sources) => Err((
+                NotEvaluatedReason::InvalidEvidence,
+                message!(
+                    "{sources} models declare discipline `{discipline}`; the comparison needs one",
+                    sources = sources.len(),
+                    discipline
+                ),
+            )),
+        };
         Ok((one(base, self.base)?, one(revised, self.revised)?))
     }
 }
@@ -416,7 +426,7 @@ impl RuleCapability for CompareModels {
             Err((reason, message)) => {
                 return CapabilityEvaluation::not_evaluated(
                     reason,
-                    format!("model-comparison: {message}"),
+                    message!("model-comparison: {message}", message),
                 );
             }
         };
@@ -457,7 +467,10 @@ impl RuleCapability for CompareModels {
             Some((
                 subject.clone(),
                 reason.clone(),
-                format!("the selector cannot decide whether it is compared: {message}"),
+                message!(
+                    "the selector cannot decide whether it is compared: {message}",
+                    message
+                ),
             ))
         };
         let report = comparison.project(

@@ -8,6 +8,8 @@
 //! [`fork`] copies a rule bound to a template into the `expression` rule
 //! it composes: the starting point for a stricter or extended rule.
 
+use axioval_ir::wording;
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
@@ -139,7 +141,9 @@ impl Constant {
                 None => name.clone(),
             },
             Self::Quantity(value, QuantityDimension::Length) => metres(*value),
-            Self::Quantity(value, dimension) => format!("{value} {}", dimension.unit_symbol()),
+            Self::Quantity(value, dimension) => {
+                axioval_ir::wording::quantity(value, dimension.unit_symbol())
+            }
             Self::Scalar(scalar) => axioval_engine::expression::Value::from_literal(scalar)
                 .map_or_else(|why| why, |value| value.to_string()),
             Self::Other(_) => String::new(),
@@ -369,8 +373,10 @@ fn length(rule: &CompiledRule, name: &str) -> Result<Option<f64>, Unavailable> {
     match Parameters(rule).quantity(name)? {
         None => Ok(None),
         Some((value, QuantityDimension::Length)) if value >= 0.0 => Ok(Some(value)),
-        Some((_, QuantityDimension::Length)) => Err(invalid(format!("`{name}` is negative"))),
-        Some(_) => Err(invalid(format!("`{name}` is not a length"))),
+        Some((_, QuantityDimension::Length)) => {
+            Err(invalid(message!("`{name}` is negative", name)))
+        }
+        Some(_) => Err(invalid(message!("`{name}` is not a length", name))),
     }
 }
 
@@ -378,7 +384,9 @@ fn length(rule: &CompiledRule, name: &str) -> Result<Option<f64>, Unavailable> {
 fn alternatives(options: &[&str]) -> String {
     let quoted: Vec<String> = options.iter().map(|option| format!("`{option}`")).collect();
     match quoted.split_last() {
-        Some((last, rest)) if !rest.is_empty() => format!("{} or {last}", rest.join(", ")),
+        Some((last, rest)) if !rest.is_empty() => {
+            message!("{rest} or {last}", rest = rest.listed(", "), last)
+        }
         _ => quoted.concat(),
     }
 }
@@ -404,9 +412,11 @@ fn choice(
         Parameters(rule).string(parameter)?
     };
     match value {
-        Some(value) if !options.contains(&value) => Err(invalid(format!(
-            "{parameter} `{value}` is unsupported; use {}",
-            alternatives(options)
+        Some(value) if !options.contains(&value) => Err(invalid(message!(
+            "{parameter} `{value}` is unsupported; use {options}",
+            parameter,
+            value,
+            options = alternatives(options)
         ))),
         _ => Ok(()),
     }
@@ -415,10 +425,11 @@ fn choice(
 /// An integer parameter of at least zero, stated where required.
 fn count(rule: &CompiledRule, template: &Template, parameter: &str) -> Result<(), Unavailable> {
     match Parameters(rule).integer(parameter)? {
-        None if required(template, parameter) => {
-            Err(invalid(format!("parameter `{parameter}` is required")))
-        }
-        Some(value) if value < 0 => Err(invalid(format!("`{parameter}` is negative"))),
+        None if required(template, parameter) => Err(invalid(message!(
+            "parameter `{parameter}` is required",
+            parameter
+        ))),
+        Some(value) if value < 0 => Err(invalid(message!("`{parameter}` is negative", parameter))),
         _ => Ok(()),
     }
 }
@@ -537,9 +548,7 @@ fn check(check: &Check, rule: &CompiledRule, template: &Template) -> Result<(), 
             options,
             message,
         } => match Parameters(rule).string(parameter)? {
-            Some(value) if !options.contains(&value) => {
-                Err(invalid(message.replace("{value}", value)))
-            }
+            Some(value) if !options.contains(&value) => Err(invalid(with_value(message, value))),
             _ => Ok(()),
         },
         Check::Declares {
@@ -574,7 +583,10 @@ fn check(check: &Check, rule: &CompiledRule, template: &Template) -> Result<(), 
                 .transpose()?
             {
                 Some(Some(_)) => Ok(()),
-                _ => Err(invalid(format!("parameter `{parameter}` is required"))),
+                _ => Err(invalid(message!(
+                    "parameter `{parameter}` is required",
+                    parameter
+                ))),
             }
         }
         Check::Path { parameter } => Parameters(rule)
@@ -583,7 +595,7 @@ fn check(check: &Check, rule: &CompiledRule, template: &Template) -> Result<(), 
             .transpose()
             .map(|_| ()),
         Check::Disciplines { parameter } => match Parameters(rule).strings(parameter)? {
-            Some([]) => Err(invalid(format!("`{parameter}` is empty"))),
+            Some([]) => Err(invalid(message!("`{parameter}` is empty", parameter))),
             Some(names) => names
                 .iter()
                 .try_for_each(|name| axioval_ir::Discipline::new(name.as_str()).map(|_| ()))
@@ -617,9 +629,10 @@ fn check(check: &Check, rule: &CompiledRule, template: &Template) -> Result<(), 
             }
         }
         Check::Positive { parameter, message } => match length(rule, parameter)? {
-            Some(value) if value <= 0.0 => Err(invalid(
-                message.map_or_else(|| format!("`{parameter}` must be positive"), str::to_owned),
-            )),
+            Some(value) if value <= 0.0 => Err(invalid(message.map_or_else(
+                || message!("`{parameter}` must be positive", parameter),
+                str::to_owned,
+            ))),
             _ => Ok(()),
         },
         Check::Needs {
@@ -691,9 +704,12 @@ fn check(check: &Check, rule: &CompiledRule, template: &Template) -> Result<(), 
             None => Ok(()),
             Some((value, QuantityDimension::PlaneAngle)) if value >= 0.0 => Ok(()),
             Some((_, QuantityDimension::PlaneAngle)) => {
-                Err(invalid(format!("`{parameter}` is negative")))
+                Err(invalid(message!("`{parameter}` is negative", parameter)))
             }
-            Some(_) => Err(invalid(format!("`{parameter}` is not a plane angle"))),
+            Some(_) => Err(invalid(message!(
+                "`{parameter}` is not a plane angle",
+                parameter
+            ))),
         },
         Check::ValueRequires {
             parameter,
@@ -742,10 +758,10 @@ fn check(check: &Check, rule: &CompiledRule, template: &Template) -> Result<(), 
             let mut seen: Vec<&str> = Vec::new();
             for listed in Parameters(rule).strings(parameter)?.unwrap_or_default() {
                 if !options.contains(&listed.as_str()) {
-                    return Err(invalid(unknown.replace("{value}", listed)));
+                    return Err(invalid(with_value(unknown, listed)));
                 }
                 if seen.contains(&listed.as_str()) {
-                    return Err(invalid(repeated.replace("{value}", listed)));
+                    return Err(invalid(with_value(repeated, listed)));
                 }
                 seen.push(listed);
             }
@@ -768,7 +784,7 @@ fn check(check: &Check, rule: &CompiledRule, template: &Template) -> Result<(), 
         } => {
             for listed in Parameters(rule).strings(parameter)?.unwrap_or_default() {
                 if !options.contains(&listed.trim()) {
-                    return Err(invalid(message.replace("{value}", listed)));
+                    return Err(invalid(with_value(message, listed)));
                 }
             }
             Ok(())
@@ -837,10 +853,14 @@ fn check(check: &Check, rule: &CompiledRule, template: &Template) -> Result<(), 
         Check::FiniteLength { parameter } => match Parameters(rule).quantity(parameter)? {
             None => Ok(()),
             Some((value, QuantityDimension::Length)) if value.is_finite() && value >= 0.0 => Ok(()),
-            Some((_, QuantityDimension::Length)) => Err(invalid(format!(
-                "`{parameter}` must be a finite length, not negative"
+            Some((_, QuantityDimension::Length)) => Err(invalid(message!(
+                "`{parameter}` must be a finite length, not negative",
+                parameter
             ))),
-            Some(_) => Err(invalid(format!("`{parameter}` is not a length"))),
+            Some(_) => Err(invalid(message!(
+                "`{parameter}` is not a length",
+                parameter
+            ))),
         },
         Check::IfStated {
             parameter,
@@ -872,7 +892,13 @@ fn arguments_checked(rule: &CompiledRule, value: &str) -> Result<(), Unavailable
     // A measured value, or a measured member list.
     let call = axioval_ir::measured::parse(value)
         .or_else(|_| axioval_ir::measured::parse_members(value))
-        .map_err(|error| invalid(format!("the template's value `{value}`: {error}")))?;
+        .map_err(|error| {
+            invalid(message!(
+                "the template's value `{value}`: {error}",
+                value,
+                error
+            ))
+        })?;
     let Some(check) = crate::measured_kinds::argument_check(call.name()) else {
         return Ok(());
     };
@@ -985,11 +1011,13 @@ fn requirement(minimum: Option<f64>, maximum: Option<f64>, exactly: bool) -> Opt
     Some(match (minimum, maximum) {
         #[allow(clippy::float_cmp)]
         (Some(minimum), Some(maximum)) if exactly && minimum == maximum => {
-            format!("exactly {minimum}")
+            message!("exactly {minimum}", minimum)
         }
-        (Some(minimum), Some(maximum)) => format!("between {minimum} and {maximum}"),
-        (Some(minimum), None) => format!("at least {minimum}"),
-        (None, Some(maximum)) => format!("at most {maximum}"),
+        (Some(minimum), Some(maximum)) => {
+            message!("between {minimum} and {maximum}", minimum, maximum)
+        }
+        (Some(minimum), None) => message!("at least {minimum}", minimum),
+        (None, Some(maximum)) => message!("at most {maximum}", maximum),
         (None, None) => return None,
     })
 }
@@ -1671,7 +1699,7 @@ fn interval(plan: &Plan<'_>, read: &Read, operand: Operand) -> Option<(f64, f64)
 fn bound_text(bound: &str) -> String {
     match bound.rsplit_once(' ') {
         Some((words, value)) => match value.parse::<f64>() {
-            Ok(value) => format!("{words} {}", metres(value)),
+            Ok(value) => message!("{words} {metres}", words, metres = metres(value)),
             Err(_) => bound.to_owned(),
         },
         None => bound.to_owned(),
@@ -1934,8 +1962,31 @@ fn prefixed_why<'t>(plan: &Plan<'_>, template: &'t str) -> Option<&'t str> {
         .filter(|_| !plan.template.texts.iter().any(|text| text.name == "why"))
 }
 
+/// `message` with the refused `value`.
+fn with_value(message: &str, value: &str) -> String {
+    wording::fill(message, |key| (key == "value").then(|| value.to_owned()))
+}
+
 /// `template` with its placeholders rendered.
 fn render(plan: &Plan<'_>, read: &Read, template: &str) -> String {
+    if wording::recording() {
+        return wording::fill(template, |key| {
+            // A property is named as the rule's author or the source does.
+            let verbatim = matches!(plan.constants.get(key), Some(Constant::Property { .. }))
+                && read.named.get(key).is_none();
+            let shown = plan.shown.get(key).filter(|_| {
+                !key.contains(':')
+                    && !matches!(key, "bound" | "why" | "target" | "required")
+                    && read.named.get(key).is_none()
+                    && !plan.template.texts.iter().any(|text| text.name == key)
+            });
+            let text = match shown {
+                Some(shown) => shown.clone(),
+                None => placeholder(plan, read, key)?,
+            };
+            Some(wording::Filled { text, verbatim })
+        });
+    }
     // Room for the placeholders' words (a refusal's whole), so a message
     // grows once at most.
     let mut out =
@@ -2031,9 +2082,9 @@ fn placeholder(plan: &Plan<'_>, read: &Read, key: &str) -> Option<String> {
         // decimals, as the ratio capabilities showed the areas divided.
         "least" | "least2" => match read.values.get(name) {
             Some(Value::Number { value, .. }) if format == "least2" => {
-                Some(((value.lower * 100.0).round() / 100.0).to_string())
+                Some(wording::number_text((value.lower * 100.0).round() / 100.0))
             }
-            Some(Value::Number { value, .. }) => Some(value.lower.to_string()),
+            Some(Value::Number { value, .. }) => Some(wording::number_text(value.lower)),
             _ => None,
         },
         // An area as the area capabilities show it, rounded to 1e-4 m².
@@ -2068,7 +2119,7 @@ fn placeholder(plan: &Plan<'_>, read: &Read, key: &str) -> Option<String> {
                 .iter()
                 .map(ToString::to_string)
                 .collect::<Vec<_>>()
-                .join(", "),
+                .listed(", "),
         ),
         // What the value's measured reads noted, each after `; `: nothing
         // where they noted nothing; the first few (`notes3`) where a
@@ -2085,8 +2136,7 @@ fn placeholder(plan: &Plan<'_>, read: &Read, key: &str) -> Option<String> {
                     .flat_map(|(_, notes)| notes)
                     .take(most)
                     .fold(String::new(), |mut out, note| {
-                        out.push_str("; ");
-                        out.push_str(note);
+                        wording::append(&mut out, &message!("; {note}", note));
                         out
                     }),
             )
@@ -2098,7 +2148,7 @@ fn placeholder(plan: &Plan<'_>, read: &Read, key: &str) -> Option<String> {
             .constants
             .get(name)
             .and_then(Constant::number)
-            .map(|value| value.to_string()),
+            .map(wording::number_text),
         // The sources the value's measured reads were measured against (the
         // reference source).
         "source" => {
@@ -2108,7 +2158,7 @@ fn placeholder(plan: &Plan<'_>, read: &Read, key: &str) -> Option<String> {
                     .iter()
                     .map(ToString::to_string)
                     .collect::<Vec<_>>()
-                    .join(", ")
+                    .listed(", ")
             })
         }
         // An area with its unit, to the micrometre squared, as the boundary
@@ -2126,12 +2176,12 @@ fn placeholder(plan: &Plan<'_>, read: &Read, key: &str) -> Option<String> {
                 .flat_map(|(_, notes)| notes)
                 .map(String::as_str)
                 .collect::<Vec<_>>()
-                .join("; "),
+                .listed("; "),
         ),
         "share" => match read.values.get(name) {
-            Some(Value::Number { value, .. }) => {
-                Some(((value.upper.min(1.0) * 1e4).round() / 1e4).to_string())
-            }
+            Some(Value::Number { value, .. }) => Some(wording::number_text(
+                (value.upper.min(1.0) * 1e4).round() / 1e4,
+            )),
             _ => None,
         },
         // A share a hundredfold: a value's lower end or a constant with a
@@ -2155,15 +2205,15 @@ fn placeholder(plan: &Plan<'_>, read: &Read, key: &str) -> Option<String> {
             match read.values.get(name) {
                 Some(Value::Number { value, .. }) => match end {
                     "fixed" if value.lower.to_bits() != value.upper.to_bits() => None,
-                    "lower" => Some(format!("{:.places$}", value.lower)),
-                    _ => Some(format!("{:.places$}", value.upper)),
+                    "lower" => Some(wording::number_text(format!("{:.places$}", value.lower))),
+                    _ => Some(wording::number_text(format!("{:.places$}", value.upper))),
                 },
                 Some(_) => None,
                 None => plan
                     .constants
                     .get(name)
                     .and_then(Constant::number)
-                    .map(|value| format!("{value:.places$}")),
+                    .map(|value| wording::number_text(format!("{value:.places$}"))),
             }
         }
         // The objects a value's measured reads cite, by their local ids.
@@ -2172,7 +2222,7 @@ fn placeholder(plan: &Plan<'_>, read: &Read, key: &str) -> Option<String> {
                 .iter()
                 .map(|object| object.local_id.as_str())
                 .collect::<Vec<_>>()
-                .join(", "),
+                .listed(", "),
         ),
         "stated" => read
             .stated
@@ -2209,7 +2259,7 @@ fn shown_between(lower: f64, upper: f64, show: fn(f64) -> String) -> String {
     if low == high {
         low
     } else {
-        format!("between {low} and {high}")
+        message!("between {low} and {high}", low, high)
     }
 }
 
@@ -2222,12 +2272,12 @@ pub(crate) fn square_metres_spanned(lower: f64, upper: f64) -> String {
 
 /// An area in square metres, rounded to the micrometre squared: `7.5 m²`.
 fn square_metres(value: f64) -> String {
-    format!("{} m²", (value * 1e6).round() / 1e6)
+    axioval_ir::wording::quantity((value * 1e6).round() / 1e6, "m²")
 }
 
 /// A share as a percentage, rounded to two decimals: `87.29%`.
 fn percent(share: f64) -> String {
-    format!("{}%", (share * 1e4).round() / 1e2)
+    axioval_ir::wording::attached((share * 1e4).round() / 1e2, "%")
 }
 
 /// A number shown by a numeric format: `fixedN` (a point, N decimals),
@@ -2238,16 +2288,17 @@ fn percent(share: f64) -> String {
 pub(super) fn formatted(format: &str, (lower, upper): (f64, f64)) -> Option<String> {
     if let Some(places) = format.strip_prefix("hundred") {
         if places.is_empty() {
-            return (lower.to_bits() == upper.to_bits()).then(|| (lower * 100.0).to_string());
+            return (lower.to_bits() == upper.to_bits())
+                .then(|| wording::number_text(lower * 100.0));
         }
         let places = places.parse::<usize>().ok().filter(|places| *places <= 9)?;
-        return Some(format!("{:.places$}", lower * 100.0));
+        return Some(wording::number_text(format!("{:.places$}", lower * 100.0)));
     }
     let (end, places) = decimals(format)?;
     match end {
         "fixed" if lower.to_bits() != upper.to_bits() => None,
-        "lower" | "fixed" => Some(format!("{lower:.places$}")),
-        _ => Some(format!("{upper:.places$}")),
+        "lower" | "fixed" => Some(wording::number_text(format!("{lower:.places$}"))),
+        _ => Some(wording::number_text(format!("{upper:.places$}"))),
     }
 }
 
@@ -2392,7 +2443,10 @@ impl Outcome {
 fn mismatch(plan: &Plan<'_>, read: &Read, step: &TemplateValue) -> Outcome {
     let message = match step.mismatch {
         Some(mismatch) => render(plan, read, mismatch),
-        None => format!("`{}` is not of the kind the check needs", step.name),
+        None => message!(
+            "`{step}` is not of the kind the check needs",
+            step = step.name
+        ),
     };
     Outcome::Open(NotEvaluatedReason::InvalidEvidence, message)
 }
@@ -2428,9 +2482,9 @@ impl<'t> Scope<'t> {
             }
             _ if members.every_when_unstated => Population::of(context, &Selector::All),
             _ => {
-                return Err(invalid(format!(
-                    "parameter `{}` is required",
-                    members.selector
+                return Err(invalid(message!(
+                    "parameter `{selector}` is required",
+                    selector = members.selector
                 )));
             }
         };
@@ -2468,7 +2522,11 @@ impl<'t> Scope<'t> {
     fn relation(&self) -> String {
         let via = relation_text(self.traversal.as_ref());
         match &self.ends {
-            Some(ends) => format!("{via} with the same ends via {}", ends.relationship),
+            Some(ends) => message!(
+                "{via} with the same ends via {relationship}",
+                via,
+                relationship = ends.relationship
+            ),
             None => via,
         }
     }
@@ -2632,6 +2690,7 @@ fn refused_ahead(plan: &Plan<'_>, object: &Object, ahead: &mut Ahead<'_>) -> Opt
         kept.as_ptr() as usize - message.as_ptr() as usize
     };
     message.replace_range(..start, prefix);
+    wording::composed(&message, &[prefix, &message[prefix.len()..]]);
     Some(Outcome::Open(reason, message))
 }
 
@@ -2940,9 +2999,9 @@ fn judge_checks_in(
         let Some(judged) = judged else {
             outcomes.push(Outcome::Open(
                 NotEvaluatedReason::InvalidEvidence,
-                format!(
-                    "{}: a value the decision reads is no number",
-                    plan.template.name
+                message!(
+                    "{template}: a value the decision reads is no number",
+                    template = plan.template.name
                 ),
             ));
             continue;
@@ -3201,7 +3260,7 @@ fn read_values<'v>(
             }
             Ok(Value::Null) => {
                 let message = step.absent.map_or_else(
-                    || format!("`{}` is stated absent", step.name),
+                    || message!("`{step}` is stated absent", step = step.name),
                     |absent| render(plan, read, absent),
                 );
                 return Some(Outcome::finding(
@@ -3559,9 +3618,9 @@ fn judge_object(
             .unwrap_or_else(|| {
                 Outcome::Open(
                     NotEvaluatedReason::InvalidEvidence,
-                    format!(
-                        "{}: a count the decision reads is no count",
-                        plan.template.name
+                    message!(
+                        "{template}: a count the decision reads is no count",
+                        template = plan.template.name
                     ),
                 )
             });
@@ -3595,9 +3654,9 @@ fn judge_object(
             ),
             _ => Outcome::Open(
                 NotEvaluatedReason::InvalidEvidence,
-                format!(
-                    "{}: the value the decision reads is no truth",
-                    plan.template.name
+                message!(
+                    "{template}: the value the decision reads is no truth",
+                    template = plan.template.name
                 ),
             ),
         };
@@ -3624,9 +3683,9 @@ fn judge_object(
         return Judgement {
             outcome: Outcome::Open(
                 NotEvaluatedReason::InvalidEvidence,
-                format!(
-                    "{}: a value the decision reads is no number",
-                    plan.template.name
+                message!(
+                    "{template}: a value the decision reads is no number",
+                    template = plan.template.name
                 ),
             ),
             row,
@@ -3874,9 +3933,10 @@ fn judge_project(
             Outcome::Open(reason, message) => evaluation.push_not_evaluated(reason, message),
             Outcome::Finding { message, .. } => evaluation.push_not_evaluated(
                 NotEvaluatedReason::InvalidEvidence,
-                format!(
-                    "{}: a finding of the project names no object: {message}",
-                    plan.template.name
+                message!(
+                    "{template}: a finding of the project names no object: {message}",
+                    template = plan.template.name,
+                    message
                 ),
             ),
         }
@@ -4043,10 +4103,10 @@ fn read_once(
 /// check's message names the capability itself (`horizontal-guard
 /// declaration is …`), as a capability wording one refusal so did.
 fn named(template: &Template, message: String) -> String {
-    if message.starts_with(&format!("{} ", template.name)) {
+    if message.starts_with(&message!("{template} ", template = template.name)) {
         message
     } else {
-        format!("{}: {message}", template.name)
+        message!("{template}: {message}", template = template.name, message)
     }
 }
 
@@ -4080,7 +4140,7 @@ fn push_all(
             evaluation,
             rule,
             object,
-            Outcome::Open(reason, messages.join(separator)),
+            Outcome::Open(reason, messages.listed(separator)),
         );
     }
 }
@@ -4118,7 +4178,7 @@ pub(crate) fn run(
                     return CapabilityEvaluation::not_evaluated(reason, named(template, message));
                 }
                 Refusals::Objects | Refusals::Worded => message,
-                Refusals::Prefixed { prefix } => format!("{prefix}: {message}"),
+                Refusals::Prefixed { prefix } => message!("{prefix}: {message}", prefix, message),
             };
             return refused(template, context, rule, reason, message);
         }
@@ -4194,7 +4254,7 @@ pub(crate) fn run(
         Err((reason, message)) => {
             return CapabilityEvaluation::not_evaluated(
                 reason,
-                format!("{}: {message}", template.name),
+                message!("{template}: {message}", template = template.name, message),
             );
         }
     };
@@ -4706,13 +4766,13 @@ fn along(
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ForkError {
     /// The capability is implemented in code, not as a template.
-    #[error("capability `{0}` is not a template")]
+    #[error("{}", message!("capability `{value}` is not a template", value = _0))]
     NotATemplate(String),
     /// The rule's parameters do not bind into the template.
     #[error("{0}")]
     Declaration(String),
     /// The rule binds, but its composition has no `expression` form.
-    #[error("the rule has no expression form: {0}")]
+    #[error("{}", message!("the rule has no expression form: {value}", value = _0))]
     Inexpressible(String),
 }
 
@@ -4734,8 +4794,13 @@ pub fn fork(capability: &dyn RuleCapability, rule: &CompiledRule) -> Result<Fork
     let template = capability
         .template()
         .ok_or_else(|| ForkError::NotATemplate(capability.id().to_owned()))?;
-    let binding = bind(template, rule)
-        .map_err(|(_, message)| ForkError::Declaration(format!("{}: {message}", template.name)))?;
+    let binding = bind(template, rule).map_err(|(_, message)| {
+        ForkError::Declaration(message!(
+            "{template}: {message}",
+            template = template.name,
+            message
+        ))
+    })?;
     let plan = Plan {
         template,
         form: &template.forms[binding.form],
@@ -4873,9 +4938,10 @@ pub fn fork(capability: &dyn RuleCapability, rule: &CompiledRule) -> Result<Fork
                 Some(Constant::Other(ParameterValue::Selector { value: selector })) => selector,
                 _ if members.every_when_unstated => &every,
                 _ => {
-                    return Err(ForkError::Declaration(format!(
-                        "{}: parameter `{}` is required",
-                        template.name, members.selector
+                    return Err(ForkError::Declaration(message!(
+                        "{template}: parameter `{selector}` is required",
+                        template = template.name,
+                        selector = members.selector
                     )));
                 }
             };
@@ -4933,7 +4999,7 @@ pub fn fork(capability: &dyn RuleCapability, rule: &CompiledRule) -> Result<Fork
                 label: None,
             }),
             case_sensitive: true,
-            label: Some(format!("unless {}", unless.value.name)),
+            label: Some(message!("unless {unless}", unless = unless.value.name)),
         })
         .collect();
     // Every check applying to the rule is required beside the form's own

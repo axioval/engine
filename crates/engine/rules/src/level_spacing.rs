@@ -177,7 +177,10 @@ fn parse<'a>(parameters: &Parameters<'a>) -> Result<Config<'a>, Unavailable> {
     let length = |name| match parameters.quantity(name)? {
         None => Ok(None),
         Some((value, QuantityDimension::Length)) if value >= 0.0 => Ok(Some(value)),
-        Some(_) => Err(invalid(format!("{name} must be a non-negative length"))),
+        Some(_) => Err(invalid(message!(
+            "{name} must be a non-negative length",
+            name
+        ))),
     };
     let (minimum, maximum) = (length("minimum")?, length("maximum")?);
     let consistent = parameters.boolean("consistent")?.unwrap_or(false);
@@ -218,8 +221,9 @@ fn parse<'a>(parameters: &Parameters<'a>) -> Result<Config<'a>, Unavailable> {
         Some("top") => vec![Side::Top],
         Some("both") => vec![Side::Bottom, Side::Top],
         Some(other) => {
-            return Err(invalid(format!(
-                "`space_elevation` is `{other}`, not `bottom`, `top` or `both`"
+            return Err(invalid(message!(
+                "`space_elevation` is `{other}`, not `bottom`, `top` or `both`",
+                other
             )));
         }
     };
@@ -282,7 +286,10 @@ fn levels<'a>(
     if let Some(outcome) = outcomes.not_evaluated_outcomes().first() {
         return Err((
             outcome.reason().clone(),
-            format!("member selection is undecided: {}", outcome.message()),
+            message!(
+                "member selection is undecided: {message}",
+                message = outcome.message()
+            ),
         ));
     }
     let (reached, relation_evidence): (Vec<ObjectId>, Vec<Evidence>) = match &config.traversal {
@@ -312,7 +319,7 @@ fn ordered<'a>(
         let object = context
             .project
             .object(&id)
-            .ok_or_else(|| invalid(format!("member {id} is not in the project")))?;
+            .ok_or_else(|| invalid(message!("member {id} is not in the project", id)))?;
         let order = resolve(context, object, config.order)?;
         let Some(PropertyValue::Quantity {
             value,
@@ -321,10 +328,11 @@ fn ordered<'a>(
         else {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "{id} has no length {} ({}), so the levels cannot be measured",
-                    config.order,
-                    crate::support::display(order.value())
+                message!(
+                    "{id} has no length {order} ({order_2}), so the levels cannot be measured",
+                    id,
+                    order = config.order,
+                    order_2 = crate::support::display(order.value())
                 ),
             ));
         };
@@ -345,17 +353,13 @@ fn ordered<'a>(
 }
 
 pub(crate) fn metres(value: f64) -> String {
-    format!("{} m", (value * 1e6).round() / 1e6)
+    axioval_ir::wording::quantity((value * 1e6).round() / 1e6, "m")
 }
 
 /// A length interval as a reviewer reads it.
 pub(crate) fn shown(lower: f64, upper: f64) -> String {
-    let (low, high) = (metres(lower), metres(upper));
-    if low == high {
-        low
-    } else {
-        format!("between {low} and {high}")
-    }
+    let shown = |value: f64| (value * 1e6).round() / 1e6;
+    axioval_ir::wording::interval(shown(lower), shown(upper), Some("m"))
 }
 
 pub(crate) fn extents<'a>(
@@ -398,9 +402,11 @@ fn reached(
     if tally.undecided > 0 {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "{} {what} via {} cannot be assigned",
-                tally.undecided, reach.traversal.relationship
+            message!(
+                "{undecided} {what} via {relationship} cannot be assigned",
+                undecided = tally.undecided,
+                what,
+                relationship = reach.traversal.relationship
             ),
         ));
     }
@@ -419,9 +425,9 @@ fn measured_height<'l, 'a>(
     if objects.is_empty() {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "the highest level reaches no contents via {}, so its height cannot be measured",
-                contents.traversal.relationship
+            message!(
+                "the highest level reaches no contents via {relationship}, so its height cannot be measured",
+                relationship = contents.traversal.relationship
             ),
         ));
     }

@@ -25,13 +25,13 @@ pub enum PropertyResolutionError {
     #[error("property value is invalid for its type")]
     InvalidValue,
     /// The source could answer only part of the request scope.
-    #[error("property source coverage is incomplete: {0}")]
+    #[error("{}", message!("property source coverage is incomplete: {value}", value = _0))]
     Incomplete(String),
     /// Mutually incompatible exact facts were returned.
-    #[error("property evidence conflicts: {0}")]
+    #[error("{}", message!("property evidence conflicts: {value}", value = _0))]
     Conflicting(String),
     /// The source cannot currently provide a conclusive answer.
-    #[error("property resolution unavailable: {0}")]
+    #[error("{}", message!("property resolution unavailable: {value}", value = _0))]
     Unavailable(String),
     /// The source records this kind of property for no object at all (a
     /// model with no presentation layers), so an object's missing value is
@@ -452,9 +452,10 @@ impl PropertyEnumeration {
         if let Some(pair) = properties.windows(2).find(|pair| {
             pair[0].property_set == pair[1].property_set && pair[0].name == pair[1].name
         }) {
-            return Err(PropertyResolutionError::Conflicting(format!(
-                "{}.{} is enumerated twice",
-                pair[0].property_set, pair[0].name
+            return Err(PropertyResolutionError::Conflicting(message!(
+                "{property_set}.{pair} is enumerated twice",
+                property_set = pair[0].property_set,
+                pair = pair[0].name
             )));
         }
         Ok(Self {
@@ -487,8 +488,9 @@ impl PropertyEnumeration {
                 .iter()
                 .any(|property| property.property_set == *set)
             {
-                return Err(PropertyResolutionError::Conflicting(format!(
-                    "set {set} is reported empty and holds a property"
+                return Err(PropertyResolutionError::Conflicting(message!(
+                    "set {set} is reported empty and holds a property",
+                    set
                 )));
             }
         }

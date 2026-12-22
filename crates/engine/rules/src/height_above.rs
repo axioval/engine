@@ -88,11 +88,7 @@ fn height(
     let measured = service.measure_height_above(&request).map_err(|error| {
         (
             proximity_reason(error),
-            format!(
-                "the height of its {} edge above the surfaces beneath it could not be measured: \
-                 {error}",
-                edge.name()
-            ),
+            message!("the height of its {edge} edge above the surfaces beneath it could not be measured: {error}", edge = edge.name(), error),
         )
     })?;
     match measured.height() {
@@ -120,10 +116,11 @@ fn height(
             edge_square_metres,
         } => Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "{uncovered_square_metres:.4} m² of its {} edge's {edge_square_metres:.4} m² in \
-                 plan has no selected surface beneath it",
-                edge.name()
+            message!(
+                "{uncovered_square_metres:.4} m² of its {edge} edge's {edge_square_metres:.4} m² in plan has no selected surface beneath it",
+                uncovered_square_metres,
+                edge = edge.name(),
+                edge_square_metres
             ),
         )),
     }
@@ -143,7 +140,7 @@ fn beneath(
     let own = service.bounds(object).map_err(|error| {
         (
             proximity_reason(error),
-            format!("its extent cannot be read: {error}"),
+            message!("its extent cannot be read: {error}", error),
         )
     })?;
     let (low, high) = (own.enclosing().min(), own.enclosing().max());
@@ -158,8 +155,10 @@ fn beneath(
             Err(error) => {
                 return Err((
                     proximity_reason(error),
-                    format!(
-                        "the extent of {candidate}, which may lie beneath it, cannot be read: {error}"
+                    message!(
+                        "the extent of {candidate}, which may lie beneath it, cannot be read: {error}",
+                        candidate,
+                        error
                     ),
                 ));
             }
@@ -172,7 +171,10 @@ fn beneath(
         if selected.undecided.contains(candidate) {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("whether {candidate}, which may lie beneath it, is a surface is undecided"),
+                message!(
+                    "whether {candidate}, which may lie beneath it, is a surface is undecided",
+                    candidate
+                ),
             ));
         }
         found.push(candidate.clone());

@@ -436,7 +436,7 @@ fn profile_box(profile: &Profile) -> Result<([f64; 2], [f64; 2]), String> {
                     other => {
                         let curve = format!("{other:?}");
                         let kind = curve.split(['(', ' ', '{']).next().unwrap_or_default();
-                        return Err(format!("the profile's contour has a {kind} segment"));
+                        return Err(message!("the profile's contour has a {kind} segment", kind));
                     }
                 }
             }

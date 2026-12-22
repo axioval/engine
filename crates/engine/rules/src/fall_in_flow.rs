@@ -10,6 +10,7 @@
 //! negative where it is laid against it. The least fall along a path is an
 //! aggregate's `min` of it over `axioval:derived.flow:forward+`.
 
+use axioval_ir::wording::Listed as _;
 use std::sync::Arc;
 
 use axioval_engine::{
@@ -58,8 +59,9 @@ impl MeasuredProvider for FallMeasures {
             .graph(&object.source)
             .map_err(|why| refuse((NotEvaluatedReason::BackendUnavailable, why)))?;
         graph.settled(object).map_err(|why| {
-            undecided(format!(
-                "the flow direction at the element is undecided: {why}"
+            undecided(message!(
+                "the flow direction at the element is undecided: {why}",
+                why
             ))
         })?;
         let (inlet, outlet) = ends(graph.ports(object)).map_err(undecided)?;
@@ -67,10 +69,11 @@ impl MeasuredProvider for FallMeasures {
         let mut position = |port: &ObjectId| {
             let frame = frames
                 .object_frame(port)
-                .map_err(|error| undecided(format!("port {port}: {error}")))?;
+                .map_err(|error| undecided(message!("port {port}: {error}", port, error)))?;
             if !frame.evidence().exact {
-                return Err(undecided(format!(
-                    "port {port}'s placement is not stated exactly"
+                return Err(undecided(message!(
+                    "port {port}'s placement is not stated exactly",
+                    port
                 )));
             }
             locators.push(frame.evidence().locator.clone());
@@ -79,9 +82,10 @@ impl MeasuredProvider for FallMeasures {
         let (from, to) = (position(&inlet)?, position(&outlet)?);
         let run = (to[0] - from[0]).hypot(to[1] - from[1]);
         if run == 0.0 {
-            return Err(undecided(format!(
-                "its inlet {inlet} lies plumb above or below its outlet {outlet}, so it has no \
-                 fall"
+            return Err(undecided(message!(
+                "its inlet {inlet} lies plumb above or below its outlet {outlet}, so it has no fall",
+                inlet,
+                outlet
             )));
         }
         let fall = (from[2] - to[2]) / run;
@@ -121,8 +125,8 @@ fn ends(ports: &[(ObjectId, Option<FlowDirection>)]) -> Result<(ObjectId, Object
         .iter()
         .filter(|(_, flow)| !matches!(flow, Some(FlowDirection::Sink | FlowDirection::Source)))
         .map(|(port, flow)| match flow {
-            Some(flow) => format!("{port} is {}", flow.name()),
-            None => format!("{port} states no flow direction"),
+            Some(flow) => message!("{port} is {flow}", port, flow = flow.name()),
+            None => message!("{port} states no flow direction", port),
         })
         .collect();
     match (
@@ -131,14 +135,16 @@ fn ends(ports: &[(ObjectId, Option<FlowDirection>)]) -> Result<(ObjectId, Object
     ) {
         ([inlet], [outlet]) if others.is_empty() => Ok(((*inlet).clone(), (*outlet).clone())),
         (inlets, outlets) => {
-            let mut why = format!(
-                "the element states {} inlet(s) and {} outlet(s), not one of each",
-                inlets.len(),
-                outlets.len()
+            let mut why = message!(
+                "the element states {inlets} inlet(s) and {outlets} outlet(s), not one of each",
+                inlets = inlets.len(),
+                outlets = outlets.len()
             );
             if !others.is_empty() {
-                why.push_str("; ");
-                why.push_str(&others.join(", "));
+                axioval_ir::wording::append(
+                    &mut why,
+                    &message!("; {others}", others = others.listed(", ")),
+                );
             }
             Err(why)
         }

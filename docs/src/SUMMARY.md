@@ -11,6 +11,7 @@
 - [ADR 0004: decompose plan-shaped evidence](./adr-0004.md)
 - [ADR 0005: built-in capabilities are templates](./adr-0005.md)
 - [ADR 0006: compute once, a derivation store](./adr-0006.md)
+- [ADR 0007: messages keep their code and arguments](./adr-0007.md)
 - [Source-neutral IR](./ir.md)
 - [Concept binding](./concept-binding.md)
 - [Typed host services](./services.md)
@@ -64,6 +65,7 @@
 - [Capability migration](./migration.md)
 - [Not-evaluated inventory](./not-evaluated-inventory.md)
 - [Compatibility ledger](./compatibility.md)
+- [Glossary of the German messages](./message-glossary.md)
 - [Contributing](./contributing.md)
 - [Security](./security.md)
 

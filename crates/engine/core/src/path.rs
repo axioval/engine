@@ -69,7 +69,7 @@ impl PathSegment {
             None | Some("forward") => TraversalDirection::Forward,
             Some("backward") => TraversalDirection::Backward,
             Some("either") => TraversalDirection::Either,
-            Some(other) => return Err(format!("direction `{other}` is unsupported")),
+            Some(other) => return Err(message!("direction `{other}` is unsupported", other)),
         };
         alternatives.push(last);
         let mut relationships: Vec<SemanticRelationship> = Vec::new();
@@ -78,16 +78,19 @@ impl PathSegment {
             if let Some((_, stated)) = alternative.rsplit_once(':')
                 && DIRECTIONS.contains(&stated.trim())
             {
-                return Err(format!(
-                    "step `{trimmed}` states a direction inside `{alternative}`; one direction \
-                     follows the last alternative and applies to all"
+                return Err(message!(
+                    "step `{trimmed}` states a direction inside `{alternative}`; one direction follows the last alternative and applies to all",
+                    trimmed,
+                    alternative
                 ));
             }
             let relationship = SemanticRelationship::try_new(alternative)
-                .map_err(|_| format!("step `{trimmed}` names an empty relationship"))?;
+                .map_err(|_| message!("step `{trimmed}` names an empty relationship", trimmed))?;
             if relationships.contains(&relationship) {
-                return Err(format!(
-                    "step `{trimmed}` names `{alternative}` more than once"
+                return Err(message!(
+                    "step `{trimmed}` names `{alternative}` more than once",
+                    trimmed,
+                    alternative
                 ));
             }
             relationships.push(relationship);
@@ -415,19 +418,19 @@ impl Walk<'_> {
         budget.queries += 1;
         budget.read += 1 + read;
         if budget.read > budget.limit {
-            return Err(RelationshipSelectionError::OverBudget(format!(
-                "the step `{}:{}{}` read {} related objects and citations in {} queries, \
-                 the last from {anchor}, past the budget of {}",
-                self.step.shown(),
-                match self.step.direction {
+            return Err(RelationshipSelectionError::OverBudget(message!(
+                "the step `{step}:{direction}{chain}` read {read} related objects and citations in {queries} queries, the last from {anchor}, past the budget of {limit}",
+                step = self.step.shown(),
+                direction = match self.step.direction {
                     TraversalDirection::Forward => "forward",
                     TraversalDirection::Backward => "backward",
                     TraversalDirection::Either => "either",
                 },
-                if self.step.chain { "+" } else { "" },
-                budget.read,
-                budget.queries,
-                budget.limit,
+                chain = if self.step.chain { "+" } else { "" },
+                read = budget.read,
+                queries = budget.queries,
+                anchor,
+                limit = budget.limit
             )));
         }
         Ok(())

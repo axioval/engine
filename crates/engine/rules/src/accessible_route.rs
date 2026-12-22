@@ -51,6 +51,7 @@ mod template;
 
 pub(crate) use measured::RouteMeasures;
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
@@ -108,7 +109,7 @@ struct Declaration<'a> {
 
 fn length(parameters: &Parameters<'_>, name: &str) -> Result<Option<f64>, Unavailable> {
     match parameters.number(name)? {
-        Some(value) if value <= 0.0 => Err(invalid(format!("`{name}` must be positive"))),
+        Some(value) if value <= 0.0 => Err(invalid(message!("`{name}` must be positive", name))),
         other => Ok(other),
     }
 }
@@ -117,7 +118,7 @@ fn length(parameters: &Parameters<'_>, name: &str) -> Result<Option<f64>, Unavai
 fn tolerance(parameters: &Parameters<'_>, name: &str) -> Result<f64, Unavailable> {
     match parameters.number(name)? {
         Some(value) if !value.is_finite() || value < 0.0 => {
-            Err(invalid(format!("`{name}` must not be negative")))
+            Err(invalid(message!("`{name}` must not be negative", name)))
         }
         other => Ok(other.unwrap_or(0.0)),
     }
@@ -311,7 +312,7 @@ fn walked(
     let snapshot = service.snapshot(&request).map_err(|error| {
         (
             error_reason(&error),
-            format!("no walkability snapshot: {error}"),
+            message!("no walkability snapshot: {error}", error),
         )
     })?;
     Ok(Walked { scene, snapshot })
@@ -435,7 +436,11 @@ impl Scene {
         if let Some((object, why)) = obstacles.undecided.iter().next() {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("whether {object} is an obstacle is undecided: {why}"),
+                message!(
+                    "whether {object} is an obstacle is undecided: {why}",
+                    object,
+                    why
+                ),
             ));
         }
         let swings = match declared.swings {
@@ -446,7 +451,7 @@ impl Scene {
         if let Some(why) = swings.undecided() {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("the door swings are not all known: {why}"),
+                message!("the door swings are not all known: {why}", why),
             ));
         }
         let mut connectors = BTreeMap::new();
@@ -466,10 +471,11 @@ impl Scene {
                 if let Some((other, _)) = connectors.insert(object.clone(), (kind, undecided))
                     && other != kind
                 {
-                    return Err(invalid(format!(
-                        "{object} is selected as both a {} and a {}",
-                        other.as_str(),
-                        kind.as_str()
+                    return Err(invalid(message!(
+                        "{object} is selected as both a {other} and a {kind}",
+                        object,
+                        other = other.as_str(),
+                        kind = kind.as_str()
                     )));
                 }
             }
@@ -509,7 +515,7 @@ impl Scene {
             for id in measured {
                 let stated = match objects.get(&id) {
                     Some(object) => read_width(context, object, property),
-                    None => Stated::Unknown(format!("{id} is not in the project")),
+                    None => Stated::Unknown(message!("{id} is not in the project", id)),
                 };
                 scene.widths.insert(id, stated);
             }
@@ -560,7 +566,7 @@ impl Scene {
             .clear_height
             .map(|height| LengthInterval::try_new(0.0, height))
             .transpose()
-            .map_err(|error| invalid(format!("clear height: {error}")))?;
+            .map_err(|error| invalid(message!("clear height: {error}", error)))?;
         let stated: Vec<(ObjectId, f64)> = self
             .widths
             .iter()
@@ -595,7 +601,7 @@ impl Scene {
             Some(step) => request.with_surface_step(step),
             None => Ok(request),
         })
-        .map_err(|error| invalid(format!("walkability request: {error}")))
+        .map_err(|error| invalid(message!("walkability request: {error}", error)))
     }
 }
 
@@ -653,15 +659,18 @@ fn read_width(context: &RuleContext<'_>, object: &Object, property: PropertyRef<
                 value,
                 dimension: QuantityDimension::Length,
             }) if value.is_finite() && *value > 0.0 => Stated::Known(*value, resolved.evidence()),
-            Some(other) => Stated::Unknown(format!(
-                "{property} of {} is {}, not a positive length",
-                object.id,
-                display(Some(other))
+            Some(other) => Stated::Unknown(message!(
+                "{property} of {object} is {other}, not a positive length",
+                property,
+                object = object.id,
+                other = display(Some(other))
             )),
         },
-        Err((_, message)) => Stated::Unknown(format!(
-            "{property} of {} cannot be read: {message}",
-            object.id
+        Err((_, message)) => Stated::Unknown(message!(
+            "{property} of {object} cannot be read: {message}",
+            property,
+            object = object.id,
+            message
         )),
     }
 }
@@ -763,11 +772,12 @@ impl Judge<'_> {
         Judgement {
             admission: PassageAdmission::Refused,
             element: Some(one.clone()),
-            reason: Some(format!(
-                "the floors of {one} and {other} lie {} m apart in height, more than the {} m \
-                 step allowed",
-                metres(step.height_metres()),
-                metres(allowed)
+            reason: Some(message!(
+                "the floors of {one} and {other} lie {height_metres} m apart in height, more than the {allowed} m step allowed",
+                one,
+                other,
+                height_metres = metres(step.height_metres()),
+                allowed = metres(allowed)
             )),
             evidence: vec![passage.evidence().clone()],
             stairs_only: false,
@@ -794,8 +804,10 @@ impl Judge<'_> {
             Some(why) => Judgement {
                 admission: PassageAdmission::Undecided,
                 element: Some(object.clone()),
-                reason: Some(format!(
-                    "whether {object} is on the route is undecided: {why}"
+                reason: Some(message!(
+                    "whether {object} is on the route is undecided: {why}",
+                    object,
+                    why
                 )),
                 evidence: Vec::new(),
                 stairs_only: false,
@@ -804,7 +816,7 @@ impl Judge<'_> {
             None => Judgement {
                 admission: PassageAdmission::Refused,
                 element: Some(object.clone()),
-                reason: Some(format!("{object} is not a route space")),
+                reason: Some(message!("{object} is not a route space", object)),
                 evidence: Vec::new(),
                 stairs_only: false,
                 others: Vec::new(),
@@ -829,19 +841,21 @@ impl Judge<'_> {
         match self.scene.widths.get(portal) {
             Some(Stated::Known(stated, evidence)) if *stated < required => judged(
                 PassageAdmission::Refused,
-                Some(format!(
-                    "{portal} states a clear width of {} m, less than the {} m required",
-                    metres(*stated),
-                    metres(required)
+                Some(message!(
+                    "{portal} states a clear width of {stated} m, less than the {required} m required",
+                    portal,
+                    stated = metres(*stated),
+                    required = metres(required)
                 )),
                 evidence.clone(),
             ),
             _ if bound.upper_metres() < required => judged(
                 PassageAdmission::Refused,
-                Some(format!(
-                    "{portal} is at most {} m wide in the geometry, less than the {} m required",
-                    metres(bound.upper_metres()),
-                    metres(required)
+                Some(message!(
+                    "{portal} is at most {upper_metres} m wide in the geometry, less than the {required} m required",
+                    portal,
+                    upper_metres = metres(bound.upper_metres()),
+                    required = metres(required)
                 )),
                 vec![crossing.evidence().clone()],
             ),
@@ -849,13 +863,18 @@ impl Judge<'_> {
             _ if bound.lower_metres() >= required => Judgement::admitted(),
             Some(Stated::Unknown(why)) => judged(
                 PassageAdmission::Undecided,
-                Some(format!("the clear width of {portal} is unknown: {why}")),
+                Some(message!(
+                    "the clear width of {portal} is unknown: {why}",
+                    portal,
+                    why
+                )),
                 Vec::new(),
             ),
             _ => judged(
                 PassageAdmission::Undecided,
-                Some(format!(
-                    "{portal} states no clear width, and the geometry bounds it only from above"
+                Some(message!(
+                    "{portal} states no clear width, and the geometry bounds it only from above",
+                    portal
                 )),
                 Vec::new(),
             ),
@@ -877,39 +896,45 @@ impl Judge<'_> {
         match self.scene.measured.get(object) {
             Some(Measured::Width(width, evidence)) if width.upper() < required => judged(
                 PassageAdmission::Refused,
-                format!(
-                    "{kind} {object} is at most {} m wide in the geometry, less than the {} m \
-                     required",
-                    metres(width.upper()),
-                    metres(required)
+                message!(
+                    "{kind} {object} is at most {width} m wide in the geometry, less than the {required} m required",
+                    kind,
+                    object,
+                    width = metres(width.upper()),
+                    required = metres(required)
                 ),
                 vec![evidence.clone()],
             ),
             Some(Measured::Width(width, _)) if width.lower() >= required => Judgement::admitted(),
             Some(Measured::Width(width, _)) => judged(
                 PassageAdmission::Undecided,
-                format!(
-                    "{kind} {object} is {} m wide in the geometry, which does not decide the {} m \
-                     required",
-                    shown(width.lower(), width.upper()),
-                    metres(required)
+                message!(
+                    "{kind} {object} is {width} m wide in the geometry, which does not decide the {required} m required",
+                    kind,
+                    object,
+                    width = shown(width.lower(), width.upper()),
+                    required = metres(required)
                 ),
                 Vec::new(),
             ),
             Some(Measured::Unknown(why)) => judged(
                 PassageAdmission::Undecided,
-                format!(
-                    "{kind} {object} states no clear width to compare with {} m, and its width is \
-                     not measured: {why}",
-                    metres(required)
+                message!(
+                    "{kind} {object} states no clear width to compare with {required} m, and its width is not measured: {why}",
+                    kind,
+                    object,
+                    required = metres(required),
+                    why
                 ),
                 Vec::new(),
             ),
             None => judged(
                 PassageAdmission::Undecided,
-                format!(
-                    "{kind} {object} states no clear width to compare with {} m",
-                    metres(required)
+                message!(
+                    "{kind} {object} states no clear width to compare with {required} m",
+                    kind,
+                    object,
+                    required = metres(required)
                 ),
                 Vec::new(),
             ),
@@ -931,7 +956,7 @@ impl Judge<'_> {
         if kind == VerticalConnectorKind::Stair && self.declared.forbid_stairs {
             return judged(
                 PassageAdmission::Refused,
-                format!("{object} is a stair, which the route may not use"),
+                message!("{object} is a stair, which the route may not use", object),
                 Vec::new(),
                 true,
             );
@@ -946,11 +971,12 @@ impl Judge<'_> {
             result = match self.scene.widths.get(object) {
                 Some(Stated::Known(stated, evidence)) if *stated < required => judged(
                     PassageAdmission::Refused,
-                    format!(
-                        "{} {object} states a clear width of {} m, less than the {} m required",
-                        kind.as_str(),
-                        metres(*stated),
-                        metres(required)
+                    message!(
+                        "{kind} {object} states a clear width of {stated} m, less than the {required} m required",
+                        kind = kind.as_str(),
+                        object,
+                        stated = metres(*stated),
+                        required = metres(required)
                     ),
                     evidence.clone(),
                     false,
@@ -958,7 +984,7 @@ impl Judge<'_> {
                 Some(Stated::Known(..)) => Judgement::admitted(),
                 Some(Stated::Unknown(why)) => judged(
                     PassageAdmission::Undecided,
-                    format!("the clear width of {object} is unknown: {why}"),
+                    message!("the clear width of {object} is unknown: {why}", object, why),
                     Vec::new(),
                     false,
                 ),
@@ -968,9 +994,11 @@ impl Judge<'_> {
         if let Some((_, Some(why))) = self.scene.connectors.get(object) {
             result = result.worst(judged(
                 PassageAdmission::Undecided,
-                format!(
-                    "whether {object} is a {} is undecided: {why}",
-                    kind.as_str()
+                message!(
+                    "whether {object} is a {kind} is undecided: {why}",
+                    object,
+                    kind = kind.as_str(),
+                    why
                 ),
                 Vec::new(),
                 false,
@@ -1002,10 +1030,11 @@ impl Judge<'_> {
                 Judgement {
                     admission: PassageAdmission::Refused,
                     element: Some(object.clone()),
-                    reason: Some(format!(
-                        "{object} is at most {} m wide, less than the {} m body",
-                        metres(bound.upper_metres()),
-                        metres(width)
+                    reason: Some(message!(
+                        "{object} is at most {upper_metres} m wide, less than the {width} m body",
+                        object,
+                        upper_metres = metres(bound.upper_metres()),
+                        width = metres(width)
                     )),
                     evidence: vec![crossing.evidence().clone()],
                     stairs_only: false,
@@ -1015,7 +1044,10 @@ impl Judge<'_> {
                 Judgement {
                     admission: PassageAdmission::Undecided,
                     element: Some(object.clone()),
-                    reason: Some(format!("the body's passage through {object} is not proven")),
+                    reason: Some(message!(
+                        "the body's passage through {object} is not proven",
+                        object
+                    )),
                     evidence: Vec::new(),
                     stairs_only: false,
                     others: Vec::new(),
@@ -1029,7 +1061,7 @@ impl Judge<'_> {
             judged = Judgement {
                 admission: PassageAdmission::Undecided,
                 element: Some(object.clone()),
-                reason: Some(format!("{object} has no crossing to pass through")),
+                reason: Some(message!("{object} has no crossing to pass through", object)),
                 evidence: Vec::new(),
                 stairs_only: false,
                 others: Vec::new(),
@@ -1112,7 +1144,11 @@ impl Judge<'_> {
                     );
                     self.may_use(start, destination, admit, &mut unread);
                     if let Some(why) = why {
-                        undecided.insert(format!("whether {start} is a start is undecided: {why}"));
+                        undecided.insert(message!(
+                            "whether {start} is a start is undecided: {why}",
+                            start,
+                            why
+                        ));
                     }
                     if let Some(reason) = ends.reason {
                         undecided.insert(reason);
@@ -1141,16 +1177,21 @@ impl Judge<'_> {
                 Err(error) => {
                     return Verdict::Undecided(
                         error_reason(&error),
-                        format!("no route from {start} to {destination}: {error}"),
+                        message!(
+                            "no route from {start} to {destination}: {error}",
+                            start,
+                            destination,
+                            error
+                        ),
                     );
                 }
             }
         }
         if open {
-            let mut message = format!(
-                "no route from a start to {destination} is proven for a body {} m wide, \
-                 and none is ruled out",
-                metres(self.declared.width)
+            let mut message = message!(
+                "no route from a start to {destination} is proven for a body {width} m wide, and none is ruled out",
+                destination,
+                width = metres(self.declared.width)
             );
             undecided.extend(spacing_open);
             let surfaces = self.snapshot.undecided_surfaces();
@@ -1162,19 +1203,24 @@ impl Judge<'_> {
             unread.extend(hanging);
             undecided.extend(self.unread(&unread));
             if !possible.is_empty() {
-                undecided.insert(format!(
-                    "{} could not be measured and may obstruct within {} bound",
-                    possible
+                undecided.insert(message!(
+                    "{possible} could not be measured and may obstruct within {possible_2} bound",
+                    possible = possible
                         .iter()
                         .map(ToString::to_string)
                         .collect::<Vec<_>>()
-                        .join(", "),
-                    if possible.len() == 1 { "its" } else { "their" }
+                        .listed(", "),
+                    possible_2 = if possible.len() == 1 { "its" } else { "their" }
                 ));
             }
             if !undecided.is_empty() {
-                message.push_str(": ");
-                message.push_str(&undecided.into_iter().collect::<Vec<_>>().join("; "));
+                axioval_ir::wording::append(
+                    &mut message,
+                    &message!(
+                        ": {causes}",
+                        causes = undecided.into_iter().collect::<Vec<_>>().listed("; ")
+                    ),
+                );
             }
             return Verdict::Undecided(NotEvaluatedReason::IncompleteEvidence, message);
         }
@@ -1182,9 +1228,10 @@ impl Judge<'_> {
             spacing_open.extend(self.unread(&unread));
             return Verdict::Undecided(
                 spacing_reason,
-                format!(
-                    "a route to {destination} is proven, but not its passing spaces: {}",
-                    spacing_open.into_iter().collect::<Vec<_>>().join("; ")
+                message!(
+                    "a route to {destination} is proven, but not its passing spaces: {into_iter}",
+                    destination,
+                    into_iter = spacing_open.into_iter().collect::<Vec<_>>().listed("; ")
                 ),
             );
         }
@@ -1218,8 +1265,10 @@ impl Judge<'_> {
             .iter()
             .filter_map(|surface| {
                 let reason = self.snapshot.undecided_surfaces().get(*surface)?;
-                Some(format!(
-                    "a route may use or be obstructed by {surface}, which is not decided: {reason}"
+                Some(message!(
+                    "a route may use or be obstructed by {surface}, which is not decided: {reason}",
+                    surface,
+                    reason
                 ))
             })
             .collect()
@@ -1283,13 +1332,13 @@ impl Judge<'_> {
             .cloned();
         Judgement {
             admission: PassageAdmission::Refused,
-            reason: Some(format!(
-                "{} is at most {} m wide, less than the {} m body",
-                element
+            reason: Some(message!(
+                "{element} is at most {upper_metres} m wide, less than the {width} m body",
+                element = element
                     .as_ref()
                     .map_or_else(|| "a passage".to_owned(), ToString::to_string),
-                metres(passage.clear_width().upper_metres()),
-                metres(self.declared.width)
+                upper_metres = metres(passage.clear_width().upper_metres()),
+                width = metres(self.declared.width)
             )),
             element,
             evidence: vec![passage.evidence().clone()],
@@ -1304,26 +1353,44 @@ impl Judge<'_> {
         // Reported in model coordinates (#372).
         let [x, y, z] = crate::support::local_origin(self.context, &surface.source)
             .point_to_model(stretch.at());
-        let at = format!("({}, {}, {})", metres(x), metres(y), metres(z));
+        let at = message!(
+            "({metres}, {metres_2}, {metres_3})",
+            metres = metres(x),
+            metres_2 = metres(y),
+            metres_3 = metres(z)
+        );
         let listed = || {
             stretch
                 .obstacles()
                 .iter()
                 .map(ToString::to_string)
                 .collect::<Vec<_>>()
-                .join(", ")
+                .listed(", ")
         };
         let body = metres(self.declared.width);
         match stretch.limit() {
             StretchLimit::Narrow => {
-                format!("{surface} is too narrow near {at} for a body {body} m wide")
+                message!(
+                    "{surface} is too narrow near {at} for a body {body} m wide",
+                    surface,
+                    at,
+                    body
+                )
             }
             StretchLimit::Obstructed if stretch.obstacles().is_empty() => {
-                format!("{surface} is obstructed near {at} for a body {body} m wide")
+                message!(
+                    "{surface} is obstructed near {at} for a body {body} m wide",
+                    surface,
+                    at,
+                    body
+                )
             }
-            StretchLimit::Obstructed => format!(
-                "{surface} is obstructed near {at} for a body {body} m wide by {}",
-                listed()
+            StretchLimit::Obstructed => message!(
+                "{surface} is obstructed near {at} for a body {body} m wide by {listed}",
+                surface,
+                at,
+                body,
+                listed = listed()
             ),
             StretchLimit::Low => {
                 let under = if stretch.obstacles().is_empty() {
@@ -1334,15 +1401,19 @@ impl Judge<'_> {
                 let headroom = stretch.headroom().map_or_else(
                     || "is below the clear height".to_owned(),
                     |headroom| {
-                        format!(
-                            "is {} m",
-                            shown(headroom.lower_metres(), headroom.upper_metres())
+                        message!(
+                            "is {upper_metres} m",
+                            upper_metres = shown(headroom.lower_metres(), headroom.upper_metres())
                         )
                     },
                 );
-                format!(
-                    "{surface} is too low near {at} for a body {body} m wide: the headroom \
-                     under {under} {headroom}"
+                message!(
+                    "{surface} is too low near {at} for a body {body} m wide: the headroom under {under} {headroom}",
+                    surface,
+                    at,
+                    body,
+                    under,
+                    headroom
                 )
             }
         }
@@ -1367,9 +1438,10 @@ impl Judge<'_> {
         finding(
             rule,
             destination,
-            format!(
-                "no route to {destination} has its passing spaces: {}",
-                messages.join("; ")
+            message!(
+                "no route to {destination} has its passing spaces: {messages}",
+                destination,
+                messages = messages.listed("; ")
             ),
             evidence,
             related,
@@ -1393,21 +1465,26 @@ impl Judge<'_> {
             reasons.extend(judged.reason);
         }
         let message = if reasons.is_empty() {
-            format!("no route space connects {destination} to a start")
+            message!(
+                "no route space connects {destination} to a start",
+                destination
+            )
         } else if stairs_only {
-            format!(
-                "{destination} is connected to the starts by stairs only: {}",
-                related
+            message!(
+                "{destination} is connected to the starts by stairs only: {related}",
+                destination,
+                related = related
                     .iter()
                     .map(ToString::to_string)
                     .collect::<Vec<_>>()
-                    .join(", ")
+                    .listed(", ")
             )
         } else {
-            format!(
-                "no accessible route reaches {destination} for a body {} m wide: {}",
-                metres(self.declared.width),
-                reasons.into_iter().collect::<Vec<_>>().join("; ")
+            message!(
+                "no accessible route reaches {destination} for a body {width} m wide: {into_iter}",
+                destination,
+                width = metres(self.declared.width),
+                into_iter = reasons.into_iter().collect::<Vec<_>>().listed("; ")
             )
         };
         finding(

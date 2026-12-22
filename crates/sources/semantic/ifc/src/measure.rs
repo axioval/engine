@@ -45,8 +45,10 @@ pub(crate) fn si_value(
             if LEVELS.iter().any(|(level, _)| *level == measure_type) =>
         {
             decibels(model, &measure_type, unit).map_err(|why| {
-                PropertyResolutionError::Incomplete(format!(
-                    "the unit of a {measure_type} cannot be resolved exactly: {why}"
+                PropertyResolutionError::Incomplete(message!(
+                    "the unit of a {measure_type} cannot be resolved exactly: {why}",
+                    measure_type,
+                    why
                 ))
             })?;
             return if value.is_finite() {
@@ -59,8 +61,10 @@ pub(crate) fn si_value(
             };
         }
         Err(error) => {
-            return Err(PropertyResolutionError::Incomplete(format!(
-                "the unit of a {measure_type} cannot be resolved exactly: {error}"
+            return Err(PropertyResolutionError::Incomplete(message!(
+                "the unit of a {measure_type} cannot be resolved exactly: {error}",
+                measure_type,
+                error
             )));
         }
     };
@@ -74,8 +78,9 @@ pub(crate) fn si_value(
     let mut exponents = [0_i8; 7];
     for (target, exponent) in exponents.iter_mut().zip(resolved.dimensions) {
         *target = i8::try_from(exponent).map_err(|_| {
-            PropertyResolutionError::Incomplete(format!(
-                "{measure_type} has a dimension exponent out of range"
+            PropertyResolutionError::Incomplete(message!(
+                "{measure_type} has a dimension exponent out of range",
+                measure_type
             ))
         })?;
     }
@@ -111,7 +116,8 @@ fn decibels(model: &Model, measure_type: &str, unit: Option<EntityId>) -> Result
             Err(error) => return Err(error.to_string()),
         },
     };
-    is_decibel(model, unit, unit_type).map_err(|why| format!("{whose} #{} {why}", unit.0))
+    is_decibel(model, unit, unit_type)
+        .map_err(|why| message!("{whose} #{unit} {why}", whose, unit = unit.0, why))
 }
 
 /// Whether `unit` is a decibel: a unit named so without dimensions, or a
@@ -121,11 +127,14 @@ fn is_decibel(model: &Model, unit: EntityId, unit_type: &str) -> Result<(), Stri
         RecordDamage::of(model).map_err(|_| "cannot be read: the file is damaged".to_owned())?;
     let record = |id: EntityId| -> Result<&Entity, String> {
         if damage.reported(id).is_some() {
-            return Err(format!("cannot be read: the record #{} is damaged", id.0));
+            return Err(message!(
+                "cannot be read: the record #{id} is damaged",
+                id = id.0
+            ));
         }
         model
             .get(id)
-            .ok_or_else(|| format!("cannot be read: the file has no #{}", id.0))
+            .ok_or_else(|| message!("cannot be read: the file has no #{id}", id = id.0))
     };
     let entity = record(unit)?;
     if !entity.is_type("IFCDERIVEDUNIT") {
@@ -133,7 +142,7 @@ fn is_decibel(model: &Model, unit: EntityId, unit_type: &str) -> Result<(), Stri
     }
     match entity.attribute(1) {
         Some(Value::Enum(stated)) if stated.eq_ignore_ascii_case(unit_type) => {}
-        _ => return Err(format!("is no {unit_type}")),
+        _ => return Err(message!("is no {unit_type}", unit_type)),
     }
     let elements = entity
         .attribute(0)
@@ -162,9 +171,14 @@ fn named_decibel<'m>(
         .any(|named| entity.is_type(named))
         .then(|| entity.text(2))
         .flatten()
-        .ok_or_else(|| format!("is no decibel: it is an {}", entity.type_name))?;
+        .ok_or_else(|| {
+            message!(
+                "is no decibel: it is an {type_name}",
+                type_name = entity.type_name
+            )
+        })?;
     if !["db", "decibel", "decibels"].contains(&name.trim().to_lowercase().as_str()) {
-        return Err(format!("is no decibel: it is named `{name}`"));
+        return Err(message!("is no decibel: it is named `{name}`", name));
     }
     let exponents = record(entity.reference(0).ok_or("states no dimensions")?)?;
     if exponents.is_type("IFCDIMENSIONALEXPONENTS")
@@ -176,6 +190,6 @@ fn named_decibel<'m>(
     {
         Ok(())
     } else {
-        Err(format!("is no decibel: `{name}` states dimensions"))
+        Err(message!("is no decibel: `{name}` states dimensions", name))
     }
 }

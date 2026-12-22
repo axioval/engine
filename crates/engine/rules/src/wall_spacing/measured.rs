@@ -3,6 +3,7 @@
 //! distance, and the largest area of a footprint the bands between pairs
 //! at most a maximum apart leave uncovered.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 
 use axioval_engine::{
@@ -35,7 +36,7 @@ fn length(call: &MeasuredCall, key: &str) -> f64 {
 fn path(call: &MeasuredCall, key: &str) -> Result<Traversal, Unavailable> {
     match call.argument(key) {
         Some(MeasuredArgument::Path(steps)) => Traversal::path(steps),
-        _ => Err(invalid(format!("`{key}` is required"))),
+        _ => Err(invalid(message!("`{key}` is required", key))),
     }
 }
 
@@ -131,7 +132,7 @@ impl SpacingMeasures {
                 })
             } else {
                 MemberValue::Undecided {
-                    why: pair.why.join("; "),
+                    why: pair.why.listed("; "),
                 }
             };
             members.push(MeasuredMember {
@@ -192,9 +193,9 @@ impl SpacingMeasures {
         let (lower, upper) = largest.ok_or_else(|| {
             (
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "{} reaches no footprint object, so it has no gross footprint to cover",
-                    object.id
+                message!(
+                    "{object} reaches no footprint object, so it has no gross footprint to cover",
+                    object = object.id
                 ),
             )
         })?;
@@ -202,7 +203,7 @@ impl SpacingMeasures {
             (lower, upper),
             Some(QuantityDimension::Area),
             exact,
-            locators.join("; "),
+            locators.listed("; "),
         ))
     }
 }
@@ -212,12 +213,17 @@ fn storey<'a>(
     object: &ObjectId,
 ) -> Result<&'a Object, PropertyResolutionError> {
     context.project.object(object).ok_or_else(|| {
-        PropertyResolutionError::Unavailable(format!("{object} is not in the project"))
+        PropertyResolutionError::Unavailable(message!("{object} is not in the project", object))
     })
 }
 
 fn refused(name: &str, object: &ObjectId) -> impl Fn(Unavailable) -> PropertyResolutionError {
-    move |(reason, why)| resolution_error((reason, format!("`{name}` of {object}: {why}")))
+    move |(reason, why)| {
+        resolution_error((
+            reason,
+            message!("`{name}` of {object}: {why}", name, object, why),
+        ))
+    }
 }
 
 impl MeasuredProvider for SpacingMeasures {

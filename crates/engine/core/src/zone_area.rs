@@ -145,8 +145,9 @@ impl ZoneAreaRequest {
             return Err(PlanAreaError::Unavailable("the zone has no polygon".into()));
         }
         if !accuracy_metres.is_finite() || accuracy_metres < 0.0 {
-            return Err(PlanAreaError::Unavailable(format!(
-                "an accuracy of {accuracy_metres} m is not a non-negative length"
+            return Err(PlanAreaError::Unavailable(message!(
+                "an accuracy of {accuracy_metres} m is not a non-negative length",
+                accuracy_metres
             )));
         }
         Ok(Self {

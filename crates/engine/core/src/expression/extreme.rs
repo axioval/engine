@@ -53,8 +53,10 @@ pub(super) fn extreme(greatest: bool, members: &[Ranked]) -> Result<(Value, Vec<
                 if let Some(unit) = unit
                     && unit != own
                 {
-                    return Err(Failure::Here(Reason::Mismatch(format!(
-                        "the members' `by` are in {unit} and {own}, which differ"
+                    return Err(Failure::Here(Reason::Mismatch(message!(
+                        "the members' `by` are in {unit} and {own}, which differ",
+                        unit,
+                        own
                     ))));
                 }
                 unit = Some(own);
@@ -63,9 +65,9 @@ pub(super) fn extreme(greatest: bool, members: &[Ranked]) -> Result<(Value, Vec<
             // An undecided member stating none: there may be no value.
             Ok(Value::Null) => return Err(undecided(members)),
             Ok(other) => {
-                return Err(Failure::Here(Reason::Mismatch(format!(
-                    "a member's `by` is {}, not a number",
-                    other.kind()
+                return Err(Failure::Here(Reason::Mismatch(message!(
+                    "a member's `by` is {kind}, not a number",
+                    kind = other.kind()
                 ))));
             }
             Err(_) => None,
@@ -125,8 +127,10 @@ fn agreed(members: &[Ranked], chosen: &[usize]) -> Result<Value, Failure> {
             (None, value) => value.clone(),
             (Some(Value::Number { value: held, unit }), Value::Number { value, unit: own }) => {
                 if unit != *own {
-                    return Err(Failure::Here(Reason::Mismatch(format!(
-                        "the chosen members' values are in {unit} and {own}, which differ"
+                    return Err(Failure::Here(Reason::Mismatch(message!(
+                        "the chosen members' values are in {unit} and {own}, which differ",
+                        unit,
+                        own
                     ))));
                 }
                 Value::Number {

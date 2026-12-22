@@ -179,8 +179,11 @@ fn gap(
             _ => Some(None),
         })
         .flatten()?;
-    Some(format!(
-        "object type `{object_type}` selects nothing in source `{source}`: {why}"
+    Some(message!(
+        "object type `{object_type}` selects nothing in source `{source}`: {why}",
+        object_type,
+        source,
+        why
     ))
 }
 

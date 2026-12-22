@@ -305,6 +305,7 @@ mod scope {
     fn a_rule_level_outcome_still_writes_a_null_object() {
         let outcome = NotEvaluated {
             explanation: None,
+            wording: None,
             rule_id: RuleId::new("r").unwrap(),
             scope: Scope::Project,
             reason: NotEvaluatedReason::MissingService,
@@ -401,6 +402,7 @@ mod tables {
             )],
             not_evaluated: vec![NotEvaluated {
                 explanation: None,
+                wording: None,
                 rule_id: RuleId::new("r").unwrap(),
                 scope: Scope::Project,
                 reason: NotEvaluatedReason::MissingService,

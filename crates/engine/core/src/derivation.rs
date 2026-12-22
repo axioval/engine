@@ -193,7 +193,7 @@ pub trait DerivationKind: 'static {
 pub enum DerivationError {
     /// Building the kind's key needs that very key, directly or through
     /// other derivations, on this thread or on threads it waits for.
-    #[error("derivation cycle: {kind} is read while it is being built")]
+    #[error("{}", message!("derivation cycle: {kind} is read while it is being built", kind))]
     Cycle {
         /// The kind of the key read while it was being built.
         kind: &'static str,
@@ -202,7 +202,7 @@ pub enum DerivationError {
     /// class does not hold ([`DerivationKind::excess`], #438): a Fast value
     /// for an Exact question, or one past the budget asked. Never handed
     /// out; the read fails closed.
-    #[error("{kind}: a value carrying an excess past its key's class ({asked}) is not handed out")]
+    #[error("{}", message!("{kind}: a value carrying an excess past its key's class ({asked}) is not handed out", kind, asked))]
     Precision {
         /// The kind read.
         kind: &'static str,

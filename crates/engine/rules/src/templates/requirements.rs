@@ -3,6 +3,7 @@
 //! row of a table of property requirements per object, which properties it
 //! must, may or must not carry and the values they may hold.
 
+use axioval_ir::wording::Listed as _;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
@@ -65,10 +66,7 @@ pub(super) fn run(
         evaluation.push_finding(finding(
             rule,
             &first,
-            format!(
-                "{category}{result}: {} is {} on {count} {objects}{} (requirement row {index})",
-                group.property, group.shown, group.detail
-            ),
+            message!("{category}{result}: {property} is {group} on {count} {objects}{detail} (requirement row {index})", category, result, property = group.property, group = group.shown, count, objects, detail = group.detail, index),
             group.evidence,
             group.objects,
         ));
@@ -226,39 +224,41 @@ impl Condition {
             values
                 .map(|value| format!("`{value}`"))
                 .collect::<Vec<_>>()
-                .join(", ")
+                .listed(", ")
         };
         let mut parts = Vec::new();
         if let Some((pattern, _)) = &self.like {
-            parts.push(format!("like `{pattern}`"));
+            parts.push(message!("like `{pattern}`", pattern));
         }
         if !self.one_of.is_empty() {
-            parts.push(format!("one of {}", listed(&mut self.one_of.iter())));
+            parts.push(message!(
+                "one of {one_of}",
+                one_of = listed(&mut self.one_of.iter())
+            ));
         }
         if !self.one_of_like.is_empty() {
-            parts.push(format!(
-                "like one of {}",
-                listed(&mut self.one_of_like.iter().map(|(pattern, _)| pattern))
+            parts.push(message!(
+                "like one of {pattern}",
+                pattern = listed(&mut self.one_of_like.iter().map(|(pattern, _)| pattern))
             ));
         }
         if let Some(text) = &self.contains {
-            parts.push(format!("containing `{text}`"));
+            parts.push(message!("containing `{text}`", text));
         }
         if let Some(range) = &self.range {
             let mut text = range.written.clone();
             if let Some(per) = range.per {
-                text.push(' ');
-                text.push_str(per.describe());
+                text = message!("{text} {per}", text, per = per.describe());
             }
             if let Some(decimals) = range.decimals {
-                text = format!("{text} (rounded to {decimals} decimal(s))");
+                text = message!("{text} (rounded to {decimals} decimal(s))", text, decimals);
             }
             parts.push(text);
         }
         if let Some(dates) = &self.dates {
             parts.push(dates.written.clone());
         }
-        parts.join(" and ")
+        parts.listed(" and ")
     }
 
     fn fold(&self, text: &str) -> String {
@@ -300,13 +300,17 @@ fn parse<'a>(
     let case_sensitive = parameters.boolean(names.case_sensitive)?.unwrap_or(true);
     let area_property = parameters.property(names.area_property)?;
     let volume_property = parameters.property(names.volume_property)?;
-    let table = parameters
-        .table(names.requirements)?
-        .ok_or_else(|| invalid(format!("parameter `{}` is required", names.requirements)))?;
+    let table = parameters.table(names.requirements)?.ok_or_else(|| {
+        invalid(message!(
+            "parameter `{requirements}` is required",
+            requirements = names.requirements
+        ))
+    })?;
     let mut rows = Vec::with_capacity(table.len());
     for (index, row) in table.into_iter().enumerate() {
-        let parsed = parse_row(row, case_sensitive, area_property, volume_property)
-            .map_err(|(reason, message)| (reason, format!("row {index}: {message}")))?;
+        let parsed = parse_row(row, case_sensitive, area_property, volume_property).map_err(
+            |(reason, message)| (reason, message!("row {index}: {message}", index, message)),
+        )?;
         rows.push(parsed);
     }
     Ok(Declared {
@@ -394,8 +398,9 @@ fn parse_statement(row: Row<'_>, condition: &Condition) -> Result<(State, Statem
         Some("exclude") => Some(State::Exclude),
         Some("ignore") => Some(State::Ignore),
         Some(other) => {
-            return Err(invalid(format!(
-                "state `{other}` is not `include`, `exclude` or `ignore`"
+            return Err(invalid(message!(
+                "state `{other}` is not `include`, `exclude` or `ignore`",
+                other
             )));
         }
     };
@@ -406,8 +411,9 @@ fn parse_statement(row: Row<'_>, condition: &Condition) -> Result<(State, Statem
         Some("empty") => Some(Presence::Empty),
         Some("not-empty") => Some(Presence::NotEmpty),
         Some(other) => {
-            return Err(invalid(format!(
-                "presence `{other}` is not `defined`, `undefined`, `empty` or `not-empty`"
+            return Err(invalid(message!(
+                "presence `{other}` is not `defined`, `undefined`, `empty` or `not-empty`",
+                other
             )));
         }
     };
@@ -431,8 +437,9 @@ fn parse_statement(row: Row<'_>, condition: &Condition) -> Result<(State, Statem
                 "forbidden" if empty => (State::Exclude, Statement::Presence(Presence::Defined)),
                 "forbidden" => (State::Exclude, Statement::Value { optional: false }),
                 other => {
-                    return Err(invalid(format!(
-                        "requirement `{other}` is not `required`, `optional` or `forbidden`"
+                    return Err(invalid(message!(
+                        "requirement `{other}` is not `required`, `optional` or `forbidden`",
+                        other
                     )));
                 }
             };
@@ -463,8 +470,10 @@ fn parse_statement(row: Row<'_>, condition: &Condition) -> Result<(State, Statem
 /// pattern cell, never both; `None` when neither is given.
 fn name_cell(row: Row<'_>, wildcard: &str, pattern: &str) -> Result<Option<NameSel>, Unavailable> {
     match (row.text(wildcard)?, row.text(pattern)?) {
-        (Some(_), Some(_)) => Err(invalid(format!(
-            "declare `{wildcard}` or `{pattern}`, not both"
+        (Some(_), Some(_)) => Err(invalid(message!(
+            "declare `{wildcard}` or `{pattern}`, not both",
+            wildcard,
+            pattern
         ))),
         (Some(cell), None) => Ok(Some(match literal(cell)? {
             Some(name) => NameSel::Exact(name),
@@ -475,8 +484,14 @@ fn name_cell(row: Row<'_>, wildcard: &str, pattern: &str) -> Result<Option<NameS
             ),
         })),
         (None, Some(cell)) => Ok(Some(NameSel::Pattern(
-            xsd_name_pattern(cell)
-                .map_err(|why| invalid(format!("`{pattern}` {cell:?}: {why}")))?,
+            xsd_name_pattern(cell).map_err(|why| {
+                invalid(message!(
+                    "`{pattern}` {cell}: {why}",
+                    pattern,
+                    cell = format!("{:?}", cell),
+                    why
+                ))
+            })?,
             format!("/{cell}/"),
         ))),
         (None, None) => Ok(None),
@@ -565,7 +580,7 @@ fn parse_condition(
     if range.is_none() && dates.is_none() {
         for column in ["minimum_exclusive", "maximum_exclusive"] {
             if row.boolean(column)?.is_some() {
-                return Err(invalid(format!("`{column}` needs its bound")));
+                return Err(invalid(message!("`{column}` needs its bound", column)));
             }
         }
     }
@@ -617,8 +632,9 @@ fn parse_range(
             Some(u32::try_from(value).expect("bounded above"))
         }
         Some(_) => {
-            return Err(invalid(format!(
-                "`decimals` must be between 0 and {MAX_DECIMALS}"
+            return Err(invalid(message!(
+                "`decimals` must be between 0 and {MAX_DECIMALS}",
+                MAX_DECIMALS
             )));
         }
     };
@@ -643,14 +659,15 @@ fn parse_range(
             return Err(invalid("`per` `stated-volume` needs `volume_property`"));
         }
         Some(other) => {
-            return Err(invalid(format!(
-                "`per` `{other}` is not `measured-area`, `measured-volume`, `measured-face-area`, `stated-area` or `stated-volume`"
+            return Err(invalid(message!(
+                "`per` `{other}` is not `measured-area`, `measured-volume`, `measured-face-area`, `stated-area` or `stated-volume`",
+                other
             )));
         }
     };
     let suffix = unit
         .as_ref()
-        .map_or_else(String::new, |(unit, _)| format!(" {unit}"));
+        .map_or_else(String::new, |(unit, _)| message!(" {unit}", unit));
     let written = written_bounds(
         minimum.map(|low| (low.to_string(), minimum_exclusive)),
         maximum.map(|high| (high.to_string(), maximum_exclusive)),
@@ -677,7 +694,7 @@ fn exclusive_flags(
     maximum: bool,
 ) -> Result<(bool, bool), Unavailable> {
     let flag = |column: &str, bound: bool| match row.boolean(column)? {
-        Some(_) if !bound => Err(invalid(format!("`{column}` needs its bound"))),
+        Some(_) if !bound => Err(invalid(message!("`{column}` needs its bound", column))),
         other => Ok(other.unwrap_or(false)),
     };
     Ok((
@@ -694,21 +711,27 @@ fn written_bounds(
 ) -> String {
     let low = |(value, exclusive): (String, bool)| {
         if exclusive {
-            format!("more than {value}{suffix}")
+            message!("more than {value}{suffix}", value, suffix)
         } else {
-            format!("at least {value}{suffix}")
+            message!("at least {value}{suffix}", value, suffix)
         }
     };
     let high = |(value, exclusive): (String, bool)| {
         if exclusive {
-            format!("less than {value}{suffix}")
+            message!("less than {value}{suffix}", value, suffix)
         } else {
-            format!("at most {value}{suffix}")
+            message!("at most {value}{suffix}", value, suffix)
         }
     };
     match (minimum, maximum) {
-        (Some((low, false)), Some((high, false))) => format!("between {low} and {high}{suffix}"),
-        (Some(minimum), Some(maximum)) => format!("{} and {}", low(minimum), high(maximum)),
+        (Some((low, false)), Some((high, false))) => {
+            message!("between {low} and {high}{suffix}", low, high, suffix)
+        }
+        (Some(minimum), Some(maximum)) => message!(
+            "{minimum} and {maximum}",
+            minimum = low(minimum),
+            maximum = high(maximum)
+        ),
         (Some(minimum), None) => low(minimum),
         (None, Some(maximum)) => high(maximum),
         (None, None) => unreachable!("a range has a bound"),
@@ -719,8 +742,10 @@ fn written_bounds(
 fn parse_dates(row: Row<'_>) -> Result<Option<Dates>, Unavailable> {
     let bound = |date: &str, date_time: &str| -> Result<Option<PropertyValue>, Unavailable> {
         match (row.temporal(date)?, row.temporal(date_time)?) {
-            (Some(_), Some(_)) => Err(invalid(format!(
-                "`{date}` and `{date_time}` are one bound; state one"
+            (Some(_), Some(_)) => Err(invalid(message!(
+                "`{date}` and `{date_time}` are one bound; state one",
+                date,
+                date_time
             ))),
             (one, other) => Ok(one.or(other)),
         }
@@ -731,8 +756,9 @@ fn parse_dates(row: Row<'_>) -> Result<Option<Dates>, Unavailable> {
         None => None,
         Some("day") => Some(TemporalPrecision::Day),
         Some(other) => {
-            return Err(invalid(format!(
-                "precision `{other}` is unsupported; the only precision is `day`"
+            return Err(invalid(message!(
+                "precision `{other}` is unsupported; the only precision is `day`",
+                other
             )));
         }
     };
@@ -791,7 +817,7 @@ fn split_values(column: &str, cell: &str, keep_escapes: bool) -> Result<Vec<Stri
             '\\' => {
                 let escaped = chars
                     .next()
-                    .ok_or_else(|| invalid(format!("`{column}` ends with a backslash")))?;
+                    .ok_or_else(|| invalid(message!("`{column}` ends with a backslash", column)))?;
                 let value = values.last_mut().expect("never empty");
                 if keep_escapes && escaped != '|' {
                     value.push('\\');
@@ -802,7 +828,7 @@ fn split_values(column: &str, cell: &str, keep_escapes: bool) -> Result<Vec<Stri
         }
     }
     if values.iter().any(String::is_empty) {
-        return Err(invalid(format!("`{column}` has an empty value")));
+        return Err(invalid(message!("`{column}` has an empty value", column)));
     }
     Ok(values)
 }
@@ -855,7 +881,10 @@ fn check(
             evaluation.push_object_not_evaluated(
                 subject.id.clone(),
                 reason,
-                format!("whether a requirement row applies cannot be decided: {message}"),
+                message!(
+                    "whether a requirement row applies cannot be decided: {message}",
+                    message
+                ),
             );
             return;
         }
@@ -893,7 +922,7 @@ fn check(
             Err((reason, message)) => evaluation.push_object_not_evaluated(
                 subject.id.clone(),
                 reason,
-                format!("requirement row {index}: {message}"),
+                message!("requirement row {index}: {message}", index, message),
             ),
         }
     }
@@ -928,7 +957,11 @@ fn report(
                 evaluation.push_object_not_evaluated(
                     subject.id.clone(),
                     reason,
-                    format!("finding category {property} could not be read: {message}"),
+                    message!(
+                        "finding category {property} could not be read: {message}",
+                        property,
+                        message
+                    ),
                 );
                 return;
             }
@@ -969,14 +1002,9 @@ fn report(
             None => evaluation.push_finding(finding(
                 rule,
                 &subject.id,
-                format!(
-                    "{category}{}: {property} is {shown}{}{} (requirement row {index})",
-                    failure.result,
-                    failure
+                message!("{category}{result}: {property} is {shown}{message}{detail} (requirement row {index})", category, result = failure.result, property, shown, message = failure
                         .quotient
-                        .map_or_else(String::new, |q| format!(" ({q})")),
-                    failure.detail
-                ),
+                        .map_or_else(String::new, |q| message!(" ({q})", q)), detail = failure.detail, index),
                 evidence,
                 Vec::new(),
             )),
@@ -1083,12 +1111,12 @@ fn check_row(
             result: WRONG_VALUE,
             value: value.cloned(),
             quotient,
-            detail: format!("; required {}", condition.describe()),
+            detail: message!("; required {describe}", describe = condition.describe()),
             evidence,
         })),
         Holds::Yes if !include => Ok(fail(
             FORBIDDEN_VALUE,
-            format!(", which is {}", condition.describe()),
+            message!(", which is {describe}", describe = condition.describe()),
             evidence,
         )),
         Holds::Undecided(why) => Err((NotEvaluatedReason::IncompleteEvidence, why)),
@@ -1182,9 +1210,9 @@ fn text_of(value: &PropertyValue) -> Result<String, String> {
         PropertyValue::String(text) => Ok(text.clone()),
         PropertyValue::Boolean(value) => Ok(value.to_string()),
         PropertyValue::Integer(value) => Ok(value.to_string()),
-        other => Err(format!(
-            "{} is not text, a boolean or an integer",
-            display(Some(other))
+        other => Err(message!(
+            "{other} is not text, a boolean or an integer",
+            other = display(Some(other))
         )),
     }
 }
@@ -1213,9 +1241,9 @@ fn contains(condition: &Condition, value: &PropertyValue, wanted: &str) -> Holds
             }
             open.map_or(Holds::No(None), Holds::Undecided)
         }
-        other => Holds::Undecided(format!(
-            "{} is neither text nor a list",
-            display(Some(other))
+        other => Holds::Undecided(message!(
+            "{other} is neither text nor a list",
+            other = display(Some(other))
         )),
     }
 }
@@ -1260,13 +1288,14 @@ fn measure_divisor(
         }) if *stated == dimension && value.is_finite() => positive(*value, *value),
         other => Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "{property} states no {} ({})",
-                match dimension {
+            message!(
+                "{property} states no {dimension} ({other})",
+                property,
+                dimension = match dimension {
                     QuantityDimension::Area => "area",
                     _ => "volume",
                 },
-                display(other)
+                other = display(other)
             ),
         )),
     }
@@ -1278,9 +1307,9 @@ fn positive(lower: f64, upper: f64) -> Result<Divisor, Unavailable> {
     } else {
         Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "the divisor is {}, which is not positive",
-                shown(lower, upper)
+            message!(
+                "the divisor is {upper}, which is not positive",
+                upper = shown(lower, upper)
             ),
         ))
     }
@@ -1342,6 +1371,7 @@ fn rounding_of(per: Option<Per>) -> Tolerance {
 
 /// Whether one number or quantity, divided by `divisor`, lies within a row's
 /// numeric range.
+#[allow(clippy::too_many_lines)]
 fn range_holds(range: &Range, value: &PropertyValue, divisor: Option<Divisor>) -> Holds {
     let number = match (value, &range.unit) {
         (
@@ -1352,32 +1382,39 @@ fn range_holds(range: &Range, value: &PropertyValue, divisor: Option<Divisor>) -
             Some((unit, wanted)),
         ) => {
             if dimension != wanted {
-                return Holds::Undecided(format!(
-                    "{} is not in the dimension of `{unit}`",
-                    display(Some(value))
+                return Holds::Undecided(message!(
+                    "{value} is not in the dimension of `{unit}`",
+                    value = display(Some(value)),
+                    unit
                 ));
             }
             *number
         }
         (PropertyValue::Quantity { .. }, None) => {
-            return Holds::Undecided(format!(
-                "{} is a quantity, but the row's range declares no unit",
-                display(Some(value))
+            return Holds::Undecided(message!(
+                "{value} is a quantity, but the row's range declares no unit",
+                value = display(Some(value))
             ));
         }
         (PropertyValue::Decimal(number), None) => *number,
         (PropertyValue::Integer(number), None) => match exact_f64(*number) {
             Some(number) => number,
-            None => return Holds::Undecided(format!("{number} cannot be compared exactly")),
+            None => {
+                return Holds::Undecided(message!("{number} cannot be compared exactly", number));
+            }
         },
         (PropertyValue::Decimal(_) | PropertyValue::Integer(_), Some((unit, _))) => {
-            return Holds::Undecided(format!(
-                "{} states no unit, but the row's range is in `{unit}`",
-                display(Some(value))
+            return Holds::Undecided(message!(
+                "{value} states no unit, but the row's range is in `{unit}`",
+                value = display(Some(value)),
+                unit
             ));
         }
         (other, _) => {
-            return Holds::Undecided(format!("{} is not a number", display(Some(other))));
+            return Holds::Undecided(message!(
+                "{other} is not a number",
+                other = display(Some(other))
+            ));
         }
     };
     let (lower, upper) = match divisor {
@@ -1390,11 +1427,11 @@ fn range_holds(range: &Range, value: &PropertyValue, divisor: Option<Divisor>) -
         .unit
         .as_ref()
         .map_or_else(String::new, |(_, dimension)| {
-            format!(" {}", dimension.unit_symbol())
+            message!(" {unit_symbol}", unit_symbol = dimension.unit_symbol())
         });
-    let per = range
-        .per
-        .map_or_else(String::new, |per| format!(" {}", per.describe()));
+    let per = range.per.map_or_else(String::new, |per| {
+        message!(" {describe}", describe = per.describe())
+    });
     let bounds = |scale: f64| {
         (
             range.minimum.map(|value| Bound {
@@ -1433,13 +1470,16 @@ fn range_holds(range: &Range, value: &PropertyValue, divisor: Option<Divisor>) -
             range
                 .per
                 .is_some()
-                .then(|| format!("{}{unit}{per}", shown(lower, upper))),
+                .then(|| axioval_ir::wording::concat(&[&shown(lower, upper), &unit, &per])),
         ),
-        Verdict::Undecided(bound) => Holds::Undecided(format!(
-            "{}{unit}{per} straddles the bound {bound} ({})",
-            shown(lower, upper),
-            match (range.decimals, &range.unit) {
-                (Some(_), Some((unit, _))) => format!("in `{unit}`"),
+        Verdict::Undecided(bound) => Holds::Undecided(message!(
+            "{upper}{unit}{per} straddles the bound {bound} ({unit_2})",
+            upper = shown(lower, upper),
+            unit,
+            per,
+            bound,
+            unit_2 = match (range.decimals, &range.unit) {
+                (Some(_), Some((unit, _))) => message!("in `{unit}`", unit),
                 (Some(_), None) => "unit-free".to_owned(),
                 (None, _) => "in canonical SI units".to_owned(),
             }
@@ -1454,9 +1494,9 @@ fn date_holds(dates: &Dates, value: &PropertyValue) -> Holds {
             return Holds::Yes;
         };
         match temporal_order(value, bound, dates.precision) {
-            None => Holds::Undecided(format!(
-                "{} is not a date or a date-time",
-                display(Some(value))
+            None => Holds::Undecided(message!(
+                "{value} is not a date or a date-time",
+                value = display(Some(value))
             )),
             Some(Err(why)) => Holds::Undecided(why),
             Some(Ok(None)) => Holds::Undecided(crate::support::INCOMPARABLE_DATES.to_owned()),
@@ -1609,10 +1649,11 @@ fn set_presence(matched: &Matches<'_>, include: bool, presence: Presence) -> Nam
         (true, Presence::Undefined, true) | (false, Presence::Defined, true) => {
             let (label, mut failure) = matched.failure(FORBIDDEN_SET, None, "");
             let count = matched.properties().len();
-            failure.shown = Some(format!(
-                "present with {count} propert{}",
-                if count == 1 { "y" } else { "ies" }
-            ));
+            failure.shown = Some(if count == 1 {
+                message!("present with {count} property", count)
+            } else {
+                message!("present with {count} properties", count)
+            });
             Some((label, failure))
         }
         _ => None,
@@ -1698,7 +1739,7 @@ fn matched_values(
                 let (label, mut failure) = matched.failure(
                     WRONG_VALUE,
                     Some(found),
-                    &format!("; required {}", condition.describe()),
+                    &message!("; required {describe}", describe = condition.describe()),
                 );
                 failure.quotient = quotient;
                 Some((label, failure))
@@ -1706,7 +1747,7 @@ fn matched_values(
             Holds::Yes if !include => Some(matched.failure(
                 FORBIDDEN_VALUE,
                 Some(found),
-                &format!(", which is {}", condition.describe()),
+                &message!(", which is {describe}", describe = condition.describe()),
             )),
             Holds::Undecided(why) => {
                 open.get_or_insert(why);

@@ -110,11 +110,7 @@ fn elevation_concept(context: &RuleContext<'_>, source: &SourceId) -> Result<Str
             let (reason, message) = axioval_engine::binding_reason(&error);
             (
                 reason,
-                format!(
-                    "storeys are ordered by their `{ELEVATION}` attribute, which needs exactly \
-                     one property concept named `{ELEVATION}` (its id or its external name): \
-                     {message}"
-                ),
+                message!("storeys are ordered by their `{ELEVATION}` attribute, which needs exactly one property concept named `{ELEVATION}` (its id or its external name): {message}", ELEVATION, message),
             )
         })
 }
@@ -138,7 +134,10 @@ pub(crate) fn storeys(
     if let Some(outcome) = outcomes.not_evaluated_outcomes().first() {
         return Err((
             outcome.reason().clone(),
-            format!("storey selection is undecided: {}", outcome.message()),
+            message!(
+                "storey selection is undecided: {message}",
+                message = outcome.message()
+            ),
         ));
     }
     ordered(context, &universe)
@@ -172,17 +171,17 @@ pub(crate) fn ordered(
         else {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "{} has no length Elevation ({})",
-                    storey.id,
-                    crate::support::display(resolved.value())
+                message!(
+                    "{storey} has no length Elevation ({resolved})",
+                    storey = storey.id,
+                    resolved = crate::support::display(resolved.value())
                 ),
             ));
         };
         if !value.is_finite() {
             return Err((
                 NotEvaluatedReason::InvalidEvidence,
-                format!("{} has a non-finite Elevation", storey.id),
+                message!("{storey} has a non-finite Elevation", storey = storey.id),
             ));
         }
         elevations.insert(storey.id.clone(), *value);
@@ -222,12 +221,11 @@ pub(crate) fn ends(
     let [storey] = reached.as_slice() else {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "{} reaches {} storeys through {}, so whether it is on the top or bottom \
-                 storey is unknown",
+            message!(
+                "{subject} reaches {reached_count} storeys through {relationship}, so whether it is on the top or bottom storey is unknown",
                 subject,
-                reached.len(),
-                traversal.relationship
+                reached_count = reached.len(),
+                relationship = traversal.relationship
             ),
         ));
     };
@@ -235,7 +233,10 @@ pub(crate) fn ends(
         storeys.elevations.get(storey),
         storeys.extremes.get(&storey.source),
     ) else {
-        return Err(invalid(format!("storey {storey} was not selected")));
+        return Err(invalid(message!(
+            "storey {storey} was not selected",
+            storey
+        )));
     };
     Ok((
         elevation.total_cmp(high).is_eq(),

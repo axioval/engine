@@ -70,9 +70,11 @@ impl IfcNetworkService {
         let index = build_index(self.release, &self.model, relationship)
             .map_err(|error| NetworkServiceError::Unavailable(error.to_string()))?;
         if let Some(absent) = index.absent.first() {
-            return Err(NetworkServiceError::Unavailable(format!(
-                "{} {} has no `{}`, so a port's connection is unknown",
-                absent.type_name, absent.instance, absent.attribute
+            return Err(NetworkServiceError::Unavailable(message!(
+                "{type_name} {instance} has no `{attribute}`, so a port's connection is unknown",
+                type_name = absent.type_name,
+                instance = absent.instance,
+                attribute = absent.attribute
             )));
         }
         Ok(Some(index))
@@ -81,7 +83,7 @@ impl IfcNetworkService {
     /// The flow direction `port` states through its `FlowDirection`.
     fn flow(&self, port: EntityId) -> Result<Option<FlowDirection>, NetworkServiceError> {
         let entity = self.model.get(port).ok_or_else(|| {
-            NetworkServiceError::Unavailable(format!("port {port} is not in the model"))
+            NetworkServiceError::Unavailable(message!("port {port} is not in the model", port))
         })?;
         let Some(slot) = self
             .release
@@ -99,16 +101,20 @@ impl IfcNetworkService {
                 "SINK" => Ok(Some(FlowDirection::Sink)),
                 "SOURCEANDSINK" => Ok(Some(FlowDirection::SourceAndSink)),
                 "NOTDEFINED" => Ok(Some(FlowDirection::NotDefined)),
-                other => Err(NetworkServiceError::Unavailable(format!(
-                    "port {port} states the flow direction `.{other}.`, which IFC does not define"
+                other => Err(NetworkServiceError::Unavailable(message!(
+                    "port {port} states the flow direction `.{other}.`, which IFC does not define",
+                    port,
+                    other
                 ))),
             },
-            Some(_) => Err(NetworkServiceError::Unavailable(format!(
-                "port {port}'s flow direction is no enumeration value"
+            Some(_) => Err(NetworkServiceError::Unavailable(message!(
+                "port {port}'s flow direction is no enumeration value",
+                port
             ))),
         }
     }
 
+    #[allow(clippy::too_many_lines)]
     fn read(&self) -> Result<DistributionNetwork, NetworkServiceError> {
         let schema = self.release.schema;
         let source = self.source().clone();
@@ -168,9 +174,11 @@ impl IfcNetworkService {
             for (relating, related) in &connected.forward {
                 for (other, instance) in related {
                     if !ports.contains_key(relating) || !ports.contains_key(other) {
-                        return Err(NetworkServiceError::Unavailable(format!(
-                            "IfcRelConnectsPorts {instance} connects {relating} and {other}, \
-                             which are not both ports"
+                        return Err(NetworkServiceError::Unavailable(message!(
+                            "IfcRelConnectsPorts {instance} connects {relating} and {other}, which are not both ports",
+                            instance,
+                            relating,
+                            other
                         )));
                     }
                     connections.push(PortConnection {
@@ -214,7 +222,10 @@ impl IfcNetworkService {
     /// The element an `IfcRelConnectsPorts` names as realizing it.
     fn realizing(&self, instance: EntityId) -> Result<Option<ObjectId>, NetworkServiceError> {
         let entity = self.model.get(instance).ok_or_else(|| {
-            NetworkServiceError::Unavailable(format!("relationship {instance} is not in the model"))
+            NetworkServiceError::Unavailable(message!(
+                "relationship {instance} is not in the model",
+                instance
+            ))
         })?;
         let slot = self
             .release
@@ -227,8 +238,9 @@ impl IfcNetworkService {
             Some(Value::Ref(element)) if self.model.get(*element).is_some() => {
                 self.object(*element).map(Some)
             }
-            Some(_) => Err(NetworkServiceError::Unavailable(format!(
-                "IfcRelConnectsPorts {instance} names a realizing element that is not in the model"
+            Some(_) => Err(NetworkServiceError::Unavailable(message!(
+                "IfcRelConnectsPorts {instance} names a realizing element that is not in the model",
+                instance
             ))),
         }
     }

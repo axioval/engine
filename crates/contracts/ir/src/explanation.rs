@@ -56,12 +56,12 @@ impl ExplanationEntry {
     #[must_use]
     pub fn describe(&self) -> String {
         let name = match &self.label {
-            Some(label) => format!("{label} ({})", self.path),
-            None => format!("{} ({})", self.path, self.kind),
+            Some(label) => message!("{label} ({path})", label, path = self.path),
+            None => message!("{path} ({kind})", path = self.path, kind = self.kind),
         };
         match (&self.value, &self.not_evaluated) {
-            (Some(value), _) => format!("{name} = {value}"),
-            (None, Some(why)) => format!("{name}: not evaluated, {why}"),
+            (Some(value), _) => message!("{name} = {value}", name, value),
+            (None, Some(why)) => message!("{name}: not evaluated, {why}", name, why),
             (None, None) => name,
         }
     }

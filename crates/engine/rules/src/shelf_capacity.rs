@@ -92,7 +92,11 @@ fn measure(
     let (doors, door_evidence) = index.reaching(space).map_err(|why| {
         (
             NotEvaluatedReason::IncompleteEvidence,
-            format!("the doors and openings of {space} are unknown: {why}"),
+            message!(
+                "the doors and openings of {space} are unknown: {why}",
+                space,
+                why
+            ),
         )
     })?;
     let request = LinearQuantityRequest::new(

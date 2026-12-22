@@ -18,6 +18,7 @@
 //! for a pair penetrating past its tolerance, which an intersection
 //! needs), and the pair's group key.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
 
 use axioval_engine::{
@@ -58,9 +59,9 @@ impl MeasuredProvider for ClashPairs {
         _object: &ObjectId,
         _context: &RuleContext<'_>,
     ) -> Result<Measurement, PropertyResolutionError> {
-        Err(PropertyResolutionError::MissingService(format!(
-            "`{}` is a member list of the project",
-            call.name()
+        Err(PropertyResolutionError::MissingService(message!(
+            "`{call}` is a member list of the project",
+            call = call.name()
         )))
     }
 
@@ -99,7 +100,11 @@ pub(crate) fn measure(
         .map_err(|error| {
             (
                 reason(error),
-                format!("proximity to {counterpart} could not be measured: {error}"),
+                message!(
+                    "proximity to {counterpart} could not be measured: {error}",
+                    counterpart,
+                    error
+                ),
             )
         })
 }
@@ -153,9 +158,10 @@ fn objects(
             crate::measured_kinds::every_object_of_kinds(context, call, key)
                 .map(|found| found.into_iter().collect())
         }
-        _ => Err(PropertyResolutionError::InvalidArgument(format!(
-            "`{}` names no `{key}`",
-            call.name()
+        _ => Err(PropertyResolutionError::InvalidArgument(message!(
+            "`{call}` names no `{key}`",
+            call = call.name(),
+            key
         ))),
     }
 }
@@ -462,14 +468,18 @@ impl Judging<'_, '_> {
         // The intersection's reach, as the tolerances declare it.
         let mut reach = String::new();
         if profile.horizontal_tolerance > 0.0 || profile.vertical_tolerance > 0.0 {
-            reach = format!(
-                ", reaching {} in plan and {} vertically",
-                described(extents.map(|extents| extents.horizontal())),
-                described(extents.map(|extents| extents.vertical()))
+            reach = message!(
+                ", reaching {horizontal} in plan and {vertical} vertically",
+                horizontal = described(extents.map(|extents| extents.horizontal())),
+                vertical = described(extents.map(|extents| extents.vertical()))
             );
         }
         if profile.volume_tolerance > 0.0 {
-            reach = format!("{reach}, sharing {}", described_volume(shared));
+            reach = message!(
+                "{reach}, sharing {shared}",
+                reach,
+                shared = described_volume(shared)
+            );
         }
         put(&mut fields, "reach", reach);
         // What two duplicates differ in, read only where the pair may be
@@ -662,7 +672,10 @@ fn matrix_pairs(
             members.open(
                 subject,
                 &NotEvaluatedReason::InvalidEvidence,
-                format!("the pair with {counterpart} names an object outside the project"),
+                message!(
+                    "the pair with {counterpart} names an object outside the project",
+                    counterpart
+                ),
             );
             continue;
         };
@@ -730,10 +743,12 @@ fn matrix_pairs(
                 // source: keep the message free of object names, so the
                 // runtime reports it once per source.
                 let message = if reason == NotEvaluatedReason::NotRecorded {
-                    format!("the clash matrix cell cannot be chosen: {message}")
+                    message!("the clash matrix cell cannot be chosen: {message}", message)
                 } else {
-                    format!(
-                        "the clash matrix cell for the pair with {counterpart} cannot be chosen: {message}"
+                    message!(
+                        "the clash matrix cell for the pair with {counterpart} cannot be chosen: {message}",
+                        counterpart,
+                        message
                     )
                 };
                 members.open(subject, &reason, message);
@@ -747,9 +762,10 @@ fn matrix_pairs(
                 members.open(
                     subject,
                     &NotEvaluatedReason::InvalidDeclaration,
-                    format!(
-                        "clash matrix {} cover the pair with {counterpart} equally",
-                        names.join(" and ")
+                    message!(
+                        "clash matrix {names} cover the pair with {counterpart} equally",
+                        names = names.listed(" and "),
+                        counterpart
                     ),
                 );
                 continue;
@@ -780,7 +796,10 @@ fn matrix_pairs(
         exclusion(&mut member.fields, &excluded, counterpart);
         member.fields.insert(
             "cell",
-            text(format!(" (clash matrix {})", covering.name(index))),
+            text(message!(
+                " (clash matrix {index})",
+                index = covering.name(index)
+            )),
         );
         if let Some(severity) = &covering.severity {
             member.fields.insert("severity", text(label(severity)));
@@ -848,7 +867,11 @@ impl<'r> CaseJudge<'r> {
                 let placed = service.object_frame(object).map_err(|error| {
                     (
                         NotEvaluatedReason::IncompleteEvidence,
-                        format!("the axes of {object} cannot be read: {error}"),
+                        message!(
+                            "the axes of {object} cannot be read: {error}",
+                            object,
+                            error
+                        ),
                     )
                 })?;
                 let frame = placed.frame();
@@ -917,20 +940,24 @@ impl<'r> CaseJudge<'r> {
                     };
                     (
                         holds,
-                        format!(
-                            "{} case {case} ({:.4} m): {} along the axes of {body}",
-                            declared.kind.name(),
-                            declared.tolerance,
-                            described_extent(extent)
+                        message!(
+                            "{kind} case {case} ({tolerance:.4} m): {extent} along the axes of {body}",
+                            kind = declared.kind.name(),
+                            case,
+                            tolerance = declared.tolerance,
+                            extent = described_extent(extent),
+                            body
                         ),
                     )
                 }
                 Err((_, message)) => (
                     Holds::Unknown,
-                    format!(
-                        "{} case {case} ({:.4} m): {message}",
-                        declared.kind.name(),
-                        declared.tolerance
+                    message!(
+                        "{kind} case {case} ({tolerance:.4} m): {message}",
+                        kind = declared.kind.name(),
+                        case,
+                        tolerance = declared.tolerance,
+                        message
                     ),
                 ),
             };
@@ -948,9 +975,9 @@ impl<'r> CaseJudge<'r> {
             note: if notes.is_empty() {
                 String::new()
             } else {
-                format!(
-                    ", or whether a tolerance case excuses it: {}",
-                    notes.join("; ")
+                message!(
+                    ", or whether a tolerance case excuses it: {notes}",
+                    notes = notes.listed("; ")
                 )
             },
             evidence,
@@ -975,8 +1002,9 @@ impl<'r> CaseJudge<'r> {
                 .map_err(|error| {
                     (
                         reason(error),
-                        format!(
-                            "its extents along the elements' axes could not be measured: {error}"
+                        message!(
+                            "its extents along the elements' axes could not be measured: {error}",
+                            error
                         ),
                     )
                 })?;

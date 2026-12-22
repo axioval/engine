@@ -466,7 +466,7 @@ pub(crate) fn words(shape: &PlacementShape, measured: &Measured, unreached: bool
         let shown = if low == high {
             low
         } else {
-            format!("between {low} and {high}")
+            message!("between {low} and {high}", low, high)
         };
         let _ = write!(words, "{separator}the free floor is {shown} m²");
     }
@@ -489,5 +489,5 @@ pub(crate) fn words(shape: &PlacementShape, measured: &Measured, unreached: bool
 /// An area as the templates show one.
 #[cfg(feature = "parity-reference")]
 fn area(value: f64) -> String {
-    format!("{}", (value * 1e4).round() / 1e4)
+    axioval_ir::wording::number_text((value * 1e4).round() / 1e4)
 }

@@ -130,8 +130,9 @@ impl CoverageRequest {
         blockers: Vec<Participant>,
     ) -> Result<Self, PlanAreaError> {
         if !range_metres.is_finite() || range_metres < 0.0 {
-            return Err(PlanAreaError::Unavailable(format!(
-                "a range of {range_metres} m is not a non-negative length"
+            return Err(PlanAreaError::Unavailable(message!(
+                "a range of {range_metres} m is not a non-negative length",
+                range_metres
             )));
         }
         let sources = merged(sources);
@@ -141,17 +142,18 @@ impl CoverageRequest {
                 .any(|participant| participant.object() == object)
         };
         if named(&sources, &subject) || named(&blockers, &subject) {
-            return Err(PlanAreaError::Unavailable(format!(
-                "{subject} cannot cover or block its own footprint"
+            return Err(PlanAreaError::Unavailable(message!(
+                "{subject} cannot cover or block its own footprint",
+                subject
             )));
         }
         if let Some(both) = sources
             .iter()
             .find(|source| named(&blockers, source.object()))
         {
-            return Err(PlanAreaError::Unavailable(format!(
-                "{} is both a source and a blocker",
-                both.object()
+            return Err(PlanAreaError::Unavailable(message!(
+                "{object} is both a source and a blocker",
+                object = both.object()
             )));
         }
         Ok(Self {
@@ -184,8 +186,11 @@ impl CoverageRequest {
     ) -> Result<Self, PlanAreaError> {
         for (source, (least, most)) in &ranges {
             if !(least.is_finite() && most.is_finite() && 0.0 <= *least && least <= most) {
-                return Err(PlanAreaError::Unavailable(format!(
-                    "the range of {source}, {least} to {most} m, is no non-negative length"
+                return Err(PlanAreaError::Unavailable(message!(
+                    "the range of {source}, {least} to {most} m, is no non-negative length",
+                    source,
+                    least,
+                    most
                 )));
             }
         }
@@ -212,17 +217,18 @@ impl CoverageRequest {
         centres: Vec<(ObjectId, [f64; 2])>,
     ) -> Result<Self, PlanAreaError> {
         if self.reach != EffectReach::Disc {
-            return Err(PlanAreaError::Unavailable(format!(
-                "a {} effect reaches from the source's footprint, not from a stated centre",
-                self.reach.as_str()
+            return Err(PlanAreaError::Unavailable(message!(
+                "a {reach} effect reaches from the source's footprint, not from a stated centre",
+                reach = self.reach.as_str()
             )));
         }
         if let Some((source, _)) = centres
             .iter()
             .find(|(_, centre)| !centre.iter().all(|metres| metres.is_finite()))
         {
-            return Err(PlanAreaError::Unavailable(format!(
-                "the centre of {source} is not finite"
+            return Err(PlanAreaError::Unavailable(message!(
+                "the centre of {source} is not finite",
+                source
             )));
         }
         self.centres = self.per_source("centre", centres)?;
@@ -238,8 +244,9 @@ impl CoverageRequest {
         stated.sort_by(|a, b| a.0.cmp(&b.0));
         let asked = self.sources.iter().map(Participant::object);
         if !stated.iter().map(|(source, _)| source).eq(asked) {
-            return Err(PlanAreaError::Unavailable(format!(
-                "a {what} must be stated for every source of the request, once each"
+            return Err(PlanAreaError::Unavailable(message!(
+                "a {what} must be stated for every source of the request, once each",
+                what
             )));
         }
         Ok(stated.into_iter().map(|(_, value)| value).collect())
@@ -268,9 +275,9 @@ impl CoverageRequest {
         if matches!(self.reach, EffectReach::Grown | EffectReach::Disc)
             && !(connected.is_empty() && passages.is_empty())
         {
-            return Err(PlanAreaError::Unavailable(format!(
-                "a {} effect ignores walls, so it continues through no connection",
-                self.reach.as_str()
+            return Err(PlanAreaError::Unavailable(message!(
+                "a {reach} effect ignores walls, so it continues through no connection",
+                reach = self.reach.as_str()
             )));
         }
         let connected = merged(connected);
@@ -288,9 +295,9 @@ impl CoverageRequest {
             .chain(&passages)
             .find(|participant| taken(participant.object()))
         {
-            return Err(PlanAreaError::Unavailable(format!(
-                "{} cannot be a connection and the subject, a source or a blocker",
-                clash.object()
+            return Err(PlanAreaError::Unavailable(message!(
+                "{object} cannot be a connection and the subject, a source or a blocker",
+                object = clash.object()
             )));
         }
         if let Some(both) = connected.iter().find(|space| {
@@ -298,9 +305,9 @@ impl CoverageRequest {
                 .iter()
                 .any(|passage| passage.object() == space.object())
         }) {
-            return Err(PlanAreaError::Unavailable(format!(
-                "{} is both a connected space and a passage",
-                both.object()
+            return Err(PlanAreaError::Unavailable(message!(
+                "{object} is both a connected space and a passage",
+                object = both.object()
             )));
         }
         self.connected = connected;
@@ -512,10 +519,10 @@ pub(crate) fn check_answer(
     answer: &CoverageEvidence,
 ) -> Result<(), PlanAreaError> {
     if answer.subject() != request.subject() {
-        return Err(PlanAreaError::Unavailable(format!(
-            "coverage of {} was returned for {}",
-            answer.subject(),
-            request.subject()
+        return Err(PlanAreaError::Unavailable(message!(
+            "coverage of {subject} was returned for {subject_2}",
+            subject = answer.subject(),
+            subject_2 = request.subject()
         )));
     }
     let answered = answer.effects().iter().map(|(object, _)| object);

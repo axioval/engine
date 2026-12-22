@@ -54,7 +54,10 @@ impl RuleCapability for UnclassifiedObject {
         if !classifications.contains(id) {
             return CapabilityEvaluation::not_evaluated(
                 NotEvaluatedReason::InvalidDeclaration,
-                format!("unclassified-object: the ruleset declares no classification `{id}`"),
+                message!(
+                    "unclassified-object: the ruleset declares no classification `{id}`",
+                    id
+                ),
             );
         }
         let (selected, mut evaluation) = select_objects(context, &rule.selector);
@@ -64,7 +67,7 @@ impl RuleCapability for UnclassifiedObject {
                 Some(ClassOutcome::Unclassified) => evaluation.push_finding(finding(
                     rule,
                     &object.id,
-                    format!("unclassified: no row of classification `{id}` matches"),
+                    message!("unclassified: no row of classification `{id}` matches", id),
                     vec![Evidence::exact(
                         object.id.source.clone(),
                         format!("{CLASSIFICATION_SET}/{id}#no-row"),
@@ -81,7 +84,11 @@ impl RuleCapability for UnclassifiedObject {
                 None => evaluation.push_object_not_evaluated(
                     object.id.clone(),
                     NotEvaluatedReason::InvalidEvidence,
-                    format!("classification `{id}` did not classify {}", object.id),
+                    message!(
+                        "classification `{id}` did not classify {object}",
+                        id,
+                        object = object.id
+                    ),
                 ),
             }
         }

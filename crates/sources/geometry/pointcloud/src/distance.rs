@@ -146,9 +146,10 @@ fn not_alone(index: &ScanIndex, at: Vector, spacing: f64) -> Result<(), PointClo
         },
     );
     if count < 2 {
-        return Err(PointCloudError::Sparse(format!(
-            "the point nearest the body stands alone within {near} m, so nothing was scanned \
-             there at a spacing of {spacing} m"
+        return Err(PointCloudError::Sparse(message!(
+            "the point nearest the body stands alone within {near} m, so nothing was scanned there at a spacing of {spacing} m",
+            near,
+            spacing
         )));
     }
     Ok(())

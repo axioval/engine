@@ -1,6 +1,7 @@
 //! Information takeoff: the selection counted, and stated, measured and
 //! related values aggregated per group of objects.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 
 use axioval_engine::{
@@ -142,7 +143,7 @@ impl RuleCapability for QuantityTakeoff {
             Err((reason, message)) => {
                 return CapabilityEvaluation::not_evaluated(
                     reason,
-                    format!("quantity-takeoff: {message}"),
+                    message!("quantity-takeoff: {message}", message),
                 );
             }
         };
@@ -171,7 +172,7 @@ impl RuleCapability for QuantityTakeoff {
             Err(error) => {
                 return CapabilityEvaluation::not_evaluated(
                     NotEvaluatedReason::InvalidEvidence,
-                    format!("quantity-takeoff: {error}"),
+                    message!("quantity-takeoff: {error}", error),
                 );
             }
         };
@@ -200,8 +201,9 @@ impl Aggregate {
             "mean" => Self::Mean,
             "values" => Self::Values,
             other => {
-                return Err(invalid(format!(
-                    "aggregate `{other}` is unsupported; use sum, min, max, mean or values"
+                return Err(invalid(message!(
+                    "aggregate `{other}` is unsupported; use sum, min, max, mean or values",
+                    other
                 )));
             }
         })
@@ -288,9 +290,10 @@ impl Computed {
                     parts.get(part).cloned().unwrap_or(Cell::Absent)
                 }
                 (Read::Parts(Ok(_)), None) => Cell::Absent,
-                (Read::Parts(Err((reason, message))), _) => {
-                    Cell::Unreadable(reason.clone(), format!("cannot be read ({message})"))
-                }
+                (Read::Parts(Err((reason, message))), _) => Cell::Unreadable(
+                    reason.clone(),
+                    message!("cannot be read ({message})", message),
+                ),
             };
             let value: ColumnValue = match cell {
                 Cell::Number {
@@ -312,14 +315,18 @@ impl Computed {
                     } else {
                         Err((
                             NotEvaluatedReason::InvalidEvidence,
-                            format!("is stated as {}, not in {}", kind_text(kind), input.unit),
+                            message!(
+                                "is stated as {kind}, not in {unit}",
+                                kind = kind_text(kind),
+                                unit = input.unit
+                            ),
                         ))
                     }
                 }
                 Cell::Absent => Ok(Value::Null),
                 Cell::Text(texts) => Err((
                     NotEvaluatedReason::InvalidEvidence,
-                    format!("states `{}`, not a number", texts.join(", ")),
+                    message!("states `{texts}`, not a number", texts = texts.listed(", ")),
                 )),
                 Cell::Unreadable(reason, why) => Err((reason, why)),
             };
@@ -335,7 +342,10 @@ impl Computed {
             ),
             Ok(other) => Cell::Unreadable(
                 NotEvaluatedReason::InvalidEvidence,
-                format!("cannot be computed: it is {}, not a number", other.kind()),
+                message!(
+                    "cannot be computed: it is {kind}, not a number",
+                    kind = other.kind()
+                ),
             ),
             Err((reason, why)) => Cell::Unreadable(reason, why),
         }
@@ -400,7 +410,11 @@ impl Measure<'_> {
                 ..
             } if !unit.takes(dimension) => Cell::Unreadable(
                 NotEvaluatedReason::InvalidEvidence,
-                format!("is stated in {}, not {unit}", dimension.unit_symbol()),
+                message!(
+                    "is stated in {unit_symbol}, not {unit}",
+                    unit_symbol = dimension.unit_symbol(),
+                    unit
+                ),
             ),
             Cell::Number {
                 lower,
@@ -418,7 +432,7 @@ impl Measure<'_> {
                 } else {
                     Cell::Unreadable(
                         NotEvaluatedReason::InvalidEvidence,
-                        format!("is a plain number, not {unit}"),
+                        message!("is a plain number, not {unit}", unit),
                     )
                 }
             }
@@ -571,9 +585,10 @@ impl Member {
             (Read::Parts(Ok(parts)), Some(part)) => {
                 parts.get(part).cloned().unwrap_or(Cell::Absent)
             }
-            (Read::Parts(Err((reason, message))), _) => {
-                Cell::Unreadable(reason.clone(), format!("cannot be read ({message})"))
-            }
+            (Read::Parts(Err((reason, message))), _) => Cell::Unreadable(
+                reason.clone(),
+                message!("cannot be read ({message})", message),
+            ),
             (Read::Parts(Ok(_)), None) => Cell::Absent,
         }
     }
@@ -595,16 +610,21 @@ impl Member {
                 )),
                 Cell::Text(texts) if numeric => Some((
                     NotEvaluatedReason::InvalidEvidence,
-                    format!("states `{}`, not a number or quantity", texts.join(", ")),
+                    message!(
+                        "states `{texts}`, not a number or quantity",
+                        texts = texts.listed(", ")
+                    ),
                 )),
                 _ => None,
             };
             if let Some((reason, why)) = why {
                 problems.push((
                     reason,
-                    format!(
-                        "`{}` {why}, so its group's `{}` is unknown",
-                        field.what, field.name
+                    message!(
+                        "`{what}` {why}, so its group's `{field}` is unknown",
+                        what = field.what,
+                        why,
+                        field = field.name
                     ),
                 ));
             }
@@ -615,11 +635,11 @@ impl Member {
                 .into_iter()
                 .map(|(_, message)| message)
                 .collect::<Vec<_>>()
-                .join("; ");
+                .listed("; ");
             evaluation.push_object_not_evaluated(
                 self.object.clone(),
                 reason,
-                format!("quantity-takeoff: {message}"),
+                message!("quantity-takeoff: {message}", message),
             );
         }
     }
@@ -634,11 +654,7 @@ impl Field {
         {
             evaluation.push_not_evaluated(
                 NotEvaluatedReason::InvalidEvidence,
-                format!(
-                    "quantity-takeoff: `{}` is stated in dB, and levels are logarithmic, so no \
-                     sum or mean of `{}` is reported",
-                    self.what, self.name
-                ),
+                message!("quantity-takeoff: `{what}` is stated in dB, and levels are logarithmic, so no sum or mean of `{name}` is reported", what = self.what, name = self.name),
             );
         }
     }
@@ -656,23 +672,25 @@ impl<'a> Declaration<'a> {
             let name = parameters.string(&format!("{key}_name"))?;
             let Some(property) = property else {
                 if path.is_some() || name.is_some() {
-                    return Err(invalid(format!(
-                        "`{key}_path` or `{key}_name` without `{key}`"
+                    return Err(invalid(message!(
+                        "`{key}_path` or `{key}_name` without `{key}`",
+                        key
                     )));
                 }
                 continue;
             };
             if levels.len() + 1 != n {
-                return Err(invalid(format!(
-                    "`{key}` is declared without `group_{}`",
-                    levels.len() + 1
+                return Err(invalid(message!(
+                    "`{key}` is declared without `group_{levels}`",
+                    key,
+                    levels = levels.len() + 1
                 )));
             }
             let path = match path {
                 None => Vec::new(),
                 Some(path) => {
                     Traversal::path(path).map_err(|(reason, message)| {
-                        (reason, format!("`{key}_path`: {message}"))
+                        (reason, message!("`{key}_path`: {message}", key, message))
                     })?;
                     path.to_vec()
                 }
@@ -720,8 +738,9 @@ impl<'a> Declaration<'a> {
             })
             .collect();
         declaration.empty_table(rule, &fields).map_err(|error| {
-            invalid(format!(
-                "{error}; name the columns with `group_<n>_name` or `measure_<n>_name`"
+            invalid(message!(
+                "{error}; name the columns with `group_<n>_name` or `measure_<n>_name`",
+                error
             ))
         })?;
         Ok(declaration)
@@ -744,7 +763,7 @@ impl<'a> Declaration<'a> {
             Selection::NotEvaluated(reason, message) => {
                 problems.push((
                     reason,
-                    format!("whether it is selected is undecided ({message}), so it may or may not count"),
+                    message!("whether it is selected is undecided ({message}), so it may or may not count", message),
                 ));
                 false
             }
@@ -754,7 +773,10 @@ impl<'a> Declaration<'a> {
             Err((reason, message)) => {
                 problems.push((
                     reason,
-                    format!("its group cannot be read ({message}), so it may count in any group"),
+                    message!(
+                        "its group cannot be read ({message}), so it may count in any group",
+                        message
+                    ),
                 ));
                 None
             }
@@ -784,9 +806,10 @@ impl<'a> Declaration<'a> {
                     problems.extend(open.into_iter().map(|(reason, message)| {
                         (
                             reason,
-                            format!(
-                                "{message}, so its `{}` may or may not include it",
-                                measure.what
+                            message!(
+                                "{message}, so its `{what}` may or may not include it",
+                                message,
+                                what = measure.what
                             ),
                         )
                     }));
@@ -841,7 +864,10 @@ impl<'a> Declaration<'a> {
             };
             for part in parts {
                 let (name, what) = match &part {
-                    Some(part) => (measure.part_name(part), format!("{} {part}", measure.what)),
+                    Some(part) => (
+                        measure.part_name(part),
+                        message!("{what} {part}", what = measure.what, part),
+                    ),
                     None => (measure.name.clone(), measure.what.clone()),
                 };
                 let mut field = Field {
@@ -896,13 +922,7 @@ impl<'a> Declaration<'a> {
                             if field.aggregates.iter().any(|aggregate| aggregate.numeric()) {
                                 evaluation.push_not_evaluated(
                                 NotEvaluatedReason::InvalidEvidence,
-                                format!(
-                                    "quantity-takeoff: `{}` is stated as {} and as {}, so no `{}` is aggregated",
-                                    field.what,
-                                    kind_text(first),
-                                    kind_text(second),
-                                    field.name
-                                ),
+                                message!("quantity-takeoff: `{what}` is stated as {kind_text} and as {second}, so no `{field}` is aggregated", what = field.what, kind_text = kind_text(first), second = kind_text(second), field = field.name),
                             );
                             }
                             None
@@ -1029,16 +1049,18 @@ fn measures<'a>(parameters: &Parameters<'a>) -> Result<Vec<Measure<'a>>, Unavail
                 || expression.is_some()
                 || unit.is_some()
             {
-                return Err(invalid(format!(
-                    "a parameter of `{key}` is declared without `{key}` or `{key}_kind`"
+                return Err(invalid(message!(
+                    "a parameter of `{key}` is declared without `{key}` or `{key}_kind`",
+                    key
                 )));
             }
             continue;
         }
         if measures.len() + 1 != n {
-            return Err(invalid(format!(
-                "`{key}` is declared without `measure_{}`",
-                measures.len() + 1
+            return Err(invalid(message!(
+                "`{key}` is declared without `measure_{measures}`",
+                key,
+                measures = measures.len() + 1
             )));
         }
         let source = source(
@@ -1056,10 +1078,10 @@ fn measures<'a>(parameters: &Parameters<'a>) -> Result<Vec<Measure<'a>>, Unavail
         let unit = match unit {
             None => None,
             Some(text) => {
-                let (scale, unit) =
-                    parse_unit(text).map_err(|why| invalid(format!("`{key}_unit`: {why}")))?;
+                let (scale, unit) = parse_unit(text)
+                    .map_err(|why| invalid(message!("`{key}_unit`: {why}", key, why)))?;
                 unit.dimension()
-                    .map_err(|why| invalid(format!("`{key}_unit`: {why}")))?;
+                    .map_err(|why| invalid(message!("`{key}_unit`: {why}", key, why)))?;
                 Some((scale, unit))
             }
         };
@@ -1070,7 +1092,11 @@ fn measures<'a>(parameters: &Parameters<'a>) -> Result<Vec<Measure<'a>>, Unavail
             Source::Property(property) => (column_name(property.name), property.to_string()),
             Source::Related { property, path } => (
                 column_name(property.name),
-                format!("{property} via {}", path.relationship),
+                message!(
+                    "{property} via {relationship}",
+                    property,
+                    relationship = path.relationship
+                ),
             ),
             Source::BoundaryArea(_) => ("boundary_area".to_owned(), "boundary area".to_owned()),
             Source::PropertySet(set) => (String::new(), (*set).to_owned()),
@@ -1085,8 +1111,9 @@ fn measures<'a>(parameters: &Parameters<'a>) -> Result<Vec<Measure<'a>>, Unavail
         };
         let name = name.map_or(default_name, str::to_owned);
         if name.is_empty() && !matches!(source, Source::PropertySet(_)) {
-            return Err(invalid(format!(
-                "`{key}` gives no column name; declare `{key}_name`"
+            return Err(invalid(message!(
+                "`{key}` gives no column name; declare `{key}_name`",
+                key
             )));
         }
         measures.push(Measure {
@@ -1109,10 +1136,9 @@ fn levels_not_added(measures: &[Measure<'_>]) -> Result<(), Unavailable> {
         .enumerate()
         .find(|(_, measure)| measure.adds_levels())
     {
-        return Err(invalid(format!(
-            "`measure_{}` is stated in dB: levels are logarithmic and are not summed or \
-             averaged; declare its aggregates as min, max or values",
-            index + 1
+        return Err(invalid(message!(
+            "`measure_{index}` is stated in dB: levels are logarithmic and are not summed or averaged; declare its aggregates as min, max or values",
+            index = index + 1
         )));
     }
     Ok(())
@@ -1128,7 +1154,14 @@ fn bind_computed(mut measures: Vec<Measure<'_>>) -> Result<Vec<Measure<'_>>, Una
         };
         let written = *written;
         let key = format!("measure_{}_expression", at + 1);
-        let refuse = |why: String| invalid(format!("`{key}` {}: {why}", written.shown()));
+        let refuse = |why: String| {
+            invalid(message!(
+                "`{key}` {written}: {why}",
+                key,
+                written = written.shown(),
+                why
+            ))
+        };
         let (expression, inputs, unit) = {
             let declared = &measures;
             let resolve = |name: &str| input_of(declared, at, name).map(|(_, _, unit)| unit);
@@ -1167,7 +1200,7 @@ fn input_of(
     name: &str,
 ) -> Result<(usize, Option<String>, Unit), String> {
     if measures[at].name == name {
-        return Err(format!("`{name}` is the computed column itself"));
+        return Err(message!("`{name}` is the computed column itself", name));
     }
     for (index, measure) in measures.iter().enumerate() {
         if index == at {
@@ -1189,12 +1222,13 @@ fn input_of(
         }
         let unit = match (&measure.source, &measure.unit) {
             (Source::PropertySet(_), _) => {
-                return Err(format!(
-                    "`{name}` expands into one column per property, which an expression cannot name"
+                return Err(message!(
+                    "`{name}` expands into one column per property, which an expression cannot name",
+                    name
                 ));
             }
             (Source::Computed { .. }, _) if index > at => {
-                return Err(format!("`{name}` is computed after this column"));
+                return Err(message!("`{name}` is computed after this column", name));
             }
             (_, Some((_, unit))) => unit.clone(),
             (Source::BoundaryArea(_), None) => Unit::of(Some(QuantityDimension::Area)),
@@ -1202,15 +1236,16 @@ fn input_of(
                 Unit::of(measured_kind(*property))
             }
             _ => {
-                return Err(format!(
-                    "the unit of `{name}` is unknown; declare `measure_{}_unit`",
-                    index + 1
+                return Err(message!(
+                    "the unit of `{name}` is unknown; declare `measure_{index}_unit`",
+                    name,
+                    index = index + 1
                 ));
             }
         };
         return Ok((index, None, unit));
     }
-    Err(format!("`{name}` names no column"))
+    Err(message!("`{name}` names no column", name))
 }
 
 /// The unit a number column of `measure` names: its own where it counts a
@@ -1247,14 +1282,24 @@ fn source<'a>(key: &str, kind: &str, declared: Declared<'a>) -> Result<Source<'a
     } = declared;
     let unused = |what: &str, present: bool| -> Result<(), Unavailable> {
         if present {
-            Err(invalid(format!(
-                "`{key}{what}` does not apply to a `{kind}` column"
+            Err(invalid(message!(
+                "`{key}{what}` does not apply to a `{kind}` column",
+                key,
+                what,
+                kind
             )))
         } else {
             Ok(())
         }
     };
-    let required = |what: &str| invalid(format!("a `{kind}` column requires `{key}{what}`"));
+    let required = |what: &str| {
+        invalid(message!(
+            "a `{kind}` column requires `{key}{what}`",
+            kind,
+            key,
+            what
+        ))
+    };
     if kind != "computed" {
         unused("_expression", expression.is_some())?;
     }
@@ -1271,8 +1316,9 @@ fn source<'a>(key: &str, kind: &str, declared: Declared<'a>) -> Result<Source<'a
                 Source::Property(property)
             } else {
                 let path = path.ok_or_else(|| required("_path"))?;
-                let path = Traversal::path(path)
-                    .map_err(|(reason, message)| (reason, format!("`{key}_path`: {message}")))?;
+                let path = Traversal::path(path).map_err(|(reason, message)| {
+                    (reason, message!("`{key}_path`: {message}", key, message))
+                })?;
                 Source::Related { property, path }
             }
         }
@@ -1288,7 +1334,7 @@ fn source<'a>(key: &str, kind: &str, declared: Declared<'a>) -> Result<Source<'a
             unused("_bounding", bounding.is_some())?;
             let set = set.ok_or_else(|| required("_property_set"))?;
             if set.trim().is_empty() {
-                return Err(invalid(format!("`{key}_property_set` is blank")));
+                return Err(invalid(message!("`{key}_property_set` is blank", key)));
             }
             Source::PropertySet(set)
         }
@@ -1310,8 +1356,11 @@ fn source<'a>(key: &str, kind: &str, declared: Declared<'a>) -> Result<Source<'a
             }
         }
         other => {
-            return Err(invalid(format!(
-                "`{key}_kind` `{other}` is unsupported; use {KINDS}"
+            return Err(invalid(message!(
+                "`{key}_kind` `{other}` is unsupported; use {KINDS}",
+                key,
+                other,
+                KINDS
             )));
         }
     })
@@ -1320,14 +1369,17 @@ fn source<'a>(key: &str, kind: &str, declared: Declared<'a>) -> Result<Source<'a
 /// The declared aggregates of the column `key`, each once.
 fn parse_aggregates(key: &str, names: &[String]) -> Result<Vec<Aggregate>, Unavailable> {
     if names.is_empty() {
-        return Err(invalid(format!("`{key}_aggregates` is empty")));
+        return Err(invalid(message!("`{key}_aggregates` is empty", key)));
     }
     let parsed = names
         .iter()
         .map(|name| Aggregate::parse(name.trim()))
         .collect::<Result<Vec<_>, _>>()?;
     if parsed.iter().collect::<BTreeSet<_>>().len() != parsed.len() {
-        return Err(invalid(format!("`{key}_aggregates` repeats an aggregate")));
+        return Err(invalid(message!(
+            "`{key}_aggregates` repeats an aggregate",
+            key
+        )));
     }
     Ok(parsed)
 }
@@ -1336,7 +1388,9 @@ fn parse_aggregates(key: &str, names: &[String]) -> Result<Vec<Aggregate>, Unava
 fn property_cell(context: &RuleContext<'_>, object: &Object, property: PropertyRef<'_>) -> Cell {
     match resolve(context, object, property) {
         Ok(resolved) => value_cell(resolved.value()),
-        Err((reason, message)) => Cell::Unreadable(reason, format!("cannot be read ({message})")),
+        Err((reason, message)) => {
+            Cell::Unreadable(reason, message!("cannot be read ({message})", message))
+        }
     }
 }
 
@@ -1381,7 +1435,7 @@ fn related_cell(
     let reached = match path.related(context, &object.id, universe) {
         Ok((reached, _)) => reached,
         Err((reason, message)) => {
-            return Cell::Unreadable(reason, format!("cannot be followed ({message})"));
+            return Cell::Unreadable(reason, message!("cannot be followed ({message})", message));
         }
     };
     if let (true, Some(kind)) = (reached.is_empty(), zero) {
@@ -1396,7 +1450,7 @@ fn related_cell(
         };
         match property_cell(context, holder, property) {
             Cell::Unreadable(reason, why) => {
-                return Cell::Unreadable(reason, format!("{why} on {id}"));
+                return Cell::Unreadable(reason, message!("{why} on {id}", why, id));
             }
             Cell::Absent => without.push(id),
             Cell::Text(found) => texts.extend(found),
@@ -1413,7 +1467,10 @@ fn related_cell(
     if let Some(id) = without.first() {
         return Cell::Unreadable(
             NotEvaluatedReason::IncompleteEvidence,
-            format!("has no value on {id}, so the values reached cannot be added"),
+            message!(
+                "has no value on {id}, so the values reached cannot be added",
+                id
+            ),
         );
     }
     let level = |cell: &Cell| {
@@ -1452,9 +1509,9 @@ fn related_cell(
         _ => {
             return Cell::Unreadable(
                 NotEvaluatedReason::InvalidEvidence,
-                format!(
-                    "is stated as {} on the objects reached, so they cannot be added",
-                    kinds.into_iter().collect::<Vec<_>>().join(" and as ")
+                message!(
+                    "is stated as {into_iter} on the objects reached, so they cannot be added",
+                    into_iter = kinds.into_iter().collect::<Vec<_>>().listed(" and as ")
                 ),
             );
         }
@@ -1492,7 +1549,10 @@ fn boundary_cell(
         Ok(coverage) => coverage,
         Err((reason, message)) => {
             return (
-                Cell::Unreadable(reason.clone(), format!("cannot be measured ({message})")),
+                Cell::Unreadable(
+                    reason.clone(),
+                    message!("cannot be measured ({message})", message),
+                ),
                 Vec::new(),
             );
         }
@@ -1507,9 +1567,10 @@ fn boundary_cell(
             return (
                 Cell::Unreadable(
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "cannot be measured: boundary {} bounds against {element}, which is not in the model",
-                        boundary.boundary()
+                    message!(
+                        "cannot be measured: boundary {boundary} bounds against {element}, which is not in the model",
+                        boundary = boundary.boundary(),
+                        element
                     ),
                 ),
                 Vec::new(),
@@ -1521,10 +1582,7 @@ fn boundary_cell(
             Selection::NotEvaluated(reason, message) => {
                 open.push((
                     reason,
-                    format!(
-                        "whether boundary {}'s element {element} is of the kind is undecided ({message})",
-                        boundary.boundary()
-                    ),
+                    message!("whether boundary {boundary}'s element {element} is of the kind is undecided ({message})", boundary = boundary.boundary(), element, message),
                 ));
                 false
             }
@@ -1533,9 +1591,9 @@ fn boundary_cell(
             return (
                 Cell::Unreadable(
                     NotEvaluatedReason::InvalidEvidence,
-                    format!(
-                        "cannot be measured: boundary {} lies on no face of the space's body",
-                        boundary.boundary()
+                    message!(
+                        "cannot be measured: boundary {boundary} lies on no face of the space's body",
+                        boundary = boundary.boundary()
                     ),
                 ),
                 Vec::new(),
@@ -1594,7 +1652,7 @@ fn profile_parts(
                 Cell::number(value, value, Some(kind), true)
             }
             Err((reason, message)) => {
-                Cell::Unreadable(reason, format!("cannot be read ({message})"))
+                Cell::Unreadable(reason, message!("cannot be read ({message})", message))
             }
         };
         parts.insert(column.to_owned(), cell);
@@ -1653,7 +1711,7 @@ fn listed(sure: &[Cell], maybe: &[Cell]) -> ReportValue {
     if texts.is_empty() {
         ReportValue::text("-")
     } else {
-        ReportValue::text(texts.into_iter().collect::<Vec<_>>().join(", "))
+        ReportValue::text(texts.into_iter().collect::<Vec<_>>().listed(", "))
     }
 }
 
@@ -1666,7 +1724,7 @@ fn number_text(lower: f64, upper: f64, kind: Kind) -> String {
         format!("{lower}..{upper}")
     };
     match kind {
-        Some(dimension) => format!("{number} {}", dimension.unit_symbol()),
+        Some(dimension) => axioval_ir::wording::quantity(number, dimension.unit_symbol()),
         None => number,
     }
 }
@@ -1771,7 +1829,10 @@ fn measured_kind(property: PropertyRef<'_>) -> Kind {
 
 fn kind_text(kind: Kind) -> String {
     match kind {
-        Some(dimension) => format!("a quantity in {}", dimension.unit_symbol()),
+        Some(dimension) => message!(
+            "a quantity in {unit_symbol}",
+            unit_symbol = dimension.unit_symbol()
+        ),
         None => "a plain number".to_owned(),
     }
 }

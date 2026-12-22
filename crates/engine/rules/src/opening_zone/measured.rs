@@ -287,10 +287,18 @@ impl MeasuredProvider for PlacementMeasures {
         context: &RuleContext<'_>,
     ) -> Result<Vec<MeasuredMember>, PropertyResolutionError> {
         let opening = context.project.object(object).ok_or_else(|| {
-            PropertyResolutionError::Unavailable(format!("{object} is not in the project"))
+            PropertyResolutionError::Unavailable(message!("{object} is not in the project", object))
         })?;
         Self::placements(call, opening, context).map_err(|(reason, why)| {
-            resolution_error((reason, format!("`{}` of {object}: {why}", call.name())))
+            resolution_error((
+                reason,
+                message!(
+                    "`{call}` of {object}: {why}",
+                    call = call.name(),
+                    object,
+                    why
+                ),
+            ))
         })
     }
 }

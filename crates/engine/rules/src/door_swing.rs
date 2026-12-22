@@ -17,6 +17,7 @@ use axioval_engine::{
     MetricPoint, NotEvaluatedReason, ObjectFrameServiceHandle, RuleContext, SweptDoor, SwingSector,
 };
 use axioval_ir::contract::Selector;
+use axioval_ir::wording::Listed as _;
 use axioval_ir::{Evidence, ObjectId};
 
 use crate::component_clearance::free_space_error;
@@ -63,9 +64,9 @@ impl Swings {
                 None => {
                     return Err((
                         outcome.reason().clone(),
-                        format!(
-                            "the door swing selection is undecided: {}",
-                            outcome.message()
+                        message!(
+                            "the door swing selection is undecided: {message}",
+                            message = outcome.message()
                         ),
                     ));
                 }
@@ -126,18 +127,18 @@ impl Swings {
             .maybe
             .iter()
             .map(|door| {
-                format!(
-                    "whether the swing of {} is subtracted is undecided",
-                    door.door()
+                message!(
+                    "whether the swing of {door} is subtracted is undecided",
+                    door = door.door()
                 )
             })
             .collect();
         why.extend(
             self.unknown
                 .iter()
-                .map(|(door, why)| format!("{door}: {why}")),
+                .map(|(door, why)| message!("{door}: {why}", door, why)),
         );
-        (!why.is_empty()).then(|| why.join("; "))
+        (!why.is_empty()).then(|| why.listed("; "))
     }
 }
 
@@ -170,7 +171,7 @@ pub(crate) fn leaves(
     frames.leaves(door).map_err(|error| {
         (
             reason(&error),
-            format!("the leaves of {door} are unknown: {error}"),
+            message!("the leaves of {door} are unknown: {error}", door, error),
         )
     })
 }
@@ -189,30 +190,36 @@ pub(crate) fn swing_side(leaves: &DoorLeaves) -> Result<[f64; 3], Unavailable> {
     let mut side: Option<[f64; 3]> = None;
     for leaf in leaves.hinged() {
         if leaf.motion() == LeafMotion::DoubleSwing {
-            return Err(incomplete(format!(
-                "{door} has a double-acting leaf, which swings to both sides"
+            return Err(incomplete(message!(
+                "{door} has a double-acting leaf, which swings to both sides",
+                door
             )));
         }
         let opening = leaf.opening().components();
         if opening[2].abs() > LEVEL {
-            return Err(incomplete(format!("{door} does not open horizontally")));
+            return Err(incomplete(message!(
+                "{door} does not open horizontally",
+                door
+            )));
         }
         match side {
             None => side = Some(opening),
             Some(known) => {
                 let agree = known[0] * opening[0] + known[1] * opening[1] + known[2] * opening[2];
                 if agree < 1.0 - LEVEL {
-                    return Err(incomplete(format!(
-                        "the leaves of {door} open towards different sides"
+                    return Err(incomplete(message!(
+                        "the leaves of {door} open towards different sides",
+                        door
                     )));
                 }
             }
         }
     }
     side.ok_or_else(|| {
-        incomplete(format!(
-            "{door} has no hinged leaf ({}), so it swings to no side",
-            leaves.operation()
+        incomplete(message!(
+            "{door} has no hinged leaf ({operation}), so it swings to no side",
+            door,
+            operation = leaves.operation()
         ))
     })
 }
@@ -231,18 +238,21 @@ pub(crate) fn handle(leaves: &DoorLeaves) -> Result<[f64; 3], Unavailable> {
             if closed[2].abs() > LEVEL {
                 return Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!("the leaf of {door} is not horizontal"),
+                    message!("the leaf of {door} is not horizontal", door),
                 ));
             }
             Ok(closed)
         }
         (None, _) => Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!("{door} has no hinged leaf, so it has no handle side"),
+            message!("{door} has no hinged leaf, so it has no handle side", door),
         )),
         (Some(_), Some(_)) => Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!("{door} has several hinged leaves, so its handle side is not one edge"),
+            message!(
+                "{door} has several hinged leaves, so its handle side is not one edge",
+                door
+            ),
         )),
     }
 }
@@ -266,7 +276,7 @@ impl Footprint {
             if along[2].abs() > LEVEL || open[2].abs() > LEVEL {
                 return Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!("a leaf of {door} does not tilt over a plan area"),
+                    message!("a leaf of {door} does not tilt over a plan area", door),
                 ));
             }
             // The tilt sweeps from its hinge out to its radius along the
@@ -288,7 +298,11 @@ impl Footprint {
             let region = ConvexPlanRegion::try_new(ring).map_err(|error| {
                 (
                     NotEvaluatedReason::InvalidEvidence,
-                    format!("the tilt of {door} is no convex region: {error}"),
+                    message!(
+                        "the tilt of {door} is no convex region: {error}",
+                        door,
+                        error
+                    ),
                 )
             })?;
             parts.push((region.clone(), region));
@@ -298,14 +312,21 @@ impl Footprint {
             else {
                 return Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!("a leaf of {door} does not swing in a horizontal plane"),
+                    message!(
+                        "a leaf of {door} does not swing in a horizontal plane",
+                        door
+                    ),
                 ));
             };
             let region = |ring| {
                 ConvexPlanRegion::try_new(ring).map_err(|error| {
                     (
                         NotEvaluatedReason::InvalidEvidence,
-                        format!("the swing of {door} is no convex region: {error}"),
+                        message!(
+                            "the swing of {door} is no convex region: {error}",
+                            door,
+                            error
+                        ),
                     )
                 })
             };
@@ -408,7 +429,11 @@ fn probe(
     let invalid = |error: axioval_engine::FreeSpaceError| {
         (
             NotEvaluatedReason::InvalidEvidence,
-            format!("a probe beside {door} cannot be placed: {error}"),
+            message!(
+                "a probe beside {door} cannot be placed: {error}",
+                door,
+                error
+            ),
         )
     };
     let forward = MetricDirection::try_new([open[0], open[1], 0.0]).map_err(invalid)?;
@@ -417,7 +442,11 @@ fn probe(
         MetricPoint::try_new(door.clone(), at).map_err(|error| {
             (
                 NotEvaluatedReason::InvalidEvidence,
-                format!("a probe beside {door} cannot be placed: {error}"),
+                message!(
+                    "a probe beside {door} cannot be placed: {error}",
+                    door,
+                    error
+                ),
             )
         })?,
         MetricDirection::try_new([fy, -fx, 0.0]).map_err(invalid)?,
@@ -434,7 +463,12 @@ fn probe(
             let (reason, message) = free_space_error(&error);
             Err((
                 reason,
-                format!("whether {space} lies beside {door} is unknown: {message}"),
+                message!(
+                    "whether {space} lies beside {door} is unknown: {message}",
+                    space,
+                    door,
+                    message
+                ),
             ))
         }
     }
@@ -482,9 +516,10 @@ pub(crate) fn relation(
     if !any {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "{door} has no hinged leaf ({}), so it swings into no space",
-                leaves.operation()
+            message!(
+                "{door} has no hinged leaf ({operation}), so it swings into no space",
+                door,
+                operation = leaves.operation()
             ),
         ));
     }

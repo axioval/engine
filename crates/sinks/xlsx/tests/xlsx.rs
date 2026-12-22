@@ -74,6 +74,7 @@ fn report() -> Report {
         ],
         not_evaluated: vec![NotEvaluated {
             explanation: None,
+            wording: None,
             rule_id: rule,
             scope: wall(2).into(),
             reason: NotEvaluatedReason::MissingService,

@@ -9,6 +9,7 @@
 //! GlobalId defects come from the same scan that decided which aliases the
 //! session's objects carry, so every missing alias has exactly one warning.
 
+use axioval_ir::wording::Listed as _;
 use std::sync::Arc;
 
 use crate::identity::{GlobalIdDefect, GlobalIds};
@@ -104,9 +105,11 @@ impl SourceIntegrityService for IfcIntegrity {
             .map(|real| IntegrityIssue {
                 code: REAL_WITHOUT_DECIMAL_POINT.into(),
                 severity: IntegritySeverity::Warning,
-                message: format!(
-                    "bytes {}..{}: {}; it is read as the real it spells",
-                    real.bytes.start, real.bytes.end, real.detail
+                message: message!(
+                    "bytes {start}..{end}: {detail}; it is read as the real it spells",
+                    start = real.bytes.start,
+                    end = real.bytes.end,
+                    detail = real.detail
                 ),
                 evidence: locator(format!(
                     "real-without-point:{}..{}",
@@ -138,11 +141,7 @@ impl SourceIntegrityService for IfcIntegrity {
                 issues.extend(index.absent.into_iter().map(|absent| IntegrityIssue {
                     code: ABSENT_REQUIRED_END.into(),
                     severity: IntegritySeverity::Warning,
-                    message: format!(
-                        "{} {} has no `{}`, which {} requires; it contributes no edge \
-                         through that end",
-                        absent.type_name, absent.instance, absent.attribute, self.release.label
-                    ),
+                    message: message!("{type_name} {instance} has no `{attribute}`, which {label} requires; it contributes no edge through that end", type_name = absent.type_name, instance = absent.instance, attribute = absent.attribute, label = self.release.label),
                     evidence: locator(format!(
                         "relationship-absent-end:{}:{}",
                         absent.instance, absent.attribute
@@ -166,10 +165,7 @@ impl IfcIntegrity {
                 GlobalIdDefect::Invalid { instance, found } => IntegrityIssue {
                     code: INVALID_GLOBAL_ID.into(),
                     severity: IntegritySeverity::Warning,
-                    message: format!(
-                        "{instance} has GlobalId {found}, which is not a valid 22-character \
-                         GlobalId; the object carries no GlobalId alias"
-                    ),
+                    message: message!("{instance} has GlobalId {found}, which is not a valid 22-character GlobalId; the object carries no GlobalId alias", instance, found),
                     evidence: locator(format!("global-id-invalid:{instance}")),
                 },
                 GlobalIdDefect::Duplicate {
@@ -177,14 +173,11 @@ impl IfcIntegrity {
                     instances,
                 } => {
                     let ids: Vec<String> = instances.iter().map(ToString::to_string).collect();
-                    let list = ids.join(", ");
+                    let list = ids.listed(", ");
                     IntegrityIssue {
                         code: DUPLICATE_GLOBAL_ID.into(),
                         severity: IntegritySeverity::Warning,
-                        message: format!(
-                            "GlobalId '{global_id}' is claimed by {list}; a GlobalId must be \
-                             unique, so none of them carries it as an alias"
-                        ),
+                        message: message!("GlobalId '{global_id}' is claimed by {list}; a GlobalId must be unique, so none of them carries it as an alias", global_id, list),
                         evidence: locator(format!(
                             "global-id-duplicate:{global_id}:{}",
                             ids.join(",")
@@ -204,7 +197,10 @@ impl IfcIntegrity {
         locator: &impl Fn(String) -> Evidence,
     ) -> Result<Vec<IntegrityIssue>, IntegrityError> {
         let unavailable = |error: ifc_systems::SchemaResolutionError| {
-            IntegrityError::Unavailable(format!("spatial and zone cardinality are unread: {error}"))
+            IntegrityError::Unavailable(message!(
+                "spatial and zone cardinality are unread: {error}",
+                error
+            ))
         };
         let (_, placement_anomalies) = spatial_placements(&self.model).map_err(unavailable)?;
         let (_, zone_anomalies) = zones(&self.model).map_err(unavailable)?;
@@ -219,10 +215,7 @@ impl IfcIntegrity {
                 } => Some(IntegrityIssue {
                     code: CONTAINED_TWICE.into(),
                     severity: IntegritySeverity::Warning,
-                    message: format!(
-                        "{element} is contained by both {first} and {second}; an element has \
-                         at most one containing spatial structure"
-                    ),
+                    message: message!("{element} is contained by both {first} and {second}; an element has at most one containing spatial structure", element, first, second),
                     evidence: locator(format!(
                         "spatial-contained-twice:{element}:{first}:{second}"
                     )),
@@ -235,10 +228,7 @@ impl IfcIntegrity {
                 } => Some(IntegrityIssue {
                     code: ZONE_MEMBER_NOT_SPATIAL.into(),
                     severity: IntegritySeverity::Warning,
-                    message: format!(
-                        "{relation} assigns {member} ({type_name}) to zone {zone}; a zone may \
-                         only group zones, spaces and spatial zones"
-                    ),
+                    message: message!("{relation} assigns {member} ({type_name}) to zone {zone}; a zone may only group zones, spaces and spatial zones", relation, member, type_name, zone),
                     evidence: locator(format!("zone-member:{relation}:{member}")),
                 }),
                 // Dangling references are the relationship scan's to report;

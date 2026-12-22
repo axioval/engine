@@ -20,6 +20,7 @@ mod kept;
 mod probe;
 mod within;
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -147,10 +148,13 @@ fn nearest_of(
         .fold(f64::INFINITY, f64::min);
     near.retain(|(space, _)| space.distance - space.within <= farthest + ON_SURFACE);
     if let Some((space, id)) = near.iter().find(|(space, _)| !space.sure) {
-        return Err(format!(
-            "whether space {id} lies within the tolerances of {subject} is undecided: its \
-                 surface is {:.6} m off in plan and {:.6} m in height, known within {:.6} m",
-            space.plan, space.rise, space.within
+        return Err(message!(
+            "whether space {id} lies within the tolerances of {subject} is undecided: its surface is {plan:.6} m off in plan and {rise:.6} m in height, known within {within:.6} m",
+            id,
+            subject,
+            plan = space.plan,
+            rise = space.rise,
+            within = space.within
         ));
     }
     match near.as_slice() {
@@ -158,8 +162,11 @@ fn nearest_of(
             edges: Vec::new(),
             notes: vec![format!("{subject}:in-no-space{point_text}")],
         }),
-        [(_, first), (_, second), ..] => Err(format!(
-            "spaces {first} and {second} are equally near {subject}"
+        [(_, first), (_, second), ..] => Err(message!(
+            "spaces {first} and {second} are equally near {subject}",
+            first,
+            second,
+            subject
         )),
         [(found, space)] => Ok(Derived {
             edges: vec![Edge {
@@ -223,9 +230,12 @@ fn adjacent_within(
 ) -> Result<Derived, String> {
     let normal_text = format!("({:.6},{:.6})", probe.normal.x, probe.normal.y);
     let known = |space: &SpaceBody<'_>| {
-        format!(
-            "{} is known within {:.6} m and opening {subject} within {own:.6} m",
-            space.id, space.deviation
+        message!(
+            "{space} is known within {deviation:.6} m and opening {subject} within {own:.6} m",
+            space = space.id,
+            deviation = space.deviation,
+            subject,
+            own
         )
     };
     let passages = passages(probe, (spaces, unknown), reach)?;
@@ -236,11 +246,11 @@ fn adjacent_within(
             continue;
         }
         if sides.iter().all(|side| side.earliest() == Some(0.0)) {
-            return Err(format!(
-                "whether space {} encloses opening {subject} or lies on both its sides is \
-                 undecided: {}",
-                space.id,
-                known(space)
+            return Err(message!(
+                "whether space {space} encloses opening {subject} or lies on both its sides is undecided: {space_2}",
+                space = space.id,
+                subject,
+                space_2 = known(space)
             ));
         }
         beside.push((space, sides));
@@ -270,11 +280,13 @@ fn adjacent_within(
             .iter()
             .find(|(_, passed)| matches!(passed, Passage::Possible(_)))
         {
-            return Err(format!(
-                "whether space {} begins within {reach} m of the {side} face of opening \
-                 {subject} is undecided: {}, and the probe runs that near its surface",
-                space.id,
-                known(space)
+            return Err(message!(
+                "whether space {space} begins within {reach} m of the {side} face of opening {subject} is undecided: {space_2}, and the probe runs that near its surface",
+                space = space.id,
+                reach,
+                side,
+                subject,
+                space_2 = known(space)
             ));
         }
         if let [(one, _), (other, _), ..] = first.as_slice()
@@ -282,13 +294,14 @@ fn adjacent_within(
                 .iter()
                 .any(|(_, passed)| *passed != Passage::Sure(0.0, 0.0))
         {
-            return Err(format!(
-                "which of spaces {} and {} begins first beyond the {side} face of opening \
-                 {subject} is undecided: {}, {}",
-                one.id,
-                other.id,
-                known(one),
-                known(other)
+            return Err(message!(
+                "which of spaces {one} and {other} begins first beyond the {side} face of opening {subject} is undecided: {one_2}, {other_2}",
+                one = one.id,
+                other = other.id,
+                side,
+                subject,
+                one_2 = known(one),
+                other_2 = known(other)
             ));
         }
         if first.is_empty() {
@@ -323,7 +336,7 @@ fn unknown_meets(
     if reasons.is_empty() {
         Ok(())
     } else {
-        Err(reasons.join("; "))
+        Err(reasons.listed("; "))
     }
 }
 
@@ -433,8 +446,11 @@ impl AxiolidDerivedRelationshipService {
         let band = if valid_band(bottom, top) {
             Level::Measured(bottom, top)
         } else {
-            Level::Unmeasured(format!(
-                "level {level} has no height band from {bottom} to {top:?}"
+            Level::Unmeasured(message!(
+                "level {level} has no height band from {bottom} to {top}",
+                level,
+                bottom,
+                top = format!("{:?}", top)
             ))
         };
         self.declare(|declared| {
@@ -458,8 +474,11 @@ impl AxiolidDerivedRelationshipService {
         let band = if valid_band(bottom, top) {
             Level::Shared(bottom, top, reason.into())
         } else {
-            Level::Unmeasured(format!(
-                "level {level} has no height band from {bottom} to {top:?}"
+            Level::Unmeasured(message!(
+                "level {level} has no height band from {bottom} to {top}",
+                level,
+                bottom,
+                top = format!("{:?}", top)
             ))
         };
         self.declare(|declared| {
@@ -569,7 +588,13 @@ impl Declared {
         self.geometry
             .fidelity(object)
             .map(|fidelity| fidelity.deviation_metres())
-            .map_err(|error| format!("the fidelity of {object} is unknown: {error:?}"))
+            .map_err(|error| {
+                message!(
+                    "the fidelity of {object} is unknown: {error}",
+                    object,
+                    error = format!("{:?}", error)
+                )
+            })
     }
 
     /// A subject's shape: `None` when the host declared it bodiless and gave
@@ -584,7 +609,11 @@ impl Declared {
                 }));
             }
             Some(Void::Unmeasured(reason)) => {
-                return Err(format!("the void of {object} was not measured: {reason}"));
+                return Err(message!(
+                    "the void of {object} was not measured: {reason}",
+                    object,
+                    reason
+                ));
             }
             None => {}
         }
@@ -596,14 +625,16 @@ impl Declared {
             }));
         }
         if let Some((_, reason)) = self.geometry.unmeasured_of(object) {
-            return Err(format!(
-                "{object} has a body that was not measured: {reason}"
+            return Err(message!(
+                "{object} has a body that was not measured: {reason}",
+                object,
+                reason
             ));
         }
         if self.geometry.has_no_body(object) {
             return Ok(None);
         }
-        Err(format!("{object} has no described geometry"))
+        Err(message!("{object} has no described geometry", object))
     }
 
     /// Every declared space: each with a closed body ready to probe, and
@@ -640,9 +671,12 @@ impl Declared {
     fn usable_space(&self, space: &ObjectId) -> Result<KeptSpace, String> {
         let Some(mesh) = self.geometry.mesh(space) else {
             return Err(if self.geometry.is_unmeasured(space) {
-                format!("space {space} has a body that was not measured")
+                message!("space {space} has a body that was not measured", space)
             } else {
-                format!("space {space} has no body, so what lies in it is undecided")
+                message!(
+                    "space {space} has no body, so what lies in it is undecided",
+                    space
+                )
             });
         };
         let health = audit_mesh(mesh, tolerance()?);
@@ -650,11 +684,13 @@ impl Declared {
             || health.degenerate_triangles != 0
             || !health.is_closed_two_manifold()
         {
-            return Err(format!(
-                "space {space} is not a closed solid, so it has no inside"
+            return Err(message!(
+                "space {space} is not a closed solid, so it has no inside",
+                space
             ));
         }
-        let extent = mesh_extent(mesh).ok_or_else(|| format!("space {space} has an empty mesh"))?;
+        let extent =
+            mesh_extent(mesh).ok_or_else(|| message!("space {space} has an empty mesh", space))?;
         Ok(KeptSpace {
             id: space.clone(),
             triangles: triangles(mesh),
@@ -671,7 +707,7 @@ impl Declared {
                 let mesh = self
                     .geometry
                     .mesh(&space.id)
-                    .ok_or_else(|| format!("space {} has no body", space.id))?;
+                    .ok_or_else(|| message!("space {space} has no body", space = space.id))?;
                 Ok(SpaceBody {
                     id: &space.id,
                     mesh,
@@ -762,8 +798,8 @@ impl Declared {
         };
         // How far the true reference point may lie from the measured one.
         let off = 3.0_f64.sqrt() * shape.deviation;
-        let (min, max) =
-            mesh_extent(shape.mesh).ok_or_else(|| format!("{subject} has an empty mesh"))?;
+        let (min, max) = mesh_extent(shape.mesh)
+            .ok_or_else(|| message!("{subject} has an empty mesh", subject))?;
         let point = (Point3::from_array(min) + Point3::from_array(max)) * 0.5;
         let reach = horizontal.hypot(vertical);
         let probe: Extent = (point.to_array(), point.to_array());
@@ -783,16 +819,18 @@ impl Declared {
             let distance = (nearest - point).length();
             if distance <= within + ON_SURFACE {
                 return Err(if within > 0.0 {
-                    format!(
-                        "whether space {} holds the reference point of {subject} is undecided: \
-                         it lies {distance:.6} m from the space's surface, known within \
-                         {within:.6} m",
-                        space.id
+                    message!(
+                        "whether space {id} holds the reference point of {subject} is undecided: it lies {distance:.6} m from the space's surface, known within {within:.6} m",
+                        id = space.id,
+                        subject,
+                        distance,
+                        within
                     )
                 } else {
-                    format!(
-                        "the reference point of {subject} lies on the boundary of space {}",
-                        space.id
+                    message!(
+                        "the reference point of {subject} lies on the boundary of space {id}",
+                        subject,
+                        id = space.id
                     )
                 });
             }
@@ -830,6 +868,7 @@ impl Declared {
     }
 
     /// The spaces a probe first enters on each side of an opening.
+    #[allow(clippy::too_many_lines)]
     fn adjacent(
         &self,
         subject: &ObjectId,
@@ -838,9 +877,9 @@ impl Declared {
     ) -> Result<Derived, String> {
         let shape = self
             .shape(subject)?
-            .ok_or_else(|| format!("opening {subject} has no shape to probe from"))?;
-        let (min, max) =
-            mesh_extent(shape.mesh).ok_or_else(|| format!("{subject} has an empty mesh"))?;
+            .ok_or_else(|| message!("opening {subject} has no shape to probe from", subject))?;
+        let (min, max) = mesh_extent(shape.mesh)
+            .ok_or_else(|| message!("{subject} has an empty mesh", subject))?;
         let plan: Vec<Point2> = (0..shape.mesh.position_count())
             .map(|index| {
                 let position = shape.mesh.position(index);
@@ -849,7 +888,10 @@ impl Declared {
             .collect();
         let within = |deviation: f64| {
             let probe = Probe::of(&plan, (min[2], max[2]), deviation, reach).ok_or_else(|| {
-                format!("opening {subject} has no single direction through its thickness")
+                message!(
+                    "opening {subject} has no single direction through its thickness",
+                    subject
+                )
             })?;
             adjacent_within(subject, (&probe, deviation), (spaces, unknown), reach)
         };
@@ -894,9 +936,10 @@ impl Declared {
                 }
                 let nearest = nearest_point(*start, space.triangles)?;
                 if (nearest - *start).length() <= ON_SURFACE {
-                    return Err(format!(
-                        "a probe from opening {subject} starts on the boundary of space {}",
-                        space.id
+                    return Err(message!(
+                        "a probe from opening {subject} starts on the boundary of space {space}",
+                        subject,
+                        space = space.id
                     ));
                 }
                 if inside(space.mesh, *start)? {
@@ -963,8 +1006,8 @@ impl Declared {
         let own = shape.deviation;
         let separator = adjacent_across::separator(subject, shape.mesh)?;
         let normal = separator.normal_text();
-        let extent =
-            mesh_extent(shape.mesh).ok_or_else(|| format!("{subject} has an empty mesh"))?;
+        let extent = mesh_extent(shape.mesh)
+            .ok_or_else(|| message!("{subject} has an empty mesh", subject))?;
         // A space that cannot be probed may be beside a face.
         unknown_meets(unknown, |space| {
             extent_gap(&extent, space, false) <= tolerance + own + ON_SURFACE
@@ -1010,16 +1053,23 @@ impl Declared {
     /// may or may not span refuses the answer.
     fn spans(&self, subject: &ObjectId, overlap: f64) -> Result<Derived, String> {
         let Some(shape) = self.shape(subject)? else {
-            return Err(format!(
-                "space {subject} has no body, so the levels it spans are undecided"
+            return Err(message!(
+                "space {subject} has no body, so the levels it spans are undecided",
+                subject
             ));
         };
-        let (low, high) =
-            mesh_extent(shape.mesh).ok_or_else(|| format!("space {subject} has an empty mesh"))?;
+        let (low, high) = mesh_extent(shape.mesh)
+            .ok_or_else(|| message!("space {subject} has an empty mesh", subject))?;
         let deviation = if shape.tessellated {
             self.geometry
                 .fidelity(subject)
-                .map_err(|error| format!("the fidelity of {subject} is unknown: {error}"))?
+                .map_err(|error| {
+                    message!(
+                        "the fidelity of {subject} is unknown: {error}",
+                        subject,
+                        error
+                    )
+                })?
                 .deviation_metres()
         } else {
             0.0
@@ -1044,10 +1094,15 @@ impl Declared {
             let most = (top + deviation).min(ceiling) - (bottom - deviation).max(floor);
             if let Some(reason) = shared {
                 if most > 0.0 && most >= possible_need {
-                    return Err(format!(
-                        "whether space {subject} spans level {level} is undecided: {reason}, \
-                         and its extent {bottom}..{top} ± {deviation} may reach into the band \
-                         from {floor}"
+                    return Err(message!(
+                        "whether space {subject} spans level {level} is undecided: {reason}, and its extent {bottom}..{top} ± {deviation} may reach into the band from {floor}",
+                        subject,
+                        level,
+                        reason,
+                        bottom,
+                        top,
+                        deviation,
+                        floor
                     ));
                 }
             } else if least > 0.0 && least >= sure_need {
@@ -1063,10 +1118,16 @@ impl Declared {
                     ),
                 });
             } else if most > 0.0 && most >= possible_need {
-                return Err(format!(
-                    "whether space {subject} spans level {level} is undecided: its extent \
-                     {bottom}..{top} ± {deviation} reaches between {least} and {most} into the \
-                     band from {floor}"
+                return Err(message!(
+                    "whether space {subject} spans level {level} is undecided: its extent {bottom}..{top} ± {deviation} reaches between {least} and {most} into the band from {floor}",
+                    subject,
+                    level,
+                    bottom,
+                    top,
+                    deviation,
+                    least,
+                    most,
+                    floor
                 ));
             }
         }
@@ -1222,14 +1283,23 @@ impl Declared {
         // A view of the same geometry: its bodies are indexed once per
         // check, keyed over it.
         let proximity = AxiolidProximityService::over(self.geometry.clone());
-        let request = ProximityRequest::try_new(a.clone(), b.clone())
-            .map_err(|error| format!("{a} and {b} cannot be measured: {error:?}"))?;
+        let request = ProximityRequest::try_new(a.clone(), b.clone()).map_err(|error| {
+            message!(
+                "{a} and {b} cannot be measured: {error}",
+                a,
+                b,
+                error = format!("{:?}", error)
+            )
+        })?;
         let measured = match proximity.measure_proximity(&request) {
             Ok(measured) => measured,
             Err(ProximityError::NoBody) => return Ok(None),
             Err(error) => {
-                return Err(format!(
-                    "whether {a} and {b} share volume is undecided: {error:?}"
+                return Err(message!(
+                    "whether {a} and {b} share volume is undecided: {error}",
+                    a,
+                    b,
+                    error = format!("{:?}", error)
                 ));
             }
         };
@@ -1243,9 +1313,10 @@ impl Declared {
             return Ok(None);
         }
         let Some(depth) = measured.penetration_metres() else {
-            return Err(format!(
-                "neither {a} nor {b} is a closed solid, so whether they share volume is \
-                 undecided"
+            return Err(message!(
+                "neither {a} nor {b} is a closed solid, so whether they share volume is undecided",
+                a,
+                b
             ));
         };
         if depth > slack + ON_SURFACE {
@@ -1261,10 +1332,11 @@ impl Declared {
                 )))
             }
             Some(volume) if volume.shared().upper_cubic_metres() <= TOUCHING_VOLUME => Ok(None),
-            _ => Err(format!(
-                "whether {a} and {b} share volume or only touch is undecided: they meet, \
-                 the deepest witness reaches {depth:.9} m and the shared volume is not \
-                 bounded away from rounding"
+            _ => Err(message!(
+                "whether {a} and {b} share volume or only touch is undecided: they meet, the deepest witness reaches {depth:.9} m and the shared volume is not bounded away from rounding",
+                a,
+                b,
+                depth
             )),
         }
     }
@@ -1301,9 +1373,11 @@ impl Declared {
         Some(if apart {
             Ok(None)
         } else {
-            Err(format!(
-                "{unmeasured} has a body that was not measured ({reason}) and may meet {other} \
-                 within its bound"
+            Err(message!(
+                "{unmeasured} has a body that was not measured ({reason}) and may meet {other} within its bound",
+                unmeasured,
+                reason,
+                other
             ))
         })
     }
@@ -1316,14 +1390,16 @@ impl Declared {
         if let Some(mesh) = self.geometry.mesh(object) {
             return mesh_extent(mesh)
                 .map(Some)
-                .ok_or_else(|| format!("{object} has an empty mesh"));
+                .ok_or_else(|| message!("{object} has an empty mesh", object));
         }
         if let Some((_, reason)) = self.geometry.unmeasured_of(object) {
-            return Err(format!(
-                "{object} has a body that was not measured: {reason}"
+            return Err(message!(
+                "{object} has a body that was not measured: {reason}",
+                object,
+                reason
             ));
         }
-        Err(format!("{object} has no described geometry"))
+        Err(message!("{object} has no described geometry", object))
     }
 
     /// The larger spaces covering at least `ratio` of a space's footprint.
@@ -1338,7 +1414,7 @@ impl Declared {
                 .iter()
                 .find(|space| space.id == *subject)
                 .map_or_else(
-                    || format!("space {subject} has no body"),
+                    || message!("space {subject} has no body", subject),
                     |space| space.reason.clone(),
                 ));
         };
@@ -1363,7 +1439,7 @@ impl Declared {
         };
         let known = footprint(own)?;
         if within::area(&known).0 <= ON_SURFACE {
-            return Err(format!("space {subject} has no footprint"));
+            return Err(message!("space {subject} has no footprint", subject));
         }
         let mut derived = Derived::default();
         for other in spaces.iter().filter(|space| space.id != subject) {
@@ -1376,9 +1452,10 @@ impl Declared {
             }
             let theirs = footprint(other)?;
             let covering = within::covering(&known, &theirs, tolerance).ok_or_else(|| {
-                format!(
-                    "the overlap of {subject} and {} cannot be computed",
-                    other.id
+                message!(
+                    "the overlap of {subject} and {id} cannot be computed",
+                    subject,
+                    id = other.id
                 )
             })?;
             let (least, most) = covering.share;
@@ -1388,11 +1465,16 @@ impl Declared {
             // Ends apart by no more than their rounding are as near as asked.
             let near = rise <= vertical || (known.is_rounded() && theirs.is_rounded());
             if covering.larger.is_none() || least < ratio || !near {
-                return Err(format!(
-                    "whether space {} is larger than {subject} and covers it is undecided: \
-                     it covers between {least:.6} and {most:.6} of it, {rise:.6} m apart in \
-                     height, {} known within {:.6} m and {subject} within {:.6} m",
-                    other.id, other.id, theirs.deviation, known.deviation
+                return Err(message!(
+                    "whether space {id} is larger than {subject} and covers it is undecided: it covers between {least:.6} and {most:.6} of it, {rise:.6} m apart in height, {id_2} known within {deviation:.6} m and {subject} within {deviation_2:.6} m",
+                    id = other.id,
+                    subject,
+                    least,
+                    most,
+                    rise,
+                    id_2 = other.id,
+                    deviation = theirs.deviation,
+                    deviation_2 = known.deviation
                 ));
             }
             #[allow(clippy::float_cmp)]
@@ -1569,7 +1651,11 @@ impl DerivedRelationshipService for AxiolidDerivedRelationshipService {
         let mut reached = walk
             .reach(anchor, universe, request.query())
             .map_err(|reason| {
-                RelationshipSelectionError::Unavailable(format!("{identity}: {reason}"))
+                RelationshipSelectionError::Unavailable(message!(
+                    "{identity}: {reason}",
+                    identity,
+                    reason
+                ))
             })?;
         reached.remove(anchor);
         let candidates = universe
@@ -1583,9 +1669,12 @@ impl DerivedRelationshipService for AxiolidDerivedRelationshipService {
         // derivation is about the anchor.
         let cite = |locator| Evidence::exact(anchor.source.clone(), locator);
         let scanned = if matches!(derivation, Derivation::Intersects) {
-            format!("{} candidate(s)", universe.len())
+            format!(
+                "{universe_count} candidate(s)",
+                universe_count = universe.len()
+            )
         } else {
-            format!("{} space(s)", self.declared.spaces.len())
+            format!("{spaces} space(s)", spaces = self.declared.spaces.len())
         };
         let mut evidence = vec![cite(format!("{identity}:derived-from:{anchor}:{scanned}"))];
         evidence.extend(walk.cited.into_iter().map(cite));
@@ -1604,11 +1693,18 @@ fn tolerance() -> Result<Tolerance, String> {
 
 /// Whether `point` lies inside the closed body `mesh`.
 fn inside(mesh: &TriMesh, point: Point3) -> Result<bool, String> {
-    let winding = WindingMesh::prepare(mesh, tolerance()?)
-        .map_err(|error| format!("winding number unavailable: {error:?}"))?;
-    let number = winding
-        .winding_number(point)
-        .map_err(|error| format!("winding number unavailable: {error:?}"))?;
+    let winding = WindingMesh::prepare(mesh, tolerance()?).map_err(|error| {
+        message!(
+            "winding number unavailable: {error}",
+            error = format!("{:?}", error)
+        )
+    })?;
+    let number = winding.winding_number(point).map_err(|error| {
+        message!(
+            "winding number unavailable: {error}",
+            error = format!("{:?}", error)
+        )
+    })?;
     Ok(number.value.abs() >= INSIDE_WINDING)
 }
 
@@ -1616,8 +1712,12 @@ fn inside(mesh: &TriMesh, point: Point3) -> Result<bool, String> {
 fn nearest_point(point: Point3, triangles: &[Triangle]) -> Result<Point3, String> {
     let mut best: Option<(f64, Point3)> = None;
     for triangle in triangles {
-        let candidate = closest_point_on_triangle(point, *triangle)
-            .map_err(|error| format!("closest point unavailable: {error:?}"))?;
+        let candidate = closest_point_on_triangle(point, *triangle).map_err(|error| {
+            message!(
+                "closest point unavailable: {error}",
+                error = format!("{:?}", error)
+            )
+        })?;
         let distance = (candidate - point).length_squared();
         if best.is_none_or(|(least, _)| distance < least) {
             best = Some((distance, candidate));
@@ -1642,8 +1742,12 @@ fn first_hit(
     let tolerance = tolerance()?;
     let mut first: Option<f64> = None;
     for (index, triangle) in triangles.iter().enumerate() {
-        let hit = intersect_triangle(&ray, *triangle, tolerance, index)
-            .map_err(|error| format!("ray intersection unavailable: {error:?}"))?;
+        let hit = intersect_triangle(&ray, *triangle, tolerance, index).map_err(|error| {
+            message!(
+                "ray intersection unavailable: {error}",
+                error = format!("{:?}", error)
+            )
+        })?;
         if let Some(hit) = hit.filter(|hit| (0.0..=reach).contains(&hit.t)) {
             first = Some(first.map_or(hit.t, |least: f64| least.min(hit.t)));
         }

@@ -2102,6 +2102,19 @@ answer is one item placed on the space or component it is about
 what is missing, or undecided with why and its reason. The template judges
 `met`.
 
+### Messages in other languages
+
+A template's texts are the English patterns of the crate's message catalogue
+([ADR 0007](./adr-0007.md)). Each text has a code in
+`crates/engine/rules/messages/en.json` and a German text of the same code in
+`de.json`, with the same placeholders: `{extent:length}` is one name, its
+format included. A nested `{text}` is translated by its own entry, so word
+texts as whole clauses, or as fragments that fit where they stand in both
+languages. `{count|Objekt|Objekte}` in a German text chooses a word by a
+number. Nothing else is needed: the renderer notes what fills each
+placeholder. A text without an entry fails the message gate, which says what
+to add ([Contributing](./contributing.md#messages)).
+
 ## Binding and running a rule
 
 The rules crate's `templates` module runs a template

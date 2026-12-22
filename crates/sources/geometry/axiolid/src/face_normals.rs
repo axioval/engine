@@ -190,8 +190,14 @@ fn parts(
         Which::Boundary => "boundary",
         Which::Upward => "surface",
     };
-    let unavailable =
-        |reason: &str| VerticalExtentError::Unavailable(format!("the {name} of {object} {reason}"));
+    let unavailable = |reason: &str| {
+        VerticalExtentError::Unavailable(message!(
+            "the {name} of {object} {reason}",
+            name,
+            object,
+            reason
+        ))
+    };
     let outward = if closed {
         let volume = signed_volume(soup);
         if volume == 0.0 || !volume.is_finite() {
@@ -475,8 +481,9 @@ pub(crate) fn measure_pieces(
         let normals = members.iter().map(|&at| parts[at].normal).collect();
         pieces.push(
             FacePiece::try_new(normals, lower.max(0.0), upper).map_err(|_| {
-                VerticalExtentError::Unavailable(format!(
-                    "a piece of {object} has no measurable area"
+                VerticalExtentError::Unavailable(message!(
+                    "a piece of {object} has no measurable area",
+                    object
                 ))
             })?,
         );
@@ -617,9 +624,9 @@ pub(crate) fn measure_edges(
             2 if sides[0].0 == sides[1].0 => continue,
             2 => {}
             _ => {
-                return Err(VerticalExtentError::Unavailable(format!(
-                    "the surface of {object} has an edge not shared by exactly two of its \
-                     triangles"
+                return Err(VerticalExtentError::Unavailable(message!(
+                    "the surface of {object} has an edge not shared by exactly two of its triangles",
+                    object
                 )));
             }
         }

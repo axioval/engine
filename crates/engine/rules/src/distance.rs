@@ -237,7 +237,7 @@ pub(crate) struct Declaration {
 
 fn length(parameters: &Parameters<'_>, name: &str) -> Result<Option<f64>, Unavailable> {
     match parameters.number(name)? {
-        Some(value) if value < 0.0 => Err(invalid(format!("`{name}` must not be negative"))),
+        Some(value) if value < 0.0 => Err(invalid(message!("`{name}` must not be negative", name))),
         other => Ok(other),
     }
 }
@@ -281,7 +281,7 @@ fn mode(
             ("nearest" | "none_closer_than", Some(_)) => {
                 return Err(invalid("`count` applies only to `at_least`"));
             }
-            (other, _) => return Err(invalid(format!("mode `{other}` is unsupported"))),
+            (other, _) => return Err(invalid(message!("mode `{other}` is unsupported", other))),
         },
     )
 }
@@ -303,8 +303,9 @@ pub(crate) fn declaration(rule: &CompiledRule) -> Result<Declaration, Unavailabl
         Some("above") => Some(VerticalDirection::Above),
         Some("below") => Some(VerticalDirection::Below),
         Some(other) => {
-            return Err(invalid(format!(
-                "vertical direction `{other}` is unsupported; use `above`, `below` or `either`"
+            return Err(invalid(message!(
+                "vertical direction `{other}` is unsupported; use `above`, `below` or `either`",
+                other
             )));
         }
     };
@@ -351,7 +352,10 @@ pub(crate) fn declaration(rule: &CompiledRule) -> Result<Declaration, Unavailabl
             ));
         }
         (Some(other), _, _) => {
-            return Err(invalid(format!("projection `{other}` is unsupported")));
+            return Err(invalid(message!(
+                "projection `{other}` is unsupported",
+                other
+            )));
         }
     };
     let sides = sides(&parameters, projection)?;
@@ -392,9 +396,9 @@ fn sides(
             .into_iter()
             .find(|side| **side != Side::Body)
     {
-        return Err(invalid(format!(
-            "a `{}` extent is a plan footprint: declare `projection` `horizontal`",
-            plan.name()
+        return Err(invalid(message!(
+            "a `{plan}` extent is a plan footprint: declare `projection` `horizontal`",
+            plan = plan.name()
         )));
     }
     Ok((subject, counterpart))
@@ -412,19 +416,27 @@ fn side(parameters: &Parameters<'_>, extent: &str, radius: &str) -> Result<Side,
             });
         }
         (Some("disc"), None) => {
-            return Err(invalid(format!("`{extent}` `disc` needs `{radius}`")));
+            return Err(invalid(message!(
+                "`{extent}` `disc` needs `{radius}`",
+                extent,
+                radius
+            )));
         }
         (None | Some("body"), _) => Side::Body,
         (Some("leaf_swing" | "door_swing"), _) => Side::Swing,
         (Some(other), _) => {
-            return Err(invalid(format!(
-                "`{extent}` `{other}` is unsupported; use `body`, `leaf_swing` or `disc`"
+            return Err(invalid(message!(
+                "`{extent}` `{other}` is unsupported; use `body`, `leaf_swing` or `disc`",
+                extent,
+                other
             )));
         }
     };
     if property.is_some() {
-        return Err(invalid(format!(
-            "`{radius}` applies only to `{extent}` `disc`"
+        return Err(invalid(message!(
+            "`{radius}` applies only to `{extent}` `disc`",
+            radius,
+            extent
         )));
     }
     Ok(side)
@@ -437,8 +449,9 @@ fn surfaces(parameters: &Parameters<'_>) -> Result<Option<VerticalSurfaces>, Una
         Some("top") => Some(SubjectSurface::Top),
         Some("bottom") => Some(SubjectSurface::Bottom),
         Some(other) => {
-            return Err(invalid(format!(
-                "`subject_surface` `{other}` is unsupported; use `top` or `bottom`"
+            return Err(invalid(message!(
+                "`subject_surface` `{other}` is unsupported; use `top` or `bottom`",
+                other
             )));
         }
     };
@@ -448,9 +461,9 @@ fn surfaces(parameters: &Parameters<'_>) -> Result<Option<VerticalSurfaces>, Una
         Some("bottom") => Some(CounterpartSurface::Bottom),
         Some("nearest") => Some(CounterpartSurface::Nearest),
         Some(other) => {
-            return Err(invalid(format!(
-                "`counterpart_surface` `{other}` is unsupported; use `top`, `bottom` or \
-                 `nearest`"
+            return Err(invalid(message!(
+                "`counterpart_surface` `{other}` is unsupported; use `top`, `bottom` or `nearest`",
+                other
             )));
         }
     };
@@ -487,8 +500,9 @@ fn elevation(
                 ))
             }
         }
-        (Some(other), _) => Err(invalid(format!(
-            "`elevation_overlap` `{other}` is unsupported; use `any` or `overlapping`"
+        (Some(other), _) => Err(invalid(message!(
+            "`elevation_overlap` `{other}` is unsupported; use `any` or `overlapping`",
+            other
         ))),
     }
 }
@@ -558,10 +572,10 @@ impl Measured {
                     VerticalSurfaces::Between {
                         subject,
                         counterpart,
-                    } => format!(
-                        "vertical distance from its {} to the {} surface",
-                        subject.name(),
-                        counterpart.name()
+                    } => message!(
+                        "vertical distance from its {subject} to the {counterpart} surface",
+                        subject = subject.name(),
+                        counterpart = counterpart.name()
                     ),
                 },
                 match direction {
@@ -620,15 +634,16 @@ impl Candidate {
             Err(unavailable) => unavailable.clone(),
             Ok(measured) => (
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "{} to {} straddles {bound}{}{}",
-                    describe(measured),
-                    self.counterpart,
-                    measured
+                message!(
+                    "{measured} to {counterpart} straddles {bound}{why}{note}",
+                    measured = describe(measured),
+                    counterpart = self.counterpart,
+                    bound,
+                    why = measured
                         .distance
                         .open()
-                        .map_or_else(String::new, |why| format!(": {why}")),
-                    measured.note
+                        .map_or_else(String::new, |why| message!(": {why}", why)),
+                    note = measured.note
                 ),
             ),
         }
@@ -639,15 +654,26 @@ impl Candidate {
 fn describe(measured: &Measured) -> String {
     let (projection, side) = (&measured.what, measured.side);
     match measured.interval_metres() {
-        (lower, _) if lower.is_infinite() => format!("no {projection}{side}"),
+        (lower, _) if lower.is_infinite() => message!("no {projection}{side}", projection, side),
         // An interval of nothing but rounding reads as the point it is.
         (lower, upper) if upper - lower <= 8.0 * f64::EPSILON * upper.max(1.0) => {
-            format!("{projection} {lower:.4} m{side}")
+            message!("{projection} {lower:.4} m{side}", projection, lower, side)
         }
         (lower, upper) if upper.is_infinite() => {
-            format!("{projection} of at least {lower:.4} m{side}, or none")
+            message!(
+                "{projection} of at least {lower:.4} m{side}, or none",
+                projection,
+                lower,
+                side
+            )
         }
-        (lower, upper) => format!("{projection} between {lower:.4} and {upper:.4} m{side}"),
+        (lower, upper) => message!(
+            "{projection} between {lower:.4} and {upper:.4} m{side}",
+            projection,
+            lower,
+            upper,
+            side
+        ),
     }
 }
 
@@ -691,7 +717,7 @@ fn keep_apart(
         })
         .collect();
     if violating.is_empty() {
-        let bound = format!("the minimum {minimum:.4} m");
+        let bound = message!("the minimum {minimum:.4} m", minimum);
         return match candidates.iter().chain(unmeasurable).find(|candidate| {
             candidate.possibly_in_scope() && candidate.possibly(|(lower, _)| lower < minimum)
         }) {
@@ -710,21 +736,23 @@ fn keep_apart(
         unreachable!("a violation is measured");
     };
     let message = if nearest_mode {
-        format!(
-            "nearest counterpart {} is at {}, closer than the required {minimum:.4} m{}{}",
-            nearest.counterpart,
-            describe(measured),
-            measured.distance.words(),
-            measured.note
+        message!(
+            "nearest counterpart {counterpart} is at {measured}, closer than the required {minimum:.4} m{words}{note}",
+            counterpart = nearest.counterpart,
+            measured = describe(measured),
+            minimum,
+            words = measured.distance.words(),
+            note = measured.note
         )
     } else {
-        format!(
-            "{} counterpart(s) closer than the required {minimum:.4} m; nearest {} at {}{}{}",
-            violating.len(),
-            nearest.counterpart,
-            describe(measured),
-            measured.distance.words(),
-            measured.note
+        message!(
+            "{violating} counterpart(s) closer than the required {minimum:.4} m; nearest {counterpart} at {measured}{words}{note}",
+            violating = violating.len(),
+            minimum,
+            counterpart = nearest.counterpart,
+            measured = describe(measured),
+            words = measured.distance.words(),
+            note = measured.note
         )
     };
     let shown: &[&Candidate] = if nearest_mode {
@@ -771,16 +799,16 @@ fn within(
         return Verdict::Pass(counted);
     }
     let range = if lower > 0.0 {
-        format!("between {lower:.4} and {upper:.4} m")
+        message!("between {lower:.4} and {upper:.4} m", lower, upper)
     } else {
-        format!("within {upper:.4} m")
+        message!("within {upper:.4} m", upper)
     };
     if u64::try_from(possible.len()).unwrap_or(u64::MAX) >= count {
         let open = possible
             .iter()
             .find(|c| !(c.certainly_in_scope() && c.surely(inside)))
             .unwrap_or_else(|| unreachable!("fewer certain than possible"));
-        return Verdict::NotEvaluated(open.undecided(&format!("the range {range}")));
+        return Verdict::NotEvaluated(open.undecided(&message!("the range {range}", range)));
     }
     // A shortfall. Name the nearest measured counterpart in scope, if any.
     let nearest = candidates
@@ -795,21 +823,24 @@ fn within(
                 .then_with(|| a.counterpart.cmp(&b.counterpart))
         });
     let message = match (nearest_mode, nearest) {
-        (true, Some((candidate, measured))) => format!(
-            "nearest counterpart {} is at {}, farther than the allowed {upper:.4} m{}",
-            candidate.counterpart,
-            describe(measured),
-            measured.note
+        (true, Some((candidate, measured))) => message!(
+            "nearest counterpart {counterpart} is at {measured}, farther than the allowed {upper:.4} m{note}",
+            counterpart = candidate.counterpart,
+            measured = describe(measured),
+            upper,
+            note = measured.note
         ),
-        (true, None) => format!("no counterpart lies within {upper:.4} m"),
-        (false, _) => format!(
-            "{}{} counterpart(s) lie {range}, {count} required",
-            if possible.len() > certain {
+        (true, None) => message!("no counterpart lies within {upper:.4} m", upper),
+        (false, _) => message!(
+            "{certain}{possible_count} counterpart(s) lie {range}, {count} required",
+            certain = if possible.len() > certain {
                 "at most "
             } else {
                 ""
             },
-            possible.len()
+            possible_count = possible.len(),
+            range,
+            count
         ),
     };
     let judged = match (nearest_mode, nearest) {
@@ -969,10 +1000,7 @@ impl<'r, 'c> Scope<'r, 'c> {
                 service
                     .measure_vertical_extent(counterpart)
                     .map_err(|error| {
-                        format!(
-                            "whether {counterpart} stands at the subject's heights could not be \
-                             decided: {error}"
-                        )
+                        message!("whether {counterpart} stands at the subject's heights could not be decided: {error}", counterpart, error)
                     })
             })
             .clone()?;
@@ -991,9 +1019,10 @@ impl<'r, 'c> Scope<'r, 'c> {
         } else if least >= offset {
             Ok(false)
         } else {
-            Err(format!(
-                "whether {counterpart} stands at the subject's heights straddles the height gap \
-                 {offset:.4} m"
+            Err(message!(
+                "whether {counterpart} stands at the subject's heights straddles the height gap {offset:.4} m",
+                counterpart,
+                offset
             ))
         }
     }
@@ -1010,8 +1039,9 @@ impl<'r, 'c> Scope<'r, 'c> {
             return heights;
         }
         let undecided = || {
-            format!(
-                "whether {counterpart} shares a container with the subject could not be decided"
+            message!(
+                "whether {counterpart} shares a container with the subject could not be decided",
+                counterpart
             )
         };
         let theirs = match self.containers(counterpart) {
@@ -1028,9 +1058,9 @@ impl<'r, 'c> Scope<'r, 'c> {
                 } else if own_possible.is_disjoint(&possible) {
                     Ok(false)
                 } else {
-                    Err(format!(
-                        "whether {counterpart} shares a container of the declared kind with the \
-                         subject could not be decided"
+                    Err(message!(
+                        "whether {counterpart} shares a container of the declared kind with the subject could not be decided",
+                        counterpart
                     ))
                 }
             }
@@ -1083,10 +1113,7 @@ fn unmeasurable(
                 in_scope,
                 measured: Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "the extent of counterpart {counterpart} could not be read, so its \
-                         distance is unknown"
-                    ),
+                    message!("the extent of counterpart {counterpart} could not be read, so its distance is unknown", counterpart),
                 )),
             })
         })
@@ -1127,7 +1154,11 @@ impl Bodies {
                     .map_err(|error| {
                         (
                             reason(error),
-                            format!("distance to {counterpart} could not be measured: {error}"),
+                            message!(
+                                "distance to {counterpart} could not be measured: {error}",
+                                counterpart,
+                                error
+                            ),
                         )
                     });
             measured.push(Candidate {
@@ -1202,7 +1233,7 @@ impl Extent {
                 return match Disc::of(context, object, property) {
                     Ok(disc) => Ok(Extent::Disc(disc)),
                     Err(NoDisc::Missing(cited)) => Err(Unread::Missing(
-                        format!("missing value: its {property} is not stated"),
+                        message!("missing value: its {property} is not stated", property),
                         cited,
                     )),
                     Err(NoDisc::Unknown(unavailable)) => Err(unavailable.into()),
@@ -1272,9 +1303,9 @@ impl Swings {
             let swings = declared.sides.0 == Side::Swing || declared.sides.1 == Side::Swing;
             return Err((
                 NotEvaluatedReason::MissingService,
-                format!(
-                    "{} need the object-frame service, which is not registered",
-                    if swings { "door swings" } else { "discs" }
+                message!(
+                    "{swings} need the object-frame service, which is not registered",
+                    swings = if swings { "door swings" } else { "discs" }
                 ),
             ));
         };
@@ -1316,7 +1347,7 @@ impl Swings {
                             unevaluated.push(
                                 object.id.clone(),
                                 why,
-                                format!("{message}; its distances were not checked"),
+                                message!("{message}; its distances were not checked", message),
                             );
                             if is_subject {
                                 unmeasurable_subjects.insert(object.id.clone());
@@ -1375,10 +1406,7 @@ impl Swings {
                 .map_err(|error| {
                     (
                         reason(error),
-                        format!(
-                            "the distance from a door swing to {body} could not be measured: \
-                             {error}"
-                        ),
+                        message!("the distance from a door swing to {body} could not be measured: {error}", body, error),
                     )
                 })
         };
@@ -1420,7 +1448,11 @@ impl Swings {
         let measured = service.measure_line_distance(&request).map_err(|error| {
             (
                 reason(error),
-                format!("the distance from a disc to {body} could not be measured: {error}"),
+                message!(
+                    "the distance from a disc to {body} could not be measured: {error}",
+                    body,
+                    error
+                ),
             )
         })?;
         let mut evidence = disc.evidence.clone();
@@ -1460,7 +1492,11 @@ impl Swings {
         ) else {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("the extent of {subject} or {counterpart} could not be read"),
+                message!(
+                    "the extent of {subject} or {counterpart} could not be read",
+                    subject,
+                    counterpart
+                ),
             ));
         };
         match (from, to) {
@@ -1654,7 +1690,10 @@ pub(crate) fn verdicts(
     scope.enter(subject).map_err(|(reason, message)| {
         (
             reason,
-            format!("the subject's heights could not be read: {message}"),
+            message!(
+                "the subject's heights could not be read: {message}",
+                message
+            ),
         )
     })?;
     let (subject_containers, scope_evidence) = if declared.scope.is_some() {
@@ -1663,7 +1702,10 @@ pub(crate) fn verdicts(
             Err((reason, message)) => {
                 return Err((
                     reason.clone(),
-                    format!("the subject's containers could not be decided: {message}"),
+                    message!(
+                        "the subject's containers could not be decided: {message}",
+                        message
+                    ),
                 ));
             }
         }

@@ -128,8 +128,9 @@ impl SideDistanceRequest {
         candidates.sort();
         candidates.dedup();
         if candidates.contains(&object) {
-            return Err(PlanSpanError::Unavailable(format!(
-                "{object} cannot lie beside itself"
+            return Err(PlanSpanError::Unavailable(message!(
+                "{object} cannot lie beside itself",
+                object
             )));
         }
         if !(reach.is_finite() && reach > 0.0 && inset.is_finite() && inset >= 0.0) {
@@ -255,17 +256,17 @@ impl SideDistances {
         evidence: Evidence,
     ) -> Result<Self, PlanSpanError> {
         if rectangle.object() != request.object() {
-            return Err(PlanSpanError::Unavailable(format!(
-                "side distances from a rectangle of {} were returned for {}",
-                rectangle.object(),
-                request.object()
+            return Err(PlanSpanError::Unavailable(message!(
+                "side distances from a rectangle of {object} were returned for {object_2}",
+                object = rectangle.object(),
+                object_2 = request.object()
             )));
         }
         if rectangle.orientation() != RectangleOrientation::Unique {
-            return Err(PlanSpanError::Unavailable(format!(
-                "the least-area rectangle of {} is {}, so its sides are not the footprint's own",
-                request.object(),
-                rectangle.orientation().name()
+            return Err(PlanSpanError::Unavailable(message!(
+                "the least-area rectangle of {object} is {orientation}, so its sides are not the footprint's own",
+                object = request.object(),
+                orientation = rectangle.orientation().name()
             )));
         }
         distances.sort_by(|a, b| (a.side, &a.candidate).cmp(&(b.side, &b.candidate)));
@@ -279,9 +280,9 @@ impl SideDistances {
                 .is_err()
         });
         if repeated || unrequested {
-            return Err(PlanSpanError::Unavailable(format!(
-                "side distances of {} name a candidate twice or one not requested",
-                request.object()
+            return Err(PlanSpanError::Unavailable(message!(
+                "side distances of {object} name a candidate twice or one not requested",
+                object = request.object()
             )));
         }
         let exact = rectangle.is_exact()
@@ -338,9 +339,9 @@ pub(crate) fn measure(
 ) -> Result<SideDistances, PlanSpanError> {
     let answer = service.measure_side_distances(request)?;
     if answer.request() != request {
-        return Err(PlanSpanError::Unavailable(format!(
-            "side distances for another request were returned for {}",
-            request.object()
+        return Err(PlanSpanError::Unavailable(message!(
+            "side distances for another request were returned for {object}",
+            object = request.object()
         )));
     }
     Ok(answer)

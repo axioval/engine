@@ -15,6 +15,7 @@
 //! tiles proven empty that together are longer than the spacing prove a gap
 //! that long. Anything else is undecided.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeSet;
 
 use axioval_engine::{
@@ -65,7 +66,7 @@ impl PassingSpaces {
     ) -> Result<Option<Self>, Unavailable> {
         let read = |name: &str| match parameters.number(name)? {
             Some(value) if value.is_finite() && value > 0.0 => Ok(Some(value)),
-            Some(_) => Err(invalid(format!("`{name}` must be positive"))),
+            Some(_) => Err(invalid(message!("`{name}` must be positive", name))),
             None => Ok(None),
         };
         let (width, length, spacing, reach) = (
@@ -100,7 +101,11 @@ impl PassingSpaces {
     }
 
     fn describe(&self) -> String {
-        format!("{} by {}", metres(self.width), metres(self.length))
+        message!(
+            "{width} by {length}",
+            width = metres(self.width),
+            length = metres(self.length)
+        )
     }
 }
 
@@ -116,7 +121,7 @@ impl<'a> Services<'a> {
         let missing = |what: &str| {
             (
                 NotEvaluatedReason::MissingService,
-                format!("passing spaces need the {what} service"),
+                message!("passing spaces need the {what} service", what),
             )
         };
         Ok(Self {
@@ -178,9 +183,10 @@ pub(crate) fn judge(
 ) -> Spacing {
     match walk(passing, services, ground, from, to) {
         Ok(spacing) => spacing,
-        Err((reason, message)) => {
-            Spacing::Unknown(reason, format!("on the route from {from}, {message}"))
-        }
+        Err((reason, message)) => Spacing::Unknown(
+            reason,
+            message!("on the route from {from}, {message}", from, message),
+        ),
     }
 }
 
@@ -197,7 +203,7 @@ fn walk(
     let (destination, cited) = representative_point(services.context, to)?;
     evidence.extend(cited);
     let profile = MobilityProfile::try_new(ground.body / 2.0, passing.height, 0.0, 0.0)
-        .map_err(|error| invalid(format!("walking profile: {error}")))?;
+        .map_err(|error| invalid(message!("walking profile: {error}", error)))?;
     let route = match services
         .routes
         .route(&MetricRouteRequest::new(origin, destination, profile))
@@ -208,7 +214,7 @@ fn walk(
                 "the metric route is blocked where the walkability snapshot proves one".into(),
             ));
         }
-        Err(error) => return Err(incomplete(format!("no route is measured: {error}"))),
+        Err(error) => return Err(incomplete(message!("no route is measured: {error}", error))),
     };
     evidence.push(route.evidence().clone());
     let mut scopes: Vec<ObjectId> = Vec::new();
@@ -218,8 +224,9 @@ fn walk(
                 scopes.push(object.clone());
             }
         } else if !ground.portals.contains(object) {
-            return Err(incomplete(format!(
-                "the measured route crosses {object}, which is neither a route space nor a portal"
+            return Err(incomplete(message!(
+                "the measured route crosses {object}, which is neither a route space nor a portal",
+                object
             )));
         }
     }
@@ -247,7 +254,7 @@ fn walk(
         obstacles: &obstacles,
         swept: ground.swept,
     };
-    search.along(&points, &format!("the route from {from}"), evidence)
+    search.along(&points, &message!("the route from {from}", from), evidence)
 }
 
 /// Whether the polyline `points` in `scope` (on its floor) has its passing
@@ -273,7 +280,9 @@ pub(crate) fn judge_path(
     };
     match search.along(points, what, Vec::new()) {
         Ok(spacing) => spacing,
-        Err((reason, message)) => Spacing::Unknown(reason, format!("along {what}, {message}")),
+        Err((reason, message)) => {
+            Spacing::Unknown(reason, message!("along {what}, {message}", what, message))
+        }
     }
 }
 
@@ -344,13 +353,13 @@ impl Search<'_> {
             #[allow(clippy::cast_precision_loss)]
             let (low, high) = (first as f64 * width, end as f64 * width);
             return Ok(Spacing::Missed(
-                format!(
-                    "{what} has no passing space ({}) between {} and {} along it, \
-                     a stretch longer than the {} allowed",
-                    passing.describe(),
-                    metres(low),
-                    metres(high),
-                    metres(passing.spacing)
+                message!(
+                    "{what} has no passing space ({describe}) between {low} and {high} along it, a stretch longer than the {spacing} allowed",
+                    what,
+                    describe = passing.describe(),
+                    low = metres(low),
+                    high = metres(high),
+                    spacing = metres(passing.spacing)
                 ),
                 evidence,
             ));
@@ -362,14 +371,19 @@ impl Search<'_> {
                 _ => None,
             })
             .collect();
-        let mut message = format!(
-            "no passing space ({}) is proven at most every {}, and no longer gap is proven",
-            passing.describe(),
-            metres(passing.spacing)
+        let mut message = message!(
+            "no passing space ({describe}) is proven at most every {spacing}, and no longer gap is proven",
+            describe = passing.describe(),
+            spacing = metres(passing.spacing)
         );
         if !reasons.is_empty() {
-            message.push_str(": ");
-            message.push_str(&reasons.into_iter().collect::<Vec<_>>().join("; "));
+            axioval_ir::wording::append(
+                &mut message,
+                &message!(
+                    ": {causes}",
+                    causes = reasons.into_iter().collect::<Vec<_>>().listed("; ")
+                ),
+            );
         }
         Err((NotEvaluatedReason::IncompleteEvidence, message))
     }

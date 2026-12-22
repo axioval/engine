@@ -2,8 +2,8 @@
 //! (`sight_view`), read as `component-visibility` reads it: the targets
 //! surely in view, those that may be, and those hidden in range.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 
 use axioval_engine::{
     MeasuredMember, MeasuredProvider, Measurement, MemberValue, PropertyResolutionError,
@@ -22,7 +22,7 @@ pub(crate) struct ViewMeasures;
 fn length(call: &MeasuredCall, key: &str) -> Result<f64, Unavailable> {
     match call.argument(key) {
         Some(MeasuredArgument::Length(value)) => Ok(*value),
-        _ => Err(invalid(format!("`{key}` is required"))),
+        _ => Err(invalid(message!("`{key}` is required", key))),
     }
 }
 
@@ -33,7 +33,7 @@ fn picked(
 ) -> Result<Picked, Unavailable> {
     let selection = crate::measured_kinds::selection(context, call, key, None)
         .map_err(crate::selection::property_error)?
-        .ok_or_else(|| invalid(format!("`{key}` is required")))?;
+        .ok_or_else(|| invalid(message!("`{key}` is required", key)))?;
     Ok(Picked {
         matched: selection.matched,
         undecided: selection.undecided,
@@ -52,7 +52,7 @@ fn view(
     let component = context
         .project
         .object(object)
-        .ok_or_else(|| invalid(format!("{object} is not in the project")))?;
+        .ok_or_else(|| invalid(message!("{object} is not in the project", object)))?;
     let (eye_height, radius) = (length(call, "eye_height")?, length(call, "radius")?);
     let targets = picked(context, call, "targets")?;
     let blockers = picked(context, call, "blockers")?;
@@ -70,12 +70,28 @@ fn view(
         (view.visible.len() + view.unknown.len()) as f64,
         view.hidden.len() as f64,
     );
-    let within = format!("within {radius} m of the eye {eye_height} m above the base of {object}");
-    let mut undecided = format!("{} target(s) {within} are undecided:", view.unknown.len());
-    for (target, why) in view.unknown.iter().take(3) {
-        let _ = write!(undecided, " {target} {why};");
-    }
-    undecided.pop();
+    let within = message!(
+        "within {radius} m of the eye {eye_height} m above the base of {object}",
+        radius,
+        eye_height,
+        object
+    );
+    let first: Vec<String> = view
+        .unknown
+        .iter()
+        .take(3)
+        .map(|(target, why)| message!("{target} {why}", target, why))
+        .collect();
+    let undecided = if first.is_empty() {
+        message!("0 target(s) {within} are undecided", within)
+    } else {
+        message!(
+            "{unknown_count} target(s) {within} are undecided: {first}",
+            unknown_count = view.unknown.len(),
+            within,
+            first = first.listed("; ")
+        )
+    };
     let at = |field: &str| format!("sight_view:{object}:{field}");
     let count = |(low, high): (f64, f64), field: &str| {
         MemberValue::Measured(interval((low, high), None, exact, at(field)))

@@ -243,7 +243,7 @@ impl<'a> Services<'a> {
         let missing = |what: &str| {
             (
                 NotEvaluatedReason::MissingService,
-                format!("{what} service is not registered"),
+                message!("{what} service is not registered", what),
             )
         };
         Ok(Self {
@@ -390,9 +390,11 @@ impl Element<'_, '_> {
             .map_err(unavailable)?;
         for (source, meets) in coverage.effects() {
             if let EffectMeets::Unmeasured(reason) = meets {
-                asked
-                    .notes
-                    .push(format!("the effect of {source} is unmeasured: {reason}"));
+                asked.notes.push(message!(
+                    "the effect of {source} is unmeasured: {reason}",
+                    source,
+                    reason
+                ));
             }
         }
         let area = if let Some((value, evidence)) = stated {
@@ -421,10 +423,10 @@ impl Element<'_, '_> {
         let own = &self.object.id;
         let mut notes = Vec::new();
         if self.around.blind > 0 {
-            notes.push(format!(
-                "{} source(s) have no readable {}, so they may cover it",
-                self.around.blind,
-                if self.setting.mode == Mode::Disc {
+            notes.push(message!(
+                "{blind} source(s) have no readable {mode}, so they may cover it",
+                blind = self.around.blind,
+                mode = if self.setting.mode == Mode::Disc {
                     "placement"
                 } else {
                     "extent"
@@ -473,7 +475,7 @@ impl Element<'_, '_> {
                 notes.extend(
                     unknown
                         .into_iter()
-                        .map(|why| format!("a door or opening may join more spaces: {why}")),
+                        .map(|why| message!("a door or opening may join more spaces: {why}", why)),
                 );
             }
             let (mut spaces, mut passages) = (Vec::new(), Vec::new());
@@ -511,7 +513,7 @@ impl Element<'_, '_> {
         let unread = |source: &ObjectId| {
             (
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("the reach of {source} was not read"),
+                message!("the reach of {source} was not read", source),
             )
         };
         if let Some(ranges) = self.setting.ranges {
@@ -582,9 +584,9 @@ impl Element<'_, '_> {
         evidence.extend(asked.evidence.iter().cloned());
         let mut notes = asked.notes.clone();
         if self.around.blind_blockers > 0 {
-            notes.push(format!(
-                "{} blocker(s) have no readable extent, so they may block it",
-                self.around.blind_blockers
+            notes.push(message!(
+                "{blind_blockers} blocker(s) have no readable extent, so they may block it",
+                blind_blockers = self.around.blind_blockers
             ));
         }
         let mut share = ratio((lower, upper), (area.lower, area.upper));
@@ -672,12 +674,17 @@ impl Element<'_, '_> {
     /// its SI unit, which must be an `area`.
     pub(crate) fn read(&self, holder: &ObjectId, property: PropertyRef<'_>, area: bool) -> Read {
         let Some(object) = self.context.project.object(holder) else {
-            return Read::Unknown(format!("{holder} is not in the project"));
+            return Read::Unknown(message!("{holder} is not in the project", holder));
         };
         let resolved = match resolve(self.context, object, property) {
             Ok(resolved) => resolved,
             Err((_, message)) => {
-                return Read::Unknown(format!("{property} of {holder}: {message}"));
+                return Read::Unknown(message!(
+                    "{property} of {holder}: {message}",
+                    property,
+                    holder,
+                    message
+                ));
             }
         };
         let cited = resolved.evidence();
@@ -692,7 +699,11 @@ impl Element<'_, '_> {
                 format!("{holder}'s")
             };
             return Read::Missing(
-                format!("missing value: {what} {property} is not stated"),
+                message!(
+                    "missing value: {what} {property} is not stated",
+                    what,
+                    property
+                ),
                 cited,
             );
         }
@@ -709,10 +720,12 @@ impl Element<'_, '_> {
         .filter(|value| value.is_finite() && *value >= 0.0);
         match number {
             Some(number) => Read::Value(number, cited),
-            None => Read::Unknown(format!(
-                "{holder} states no non-negative {}{property} ({})",
-                if area { "area " } else { "" },
-                display(value)
+            None => Read::Unknown(message!(
+                "{holder} states no non-negative {area}{property} ({value})",
+                holder,
+                area = if area { "area " } else { "" },
+                property,
+                value = display(value)
             )),
         }
     }

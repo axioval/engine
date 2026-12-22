@@ -15,6 +15,7 @@
 //! over a selection that leaves objects undecided treats them as possible
 //! finds, as the capabilities always did.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
 
 use axioval_engine::{
@@ -57,7 +58,7 @@ impl MeasuredProvider for StairItems {
         let runs = runs(context, object).map_err(|(reason, why)| {
             crate::measured_kinds::resolution_error((
                 reason,
-                format!("`{name}` of {object}: {why}"),
+                message!("`{name}` of {object}: {why}", name, object, why),
             ))
         })?;
         #[allow(clippy::cast_precision_loss)]
@@ -157,7 +158,12 @@ fn member(exact: bool, fields: BTreeMap<&'static str, MemberValue>) -> MeasuredM
 fn refused(call: &MeasuredCall, object: &ObjectId, why: &str) -> PropertyResolutionError {
     crate::measured_kinds::resolution_error((
         axioval_ir::NotEvaluatedReason::IncompleteEvidence,
-        format!("`{}` of {object}: {why}", call.name()),
+        message!(
+            "`{call}` of {object}: {why}",
+            call = call.name(),
+            object,
+            why
+        ),
     ))
 }
 
@@ -323,7 +329,12 @@ pub(super) fn walked(
     let refusal = |(reason, why): (axioval_ir::NotEvaluatedReason, String)| {
         crate::measured_kinds::resolution_error((
             reason,
-            format!("`{}` of {object}: {why}", call.name()),
+            message!(
+                "`{call}` of {object}: {why}",
+                call = call.name(),
+                object,
+                why
+            ),
         ))
     };
     if of_ramp(call) {
@@ -387,7 +398,12 @@ fn ends(walked: &Walked) -> Vec<End> {
                 ] {
                     ends.push(End {
                         which,
-                        label: format!("the {place} of run {} of {total}", index + 1),
+                        label: message!(
+                            "the {place} of run {index} of {total}",
+                            place,
+                            index = index + 1,
+                            total
+                        ),
                         noun: "run",
                         walking: run.width(),
                         outermost: (index == 0 && place == "bottom")
@@ -492,7 +508,7 @@ fn clearances(
             refused(
                 call,
                 object,
-                &format!("headroom below: {}", service_error(&error).1),
+                &message!("headroom below: {error}", error = service_error(&error).1),
             )
         })?;
         (
@@ -506,7 +522,7 @@ fn clearances(
             refused(
                 call,
                 object,
-                &format!("headroom: {}", service_error(&error).1),
+                &message!("headroom: {error}", error = service_error(&error).1),
             )
         })?;
         (
@@ -545,7 +561,7 @@ fn landings(
         ]);
         let exact = match landing(context, stairs, object, end.which, &candidates) {
             Err(why) => {
-                let why = format!("landing at {label}: {why}");
+                let why = message!("landing at {label}: {why}", label, why);
                 fields.insert("present", undecided(why.clone()));
                 for name in ["depth", "width", "scale"] {
                     fields.insert(name, number(None, locator(name)));
@@ -571,9 +587,10 @@ fn landings(
                         let carrier = found.carrier();
                         let size = |size: Option<MeasuredInterval>, name: &str| match size {
                             Some(size) => number(Some(size), locator(name)),
-                            None => undecided(format!(
-                                "the landing {carrier} at {label} fills no rectangle along \
-                                 the walking direction, so its size is not measured"
+                            None => undecided(message!(
+                                "the landing {carrier} at {label} fills no rectangle along the walking direction, so its size is not measured",
+                                carrier,
+                                label
                             )),
                         };
                         let (depth, width) = (measured.depth(), measured.width());
@@ -712,7 +729,7 @@ fn clear_widths(
                     &check,
                     &candidates,
                     (object, WalkingStretch::Run(index)),
-                    &format!("run {} of {total}", index + 1),
+                    &message!("run {index} of {total}", index = index + 1, total),
                 ));
             }
         }
@@ -794,7 +811,7 @@ fn stretches(walked: &Walked) -> Vec<(WalkingStretch, String, Option<MeasuredInt
                 .map(|(index, run)| {
                     (
                         WalkingStretch::Run(index),
-                        format!("run {} of {total}", index + 1),
+                        message!("run {index} of {total}", index = index + 1, total),
                         run.width(),
                     )
                 })
@@ -989,26 +1006,31 @@ fn rails(
                         measured.top_extension(measurement)
                     };
                     let from = if from_riser {
-                        format!("beyond the {word} riser of {label}")
+                        message!("beyond the {word} riser of {label}", word, label)
                     } else {
-                        format!("beyond the {word} of {label}")
+                        message!("beyond the {word} of {label}", word, label)
                     };
-                    let place = format!("beyond the {word} of {label}");
+                    let place = message!("beyond the {word} of {label}", word, label);
                     let reach = match (reach, &risers) {
                         (None, _) => number(None, locator("reach")),
                         (Some(reach), None) => number(Some(reach), locator("reach")),
                         (Some(reach), Some(risers)) => match risers.shift(reach, bottom) {
                             Ok(reach) => number(Some(reach), locator("reach")),
-                            Err(why) => undecided(format!(
-                                "how far handrail {rail} reaches {from} is not known: {why}"
+                            Err(why) => undecided(message!(
+                                "how far handrail {rail} reaches {from} is not known: {why}",
+                                rail,
+                                from,
+                                why
                             )),
                         },
                     };
                     let rise = match rise {
                         Some(rise) => number(Some(rise), locator("rise")),
-                        None => undecided(format!(
-                            "whether handrail {rail} runs level over the {} {place} is not measured",
-                            crate::level_spacing::metres(level)
+                        None => undecided(message!(
+                            "whether handrail {rail} runs level over the {level} {place} is not measured",
+                            rail,
+                            level = crate::level_spacing::metres(level),
+                            place
                         )),
                     };
                     member(
@@ -1040,9 +1062,9 @@ fn rails(
                             }
                         }
                         Err(pieces) => {
-                            let why = format!(
-                                "{}, so its extension is not measured",
-                                handrails::unordered(side, &pieces, &along)
+                            let why = message!(
+                                "{along}, so its extension is not measured",
+                                along = handrails::unordered(side, &pieces, &along)
                             );
                             members.push(member(
                                 exact,
@@ -1088,14 +1110,18 @@ fn rails(
                         Ok(pieces) => {
                             for pair in pieces.windows(2) {
                                 let ((lower, a), (upper, b)) = (pair[0], pair[1]);
-                                let named = format!(
-                                    "handrail pieces {lower} and {upper} along the {} side of {label}",
-                                    handrails::side_words(side)
+                                let named = message!(
+                                    "handrail pieces {lower} and {upper} along the {side} side of {label}",
+                                    lower,
+                                    upper,
+                                    side = handrails::side_words(side),
+                                    label
                                 );
                                 let gap = match measured.gap(a, b) {
                                     Some(gap) => number(Some(gap), locator("gap")),
-                                    None => undecided(format!(
-                                        "the gap between {named} is not measured"
+                                    None => undecided(message!(
+                                        "the gap between {named} is not measured",
+                                        named
                                     )),
                                 };
                                 members.push(member(
@@ -1112,9 +1138,9 @@ fn rails(
                             }
                         }
                         Err(pieces) => {
-                            let why = format!(
-                                "{}, so its continuity is not measured",
-                                handrails::unordered(side, &pieces, &along)
+                            let why = message!(
+                                "{along}, so its continuity is not measured",
+                                along = handrails::unordered(side, &pieces, &along)
                             );
                             members.push(member(
                                 exact,
@@ -1245,17 +1271,23 @@ pub(super) fn stair_of(
         .ok_or(PropertyResolutionError::InvalidRequest)?;
     let everything: Vec<&axioval_ir::Object> = context.project.objects().collect();
     let path = crate::support::Traversal::path(steps).map_err(|(reason, why)| {
-        crate::measured_kinds::resolution_error((reason, format!("`{name}` of {stair}: {why}")))
+        crate::measured_kinds::resolution_error((
+            reason,
+            message!("`{name}` of {stair}: {why}", name, stair, why),
+        ))
     })?;
     let (parts, cited) = path
         .related(context, stair, &everything)
         .map_err(|(reason, why)| {
-            crate::measured_kinds::resolution_error((reason, format!("`{name}` of {stair}: {why}")))
+            crate::measured_kinds::resolution_error((
+                reason,
+                message!("`{name}` of {stair}: {why}", name, stair, why),
+            ))
         })?;
     let mut missing: Vec<String> = parts
         .iter()
         .filter(|part| selection.undecided.contains(*part))
-        .map(|part| format!("whether {part} is one of its flights is undecided"))
+        .map(|part| message!("whether {part} is one of its flights is undecided", part))
         .collect();
     let mut flights = Vec::new();
     for part in parts
@@ -1264,11 +1296,16 @@ pub(super) fn stair_of(
     {
         match flight(context, part, length(call, "walking_line_offset")) {
             Ok(measured) => flights.push(measured),
-            Err((_, why)) => missing.push(format!("flight {part} is not measured: {why}")),
+            Err((_, why)) => {
+                missing.push(message!("flight {part} is not measured: {why}", part, why));
+            }
         }
     }
     if flights.is_empty() && missing.is_empty() {
-        missing.push(format!("{} reaches no selected flight", path.relationship));
+        missing.push(message!(
+            "{relationship} reaches no selected flight",
+            relationship = path.relationship
+        ));
     }
     Ok(Stair {
         flights,
@@ -1373,7 +1410,7 @@ fn stairs_item(
     context: &RuleContext<'_>,
 ) -> Result<Vec<MeasuredMember>, PropertyResolutionError> {
     let stair = stair_of(call, (object, "path"), context)?;
-    let missing = stair.missing.join("; ");
+    let missing = stair.missing.listed("; ");
     let locator = |field: &str| format!("stairs:{object}:{field}");
     let exact = stair.cited.iter().all(|evidence| evidence.exact)
         && stair.flights.iter().all(TreadFlight::rise_is_exact);
@@ -1382,13 +1419,14 @@ fn stairs_item(
         .iter()
         .filter_map(|flight| {
             let why = flight.open_end()?;
-            Some(format!(
-                "whether a further riser follows {} is not known: {why}",
-                flight.object()
+            Some(message!(
+                "whether a further riser follows {object} is not known: {why}",
+                object = flight.object(),
+                why
             ))
         })
         .collect::<Vec<_>>()
-        .join("; ");
+        .listed("; ");
     let (rise, scale) = match super::whole::rise(stair.flights.iter()) {
         Some(rise) => (
             MemberValue::Measured(Measurement::Value {
@@ -1403,7 +1441,10 @@ fn stairs_item(
                 .max(rise.lowest.lower_metres().abs()),
         ),
         None => (
-            undecided(format!("the stair's rise is not measured: {missing}")),
+            undecided(message!(
+                "the stair's rise is not measured: {missing}",
+                missing
+            )),
             0.0,
         ),
     };

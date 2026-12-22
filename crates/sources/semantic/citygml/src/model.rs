@@ -1,5 +1,6 @@
 //! A `CityGML` document read and checked into a [`CityModel`].
 
+use axioval_ir::wording::Listed as _;
 use std::collections::HashMap;
 
 use axioval_city::{CityModel, CityParts, Format, Note, Vertices};
@@ -17,16 +18,16 @@ pub const MAX_BYTES: usize = 256 << 20;
 #[derive(Clone, Debug, Error, Eq, PartialEq)]
 pub enum CityGmlError {
     /// The file is larger than [`MAX_BYTES`].
-    #[error("the CityGML file holds {0} bytes, more than the {MAX_BYTES} read")]
+    #[error("{}", message!("the CityGML file holds {value} bytes, more than the {MAX_BYTES} read", value = _0, MAX_BYTES))]
     TooLarge(usize),
     /// The file is no well-formed XML, or states what cannot be.
-    #[error("the CityGML file is malformed: {0}")]
+    #[error("{}", message!("the CityGML file is malformed: {value}", value = _0))]
     Malformed(String),
     /// The document is no `CityGML` city model of a version read.
     #[error("{0}")]
     Unsupported(String),
     /// The evidence session could not be constructed.
-    #[error("failed to construct the evidence session: {0}")]
+    #[error("{}", message!("failed to construct the evidence session: {value}", value = _0))]
     Session(String),
 }
 
@@ -67,17 +68,17 @@ pub fn read_city_gml(bytes: &[u8]) -> Result<CityModel, CityGmlError> {
         .into_iter()
         .find(|version| *version == document.version)
         .ok_or_else(|| {
-            CityGmlError::Unsupported(format!(
-                "CityGML version {} is not read; versions {} are",
-                document.version,
-                VERSIONS.join(" and ")
+            CityGmlError::Unsupported(message!(
+                "CityGML version {version} is not read; versions {listed} are",
+                version = document.version,
+                listed = VERSIONS.listed(" and ")
             ))
         })?;
     let root = &document.root;
     if root.space != Space::City(Module::Core) || &*root.name != "CityModel" {
-        return Err(CityGmlError::Unsupported(format!(
-            "the document is a `{}`, no `CityModel`",
-            root.name
+        return Err(CityGmlError::Unsupported(message!(
+            "the document is a `{name}`, no `CityModel`",
+            name = root.name
         )));
     }
     let mut survey = Survey::default();
@@ -125,7 +126,7 @@ impl<'a> Survey<'a> {
         if let Some(id) = node.attribute(Key::Id)
             && self.by_id.insert(id, node).is_some()
         {
-            return Err(format!("two elements have the id `{id}`"));
+            return Err(message!("two elements have the id `{id}`", id));
         }
         self.appearance |= node.space == Space::City(Module::Appearance);
         if let Some(name) = node.attribute(Key::Srs).filter(|_| !local) {
@@ -138,9 +139,11 @@ impl<'a> Survey<'a> {
                         _ => *first == name,
                     };
                     if !same {
-                        return Err(format!(
-                            "it mixes reference systems: {} is in `{name}`, others in `{first}`",
-                            node.label()
+                        return Err(message!(
+                            "it mixes reference systems: {label} is in `{name}`, others in `{first}`",
+                            label = node.label(),
+                            name,
+                            first
                         ));
                     }
                 }

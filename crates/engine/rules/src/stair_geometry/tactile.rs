@@ -12,6 +12,7 @@
 //! outside every tactile object that may lie on the level. Anything else
 //! is not evaluated.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeSet;
 
 use axioval_engine::{
@@ -288,16 +289,18 @@ pub(super) fn strip(
     } else {
         ("bottom", "first", "before")
     };
-    let what = format!(
-        "the tactile strip at the {word} of the flight ({} deep, {} {place_word} the {riser} \
-         riser, across the flight)",
-        metres(check.depth),
-        metres(check.offset)
+    let what = message!(
+        "the tactile strip at the {word} of the flight ({depth} deep, {offset} {place_word} the {riser} riser, across the flight)",
+        word,
+        depth = metres(check.depth),
+        offset = metres(check.offset),
+        place_word,
+        riser
     );
     match place(stairs, check, flight, top) {
         Ok(placed) => judge(&placed, tactiles, level, &what),
         Err(why) => (
-            Check::Undecided(format!("{what} is not placed: {why}")),
+            Check::Undecided(message!("{what} is not placed: {why}", what, why)),
             vec![],
             vec![],
         ),
@@ -327,7 +330,11 @@ fn judge(
         }
         let may = on.min(tactile.selected);
         match &tactile.plan {
-            Err(why) => unknown.push(format!("{} cannot be placed in plan: {why}", tactile.id)),
+            Err(why) => unknown.push(message!(
+                "{tactile} cannot be placed in plan: {why}",
+                tactile = tactile.id,
+                why
+            )),
             Ok((rectangle, filled, cited)) => {
                 if may == Tri::Sure && !apart(rectangle, &strip, [placed.direction, placed.side]) {
                     related.insert(tactile.id.clone());
@@ -363,24 +370,29 @@ fn judge(
             "no selected tactile surface surely covers it, and none surely leaves part of it bare"
                 .to_owned()
         } else {
-            unknown.join("; ")
+            unknown.listed("; ")
         };
         return (
-            Check::Undecided(format!("whether {what} is covered is not decided: {why}")),
+            Check::Undecided(message!(
+                "whether {what} is covered is not decided: {why}",
+                what,
+                why
+            )),
             evidence,
             related,
         );
     }
     let message = if related.is_empty() {
-        format!("no selected tactile surface lies in {what}")
+        message!("no selected tactile surface lies in {what}", what)
     } else {
-        format!(
-            "{what} is not covered: {} leave part of it bare",
-            related
+        message!(
+            "{what} is not covered: {related} leave part of it bare",
+            what,
+            related = related
                 .iter()
                 .map(ToString::to_string)
                 .collect::<Vec<_>>()
-                .join(", ")
+                .listed(", ")
         )
     };
     (Check::Fail(message), evidence, related)

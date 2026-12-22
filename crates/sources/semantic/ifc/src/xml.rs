@@ -103,8 +103,10 @@ fn bounded(bytes: &[u8]) -> Result<(), IfcSessionError> {
                         namespaces += 1;
                     }
                     if attributes > MAX_ATTRIBUTES || namespaces > MAX_NAMESPACES {
-                        return Err(refused(format!(
-                            "a start tag holds more than {MAX_ATTRIBUTES} attributes or {MAX_NAMESPACES} namespace declarations"
+                        return Err(refused(message!(
+                            "a start tag holds more than {MAX_ATTRIBUTES} attributes or {MAX_NAMESPACES} namespace declarations",
+                            MAX_ATTRIBUTES,
+                            MAX_NAMESPACES
                         )));
                     }
                 }
@@ -156,9 +158,9 @@ fn layout(bytes: &[u8]) -> Result<Layout, IfcSessionError> {
         buffer.clear();
     };
     if root.local_name().as_ref() != "ifcXML" {
-        return Err(refused(format!(
-            "the root element is `{}`, not `ifcXML`",
-            root.name().as_ref()
+        return Err(refused(message!(
+            "the root element is `{root}`, not `ifcXML`",
+            root = root.name().as_ref()
         )));
     }
     let mut schema = None;
@@ -182,9 +184,9 @@ fn layout(bytes: &[u8]) -> Result<Layout, IfcSessionError> {
             || "no namespace".to_owned(),
             |namespace| format!("`{namespace}`"),
         );
-        return Err(refused(format!(
-            "the root names no `schema` and is in {namespace}, which is neither an IFC4 ADD2 TC1 \
-             nor the IFC4X3 ADD2 ifcXML namespace"
+        return Err(refused(message!(
+            "the root names no `schema` and is in {namespace}, which is neither an IFC4 ADD2 TC1 nor the IFC4X3 ADD2 ifcXML namespace",
+            namespace
         )));
     };
     let token = match profile.version() {
@@ -222,9 +224,11 @@ fn read(bytes: &[u8]) -> Result<(Release, Model), IfcSessionError> {
         if schema.entity(&name).is_none()
             || entity.attributes.len() != schema.attribute_names(&name).len()
         {
-            return Err(refused(format!(
-                "{id} ({name}) is not laid out as {} declares it",
-                release.label
+            return Err(refused(message!(
+                "{id} ({name}) is not laid out as {label} declares it",
+                id,
+                name,
+                label = release.label
             )));
         }
         model.insert(id, Entity::new(name, entity.attributes.clone()));

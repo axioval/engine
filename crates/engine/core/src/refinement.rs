@@ -249,8 +249,10 @@ pub(crate) fn validate_bands(bands: &[SeverityBand]) -> Result<(), String> {
     let mut previous = 0.0;
     for (index, band) in bands.iter().enumerate() {
         if !band.below.is_finite() || band.below <= previous {
-            return Err(format!(
-                "severity band {index} must lie below a finite threshold above {previous}"
+            return Err(message!(
+                "severity band {index} must lie below a finite threshold above {previous}",
+                index,
+                previous
             ));
         }
         previous = band.below;

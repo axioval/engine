@@ -46,8 +46,9 @@ impl CorridorEndRequest {
         subjects.sort();
         subjects.dedup();
         if subjects.contains(&space) {
-            return Err(PlanSpanError::Unavailable(format!(
-                "{space} cannot be measured against its own corridor ends"
+            return Err(PlanSpanError::Unavailable(message!(
+                "{space} cannot be measured against its own corridor ends",
+                space
             )));
         }
         Ok(Self { space, subjects })
@@ -240,19 +241,19 @@ pub(crate) fn bound(
     ends: CorridorEnds,
 ) -> Result<CorridorEnds, PlanSpanError> {
     if ends.space() != request.space() {
-        return Err(PlanSpanError::Unavailable(format!(
-            "corridor ends of {} were returned for {}",
-            ends.space(),
-            request.space()
+        return Err(PlanSpanError::Unavailable(message!(
+            "corridor ends of {space} were returned for {space_2}",
+            space = ends.space(),
+            space_2 = request.space()
         )));
     }
     for end in ends.ends() {
         if let EndWall::Decided { contacts, .. } = end.wall() {
             let named = contacts.iter().map(WallContact::subject);
             if !named.eq(request.subjects()) {
-                return Err(PlanSpanError::Unavailable(format!(
-                    "an end wall of {} was not measured against exactly the requested subjects",
-                    request.space()
+                return Err(PlanSpanError::Unavailable(message!(
+                    "an end wall of {space} was not measured against exactly the requested subjects",
+                    space = request.space()
                 )));
             }
         }

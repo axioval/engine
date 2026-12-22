@@ -202,9 +202,9 @@ fn volume(context: &RuleContext<'_>, picked: &MeasuredSelection) -> Result<Sum, 
     if let Some(element) = picked.undecided.first() {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "the selection leaves elements undecided that may bound the envelope, {element} \
-                 among them"
+            message!(
+                "the selection leaves elements undecided that may bound the envelope, {element} among them",
+                element
             ),
         ));
     }
@@ -289,9 +289,9 @@ fn cited(
 ) -> (Measurement, Citation) {
     let mut notes = Vec::new();
     if !picked.undecided.is_empty() {
-        notes.push(format!(
-            "{} elements the selection leaves undecided may add to it",
-            picked.undecided.len()
+        notes.push(message!(
+            "{undecided_count} elements the selection leaves undecided may add to it",
+            undecided_count = picked.undecided.len()
         ));
     }
     (
@@ -310,7 +310,12 @@ fn refused(
     name: &str,
     subject: impl std::fmt::Display,
 ) -> impl Fn(Unavailable) -> PropertyResolutionError {
-    move |(reason, why)| resolution_error((reason, format!("`{name}` of {subject}: {why}")))
+    move |(reason, why)| {
+        resolution_error((
+            reason,
+            message!("`{name}` of {subject}: {why}", name, subject, why),
+        ))
+    }
 }
 
 impl MeasuredProvider for EnvelopeAreaMeasures {

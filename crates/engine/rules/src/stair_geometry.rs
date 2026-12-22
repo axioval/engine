@@ -426,9 +426,12 @@ fn landing_level(flight: &TreadFlight, end: WalkingEnd) -> ElevationInterval {
 /// Why what a riser after the last tread decides is not known, where one may
 /// follow it.
 fn further_riser(flight: &TreadFlight) -> Option<String> {
-    flight
-        .open_end()
-        .map(|why| format!("whether a further riser follows the last tread is not known: {why}"))
+    flight.open_end().map(|why| {
+        message!(
+            "whether a further riser follows the last tread is not known: {why}",
+            why
+        )
+    })
 }
 
 /// The largest magnitude among a flight's positions.

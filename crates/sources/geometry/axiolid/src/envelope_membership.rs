@@ -265,6 +265,7 @@ fn shadow([a, b, c]: &Triangle) -> [Point2; 3] {
 
 impl Bounding {
     /// What `object` covers, or why nothing says where it lies.
+    #[allow(clippy::too_many_lines)]
     fn of(
         geometry: &AxiolidGeometry,
         object: &ObjectId,
@@ -273,9 +274,13 @@ impl Bounding {
         let Some(mesh) = geometry.mesh(object) else {
             let why = match geometry.unmeasured_of(object) {
                 Some((part, reason)) if part != object => {
-                    format!("its part {part} could not be measured ({reason})")
+                    message!(
+                        "its part {part} could not be measured ({reason})",
+                        part,
+                        reason
+                    )
                 }
-                Some((_, reason)) => format!("its body could not be measured ({reason})"),
+                Some((_, reason)) => message!("its body could not be measured ({reason})", reason),
                 None => "it has no body".to_owned(),
             };
             let within: Vec<Aabb> = geometry
@@ -285,8 +290,10 @@ impl Bounding {
                 .filter_map(plan_extent)
                 .collect();
             if within.is_empty() {
-                return Err(format!(
-                    "{object} bounds it, but {why} and nothing bounds where it lies"
+                return Err(message!(
+                    "{object} bounds it, but {why} and nothing bounds where it lies",
+                    object,
+                    why
                 ));
             }
             return Ok(Self {
@@ -295,7 +302,7 @@ impl Bounding {
                 open: within.iter().map(|held| (corners(held), 0.0)).collect(),
                 cause: Some((
                     EnvelopeUndecidedCause::Unmeasured,
-                    format!("{object} bounds the envelope here, and {why}"),
+                    message!("{object} bounds the envelope here, and {why}", object, why),
                 )),
                 within,
             });
@@ -305,8 +312,9 @@ impl Bounding {
             .filter(|(min, max)| min.iter().chain(max).all(|value| value.is_finite()))
             .and_then(|extent| plan_extent(&extent));
         let (Some(held), Some(deviation)) = (held, geometry.deviation(object)) else {
-            return Err(format!(
-                "{object} bounds it, but its mesh does not say where it lies"
+            return Err(message!(
+                "{object} bounds it, but its mesh does not say where it lies",
+                object
             ));
         };
         let exact = !geometry.is_tessellated(object);
@@ -321,8 +329,10 @@ impl Bounding {
                     open: vec![(corners(&held), 0.0)],
                     cause: Some((
                         cause,
-                        format!(
-                            "the footprint of {object}, which bounds the envelope here, cannot be computed: {why}"
+                        message!(
+                            "the footprint of {object}, which bounds the envelope here, cannot be computed: {why}",
+                            object,
+                            why
                         ),
                     )),
                 });
@@ -345,7 +355,7 @@ impl Bounding {
         let mut cause = (!open.is_empty()).then(|| {
             (
                 EnvelopeUndecidedCause::Inexact,
-                format!("the footprint of {object}, which bounds the envelope here, has a sliver the plan overlay leaves out"),
+                message!("the footprint of {object}, which bounds the envelope here, has a sliver the plan overlay leaves out", object),
             )
         });
         if !exact {
@@ -358,9 +368,10 @@ impl Bounding {
             );
             cause = Some((
                 EnvelopeUndecidedCause::Inexact,
-                format!(
-                    "{object}, which bounds the envelope here, is tessellated within \
-                     {deviation} m of its true body"
+                message!(
+                    "{object}, which bounds the envelope here, is tessellated within {deviation} m of its true body",
+                    object,
+                    deviation
                 ),
             ));
         }
@@ -555,10 +566,10 @@ impl<'a> Derivation<'a> {
                 let (cause, why) = refusal(&refused);
                 let refusal = (
                     cause,
-                    format!(
-                        "the plan region of the {} bounding object(s) beside it cannot be \
-                         computed: {why}",
-                        items.len()
+                    message!(
+                        "the plan region of the {items} bounding object(s) beside it cannot be computed: {why}",
+                        items = items.len(),
+                        why
                     ),
                 );
                 self.refused.push((items, refusal.clone()));
@@ -580,9 +591,12 @@ impl<'a> Derivation<'a> {
         };
         let more = match causes.count() {
             0 => String::new(),
-            count => format!(" ({count} more bounding object(s) are not known exactly here)"),
+            count => message!(
+                " ({count} more bounding object(s) are not known exactly here)",
+                count
+            ),
         };
-        (*cause, format!("{reason}{more}"))
+        (*cause, axioval_ir::wording::concat(&[reason, &more]))
     }
 }
 
@@ -736,7 +750,10 @@ impl Derivation<'_> {
                 .map(|area| area > HULL_TOLERANCE_METRES)
                 .map_err(|refused| {
                     let (cause, why) = refusal(&refused);
-                    (cause, format!("its footprint cannot be computed: {why}"))
+                    (
+                        cause,
+                        message!("its footprint cannot be computed: {why}", why),
+                    )
                 })
         };
         if !inside.sure() && !shares(OverlayOperation::Intersection)? {
@@ -761,7 +778,7 @@ impl Derivation<'_> {
             let unmeasured = || {
                 (
                     EnvelopeUndecidedCause::Unmeasured,
-                    format!("its body could not be measured ({why})"),
+                    message!("its body could not be measured ({why})", why),
                 )
             };
             let held: Vec<Aabb> = geometry
@@ -808,10 +825,7 @@ impl Derivation<'_> {
                     if open.is_empty() {
                         (
                             EnvelopeUndecidedCause::Inexact,
-                            format!(
-                                "its body is tessellated within {deviation} m and may reach the \
-                                 envelope's outline within that"
-                            ),
+                            message!("its body is tessellated within {deviation} m and may reach the envelope's outline within that", deviation),
                         )
                     } else {
                         self.left_open(&open)
@@ -855,12 +869,11 @@ fn unenclosed(space: &ObjectId, standing: Standing) -> String {
         Standing::Within => "it lies within the bounding objects",
         Standing::Apart => "it covers none of the bounding objects",
     };
-    format!(
-        "{stands}, but beside {space} (within {BOUNDING_REACH_METRES} m) their outline is not \
-         shown to be the building's: no wall of full height stands just inside it, as around \
-         spaces drawn to the walls' inner faces, so whether it closes the building off is not \
-         known; bound the envelope by spaces drawn to the walls' outer faces, such as \
-         gross-area spaces"
+    message!(
+        "{stands}, but beside {space} (within {BOUNDING_REACH_METRES} m) their outline is not shown to be the building's: no wall of full height stands just inside it, as around spaces drawn to the walls' inner faces, so whether it closes the building off is not known; bound the envelope by spaces drawn to the walls' outer faces, such as gross-area spaces",
+        stands,
+        space,
+        BOUNDING_REACH_METRES
     )
 }
 

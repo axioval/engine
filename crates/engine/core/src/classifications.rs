@@ -68,13 +68,13 @@ impl ClassificationAssignment {
 #[derive(Clone, Debug, Error, Eq, PartialEq)]
 pub enum ClassificationError {
     /// The service does not cover this source.
-    #[error("classification service does not cover source `{0}`")]
+    #[error("{}", message!("classification service does not cover source `{value}`", value = _0))]
     UncoveredSource(SourceId),
     /// The object is not part of the source.
-    #[error("object `{0}` is not in the classified source")]
+    #[error("{}", message!("object `{value}` is not in the classified source", value = _0))]
     UnknownObject(ObjectId),
     /// The source's classification data is malformed or cannot be read exactly.
-    #[error("classifications cannot be read exactly: {0}")]
+    #[error("{}", message!("classifications cannot be read exactly: {value}", value = _0))]
     Unreadable(String),
 }
 

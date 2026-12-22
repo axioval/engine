@@ -9,6 +9,7 @@ mod template;
 
 pub(crate) use measured::AllocationMeasures;
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
@@ -79,8 +80,10 @@ pub(crate) fn key_cells_by<'a>(
             continue;
         };
         if property.is_none() {
-            return Err(invalid(format!(
-                "row {number} fills `{column}`, but no `{column}` property is declared"
+            return Err(invalid(message!(
+                "row {number} fills `{column}`, but no `{column}` property is declared",
+                number,
+                column
             )));
         }
         let pattern = row
@@ -99,20 +102,20 @@ pub(crate) fn row_name(
     properties: &KeyProperties<'_>,
 ) -> String {
     if let Some(label) = label {
-        return format!("row {number} `{label}`");
+        return message!("row {number} `{label}`", number, label);
     }
     let keys: Vec<String> = cells
         .iter()
         .zip(properties)
         .filter_map(|(key, property)| {
             let ((_, pattern), property) = (key.as_ref()?, property.as_ref()?);
-            Some(format!("{property} like `{pattern}`"))
+            Some(message!("{property} like `{pattern}`", property, pattern))
         })
         .collect();
     if keys.is_empty() {
-        format!("row {number} (any object)")
+        message!("row {number} (any object)", number)
     } else {
-        format!("row {number} ({})", keys.join(", "))
+        message!("row {number} ({keys})", number, keys = keys.listed(", "))
     }
 }
 
@@ -150,7 +153,11 @@ pub(crate) fn read_key(
                 Some(PropertyValue::String(text)) => Key::Text(text.clone()),
                 Some(other) => Key::Unknown(
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!("{property} is {}, not text", display(Some(other))),
+                    message!(
+                        "{property} is {other}, not text",
+                        property,
+                        other = display(Some(other))
+                    ),
                 ),
             }
         }
@@ -210,13 +217,17 @@ pub(crate) fn describe_keys(
                 Key::Absent => "absent".into(),
                 Key::Unknown(..) => "unknown".into(),
             };
-            Some(format!("{} is {value}", (*property)?))
+            Some(message!(
+                "{property} is {value}",
+                property = (*property)?,
+                value
+            ))
         })
         .collect();
     if shown.is_empty() {
         "the table has no row".into()
     } else {
-        shown.join(", ")
+        shown.listed(", ")
     }
 }
 
@@ -362,9 +373,17 @@ impl Area {
 
     pub(crate) fn required(self) -> String {
         match self.ratio {
-            Some(ratio) => format!("{} m² ± {} %", self.target, ratio * 100.0),
-            None if self.tolerance > 0.0 => format!("{} ± {} m²", self.target, self.tolerance),
-            None => format!("{} m²", self.target),
+            Some(ratio) => message!(
+                "{target} m² ± {ratio} %",
+                target = self.target,
+                ratio = ratio * 100.0
+            ),
+            None if self.tolerance > 0.0 => message!(
+                "{target} ± {tolerance} m²",
+                target = self.target,
+                tolerance = self.tolerance
+            ),
+            None => axioval_ir::wording::quantity(self.target, "m²"),
         }
     }
 }
@@ -375,20 +394,23 @@ pub(crate) fn parse_area(row: table::Row<'_>, number: usize) -> Result<Option<Ar
     let ratio = row.number("area_tolerance_ratio")?;
     let Some(target) = row.number("area")? else {
         if tolerance.is_some() || ratio.is_some() {
-            return Err(invalid(format!(
-                "row {number} has an area tolerance but no area"
+            return Err(invalid(message!(
+                "row {number} has an area tolerance but no area",
+                number
             )));
         }
         return Ok(None);
     };
     if tolerance.is_some() && ratio.is_some() {
-        return Err(invalid(format!(
-            "row {number} states `area_tolerance` and `area_tolerance_ratio`; state one"
+        return Err(invalid(message!(
+            "row {number} states `area_tolerance` and `area_tolerance_ratio`; state one",
+            number
         )));
     }
     if target < 0.0 || tolerance.is_some_and(|t| t < 0.0) || ratio.is_some_and(|r| r < 0.0) {
-        return Err(invalid(format!(
-            "row {number} has a negative area or tolerance"
+        return Err(invalid(message!(
+            "row {number} has a negative area or tolerance",
+            number
         )));
     }
     Ok(Some(Area {
@@ -594,7 +616,7 @@ impl Row<'_> {
         let name = row_name(self.number, self.label, &self.keys, properties);
         match &self.anchor {
             Some((_, pattern)) if self.label.is_none() => {
-                format!("{name} in anchors like `{pattern}`")
+                message!("{name} in anchors like `{pattern}`", name, pattern)
             }
             _ => name,
         }
@@ -635,14 +657,16 @@ struct Declaration<'a> {
 }
 
 impl<'a> Declaration<'a> {
+    #[allow(clippy::too_many_lines)]
     fn parse(rule: &'a CompiledRule) -> Result<Self, Unavailable> {
         let parameters = Parameters(rule);
         let selection = match parameters.string("mode")? {
             None | Some("first") => RowSelection::First,
             Some("most_specific") => RowSelection::MostSpecific,
             Some(other) => {
-                return Err(invalid(format!(
-                    "mode `{other}` is unsupported; use `first` or `most_specific`"
+                return Err(invalid(message!(
+                    "mode `{other}` is unsupported; use `first` or `most_specific`",
+                    other
                 )));
             }
         };
@@ -656,8 +680,9 @@ impl<'a> Declaration<'a> {
             None | Some("sum") => false,
             Some("each") => true,
             Some(other) => {
-                return Err(invalid(format!(
-                    "area_mode `{other}` is unsupported; use `sum` or `each`"
+                return Err(invalid(message!(
+                    "area_mode `{other}` is unsupported; use `sum` or `each`",
+                    other
                 )));
             }
         };
@@ -692,14 +717,18 @@ impl<'a> Declaration<'a> {
             )?;
             let count = row.integer("count")?;
             if count.is_some_and(|count| count < 0) {
-                return Err(invalid(format!("row {number} has a negative count")));
+                return Err(invalid(message!(
+                    "row {number} has a negative count",
+                    number
+                )));
             }
             let area = parse_area(row, number)?;
             let anchor = match row.text("anchor")? {
                 None => None,
                 Some(_) if anchor_key.is_none() => {
-                    return Err(invalid(format!(
-                        "row {number} fills `anchor`, but no `anchor_key` property is declared"
+                    return Err(invalid(message!(
+                        "row {number} fills `anchor`, but no `anchor_key` property is declared",
+                        number
                     )));
                 }
                 Some(text) => Some((
@@ -767,7 +796,10 @@ impl<'a> Declaration<'a> {
                         let (reason, message) = unknown_key(&[Some(key.clone()), None, None, None]);
                         Err((
                             reason,
-                            format!("which rows apply to the anchor is undecided: {message}"),
+                            message!(
+                                "which rows apply to the anchor is undecided: {message}",
+                                message
+                            ),
                         ))
                     }
                 }
@@ -819,10 +851,10 @@ impl<'a> Declaration<'a> {
                     } else {
                         area_open.get_or_insert((
                             NotEvaluatedReason::IncompleteEvidence,
-                            format!(
-                                "its area {} m² straddles {}",
-                                shown(own.lower, own.upper),
-                                area.required()
+                            message!(
+                                "its area {own} m² straddles {required}",
+                                own = shown(own.lower, own.upper),
+                                required = area.required()
                             ),
                         ));
                         RowTest::Undecided
@@ -858,7 +890,10 @@ impl<'a> Declaration<'a> {
                 Assignment::Open(
                     tied,
                     NotEvaluatedReason::InvalidDeclaration,
-                    format!("{} match equally specifically", names.join(" and ")),
+                    message!(
+                        "{names} match equally specifically",
+                        names = names.listed(" and ")
+                    ),
                 )
             }
             Matched::Undecided => {
@@ -880,7 +915,7 @@ impl<'a> Declaration<'a> {
                 Assignment::Open(
                     candidates,
                     reason,
-                    format!("the row cannot be decided: {message}"),
+                    message!("the row cannot be decided: {message}", message),
                 )
             }
         };
@@ -948,7 +983,10 @@ impl<'a> Declaration<'a> {
                 ));
                 found.push(Allocated::Open {
                     object: object.id.clone(),
-                    why: (reason, format!("whether it is an anchor: {message}")),
+                    why: (
+                        reason,
+                        message!("whether it is an anchor: {message}", message),
+                    ),
                 });
             }
         }
@@ -982,7 +1020,7 @@ impl<'a> Declaration<'a> {
                     object: member.clone(),
                     why: (
                         NotEvaluatedReason::IncompleteEvidence,
-                        format!("no anchor reaches it {via}"),
+                        message!("no anchor reaches it {via}", via),
                     ),
                 });
             }
@@ -1001,7 +1039,7 @@ impl<'a> Declaration<'a> {
         found: &mut Vec<Allocated>,
     ) {
         let place = match &group.scope {
-            Scope::Source(source) => format!(" in source `{source}`"),
+            Scope::Source(source) => message!(" in source `{source}`", source),
             Scope::Project => " in the project".to_owned(),
             Scope::Object(_) => String::new(),
         };

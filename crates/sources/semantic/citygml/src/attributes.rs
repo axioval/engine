@@ -74,7 +74,7 @@ fn plain(property: &Node) -> Option<Vec<Typed>> {
                 .into_iter()
                 .map(|value| measure(value, unit))
                 .collect(),
-            Err(why) => vec![Err(format!("is no measure: {why}"))],
+            Err(why) => vec![Err(message!("is no measure: {why}", why))],
         });
     }
     if WHOLE.contains(&&*property.name) {
@@ -86,7 +86,7 @@ fn plain(property: &Node) -> Option<Vec<Typed>> {
 fn whole(text: &str) -> Typed {
     text.parse()
         .map(|value| (PropertyValue::Integer(value), "integer"))
-        .map_err(|_| format!("is `{text}`, no whole number"))
+        .map_err(|_| message!("is `{text}`, no whole number", text))
 }
 
 /// `value` in `unit`, in the coherent unit of its dimension.
@@ -102,7 +102,7 @@ fn measure(value: f64, unit: &str) -> Typed {
         "cbm" => "m3",
         symbol => symbol,
     };
-    let unread = || format!("is stated in `{unit}`, a unit that cannot be read");
+    let unread = || message!("is stated in `{unit}`, a unit that cannot be read", unit);
     let written = parse_whole_unit(symbol).map_err(|_| unread())?;
     let value = written.coherent(value);
     if !value.is_finite() {
@@ -187,14 +187,14 @@ fn typed(kind: &str, value: Option<&Node>) -> Option<Typed> {
         "int" => whole(text),
         "double" => match numbers(text).as_deref() {
             Ok([value]) => Ok((PropertyValue::Decimal(*value), "number")),
-            _ => Err(format!("is `{text}`, no number")),
+            _ => Err(message!("is `{text}`, no number", text)),
         },
         "measure" => {
             let unit = value.and_then(|value| value.attribute(Key::Unit));
             match (numbers(text).as_deref(), unit) {
                 (Ok([value]), Some(unit)) => measure(*value, unit),
                 (Ok([_]), None) => Err("is a measure without a unit".into()),
-                _ => Err(format!("is `{text}`, no number")),
+                _ => Err(message!("is `{text}`, no number", text)),
             }
         }
         _ => return None,

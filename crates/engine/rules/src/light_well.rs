@@ -95,8 +95,10 @@ impl Requirement {
     fn read(row: Row<'_>, index: usize) -> Result<Self, Unavailable> {
         let non_negative = |column: &str| -> Result<Option<f64>, Unavailable> {
             match row.number(column)? {
-                Some(value) if value < 0.0 => Err(invalid(format!(
-                    "row {index}: `{column}` must not be negative"
+                Some(value) if value < 0.0 => Err(invalid(message!(
+                    "row {index}: `{column}` must not be negative",
+                    index,
+                    column
                 ))),
                 other => Ok(other),
             }
@@ -107,8 +109,9 @@ impl Requirement {
             width: non_negative("minimum_width_metres")?,
         };
         if requirement.area.is_none() && requirement.width.is_none() {
-            return Err(invalid(format!(
-                "row {index} needs `minimum_area_square_metres`, `minimum_width_metres` or both"
+            return Err(invalid(message!(
+                "row {index} needs `minimum_area_square_metres`, `minimum_width_metres` or both",
+                index
             )));
         }
         Ok(requirement)
@@ -159,6 +162,6 @@ pub(crate) fn section_unavailable(error: &PlanSpanError) -> Unavailable {
     };
     (
         reason,
-        format!("the shared plan section cannot be measured: {error}"),
+        message!("the shared plan section cannot be measured: {error}", error),
     )
 }

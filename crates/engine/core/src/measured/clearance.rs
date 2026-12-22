@@ -7,6 +7,7 @@
 //! subtypes included, never a package's code.
 
 use axioval_ir::measured::{CLEAR_HEIGHT, CLEAR_WIDTH, CLEARANCE_BELOW, HEADROOM, MeasuredCall};
+use axioval_ir::wording::Listed as _;
 use axioval_ir::{ObjectId, QuantityDimension};
 
 use super::{Answer, MeasuredArgument, Measures};
@@ -101,9 +102,9 @@ impl Measures {
                 let evidence = measured.evidence();
                 Ok(match measured.clearance() {
                     Some(clearance) => value(clearance, evidence),
-                    None => Answer::Absent(format!(
-                        "nothing selected stands above: {}",
-                        evidence.locator
+                    None => Answer::Absent(message!(
+                        "nothing selected stands above: {locator}",
+                        locator = evidence.locator
                     )),
                 })
             }
@@ -115,9 +116,9 @@ impl Measures {
                 let evidence = measured.evidence();
                 Ok(match measured.clearance() {
                     Some(clearance) => value(clearance, evidence),
-                    None => Answer::Absent(format!(
-                        "it stands above no selected floor: {}",
-                        evidence.locator
+                    None => Answer::Absent(message!(
+                        "it stands above no selected floor: {locator}",
+                        locator = evidence.locator
                     )),
                 })
             }
@@ -175,7 +176,7 @@ impl Measures {
             lower,
             upper,
             length,
-            locators.join("; "),
+            locators.listed("; "),
             exact,
         ))
     }

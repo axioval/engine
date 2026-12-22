@@ -21,6 +21,7 @@
 //! an unplaced zone leave the value not evaluated. A wall no steep face of
 //! which looks outside (an internal wall) has no setback, exactly.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeSet;
 
 use axioval_engine::expression::Interval;
@@ -151,11 +152,16 @@ fn read(context: &RuleContext<'_>, name: &str, object: &ObjectId) -> Result<Read
         }
         MeasuredRead::Value(other, _) => Err((
             NotEvaluatedReason::InvalidEvidence,
-            format!("`{name}` of {object} is no length: {other:?}"),
+            message!(
+                "`{name}` of {object} is no length: {other}",
+                name,
+                object,
+                other = format!("{:?}", other)
+            ),
         )),
         MeasuredRead::Absent(_) => Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!("{object} has no `{name}`"),
+            message!("{object} has no `{name}`", object, name),
         )),
     }
 }
@@ -192,7 +198,7 @@ fn roof_rise(
             let (reason, why) = crate::plan_area::unavailable(error);
             (
                 reason,
-                format!("whether {roof} stands over the wall: {why}"),
+                message!("whether {roof} stands over the wall: {why}", roof, why),
             )
         })?;
         if overlap.upper_square_metres() <= 0.0 {
@@ -208,8 +214,9 @@ fn roof_rise(
         rise = if sure {
             rise.max(above)
         } else {
-            depth.notes.push(format!(
-                "{roof} may stand over the wall, so it raises only the most"
+            depth.notes.push(message!(
+                "{roof} may stand over the wall, so it raises only the most",
+                roof
             ));
             Interval {
                 lower: rise.lower,
@@ -383,7 +390,11 @@ fn others(
         let compared = strip(context, call, parameters, other).map_err(|(reason, why)| {
             (
                 reason,
-                format!("the setback of {other}, compared, cannot be measured: {why}"),
+                message!(
+                    "the setback of {other}, compared, cannot be measured: {why}",
+                    other,
+                    why
+                ),
             )
         })?;
         if let Some((strip, depth)) = compared {
@@ -405,13 +416,13 @@ fn polygon_note(setback: &SetbackArea, origin: axioval_engine::LocalOrigin) -> O
                 .outer()
                 .iter()
                 .map(|point| origin.to_model(*point))
-                .map(|[x, y]| format!("{x:.3} {y:.3}"))
+                .map(|[x, y]| message!("{x:.3} {y:.3}", x, y))
                 .collect::<Vec<_>>()
-                .join(", ")
+                .listed(", ")
         })
         .map(|ring| format!("({ring})"))
         .collect();
-    (!rings.is_empty()).then(|| format!("setback polygon: {}", rings.join(" ")))
+    (!rings.is_empty()).then(|| message!("setback polygon: {rings}", rings = rings.listed(" ")))
 }
 
 /// `setback_depth` of `wall` and what it was measured from.
@@ -483,7 +494,10 @@ fn asked(
         return Ok(Err(no_area(
             locator.to_owned(),
             zone_evidence,
-            format!("no steep face of {wall} looks outside, so it has no setback"),
+            message!(
+                "no steep face of {wall} looks outside, so it has no setback",
+                wall
+            ),
         )));
     };
     let mut key = format!("{wall}|{}", parameters.key());
@@ -558,7 +572,7 @@ fn of_area(
     let missing = |what: &str| {
         (
             NotEvaluatedReason::InvalidEvidence,
-            format!("the service measured no {what}"),
+            message!("the service measured no {what}", what),
         )
     };
     let bounds = match name {

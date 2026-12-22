@@ -88,17 +88,17 @@ impl ResourceRequest {
 #[derive(Clone, Debug, Error, Eq, PartialEq)]
 pub enum ResourceError {
     /// The service does not cover this source.
-    #[error("resource service does not cover source `{0}`")]
+    #[error("{}", message!("resource service does not cover source `{value}`", value = _0))]
     UncoveredSource(SourceId),
     /// The request itself is malformed.
-    #[error("invalid resource request: {0}")]
+    #[error("{}", message!("invalid resource request: {value}", value = _0))]
     InvalidRequest(String),
     /// The source cannot be read completely.
-    #[error("resource objects cannot be listed exactly: {0}")]
+    #[error("{}", message!("resource objects cannot be listed exactly: {value}", value = _0))]
     Unreadable(String),
     /// The service answered with something other than the request's
     /// resource objects.
-    #[error("resource service answered out of contract: {0}")]
+    #[error("{}", message!("resource service answered out of contract: {value}", value = _0))]
     InvalidAnswer(String),
 }
 
@@ -146,25 +146,26 @@ impl ResourceServiceHandle {
         let objects = self.0.resources(request)?;
         for object in &objects {
             if object.id.source != request.source {
-                return Err(ResourceError::InvalidAnswer(format!(
-                    "{} is not of source `{}`",
-                    object.id, request.source
+                return Err(ResourceError::InvalidAnswer(message!(
+                    "{object} is not of source `{source}`",
+                    object = object.id,
+                    source = request.source
                 )));
             }
             if !object.properties.is_empty()
                 || !object.classifications.is_empty()
                 || !object.relationships.is_empty()
             {
-                return Err(ResourceError::InvalidAnswer(format!(
-                    "{} carries facts of its own",
-                    object.id
+                return Err(ResourceError::InvalidAnswer(message!(
+                    "{object} carries facts of its own",
+                    object = object.id
                 )));
             }
         }
         if let Some(pair) = objects.windows(2).find(|pair| pair[0].id >= pair[1].id) {
-            return Err(ResourceError::InvalidAnswer(format!(
-                "{} is listed out of order or twice",
-                pair[1].id
+            return Err(ResourceError::InvalidAnswer(message!(
+                "{pair} is listed out of order or twice",
+                pair = pair[1].id
             )));
         }
         Ok(objects)
@@ -419,9 +420,9 @@ pub(crate) fn install(services: &mut ServiceRegistry, project: &Project, rules: 
                                     .iter()
                                     .find(|object| project.object(&object.id).is_some())
                                 {
-                                    Some(object) => Err(ResourceError::InvalidAnswer(format!(
-                                        "{} is an object, not a resource object",
-                                        object.id
+                                    Some(object) => Err(ResourceError::InvalidAnswer(message!(
+                                        "{object} is an object, not a resource object",
+                                        object = object.id
                                     ))),
                                     None => Ok(objects),
                                 }

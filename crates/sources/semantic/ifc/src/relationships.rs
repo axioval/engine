@@ -195,8 +195,9 @@ fn entity_in(
     object: &ObjectId,
 ) -> Result<EntityId, RelationshipSelectionError> {
     if object.source != *source {
-        return Err(unavailable(format!(
-            "object `{object}` is not from this IFC source; relationships across sources are unknown here"
+        return Err(unavailable(message!(
+            "object `{object}` is not from this IFC source; relationships across sources are unknown here",
+            object
         )));
     }
     let id = object
@@ -447,9 +448,11 @@ impl IfcRelationshipService {
                 .ok()?;
                 EdgeEnd::Stated(vec![object(end)?])
             };
-            let instance = format!(
-                "`{}` {} omits its required `{}`",
-                absent.type_name, absent.instance, absent.attribute
+            let instance = message!(
+                "`{type_name}` {instance} omits its required `{attribute}`",
+                type_name = absent.type_name,
+                instance = absent.instance,
+                attribute = absent.attribute
             );
             let kinds = missing_kinds(schema, &absent.type_name, entity);
             for (slot, optional, _) in &ends.related {
@@ -529,15 +532,13 @@ fn refuse_absent_ends(
     if policy == AbsentEndPolicy::Skip {
         return Ok(());
     }
-    Err(unavailable(format!(
-        "{} instance(s) of `{}` omit a required end (first: {} {} has no `{}`); the \
-         missing edges could touch any object, so no answer is complete. Opt in to \
-         skipping them to answer from the edges that exist",
-        relationship.absent.len(),
-        relationship.type_name,
-        first.type_name,
-        first.instance,
-        first.attribute,
+    Err(unavailable(message!(
+        "{absent_count} instance(s) of `{type_name}` omit a required end (first: {type_name_2} {instance} has no `{attribute}`); the missing edges could touch any object, so no answer is complete. Opt in to skipping them to answer from the edges that exist",
+        absent_count = relationship.absent.len(),
+        type_name = relationship.type_name,
+        type_name_2 = first.type_name,
+        instance = first.instance,
+        attribute = first.attribute
     )))
 }
 
@@ -550,8 +551,9 @@ fn entity_of(relationship: &str) -> Result<&str, RelationshipSelectionError> {
         return Ok(relationship);
     }
     let kind = RelationshipKind::of(relationship).ok_or_else(|| {
-        unavailable(format!(
-            "`{relationship}` is not a relationship kind the IFC adapter answers"
+        unavailable(message!(
+            "`{relationship}` is not a relationship kind the IFC adapter answers",
+            relationship
         ))
     })?;
     Ok(match kind {
@@ -564,8 +566,9 @@ fn entity_of(relationship: &str) -> Result<&str, RelationshipSelectionError> {
         RelationshipKind::GroupMembership => "IfcRelAssignsToGroup",
         RelationshipKind::Connection => "IfcRelConnectsElements",
         _ => {
-            return Err(unavailable(format!(
-                "`{relationship}` is not a relationship kind the IFC adapter answers"
+            return Err(unavailable(message!(
+                "`{relationship}` is not a relationship kind the IFC adapter answers",
+                relationship
             )));
         }
     })
@@ -638,9 +641,10 @@ pub(crate) fn build_index(
         .entity(relationship)
         .filter(|entity| schema.is_a(&entity.name, "IfcRelationship"))
         .ok_or_else(|| {
-            unavailable(format!(
-                "`{relationship}` is not an {} relationship entity type",
-                release.label
+            unavailable(message!(
+                "`{relationship}` is not an {label} relationship entity type",
+                relationship,
+                label = release.label
             ))
         })?;
     let mut index = EdgeIndex {
@@ -759,8 +763,10 @@ pub(crate) fn ends_of(
     if let Some(attribute) = mixed {
         // An end that can hold either a reference or a non-reference value
         // would lose edges whenever it holds the latter.
-        return Err(unavailable(format!(
-            "`{type_name}.{attribute}` mixes entity references with other values; its edges cannot be read exactly"
+        return Err(unavailable(message!(
+            "`{type_name}.{attribute}` mixes entity references with other values; its edges cannot be read exactly",
+            type_name,
+            attribute
         )));
     }
     match (relating.as_slice(), related.is_empty()) {
@@ -773,8 +779,9 @@ pub(crate) fn ends_of(
             relating_name: name.clone(),
             related,
         }),
-        _ => Err(unavailable(format!(
-            "`{type_name}` has no single object-to-object relating end; its edges cannot be read exactly"
+        _ => Err(unavailable(message!(
+            "`{type_name}` has no single object-to-object relating end; its edges cannot be read exactly",
+            type_name
         ))),
     }
 }
@@ -870,13 +877,17 @@ fn resolved(
     } else {
         Err(malformed(
             instance,
-            &format!("references missing entity {target}"),
+            &message!("references missing entity {target}", target),
         ))
     }
 }
 
 fn malformed(instance: EntityId, detail: &str) -> RelationshipSelectionError {
-    unavailable(format!("relationship {instance} is malformed: {detail}"))
+    unavailable(message!(
+        "relationship {instance} is malformed: {detail}",
+        instance,
+        detail
+    ))
 }
 
 fn unavailable(message: impl Into<String>) -> RelationshipSelectionError {

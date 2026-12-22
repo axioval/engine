@@ -6,6 +6,7 @@
 //! ratio's traversal, population and interval judgement are unchanged, and
 //! only where each member's area comes from differs.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
 
 use axioval_engine::{
@@ -89,8 +90,9 @@ pub(crate) fn length(parameters: &Parameters<'_>, name: &str) -> Result<Option<f
     match parameters.quantity(name)? {
         None => Ok(None),
         Some((value, QuantityDimension::Length)) if value >= 0.0 => Ok(Some(value)),
-        Some(_) => Err(invalid(format!(
-            "parameter `{name}` must be a non-negative length"
+        Some(_) => Err(invalid(message!(
+            "parameter `{name}` must be a non-negative length",
+            name
         ))),
     }
 }
@@ -101,15 +103,25 @@ fn cell(
     column: &str,
     dimension: QuantityDimension,
 ) -> Result<f64, Unavailable> {
-    let (value, unit) = row
-        .quantity(column)?
-        .ok_or_else(|| invalid(format!("light-area row {index} has no `{column}`")))?;
-    let (value, found) = si_quantity(value, unit)
-        .map_err(|(reason, message)| (reason, format!("light-area row {index}: {message}")))?;
+    let (value, unit) = row.quantity(column)?.ok_or_else(|| {
+        invalid(message!(
+            "light-area row {index} has no `{column}`",
+            index,
+            column
+        ))
+    })?;
+    let (value, found) = si_quantity(value, unit).map_err(|(reason, message)| {
+        (
+            reason,
+            message!("light-area row {index}: {message}", index, message),
+        )
+    })?;
     if found != dimension || value <= 0.0 {
-        return Err(invalid(format!(
-            "light-area row {index}: `{column}` must be a positive {}",
-            if dimension == QuantityDimension::Area {
+        return Err(invalid(message!(
+            "light-area row {index}: `{column}` must be a positive {dimension}",
+            index,
+            column,
+            dimension = if dimension == QuantityDimension::Area {
                 "area"
             } else {
                 "length"
@@ -157,8 +169,9 @@ impl<'a> LightArea<'a> {
         let width = parameters.property("overall_width")?;
         let height = parameters.property("overall_height")?;
         let (Some(width), Some(height)) = (width, height) else {
-            return Err(invalid(format!(
-                "`{MODE}` needs `overall_width` and `overall_height`"
+            return Err(invalid(message!(
+                "`{MODE}` needs `overall_width` and `overall_height`",
+                MODE
             )));
         };
         let tolerance = length(parameters, "light_size_tolerance")?.unwrap_or(0.0);
@@ -174,8 +187,9 @@ impl<'a> LightArea<'a> {
             let height = cell(row, index, "height", QuantityDimension::Length)?;
             let light = cell(row, index, "light_area", QuantityDimension::Area)?;
             if light > width * height {
-                return Err(invalid(format!(
-                    "light-area row {index}: the light area exceeds width times height"
+                return Err(invalid(message!(
+                    "light-area row {index}: the light area exceeds width times height",
+                    index
                 )));
             }
             table.push(Row {
@@ -186,8 +200,9 @@ impl<'a> LightArea<'a> {
             });
         }
         if table.is_empty() && frame.is_none() {
-            return Err(invalid(format!(
-                "`{MODE}` needs a fallback: `light_area_table` or `frame_width`"
+            return Err(invalid(message!(
+                "`{MODE}` needs a fallback: `light_area_table` or `frame_width`",
+                MODE
             )));
         }
         if parameters.0.parameters.contains_key("light_size_tolerance") && table.is_empty() {
@@ -289,10 +304,11 @@ impl LightArea<'_> {
             }) if value.is_finite() && *value > 0.0 => Ok(Some(*value)),
             other => Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "{} {property} is {}, not a positive length",
-                    object.id,
-                    display(other)
+                message!(
+                    "{object} {property} is {other}, not a positive length",
+                    object = object.id,
+                    property,
+                    other = display(other)
                 ),
             )),
         }
@@ -306,8 +322,8 @@ impl LightArea<'_> {
         let height = Self::length(context, object, self.height, &mut evidence)?;
         Ok(match (width, height) {
             (Some(width), Some(height)) => Ok((width, height, evidence)),
-            (None, _) => Err(format!("{} is absent", self.width)),
-            (_, None) => Err(format!("{} is absent", self.height)),
+            (None, _) => Err(message!("{width} is absent", width = self.width)),
+            (_, None) => Err(message!("{height} is absent", height = self.height)),
         })
     }
 
@@ -325,7 +341,10 @@ impl LightArea<'_> {
                 let (reached, cited) = path.related(context, &object.id, &everything)?;
                 evidence.extend(cited);
                 if reached.is_empty() {
-                    return Ok(Err(format!("{} reaches no object", path.relationship)));
+                    return Ok(Err(message!(
+                        "{relationship} reaches no object",
+                        relationship = path.relationship
+                    )));
                 }
                 reached
             }
@@ -335,31 +354,34 @@ impl LightArea<'_> {
             let target = context
                 .project
                 .object(&holder)
-                .ok_or_else(|| invalid(format!("{holder} is not in the project")))?;
+                .ok_or_else(|| invalid(message!("{holder} is not in the project", holder)))?;
             let resolved = resolve(context, target, key.property)?;
             evidence.extend(resolved.evidence());
             let text = match resolved.value() {
                 Some(PropertyValue::String(text)) if !undefined(resolved.value()) => text.clone(),
                 other => {
-                    return Ok(Err(format!(
-                        "{} of {holder} is {}, not a type name",
-                        key.property,
-                        display(other)
+                    return Ok(Err(message!(
+                        "{property} of {holder} is {other}, not a type name",
+                        property = key.property,
+                        holder,
+                        other = display(other)
                     )));
                 }
             };
             match &found {
                 Some(held) if *held != text => {
-                    return Ok(Err(format!(
-                        "{} differs across the reached objects (`{held}`, `{text}`)",
-                        key.property
+                    return Ok(Err(message!(
+                        "{property} differs across the reached objects (`{held}`, `{text}`)",
+                        property = key.property,
+                        held,
+                        text
                     )));
                 }
                 Some(_) => {}
                 None => found = Some(text),
             }
         }
-        Ok(found.ok_or_else(|| format!("{} has no value", key.property)))
+        Ok(found.ok_or_else(|| message!("{property} has no value", property = key.property)))
     }
 
     /// The object's overall width and height, citing them, or why they are
@@ -440,10 +462,11 @@ impl LightArea<'_> {
                 Some(other) => {
                     return Err((
                         NotEvaluatedReason::IncompleteEvidence,
-                        format!(
-                            "{} {stated} is {}, not an area",
-                            object.id,
-                            display(Some(other))
+                        message!(
+                            "{object} {stated} is {other}, not an area",
+                            object = object.id,
+                            stated,
+                            other = display(Some(other))
                         ),
                     ));
                 }
@@ -454,12 +477,14 @@ impl LightArea<'_> {
             Err(why) => {
                 return Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "{} has no light area: {}{why}",
-                        object.id,
-                        self.stated
-                            .map(|stated| format!("{stated} is absent and "))
-                            .unwrap_or_default()
+                    message!(
+                        "{object} has no light area: {stated}{why}",
+                        object = object.id,
+                        stated = self
+                            .stated
+                            .map(|stated| message!("{stated} is absent and ", stated))
+                            .unwrap_or_default(),
+                        why
                     ),
                 ));
             }
@@ -479,14 +504,15 @@ impl LightArea<'_> {
         let Some(frame) = self.frame else {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "{} has no light area: {}no light-area row matches {} m × {} m",
-                    object.id,
-                    self.stated
-                        .map(|stated| format!("{stated} is absent and "))
+                message!(
+                    "{object} has no light area: {stated}no light-area row matches {width} m × {height} m",
+                    object = object.id,
+                    stated = self
+                        .stated
+                        .map(|stated| message!("{stated} is absent and ", stated))
                         .unwrap_or_default(),
-                    round(width),
-                    round(height),
+                    width = round(width),
+                    height = round(height)
                 ),
             ));
         };
@@ -494,9 +520,10 @@ impl LightArea<'_> {
         if area <= 0.0 {
             return Err((
                 NotEvaluatedReason::InvalidEvidence,
-                format!(
-                    "the frame allowance of {frame} m leaves {} no light area",
-                    object.id
+                message!(
+                    "the frame allowance of {frame} m leaves {object} no light area",
+                    frame,
+                    object = object.id
                 ),
             ));
         }
@@ -545,19 +572,21 @@ impl LightArea<'_> {
                 };
                 Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "the light-area row of {} cannot be decided: {why}",
-                        object.id
+                    message!(
+                        "the light-area row of {object} cannot be decided: {why}",
+                        object = object.id,
+                        why
                     ),
                 ))
             }
-            Matched::Ambiguous(rows) => Err(invalid(format!(
-                "light-area rows {} apply equally to {}",
-                rows.iter()
+            Matched::Ambiguous(rows) => Err(invalid(message!(
+                "light-area rows {rows} apply equally to {object}",
+                rows = rows
+                    .iter()
                     .map(ToString::to_string)
                     .collect::<Vec<_>>()
-                    .join(", "),
-                object.id
+                    .listed(", "),
+                object = object.id
             ))),
         }
     }
@@ -759,7 +788,7 @@ impl LightMeasures {
             let member = context
                 .project
                 .object(object)
-                .ok_or_else(|| invalid(format!("{object} is not in the project")))?;
+                .ok_or_else(|| invalid(message!("{object} is not in the project", object)))?;
             let derived = chain.derive(context, member)?;
             Ok(Lit {
                 area: derived.area,
@@ -785,7 +814,7 @@ impl LightMeasures {
             let member = context
                 .project
                 .object(object)
-                .ok_or_else(|| invalid(format!("{object} is not in the project")))?;
+                .ok_or_else(|| invalid(message!("{object} is not in the project", object)))?;
             match chain.size(context, member) {
                 Ok(Ok(size)) => Ok(size),
                 // Unknown, however it is unknown: the comparison cannot be made.

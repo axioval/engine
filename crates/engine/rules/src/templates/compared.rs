@@ -5,6 +5,7 @@
 //! object, each candidate, at least one, their count or their sum, through
 //! the one comparison every rule uses.
 
+use axioval_ir::wording::Listed as _;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -34,7 +35,12 @@ use crate::support::{
 pub(super) fn bind(rule: &CompiledRule, names: &ComparedParameters) -> Result<(), Unavailable> {
     Config::parse(rule, names)
         .map(|_| ())
-        .map_err(|(reason, message)| (reason, format!("{}{message}", names.refusal)))
+        .map_err(|(reason, message)| {
+            (
+                reason,
+                axioval_ir::wording::concat(&[names.refusal, &message]),
+            )
+        })
 }
 
 /// Runs a form comparing each checked object's candidates with its target.
@@ -282,7 +288,12 @@ impl<'a> Config<'a> {
             "is_defined" => Operator::IsDefined,
             "is_undefined" => Operator::IsUndefined,
             "between" => Operator::Between,
-            other => return Err(invalid(format!("operator `{other}` is unsupported"))),
+            other => {
+                return Err(invalid(message!(
+                    "operator `{other}` is unsupported",
+                    other
+                )));
+            }
         };
         let target = Self::target(&parameters, names)?;
         let fits = match (&target, operator) {
@@ -305,19 +316,28 @@ impl<'a> Config<'a> {
             _ => true,
         };
         if !fits {
-            return Err(invalid(format!(
-                "operator `{operator_name}` does not take the declared target"
+            return Err(invalid(message!(
+                "operator `{operator_name}` does not take the declared target",
+                operator_name
             )));
         }
-        let factor = parameters
-            .number(names.factor)?
-            .ok_or_else(|| invalid(format!("parameter `{}` is required", names.factor)))?;
+        let factor = parameters.number(names.factor)?.ok_or_else(|| {
+            invalid(message!(
+                "parameter `{factor}` is required",
+                factor = names.factor
+            ))
+        })?;
         let quantifier = match parameters.required_string(names.quantifier)? {
             "each" => Quantifier::Each,
             "at_least_one" => Quantifier::AtLeastOne,
             "count" => Quantifier::Count,
             "sum" => Quantifier::Sum,
-            other => return Err(invalid(format!("quantifier `{other}` is unsupported"))),
+            other => {
+                return Err(invalid(message!(
+                    "quantifier `{other}` is unsupported",
+                    other
+                )));
+            }
         };
         if compared.is_none() && !matches!(quantifier, Quantifier::Count) {
             return Err(invalid(
@@ -328,8 +348,9 @@ impl<'a> Config<'a> {
         if matches!(quantifier, Quantifier::Count | Quantifier::Sum)
             && (operator.textual() || operator.judges_presence())
         {
-            return Err(invalid(format!(
-                "operator `{operator_name}` does not apply to a count or sum"
+            return Err(invalid(message!(
+                "operator `{operator_name}` does not apply to a count or sum",
+                operator_name
             )));
         }
         let tolerance = parameters.tolerance()?;
@@ -409,7 +430,12 @@ impl<'a> Config<'a> {
                         .ok_or_else(|| invalid("a container mode needs `container_selector`"))?,
                 }
             }
-            other => return Err(invalid(format!("component mode `{other}` is unsupported"))),
+            other => {
+                return Err(invalid(message!(
+                    "component mode `{other}` is unsupported",
+                    other
+                )));
+            }
         };
         if (container_selector.is_some() || container_relationship.is_some())
             && !matches!(mode, Mode::SameContainer { .. })
@@ -471,7 +497,7 @@ impl<'a> Config<'a> {
         match <[Bound<'a>; 1]>::try_from(bounds) {
             Ok([bound]) => Ok(Some(bound)),
             Err(bounds) if bounds.is_empty() => Ok(None),
-            Err(_) => Err(invalid(format!("declare exactly one {side} bound"))),
+            Err(_) => Err(invalid(message!("declare exactly one {side} bound", side))),
         }
     }
 
@@ -594,6 +620,10 @@ impl Outcome {
                 Ok((prefix, cited)) => {
                     for finding in &mut self.findings {
                         finding.message.insert_str(0, &prefix);
+                        axioval_ir::wording::composed(
+                            &finding.message,
+                            &[&prefix, &finding.message[prefix.len()..]],
+                        );
                         finding.evidence = combined(&finding.evidence, &cited, &[]);
                     }
                 }
@@ -601,7 +631,11 @@ impl Outcome {
                     self.findings.clear();
                     self.unevaluated.push((
                         reason,
-                        format!("finding category {category} could not be read: {message}"),
+                        message!(
+                            "finding category {category} could not be read: {message}",
+                            category,
+                            message
+                        ),
                     ));
                 }
             }
@@ -836,10 +870,10 @@ fn each(
                 outcome.finding(
                     rule,
                     object,
-                    format!(
-                        "candidate {} does not satisfy comparison{}",
-                        candidate.id,
-                        config.tolerance.suffix()
+                    message!(
+                        "candidate {candidate} does not satisfy comparison{suffix}",
+                        candidate = candidate.id,
+                        suffix = config.tolerance.suffix()
                     ),
                     evidence,
                 );
@@ -858,9 +892,9 @@ fn each(
                 outcome.finding(
                     rule,
                     object,
-                    format!(
-                        "no candidate satisfies comparison{}",
-                        config.tolerance.suffix()
+                    message!(
+                        "no candidate satisfies comparison{suffix}",
+                        suffix = config.tolerance.suffix()
                     ),
                     evidence,
                 );
@@ -899,12 +933,15 @@ impl Side<'_> {
     fn describe(&self, factor: &str) -> String {
         match self {
             Self::None => String::new(),
-            Self::Value(value, _) => format!("{factor}{}", crate::support::display(Some(value))),
-            Self::Texts(texts) => format!("[{}]", texts.join(", ")),
-            Self::Range(lower, upper, _) => format!(
-                "{factor}{} and {factor}{}",
-                crate::support::display(Some(lower)),
-                crate::support::display(Some(upper))
+            Self::Value(value, _) => {
+                axioval_ir::wording::concat(&[factor, &crate::support::display(Some(value))])
+            }
+            Self::Texts(texts) => message!("[{texts}]", texts = texts.listed(", ")),
+            Self::Range(lower, upper, _) => message!(
+                "{factor}{support} and {factor}{support_2}",
+                factor,
+                support = crate::support::display(Some(lower)),
+                support_2 = crate::support::display(Some(upper))
             ),
         }
     }
@@ -953,6 +990,7 @@ fn target_side<'a>(
     }
 }
 
+#[allow(clippy::too_many_lines)]
 fn compare_side(
     left: &PropertyValue,
     side: &Side<'_>,
@@ -978,12 +1016,18 @@ fn compare_side(
                     _ if operator.orders(Ordering::Equal).is_some() => {
                         temporal_holds(None, None, Ordering::is_eq)
                     }
-                    _ => Err(format!("`{}` does not compare dates", config.operator_name)),
+                    _ => Err(message!(
+                        "`{operator_name}` does not compare dates",
+                        operator_name = config.operator_name
+                    )),
                 };
             };
-            return operator
-                .orders(ordering)
-                .ok_or_else(|| format!("`{}` does not compare dates", config.operator_name));
+            return operator.orders(ordering).ok_or_else(|| {
+                message!(
+                    "`{operator_name}` does not compare dates",
+                    operator_name = config.operator_name
+                )
+            });
         }
         if config.precision.is_some() {
             return Err("`precision` applies to comparing dates and date-times only".into());
@@ -1002,9 +1046,9 @@ fn compare_side(
         Side::Value(right, _) if matches!(config.operator, Operator::Like | Operator::Matches) => {
             let (PropertyValue::String(text), PropertyValue::String(pattern)) = (left, right)
             else {
-                return Err(format!(
-                    "`{}` compares text values only",
-                    config.operator_name
+                return Err(message!(
+                    "`{operator_name}` compares text values only",
+                    operator_name = config.operator_name
                 ));
             };
             if config.patterns.is_empty() {
@@ -1029,9 +1073,9 @@ fn compare_side(
         }
         Side::Texts(texts) => {
             let PropertyValue::String(text) = left else {
-                return Err(format!(
-                    "`{}` compares text values only",
-                    config.operator_name
+                return Err(message!(
+                    "`{operator_name}` compares text values only",
+                    operator_name = config.operator_name
                 ));
             };
             let fold = |value: &str| {
@@ -1070,7 +1114,9 @@ fn text_pattern(operator: Operator, pattern: &str, case_sensitive: bool) -> Resu
     };
     shared::pattern(kind, pattern, case_sensitive).map_err(|error| match error {
         shared::PatternError::Wildcard(why) => why,
-        shared::PatternError::Compile(why) => format!("invalid {}: {why}", kind.kind()),
+        shared::PatternError::Compile(why) => {
+            message!("invalid {kind}: {why}", kind = kind.kind(), why)
+        }
     })
 }
 
@@ -1183,17 +1229,18 @@ fn aggregate(
             let factor = if exact_one(config.factor) {
                 String::new()
             } else {
-                format!("{} x ", config.factor)
+                message!("{factor} x ", factor = config.factor)
             };
             outcome.finding(
                 rule,
                 object,
-                format!(
-                    "{label} is {} and is not {} {}{}",
-                    crate::support::display(Some(&left)),
-                    config.operator_name,
-                    target.describe(&factor),
-                    config.tolerance.suffix()
+                message!(
+                    "{label} is {left} and is not {operator_name} {factor}{suffix}",
+                    label,
+                    left = crate::support::display(Some(&left)),
+                    operator_name = config.operator_name,
+                    factor = target.describe(&factor),
+                    suffix = config.tolerance.suffix()
                 ),
                 combined(&evidence, target.evidence(), &[]),
             );
@@ -1406,8 +1453,12 @@ fn measured(
         Some(order) => {
             shared::numbers(order, (a, b), (c, d), tolerance).map_err(|undecided| match undecided {
                 Undecided::NotFinite => "compared value is non-finite".into(),
-                Undecided::Straddles => format!(
-                    "the measured values ({a} to {b} against {c} to {d}) straddle the comparison"
+                Undecided::Straddles => message!(
+                    "the measured values ({a} to {b} against {c} to {d}) straddle the comparison",
+                    a,
+                    b,
+                    c,
+                    d
                 ),
             })
         }
@@ -1460,6 +1511,7 @@ fn make_finding(
 ) -> Finding {
     Finding {
         explanation: None,
+        wording: None,
         id: None,
         decision: None,
         rule_id: rule.id.clone(),

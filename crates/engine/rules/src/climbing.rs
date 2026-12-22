@@ -50,8 +50,9 @@ impl<'a> Climbing<'a> {
             None | Some("slope") => StairLength::Slope,
             Some("horizontal-plus-vertical") => StairLength::HorizontalPlusVertical,
             Some(other) => {
-                return Err(invalid(format!(
-                    "`stair_length` `{other}` is unsupported (slope, horizontal-plus-vertical)"
+                return Err(invalid(message!(
+                    "`stair_length` `{other}` is unsupported (slope, horizontal-plus-vertical)",
+                    other
                 )));
             }
         };
@@ -143,11 +144,11 @@ impl<'a> Climbing<'a> {
                         if let Some(other) = kinds.insert(object.id.clone(), *kind)
                             && other != *kind
                         {
-                            return Err(invalid(format!(
-                                "{} is selected as both a {} and a {}",
-                                object.id,
-                                other.as_str(),
-                                kind.as_str()
+                            return Err(invalid(message!(
+                                "{object} is selected as both a {other} and a {kind}",
+                                object = object.id,
+                                other = other.as_str(),
+                                kind = kind.as_str()
                             )));
                         }
                     }
@@ -155,10 +156,11 @@ impl<'a> Climbing<'a> {
                     Selection::NotEvaluated(_, message) => {
                         return Err((
                             NotEvaluatedReason::IncompleteEvidence,
-                            format!(
-                                "whether {} is a {} a walk may climb is undecided: {message}",
-                                object.id,
-                                kind.as_str()
+                            message!(
+                                "whether {object} is a {kind} a walk may climb is undecided: {message}",
+                                object = object.id,
+                                kind = kind.as_str(),
+                                message
                             ),
                         ));
                     }

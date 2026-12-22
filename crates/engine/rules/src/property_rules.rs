@@ -41,6 +41,7 @@ fn finding(
 ) -> Finding {
     Finding {
         explanation: None,
+        wording: None,
         id: None,
         decision: None,
         rule_id: rule.id.clone(),
@@ -132,7 +133,7 @@ impl RuleCapability for PropertyExists {
                 Ok(PropertyResolution::Absent(proof)) => evaluation.push_finding(finding(
                     rule,
                     object,
-                    format!("missing exact {subject}"),
+                    message!("missing exact {subject}", subject),
                     vec![proof.evidence().clone()],
                 )),
                 Err(error) => resolve_error(&mut evaluation, object, error),
@@ -199,7 +200,7 @@ impl RuleCapability for PropertyRequired {
                         evaluation.push_finding(finding(
                             rule,
                             object,
-                            format!("missing required {subject}"),
+                            message!("missing required {subject}", subject),
                             resolved.property().evidence.clone().into_iter().collect(),
                         ));
                     }
@@ -207,7 +208,7 @@ impl RuleCapability for PropertyRequired {
                 Ok(PropertyResolution::Absent(proof)) => evaluation.push_finding(finding(
                     rule,
                     object,
-                    format!("missing required {subject}"),
+                    message!("missing required {subject}", subject),
                     vec![proof.evidence().clone()],
                 )),
                 // The source states a value it cannot read: one is there.
@@ -254,6 +255,7 @@ impl RuleCapability for PropertyDataType {
         ]
     }
 
+    #[allow(clippy::too_many_lines)]
     fn evaluate(&self, context: &RuleContext<'_>, rule: &CompiledRule) -> CapabilityEvaluation {
         let (Some((set, name)), Some(expected)) = (
             property_reference(rule, "property"),
@@ -290,7 +292,7 @@ impl RuleCapability for PropertyDataType {
                         evaluation.push_finding(finding(
                             rule,
                             object,
-                            format!("missing required {subject}"),
+                            message!("missing required {subject}", subject),
                             evidence,
                         ));
                     } else if matches!(property.value, PropertyValue::Complex) {
@@ -298,7 +300,11 @@ impl RuleCapability for PropertyDataType {
                         evaluation.push_finding(finding(
                             rule,
                             object,
-                            format!("{subject} is a complex property, not {expected}"),
+                            message!(
+                                "{subject} is a complex property, not {expected}",
+                                subject,
+                                expected
+                            ),
                             evidence,
                         ));
                     } else {
@@ -308,7 +314,12 @@ impl RuleCapability for PropertyDataType {
                             (Some(actual), _) => evaluation.push_finding(finding(
                                 rule,
                                 object,
-                                format!("{subject} is {actual}, not {expected}"),
+                                message!(
+                                    "{subject} is {actual}, not {expected}",
+                                    subject,
+                                    actual,
+                                    expected
+                                ),
                                 evidence,
                             )),
                             // A table whose columns differ has the type of
@@ -317,13 +328,20 @@ impl RuleCapability for PropertyDataType {
                             (None, Some(_)) => evaluation.push_finding(finding(
                                 rule,
                                 object,
-                                format!("{subject} has no column of type {expected}"),
+                                message!(
+                                    "{subject} has no column of type {expected}",
+                                    subject,
+                                    expected
+                                ),
                                 evidence,
                             )),
                             (None, None) => evaluation.push_object_not_evaluated(
                                 object.id.clone(),
                                 NotEvaluatedReason::IncompleteEvidence,
-                                format!("the source does not report the type of {subject}"),
+                                message!(
+                                    "the source does not report the type of {subject}",
+                                    subject
+                                ),
                             ),
                         }
                     }
@@ -331,7 +349,7 @@ impl RuleCapability for PropertyDataType {
                 Ok(PropertyResolution::Absent(proof)) => evaluation.push_finding(finding(
                     rule,
                     object,
-                    format!("missing required {subject}"),
+                    message!("missing required {subject}", subject),
                     vec![proof.evidence().clone()],
                 )),
                 // A stated value of an exactly declared type: the type
@@ -342,7 +360,12 @@ impl RuleCapability for PropertyDataType {
                         evaluation.push_finding(finding(
                             rule,
                             object,
-                            format!("{subject} is {actual}, not {expected}"),
+                            message!(
+                                "{subject} is {actual}, not {expected}",
+                                subject,
+                                actual,
+                                expected
+                            ),
                             vec![unreadable.evidence().clone()],
                         ));
                     }
@@ -420,20 +443,20 @@ impl RuleCapability for BooleanPropertyEquals {
                             .push_finding(finding(
                                 rule,
                                 object,
-                                format!("{subject} does not equal {expected}"),
+                                message!("{subject} does not equal {expected}", subject, expected),
                                 property.evidence.clone().into_iter().collect(),
                             )),
                         _ => evaluation.push_object_not_evaluated(
                             object.id.clone(),
                             NotEvaluatedReason::InvalidEvidence,
-                            format!("{subject} is not boolean"),
+                            message!("{subject} is not boolean", subject),
                         ),
                     }
                 }
                 Ok(PropertyResolution::Absent(proof)) => evaluation.push_finding(finding(
                     rule,
                     object,
-                    format!("{subject} does not equal {expected}"),
+                    message!("{subject} does not equal {expected}", subject, expected),
                     vec![proof.evidence().clone()],
                 )),
                 Err(error) => resolve_error(&mut evaluation, object, error),

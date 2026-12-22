@@ -9,6 +9,7 @@ mod template;
 
 pub(crate) use measured::ClearanceMeasures;
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
@@ -130,8 +131,9 @@ impl Side {
             "back" => Ok(Self::Back),
             "left" => Ok(Self::Left),
             "right" => Ok(Self::Right),
-            other => Err(invalid(format!(
-                "side `{other}` is unsupported; use `front`, `back`, `left` or `right`"
+            other => Err(invalid(message!(
+                "side `{other}` is unsupported; use `front`, `back`, `left` or `right`",
+                other
             ))),
         }
     }
@@ -200,9 +202,9 @@ impl FrontAxis {
             "swing" => Ok(Self::Swing),
             "-swing" => Ok(Self::Push),
             "against-wall" => Ok(Self::AgainstWall),
-            other => Err(invalid(format!(
-                "front_axis `{other}` is unsupported; use `forward`, `-forward`, `right`, \
-                 `-right`, `stated`, `swing`, `-swing` or `against-wall`"
+            other => Err(invalid(message!(
+                "front_axis `{other}` is unsupported; use `forward`, `-forward`, `right`, `-right`, `stated`, `swing`, `-swing` or `against-wall`",
+                other
             ))),
         }
     }
@@ -438,24 +440,29 @@ fn length_shown((low, high): (f64, f64)) -> String {
 impl Size {
     fn describe(self, config: &Config<'_>) -> String {
         let height = match self.height {
-            Height::Of(height) => format!("{} high", length_shown(height)),
+            Height::Of(height) => message!("{height} high", height = length_shown(height)),
             Height::ToTop(raised) => {
                 let (reference, offset) = config.top.unwrap_or((Reference::Top, 0.0));
-                format!(
-                    "up to {} above the {}",
-                    metres(offset + raised),
-                    reference.name()
+                message!(
+                    "up to {raised} above the {reference}",
+                    raised = metres(offset + raised),
+                    reference = reference.name()
                 )
             }
         };
         match self.shape {
-            Shape::Box { width, depth } => format!(
-                "{} wide, {} deep, {height}",
-                length_shown(width),
-                length_shown(depth)
+            Shape::Box { width, depth } => message!(
+                "{width} wide, {depth} deep, {height}",
+                width = length_shown(width),
+                depth = length_shown(depth),
+                height
             ),
             Shape::Cylinder { radius } => {
-                format!("{} in radius, {height}", metres(radius))
+                message!(
+                    "{radius} in radius, {height}",
+                    radius = metres(radius),
+                    height
+                )
             }
         }
     }
@@ -649,21 +656,23 @@ fn length(parameters: &Parameters<'_>, name: &str) -> Result<Option<f64>, Unavai
     match parameters.quantity(name)? {
         None => Ok(None),
         Some((value, QuantityDimension::Length)) if value.is_finite() => Ok(Some(value)),
-        Some((_, QuantityDimension::Length)) => Err(invalid(format!("`{name}` is not finite"))),
-        Some(_) => Err(invalid(format!("`{name}` is not a length"))),
+        Some((_, QuantityDimension::Length)) => {
+            Err(invalid(message!("`{name}` is not finite", name)))
+        }
+        Some(_) => Err(invalid(message!("`{name}` is not a length", name))),
     }
 }
 
 fn positive(parameters: &Parameters<'_>, name: &str) -> Result<Option<f64>, Unavailable> {
     match length(parameters, name)? {
-        Some(value) if value <= 0.0 => Err(invalid(format!("`{name}` must be positive"))),
+        Some(value) if value <= 0.0 => Err(invalid(message!("`{name}` must be positive", name))),
         other => Ok(other),
     }
 }
 
 fn non_negative(parameters: &Parameters<'_>, name: &str) -> Result<f64, Unavailable> {
     match length(parameters, name)? {
-        Some(value) if value < 0.0 => Err(invalid(format!("`{name}` is negative"))),
+        Some(value) if value < 0.0 => Err(invalid(message!("`{name}` is negative", name))),
         other => Ok(other.unwrap_or(0.0)),
     }
 }
@@ -703,14 +712,15 @@ fn sizing(
             if let (Some(minimum), Some(maximum)) = (minimum, maximum)
                 && minimum > maximum
             {
-                return Err(invalid(format!(
-                    "`{dimension}_minimum` exceeds `{dimension}_maximum`"
+                return Err(invalid(message!(
+                    "`{dimension}_minimum` exceeds `{dimension}_maximum`",
+                    dimension
                 )));
             }
             if !clamps {
-                return Err(invalid(format!(
-                    "`{dimension}_mode` `component_clamped` needs `{dimension}_minimum`, \
-                     `{dimension}_maximum` or both"
+                return Err(invalid(message!(
+                    "`{dimension}_mode` `component_clamped` needs `{dimension}_minimum`, `{dimension}_maximum` or both",
+                    dimension
                 )));
             }
             Some(Sizing::Clamped {
@@ -720,9 +730,10 @@ fn sizing(
             })
         }
         Some(other) => {
-            return Err(invalid(format!(
-                "{dimension}_mode `{other}` is unsupported; use `fixed`, `component_plus` or \
-                 `component_clamped` (or, for the depth, `less_clear_width`)"
+            return Err(invalid(message!(
+                "{dimension}_mode `{other}` is unsupported; use `fixed`, `component_plus` or `component_clamped` (or, for the depth, `less_clear_width`)",
+                dimension,
+                other
             )));
         }
     };
@@ -732,13 +743,13 @@ fn sizing(
             Some(Sizing::Clamped { .. } | Sizing::LessClearWidth { .. })
         )
     {
-        return Err(invalid(format!(
-            "`{dimension}_minimum` and `{dimension}_maximum` apply only to `{dimension}_mode` \
-             `component_clamped` or `less_clear_width`"
+        return Err(invalid(message!(
+            "`{dimension}_minimum` and `{dimension}_maximum` apply only to `{dimension}_mode` `component_clamped` or `less_clear_width`",
+            dimension
         )));
     }
     if required && sizing.is_none() {
-        return Err(invalid(format!("declare `{dimension}`")));
+        return Err(invalid(message!("declare `{dimension}`", dimension)));
     }
     Ok(sizing)
 }
@@ -787,8 +798,9 @@ fn sizes(
         Some("maximum") => SizeMode::Maximum,
         Some("fixed") => SizeMode::Fixed,
         Some(other) => {
-            return Err(invalid(format!(
-                "size_mode `{other}` is unsupported; use `minimum`, `maximum` or `fixed`"
+            return Err(invalid(message!(
+                "size_mode `{other}` is unsupported; use `minimum`, `maximum` or `fixed`",
+                other
             )));
         }
     };
@@ -836,8 +848,12 @@ fn slide(
     match (length(parameters, from)?, length(parameters, to)?) {
         (None, None) => Ok(None),
         (Some(low), Some(high)) if low <= high => Ok(Some((low, high))),
-        (Some(_), Some(_)) => Err(invalid(format!("`{from}` lies beyond `{to}`"))),
-        _ => Err(invalid(format!("`{from}` and `{to}` go together"))),
+        (Some(_), Some(_)) => Err(invalid(message!("`{from}` lies beyond `{to}`", from, to))),
+        _ => Err(invalid(message!(
+            "`{from}` and `{to}` go together",
+            from,
+            to
+        ))),
     }
 }
 
@@ -846,8 +862,10 @@ fn reference(value: &str, name: &str) -> Result<Reference, Unavailable> {
         "floor" => Ok(Reference::Floor),
         "bottom" => Ok(Reference::Bottom),
         "top" => Ok(Reference::Top),
-        other => Err(invalid(format!(
-            "{name} `{other}` is unsupported; use `floor`, `bottom` or `top`"
+        other => Err(invalid(message!(
+            "{name} `{other}` is unsupported; use `floor`, `bottom` or `top`",
+            name,
+            other
         ))),
     }
 }
@@ -859,8 +877,9 @@ fn sides(parameters: &Parameters<'_>) -> Result<(Vec<Side>, Quantifier), Unavail
         None | Some("all") => Quantifier::All,
         Some("any") => Quantifier::Any,
         Some(other) => {
-            return Err(invalid(format!(
-                "quantifier `{other}` is unsupported; use `all` or `any`"
+            return Err(invalid(message!(
+                "quantifier `{other}` is unsupported; use `all` or `any`",
+                other
             )));
         }
     };
@@ -884,7 +903,10 @@ fn sides(parameters: &Parameters<'_>) -> Result<(Vec<Side>, Quantifier), Unavail
             for side in listed {
                 let side = Side::parse(side)?;
                 if sides.contains(&side) {
-                    return Err(invalid(format!("`sides` lists `{}` twice", side.name())));
+                    return Err(invalid(message!(
+                        "`sides` lists `{side}` twice",
+                        side = side.name()
+                    )));
                 }
                 sides.push(side);
             }
@@ -898,6 +920,7 @@ fn sides(parameters: &Parameters<'_>) -> Result<(Vec<Side>, Quantifier), Unavail
 }
 
 impl<'a> Config<'a> {
+    #[allow(clippy::too_many_lines)]
     fn parse(rule: &'a CompiledRule) -> Result<Self, Unavailable> {
         let parameters = Parameters(rule);
         let (sides, quantifier) = sides(&parameters)?;
@@ -922,9 +945,9 @@ impl<'a> Config<'a> {
             Some("handle") => Align::Handle,
             Some("hinge") => Align::Hinge,
             Some(other) => {
-                return Err(invalid(format!(
-                    "align `{other}` is unsupported; use `centre`, `left`, `right`, `handle` or \
-                     `hinge`"
+                return Err(invalid(message!(
+                    "align `{other}` is unsupported; use `centre`, `left`, `right`, `handle` or `hinge`",
+                    other
                 )));
             }
         };
@@ -932,8 +955,9 @@ impl<'a> Config<'a> {
             None | Some("face") => DepthFrom::Face,
             Some("midline") => DepthFrom::Midline,
             Some(other) => {
-                return Err(invalid(format!(
-                    "depth_from `{other}` is unsupported; use `face` or `midline`"
+                return Err(invalid(message!(
+                    "depth_from `{other}` is unsupported; use `face` or `midline`",
+                    other
                 )));
             }
         };
@@ -1216,7 +1240,7 @@ fn judged(
     match config.quantifier {
         Quantifier::All => results
             .into_iter()
-            .map(|(side, result)| (format!("{} clearance", side.name()), result))
+            .map(|(side, result)| (message!("{side} clearance", side = side.name()), result))
             .collect(),
         Quantifier::Any => vec![any_side(config, &results)],
     }
@@ -1227,7 +1251,7 @@ fn judged(
 /// not evaluated otherwise.
 fn any_side(config: &Config<'_>, results: &[(Side, Judged)]) -> (String, Judged) {
     let names: Vec<&str> = config.sides.iter().map(|side| side.name()).collect();
-    let label = format!("{} clearance", names.join(" or "));
+    let label = message!("{names} clearance", names = names.listed(" or "));
     let mut failures = Vec::new();
     let mut open = Vec::new();
     for side in &config.sides {
@@ -1257,7 +1281,7 @@ fn any_side(config: &Config<'_>, results: &[(Side, Judged)]) -> (String, Judged)
         let mut related: Vec<ObjectId> = Vec::new();
         for (side, found) in failures {
             for (message, cited, relates) in found {
-                messages.push(format!("{} {message}", side.name()));
+                messages.push(message!("{side} {message}", side = side.name(), message));
                 evidence.extend(cited);
                 for object in relates {
                     if !related.contains(&object) {
@@ -1269,7 +1293,10 @@ fn any_side(config: &Config<'_>, results: &[(Side, Judged)]) -> (String, Judged)
         return (
             label,
             Ok(Some((
-                format!("has no free side: {}", messages.join("; ")),
+                message!(
+                    "has no free side: {messages}",
+                    messages = messages.listed("; ")
+                ),
                 evidence,
                 related,
             ))),
@@ -1278,15 +1305,15 @@ fn any_side(config: &Config<'_>, results: &[(Side, Judged)]) -> (String, Judged)
     let reason = open[0].1.0.clone();
     let reasons: Vec<String> = open
         .into_iter()
-        .map(|(side, (_, message))| format!("{}: {message}", side.name()))
+        .map(|(side, (_, message))| message!("{side}: {message}", side = side.name(), message))
         .collect();
     (
         label,
         Err((
             reason,
-            format!(
-                "no side is surely free and not every side surely fails ({})",
-                reasons.join("; ")
+            message!(
+                "no side is surely free and not every side surely fails ({reasons})",
+                reasons = reasons.listed("; ")
             ),
         )),
     )
@@ -1480,7 +1507,11 @@ fn check(
             let judged = free(size).map(|freedom| match freedom {
                 Freedom::Free(_) => None,
                 Freedom::Blocked(message, evidence, related) => Some((
-                    format!("({}) {message}", size.describe(config)),
+                    message!(
+                        "({config}) {message}",
+                        config = size.describe(config),
+                        message
+                    ),
                     evidence,
                     related,
                 )),
@@ -1492,10 +1523,7 @@ fn check(
                 let judged = free(size).map(|freedom| match freedom {
                     Freedom::Blocked(..) => None,
                     Freedom::Free(evidence) => Some((
-                        format!(
-                            "({}) is free, so the free volume exceeds the maximum {dimension}",
-                            size.describe(config)
-                        ),
+                        message!("({config}) is free, so the free volume exceeds the maximum {dimension}", config = size.describe(config), dimension),
                         evidence,
                         Vec::new(),
                     )),
@@ -1550,21 +1578,26 @@ impl ClearDepth {
         else {
             return Ok(None);
         };
-        let ((low, high), what, evidence) = reader
-            .measure(context, object)
-            .map_err(|(reason, why)| (reason, format!("the depth needs the clear width: {why}")))?;
-        let words = format!(
-            "the depth is {} less the {what} {}{}{}",
-            metres(total),
-            shown(low, high),
-            minimum.map_or_else(String::new, |minimum| format!(
-                ", at least {}",
-                metres(minimum)
+        let ((low, high), what, evidence) =
+            reader.measure(context, object).map_err(|(reason, why)| {
+                (
+                    reason,
+                    message!("the depth needs the clear width: {why}", why),
+                )
+            })?;
+        let words = message!(
+            "the depth is {total} less the {what} {high}{minimum}{maximum}",
+            total = metres(total),
+            what,
+            high = shown(low, high),
+            minimum = minimum.map_or_else(String::new, |minimum| message!(
+                ", at least {minimum}",
+                minimum = metres(minimum)
             )),
-            maximum.map_or_else(String::new, |maximum| format!(
-                ", at most {}",
-                metres(maximum)
-            )),
+            maximum = maximum.map_or_else(String::new, |maximum| message!(
+                ", at most {maximum}",
+                maximum = metres(maximum)
+            ))
         );
         Ok(Some(Self {
             width: (low, high),
@@ -1580,12 +1613,15 @@ impl ClearDepth {
             Ok(Some((message, mut evidence, related))) => {
                 evidence.extend(self.evidence.iter().cloned());
                 Ok(Some((
-                    format!("{message}; {}", self.words),
+                    message!("{message}; {words}", message, words = self.words),
                     evidence,
                     related,
                 )))
             }
-            Err((reason, message)) => Err((reason, format!("{message}; {}", self.words))),
+            Err((reason, message)) => Err((
+                reason,
+                message!("{message}; {words}", message, words = self.words),
+            )),
         }
     }
 }
@@ -1747,10 +1783,9 @@ impl Placement {
                 if towards.abs() < 0.5 {
                     return Err((
                         NotEvaluatedReason::InvalidDeclaration,
-                        format!(
-                            "the door's handle and hinge lie before and behind its {} side, \
-                             not beside it",
-                            side.name()
+                        message!(
+                            "the door's handle and hinge lie before and behind its {side} side, not beside it",
+                            side = side.name()
                         ),
                     ));
                 }
@@ -1871,7 +1906,7 @@ fn direction(vector: [f64; 3]) -> Result<MetricDirection, Unavailable> {
     MetricDirection::try_new(vector).map_err(|error| {
         (
             NotEvaluatedReason::InvalidEvidence,
-            format!("clearance axis: {error}"),
+            message!("clearance axis: {error}", error),
         )
     })
 }
@@ -2203,7 +2238,7 @@ impl Volume {
         MetricPoint::try_new(object.clone(), origin).map_err(|error| {
             (
                 NotEvaluatedReason::InvalidEvidence,
-                format!("clearance origin: {error}"),
+                message!("clearance origin: {error}", error),
             )
         })
     }
@@ -2257,7 +2292,7 @@ pub(crate) fn free_space_error(error: &FreeSpaceError) -> Unavailable {
         }
         _ => NotEvaluatedReason::InvalidEvidence,
     };
-    (reason, format!("free space: {error}"))
+    (reason, message!("free space: {error}", error))
 }
 
 fn names(objects: &[ObjectId]) -> String {
@@ -2265,7 +2300,7 @@ fn names(objects: &[ObjectId]) -> String {
         .iter()
         .map(ToString::to_string)
         .collect::<Vec<_>>()
-        .join(", ")
+        .listed(", ")
 }
 
 /// Whether the fixed volume is free of obstacles, three-valued.
@@ -2309,7 +2344,7 @@ fn clearance(
     };
     let found = |blockers: &[ObjectId], proof: &Evidence| {
         Ok(Freedom::Blocked(
-            format!("is obstructed by {}", names(blockers)),
+            message!("is obstructed by {blockers}", blockers = names(blockers)),
             cited(proof),
             blockers.to_vec(),
         ))
@@ -2332,9 +2367,9 @@ fn clearance(
             }
             Ok(_) => Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "obstructed only by objects the obstacle selection cannot decide: {}",
-                    names(proof.blockers())
+                message!(
+                    "obstructed only by objects the obstacle selection cannot decide: {blockers}",
+                    blockers = names(proof.blockers())
                 ),
             )),
             Err(error) => Err(error),
@@ -2374,14 +2409,20 @@ fn offsets(slide: Option<(f64, f64)>, bound: Bound) -> ((f64, f64), f64) {
 
 /// Where a floating volume may be moved, as a message says it.
 fn slid(config: &Config<'_>) -> String {
-    let range = |(from, to): (f64, f64)| format!("between {} and {}", metres(from), metres(to));
+    let range = |(from, to): (f64, f64)| {
+        message!(
+            "between {from} and {to}",
+            from = metres(from),
+            to = metres(to)
+        )
+    };
     match (config.slide, config.depth_slide) {
-        (Some(across), None) => format!("{} across the side", range(across)),
-        (None, Some(away)) => format!("{} away from the component", range(away)),
-        (Some(across), Some(away)) => format!(
-            "{} across the side and {} away from the component",
-            range(across),
-            range(away)
+        (Some(across), None) => message!("{across} across the side", across = range(across)),
+        (None, Some(away)) => message!("{away} away from the component", away = range(away)),
+        (Some(across), Some(away)) => message!(
+            "{across} across the side and {away} away from the component",
+            across = range(across),
+            away = range(away)
         ),
         (None, None) => "anywhere".into(),
     }
@@ -2442,11 +2483,7 @@ fn search(
         let band = ElevationBand::try_new(band_from, band_to).map_err(|_| {
             (
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "the volume's base lies {} above the floor of {scope}; a floating volume \
-                     must stand at or above it",
-                    shown(volume.base.0 - floor.1, volume.base.1 - floor.0)
-                ),
+                message!("the volume's base lies {floor} above the floor of {scope}; a floating volume must stand at or above it", floor = shown(volume.base.0 - floor.1, volume.base.1 - floor.0), scope),
             )
         })?;
         let Some((out, side, outline)) = volume.outline(config.protrusion, bound) else {
@@ -2531,7 +2568,11 @@ fn search(
     };
     let blocked = |proof: &Evidence| {
         Ok(Freedom::Blocked(
-            format!("fits nowhere {} in {}", slid(config), names(&placed.spaces)),
+            message!(
+                "fits nowhere {config} in {spaces}",
+                config = slid(config),
+                spaces = names(&placed.spaces)
+            ),
             cited(proof),
             placed.spaces.clone(),
         ))
@@ -2546,10 +2587,9 @@ fn search(
             Ok(Some(PlacementOutcome::NoPlacement(proof))) => blocked(proof.evidence()),
             Ok(_) => Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "the volume fits only if objects the obstacle selection cannot decide are \
-                     not obstacles: {}",
-                    names(&maybe)
+                message!(
+                    "the volume fits only if objects the obstacle selection cannot decide are not obstacles: {maybe}",
+                    maybe = names(&maybe)
                 ),
             )),
             Err(error) => Err(error),
@@ -2575,7 +2615,10 @@ fn containment(
     let spaces: Vec<String> = placed.spaces.iter().map(ToString::to_string).collect();
     if placed.spaces.is_empty() {
         return Ok(Some((
-            format!("({described}) has no space to lie in: `space_path` reaches none"),
+            message!(
+                "({described}) has no space to lie in: `space_path` reaches none",
+                described
+            ),
             volume.evidence.clone(),
             Vec::new(),
         )));
@@ -2608,7 +2651,11 @@ fn containment(
         let mut evidence = volume.evidence.clone();
         evidence.push(proof.evidence().clone());
         return Ok(Some((
-            format!("({described}) extends outside {}", spaces.join(", ")),
+            message!(
+                "({described}) extends outside {spaces}",
+                described,
+                spaces = spaces.listed(", ")
+            ),
             evidence,
             placed.spaces.clone(),
         )));
@@ -2617,10 +2664,9 @@ fn containment(
     common?;
     Err((
         NotEvaluatedReason::IncompleteEvidence,
-        format!(
-            "whether the volume lies inside {} depends on where in its measured interval the \
-             component is",
-            spaces.join(", ")
+        message!(
+            "whether the volume lies inside {spaces} depends on where in its measured interval the component is",
+            spaces = spaces.listed(", ")
         ),
     ))
 }
@@ -2680,10 +2726,10 @@ fn support(
         let mut evidence = volume.evidence.clone();
         evidence.push(proof.evidence().clone());
         return Ok(Some((
-            format!(
-                "({described}) is not wholly supported: part of it lies over no top of the \
-                 supports within {} of its base",
-                metres(tolerance)
+            message!(
+                "({described}) is not wholly supported: part of it lies over no top of the supports within {tolerance} of its base",
+                described,
+                tolerance = metres(tolerance)
             ),
             evidence,
             Vec::new(),
@@ -2698,10 +2744,9 @@ fn support(
              the component is"
                 .into()
         } else {
-            format!(
-                "the volume may be supported only by objects the support selection cannot \
-                 decide: {}",
-                names(&supports.maybe.iter().cloned().collect::<Vec<_>>())
+            message!(
+                "the volume may be supported only by objects the support selection cannot decide: {cloned}",
+                cloned = names(&supports.maybe.iter().cloned().collect::<Vec<_>>())
             )
         },
     ))

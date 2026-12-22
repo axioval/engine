@@ -21,6 +21,7 @@
 //! refused, never guessed. Several direct `IfcStyledItem`s on one item are a
 //! conflict.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 
 use axioval_engine::PropertyResolutionError;
@@ -73,7 +74,7 @@ fn flatten(
     for id in ids {
         let entity = model
             .get(id)
-            .ok_or_else(|| format!("{id} is referenced but absent"))?;
+            .ok_or_else(|| message!("{id} is referenced but absent", id))?;
         if schema.is_a(&entity.type_name, "IfcPresentationStyleAssignment") {
             out.extend(
                 view.presentation_style_assignment(id)
@@ -140,12 +141,17 @@ pub(crate) fn index(schema: &Schema, model: &Model) -> Result<StyleIndex, String
     let mut materials = Bindings::new();
     for id in ids_of(schema, model, "IfcMaterialDefinitionRepresentation") {
         let Some(material) = reference(schema, model, id, "RepresentedMaterial")? else {
-            return Err(format!("{id} represents no material"));
+            return Err(message!("{id} represents no material", id));
         };
         for representation in references(schema, model, id, "Representations")? {
             for item in references(schema, model, representation, "Items")? {
                 let styles = styled_items.get(&item).ok_or_else(|| {
-                    format!("{representation} styles {material} with {item}, not an IfcStyledItem")
+                    message!(
+                        "{representation} styles {material} with {item}, not an IfcStyledItem",
+                        representation,
+                        material,
+                        item
+                    )
                 })?;
                 materials
                     .entry(material)
@@ -173,14 +179,15 @@ impl StyleIndex {
         match self.direct.get(&item).map(Vec::as_slice) {
             Some([(_, styles)]) => return Ok(styles.clone()),
             Some(several) if several.len() > 1 => {
-                return Err(PropertyResolutionError::Conflicting(format!(
-                    "{item} is styled by {} IfcStyledItems ({})",
-                    several.len(),
-                    several
+                return Err(PropertyResolutionError::Conflicting(message!(
+                    "{item} is styled by {several_count} IfcStyledItems ({several})",
+                    item,
+                    several_count = several.len(),
+                    several = several
                         .iter()
                         .map(|(id, _)| id.to_string())
                         .collect::<Vec<_>>()
-                        .join(", ")
+                        .listed(", ")
                 )));
             }
             _ => {}
@@ -237,7 +244,7 @@ fn surfaces(
     let mut out = Vec::new();
     for &style in styles {
         let entity = model.get(style).ok_or_else(|| {
-            PropertyResolutionError::Incomplete(format!("{style} is referenced but absent"))
+            PropertyResolutionError::Incomplete(message!("{style} is referenced but absent", style))
         })?;
         if !schema.is_a(&entity.type_name, "IfcSurfaceStyle") {
             continue;
@@ -252,8 +259,9 @@ fn surfaces(
                 .is_some_and(|entity| schema.is_a(&entity.type_name, "IfcSurfaceStyleShading"))
         });
         let Some(shading) = shading else {
-            return Err(PropertyResolutionError::Incomplete(format!(
-                "surface style {style} has no IfcSurfaceStyleShading and states no transparency"
+            return Err(PropertyResolutionError::Incomplete(message!(
+                "surface style {style} has no IfcSurfaceStyleShading and states no transparency",
+                style
             )));
         };
         let transparency = view
@@ -314,7 +322,10 @@ fn is_body(
     representation: EntityId,
 ) -> Result<bool, PropertyResolutionError> {
     let entity = model.get(representation).ok_or_else(|| {
-        PropertyResolutionError::Incomplete(format!("{representation} is referenced but absent"))
+        PropertyResolutionError::Incomplete(message!(
+            "{representation} is referenced but absent",
+            representation
+        ))
     })?;
     let slot = schema
         .attribute_names(&entity.type_name)
@@ -327,8 +338,9 @@ fn is_body(
         None | Some(ifc_model::Value::Null) => Ok(true),
         Some(ifc_model::Value::Text(identifier)) => Ok(identifier.eq_ignore_ascii_case("Body")
             || identifier.eq_ignore_ascii_case("Body-FallBack")),
-        Some(_) => Err(PropertyResolutionError::Incomplete(format!(
-            "{representation}.RepresentationIdentifier is not text"
+        Some(_) => Err(PropertyResolutionError::Incomplete(message!(
+            "{representation}.RepresentationIdentifier is not text",
+            representation
         ))),
     }
 }
@@ -348,8 +360,10 @@ fn visit(
         return Ok(());
     }
     if depth > MAX_DEPTH {
-        return Err(incomplete(format!(
-            "{representation} maps geometry deeper than {MAX_DEPTH} levels"
+        return Err(incomplete(message!(
+            "{representation} maps geometry deeper than {MAX_DEPTH} levels",
+            representation,
+            MAX_DEPTH
         )));
     }
     for item in references(schema, model, representation, "Items").map_err(incomplete)? {

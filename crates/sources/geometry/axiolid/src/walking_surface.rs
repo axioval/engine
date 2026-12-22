@@ -53,6 +53,7 @@
 //!   region where a face of the subject lies flush on that floor: the
 //!   subject rests there, and nobody stands under it.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
 
 mod arrival;
@@ -321,8 +322,9 @@ fn facing(object: &ObjectId, triangle: &Triangle) -> Result<Facing, WalkingSurfa
     let level = is_level(triangle);
     if cross.abs() <= bound {
         if level {
-            return Err(WalkingSurfaceError::Unsupported(format!(
-                "a horizontal face of {object} is too small to tell whether it faces up"
+            return Err(WalkingSurfaceError::Unsupported(message!(
+                "a horizontal face of {object} is too small to tell whether it faces up",
+                object
             )));
         }
         return Ok(Facing::Other);
@@ -339,8 +341,9 @@ fn facing(object: &ObjectId, triangle: &Triangle) -> Result<Facing, WalkingSurfa
     } else if steepness > 1.0 + 1e-9 {
         Ok(Facing::Other)
     } else {
-        Err(WalkingSurfaceError::Unsupported(format!(
-            "a face of {object} slopes at 45°, neither walkable nor steep"
+        Err(WalkingSurfaceError::Unsupported(message!(
+            "a face of {object} slopes at 45°, neither walkable nor steep",
+            object
         )))
     }
 }
@@ -375,9 +378,9 @@ pub(crate) fn tread_flight(
 ) -> Result<TreadFlight, WalkingSurfaceError> {
     let solid = solid_body(geometry, object, true)?;
     if component_count(solid.mesh) != 1 {
-        return Err(WalkingSurfaceError::Unsupported(format!(
-            "{object} is in several pieces (separate treads); its first riser needs the \
-             floor it starts from, which it does not carry"
+        return Err(WalkingSurfaceError::Unsupported(message!(
+            "{object} is in several pieces (separate treads); its first riser needs the floor it starts from, which it does not carry",
+            object
         )));
     }
     crate::flight::measure(&TreadFlightRequest::new(object.clone()), &solid)
@@ -411,8 +414,9 @@ pub(crate) fn sloped_runs(
         }
     }
     if sloped.is_empty() {
-        return Err(WalkingSurfaceError::Unsupported(format!(
-            "{object} has no sloped face looking up, so no ramp run"
+        return Err(WalkingSurfaceError::Unsupported(message!(
+            "{object} has no sloped face looking up, so no ramp run",
+            object
         )));
     }
     let mut runs = Vec::new();
@@ -444,41 +448,49 @@ fn solid_body<'g>(
     curved: bool,
 ) -> Result<Solid<'g>, WalkingSurfaceError> {
     if geometry.has_no_body(object) {
-        return Err(WalkingSurfaceError::Unavailable(format!(
-            "{object} is declared to have no body"
+        return Err(WalkingSurfaceError::Unavailable(message!(
+            "{object} is declared to have no body",
+            object
         )));
     }
     if let Some((_, reason)) = geometry.unmeasured_of(object) {
-        return Err(WalkingSurfaceError::Unavailable(format!(
-            "{object} has a body that was not measured: {reason}"
+        return Err(WalkingSurfaceError::Unavailable(message!(
+            "{object} has a body that was not measured: {reason}",
+            object,
+            reason
         )));
     }
     let mesh = geometry
         .mesh(object)
         .ok_or_else(|| WalkingSurfaceError::UnknownObject(object.clone()))?;
     if !curved && geometry.is_tessellated(object) {
-        return Err(WalkingSurfaceError::InexactGeometry(format!(
-            "{object} is a tessellation of curved faces, whose faces are chords of its \
-                 surface"
+        return Err(WalkingSurfaceError::InexactGeometry(message!(
+            "{object} is a tessellation of curved faces, whose faces are chords of its surface",
+            object
         )));
     }
     let deviation = geometry
         .fidelity(object)
         .map_err(|_| {
-            WalkingSurfaceError::Unavailable(format!("{object} has an invalid chord deviation"))
+            WalkingSurfaceError::Unavailable(message!(
+                "{object} has an invalid chord deviation",
+                object
+            ))
         })?
         .deviation_metres();
     let tolerance = Tolerance::new(LINEAR_TOLERANCE, ANGULAR_TOLERANCE)
         .map_err(|_| WalkingSurfaceError::Unavailable("invalid audit tolerance".into()))?;
     let health = audit_mesh(mesh, tolerance);
     if !health.is_surface_usable() {
-        return Err(WalkingSurfaceError::Unavailable(format!(
-            "the mesh of {object} cannot be read"
+        return Err(WalkingSurfaceError::Unavailable(message!(
+            "the mesh of {object} cannot be read",
+            object
         )));
     }
     if !health.is_closed_two_manifold() {
-        return Err(WalkingSurfaceError::Unsupported(format!(
-            "the mesh of {object} is not a closed surface, so which faces look up is unknown"
+        return Err(WalkingSurfaceError::Unsupported(message!(
+            "the mesh of {object} is not a closed surface, so which faces look up is unknown",
+            object
         )));
     }
     let soup = triangles(mesh);
@@ -486,8 +498,9 @@ fn solid_body<'g>(
     // the sign (#452).
     let volume = crate::face_normals::signed_volume(&soup);
     if volume <= 0.0 {
-        return Err(WalkingSurfaceError::Unsupported(format!(
-            "the mesh of {object} faces inward, so which faces look up is unknown"
+        return Err(WalkingSurfaceError::Unsupported(message!(
+            "the mesh of {object} faces inward, so which faces look up is unknown",
+            object
         )));
     }
     Ok(Solid {
@@ -512,8 +525,9 @@ pub(crate) fn headroom(
         }
     }
     if walking.is_empty() {
-        return Err(WalkingSurfaceError::Unsupported(format!(
-            "{subject} has no walking face looking up"
+        return Err(WalkingSurfaceError::Unsupported(message!(
+            "{subject} has no walking face looking up",
+            subject
         )));
     }
     headroom_over(geometry, request, &walking)
@@ -537,8 +551,10 @@ fn headroom_over(
             continue;
         }
         if let Some((_, reason)) = geometry.unmeasured_of(obstacle) {
-            return Err(WalkingSurfaceError::Unavailable(format!(
-                "obstacle {obstacle} has a body that was not measured: {reason}"
+            return Err(WalkingSurfaceError::Unavailable(message!(
+                "obstacle {obstacle} has a body that was not measured: {reason}",
+                obstacle,
+                reason
             )));
         }
         let mesh = geometry
@@ -550,8 +566,9 @@ fn headroom_over(
             if mesh_extent(mesh).is_none() {
                 continue;
             }
-            return Err(WalkingSurfaceError::Unavailable(format!(
-                "obstacle {obstacle} has an invalid chord deviation"
+            return Err(WalkingSurfaceError::Unavailable(message!(
+                "obstacle {obstacle} has an invalid chord deviation",
+                obstacle
             )));
         };
         if max[0] < reach.0[0]
@@ -563,8 +580,10 @@ fn headroom_over(
             continue;
         }
         if geometry.is_tessellated(obstacle) {
-            return Err(WalkingSurfaceError::InexactGeometry(format!(
-                "obstacle {obstacle} near {subject} is a tessellation of curved faces"
+            return Err(WalkingSurfaceError::InexactGeometry(message!(
+                "obstacle {obstacle} near {subject} is a tessellation of curved faces",
+                obstacle,
+                subject
             )));
         }
         let faces = triangles(mesh);
@@ -576,8 +595,10 @@ fn headroom_over(
             continue;
         }
         if low < -margin {
-            return Err(WalkingSurfaceError::Unsupported(format!(
-                "obstacle {obstacle} crosses the walking surface of {subject}"
+            return Err(WalkingSurfaceError::Unsupported(message!(
+                "obstacle {obstacle} crosses the walking surface of {subject}",
+                obstacle,
+                subject
             )));
         }
         let clearance = MeasuredInterval::try_new((low - margin).max(0.0), low.max(0.0) + margin)?;
@@ -722,8 +743,9 @@ impl WalkingSurfaceService for AxiolidWalkingSurfaceService {
             Ok(Some(walking)) if !walking.is_empty() => {
                 headroom_over(&self.geometry, request, &walking)
             }
-            Ok(Some(_)) => Err(WalkingSurfaceError::Unsupported(format!(
-                "{subject} has no walking face looking up"
+            Ok(Some(_)) => Err(WalkingSurfaceError::Unsupported(message!(
+                "{subject} has no walking face looking up",
+                subject
             ))),
             // A ramp in pieces is walked on its sloped faces.
             Err(_) if separate::slopes(subject, &solid, level_tolerance(&solid)) => {
@@ -755,10 +777,11 @@ impl WalkingSurfaceService for AxiolidWalkingSurfaceService {
                 .iter()
                 .map(|(carrier, _)| carrier.to_string())
                 .collect::<Vec<_>>()
-                .join(", ");
-            return Err(WalkingSurfaceError::Unsupported(format!(
-                "several level surfaces meet the end of {subject} ({names}); their union is not \
-                 measured"
+                .listed(", ");
+            return Err(WalkingSurfaceError::Unsupported(message!(
+                "several level surfaces meet the end of {subject} ({names}); their union is not measured",
+                subject,
+                names
             )));
         }
         let landing = found.pop().map(|(carrier, faces)| {
@@ -789,10 +812,10 @@ impl WalkingSurfaceService for AxiolidWalkingSurfaceService {
                     .any(|candidate| self.may_land(candidate, subject, &end, &frame))
         };
         if landing.is_none() && maybe {
-            return Err(WalkingSurfaceError::Unsupported(format!(
-                "no candidate landing meets {subject} at the elevation its own treads or a \
-                 stated storey give; the floor beyond it is not known{}",
-                end.why
+            return Err(WalkingSurfaceError::Unsupported(message!(
+                "no candidate landing meets {subject} at the elevation its own treads or a stated storey give; the floor beyond it is not known{why}",
+                subject,
+                why = end.why
             )));
         }
         let exact = end.edge.is_exact()
@@ -832,8 +855,10 @@ impl WalkingSurfaceService for AxiolidWalkingSurfaceService {
                 continue;
             }
             if let Some((_, reason)) = self.geometry.unmeasured_of(space) {
-                return Err(WalkingSurfaceError::Unavailable(format!(
-                    "space {space} has a body that was not measured: {reason}"
+                return Err(WalkingSurfaceError::Unavailable(message!(
+                    "space {space} has a body that was not measured: {reason}",
+                    space,
+                    reason
                 )));
             }
             let mesh = self
@@ -844,8 +869,9 @@ impl WalkingSurfaceService for AxiolidWalkingSurfaceService {
                 if mesh_extent(mesh).is_none() {
                     continue;
                 }
-                return Err(WalkingSurfaceError::Unavailable(format!(
-                    "space {space} has an invalid chord deviation"
+                return Err(WalkingSurfaceError::Unavailable(message!(
+                    "space {space} has an invalid chord deviation",
+                    space
                 )));
             };
             if under.is_empty()
@@ -976,8 +1002,9 @@ fn run(object: &ObjectId, faces: &[Triangle]) -> Result<SlopedRun, WalkingSurfac
         let offset = *point - origin;
         let distance = (nx * offset.x + ny * offset.y + nz * offset.z).abs() / length;
         if distance > PLANAR_TOLERANCE * scale {
-            return Err(WalkingSurfaceError::Unsupported(format!(
-                "a sloped run of {object} is not planar"
+            return Err(WalkingSurfaceError::Unsupported(message!(
+                "a sloped run of {object} is not planar",
+                object
             )));
         }
     }
@@ -1333,8 +1360,9 @@ fn sides_across(
     subject: &ObjectId,
 ) -> Result<(f64, f64), WalkingSurfaceError> {
     let Some((left, right)) = sides else {
-        return Err(WalkingSurfaceError::Unsupported(format!(
-            "the end of {subject} fills no rectangle, so its width is not measured"
+        return Err(WalkingSurfaceError::Unsupported(message!(
+            "the end of {subject} fills no rectangle, so its width is not measured",
+            subject
         )));
     };
     Ok(if reverse {
@@ -1375,11 +1403,7 @@ impl AxiolidWalkingSurfaceService {
                     WalkingLine::Turning(_) => {
                         let which = if bottom { "bottom" } else { "top" };
                         let frame = frames.get(index).copied().flatten().ok_or_else(|| {
-                            WalkingSurfaceError::Unsupported(format!(
-                                "{subject} is a turning flight whose {which} tread fills no \
-                                 rectangle square to its nosing (a winder), so the landing at \
-                                 its {which} has no direction"
-                            ))
+                            WalkingSurfaceError::Unsupported(message!("{subject} is a turning flight whose {which} tread fills no rectangle square to its nosing (a winder), so the landing at its {which} has no direction", subject, which))
                         })?;
                         (frame.direction, frame.along, Some(frame.sides))
                     }
@@ -1453,17 +1477,18 @@ impl AxiolidWalkingSurfaceService {
                         moves: flight.open_end().is_some(),
                         why: flight
                             .open_end()
-                            .map_or_else(String::new, |why| format!(": {why}")),
+                            .map_or_else(String::new, |why| message!(": {why}", why)),
                     })
                 }
             }
             WalkingEnd::RunBottom(index) | WalkingEnd::RunTop(index) => {
                 let ramp = self.measure_sloped_runs(subject)?;
                 let run = ramp.runs().get(index).ok_or_else(|| {
-                    WalkingSurfaceError::Unsupported(format!(
-                        "{subject} has no run {} of {}",
-                        index + 1,
-                        ramp.runs().len()
+                    WalkingSurfaceError::Unsupported(message!(
+                        "{subject} has no run {index} of {runs}",
+                        subject,
+                        index = index + 1,
+                        runs = ramp.runs().len()
                     ))
                 })?;
                 let bottom = matches!(end, WalkingEnd::RunBottom(_));
@@ -1540,8 +1565,10 @@ impl AxiolidWalkingSurfaceService {
             return Ok(Vec::new());
         }
         if let Some((_, reason)) = self.geometry.unmeasured_of(carrier) {
-            return Err(WalkingSurfaceError::Unavailable(format!(
-                "candidate landing {carrier} has a body that was not measured: {reason}"
+            return Err(WalkingSurfaceError::Unavailable(message!(
+                "candidate landing {carrier} has a body that was not measured: {reason}",
+                carrier,
+                reason
             )));
         }
         let mesh = self
@@ -1552,8 +1579,9 @@ impl AxiolidWalkingSurfaceService {
             if mesh_extent(mesh).is_none() {
                 return Ok(Vec::new());
             }
-            return Err(WalkingSurfaceError::Unavailable(format!(
-                "candidate landing {carrier} has an invalid chord deviation"
+            return Err(WalkingSurfaceError::Unavailable(message!(
+                "candidate landing {carrier} has an invalid chord deviation",
+                carrier
             )));
         };
         let scale = end.elevation.upper_metres().abs().max(1.0);
@@ -1588,9 +1616,10 @@ impl AxiolidWalkingSurfaceService {
             return Ok(Vec::new());
         }
         if self.geometry.is_tessellated(carrier) {
-            return Err(WalkingSurfaceError::InexactGeometry(format!(
-                "candidate landing {carrier} at the end of {subject} is a tessellation of curved \
-                 faces"
+            return Err(WalkingSurfaceError::InexactGeometry(message!(
+                "candidate landing {carrier} at the end of {subject} is a tessellation of curved faces",
+                carrier,
+                subject
             )));
         }
         let solid = self.solid(carrier)?;
@@ -1790,8 +1819,10 @@ fn below(
                     continue;
                 }
                 if low < -margin {
-                    return Err(WalkingSurfaceError::Unsupported(format!(
-                        "{subject} crosses the floor of {space}"
+                    return Err(WalkingSurfaceError::Unsupported(message!(
+                        "{subject} crosses the floor of {space}",
+                        subject,
+                        space
                     )));
                 }
                 found = Some(match found {

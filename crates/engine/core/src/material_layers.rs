@@ -27,14 +27,14 @@ use crate::{SnapshotBoundService, SourceSnapshot};
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum MaterialLayerError {
     /// The service does not cover the object's source.
-    #[error("material-layer service does not cover source `{0}`")]
+    #[error("{}", message!("material-layer service does not cover source `{value}`", value = _0))]
     UncoveredSource(SourceId),
     /// The object is not part of the source.
-    #[error("object `{0}` is not in the source")]
+    #[error("{}", message!("object `{value}` is not in the source", value = _0))]
     UnknownObject(ObjectId),
     /// The element's material is not a layer set: `kind` names what it is
     /// (`constituent-set`, `profile-set`, `material`, `list`).
-    #[error("the material of `{object}` is a {kind}, not a layer set, so it has no layers")]
+    #[error("{}", message!("the material of `{object}` is a {kind}, not a layer set, so it has no layers", object, kind))]
     NotLayered {
         /// The element.
         object: ObjectId,
@@ -42,14 +42,14 @@ pub enum MaterialLayerError {
         kind: String,
     },
     /// Two assignments the source cannot tell apart.
-    #[error("material layers conflict: {0}")]
+    #[error("{}", message!("material layers conflict: {value}", value = _0))]
     Conflicting(String),
     /// The material is malformed or cannot be read.
-    #[error("material layers cannot be read: {0}")]
+    #[error("{}", message!("material layers cannot be read: {value}", value = _0))]
     Unreadable(String),
     /// A thickness is negative or not finite, or a layer states no
     /// identity.
-    #[error("material layers are invalid: {0}")]
+    #[error("{}", message!("material layers are invalid: {value}", value = _0))]
     Invalid(String),
     /// The evidence is not exact, not reviewable, or from another source.
     #[error("material-layer evidence is not exact and reviewable")]
@@ -141,16 +141,19 @@ impl MaterialLayers {
         }
         for layer in &layers {
             if layer.locator.trim().is_empty() {
-                return Err(MaterialLayerError::Invalid(format!(
-                    "a layer of {object} states no identity"
+                return Err(MaterialLayerError::Invalid(message!(
+                    "a layer of {object} states no identity",
+                    object
                 )));
             }
             if let Ok(thickness) = layer.thickness
                 && !(thickness.is_finite() && thickness >= 0.0)
             {
-                return Err(MaterialLayerError::Invalid(format!(
-                    "layer {} of {object} is {thickness} m thick",
-                    layer.locator
+                return Err(MaterialLayerError::Invalid(message!(
+                    "layer {locator} of {object} is {thickness} m thick",
+                    locator = layer.locator,
+                    object,
+                    thickness
                 )));
             }
         }

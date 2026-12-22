@@ -122,7 +122,7 @@ impl MeasuredProvider for TravelMeasures {
         let refused = |(reason, why): crate::support::Unavailable| {
             crate::measured_kinds::resolution_error((
                 reason,
-                format!("`{name}` of {object}: {why}"),
+                message!("`{name}` of {object}: {why}", name, object, why),
             ))
         };
         let rule = rule(call, object, context)?;

@@ -13,6 +13,7 @@
 //! beside that cell's tolerances, and the template judges it as `clash`'s
 //! does, by the cell's severity.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
@@ -135,8 +136,10 @@ impl Side<'_> {
             let column = format!("{side}_{key}");
             *slot = row.pattern_by(&column, case_sensitive, compile)?;
             if slot.is_some() && property.is_none() {
-                return Err(invalid(format!(
-                    "`{column}` is filled, but no `{key}` property is declared"
+                return Err(invalid(message!(
+                    "`{column}` is filled, but no `{key}` property is declared",
+                    column,
+                    key
                 )));
             }
         }
@@ -202,7 +205,9 @@ pub(crate) fn declaration(
                     severity: row_severity(*row)?,
                 })
             };
-            cell().map_err(|(reason, message)| (reason, format!("cell {index}: {message}")))
+            cell().map_err(|(reason, message)| {
+                (reason, message!("cell {index}: {message}", index, message))
+            })
         })
         .collect::<Result<Vec<_>, _>>()?;
 
@@ -401,22 +406,26 @@ impl<'r, 'd> Categories<'r, 'd> {
         let category = self.category(object);
         let mut shown = Vec::new();
         if let Some(Ok(discipline)) = &category.discipline {
-            shown.push(format!("discipline `{discipline}`"));
+            shown.push(message!("discipline `{discipline}`", discipline));
         }
         for (property, key) in properties.iter().zip(&category.keys) {
             let (Some(property), Some(key)) = (property, key) else {
                 continue;
             };
             shown.push(match key {
-                Key::Text(text) => format!("{property} `{text}`"),
-                Key::Absent => format!("{property} absent"),
-                Key::Unknown(..) => format!("{property} unknown"),
+                Key::Text(text) => message!("{property} `{text}`", property, text),
+                Key::Absent => message!("{property} absent", property),
+                Key::Unknown(..) => message!("{property} unknown", property),
             });
         }
         if shown.is_empty() {
             object.id.to_string()
         } else {
-            format!("{} ({})", object.id, shown.join(", "))
+            message!(
+                "{object} ({value})",
+                object = object.id,
+                value = shown.listed(", ")
+            )
         }
     }
 }
@@ -424,8 +433,8 @@ impl<'r, 'd> Categories<'r, 'd> {
 impl Cell<'_> {
     pub(crate) fn name(&self, index: usize) -> String {
         match self.label {
-            Some(label) => format!("cell {index} `{label}`"),
-            None => format!("cell {index}"),
+            Some(label) => message!("cell {index} `{label}`", index, label),
+            None => message!("cell {index}", index),
         }
     }
 }

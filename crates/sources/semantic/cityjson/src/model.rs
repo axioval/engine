@@ -1,5 +1,6 @@
 //! A `CityJSON` file read and checked into a [`CityModel`].
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -20,16 +21,16 @@ pub const MAX_BYTES: usize = 256 << 20;
 #[derive(Clone, Debug, Error, Eq, PartialEq)]
 pub enum CityJsonError {
     /// The file is larger than [`MAX_BYTES`].
-    #[error("the CityJSON file holds {0} bytes, more than the {MAX_BYTES} read")]
+    #[error("{}", message!("the CityJSON file holds {value} bytes, more than the {MAX_BYTES} read", value = _0, MAX_BYTES))]
     TooLarge(usize),
     /// The file is no JSON, or a member is not what the specification says.
-    #[error("the CityJSON file is malformed: {0}")]
+    #[error("{}", message!("the CityJSON file is malformed: {value}", value = _0))]
     Malformed(String),
     /// The JSON is no `CityJSON` object of a version read.
     #[error("{0}")]
     Unsupported(String),
     /// The evidence session could not be constructed.
-    #[error("failed to construct the evidence session: {0}")]
+    #[error("{}", message!("failed to construct the evidence session: {value}", value = _0))]
     Session(String),
 }
 
@@ -69,9 +70,10 @@ pub fn read_city_json(bytes: &[u8]) -> Result<CityModel, CityJsonError> {
         let scale = file.transform.scale[*axis];
         !(scale.is_finite() && scale > 0.0 && file.transform.translate[*axis].is_finite())
     }) {
-        return Err(malformed(format!(
-            "`transform` scales axis {axis} by {}; a scale must be positive",
-            file.transform.scale[axis]
+        return Err(malformed(message!(
+            "`transform` scales axis {axis} by {axis_2}; a scale must be positive",
+            axis,
+            axis_2 = file.transform.scale[axis]
         )));
     }
     let templates = file.templates.unwrap_or_default();
@@ -85,8 +87,9 @@ pub fn read_city_json(bytes: &[u8]) -> Result<CityModel, CityJsonError> {
             .enumerate()
             .map(|(index, geometry)| {
                 appearance |= geometry.texture.is_some() || geometry.material.is_some();
-                stated(geometry, vertices, templates)
-                    .map_err(|why| malformed(format!("geometry {index} of {of}: {why}")))
+                stated(geometry, vertices, templates).map_err(|why| {
+                    malformed(message!("geometry {index} of {of}: {why}", index, of, why))
+                })
             })
             .collect()
     };
@@ -195,8 +198,9 @@ fn version(bytes: &[u8]) -> Result<&'static str, CityJsonError> {
     match header.kind.as_deref() {
         Some("CityJSON") => {}
         Some(other) => {
-            return Err(CityJsonError::Unsupported(format!(
-                "the JSON is a `{other}`, not a `CityJSON` object"
+            return Err(CityJsonError::Unsupported(message!(
+                "the JSON is a `{other}`, not a `CityJSON` object",
+                other
             )));
         }
         None => {
@@ -214,9 +218,10 @@ fn version(bytes: &[u8]) -> Result<&'static str, CityJsonError> {
         .into_iter()
         .find(|version| *version == stated)
         .ok_or_else(|| {
-            CityJsonError::Unsupported(format!(
-                "CityJSON version {stated} is not read; versions {} are",
-                VERSIONS.join(" and ")
+            CityJsonError::Unsupported(message!(
+                "CityJSON version {stated} is not read; versions {listed} are",
+                stated,
+                listed = VERSIONS.listed(" and ")
             ))
         })
 }
@@ -234,7 +239,7 @@ fn stated(
         .as_deref()
         .map(|text| {
             Lod::parse(text)
-                .ok_or_else(|| format!("its level of detail `{text}` is no `X` or `X.Y`"))
+                .ok_or_else(|| message!("its level of detail `{text}` is no `X` or `X.Y`", text))
         })
         .transpose()?;
     let kind = match geometry.kind.as_str() {
@@ -281,7 +286,12 @@ fn stated(
                 },
             });
         }
-        other => return Err(format!("its type `{other}` is no CityJSON geometry")),
+        other => {
+            return Err(message!(
+                "its type `{other}` is no CityJSON geometry",
+                other
+            ));
+        }
     };
     // Version 1.1 and 2.0 both require the level of every other geometry.
     if lod.is_none() {
@@ -293,8 +303,10 @@ fn stated(
 fn list(boundary: json::Boundary, of: &str) -> Result<Vec<json::Boundary>, String> {
     match boundary {
         json::Boundary::List(list) => Ok(list),
-        json::Boundary::Index(index) => Err(format!(
-            "its boundaries hold the index {index} where {of} is expected"
+        json::Boundary::Index(index) => Err(message!(
+            "its boundaries hold the index {index} where {of} is expected",
+            index,
+            of
         )),
     }
 }
@@ -303,8 +315,10 @@ fn index(index: u32, vertices: usize) -> Result<u32, String> {
     if (index as usize) < vertices {
         Ok(index)
     } else {
-        Err(format!(
-            "it names the vertex {index}, but there are {vertices}"
+        Err(message!(
+            "it names the vertex {index}, but there are {vertices}",
+            index,
+            vertices
         ))
     }
 }
@@ -337,9 +351,9 @@ fn ring(boundary: json::Boundary, vertices: usize) -> Result<Vec<u32>, String> {
         })
         .collect::<Result<Vec<u32>, String>>()?;
     if ring.len() < 3 {
-        return Err(format!(
-            "a ring has {} vertices, fewer than three",
-            ring.len()
+        return Err(message!(
+            "a ring has {ring} vertices, fewer than three",
+            ring = ring.len()
         ));
     }
     Ok(ring)

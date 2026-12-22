@@ -78,8 +78,9 @@ pub(crate) fn assess(
     let mut tops = Vec::new();
     for support in request.supports() {
         if geometry.is_tessellated(support) {
-            return Err(FreeSpaceError::Unavailable(format!(
-                "support `{support}` is tessellated, so its top is only approximate"
+            return Err(FreeSpaceError::Unavailable(message!(
+                "support `{support}` is tessellated, so its top is only approximate",
+                support
             )));
         }
         let mesh = geometry

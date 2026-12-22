@@ -110,16 +110,19 @@ impl CityModel {
         let vertices = Coordinates::of(parts.vertices)?;
         for (id, object) in &parts.objects {
             if id.trim().is_empty() || object.kind.trim().is_empty() {
-                return Err(format!("the city object `{id}` has a blank id or type"));
+                return Err(message!(
+                    "the city object `{id}` has a blank id or type",
+                    id
+                ));
             }
             for geometry in &object.geometry {
                 check(geometry, vertices.len(), Some(parts.templates.len()))
-                    .map_err(|why| format!("a geometry of `{id}`: {why}"))?;
+                    .map_err(|why| message!("a geometry of `{id}`: {why}", id, why))?;
             }
         }
         for template in &parts.templates {
             check(template, parts.template_vertices.len(), None)
-                .map_err(|why| format!("a template: {why}"))?;
+                .map_err(|why| message!("a template: {why}", why))?;
         }
         let mut children = BTreeMap::new();
         let mut parents = BTreeMap::new();
@@ -186,8 +189,10 @@ fn check(geometry: &Stated, vertices: usize, templates: Option<usize>) -> Result
         if (index as usize) < vertices {
             Ok(())
         } else {
-            Err(format!(
-                "it names the vertex {index}, but there are {vertices}"
+            Err(message!(
+                "it names the vertex {index}, but there are {vertices}",
+                index,
+                vertices
             ))
         }
     };
@@ -229,10 +234,14 @@ impl Family {
         parents: &BTreeMap<String, Vec<String>>,
     ) -> Result<Self, String> {
         let known = |id: &str, role: &str, of: &str| {
-            objects
-                .contains_key(id)
-                .then_some(())
-                .ok_or_else(|| format!("`{of}` names the {role} `{id}`, no city object"))
+            objects.contains_key(id).then_some(()).ok_or_else(|| {
+                message!(
+                    "`{of}` names the {role} `{id}`, no city object",
+                    of,
+                    role,
+                    id
+                )
+            })
         };
         // By (parent, child): whether the parent and the child state it.
         let mut edges: BTreeMap<(String, String), (bool, bool)> = BTreeMap::new();
@@ -302,6 +311,6 @@ impl Family {
                 .find(|parent| open.contains_key(parent.as_str()))
                 .map_or(at, String::as_str);
         }
-        Err(format!("`{at}` is its own ancestor"))
+        Err(message!("`{at}` is its own ancestor", at))
     }
 }

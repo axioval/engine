@@ -155,8 +155,8 @@ pub(crate) fn parse<'a>(parameters: &Parameters<'a>) -> Result<Config<'a>, Unava
     let length = |name: &str| match parameters.quantity(name)? {
         None => Ok(None),
         Some((value, QuantityDimension::Length)) if value >= 0.0 => Ok(Some(value)),
-        Some((_, QuantityDimension::Length)) => Err(invalid(format!("{name} is negative"))),
-        Some(_) => Err(invalid(format!("{name} must be a length"))),
+        Some((_, QuantityDimension::Length)) => Err(invalid(message!("{name} is negative", name))),
+        Some(_) => Err(invalid(message!("{name} must be a length", name))),
     };
     let path = |name: &str| -> Result<Option<Traversal>, Unavailable> {
         parameters.strings(name)?.map(Traversal::path).transpose()
@@ -232,7 +232,7 @@ impl<'a> Services<'a> {
         let missing = |what: &str| {
             (
                 NotEvaluatedReason::MissingService,
-                format!("{what} service is not registered"),
+                message!("{what} service is not registered", what),
             )
         };
         Ok(Self {
@@ -308,8 +308,15 @@ impl Storey<'_, '_> {
                 Ok(extent) if extent.object() == member => {
                     bounds.insert(member.clone(), extent);
                 }
-                Ok(_) => blind.push(format!("the bounds of {member} name another object")),
-                Err(error) => blind.push(format!("{member} has no readable extent: {error}")),
+                Ok(_) => blind.push(message!(
+                    "the bounds of {member} name another object",
+                    member
+                )),
+                Err(error) => blind.push(message!(
+                    "{member} has no readable extent: {error}",
+                    member,
+                    error
+                )),
             }
         }
         let listed: Vec<ObjectBounds> = bounds.values().cloned().collect();
@@ -327,7 +334,11 @@ impl Storey<'_, '_> {
                 .entry(object.clone())
                 .or_insert_with(|| {
                     rectangle(self.services.rectangles, object).map_err(|(_, message)| {
-                        format!("the axes of {object} are unknown: {message}")
+                        message!(
+                            "the axes of {object} are unknown: {message}",
+                            object,
+                            message
+                        )
                     })
                 })
                 .clone()
@@ -409,9 +420,11 @@ impl Storey<'_, '_> {
                 pair.distance = measured.interval_metres();
                 pair.evidence.push(measured.evidence().clone());
             }
-            Err(error) => pair.why.push(format!(
-                "the plan distance between {} and {} is unknown: {error}",
-                pair.first, pair.second
+            Err(error) => pair.why.push(message!(
+                "the plan distance between {pair} and {second} is unknown: {error}",
+                pair = pair.first,
+                second = pair.second,
+                error
             )),
         }
         pair
@@ -511,16 +524,18 @@ impl Bands {
                 continue;
             }
             let Some(axis) = pair.axis else {
-                unknown.push(format!(
-                    "{} and {} may bound a band, but neither has a long axis",
-                    pair.first, pair.second
+                unknown.push(message!(
+                    "{pair} and {second} may bound a band, but neither has a long axis",
+                    pair = pair.first,
+                    second = pair.second
                 ));
                 continue;
             };
             let Ok(built) = PlanBand::try_new(pair.first.clone(), pair.second.clone(), axis) else {
-                unknown.push(format!(
-                    "no band can be drawn between {} and {}",
-                    pair.first, pair.second
+                unknown.push(message!(
+                    "no band can be drawn between {pair} and {second}",
+                    pair = pair.first,
+                    second = pair.second
                 ));
                 continue;
             };

@@ -7,6 +7,7 @@ use axioval_engine::{
 };
 use axioval_ir::Evidence;
 use axioval_ir::contract::ParameterValue;
+use axioval_ir::wording::Listed as _;
 use regex::Regex;
 
 use crate::selection::select_objects;
@@ -71,7 +72,7 @@ impl RuleCapability for ClassificationRequirement {
             (Err(message), _) | (_, Err(message)) => {
                 return CapabilityEvaluation::not_evaluated(
                     NotEvaluatedReason::InvalidDeclaration,
-                    format!("classification: parameters are invalid: {message}"),
+                    message!("classification: parameters are invalid: {message}", message),
                 );
             }
             _ => {
@@ -192,19 +193,19 @@ fn judge(
     match holds {
         Some(true) => Judgement::Holds,
         None => Judgement::Undecided,
-        Some(false) if prohibited => Judgement::Violation(format!(
-            "the object carries a prohibited classification ({}): {}",
-            required(code, system),
-            classified(assignments)
+        Some(false) if prohibited => Judgement::Violation(message!(
+            "the object carries a prohibited classification ({system}): {assignments}",
+            system = required(code, system),
+            assignments = classified(assignments)
         )),
-        Some(false) if assignments.is_empty() => Judgement::Violation(format!(
-            "the object has no classification; required: {}",
-            required(code, system)
+        Some(false) if assignments.is_empty() => Judgement::Violation(message!(
+            "the object has no classification; required: {system}",
+            system = required(code, system)
         )),
-        Some(false) => Judgement::Violation(format!(
-            "no classification meets the requirement ({}); classified as {}",
-            required(code, system),
-            classified(assignments)
+        Some(false) => Judgement::Violation(message!(
+            "no classification meets the requirement ({system}); classified as {assignments}",
+            system = required(code, system),
+            assignments = classified(assignments)
         )),
     }
 }
@@ -214,15 +215,15 @@ fn judge(
 fn required(code: &Matcher, system: &Matcher) -> String {
     let mut parts = Vec::new();
     if !system.is_none() {
-        parts.push(format!("system {}", system.shown()));
+        parts.push(message!("system {system}", system = system.shown()));
     }
     if !code.is_none() {
-        parts.push(format!("code {}", code.shown()));
+        parts.push(message!("code {code}", code = code.shown()));
     }
     if parts.is_empty() {
         "any classification".to_owned()
     } else {
-        parts.join(", ")
+        parts.listed(", ")
     }
 }
 
@@ -234,14 +235,21 @@ fn classified(assignments: &[ClassificationAssignment]) -> String {
         .map(|assignment| {
             let system = assignment.system.as_deref().unwrap_or("no system");
             match assignment.codes.first().cloned().flatten() {
-                Some(code) => format!("{system} {code}"),
-                None => format!("{system} without a code"),
+                Some(code) => message!(
+                    "{system} {code}",
+                    system = axioval_ir::wording::Verbatim(system),
+                    code = axioval_ir::wording::Verbatim(code)
+                ),
+                None => message!(
+                    "{system} without a code",
+                    system = axioval_ir::wording::Verbatim(system)
+                ),
             }
         })
         .collect();
     shown.sort_unstable();
     shown.dedup();
-    shown.join(", ")
+    shown.listed(", ")
 }
 
 /// Three-valued disjunction.
@@ -271,7 +279,13 @@ impl Matcher {
         let patterns = written
             .iter()
             .map(|pattern| {
-                xsd_pattern::compile(pattern).map_err(|error| format!("{pattern:?}: {error}"))
+                xsd_pattern::compile(pattern).map_err(|error| {
+                    message!(
+                        "{pattern}: {error}",
+                        pattern = format!("{:?}", pattern),
+                        error
+                    )
+                })
             })
             .collect::<Result<_, _>>()?;
         Ok(Self {
@@ -284,15 +298,15 @@ impl Matcher {
     /// The literals one of which, and the patterns one of which, a text
     /// must meet: `EF_25 or EF_30`, `/EF_.*/`.
     fn shown(&self) -> String {
-        let literals = self.literals.join(" or ");
+        let literals = self.literals.listed(" or ");
         let patterns = self
             .written
             .iter()
             .map(|pattern| format!("/{pattern}/"))
             .collect::<Vec<_>>()
-            .join(" or ");
+            .listed(" or ");
         match (literals.is_empty(), patterns.is_empty()) {
-            (false, false) => format!("{literals} matching {patterns}"),
+            (false, false) => message!("{literals} matching {patterns}", literals, patterns),
             (true, _) => patterns,
             (false, true) => literals,
         }

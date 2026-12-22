@@ -110,10 +110,10 @@ impl ClassificationService for IfcClassificationService {
         let bound = classification_schema(&self.model)
             .map_err(|error| ClassificationError::Unreadable(error.to_string()))?;
         if bound != self.release.version {
-            return Err(ClassificationError::Unreadable(format!(
-                "the IFC classification library reads this {} model as {bound:?}, \
-                 so its classifications are not read exactly",
-                self.release.label
+            return Err(ClassificationError::Unreadable(message!(
+                "the IFC classification library reads this {label} model as {bound}, so its classifications are not read exactly",
+                label = self.release.label,
+                bound = format!("{:?}", bound)
             )));
         }
         let effective = ClassificationView::new(&self.model)
@@ -196,7 +196,7 @@ fn resolve_item(model: &Model, item: EntityId) -> Result<ClassificationAssignmen
     let view = ClassificationView::new(model);
     let entity = model
         .get(item)
-        .ok_or_else(|| format!("classification item {item} is not in the model"))?;
+        .ok_or_else(|| message!("classification item {item} is not in the model", item))?;
     if entity.is_type("IFCCLASSIFICATIONREFERENCE") {
         let hierarchy = view
             .hierarchy_from(item, Budget::DEFAULT)
@@ -223,7 +223,7 @@ fn resolve_item(model: &Model, item: EntityId) -> Result<ClassificationAssignmen
         let system = view
             .systems()
             .find(|system| system.id() == item)
-            .ok_or_else(|| format!("classification {item} cannot be read"))?
+            .ok_or_else(|| message!("classification {item} cannot be read", item))?
             .name()
             .map_err(|error| error.to_string())?
             .to_owned();
@@ -243,8 +243,9 @@ fn resolve_item(model: &Model, item: EntityId) -> Result<ClassificationAssignmen
             codes: vec![Some(values.concat())],
         });
     }
-    Err(format!(
-        "classification item {item} is a {}, not a classification",
-        entity.type_name
+    Err(message!(
+        "classification item {item} is a {type_name}, not a classification",
+        item,
+        type_name = entity.type_name
     ))
 }

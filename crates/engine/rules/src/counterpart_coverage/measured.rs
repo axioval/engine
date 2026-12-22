@@ -295,7 +295,10 @@ fn summary(
     MeasuredMemo::of(context.services, key, || {
         let counterparts = candidates(context, &services, &asked.by, &asked.key.by);
         let own = bounds(services.proximity, &object.id).map_err(|(reason, message)| {
-            (reason, format!("{message}; its coverage was not checked"))
+            (
+                reason,
+                message!("{message}; its coverage was not checked", message),
+            )
         })?;
         let margin = asked.cover.margin();
         let found = near(counterparts, &object.id, &own, margin);

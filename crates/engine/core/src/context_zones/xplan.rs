@@ -37,6 +37,7 @@
 //! unit other than metres, an angle in one other than degrees or radians,
 //! and a value that is no number are refused.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
 
 use super::gml::{self, Node};
@@ -112,7 +113,7 @@ fn read_names() -> String {
         .iter()
         .map(|(name, ..)| format!("`{name}`"))
         .collect::<Vec<_>>()
-        .join(", ")
+        .listed(", ")
 }
 
 impl ContextZones {
@@ -133,9 +134,9 @@ impl ContextZones {
     pub fn read_xplan_gml(bytes: &[u8], name: &str, accuracy_metres: f64) -> Result<Self, String> {
         let root = gml::parse(bytes, "XPlanGML")?;
         if root.name != "XPlanAuszug" {
-            return Err(format!(
-                "the root element is `{}`, not an `XPlanAuszug`",
-                root.name
+            return Err(message!(
+                "the root element is `{root}`, not an `XPlanAuszug`",
+                root = root.name
             ));
         }
         Self::xplan_from(&root, bytes, name, accuracy_metres)
@@ -156,14 +157,21 @@ impl ContextZones {
             if PASSED_OVER.contains(&feature.name.as_str()) {
                 continue;
             }
-            let refuse = |why: String| format!("feature {number} (`{}`): {why}", feature.name);
+            let refuse = |why: String| {
+                message!(
+                    "feature {number} (`{feature}`): {why}",
+                    number,
+                    feature = feature.name,
+                    why
+                )
+            };
             let &(_, kind, area) = FEATURES
                 .iter()
                 .find(|(read, ..)| *read == feature.name)
                 .ok_or_else(|| {
-                    refuse(format!(
-                        "it is not read; the zoning-plan reader reads {}",
-                        read_names()
+                    refuse(message!(
+                        "it is not read; the zoning-plan reader reads {read_names}",
+                        read_names = read_names()
                     ))
                 })?;
             let id = feature
@@ -174,17 +182,18 @@ impl ContextZones {
                 .to_owned();
             let position = feature
                 .child("position")
-                .ok_or_else(|| refuse(format!("`{id}` states no `position`")))?;
-            let geometry =
-                gml::geometry(position, None).map_err(|why| refuse(format!("`{id}`: {why}")))?;
+                .ok_or_else(|| refuse(message!("`{id}` states no `position`", id)))?;
+            let geometry = gml::geometry(position, None)
+                .map_err(|why| refuse(message!("`{id}`: {why}", id, why)))?;
             if matches!(geometry.shape, ZoneShape::Area(_)) != area {
-                return Err(refuse(format!(
-                    "`{id}`: its `position` is not {}",
-                    if area { "an area" } else { "a line" }
+                return Err(refuse(message!(
+                    "`{id}`: its `position` is not {area}",
+                    id,
+                    area = if area { "an area" } else { "a line" }
                 )));
             }
             let values = if area {
-                stated_values(feature).map_err(|why| refuse(format!("`{id}`: {why}")))?
+                stated_values(feature).map_err(|why| refuse(message!("`{id}`: {why}", id, why)))?
             } else {
                 BTreeMap::new()
             };
@@ -196,9 +205,9 @@ impl ContextZones {
             );
         }
         if zones.is_empty() {
-            return Err(format!(
-                "it states no feature the zoning-plan reader reads ({})",
-                read_names()
+            return Err(message!(
+                "it states no feature the zoning-plan reader reads ({read_names})",
+                read_names = read_names()
             ));
         }
         let reference = gml::reference(references, envelope)?;
@@ -239,13 +248,18 @@ impl Statements {
                     .any(|(other, other_degrees, _)| *other != value || *other_degrees != degrees);
                 let read = if differ {
                     ZoneValue::Unread {
-                        why: format!(
-                            "`{key}` is stated differently by {}",
-                            statements
+                        why: message!(
+                            "`{key}` is stated differently by {statement}",
+                            key,
+                            statement = statements
                                 .iter()
-                                .map(|(value, _, statement)| format!("`{statement}` {value}"))
+                                .map(|(value, _, statement)| message!(
+                                    "`{statement}` {value}",
+                                    statement,
+                                    value
+                                ))
                                 .collect::<Vec<_>>()
-                                .join(" and ")
+                                .listed(" and ")
                         ),
                     }
                 } else {
@@ -272,10 +286,10 @@ fn number(node: &Node) -> Result<f64, String> {
         .ok()
         .filter(|value| value.is_finite())
         .ok_or_else(|| {
-            format!(
-                "`{}` states `{}`, which is no number",
-                node.name,
-                node.text()
+            message!(
+                "`{node}` states `{text}`, which is no number",
+                node = node.name,
+                text = node.text()
             )
         })
 }
@@ -286,12 +300,18 @@ fn angle(node: &Node) -> Result<(f64, bool), String> {
         Some("grad" | "deg" | "degree" | "°" | "urn:adv:uom:grad") => true,
         Some("rad") => false,
         Some(other) => {
-            return Err(format!(
-                "`{}` is stated in `{other}`; angles are read in degrees (`grad`) or `rad`",
-                node.name
+            return Err(message!(
+                "`{node}` is stated in `{other}`; angles are read in degrees (`grad`) or `rad`",
+                node = node.name,
+                other
             ));
         }
-        None => return Err(format!("`{}` states no unit (`uom`)", node.name)),
+        None => {
+            return Err(message!(
+                "`{node}` states no unit (`uom`)",
+                node = node.name
+            ));
+        }
     };
     Ok((number(node)?, degrees))
 }
@@ -300,11 +320,15 @@ fn angle(node: &Node) -> Result<(f64, bool), String> {
 fn length(node: &Node) -> Result<f64, String> {
     match node.attribute("uom").map(str::trim) {
         Some("m" | "urn:adv:uom:m") => number(node),
-        Some(other) => Err(format!(
-            "`{}` is stated in `{other}`; lengths are read in metres (`m`)",
-            node.name
+        Some(other) => Err(message!(
+            "`{node}` is stated in `{other}`; lengths are read in metres (`m`)",
+            node = node.name,
+            other
         )),
-        None => Err(format!("`{}` states no unit (`uom`)", node.name)),
+        None => Err(message!(
+            "`{node}` states no unit (`uom`)",
+            node = node.name
+        )),
     }
 }
 
@@ -344,7 +368,10 @@ fn stated_values(feature: &Node) -> Result<BTreeMap<String, ZoneValue>, String> 
                 continue;
             };
             let statement = |element: &str| {
-                format!("hoehenangabe[{}].{element} (bezugspunkt {code})", index + 1)
+                format!(
+                    "hoehenangabe[{index}].{element} (bezugspunkt {code})",
+                    index = index + 1
+                )
             };
             let reference = height.child("hoehenbezug").map(Node::text);
             for &(element, suffix) in HEIGHTS {
@@ -354,15 +381,15 @@ fn stated_values(feature: &Node) -> Result<BTreeMap<String, ZoneValue>, String> 
                 let key = format!("{name}_height{suffix}");
                 if reference != Some(ABOVE_TERRAIN) {
                     let why = match reference {
-                        Some(other) => format!(
-                            "`{}` is a height above the reference `{other}`; only heights above \
-                             the terrain (`hoehenbezug` {ABOVE_TERRAIN}) are read",
-                            statement(element)
+                        Some(other) => message!(
+                            "`{element}` is a height above the reference `{other}`; only heights above the terrain (`hoehenbezug` {ABOVE_TERRAIN}) are read",
+                            element = statement(element),
+                            other,
+                            ABOVE_TERRAIN
                         ),
-                        None => format!(
-                            "`{}` states no reference (`hoehenbezug`), so it is not read as a \
-                             height above the terrain",
-                            statement(element)
+                        None => message!(
+                            "`{element}` states no reference (`hoehenbezug`), so it is not read as a height above the terrain",
+                            element = statement(element)
                         ),
                     };
                     statements.unread.insert(key, why);

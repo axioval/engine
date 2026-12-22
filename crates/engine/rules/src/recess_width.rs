@@ -88,8 +88,10 @@ impl Requirement {
     fn read(row: Row<'_>, index: usize) -> Result<Self, Unavailable> {
         let non_negative = |column: &str| -> Result<Option<f64>, Unavailable> {
             match row.number(column)? {
-                Some(value) if value < 0.0 => Err(invalid(format!(
-                    "row {index}: `{column}` must not be negative"
+                Some(value) if value < 0.0 => Err(invalid(message!(
+                    "row {index}: `{column}` must not be negative",
+                    index,
+                    column
                 ))),
                 other => Ok(other),
             }
@@ -99,15 +101,17 @@ impl Requirement {
         let width = non_negative("minimum_width_metres")?;
         let per_depth = non_negative("minimum_width_per_depth")?;
         if width.is_none() && per_depth.is_none() {
-            return Err(invalid(format!(
-                "row {index} needs `minimum_width_metres`, `minimum_width_per_depth` or both"
+            return Err(invalid(message!(
+                "row {index} needs `minimum_width_metres`, `minimum_width_per_depth` or both",
+                index
             )));
         }
         if let (Some(low), Some(high)) = (deeper_than, at_most)
             && low >= high
         {
-            return Err(invalid(format!(
-                "row {index}: `minimum_depth_metres` must be below `maximum_depth_metres`"
+            return Err(invalid(message!(
+                "row {index}: `minimum_depth_metres` must be below `maximum_depth_metres`",
+                index
             )));
         }
         Ok(Self {
@@ -184,7 +188,11 @@ pub(crate) fn unavailable(object: &ObjectId, error: &PlanSpanError) -> Unavailab
     };
     (
         reason,
-        format!("the recesses of {object} cannot be measured: {error}"),
+        message!(
+            "the recesses of {object} cannot be measured: {error}",
+            object,
+            error
+        ),
     )
 }
 
@@ -192,8 +200,11 @@ pub(crate) fn unavailable(object: &ObjectId, error: &PlanSpanError) -> Unavailab
 /// the local frame's `origin` added back (#372).
 pub(crate) fn located(recess: &PlanRecess, origin: axioval_engine::LocalOrigin) -> String {
     let [a, b] = recess.mouth().map(|point| origin.to_model(point));
-    format!(
-        "recess at ({:.3}, {:.3})-({:.3}, {:.3})",
-        a[0], a[1], b[0], b[1]
+    message!(
+        "recess at ({value:.3}, {value_2:.3})-({value_3:.3}, {value_4:.3})",
+        value = a[0],
+        value_2 = a[1],
+        value_3 = b[0],
+        value_4 = b[1]
     )
 }

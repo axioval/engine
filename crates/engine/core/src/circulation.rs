@@ -415,7 +415,8 @@ impl CirculationMap {
         mut unmapped: Vec<(usize, String)>,
         evidence: Evidence,
     ) -> Result<Self, FreeSpaceError> {
-        let malformed = |why: &str| FreeSpaceError::Unavailable(format!("circulation map: {why}"));
+        let malformed =
+            |why: &str| FreeSpaceError::Unavailable(message!("circulation map: {why}", why));
         if !reviewable_exact_evidence(&evidence) {
             return Err(FreeSpaceError::InexactPlacementEvidence);
         }

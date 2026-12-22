@@ -85,7 +85,7 @@ fn horizontal(
     let mut at = (0.0, 0.0);
     for (index, id) in ids.into_iter().enumerate() {
         let segment = read_horizontal_segment(&source.model, id, units)
-            .map_err(|error| format!("segment {id} cannot be read ({error})"))?;
+            .map_err(|error| message!("segment {id} cannot be read ({error})", id, error))?;
         if segment.segment_length == 0.0 && index + 1 == count && index > 0 {
             break;
         }
@@ -130,7 +130,7 @@ fn horizontal(
         );
         out.push(Read {
             kind,
-            locator: format!("{id} ({type_name})"),
+            locator: message!("{id} ({type_name})", id, type_name),
             type_name,
             start: at,
             end: end_at,
@@ -176,9 +176,9 @@ fn vertical(source: &Parsed, layout: EntityId, units: AlignmentUnits) -> Result<
             ),
             (VerticalSegmentType::ConstantGradient, Some(radius)) => (
                 AlignmentElementKind::Straight,
-                unread(format!(
-                    "a CONSTANTGRADIENT that states a radius of {radius} m has no curvature to \
-                     read"
+                unread(message!(
+                    "a CONSTANTGRADIENT that states a radius of {radius} m has no curvature to read",
+                    radius
                 )),
             ),
             (VerticalSegmentType::CircularArc, Some(radius)) => (
@@ -196,9 +196,10 @@ fn vertical(source: &Parsed, layout: EntityId, units: AlignmentUnits) -> Result<
                 {
                     (ElementEnd::Radius(radius), ElementEnd::Radius(radius))
                 } else {
-                    unread(format!(
-                        "it states a radius of {radius} m, but its gradients change over its \
-                         length as for {implied} m"
+                    unread(message!(
+                        "it states a radius of {radius} m, but its gradients change over its length as for {implied} m",
+                        radius,
+                        implied
                     ))
                 };
                 (AlignmentElementKind::Parabola, ends)
@@ -222,7 +223,7 @@ fn vertical(source: &Parsed, layout: EntityId, units: AlignmentUnits) -> Result<
         };
         out.push(Read {
             kind,
-            locator: format!("{} ({type_name})", segment.entity),
+            locator: message!("{entity} ({type_name})", entity = segment.entity, type_name),
             type_name,
             start: (segment.start_dist_along, segment.start_dist_along),
             end: sum(segment.start_dist_along, segment.horizontal_length),
@@ -280,11 +281,11 @@ impl Layouts {
         let stationing = match Stationing::resolve(&source.model, alignment, units) {
             Ok(stationing) if stationing.equations().is_empty() => Ok(None),
             Ok(stationing) => Ok(Some(stationing)),
-            Err(error) => Err(format!("its stationing cannot be read ({error})")),
+            Err(error) => Err(message!("its stationing cannot be read ({error})", error)),
         };
         let hierarchy = AlignmentView::for_model(&source.model)
             .and_then(|view| view.hierarchy(alignment))
-            .map_err(|error| format!("its layouts cannot be read ({error})"));
+            .map_err(|error| message!("its layouts cannot be read ({error})", error));
         let layout = |which: AlignmentLayout| -> Result<(String, Vec<AlignmentElement>), String> {
             let hierarchy = hierarchy.as_ref().map_err(Clone::clone)?;
             let stationing = stationing.as_ref().map_err(Clone::clone)?;
@@ -295,21 +296,29 @@ impl Layouts {
                 AlignmentLayout::Vertical => (hierarchy.sole_vertical(), "IFCALIGNMENTVERTICAL"),
             };
             let entity = sole
-                .map_err(|error| format!("its {} layout cannot be read ({error})", which.name()))?
-                .ok_or_else(|| format!("it nests no {} layout", which.name()))?;
+                .map_err(|error| {
+                    message!(
+                        "its {which} layout cannot be read ({error})",
+                        which = which.name(),
+                        error
+                    )
+                })?
+                .ok_or_else(|| message!("it nests no {which} layout", which = which.name()))?;
             let read = match which {
                 AlignmentLayout::Horizontal => horizontal(source, entity, units),
                 AlignmentLayout::Vertical => vertical(source, entity, units),
             }
             .map_err(|error| {
-                format!(
-                    "its {} layout {entity} cannot be read: {error}",
-                    which.name()
+                message!(
+                    "its {which} layout {entity} cannot be read: {error}",
+                    which = which.name(),
+                    entity,
+                    error
                 )
             })?;
             let locator = format!(
-                "{} layout {entity} ({kind}) of {alignment} (IFCALIGNMENT)",
-                which.name()
+                "{which} layout {entity} ({kind}) of {alignment} (IFCALIGNMENT)",
+                which = which.name()
             );
             Ok((locator, labelled(read, stationing.as_ref())?))
         };
@@ -336,9 +345,11 @@ impl IfcAlignmentService {
             AlignmentLayout::Vertical => &layouts.vertical,
         };
         let (locator, elements) = layout.as_ref().map_err(|reason| {
-            AlignmentError::Unavailable(format!(
-                "the {} elements of {alignment} cannot be read: {reason}",
-                request.layout().name()
+            AlignmentError::Unavailable(message!(
+                "the {layout} elements of {alignment} cannot be read: {reason}",
+                layout = request.layout().name(),
+                alignment,
+                reason
             ))
         })?;
         let exact = elements

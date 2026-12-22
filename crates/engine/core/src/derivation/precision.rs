@@ -86,14 +86,18 @@ impl fmt::Display for Precision {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Exact => write!(f, "exact"),
-            Self::Fast(budget) => write!(f, "fast within {} m", budget.metres()),
+            Self::Fast(budget) => write!(
+                f,
+                "{}",
+                message!("fast within {metres} m", metres = budget.metres())
+            ),
         }
     }
 }
 
 impl fmt::Debug for FastBudget {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} m", self.metres())
+        write!(f, "{}", axioval_ir::wording::quantity(self.metres(), "m"))
     }
 }
 

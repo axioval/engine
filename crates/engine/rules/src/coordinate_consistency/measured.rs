@@ -50,7 +50,12 @@ fn refused(
     name: &str,
     subject: impl std::fmt::Display,
 ) -> impl Fn(Unavailable) -> PropertyResolutionError {
-    move |(reason, why)| resolution_error((reason, format!("`{name}` of {subject}: {why}")))
+    move |(reason, why)| {
+        resolution_error((
+            reason,
+            message!("`{name}` of {subject}: {why}", name, subject, why),
+        ))
+    }
 }
 
 /// The discipline `reference` names, if any.
@@ -104,7 +109,11 @@ fn systems(
     let base = service.coordinate_system(&reference).map_err(|error| {
         (
             NotEvaluatedReason::IncompleteEvidence,
-            format!("the reference `{reference}`'s coordinate system cannot be read: {error}"),
+            message!(
+                "the reference `{reference}`'s coordinate system cannot be read: {error}",
+                reference,
+                error
+            ),
         )
     })?;
     let own = service
@@ -189,14 +198,18 @@ impl CoordinateMeasures {
     ) -> Result<Measurement, Unavailable> {
         let (base, own) = systems(call, source, context)?;
         let locator = format!(
-            "{}: {} against {}",
-            call.name(),
-            own.evidence().locator,
-            base.evidence().locator
+            "{call}: {locator} against {locator_2}",
+            call = call.name(),
+            locator = own.evidence().locator,
+            locator_2 = base.evidence().locator
         );
         let exact = own.evidence().exact && base.evidence().exact;
         let absent = |what: &str| Measurement::Absent {
-            locator: format!("{locator}: {what} is stated by neither source"),
+            locator: message!(
+                "{locator}: {what} is stated by neither source",
+                locator,
+                what
+            ),
         };
         let length = Some(QuantityDimension::Length);
         let angle = Some(QuantityDimension::PlaneAngle);
@@ -234,9 +247,9 @@ impl CoordinateMeasures {
         let (Some(a), Some(b)) = (base.map(), own.map()) else {
             return Err((
                 NotEvaluatedReason::NotRecorded,
-                format!(
-                    "{} no map conversion, so whether the georeferences agree is unknown",
-                    match (base.map().is_some(), own.map().is_some()) {
+                message!(
+                    "{is_some} no map conversion, so whether the georeferences agree is unknown",
+                    is_some = match (base.map().is_some(), own.map().is_some()) {
                         (true, false) => "this source states",
                         (false, true) => "the reference states",
                         _ => "neither source states",
@@ -275,7 +288,11 @@ impl CoordinateMeasures {
                 lower: compared,
                 upper: compared,
                 dimension: None,
-                locator: format!("{COORDINATE_REFERENCE}: `{reference}`"),
+                locator: message!(
+                    "{COORDINATE_REFERENCE}: `{reference}`",
+                    COORDINATE_REFERENCE,
+                    reference
+                ),
             },
             Citation {
                 sources: vec![reference],
@@ -296,7 +313,7 @@ impl CoordinateMeasures {
     ) -> Result<(Vec<MeasuredMember>, Vec<Evidence>), Unavailable> {
         let number = |key: &str| match call.argument(key) {
             Some(MeasuredArgument::Length(value) | MeasuredArgument::Number(value)) => Ok(*value),
-            _ => Err(invalid(format!("`{key}` states no number"))),
+            _ => Err(invalid(message!("`{key}` states no number", key))),
         };
         let tolerance = CoordinateTolerance::try_new(
             number("length")?,
@@ -368,9 +385,9 @@ fn georeference(
         (false, true) if require_map => None,
         (reference_map, source_map) => Some((
             None,
-            format!(
-                "{} no map conversion, so whether the georeferences agree is unknown",
-                match (reference_map, source_map) {
+            message!(
+                "{source_map} no map conversion, so whether the georeferences agree is unknown",
+                source_map = match (reference_map, source_map) {
                     (true, false) => "this source states",
                     (false, true) => "the reference states",
                     _ => "neither source states",
@@ -387,7 +404,11 @@ fn item(found: Option<bool>, words: &str, recorded: bool, exact: bool) -> Measur
     let found = match found {
         Some(value) => MemberValue::Truth {
             value,
-            locator: format!("{COORDINATE_DIFFERENCES}: {words}"),
+            locator: message!(
+                "{COORDINATE_DIFFERENCES}: {words}",
+                COORDINATE_DIFFERENCES,
+                words
+            ),
         },
         None => MemberValue::Undecided {
             why: words.to_owned(),
@@ -408,7 +429,11 @@ fn item(found: Option<bool>, words: &str, recorded: bool, exact: bool) -> Measur
                 "recorded",
                 MemberValue::Truth {
                     value: recorded,
-                    locator: format!("{COORDINATE_DIFFERENCES}: {words}"),
+                    locator: message!(
+                        "{COORDINATE_DIFFERENCES}: {words}",
+                        COORDINATE_DIFFERENCES,
+                        words
+                    ),
                 },
             ),
         ]

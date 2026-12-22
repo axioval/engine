@@ -67,8 +67,9 @@ impl MaterialLayerMeasures {
             .services
             .get::<MaterialLayerServiceHandle>()
             .ok_or_else(|| {
-                PropertyResolutionError::MissingService(format!(
-                    "no material-layer service is registered, so `{LAYERS}` cannot be read"
+                PropertyResolutionError::MissingService(message!(
+                    "no material-layer service is registered, so `{LAYERS}` cannot be read",
+                    LAYERS
                 ))
             })?;
         let read = service
@@ -79,11 +80,21 @@ impl MaterialLayerMeasures {
                 | MaterialLayerError::ResponseRequestMismatch => {
                     PropertyResolutionError::InvalidValue
                 }
-                MaterialLayerError::Conflicting(why) => PropertyResolutionError::Conflicting(
-                    format!("`{MEASURED_SET}` member list `{LAYERS}` of {object}: {why}"),
-                ),
-                other => PropertyResolutionError::Unavailable(format!(
-                    "`{MEASURED_SET}` member list `{LAYERS}` of {object}: {other}"
+                MaterialLayerError::Conflicting(why) => {
+                    PropertyResolutionError::Conflicting(message!(
+                        "`{MEASURED_SET}` member list `{LAYERS}` of {object}: {why}",
+                        MEASURED_SET,
+                        LAYERS,
+                        object,
+                        why
+                    ))
+                }
+                other => PropertyResolutionError::Unavailable(message!(
+                    "`{MEASURED_SET}` member list `{LAYERS}` of {object}: {other}",
+                    MEASURED_SET,
+                    LAYERS,
+                    object,
+                    other
                 )),
             })?;
         let mut evidence = vec![read.evidence().clone()];
@@ -126,7 +137,11 @@ impl MaterialLayerMeasures {
             let thickness = match &layer.thickness {
                 Ok(value) => point(*value, length, "thickness"),
                 Err(why) => MemberValue::Undecided {
-                    why: format!("the thickness of layer {}: {why}", layer.locator),
+                    why: message!(
+                        "the thickness of layer {locator}: {why}",
+                        locator = layer.locator,
+                        why
+                    ),
                 },
             };
             let (position, from_inside) = match &inside {
@@ -149,7 +164,7 @@ impl MaterialLayerMeasures {
                     (cited((rank, rank), None, "position"), from_inside)
                 }
                 Err(why) => {
-                    let why = format!("the inside of {object} is not decided: {why}");
+                    let why = message!("the inside of {object} is not decided: {why}", object, why);
                     (
                         MemberValue::Undecided { why: why.clone() },
                         MemberValue::Undecided { why },
@@ -159,11 +174,12 @@ impl MaterialLayerMeasures {
             depth = match (depth, &layer.thickness) {
                 (Ok((lower, upper)), Ok(thickness)) => {
                     bounds(span(lower, upper).plus(span(*thickness, *thickness)))
-                        .map_err(|_| format!("the layers of {object} overflow"))
+                        .map_err(|_| message!("the layers of {object} overflow", object))
                 }
-                (Ok(_), Err(why)) => Err(format!(
-                    "the thickness of layer {} cannot be read: {why}",
-                    layer.locator
+                (Ok(_), Err(why)) => Err(message!(
+                    "the thickness of layer {locator} cannot be read: {why}",
+                    locator = layer.locator,
+                    why
                 )),
                 (Err(why), _) => Err(why),
             };
@@ -225,7 +241,7 @@ impl MaterialLayerMeasures {
             .ok_or("no object-frame service is registered")?;
         let frame = frames
             .object_frame(object)
-            .map_err(|error| format!("its frame cannot be read: {error}"))?;
+            .map_err(|error| message!("its frame cannot be read: {error}", error))?;
         let axis = match direction.axis {
             LayerAxis::First => frame.frame().right(),
             LayerAxis::Second => frame.frame().forward(),
@@ -238,7 +254,10 @@ impl MaterialLayerMeasures {
         };
         let spaces = spaces_of(kinds, object, context)?;
         if spaces.is_empty() {
-            return Err(format!("no object of the kinds `{kinds}` is in its source"));
+            return Err(message!(
+                "no object of the kinds `{kinds}` is in its source",
+                kinds
+            ));
         }
         let derived = context
             .services
@@ -260,9 +279,12 @@ impl MaterialLayerMeasures {
             },
         )
         .map_err(|error| error.to_string())?;
-        let selection = derived
-            .select(&request)
-            .map_err(|error| format!("the spaces beside its faces cannot be derived: {error}"))?;
+        let selection = derived.select(&request).map_err(|error| {
+            message!(
+                "the spaces beside its faces cannot be derived: {error}",
+                error
+            )
+        })?;
         let mut inner: Option<[f64; 3]> = None;
         let mut faces = [false, false];
         for space in selection.candidates() {
@@ -275,8 +297,9 @@ impl MaterialLayerMeasures {
                 }
             }
             if !placed {
-                return Err(format!(
-                    "the adjacency records no face for space {space} beside it"
+                return Err(message!(
+                    "the adjacency records no face for space {space} beside it",
+                    space
                 ));
             }
         }
@@ -289,9 +312,9 @@ impl MaterialLayerMeasures {
         };
         let cosine = sense * (axis[0] * normal[0] + axis[1] * normal[1] + axis[2] * normal[2]);
         if cosine.abs() < ALONG_NORMAL {
-            return Err(format!(
-                "its layers run along its faces (the cosine between their direction and the \
-                 inner face's normal is {cosine:.3})"
+            return Err(message!(
+                "its layers run along its faces (the cosine between their direction and the inner face's normal is {cosine:.3})",
+                cosine
             ));
         }
         let mut evidence = vec![frame.evidence().clone()];
@@ -308,8 +331,12 @@ impl MaterialLayerMeasures {
 /// How a finding names a layer: its identity and its material.
 fn words(layer: &MaterialLayer) -> String {
     match &layer.material {
-        Some(material) => format!("layer {} ({material})", layer.locator),
-        None => format!("layer {}", layer.locator),
+        Some(material) => message!(
+            "layer {locator} ({material})",
+            locator = layer.locator,
+            material
+        ),
+        None => message!("layer {locator}", locator = layer.locator),
     }
 }
 
@@ -335,7 +362,12 @@ fn spaces_of(
                         Some(hierarchy) => hierarchy
                             .is_a(&candidate.id.source, held, kind)
                             .map_err(|error| {
-                                format!("whether {} is a {kind}: {error}", candidate.id)
+                                message!(
+                                    "whether {candidate} is a {kind}: {error}",
+                                    candidate = candidate.id,
+                                    kind,
+                                    error
+                                )
                             })?,
                         None => false,
                     };
@@ -382,9 +414,10 @@ impl MeasuredProvider for MaterialLayerMeasures {
         object: &ObjectId,
         _: &RuleContext<'_>,
     ) -> Result<Measurement, PropertyResolutionError> {
-        Err(PropertyResolutionError::MissingService(format!(
-            "`{}` of {object} is a member list, not a measured value",
-            call.name()
+        Err(PropertyResolutionError::MissingService(message!(
+            "`{call}` of {object} is a member list, not a measured value",
+            call = call.name(),
+            object
         )))
     }
 }

@@ -10,6 +10,7 @@
 //! Pieces the contract cannot put in order leave the side's extension and
 //! continuity not evaluated.
 
+use axioval_ir::wording::Listed as _;
 #[cfg(feature = "parity-reference")]
 use std::collections::BTreeSet;
 
@@ -305,8 +306,9 @@ impl RiserOffsets {
         };
         let closures = flight.riser_closures();
         let top = if let Some(why) = flight.open_end() {
-            Err(format!(
-                "where the flight's last riser lies is not known: {why}"
+            Err(message!(
+                "where the flight's last riser lies is not known: {why}",
+                why
             ))
         } else if flight.ends_in_riser() {
             match closures.last() {
@@ -355,7 +357,7 @@ impl RiserOffsets {
         };
         match shifted {
             Ok((lower, upper)) => MeasuredInterval::try_new(lower, upper)
-                .map_err(|error| format!("the extension from the riser: {error}")),
+                .map_err(|error| message!("the extension from the riser: {error}", error)),
             Err(why) => Err(why.clone()),
         }
     }
@@ -432,12 +434,12 @@ pub(super) fn measure(
         (check.reach, check.above),
         check.extension.0.unwrap_or(0.0),
     )
-    .map_err(|error| format!("handrails: {}", service_error(&error).1))?;
+    .map_err(|error| message!("handrails: {error}", error = service_error(&error).1))?;
     stairs.measure_handrails(&request).map_err(|error| {
-        format!(
-            "handrails along {}: {}",
-            along.label,
-            service_error(&error).1
+        message!(
+            "handrails along {label}: {error}",
+            label = along.label,
+            error = service_error(&error).1
         )
     })
 }
@@ -790,12 +792,12 @@ pub(super) fn unordered(side: RailSide, pieces: &[ObjectId], along: &Along<'_>) 
         .iter()
         .map(ToString::to_string)
         .collect::<Vec<_>>()
-        .join(", ");
-    format!(
-        "the handrails along the {} side of {} ({names}) lie beside or within one another, not \
-         one after another",
-        side_words(side),
-        along.label
+        .listed(", ");
+    message!(
+        "the handrails along the {side} side of {label} ({names}) lie beside or within one another, not one after another",
+        side = side_words(side),
+        label = along.label,
+        names
     )
 }
 

@@ -190,9 +190,9 @@ impl<'c> Read<'c> {
             Value::End(Some("low")) => extent.low,
             Value::End(Some("high")) => extent.high,
             Value::End(other) => {
-                return Err(crate::support::invalid(format!(
-                    "end `{}` is unsupported; use `low` or `high`",
-                    other.unwrap_or_default()
+                return Err(crate::support::invalid(message!(
+                    "end `{other}` is unsupported; use `low` or `high`",
+                    other = other.unwrap_or_default()
                 )));
             }
         };

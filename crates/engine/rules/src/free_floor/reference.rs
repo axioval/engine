@@ -212,6 +212,7 @@ fn evaluate(
             Ok(None) => {}
             Ok(Some(absent)) => evaluation.push_finding(Finding {
                 explanation: None,
+                wording: None,
                 id: None,
                 decision: None,
                 rule_id: rule.id.clone(),

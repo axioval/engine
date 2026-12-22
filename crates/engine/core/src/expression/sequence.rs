@@ -70,8 +70,10 @@ pub(super) fn pairs(members: &[Sequenced]) -> Result<Option<Vec<Pair>>, Failure>
                 if let Some(unit) = unit
                     && unit != own
                 {
-                    return Err(Failure::Here(Reason::Mismatch(format!(
-                        "the members' `by` are in {unit} and {own}, which differ"
+                    return Err(Failure::Here(Reason::Mismatch(message!(
+                        "the members' `by` are in {unit} and {own}, which differ",
+                        unit,
+                        own
                     ))));
                 }
                 unit = Some(own);
@@ -80,9 +82,9 @@ pub(super) fn pairs(members: &[Sequenced]) -> Result<Option<Vec<Pair>>, Failure>
             // An undecided member stating none: there may be no order.
             Ok(Value::Null) => return Err(undecided(members)),
             Ok(other) => {
-                return Err(Failure::Here(Reason::Mismatch(format!(
-                    "a member's `by` is {}, not a number",
-                    other.kind()
+                return Err(Failure::Here(Reason::Mismatch(message!(
+                    "a member's `by` is {kind}, not a number",
+                    kind = other.kind()
                 ))));
             }
             // It may lie anywhere: no pair is decided.

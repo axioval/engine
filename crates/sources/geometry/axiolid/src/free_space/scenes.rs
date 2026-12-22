@@ -203,7 +203,12 @@ impl SceneKey {
             f64::from_bits(self.tolerance[0]),
             f64::from_bits(self.tolerance[1]),
         )
-        .map_err(|error| FreeSpaceError::Unavailable(format!("tolerance: {error:?}")))
+        .map_err(|error| {
+            FreeSpaceError::Unavailable(message!(
+                "tolerance: {error}",
+                error = format!("{:?}", error)
+            ))
+        })
     }
 
     /// Builds the scene, as `Measuring::floor_scene` does, its bracketing

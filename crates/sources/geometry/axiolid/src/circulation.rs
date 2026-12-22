@@ -162,14 +162,22 @@ fn components(shape: &Skeleton) -> usize {
 }
 
 fn unavailable(context: &str, error: impl std::fmt::Debug) -> FreeSpaceError {
-    FreeSpaceError::Unavailable(format!("{context}: {error:?}"))
+    FreeSpaceError::Unavailable(message!(
+        "{context}: {error}",
+        context,
+        error = format!("{:?}", error)
+    ))
 }
 
 /// [`unavailable`] for an operation held to the overlay budget (#432): an
 /// overlay refusal reads as it always did, a budget's by name.
 #[allow(clippy::needless_pass_by_value)]
 fn refused(context: &str, error: PlanarRefusal) -> FreeSpaceError {
-    FreeSpaceError::Unavailable(format!("{context}: {}", error.described()))
+    FreeSpaceError::Unavailable(message!(
+        "{context}: {described}",
+        context,
+        described = error.described()
+    ))
 }
 
 /// `region` grown by a disc of `radius`, from inside (`inner`) or outside,
@@ -331,7 +339,7 @@ impl AxiolidFreeSpaceService {
             let mut shape = match piece_skeleton(polygon, first) {
                 Ok(found) => found,
                 Err(why) => {
-                    unmapped.push((index, format!("no skeleton: {why}")));
+                    unmapped.push((index, message!("no skeleton: {why}", why)));
                     continue;
                 }
             };
@@ -536,13 +544,16 @@ impl AxiolidFreeSpaceService {
             let void = match self.geometry().void(subject) {
                 Some(Ok(void)) => void,
                 Some(Err(reason)) => {
-                    return Err(FreeSpaceError::Unavailable(format!(
-                        "{subject}'s void is unmeasured ({reason}), so where a path meets it is unknown"
+                    return Err(FreeSpaceError::Unavailable(message!(
+                        "{subject}'s void is unmeasured ({reason}), so where a path meets it is unknown",
+                        subject,
+                        reason
                     )));
                 }
                 None => {
-                    return Err(FreeSpaceError::Unavailable(format!(
-                        "{subject} has no body, so where a path meets it is unknown"
+                    return Err(FreeSpaceError::Unavailable(message!(
+                        "{subject} has no body, so where a path meets it is unknown",
+                        subject
                     )));
                 }
             };

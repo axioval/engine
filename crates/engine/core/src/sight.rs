@@ -23,20 +23,20 @@ use thiserror::Error;
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum SightError {
     /// The service holds no geometry for this object.
-    #[error("no geometry for `{0}`")]
+    #[error("{}", message!("no geometry for `{value}`", value = _0))]
     UnknownObject(ObjectId),
     /// The request is malformed: a non-finite eye, a negative range, or the
     /// target among its own blockers.
-    #[error("invalid sight request: {0}")]
+    #[error("{}", message!("invalid sight request: {value}", value = _0))]
     InvalidRequest(String),
     /// The geometry could not be assessed, for example a blocker whose body
     /// was not measured or a tessellated target.
-    #[error("line of sight unavailable: {0}")]
+    #[error("{}", message!("line of sight unavailable: {value}", value = _0))]
     Unavailable(String),
     /// The answer does not fit the request: another target, an occluder the
     /// request did not send, a witness that is not finite, or a distance
     /// whose bounds are reversed.
-    #[error("line-of-sight evidence is invalid: {0}")]
+    #[error("{}", message!("line-of-sight evidence is invalid: {value}", value = _0))]
     InvalidEvidence(String),
 }
 
@@ -80,8 +80,9 @@ impl SightRequest {
         blockers.sort();
         blockers.dedup();
         if blockers.binary_search(&target).is_ok() {
-            return Err(SightError::InvalidRequest(format!(
-                "{target} cannot block the view of itself"
+            return Err(SightError::InvalidRequest(message!(
+                "{target} cannot block the view of itself",
+                target
             )));
         }
         Ok(Self {
@@ -276,8 +277,9 @@ impl SkyObstructionRequest {
         obstacles.sort();
         obstacles.dedup();
         if obstacles.binary_search(&from).is_ok() {
-            return Err(SightError::InvalidRequest(format!(
-                "{from} cannot obstruct the view from itself"
+            return Err(SightError::InvalidRequest(message!(
+                "{from} cannot obstruct the view from itself",
+                from
             )));
         }
         Ok(Self {
@@ -435,10 +437,10 @@ impl SightServiceHandle {
     pub fn assess_sight(&self, request: &SightRequest) -> Result<SightEvidence, SightError> {
         let answer = crate::timing::host("sight", || self.0.assess_sight(request))?;
         if answer.target() != request.target() {
-            return Err(SightError::InvalidEvidence(format!(
-                "an answer about {} was returned for {}",
-                answer.target(),
-                request.target()
+            return Err(SightError::InvalidEvidence(message!(
+                "an answer about {target} was returned for {target_2}",
+                target = answer.target(),
+                target_2 = request.target()
             )));
         }
         if let Some(SightOutcome::Hidden { occluders }) = answer.outcome()
@@ -446,8 +448,9 @@ impl SightServiceHandle {
                 .iter()
                 .find(|occluder| request.blockers().binary_search(occluder).is_err())
         {
-            return Err(SightError::InvalidEvidence(format!(
-                "{stranger} was not among the requested blockers"
+            return Err(SightError::InvalidEvidence(message!(
+                "{stranger} was not among the requested blockers",
+                stranger
             )));
         }
         if answer.outcome().is_none()
@@ -455,9 +458,9 @@ impl SightServiceHandle {
                 .within_metres()
                 .is_some_and(|range| answer.distance_metres().0 > range)
         {
-            return Err(SightError::InvalidEvidence(format!(
-                "{} may lie within range but was not looked at",
-                request.target()
+            return Err(SightError::InvalidEvidence(message!(
+                "{target} may lie within range but was not looked at",
+                target = request.target()
             )));
         }
         Ok(answer)
@@ -475,8 +478,9 @@ impl SightServiceHandle {
             .iter()
             .find(|obstacle| request.obstacles().binary_search(obstacle).is_err())
         {
-            return Err(SightError::InvalidEvidence(format!(
-                "{stranger} was not among the requested obstacles"
+            return Err(SightError::InvalidEvidence(message!(
+                "{stranger} was not among the requested obstacles",
+                stranger
             )));
         }
         Ok(answer)

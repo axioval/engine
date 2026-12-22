@@ -11,6 +11,7 @@
 
 use axioval_ir::ObjectId;
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
+use axioval_ir::wording::Listed as _;
 
 use super::{Answer, Measures};
 use crate::alignment::{AlignmentError, AlignmentParameter};
@@ -58,21 +59,25 @@ fn stretches(stations: &[(f64, f64)]) -> String {
         .take(NAMED)
         .map(|(from, to)| {
             if (to - from).abs() <= 1e-6 * from.abs().max(1.0) {
-                format!("station {:.6}", 0.5 * (from + to))
+                format!("station {to:.6}", to = 0.5 * (from + to))
             } else {
                 format!("stations {from:.6} to {to:.6}")
             }
         })
         .collect();
     if stations.len() > NAMED {
-        named.push(format!("{} more", stations.len() - NAMED));
+        named.push(format!(
+            "{stations} more",
+            stations = stations.len() - NAMED
+        ));
     }
-    named.join(", ")
+    named.listed(", ")
 }
 
 impl Measures {
     /// The greatest or least value of a parameter of the alignment
     /// `alignment` along a station range.
+    #[allow(clippy::too_many_lines)]
     pub(super) fn along_profile(
         &self,
         call: &MeasuredCall,
@@ -98,7 +103,11 @@ impl Measures {
             return Err(Self::unavailable(
                 name,
                 alignment,
-                &format!("the range runs backwards, from station {from} to station {to}"),
+                &message!(
+                    "the range runs backwards, from station {from} to station {to}",
+                    from,
+                    to
+                ),
             ));
         }
         let step = if name == RATE_ALONG {
@@ -133,9 +142,10 @@ impl Measures {
                         return Err(Self::unavailable(
                             name,
                             alignment,
-                            &format!(
-                                "the stretch from station {} on has no plan length ({locator})",
-                                from.unwrap_or_default()
+                            &message!(
+                                "the stretch from station {from} on has no plan length ({locator})",
+                                from = from.unwrap_or_default(),
+                                locator
                             ),
                         ));
                     }
@@ -158,8 +168,10 @@ impl Measures {
             (extreme, word)
         };
         let Some(extreme) = extreme else {
-            return Ok(Answer::Absent(format!(
-                "{alignment} states no cant ({locator})"
+            return Ok(Answer::Absent(message!(
+                "{alignment} states no cant ({locator})",
+                alignment,
+                locator
             )));
         };
         let value = extreme.value();
@@ -167,7 +179,12 @@ impl Measures {
             value.lower(),
             value.upper(),
             None,
-            format!("{locator}; {word} {}", stretches(extreme.stations())),
+            message!(
+                "{locator}; {word} {stations}",
+                locator,
+                word,
+                stations = stretches(extreme.stations())
+            ),
             extreme.is_exact(),
         ))
     }

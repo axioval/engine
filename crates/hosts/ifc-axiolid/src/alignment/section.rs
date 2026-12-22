@@ -118,13 +118,20 @@ impl Frame {
 impl Centreline {
     /// The section frame at plan distance `at`.
     pub(super) fn frame_at(&self, at: f64) -> Result<Frame, String> {
-        let unevaluated = |error| format!("the centreline cannot be evaluated at {at} m ({error})");
+        let unevaluated = |error: axiolid_contracts::GeomError| {
+            message!(
+                "the centreline cannot be evaluated at {at} m ({error})",
+                at,
+                error
+            )
+        };
         let point = elevated_point(self.elevated(), at).map_err(unevaluated)?;
         let derivative = elevated_derivative(self.elevated(), at).map_err(unevaluated)?;
         let speed = derivative.x.hypot(derivative.y);
         if !(speed.is_finite() && speed > 0.5) {
-            return Err(format!(
-                "the centreline is not measured by its plan length at {at} m"
+            return Err(message!(
+                "the centreline is not measured by its plan length at {at} m",
+                at
             ));
         }
         let (tx, ty) = (derivative.x / speed, derivative.y / speed);
@@ -146,10 +153,7 @@ impl Centreline {
         for pair in cuts.windows(2) {
             let bounds =
                 curve_derivative_bounds3(&self.curve, pair[0], pair[1]).ok_or_else(|| {
-                    format!(
-                        "the centreline has no certified derivative bound over [{}, {}] m",
-                        pair[0], pair[1]
-                    )
+                    message!("the centreline has no certified derivative bound over [{pair}, {pair_2}] m", pair = pair[0], pair_2 = pair[1])
                 })?;
             first = first.max(bounds.first);
             second = second.max(bounds.second);
@@ -168,24 +172,30 @@ impl Centreline {
             Some(stationing) => match stationing.distance_at(station) {
                 Ok(distance) => distance,
                 Err(ifc_alignment::AlignmentError::AmbiguousStation { distances, .. }) => {
-                    return Err(AlignmentError::Ambiguous(format!(
-                        "station {station} labels {} distances along {}",
-                        distances.len(),
-                        self.locator
+                    return Err(AlignmentError::Ambiguous(message!(
+                        "station {station} labels {distances} distances along {locator}",
+                        station,
+                        distances = distances.len(),
+                        locator = self.locator
                     )));
                 }
                 Err(error) => {
-                    return Err(AlignmentError::OffRange(format!(
-                        "no stretch of {} carries station {station} ({error})",
-                        self.locator
+                    return Err(AlignmentError::OffRange(message!(
+                        "no stretch of {locator} carries station {station} ({error})",
+                        locator = self.locator,
+                        station,
+                        error
                     )));
                 }
             },
         };
         if !distance.is_finite() || distance < -RESOLUTION || distance > self.length + RESOLUTION {
-            return Err(AlignmentError::OffRange(format!(
-                "station {station} lies {distance} m along {}, outside [0, {}] m",
-                self.locator, self.length
+            return Err(AlignmentError::OffRange(message!(
+                "station {station} lies {distance} m along {locator}, outside [0, {length}] m",
+                station,
+                distance,
+                locator = self.locator,
+                length = self.length
             )));
         }
         Ok(distance.clamp(0.0, self.length))
@@ -278,14 +288,14 @@ fn solid(
             .unmeasured()
             .find(|(id, _)| *id == object)
             .map_or("unmeasured", |(_, reason)| reason);
-        return Err(format!("{object} is unmeasured: {reason}"));
+        return Err(message!("{object} is unmeasured: {reason}", object, reason));
     }
     let mesh = geometry
         .mesh(object)
-        .ok_or_else(|| format!("{object} has no mesh registered"))?;
+        .ok_or_else(|| message!("{object} has no mesh registered", object))?;
     let deviation = geometry
         .fidelity(object)
-        .map_err(|error| format!("{object} has no usable deviation ({error})"))?
+        .map_err(|error| message!("{object} has no usable deviation ({error})", object, error))?
         .deviation_metres();
     let key = |index: u32| -> Option<[u64; 3]> {
         let point = mesh.positions.get(index as usize)?;
@@ -296,8 +306,9 @@ fn solid(
     for [a, b, c] in mesh.triangles() {
         let keys = [key(a), key(b), key(c)];
         let [Some(ka), Some(kb), Some(kc)] = keys else {
-            return Err(format!(
-                "{object}'s mesh addresses a vertex it does not hold"
+            return Err(message!(
+                "{object}'s mesh addresses a vertex it does not hold",
+                object
             ));
         };
         for (from, to) in [(ka, kb), (kb, kc), (kc, ka)] {
@@ -319,13 +330,13 @@ fn solid(
         triangles.push([vertex(a), vertex(b), vertex(c)]);
     }
     if edges.values().any(|count| *count != 0) {
-        return Err(format!(
-            "{object}'s mesh is no closed solid (an edge without its reverse), so it cannot be \
-             cut"
+        return Err(message!(
+            "{object}'s mesh is no closed solid (an edge without its reverse), so it cannot be cut",
+            object
         ));
     }
     if triangles.is_empty() {
-        return Err(format!("{object}'s mesh holds no triangle"));
+        return Err(message!("{object}'s mesh holds no triangle", object));
     }
     let mut low = [f64::INFINITY; 3];
     let mut high = [f64::NEG_INFINITY; 3];
@@ -336,8 +347,9 @@ fn solid(
         }
     }
     if !low.iter().chain(&high).all(|value| value.is_finite()) {
-        return Err(format!(
-            "{object}'s mesh has a coordinate that is not finite"
+        return Err(message!(
+            "{object}'s mesh has a coordinate that is not finite",
+            object
         ));
     }
     Ok(Some(Solid {
@@ -535,8 +547,10 @@ impl Sweep<'_> {
         if speed < 0.5 {
             // The lateral axis's turn is unbounded over so long a step;
             // only a shorter one bounds it.
-            return Ok(Near::Within(format!(
-                "between {a} and {b} m along it the turn of the section cannot be bounded"
+            return Ok(Near::Within(message!(
+                "between {a} and {b} m along it the turn of the section cannot be bounded",
+                a,
+                b
             )));
         }
         let moved = half * (bounds.0 + self.envelope.lateral_reach() * bounds.1 / speed);
@@ -573,9 +587,11 @@ impl Sweep<'_> {
             }
             let projected = clipped(&framed, radius);
             if !projected.is_empty() && within(&projected, vertices, radius) {
-                return Ok(Near::Within(format!(
-                    "between {a} and {b} m along it it comes within {radius} m of the \
-                     envelope there"
+                return Ok(Near::Within(message!(
+                    "between {a} and {b} m along it it comes within {radius} m of the envelope there",
+                    a,
+                    b,
+                    radius
                 )));
             }
         }
@@ -670,10 +686,7 @@ impl Sweep<'_> {
             spent += 1;
             if spent > SWEEP_BUDGET {
                 undecided.get_or_insert_with(|| {
-                    format!(
-                        "after {SWEEP_BUDGET} stretches tested it is still undecided from {a} m \
-                         along it on"
-                    )
+                    message!("after {SWEEP_BUDGET} stretches tested it is still undecided from {a} m along it on", SWEEP_BUDGET, a)
                 });
                 break;
             }
@@ -697,9 +710,9 @@ impl Sweep<'_> {
                 steps.push((a, middle, depth + 1));
             } else {
                 undecided.get_or_insert_with(|| {
-                    format!(
-                        "{why}, and no section proves it inside; the step is too coarse to \
-                         decide"
+                    message!(
+                        "{why}, and no section proves it inside; the step is too coarse to decide",
+                        why
                     )
                 });
             }
@@ -727,9 +740,9 @@ impl IfcAlignmentService {
         let mut exact = true;
         for object in request.objects() {
             if geometry.parts_of(object).is_some() {
-                return Err(AlignmentError::Unavailable(format!(
-                    "{object} is measured through its parts, whose overlaps a cut cannot tell \
-                     apart"
+                return Err(AlignmentError::Unavailable(message!(
+                    "{object} is measured through its parts, whose overlaps a cut cannot tell apart",
+                    object
                 )));
             }
             let body =
@@ -746,9 +759,9 @@ impl IfcAlignmentService {
             bodies.push(body);
         }
         let locator = format!(
-            "section of {} at station {} ({distance} m along it)",
-            centreline.locator,
-            request.station()
+            "section of {locator} at station {station} ({distance} m along it)",
+            locator = centreline.locator,
+            station = request.station()
         );
         Section::try_new(
             request.clone(),
@@ -768,10 +781,11 @@ impl IfcAlignmentService {
         let ends = (centreline.distance_of(from)?, centreline.distance_of(to)?);
         let range = (ends.0.min(ends.1), ends.0.max(ends.1));
         if (range.1 - range.0) / request.step() > MAX_STEPS {
-            return Err(AlignmentError::Unavailable(format!(
-                "the range of {} m holds more than {MAX_STEPS} steps of {} m",
-                range.1 - range.0,
-                request.step()
+            return Err(AlignmentError::Unavailable(message!(
+                "the range of {range} m holds more than {MAX_STEPS} steps of {step} m",
+                range = range.1 - range.0,
+                MAX_STEPS,
+                step = request.step()
             )));
         }
         let vertices = request.envelope().vertices();
@@ -791,8 +805,9 @@ impl IfcAlignmentService {
         };
         let mut intrusions = Vec::new();
         for object in request.bodies() {
-            let unavailable =
-                |reason: String| AlignmentError::Unavailable(format!("{object}: {reason}"));
+            let unavailable = |reason: String| {
+                AlignmentError::Unavailable(message!("{object}: {reason}", object, reason))
+            };
             let intrusion = match solid(geometry, centreline, object).map_err(unavailable)? {
                 None => Intrusion::Clear,
                 Some(solid) => sweep
@@ -805,11 +820,11 @@ impl IfcAlignmentService {
             .iter()
             .all(|(_, intrusion)| !matches!(intrusion, Intrusion::Possible(_)));
         let locator = format!(
-            "clearance envelope swept along {} over [{}, {}] m in steps of {} m",
-            centreline.locator,
-            range.0,
-            range.1,
-            request.step()
+            "clearance envelope swept along {locator} over [{range}, {range_2}] m in steps of {step} m",
+            locator = centreline.locator,
+            range = range.0,
+            range_2 = range.1,
+            step = request.step()
         );
         EnvelopeSweep::try_new(
             request.clone(),

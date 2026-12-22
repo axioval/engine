@@ -130,8 +130,9 @@ impl<'a> Config<'a> {
             None => false,
             Some("placement_height") => true,
             Some(other) => {
-                return Err(invalid(format!(
-                    "order_fallback `{other}` is unsupported; use `placement_height`"
+                return Err(invalid(message!(
+                    "order_fallback `{other}` is unsupported; use `placement_height`",
+                    other
                 )));
             }
         };
@@ -177,7 +178,10 @@ pub(crate) fn members<'a>(
     (candidates, undecided): (&[ObjectId], Option<Unavailable>),
 ) -> Result<Vec<Member<'a>>, Unavailable> {
     if let Some((reason, message)) = undecided {
-        return Err((reason, format!("member selection is undecided: {message}")));
+        return Err((
+            reason,
+            message!("member selection is undecided: {message}", message),
+        ));
     }
     let (reached, relation_evidence): (Vec<ObjectId>, Vec<Evidence>) = match &config.traversal {
         Some(traversal) => traversal.related_ids(context, &anchor.id, candidates)?,
@@ -195,7 +199,7 @@ pub(crate) fn members<'a>(
         let object = context
             .project
             .object(&id)
-            .ok_or_else(|| invalid(format!("member {id} is not in the project")))?;
+            .ok_or_else(|| invalid(message!("member {id} is not in the project", id)))?;
         let order = resolve(context, object, config.order)?;
         let mut evidence = relation_evidence.clone();
         evidence.extend(order.evidence());
@@ -214,10 +218,11 @@ pub(crate) fn members<'a>(
             other => {
                 return Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "{id} has no numeric {} ({}), so the order is unknown",
-                        config.order,
-                        crate::support::display(other)
+                    message!(
+                        "{id} has no numeric {order} ({other}), so the order is unknown",
+                        id,
+                        order = config.order,
+                        other = crate::support::display(other)
                     ),
                 ));
             }
@@ -251,17 +256,18 @@ fn placement_height(
         .ok_or_else(|| {
             (
                 NotEvaluatedReason::MissingService,
-                format!(
-                    "{member} has no order value, and ordering it by its placement height \
-                     needs the object-frame service"
-                ),
+                message!("{member} has no order value, and ordering it by its placement height needs the object-frame service", member),
             )
         })?;
     let frame = frames.object_frame(member).map_err(|error| {
         let (reason, message) = crate::body_extent::frame_error(&error);
         (
             reason,
-            format!("{member} has no order value, and its placement height is unknown: {message}"),
+            message!(
+                "{member} has no order value, and its placement height is unknown: {message}",
+                member,
+                message
+            ),
         )
     })?;
     Ok((

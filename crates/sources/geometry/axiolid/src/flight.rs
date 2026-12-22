@@ -310,13 +310,15 @@ fn read(
             .collect(),
     };
     if regions.is_empty() {
-        return Err(unsupported(format!(
-            "{object} has no horizontal face looking up, so no tread"
+        return Err(unsupported(message!(
+            "{object} has no horizontal face looking up, so no tread",
+            object
         )));
     }
     if regions.len() < 2 {
-        return Err(unsupported(format!(
-            "{object} has a single tread, which gives no walking direction"
+        return Err(unsupported(message!(
+            "{object} has a single tread, which gives no walking direction",
+            object
         )));
     }
     let straight = follows_a_line(&regions, STRAIGHT_TOLERANCE + 2.0 * deviation);
@@ -508,7 +510,7 @@ fn treads(
         },
     )
     .map_err(|_| {
-        WalkingSurfaceError::Unavailable(format!("the mesh of {object} cannot be read"))
+        WalkingSurfaceError::Unavailable(message!("the mesh of {object} cannot be read", object))
     })?;
     let mut levels: Vec<(f64, f64, Vec<usize>)> = Vec::new();
     for plane in &planes {
@@ -541,8 +543,9 @@ fn treads(
                 continue;
             }
             if down > 0 || edge_on > 0 {
-                return Err(unsupported(format!(
-                    "a horizontal face of {object} is too small to tell whether it faces up"
+                return Err(unsupported(message!(
+                    "a horizontal face of {object} is too small to tell whether it faces up",
+                    object
                 )));
             }
             levels.push((low, high, members));
@@ -552,13 +555,15 @@ fn treads(
         if normal.z > 0.0 {
             let steepness = normal.x.hypot(normal.y) / normal.z;
             if steepness < 1.0 - 1e-9 {
-                return Err(unsupported(format!(
-                    "{object} has a sloped face looking up, which is no tread"
+                return Err(unsupported(message!(
+                    "{object} has a sloped face looking up, which is no tread",
+                    object
                 )));
             }
             if steepness <= 1.0 + 1e-9 {
-                return Err(unsupported(format!(
-                    "a face of {object} slopes at 45°, neither walkable nor steep"
+                return Err(unsupported(message!(
+                    "a face of {object} slopes at 45°, neither walkable nor steep",
+                    object
                 )));
             }
         }
@@ -811,8 +816,10 @@ fn turning_walk(
     let linear = MARGIN.mul_add(scale, 2.0 * deviation);
     let margin = |crossing: &Crossing, number: usize| -> Result<f64, WalkingSurfaceError> {
         if crossing.sine < GRAZING {
-            return Err(unsupported(format!(
-                "a line across tread {number} of {object} grazes its edge"
+            return Err(unsupported(message!(
+                "a line across tread {number} of {object} grazes its edge",
+                number,
+                object
             )));
         }
         Ok(MARGIN.mul_add(scale, deviation) / crossing.sine)
@@ -821,9 +828,9 @@ fn turning_walk(
     let (shapes, left, right) = shapes(object, regions, &centroids, &edges, linear, deviation)?;
     let side = match (left, right) {
         (true, true) if request.walking_line() != WalkingLinePlacement::Centre => {
-            return Err(unsupported(format!(
-                "{object} turns both ways, so it has no inner side to measure its walking line \
-                 from"
+            return Err(unsupported(message!(
+                "{object} turns both ways, so it has no inner side to measure its walking line from",
+                object
             )));
         }
         (true, _) => 1.0,
@@ -844,8 +851,10 @@ fn turning_walk(
             across = [-across[0], -across[1]];
         }
         let (outer, inner) = chord(region, region.centroid, across, slack).ok_or_else(|| {
-            unsupported(format!(
-                "the centroid of tread {number} of {object} lies off the tread"
+            unsupported(message!(
+                "the centroid of tread {number} of {object} lies off the tread",
+                number,
+                object
             ))
         })?;
         let width = inner.t - outer.t;
@@ -853,9 +862,12 @@ fn turning_walk(
             WalkingLinePlacement::Centre => f64::midpoint(inner.t, outer.t),
             WalkingLinePlacement::FromInnerSide(distance) => {
                 if distance >= width {
-                    return Err(unsupported(format!(
-                        "a walking line {distance} m from the inner side runs outside tread \
-                         {number} of {object}, which is {width:.3} m across"
+                    return Err(unsupported(message!(
+                        "a walking line {distance} m from the inner side runs outside tread {number} of {object}, which is {width:.3} m across",
+                        distance,
+                        number,
+                        object,
+                        width
                     )));
                 }
                 inner.t - distance
@@ -987,9 +999,10 @@ fn shapes(
             on_line(region, entry.edge, linear),
             on_line(region, exit.edge, linear),
         ) else {
-            return Err(unsupported(format!(
-                "the walking line of {object} crosses tread {} through its inside",
-                index + 1
+            return Err(unsupported(message!(
+                "the walking line of {object} crosses tread {index} through its inside",
+                object,
+                index = index + 1
             )));
         };
         let (across, parallel) =
@@ -1064,8 +1077,10 @@ fn crossings(
     for (index, region) in regions.iter().enumerate() {
         let number = index + 1;
         let lost = || {
-            unsupported(format!(
-                "the walking line of {object} leaves tread {number} where it should cross it"
+            unsupported(message!(
+                "the walking line of {object} leaves tread {number} where it should cross it",
+                object,
+                number
             ))
         };
         let (entry, _) =
@@ -1080,8 +1095,10 @@ fn crossings(
         if (index > 0 && -entry.t >= lengths[index])
             || (index + 1 < count && exit.t >= lengths[index + 1])
         {
-            return Err(unsupported(format!(
-                "tread {number} of {object} reaches past its neighbour's walking-line vertex"
+            return Err(unsupported(message!(
+                "tread {number} of {object} reaches past its neighbour's walking-line vertex",
+                number,
+                object
             )));
         }
         found.push((entry, exit));
@@ -1114,9 +1131,11 @@ fn arc_lengths(
         let step = sub(vertices[index], vertices[index - 1]);
         let length = step[0].hypot(step[1]);
         if length == 0.0 {
-            return Err(unsupported(format!(
-                "the walking line of {object} meets itself between treads {index} and {}",
-                index + 1
+            return Err(unsupported(message!(
+                "the walking line of {object} meets itself between treads {index} and {index_2}",
+                object,
+                index,
+                index_2 = index + 1
             )));
         }
         lengths[index] = length;

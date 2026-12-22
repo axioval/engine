@@ -1,0 +1,1346 @@
+//! What a message says, apart from the language it says it in.
+//!
+//! Every message the engine words is a pattern of a catalogue with its
+//! placeholders filled: [`message!`](crate::message) words one, a template's
+//! texts are worded alike, and [`shown`] and [`Listed`] word the numbers and
+//! lists within them. The result is the English text, a `String` as any
+//! other. While a [`Recording`] is held each also notes which pattern and
+//! arguments a text came of, keyed by the text itself, so a message that was
+//! passed on, cut out of another or nested in one is still known by what it
+//! says. A [`Report`] is worded from those notes
+//! ([`Report::word`]): each outcome gains its [`Wording`], a stable code and
+//! typed arguments, and, for a [`Locale`], the text in that language.
+//!
+//! Without a recording nothing is noted: a message costs its formatting and
+//! one relaxed load.
+//!
+//! The notes are the process's, not a thread's: a refusal is worded by an
+//! adapter while a model is read and reported by a rule on another thread.
+//! Runs sharing them never disturb each other, since a note says how a text
+//! is composed, whoever words it. ADR 0007 records the design.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::fmt::{self, Display};
+use std::str::FromStr;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+use crate::{Date, DateTime, ObjectId, Report, RuleId, SourceId};
+
+/// The code of a message a rule's author wrote: its one argument, `text`,
+/// is that message, in the language the author chose.
+pub const AUTHORED: &str = "authored";
+/// The code of an English text no catalogue knows, `text` its argument.
+pub const UNCATALOGUED: &str = "uncatalogued";
+/// The argument of [`AUTHORED`] and [`UNCATALOGUED`].
+const TEXT: &str = "text";
+
+/// A language messages are worded in.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Locale {
+    /// English: the canonical text of every message.
+    En,
+    /// German, numbers with a decimal comma.
+    De,
+}
+
+impl Locale {
+    /// Every language a catalogue holds.
+    pub const ALL: [Self; 2] = [Self::En, Self::De];
+
+    /// The language's BCP 47 tag, `en` or `de`.
+    #[must_use]
+    pub const fn tag(self) -> &'static str {
+        match self {
+            Self::En => "en",
+            Self::De => "de",
+        }
+    }
+
+    /// A number written with a decimal point, as the language writes it.
+    fn number(self, value: &str) -> String {
+        match self {
+            Self::En => value.to_owned(),
+            Self::De => value.replace('.', ","),
+        }
+    }
+
+    /// What stands between a number and its unit.
+    fn before_unit(self, unit: &str) -> &'static str {
+        match (self, unit) {
+            (_, "°") | (Self::En, "%") => "",
+            _ => " ",
+        }
+    }
+
+    fn quantity(self, value: &str, unit: Option<&str>) -> String {
+        let value = self.number(value);
+        match unit {
+            Some(unit) => format!("{value}{}{unit}", self.before_unit(unit)),
+            None => value,
+        }
+    }
+}
+
+impl Display for Locale {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.tag())
+    }
+}
+
+/// A language no catalogue holds.
+#[derive(Clone, Debug, Error, PartialEq, Eq)]
+#[error("no messages in the language `{0}`: use `en` or `de`")]
+pub struct UnknownLocale(String);
+
+impl FromStr for Locale {
+    type Err = UnknownLocale;
+    fn from_str(tag: &str) -> Result<Self, UnknownLocale> {
+        Self::ALL
+            .into_iter()
+            .find(|locale| locale.tag() == tag)
+            .ok_or_else(|| UnknownLocale(tag.to_owned()))
+    }
+}
+
+/// One argument of a [`Wording`].
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum Argument {
+    /// A number with the digits the English text shows, a decimal point
+    /// before its decimals, and its unit if it has one.
+    Number {
+        value: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        unit: Option<String>,
+    },
+    /// A value known only to lie between two bounds.
+    Interval {
+        lower: String,
+        upper: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        unit: Option<String>,
+    },
+    /// An object, by its identity.
+    Object { object: ObjectId },
+    /// Words of the model, of a package or of a host, or a name the engine
+    /// gives a parameter: never translated.
+    Text { text: String },
+    /// A message within the message, such as the cause of a refusal.
+    Message(Message),
+    /// Several arguments, `separator` between them.
+    List {
+        items: Vec<Argument>,
+        separator: String,
+    },
+}
+
+/// A code of the catalogues and the arguments its placeholders take, by
+/// name.
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Message {
+    pub code: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub arguments: BTreeMap<String, Argument>,
+}
+
+impl Message {
+    fn of_text(code: &str, text: &str) -> Self {
+        Self {
+            code: code.to_owned(),
+            arguments: BTreeMap::from([(
+                TEXT.to_owned(),
+                Argument::Text {
+                    text: text.to_owned(),
+                },
+            )]),
+        }
+    }
+}
+
+/// What an outcome's message says: its code and arguments, and its text in
+/// the language a host asked for.
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Wording {
+    /// The pattern's stable code in the catalogues.
+    pub code: String,
+    /// What fills the pattern's placeholders, by name.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub arguments: BTreeMap<String, Argument>,
+    /// The text in another language, when the host asked for one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub translation: Option<Translation>,
+}
+
+/// A message's text in one language.
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Translation {
+    pub locale: Locale,
+    pub message: String,
+}
+
+// ---------------------------------------------------------------------------
+// Wording a message
+// ---------------------------------------------------------------------------
+
+/// Words a message: the pattern with its placeholders filled, as `format!`
+/// writes it, noted while a [`Recording`] is held.
+///
+/// The pattern is the English text of the crate's message catalogue
+/// (`messages/en.json`), which gives it its code; `messages/de.json` holds
+/// its German text. Every placeholder is named and its value listed, as
+/// `name = value`, or `name` alone for a variable of that name:
+///
+/// ```
+/// let (length, floor) = (0.75, "slab-1");
+/// let text = axioval_ir::message!("{length} m above {floor}", length, floor);
+/// assert_eq!(text, "0.75 m above slab-1");
+/// ```
+///
+/// A number, an object or a source is noted as what it is; any other value
+/// as its text, which is looked up again when the report is worded, so a
+/// nested message keeps its own code. A placeholder between backticks or
+/// quotes is taken literally and never looked up; so is a value wrapped in
+/// [`Verbatim`](crate::wording::Verbatim): use it for words of the model
+/// that stand unquoted.
+#[macro_export]
+macro_rules! message {
+    (@value $name:ident) => { $name };
+    (@value $name:ident $value:expr) => { $value };
+    ($pattern:literal $(, $name:ident $(= $value:expr)?)* $(,)?) => {
+        if $crate::wording::recording() {
+            #[allow(unused_imports)]
+            use $crate::wording::{ByDisplay as _, ByShown as _};
+            $crate::wording::record(
+                $pattern,
+                ::std::vec![$((
+                    ::std::stringify!($name),
+                    (&&$crate::wording::Probe(&$crate::message!(@value $name $($value)?)))
+                        .raw($crate::wording::precision($pattern, ::std::stringify!($name))),
+                )),*],
+            )
+        } else {
+            ::std::format!($pattern $(, $name = $crate::message!(@value $name $($value)?))*)
+        }
+    };
+}
+
+/// A value of [`message!`](crate::message) as it is noted. An implementation
+/// detail of the macro.
+#[doc(hidden)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum Raw {
+    /// Known for what it is.
+    Known(Argument),
+    /// A text that may be a message itself, looked up when a report is
+    /// worded.
+    Loose(String),
+    List(Vec<Raw>, String),
+}
+
+impl Raw {
+    fn english(&self) -> String {
+        match self {
+            Self::Known(argument) => simple(argument, Locale::En),
+            Self::Loose(text) => text.clone(),
+            Self::List(items, separator) => items
+                .iter()
+                .map(Self::english)
+                .collect::<Vec<_>>()
+                .join(separator),
+        }
+    }
+}
+
+/// A value [`message!`](crate::message) notes as what it is.
+#[doc(hidden)]
+pub trait Shown {
+    fn shown_as(&self, precision: Option<usize>) -> Raw;
+}
+
+/// Finds how a value is noted: as [`Shown`] states, or by its text. An
+/// implementation detail of [`message!`](crate::message).
+#[doc(hidden)]
+pub struct Probe<'a, T: ?Sized>(pub &'a T);
+
+#[doc(hidden)]
+pub trait ByShown {
+    fn raw(&self, precision: Option<usize>) -> Raw;
+}
+impl<T: Shown + ?Sized> ByShown for &Probe<'_, T> {
+    fn raw(&self, precision: Option<usize>) -> Raw {
+        self.0.shown_as(precision)
+    }
+}
+#[doc(hidden)]
+pub trait ByDisplay {
+    fn raw(&self, precision: Option<usize>) -> Raw;
+}
+impl<T: Display + ?Sized> ByDisplay for Probe<'_, T> {
+    fn raw(&self, precision: Option<usize>) -> Raw {
+        Raw::Loose(match precision {
+            Some(places) => format!("{:.places$}", self.0),
+            None => self.0.to_string(),
+        })
+    }
+}
+
+fn number(value: String, unit: Option<&str>) -> Raw {
+    Raw::Known(Argument::Number {
+        value,
+        unit: unit.map(str::to_owned),
+    })
+}
+
+macro_rules! shown_numbers {
+    ($($number:ty),*) => {$(
+        impl Shown for $number {
+            fn shown_as(&self, precision: Option<usize>) -> Raw {
+                number(
+                    match precision {
+                        Some(places) => format!("{self:.places$}"),
+                        None => self.to_string(),
+                    },
+                    None,
+                )
+            }
+        }
+    )*};
+}
+shown_numbers!(
+    f32, f64, i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize
+);
+
+macro_rules! shown_texts {
+    ($($text:ty),*) => {$(
+        impl Shown for $text {
+            fn shown_as(&self, _: Option<usize>) -> Raw {
+                Raw::Known(Argument::Text { text: self.to_string() })
+            }
+        }
+    )*};
+}
+shown_texts!(SourceId, RuleId, Date, DateTime);
+
+impl Shown for ObjectId {
+    fn shown_as(&self, _: Option<usize>) -> Raw {
+        Raw::Known(Argument::Object {
+            object: self.clone(),
+        })
+    }
+}
+
+impl<T: Shown + ?Sized> Shown for &T {
+    fn shown_as(&self, precision: Option<usize>) -> Raw {
+        (**self).shown_as(precision)
+    }
+}
+
+/// Words of the model, a package or a host within a message: noted
+/// literally and never translated.
+#[derive(Clone, Copy, Debug)]
+pub struct Verbatim<T>(pub T);
+
+impl<T: Display> Display for Verbatim<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+impl<T: Display> Shown for Verbatim<T> {
+    fn shown_as(&self, _: Option<usize>) -> Raw {
+        Raw::Known(Argument::Text {
+            text: self.0.to_string(),
+        })
+    }
+}
+
+/// Words a number, an interval or another value of a message, noted while a
+/// [`Recording`] is held: what a function writing a value's text calls.
+#[must_use]
+pub fn shown(argument: Argument) -> String {
+    let text = simple(&argument, Locale::En);
+    if recording() {
+        note(text.clone(), Note::Value(Raw::Known(argument)));
+    }
+    text
+}
+
+/// A number, a space and its unit, `0.75 m`, noted as [`shown`].
+pub fn quantity(value: impl Display, unit: impl Display) -> String {
+    let (value, unit) = (value.to_string(), unit.to_string());
+    if Locale::En.before_unit(&unit).is_empty() {
+        // `5 %` where a number and its unit usually stand together.
+        return message!(
+            "{value} {unit}",
+            value = Decimal(&value),
+            unit = Verbatim(unit)
+        );
+    }
+    shown(Argument::Number {
+        value,
+        unit: Some(unit),
+    })
+}
+
+/// A number and its unit without a space, `87.29%` or `45°`, noted as
+/// [`shown`].
+#[must_use]
+pub fn attached(value: impl Display, unit: &'static str) -> String {
+    debug_assert!(Locale::En.before_unit(unit).is_empty(), "{unit}");
+    shown(Argument::Number {
+        value: value.to_string(),
+        unit: Some(unit.to_owned()),
+    })
+}
+
+/// A number already written out.
+struct Decimal<'a>(&'a str);
+
+impl Display for Decimal<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.0)
+    }
+}
+impl Shown for Decimal<'_> {
+    fn shown_as(&self, _: Option<usize>) -> Raw {
+        number(self.0.to_owned(), None)
+    }
+}
+
+/// A number without a unit, noted as [`shown`]: for one written into a text
+/// that is an argument itself.
+pub fn number_text(value: impl Display) -> String {
+    shown(Argument::Number {
+        value: value.to_string(),
+        unit: None,
+    })
+}
+
+/// A value known to lie between two bounds, `between 0.7 m and 0.8 m`, or
+/// the one number where both show alike, noted as [`shown`].
+pub fn interval(lower: impl Display, upper: impl Display, unit: Option<&str>) -> String {
+    let (lower, upper) = (lower.to_string(), upper.to_string());
+    let unit = unit.map(str::to_owned);
+    shown(if lower == upper {
+        Argument::Number { value: lower, unit }
+    } else {
+        Argument::Interval { lower, upper, unit }
+    })
+}
+
+/// A rule author's own words as a message, noted as such ([`AUTHORED`]).
+#[must_use]
+pub fn authored(text: String) -> String {
+    if recording() {
+        note(
+            text.clone(),
+            Note::Value(Raw::Known(Argument::Text { text: text.clone() })),
+        );
+    }
+    text
+}
+
+/// An object's identity as it displays, without noting it.
+fn written(object: &ObjectId) -> String {
+    format!("{}/{}", object.source, object.local_id)
+}
+
+/// Notes an object's identity as the object it names.
+pub(crate) fn note_object(object: &ObjectId) {
+    note(
+        written(object),
+        Note::Value(Raw::Known(Argument::Object {
+            object: object.clone(),
+        })),
+    );
+}
+
+/// Joins the parts of a message as `[_]::join` does, noted as a list while a
+/// [`Recording`] is held, each part looked up as a message of its own.
+pub trait Listed {
+    /// The parts with `separator` between them.
+    fn listed(&self, separator: &str) -> String;
+}
+
+impl<S: std::borrow::Borrow<str>> Listed for [S] {
+    fn listed(&self, separator: &str) -> String {
+        let text = self.join(separator);
+        if recording() && self.len() > 1 {
+            let items = self
+                .iter()
+                .map(|item| Raw::Loose(item.borrow().to_owned()))
+                .collect();
+            note(
+                text.clone(),
+                Note::Value(Raw::List(items, separator.to_owned())),
+            );
+        }
+        text
+    }
+}
+
+/// Notes `text` as `parts` written one after another, each looked up as a
+/// message of its own: for a message another was appended to.
+pub fn composed(text: &str, parts: &[&str]) {
+    if !recording() {
+        return;
+    }
+    let parts: Vec<Raw> = parts
+        .iter()
+        .filter(|part| !part.is_empty())
+        .map(|part| Raw::Loose((*part).to_owned()))
+        .collect();
+    if parts.len() > 1 {
+        note(
+            text.to_owned(),
+            Note::Value(Raw::List(parts, String::new())),
+        );
+    }
+}
+
+/// `parts` written one after another, noted as [`composed`].
+#[must_use]
+pub fn concat(parts: &[&str]) -> String {
+    let text = parts.concat();
+    composed(&text, parts);
+    text
+}
+
+/// Appends `words` to `message`, noted as [`composed`].
+pub fn append(message: &mut String, words: &str) {
+    if recording() {
+        let whole = format!("{message}{words}");
+        composed(&whole, &[message, words]);
+        *message = whole;
+    } else {
+        message.push_str(words);
+    }
+}
+
+/// What [`fill`] puts in a placeholder's place: words that may be a message
+/// of their own, or, `verbatim`, words of the model or of a package.
+#[derive(Clone, Debug)]
+pub struct Filled {
+    pub text: String,
+    pub verbatim: bool,
+}
+
+impl From<String> for Filled {
+    fn from(text: String) -> Self {
+        Self {
+            text,
+            verbatim: false,
+        }
+    }
+}
+
+/// `pattern` with each placeholder filled by what `value` answers for its
+/// name, its format included (`{extent:length}` asks for `extent:length`),
+/// one it does not know left as written. The pattern is data, such as a
+/// template's text, and is noted as [`message!`](crate::message) notes its
+/// own.
+pub fn fill<F: Into<Filled>>(pattern: &str, mut value: impl FnMut(&str) -> Option<F>) -> String {
+    let noted = recording();
+    let mut arguments: Vec<(&str, Raw)> = Vec::new();
+    let mut out = String::with_capacity(pattern.len() * 2);
+    let mut rest = pattern;
+    while let Some(open) = rest.find('{') {
+        let Some(close) = rest[open..].find('}') else {
+            break;
+        };
+        out.push_str(&rest[..open]);
+        let key = &rest[open + 1..open + close];
+        let Filled { text, verbatim } = value(key).map_or_else(
+            || Filled {
+                text: rest[open..=open + close].to_owned(),
+                verbatim: true,
+            },
+            Into::into,
+        );
+        out.push_str(&text);
+        if noted {
+            let raw = if verbatim {
+                Raw::Known(Argument::Text { text })
+            } else {
+                Raw::Loose(text)
+            };
+            arguments.push((key, raw));
+        }
+        rest = &rest[open + close + 1..];
+    }
+    out.push_str(rest);
+    // A pattern that is one placeholder says nothing its argument does not.
+    if noted && !arguments.is_empty() && out != pattern_argument(&arguments) {
+        let _ = compose(pattern, arguments);
+    }
+    out
+}
+
+/// The one argument's text, or nothing.
+fn pattern_argument(arguments: &[(&str, Raw)]) -> String {
+    match arguments {
+        [(_, raw)] => raw.english(),
+        _ => String::new(),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The notes
+// ---------------------------------------------------------------------------
+
+/// How a text is composed.
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum Note {
+    Value(Raw),
+    Pattern(String, Vec<(String, Raw)>),
+}
+
+impl Note {
+    /// Which of two notes of one text is kept, whichever came first: a
+    /// value, else the pattern stating most of the text itself, so what a
+    /// report says never depends on the order threads word in.
+    fn precedes(&self, other: &Self) -> bool {
+        let rank = |note: &Self| match note {
+            Self::Value(_) => (0, 0),
+            Self::Pattern(pattern, _) => (
+                1,
+                usize::MAX - pieces(pattern).iter().map(Piece::literal).sum::<usize>(),
+            ),
+        };
+        match rank(self).cmp(&rank(other)) {
+            std::cmp::Ordering::Less => true,
+            std::cmp::Ordering::Greater => false,
+            std::cmp::Ordering::Equal => match (self, other) {
+                (Self::Value(new), Self::Value(old)) => new < old,
+                (Self::Pattern(new, with), Self::Pattern(old, had)) => (new, with) < (old, had),
+                _ => false,
+            },
+        }
+    }
+}
+
+/// How many recordings are held.
+static HELD: AtomicUsize = AtomicUsize::new(0);
+static NOTES: Mutex<Option<HashMap<String, Note>>> = Mutex::new(None);
+
+fn notes() -> MutexGuard<'static, Option<HashMap<String, Note>>> {
+    NOTES.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn note(text: String, new: Note) {
+    let mut notes = notes();
+    let Some(notes) = notes.as_mut() else { return };
+    match notes.entry(text) {
+        std::collections::hash_map::Entry::Vacant(entry) => {
+            entry.insert(new);
+        }
+        std::collections::hash_map::Entry::Occupied(mut entry) => {
+            if new.precedes(entry.get()) {
+                entry.insert(new);
+            }
+        }
+    }
+}
+
+/// Whether messages are being noted.
+#[doc(hidden)]
+#[inline]
+#[must_use]
+pub fn recording() -> bool {
+    HELD.load(Ordering::Relaxed) > 0
+}
+
+/// Notes how every message worded while it is held is composed.
+///
+/// Hold it from before the model is read until the report is worded: a
+/// cause worded earlier, or by a service kept from an earlier check, is not
+/// known and is reported as [`UNCATALOGUED`] unless it is a constant text.
+/// The notes are dropped with the last recording held.
+#[derive(Debug)]
+#[must_use = "messages are noted only while this is held"]
+pub struct Recording(());
+
+impl Recording {
+    /// Starts noting.
+    pub fn start() -> Self {
+        let mut notes = notes();
+        notes.get_or_insert_with(HashMap::new);
+        HELD.fetch_add(1, Ordering::Relaxed);
+        Self(())
+    }
+}
+
+impl Drop for Recording {
+    fn drop(&mut self) {
+        let mut notes = notes();
+        if HELD.fetch_sub(1, Ordering::Relaxed) == 1 {
+            *notes = None;
+        }
+    }
+}
+
+/// The decimals a placeholder's format asks for, `{length:.3}`.
+#[doc(hidden)]
+#[must_use]
+pub fn precision(pattern: &str, name: &str) -> Option<usize> {
+    let mut rest = pattern;
+    while let Some(open) = rest.find('{') {
+        rest = &rest[open + 1..];
+        if let Some(spec) = rest
+            .strip_prefix(name)
+            .and_then(|rest| rest.strip_prefix(":."))
+        {
+            return spec.split('}').next()?.parse().ok();
+        }
+    }
+    None
+}
+
+/// Words and notes a message: what [`message!`](crate::message) calls while
+/// a [`Recording`] is held.
+#[doc(hidden)]
+#[must_use]
+pub fn record(pattern: &str, arguments: Vec<(&str, Raw)>) -> String {
+    compose(&catalogued(pattern), arguments)
+}
+
+/// `pattern` with each placeholder filled by the argument of its name,
+/// noted while a [`Recording`] is held: for a pattern that is data, such as
+/// a template's text.
+#[doc(hidden)]
+#[must_use]
+pub fn compose(pattern: &str, arguments: Vec<(&str, Raw)>) -> String {
+    let pieces = pieces(pattern);
+    let mut text = String::new();
+    let mut quoted = BTreeSet::new();
+    for (index, piece) in pieces.iter().enumerate() {
+        match piece {
+            Piece::Words(words) => text.push_str(words),
+            Piece::Slot(name) | Piece::Plural(name, ..) => {
+                if let Some((_, raw)) = arguments.iter().find(|(key, _)| key == name) {
+                    text.push_str(&raw.english());
+                }
+                let neighbour = |piece: Option<&Piece>, last: bool| match piece {
+                    Some(Piece::Words(words)) if last => words.chars().next_back(),
+                    Some(Piece::Words(words)) => words.chars().next(),
+                    _ => None,
+                };
+                let before = neighbour(index.checked_sub(1).map(|at| &pieces[at]), true);
+                let after = neighbour(pieces.get(index + 1), false);
+                if before == after && matches!(before, Some('`' | '"' | '\'')) {
+                    quoted.insert(name.clone());
+                }
+            }
+        }
+    }
+    let arguments = arguments
+        .into_iter()
+        .map(|(name, raw)| {
+            let raw = match raw {
+                Raw::Loose(text) if quoted.contains(name) => Raw::Known(Argument::Text { text }),
+                raw => raw,
+            };
+            (name.to_owned(), raw)
+        })
+        .collect();
+    note(text.clone(), Note::Pattern(pattern.to_owned(), arguments));
+    text
+}
+
+/// A pattern as the catalogues write it: its placeholders without the
+/// formats Rust reads (`{length:.3}` as `{length}`), which the arguments
+/// already follow.
+#[must_use]
+pub fn catalogued(pattern: &str) -> String {
+    let mut out = String::with_capacity(pattern.len());
+    let mut rest = pattern;
+    while let Some(open) = rest.find(":.") {
+        let (head, tail) = rest.split_at(open);
+        let within = head
+            .rfind('{')
+            .is_some_and(|brace| !head[brace..].contains('}'));
+        let digits = tail[2..].bytes().take_while(u8::is_ascii_digit).count();
+        if within && digits > 0 && tail[2 + digits..].starts_with('}') {
+            out.push_str(head);
+            rest = &tail[2 + digits..];
+        } else {
+            out.push_str(&rest[..open + 2]);
+            rest = &rest[open + 2..];
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Patterns
+// ---------------------------------------------------------------------------
+
+/// A piece of a pattern.
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum Piece {
+    Words(String),
+    /// `{name}`.
+    Slot(String),
+    /// `{name|one|other}`: words chosen by a count.
+    Plural(String, String, String),
+}
+
+impl Piece {
+    fn literal(&self) -> usize {
+        match self {
+            Self::Words(words) => words.len(),
+            _ => 0,
+        }
+    }
+}
+
+/// `pattern` cut at its placeholders. `{{` and `}}` are braces.
+fn pieces(pattern: &str) -> Vec<Piece> {
+    let mut pieces = Vec::new();
+    let mut words = String::new();
+    let mut rest = pattern;
+    while let Some(at) = rest.find(['{', '}']) {
+        words.push_str(&rest[..at]);
+        let tail = &rest[at..];
+        if tail.starts_with("{{") || tail.starts_with("}}") {
+            words.push_str(&tail[..1]);
+            rest = &tail[2..];
+            continue;
+        }
+        let Some(close) = tail.find('}').filter(|_| tail.starts_with('{')) else {
+            words.push_str(&tail[..1]);
+            rest = &tail[1..];
+            continue;
+        };
+        if !words.is_empty() {
+            pieces.push(Piece::Words(std::mem::take(&mut words)));
+        }
+        let mut parts = tail[1..close].splitn(3, '|');
+        let name = parts.next().unwrap_or_default().to_owned();
+        pieces.push(match (parts.next(), parts.next()) {
+            (Some(one), Some(other)) => Piece::Plural(name, one.to_owned(), other.to_owned()),
+            _ => Piece::Slot(name),
+        });
+        rest = &tail[close + 1..];
+    }
+    words.push_str(rest);
+    if !words.is_empty() {
+        pieces.push(Piece::Words(words));
+    }
+    pieces
+}
+
+/// The names of a pattern's placeholders.
+#[must_use]
+pub fn placeholders(pattern: &str) -> BTreeSet<String> {
+    pieces(pattern)
+        .into_iter()
+        .filter_map(|piece| match piece {
+            Piece::Slot(name) | Piece::Plural(name, ..) => Some(name),
+            Piece::Words(_) => None,
+        })
+        .collect()
+}
+
+/// An argument that holds no other message, in `locale`.
+fn simple(argument: &Argument, locale: Locale) -> String {
+    match argument {
+        Argument::Number { value, unit } => locale.quantity(value, unit.as_deref()),
+        Argument::Interval { lower, upper, unit } => {
+            let (lower, upper) = (
+                locale.quantity(lower, unit.as_deref()),
+                locale.quantity(upper, unit.as_deref()),
+            );
+            match locale {
+                Locale::En => format!("between {lower} and {upper}"),
+                Locale::De => format!("zwischen {lower} und {upper}"),
+            }
+        }
+        Argument::Object { object } => written(object),
+        Argument::Text { text } => text.clone(),
+        Argument::Message(message) => message.code.clone(),
+        Argument::List { items, separator } => items
+            .iter()
+            .map(|item| simple(item, locale))
+            .collect::<Vec<_>>()
+            .join(separator),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Catalogues
+// ---------------------------------------------------------------------------
+
+/// The catalogue files of one crate: a JSON object per language, each code
+/// with its text.
+#[derive(Clone, Copy, Debug)]
+pub struct CatalogueFiles {
+    /// The crate, for errors.
+    pub owner: &'static str,
+    pub en: &'static str,
+    pub de: &'static str,
+}
+
+/// This crate's messages.
+pub const MESSAGES: CatalogueFiles = CatalogueFiles {
+    owner: "axioval-ir",
+    en: include_str!("../messages/en.json"),
+    de: include_str!("../messages/de.json"),
+};
+
+/// Why catalogue files make no catalogue.
+#[derive(Debug, Error)]
+pub enum CatalogueError {
+    #[error("the {locale} messages of {owner} are no JSON object of texts: {source}")]
+    Unreadable {
+        owner: &'static str,
+        locale: Locale,
+        source: serde_json::Error,
+    },
+    #[error("message `{code}` of {owner} has another {locale} text in another crate")]
+    Conflicting {
+        owner: &'static str,
+        locale: Locale,
+        code: String,
+    },
+    #[error("messages `{first}` and `{second}` have one English text")]
+    Ambiguous { first: String, second: String },
+}
+
+/// The message catalogues of the crates a host links, by code.
+#[derive(Clone, Debug, Default)]
+pub struct Catalogue {
+    codes: HashMap<String, String>,
+    en: BTreeMap<String, String>,
+    de: BTreeMap<String, String>,
+}
+
+impl Catalogue {
+    /// The catalogue of `files`.
+    ///
+    /// # Errors
+    ///
+    /// [`CatalogueError`] where a file cannot be read or two of them
+    /// disagree about a code.
+    pub fn compile(files: &[CatalogueFiles]) -> Result<Self, CatalogueError> {
+        let mut catalogue = Self::default();
+        for file in files {
+            for (locale, text, into) in [
+                (Locale::En, file.en, &mut catalogue.en),
+                (Locale::De, file.de, &mut catalogue.de),
+            ] {
+                let texts: BTreeMap<String, String> =
+                    serde_json::from_str(text).map_err(|source| CatalogueError::Unreadable {
+                        owner: file.owner,
+                        locale,
+                        source,
+                    })?;
+                for (code, text) in texts {
+                    match into.get(&code) {
+                        Some(had) if *had != text => {
+                            return Err(CatalogueError::Conflicting {
+                                owner: file.owner,
+                                locale,
+                                code,
+                            });
+                        }
+                        Some(_) => {}
+                        None => {
+                            into.insert(code, text);
+                        }
+                    }
+                }
+            }
+        }
+        for (code, text) in &catalogue.en {
+            if let Some(first) = catalogue.codes.insert(text.clone(), code.clone()) {
+                return Err(CatalogueError::Ambiguous {
+                    first,
+                    second: code.clone(),
+                });
+            }
+        }
+        Ok(catalogue)
+    }
+
+    /// The code of an English pattern, as [`catalogued`] writes it.
+    #[must_use]
+    pub fn code(&self, pattern: &str) -> Option<&str> {
+        self.codes.get(pattern).map(String::as_str)
+    }
+
+    /// Every code with its text in `locale`, in the code's order.
+    pub fn texts(&self, locale: Locale) -> impl Iterator<Item = (&str, &str)> {
+        match locale {
+            Locale::En => &self.en,
+            Locale::De => &self.de,
+        }
+        .iter()
+        .map(|(code, text)| (code.as_str(), text.as_str()))
+    }
+
+    fn pattern(&self, code: &str, locale: Locale) -> Option<&str> {
+        match locale {
+            Locale::En => self.en.get(code),
+            Locale::De => self.de.get(code),
+        }
+        .map(String::as_str)
+    }
+
+    /// The text of `code` with `arguments`, in `locale`. A code without a
+    /// text there is worded in English and added to `untranslated`.
+    pub fn text(
+        &self,
+        code: &str,
+        arguments: &BTreeMap<String, Argument>,
+        locale: Locale,
+        untranslated: &mut BTreeSet<String>,
+    ) -> String {
+        if matches!(code, AUTHORED | UNCATALOGUED) {
+            return arguments
+                .get(TEXT)
+                .map(|text| simple(text, Locale::En))
+                .unwrap_or_default();
+        }
+        let pattern = self.pattern(code, locale).or_else(|| {
+            untranslated.insert(code.to_owned());
+            self.pattern(code, Locale::En)
+        });
+        let mut out = String::new();
+        for piece in pieces(pattern.unwrap_or(code)) {
+            match piece {
+                Piece::Words(words) => out.push_str(&words),
+                Piece::Slot(name) => {
+                    if let Some(argument) = arguments.get(&name) {
+                        out.push_str(&self.argument(argument, locale, untranslated));
+                    }
+                }
+                Piece::Plural(name, one, other) => out.push_str(match arguments.get(&name) {
+                    Some(Argument::Number { value, .. }) if value == "1" => &one,
+                    _ => &other,
+                }),
+            }
+        }
+        out
+    }
+
+    fn argument(
+        &self,
+        argument: &Argument,
+        locale: Locale,
+        untranslated: &mut BTreeSet<String>,
+    ) -> String {
+        match argument {
+            Argument::Message(Message { code, arguments }) => {
+                self.text(code, arguments, locale, untranslated)
+            }
+            Argument::List { items, separator } => {
+                let separator = self
+                    .code(separator)
+                    .and_then(|code| self.pattern(code, locale))
+                    .unwrap_or(separator);
+                items
+                    .iter()
+                    .map(|item| self.argument(item, locale, untranslated))
+                    .collect::<Vec<_>>()
+                    .join(separator)
+            }
+            argument => simple(argument, locale),
+        }
+    }
+
+    /// What `english` says, by the notes of the recordings held.
+    fn read(&self, notes: &Notes, english: &str, gaps: &mut Gaps) -> Message {
+        match self.look_up(notes, english, usize::MAX, gaps) {
+            Argument::Message(message) => message,
+            Argument::Text { .. }
+                if matches!(
+                    notes.get(english),
+                    Some(Note::Value(Raw::Known(Argument::Text { .. })))
+                ) =>
+            {
+                Message::of_text(AUTHORED, english)
+            }
+            Argument::Text { .. } => {
+                gaps.uncatalogued.insert(english.to_owned());
+                Message::of_text(UNCATALOGUED, english)
+            }
+            // A message that is one value or list throughout.
+            argument => Message {
+                code: VALUE.to_owned(),
+                arguments: BTreeMap::from([(VALUE.to_owned(), argument)]),
+            },
+        }
+    }
+
+    /// `text`, a part of a text of `within` bytes: a part is always the
+    /// shorter, so looking up ends.
+    fn look_up(&self, notes: &Notes, text: &str, within: usize, gaps: &mut Gaps) -> Argument {
+        if text.len() < within {
+            match notes.get(text) {
+                Some(Note::Value(raw)) => return self.raw(notes, raw, text.len(), gaps),
+                Some(Note::Pattern(pattern, arguments)) => {
+                    if let Some(code) = self.code(pattern) {
+                        return Argument::Message(Message {
+                            code: code.to_owned(),
+                            arguments: arguments
+                                .iter()
+                                .map(|(name, raw)| {
+                                    (name.clone(), self.raw(notes, raw, text.len(), gaps))
+                                })
+                                .collect(),
+                        });
+                    }
+                    gaps.uncatalogued.insert(pattern.clone());
+                }
+                None => {}
+            }
+        }
+        // A constant text needs no note.
+        match self.code(text) {
+            Some(code) if placeholders(text).is_empty() => Argument::Message(Message {
+                code: code.to_owned(),
+                arguments: BTreeMap::new(),
+            }),
+            _ => Argument::Text {
+                text: text.to_owned(),
+            },
+        }
+    }
+
+    fn raw(&self, notes: &Notes, raw: &Raw, within: usize, gaps: &mut Gaps) -> Argument {
+        match raw {
+            Raw::Known(argument) => argument.clone(),
+            Raw::Loose(text) => self.look_up(notes, text, within, gaps),
+            Raw::List(items, separator) => Argument::List {
+                items: items
+                    .iter()
+                    .map(|item| self.raw(notes, item, within, gaps))
+                    .collect(),
+                separator: separator.clone(),
+            },
+        }
+    }
+}
+
+/// The code, and the argument, of a message that is a value throughout.
+const VALUE: &str = "value";
+
+type Notes = HashMap<String, Note>;
+
+/// What the catalogues lacked when a report was worded.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Gaps {
+    /// English texts and patterns without a code.
+    pub uncatalogued: BTreeSet<String>,
+    /// Codes without a text in the language asked for, worded in English.
+    pub untranslated: BTreeSet<String>,
+}
+
+impl Gaps {
+    /// Whether nothing was lacking.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.uncatalogued.is_empty() && self.untranslated.is_empty()
+    }
+}
+
+impl Report {
+    /// Words every outcome that has a [`Wording`] in `locale`: a report read
+    /// back, worded by the check that wrote it. Answers whether any outcome
+    /// lacks a wording and so stays English, beside the gaps.
+    pub fn translate(&mut self, catalogue: &Catalogue, locale: Locale) -> (bool, Gaps) {
+        let mut gaps = Gaps::default();
+        let mut unworded = false;
+        let wordings = self
+            .findings
+            .iter_mut()
+            .map(|finding| &mut finding.wording)
+            .chain(
+                self.not_evaluated
+                    .iter_mut()
+                    .map(|outcome| &mut outcome.wording),
+            );
+        for wording in wordings {
+            let Some(wording) = wording else {
+                unworded = true;
+                continue;
+            };
+            wording.translation = Some(Translation {
+                locale,
+                message: catalogue.text(
+                    &wording.code,
+                    &wording.arguments,
+                    locale,
+                    &mut gaps.untranslated,
+                ),
+            });
+        }
+        (unworded, gaps)
+    }
+
+    /// Gives every finding and not-evaluated outcome its [`Wording`], from
+    /// what `recording` noted, its text in `locale` too where one is given.
+    /// The `message` of each stays the English text, which identities and
+    /// decisions are kept by.
+    ///
+    /// Word a report last, once nothing changes its messages any more.
+    /// Answers what the catalogues lacked: such a part stays English.
+    pub fn word(
+        &mut self,
+        recording: &Recording,
+        catalogue: &Catalogue,
+        locale: Option<Locale>,
+    ) -> Gaps {
+        let Recording(()) = recording;
+        let notes = notes();
+        let empty = Notes::new();
+        let notes = notes.as_ref().unwrap_or(&empty);
+        let mut gaps = Gaps::default();
+        let messages = self
+            .findings
+            .iter_mut()
+            .map(|finding| (&finding.message, &mut finding.wording))
+            .chain(
+                self.not_evaluated
+                    .iter_mut()
+                    .map(|outcome| (&outcome.message, &mut outcome.wording)),
+            );
+        for (message, wording) in messages {
+            let Message { code, arguments } = catalogue.read(notes, message, &mut gaps);
+            let translation = locale.map(|locale| Translation {
+                locale,
+                message: catalogue.text(&code, &arguments, locale, &mut gaps.untranslated),
+            });
+            *wording = Some(Box::new(Wording {
+                code,
+                arguments,
+                translation,
+            }));
+        }
+        gaps
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Finding, Scope, Severity};
+
+    const FILES: CatalogueFiles = CatalogueFiles {
+        owner: "test",
+        en: r#"{"above": "{height} m above {floor}: {why}", "why-open": "no floor", "within": "{length} within {count} object(s)", "and": " and ", "value": "{value}"}"#,
+        de: r#"{"above": "{height} m über {floor}: {why}", "why-open": "keine Decke", "within": "{length} bei {count} {count|Objekt|Objekten}", "and": " und "}"#,
+    };
+
+    fn report(messages: &[String]) -> Report {
+        Report {
+            findings: messages
+                .iter()
+                .map(|message| {
+                    Finding::new(
+                        RuleId::new("rule").unwrap(),
+                        Scope::Project,
+                        Severity::Error,
+                        message.clone(),
+                    )
+                })
+                .collect(),
+            ..Report::default()
+        }
+    }
+
+    fn worded(messages: &[String], recording: &Recording) -> (Vec<String>, Gaps) {
+        let catalogue = Catalogue::compile(&[FILES]).unwrap();
+        let mut report = report(messages);
+        let gaps = report.word(recording, &catalogue, Some(Locale::De));
+        for finding in &report.findings {
+            let wording = finding.wording.as_ref().unwrap();
+            assert_eq!(
+                catalogue.text(
+                    &wording.code,
+                    &wording.arguments,
+                    Locale::En,
+                    &mut BTreeSet::new()
+                ),
+                finding.message
+            );
+        }
+        (
+            report
+                .findings
+                .iter()
+                .map(|finding| finding.shown_message().to_owned())
+                .collect(),
+            gaps,
+        )
+    }
+
+    #[test]
+    fn nested_messages_numbers_and_lists_are_translated() {
+        let recording = Recording::start();
+        let why = "no floor".to_owned();
+        let above = crate::message!(
+            "{height:.2} m above {floor}: {why}",
+            height = 0.5,
+            floor = Verbatim("no floor"),
+            why
+        );
+        assert_eq!(above, "0.50 m above no floor: no floor");
+        let one = crate::message!(
+            "{length} within {count} object(s)",
+            length = interval(0.25, 0.75, Some("m")),
+            count = 1,
+        );
+        let two = crate::message!(
+            "{length} within {count} object(s)",
+            length = attached(12.5, "%"),
+            count = 2,
+        );
+        let both = [one, two].listed(" and ");
+        let (texts, gaps) = worded(&[above, both], &recording);
+        assert_eq!(
+            texts,
+            [
+                "0,50 m über no floor: keine Decke",
+                "zwischen 0,25 m und 0,75 m bei 1 Objekt und 12,5 % bei 2 Objekten"
+            ]
+        );
+        assert!(gaps.is_empty() || gaps.untranslated == BTreeSet::from(["value".to_owned()]));
+    }
+
+    #[test]
+    fn a_text_no_catalogue_knows_stays_and_is_told() {
+        let recording = Recording::start();
+        let unknown = crate::message!("unknown {thing}", thing = 3);
+        let own = authored("the author's words".to_owned());
+        let (texts, gaps) = worded(&[unknown.clone(), own.clone()], &recording);
+        assert_eq!(texts, [unknown.clone(), own]);
+        assert_eq!(
+            gaps.uncatalogued,
+            BTreeSet::from(["unknown {thing}".to_owned(), unknown])
+        );
+    }
+
+    #[test]
+    fn patterns_lose_their_formats() {
+        assert_eq!(catalogued("{a:.3} of {b:length}"), "{a} of {b:length}");
+        assert_eq!(catalogued("a:.3} {b}"), "a:.3} {b}");
+        assert_eq!(precision("{ab:.1} {a:.3}", "a"), Some(3));
+    }
+
+    #[test]
+    fn the_more_specific_pattern_is_kept_in_any_order() {
+        let specific = Note::Pattern("a: {b}".into(), Vec::new());
+        let general = Note::Pattern("{a}: {b}".into(), Vec::new());
+        assert!(specific.precedes(&general) && !general.precedes(&specific));
+    }
+}

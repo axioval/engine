@@ -15,6 +15,7 @@
 //!   false and never a pass.
 //! - A comparison of intervals is decided only when every value they allow
 //!   gives the same answer; a straddling one is not evaluated.
+use axioval_ir::wording;
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -87,7 +88,7 @@ impl Value {
                 let written = parse_whole_unit(unit)?;
                 let coherent = written.coherent(*value);
                 if !coherent.is_finite() {
-                    return Err(format!("`{value}` overflows in coherent units"));
+                    return Err(message!("`{value}` overflows in coherent units", value));
                 }
                 Self::Number {
                     value: Interval::point(coherent),
@@ -211,13 +212,24 @@ impl fmt::Display for Value {
             Self::Null => f.write_str("null"),
             Self::Boolean(value) => write!(f, "{value}"),
             Self::Number { value, unit } => {
+                if wording::recording() {
+                    let (lower, upper) = (value.lower, value.upper);
+                    return f.write_str(&match (value.is_point(), unit.is_plain()) {
+                        (true, true) => wording::number_text(lower),
+                        (true, false) => wording::quantity(lower, unit),
+                        (false, true) => message!("{lower}..{upper}", lower, upper),
+                        (false, false) => {
+                            message!("{lower}..{upper} {unit}", lower, upper, unit)
+                        }
+                    });
+                }
                 if value.is_point() {
                     write!(f, "{}", value.lower)?;
                 } else {
                     write!(f, "{}..{}", value.lower, value.upper)?;
                 }
                 if !unit.is_plain() {
-                    write!(f, " {unit}")?;
+                    write!(f, "{}", message!(" {unit}", unit))?;
                 }
                 Ok(())
             }
@@ -272,32 +284,55 @@ pub enum Reason {
 impl fmt::Display for Reason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Unreadable(why) => write!(f, "cannot be read: {why}"),
+            Self::Unreadable(why) => write!(f, "{}", message!("cannot be read: {why}", why)),
             Self::Straddles { left, right } => {
-                write!(f, "{left} and {right} allow both answers")
+                write!(
+                    f,
+                    "{}",
+                    message!("{left} and {right} allow both answers", left, right)
+                )
             }
             Self::UndecidedCondition(why) => {
-                write!(f, "the branches disagree and the condition {why}")
+                write!(
+                    f,
+                    "{}",
+                    message!("the branches disagree and the condition {why}", why)
+                )
             }
             Self::ZeroDivisor => f.write_str("the divisor may be zero"),
             Self::Overflow => f.write_str("the result is not finite"),
             Self::Domain => f.write_str("the operand lies outside the function's domain"),
             Self::Mismatch(why) => f.write_str(why),
-            Self::InvalidPattern(why) => write!(f, "the pattern is invalid: {why}"),
+            Self::InvalidPattern(why) => {
+                write!(f, "{}", message!("the pattern is invalid: {why}", why))
+            }
             Self::BudgetExhausted => {
                 f.write_str("the rule's expression evaluation budget is spent")
             }
             Self::UndecidedMembers(count) => write!(
                 f,
-                "it depends on {count} member(s) whose membership cannot be decided"
+                "{}",
+                message!(
+                    "it depends on {count} member(s) whose membership cannot be decided",
+                    count
+                )
             ),
             Self::UndecidedExtreme(count) => write!(
                 f,
-                "{count} members may be the extreme, and their values differ"
+                "{}",
+                message!(
+                    "{count} members may be the extreme, and their values differ",
+                    count
+                )
             ),
             Self::UndecidedOrder(earlier, later) => write!(
                 f,
-                "whether {earlier} and {later} follow each other is undecided by their order"
+                "{}",
+                message!(
+                    "whether {earlier} and {later} follow each other is undecided by their order",
+                    earlier,
+                    later
+                )
             ),
         }
     }
@@ -317,8 +352,21 @@ pub struct NotEvaluated {
 impl fmt::Display for NotEvaluated {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.label {
-            Some(label) => write!(f, "`{label}` ({}) {}", self.path, self.reason),
-            None => write!(f, "`{}` {}", self.path, self.reason),
+            Some(label) => write!(
+                f,
+                "{}",
+                message!(
+                    "`{label}` ({path}) {reason}",
+                    label,
+                    path = self.path,
+                    reason = self.reason
+                )
+            ),
+            None => write!(
+                f,
+                "{}",
+                message!("`{path}` {reason}", path = self.path, reason = self.reason)
+            ),
         }
     }
 }
@@ -411,8 +459,12 @@ pub enum ZoneNamed<'a> {
 impl fmt::Display for ZoneNamed<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Id(id) => write!(f, "context zone `{id}`"),
-            Self::StandsIn(kind) => write!(f, "the context zone of kind `{kind}` it stands in"),
+            Self::Id(id) => write!(f, "{}", message!("context zone `{id}`", id)),
+            Self::StandsIn(kind) => write!(
+                f,
+                "{}",
+                message!("the context zone of kind `{kind}` it stands in", kind)
+            ),
         }
     }
 }
@@ -548,14 +600,14 @@ pub trait ExpressionContext {
 
     /// A derived value of the ruleset.
     fn derived(&mut self, name: &str) -> Leaf {
-        Leaf::unreadable(format!("no derived value `{name}` is declared"))
+        Leaf::unreadable(message!("no derived value `{name}` is declared", name))
     }
 
     /// The `column` cell of the most specific row of the table parameter
     /// `table` whose key columns match `keys`.
     fn lookup(&mut self, table: &str, keys: &BTreeMap<String, Value>, column: &str) -> Leaf {
         let _ = (keys, column);
-        Leaf::unreadable(format!("table `{table}` cannot be looked up here"))
+        Leaf::unreadable(message!("table `{table}` cannot be looked up here", table))
     }
 
     /// The rows of the table parameter `table`, handed to `read`, whose
@@ -563,7 +615,7 @@ pub trait ExpressionContext {
     /// through it.
     fn table(&mut self, table: &str, read: &mut dyn FnMut(&[TableRow]) -> Leaf) -> Leaf {
         let _ = read;
-        Leaf::unreadable(format!("table `{table}` cannot be read here"))
+        Leaf::unreadable(message!("table `{table}` cannot be read here", table))
     }
 
     /// The `column` value of the entry of the catalogue `catalogue` whose
@@ -572,7 +624,10 @@ pub trait ExpressionContext {
     /// (naming the key) where no entry has it.
     fn catalogue(&mut self, catalogue: &str, key: &str, column: &str) -> Leaf {
         let _ = (key, column);
-        Leaf::unreadable(format!("catalogue `{catalogue}` cannot be read here"))
+        Leaf::unreadable(message!(
+            "catalogue `{catalogue}` cannot be read here",
+            catalogue
+        ))
     }
 
     /// The `column` value of the entry of the catalogue `catalogue` whose
@@ -580,7 +635,10 @@ pub trait ExpressionContext {
     /// [`ExpressionContext::catalogue`] reads one entry.
     fn catalogue_at(&mut self, catalogue: &str, key: &str, at: &Value, column: &str) -> Leaf {
         let _ = (key, at, column);
-        Leaf::unreadable(format!("catalogue `{catalogue}` cannot be read here"))
+        Leaf::unreadable(message!(
+            "catalogue `{catalogue}` cannot be read here",
+            catalogue
+        ))
     }
 
     /// The value the context zone `zone` names states under `value` (its
@@ -597,15 +655,16 @@ pub trait ExpressionContext {
         value: Option<&str>,
     ) -> Result<(String, Leaf), String> {
         let _ = value;
-        Err(format!("{zone} cannot be read here"))
+        Err(message!("{zone} cannot be read here", zone))
     }
 
     /// What the rule `rule` of the ruleset concluded about the object in
     /// scope, as `read` asks.
     fn rule(&mut self, rule: &str, read: RuleRead) -> Leaf {
         let _ = read;
-        Leaf::unreadable(format!(
-            "the outcomes of rule `{rule}` are not available here"
+        Leaf::unreadable(message!(
+            "the outcomes of rule `{rule}` are not available here",
+            rule
         ))
     }
 
@@ -716,9 +775,9 @@ pub trait ExpressionContext {
             Err(NotEvaluated {
                 path: operand.1.to_owned(),
                 label: None,
-                reason: Reason::Unreadable(format!(
-                    "`{}` is read only within the value of a `pairs`",
-                    if previous { "previous" } else { "next" }
+                reason: Reason::Unreadable(message!(
+                    "`{previous}` is read only within the value of a `pairs`",
+                    previous = if previous { "previous" } else { "next" }
                 )),
             }),
             Vec::new(),
@@ -1060,9 +1119,9 @@ impl Evaluator<'_> {
                     Value::Null => return Ok(Value::Null),
                     Value::Text(key) | Value::Enum(key) => key,
                     other => {
-                        return Err(here(Reason::Mismatch(format!(
-                            "a catalogue key is text, not {}",
-                            other.kind()
+                        return Err(here(Reason::Mismatch(message!(
+                            "a catalogue key is text, not {kind}",
+                            kind = other.kind()
                         ))));
                     }
                 };
@@ -1077,9 +1136,9 @@ impl Evaluator<'_> {
                             Some(position.to_string()),
                         ),
                         other => {
-                            return Err(here(Reason::Mismatch(format!(
-                                "a catalogue's position is a number, not {}",
-                                other.kind()
+                            return Err(here(Reason::Mismatch(message!(
+                                "a catalogue's position is a number, not {kind}",
+                                kind = other.kind()
                             ))));
                         }
                     },
@@ -1290,8 +1349,11 @@ impl Evaluator<'_> {
                     result = Some(match result {
                         None => (value, unit),
                         Some((_, ref own)) if *own != unit => {
-                            return Err(here(Reason::Mismatch(format!(
-                                "`{kind}` compares {own} and {unit}, which differ"
+                            return Err(here(Reason::Mismatch(message!(
+                                "`{kind}` compares {own} and {unit}, which differ",
+                                kind,
+                                own,
+                                unit
                             ))));
                         }
                         Some((current, own)) => {
@@ -1317,8 +1379,10 @@ impl Evaluator<'_> {
                 let (value, unit) = number(&value).map_err(here)?;
                 let (step, step_unit) = number(&step).map_err(here)?;
                 if unit != step_unit {
-                    return Err(here(Reason::Mismatch(format!(
-                        "it rounds {unit} to a step of {step_unit}, which differ"
+                    return Err(here(Reason::Mismatch(message!(
+                        "it rounds {unit} to a step of {step_unit}, which differ",
+                        unit,
+                        step_unit
                     ))));
                 }
                 rounded(&unit, &step_unit).map_err(here)?;
@@ -1349,8 +1413,11 @@ impl Evaluator<'_> {
                 let (step, step_unit) = number(&step).map_err(here)?;
                 if unit != step_unit {
                     let direction = if upward { "up" } else { "down" };
-                    return Err(here(Reason::Mismatch(format!(
-                        "it rounds {unit} {direction} to a step of {step_unit}, which differ"
+                    return Err(here(Reason::Mismatch(message!(
+                        "it rounds {unit} {direction} to a step of {step_unit}, which differ",
+                        unit,
+                        direction,
+                        step_unit
                     ))));
                 }
                 rounded(&unit, &step_unit).map_err(here)?;
@@ -1384,8 +1451,11 @@ impl Evaluator<'_> {
                 let (value, own) = number(&value).map_err(here)?;
                 let (_, target) = parse_unit(unit).map_err(|why| here(Reason::Mismatch(why)))?;
                 if own != target {
-                    return Err(here(Reason::Mismatch(format!(
-                        "`inUnit` restates {own} in `{unit}`, which is {target}"
+                    return Err(here(Reason::Mismatch(message!(
+                        "`inUnit` restates {own} in `{unit}`, which is {target}",
+                        own,
+                        unit,
+                        target
                     ))));
                 }
                 Ok(Value::Number { value, unit: own })
@@ -1400,8 +1470,10 @@ impl Evaluator<'_> {
                 let (y, y_unit) = number(&y).map_err(here)?;
                 let (x, x_unit) = number(&x).map_err(here)?;
                 if y_unit != x_unit {
-                    return Err(here(Reason::Mismatch(format!(
-                        "`atan2` takes {y_unit} and {x_unit}, which differ"
+                    return Err(here(Reason::Mismatch(message!(
+                        "`atan2` takes {y_unit} and {x_unit}, which differ",
+                        y_unit,
+                        x_unit
                     ))));
                 }
                 let value =
@@ -1597,7 +1669,11 @@ impl Evaluator<'_> {
                         chosen: chosen
                             .iter()
                             .map(|(earlier, later)| {
-                                format!("{} → {}", members[*earlier].name, members[*later].name)
+                                message!(
+                                    "{earlier} → {later}",
+                                    earlier = members[*earlier].name,
+                                    later = members[*later].name
+                                )
                             })
                             .collect(),
                     },
@@ -1652,9 +1728,9 @@ impl Evaluator<'_> {
                         Value::Null => null = true,
                         Value::Text(part) | Value::Enum(part) => text.push_str(&part),
                         other => {
-                            return Err(here(Reason::Mismatch(format!(
-                                "`concat` joins text, not {}",
-                                other.kind()
+                            return Err(here(Reason::Mismatch(message!(
+                                "`concat` joins text, not {kind}",
+                                kind = other.kind()
                             ))));
                         }
                     }
@@ -1669,9 +1745,10 @@ impl Evaluator<'_> {
                     Value::Null => return Ok(Value::Null),
                     Value::Text(text) | Value::Enum(text) => text,
                     other => {
-                        return Err(here(Reason::Mismatch(format!(
-                            "`{kind}` takes text, not {}",
-                            other.kind()
+                        return Err(here(Reason::Mismatch(message!(
+                            "`{kind}` takes text, not {kind_2}",
+                            kind,
+                            kind_2 = other.kind()
                         ))));
                     }
                 };
@@ -1746,7 +1823,10 @@ impl Evaluator<'_> {
             other => Err(fail(
                 operand,
                 path,
-                Reason::Mismatch(format!("a truth is needed, not {}", other.kind())),
+                Reason::Mismatch(message!(
+                    "a truth is needed, not {kind}",
+                    kind = other.kind()
+                )),
             )),
         }
     }
@@ -1844,9 +1924,9 @@ fn truth_value(truth: Option<bool>) -> Value {
 fn number(value: &Value) -> Result<(Interval, Unit), Reason> {
     match value {
         Value::Number { value, unit } => Ok((*value, unit.clone())),
-        other => Err(Reason::Mismatch(format!(
-            "a number is needed, not {}",
-            other.kind()
+        other => Err(Reason::Mismatch(message!(
+            "a number is needed, not {kind}",
+            kind = other.kind()
         ))),
     }
 }
@@ -1866,9 +1946,11 @@ fn arithmetic(expression: &Expression, left: &Value, right: &Value) -> Result<Va
         if left_unit == right_unit {
             Ok(left_unit.clone())
         } else {
-            Err(Reason::Mismatch(format!(
-                "`{}` takes {left_unit} and {right_unit}, which differ",
-                expression.kind()
+            Err(Reason::Mismatch(message!(
+                "`{kind}` takes {left_unit} and {right_unit}, which differ",
+                kind = expression.kind(),
+                left_unit,
+                right_unit
             )))
         }
     };
@@ -1902,8 +1984,10 @@ fn unary(expression: &Expression, value: Interval, unit: &Unit) -> Result<Value,
         if *unit == Unit::RADIAN {
             Ok(())
         } else {
-            Err(Reason::Mismatch(format!(
-                "`{kind}` takes a plane angle, not {unit}"
+            Err(Reason::Mismatch(message!(
+                "`{kind}` takes a plane angle, not {unit}",
+                kind,
+                unit
             )))
         }
     };
@@ -1928,7 +2012,7 @@ fn unary(expression: &Expression, value: Interval, unit: &Unit) -> Result<Value,
             value: value.sqrt().map_err(interval_reason)?,
             unit: unit
                 .sqrt()
-                .ok_or_else(|| Reason::Mismatch(format!("{unit} has no square root")))?,
+                .ok_or_else(|| Reason::Mismatch(message!("{unit} has no square root", unit)))?,
         },
         Expression::Sin { .. } => {
             angle()?;
@@ -1949,9 +2033,11 @@ fn unary(expression: &Expression, value: Interval, unit: &Unit) -> Result<Value,
                 Unit::NONE
             };
             if *unit != expected {
-                return Err(Reason::Mismatch(format!(
-                    "a slope stated as {} is {expected}, not {unit}",
-                    slope_name(*from)
+                return Err(Reason::Mismatch(message!(
+                    "a slope stated as {from} is {expected}, not {unit}",
+                    from = slope_name(*from),
+                    expected,
+                    unit
                 )));
             }
             let hundred = Interval::point(100.0);
@@ -1983,9 +2069,14 @@ fn restated(value: Interval, unit: &str) -> String {
     let shown = |coherent: f64| crate::decimal::in_unit(coherent, scale);
     let unit = unit.trim();
     if value.is_point() {
-        format!("{} {unit}", shown(value.lower))
+        axioval_ir::wording::quantity(shown(value.lower), unit)
     } else {
-        format!("{}..{} {unit}", shown(value.lower), shown(value.upper))
+        message!(
+            "{lower}..{upper} {unit}",
+            lower = shown(value.lower),
+            upper = shown(value.upper),
+            unit
+        )
     }
 }
 
@@ -2050,11 +2141,11 @@ fn decided(
         _ => None,
     };
     let mismatch = || {
-        Reason::Mismatch(format!(
-            "`{}` does not compare {} with {}",
-            operator_name(operator),
-            left.kind(),
-            right.kind()
+        Reason::Mismatch(message!(
+            "`{operator}` does not compare {kind} with {kind_2}",
+            operator = operator_name(operator),
+            kind = left.kind(),
+            kind_2 = right.kind()
         ))
     };
     let Some(order) = shared::Order::of(operator) else {
@@ -2093,9 +2184,11 @@ fn decided(
             },
         ) => {
             if left_unit != right_unit {
-                return Err(Reason::Mismatch(format!(
-                    "`{}` compares {left_unit} with {right_unit}, which differ",
-                    operator_name(operator)
+                return Err(Reason::Mismatch(message!(
+                    "`{operator}` compares {left_unit} with {right_unit}, which differ",
+                    operator = operator_name(operator),
+                    left_unit,
+                    right_unit
                 )));
             }
             let unit = left_unit.compared(right_unit).map_err(Reason::Mismatch)?;

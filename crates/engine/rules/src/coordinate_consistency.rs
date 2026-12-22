@@ -14,6 +14,7 @@
 //! comparison decides whether a host may put several sources' geometry into
 //! one frame ([`CoordinateConsistency::shares_frame`]).
 
+use axioval_ir::wording::Listed as _;
 use std::sync::LazyLock;
 
 use axioval_engine::template::Template;
@@ -67,8 +68,9 @@ impl CoordinateTolerance {
             ("scale", scale),
         ] {
             if !value.is_finite() || value < 0.0 {
-                return Err(format!(
-                    "the {name} tolerance must be finite and not negative"
+                return Err(message!(
+                    "the {name} tolerance must be finite and not negative",
+                    name
                 ));
             }
         }
@@ -133,7 +135,7 @@ impl CoordinateConsistency {
             .map(|(_, reason)| reason.as_str())
             .collect();
         if !blocking.is_empty() {
-            return Err(blocking.join("; "));
+            return Err(blocking.listed("; "));
         }
         match self.georeferenced {
             (true, false) => Err("only the reference states a map conversion".into()),
@@ -170,9 +172,9 @@ pub(crate) fn world_frames(
 ) -> Compared<(f64, f64)> {
     match (reference.world(), other.world()) {
         (Some(a), Some(b)) => Compared::Both(frame_apart(a, b)),
-        (a, b) => Compared::Unknown(format!(
-            "the world frame is {}",
-            one_sided(a.is_some(), b.is_some())
+        (a, b) => Compared::Unknown(message!(
+            "the world frame is {is_some}",
+            is_some = one_sided(a.is_some(), b.is_some())
         )),
     }
 }
@@ -185,9 +187,9 @@ pub(crate) fn true_norths(
     match (reference.true_north(), other.true_north()) {
         (Some(a), Some(b)) => Compared::Both(plan_angle(a, b)),
         (None, None) => Compared::Neither,
-        (a, b) => Compared::Unknown(format!(
-            "true north is {}",
-            one_sided(a.is_some(), b.is_some())
+        (a, b) => Compared::Unknown(message!(
+            "true north is {is_some}",
+            is_some = one_sided(a.is_some(), b.is_some())
         )),
     }
 }
@@ -200,15 +202,16 @@ pub(crate) fn sites(
     match (reference.site(), other.site()) {
         (SitePlacement::Stated(a), SitePlacement::Stated(b)) => Compared::Both(frame_apart(a, b)),
         (SitePlacement::Absent, SitePlacement::Absent) => Compared::Neither,
-        (SitePlacement::Unknown(reason), _) => Compared::Unknown(format!(
-            "the reference's site placement is unknown: {reason}"
+        (SitePlacement::Unknown(reason), _) => Compared::Unknown(message!(
+            "the reference's site placement is unknown: {reason}",
+            reason
         )),
         (_, SitePlacement::Unknown(reason)) => {
-            Compared::Unknown(format!("the site placement is unknown: {reason}"))
+            Compared::Unknown(message!("the site placement is unknown: {reason}", reason))
         }
-        (a, _) => Compared::Unknown(format!(
-            "a site is {}",
-            one_sided(
+        (a, _) => Compared::Unknown(message!(
+            "a site is {matches}",
+            matches = one_sided(
                 matches!(a, SitePlacement::Stated(_)),
                 !matches!(a, SitePlacement::Stated(_))
             )
@@ -275,7 +278,7 @@ pub fn compare_coordinate_systems(
     match true_norths(reference, other) {
         Compared::Both(angle) if angle > tolerance.angle_radians => result.differences.push((
             CoordinateAspect::TrueNorth,
-            format!("true north turned by {}", degrees(angle)),
+            message!("true north turned by {angle}", angle = degrees(angle)),
         )),
         Compared::Unknown(reason) => result.unknown.push((CoordinateAspect::TrueNorth, reason)),
         _ => {}
@@ -302,11 +305,11 @@ fn one_sided(reference: bool, other: bool) -> &'static str {
 }
 
 fn metres(value: f64) -> String {
-    format!("{value:.4} m")
+    axioval_ir::wording::quantity(format!("{value:.4}"), "m")
 }
 
 fn degrees(radians: f64) -> String {
-    format!("{:.4}°", radians.to_degrees())
+    axioval_ir::wording::attached(format!("{:.4}", radians.to_degrees()), "°")
 }
 
 fn frames(
@@ -325,14 +328,16 @@ fn frames(
         }
     };
     if shift > tolerance.length_metres {
-        result
-            .differences
-            .push((aspect, format!("{name} moved by {}", metres(shift))));
+        result.differences.push((
+            aspect,
+            message!("{name} moved by {shift}", name, shift = metres(shift)),
+        ));
     }
     if turn > tolerance.angle_radians {
-        result
-            .differences
-            .push((aspect, format!("{name} turned by {}", degrees(turn))));
+        result.differences.push((
+            aspect,
+            message!("{name} turned by {turn}", name, turn = degrees(turn)),
+        ));
     }
 }
 
@@ -348,7 +353,11 @@ fn maps(
         let name = |map: &MapConversion| map.target().unwrap_or("(unnamed)").to_owned();
         result.differences.push((
             aspect,
-            format!("map target `{}` instead of `{}`", name(b), name(a)),
+            message!(
+                "map target `{name}` instead of `{name_2}`",
+                name = name(b),
+                name_2 = name(a)
+            ),
         ));
     }
     match compared.shift {
@@ -365,7 +374,11 @@ fn maps(
             };
             result.differences.push((
                 aspect,
-                format!("map offset moved by {}{default}", metres(shift)),
+                message!(
+                    "map offset moved by {shift}{default}",
+                    shift = metres(shift),
+                    default
+                ),
             ));
         }
         Compared::Unknown(reason) => result.unknown.push((aspect, reason)),
@@ -374,13 +387,20 @@ fn maps(
     if compared.turn > tolerance.angle_radians {
         result.differences.push((
             aspect,
-            format!("map rotation turned by {}", degrees(compared.turn)),
+            message!(
+                "map rotation turned by {turn}",
+                turn = degrees(compared.turn)
+            ),
         ));
     }
     if compared.scale > tolerance.scale {
         result.differences.push((
             aspect,
-            format!("map scale {} instead of {}", b.scale(), a.scale()),
+            message!(
+                "map scale {scale} instead of {scale_2}",
+                scale = b.scale(),
+                scale_2 = a.scale()
+            ),
         ));
     }
 }
@@ -454,9 +474,9 @@ pub(crate) fn reference_source(
     if all.len() < 2 {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!(
-                "the run checks {} source(s); coordinate consistency compares at least two",
-                all.len()
+            message!(
+                "the run checks {all_count} source(s); coordinate consistency compares at least two",
+                all_count = all.len()
             ),
         ));
     }
@@ -483,23 +503,29 @@ pub(crate) fn reference_source(
                 Err(found) if found.is_empty() && undeclared > 0 => {
                     return Err((
                         NotEvaluatedReason::NotRecorded,
-                        format!(
-                            "no source declares discipline `{discipline}`, and {undeclared} declare none"
+                        message!(
+                            "no source declares discipline `{discipline}`, and {undeclared} declare none",
+                            discipline,
+                            undeclared
                         ),
                     ));
                 }
                 Err(found) if found.is_empty() => {
                     return Err((
                         NotEvaluatedReason::IncompleteEvidence,
-                        format!("no source of discipline `{discipline}` is checked"),
+                        message!(
+                            "no source of discipline `{discipline}` is checked",
+                            discipline
+                        ),
                     ));
                 }
                 Err(found) => {
                     return Err((
                         NotEvaluatedReason::InvalidEvidence,
-                        format!(
-                            "{} sources declare discipline `{discipline}`; the reference is one",
-                            found.len()
+                        message!(
+                            "{found_count} sources declare discipline `{discipline}`; the reference is one",
+                            found_count = found.len(),
+                            discipline
                         ),
                     ));
                 }

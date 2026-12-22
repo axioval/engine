@@ -28,6 +28,7 @@
 //! answer reaching an element with an open end cites the port, so a
 //! fixture reaching no collector is found through its open outlet.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::{Arc, Mutex};
 
@@ -50,13 +51,13 @@ pub const FLOW_RELATIONSHIP: &str = "axioval:derived.flow";
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum NetworkServiceError {
     /// The service holds no such source.
-    #[error("no distribution network service covers source `{0}`")]
+    #[error("{}", message!("no distribution network service covers source `{value}`", value = _0))]
     UncoveredSource(SourceId),
     /// The source states its network in a way that cannot be read exactly.
-    #[error("the distribution network cannot be read: {0}")]
+    #[error("{}", message!("the distribution network cannot be read: {value}", value = _0))]
     Unavailable(String),
     /// The answer is no complete, exact network of the source asked for.
-    #[error("the distribution network answer is invalid: {0}")]
+    #[error("{}", message!("the distribution network answer is invalid: {value}", value = _0))]
     Invalid(String),
 }
 
@@ -104,9 +105,10 @@ impl DistributionNetworkServiceHandle {
     pub fn network(&self, source: &SourceId) -> Result<DistributionNetwork, NetworkServiceError> {
         let network = self.0.network(source)?;
         if network.source() != source {
-            return Err(NetworkServiceError::Invalid(format!(
-                "asked for `{source}`, answered for `{}`",
-                network.source()
+            return Err(NetworkServiceError::Invalid(message!(
+                "asked for `{source}`, answered for `{source_2}`",
+                source,
+                source_2 = network.source()
             )));
         }
         Ok(network)
@@ -158,6 +160,7 @@ pub type Reached = (BTreeSet<ObjectId>, Vec<Evidence>);
 impl FlowGraph {
     /// Joins a source's ports and connections into its element graph.
     #[must_use]
+    #[allow(clippy::too_many_lines)]
     pub fn build(network: &DistributionNetwork) -> Self {
         let mut graph = Self {
             evidence: network.evidence().to_vec(),
@@ -171,11 +174,12 @@ impl FlowGraph {
         let owner = |port: &ObjectId| -> Result<ObjectId, String> {
             match ports.get(port).map(|port| port.elements.as_slice()) {
                 Some([element]) => Ok(element.clone()),
-                Some([]) | None => Err(format!("port {port} belongs to no element")),
-                Some(several) => Err(format!(
-                    "port {port} belongs to {} elements ({})",
-                    several.len(),
-                    joined(several)
+                Some([]) | None => Err(message!("port {port} belongs to no element", port)),
+                Some(several) => Err(message!(
+                    "port {port} belongs to {several_count} elements ({several})",
+                    port,
+                    several_count = several.len(),
+                    several = joined(several)
                 )),
             }
         };
@@ -188,17 +192,21 @@ impl FlowGraph {
                 (Ok(from), Ok(to)) if from != to => (from, to),
                 (Ok(element), Ok(_)) => {
                     graph.broken.entry(element.clone()).or_insert_with(|| {
-                        format!(
-                            "ports {} and {} connect {element} to itself",
-                            connection.relating, connection.related
+                        message!(
+                            "ports {relating} and {related} connect {element} to itself",
+                            relating = connection.relating,
+                            related = connection.related,
+                            element
                         )
                     });
                     continue;
                 }
                 (Ok(element), Err(why)) | (Err(why), Ok(element)) => {
                     graph.broken.entry(element.clone()).or_insert_with(|| {
-                        format!(
-                            "{element} is connected to a port where the network is unknown: {why}"
+                        message!(
+                            "{element} is connected to a port where the network is unknown: {why}",
+                            element,
+                            why
                         )
                     });
                     continue;
@@ -333,7 +341,10 @@ impl FlowGraph {
             let mut members: Vec<ObjectId> =
                 component.iter().map(|at| nodes[*at].clone()).collect();
             members.sort();
-            let why = format!("flow runs in a cycle through {}", joined(&members));
+            let why = message!(
+                "flow runs in a cycle through {members}",
+                members = joined(&members)
+            );
             for member in members {
                 self.cyclic.insert(member, why.clone());
             }
@@ -390,8 +401,10 @@ impl FlowGraph {
                 return Err(why.clone());
             }
             if directed && let Some(why) = self.cyclic.get(&current) {
-                return Err(format!(
-                    "the flow direction at {current} is undecided: {why}"
+                return Err(message!(
+                    "the flow direction at {current} is undecided: {why}",
+                    current,
+                    why
                 ));
             }
             for (port, cited) in self.open.get(&current).into_iter().flatten() {
@@ -407,9 +420,11 @@ impl FlowGraph {
                     | (Flow::Out, TraversalDirection::Forward)
                     | (Flow::In, TraversalDirection::Backward) => true,
                     (Flow::Undecided(why), _) => {
-                        return Err(format!(
-                            "the flow direction between {current} and {} is undecided: {why}",
-                            edge.other
+                        return Err(message!(
+                            "the flow direction between {current} and {other} is undecided: {why}",
+                            current,
+                            other = edge.other,
+                            why
                         ));
                     }
                     _ => false,
@@ -445,13 +460,13 @@ fn direction(
         (Some(FlowDirection::Sink), Some(FlowDirection::Source)) => Ok(false),
         _ => {
             let shown = |port: &ObjectId, flow: Option<FlowDirection>| match flow {
-                Some(flow) => format!("{port} is {}", flow.name()),
-                None => format!("{port} states no flow direction"),
+                Some(flow) => message!("{port} is {flow}", port, flow = flow.name()),
+                None => message!("{port} states no flow direction", port),
             };
-            Err(format!(
-                "of the connected ports, {} and {}",
-                shown(relating, first),
-                shown(related, second)
+            Err(message!(
+                "of the connected ports, {relating} and {second}",
+                relating = shown(relating, first),
+                second = shown(related, second)
             ))
         }
     }
@@ -462,7 +477,7 @@ fn joined(objects: &[ObjectId]) -> String {
         .iter()
         .map(ToString::to_string)
         .collect::<Vec<_>>()
-        .join(", ")
+        .listed(", ")
 }
 
 /// Installs `axioval:derived.flow` over the run's relationship service,
@@ -567,7 +582,11 @@ impl FlowRelationships {
             graph
                 .reach(anchor, *direction, *follow_chain)
                 .map_err(|why| {
-                    RelationshipSelectionError::Unavailable(format!("from {anchor}: {why}"))
+                    RelationshipSelectionError::Unavailable(message!(
+                        "from {anchor}: {why}",
+                        anchor,
+                        why
+                    ))
                 })?;
         let candidates = request
             .candidate_universe()

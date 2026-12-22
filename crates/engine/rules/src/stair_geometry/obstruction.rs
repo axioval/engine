@@ -96,28 +96,20 @@ pub(super) fn obstruction(
                 continue;
             }
             let (over, evidence) = overlaps(proximity, rail, surface);
-            let named = format!("handrail {rail} of the ramp");
+            let named = message!("handrail {rail} of the ramp", rail);
             match (over, *member) {
                 (Tri::No, _) => {}
                 (Tri::Sure, Tri::Sure) => checks.push((
-                    Check::Fail(format!(
-                        "{named} reaches over the accessible surface {surface} in plan"
-                    )),
+                    Check::Fail(message!("{named} reaches over the accessible surface {surface} in plan", named, surface)),
                     evidence.into_iter().collect(),
                     vec![rail.clone(), surface.clone()],
                 )),
                 (Tri::Sure, _) => open.push((
-                    format!(
-                        "rail {rail} reaches over the accessible surface {surface} in plan, \
-                         but whether it is joined to the ramp's handrail is not decided"
-                    ),
+                    message!("rail {rail} reaches over the accessible surface {surface} in plan, but whether it is joined to the ramp's handrail is not decided", rail, surface),
                     evidence,
                 )),
                 (Tri::Maybe, _) => open.push((
-                    format!(
-                        "whether {named} reaches over the accessible surface {surface} in plan \
-                         is not decided"
-                    ),
+                    message!("whether {named} reaches over the accessible surface {surface} in plan is not decided", named, surface),
                     evidence,
                 )),
             }
@@ -133,8 +125,9 @@ pub(super) fn obstruction(
             (false, true) => "a surface the selection could not decide may lie under one",
         };
         return vec![(
-            Check::Undecided(format!(
-                "no rail of the ramp reaches over a selected accessible surface, but {pending}"
+            Check::Undecided(message!(
+                "no rail of the ramp reaches over a selected accessible surface, but {pending}",
+                pending
             )),
             vec![],
             vec![],
@@ -194,7 +187,7 @@ fn members(
     let mut members: BTreeMap<ObjectId, Tri> = BTreeMap::new();
     let total = runs.len();
     for (index, run) in runs.iter().enumerate() {
-        let label = format!("run {} of {total}", index + 1);
+        let label = message!("run {index} of {total}", index = index + 1, total);
         #[cfg(not(feature = "parity-reference"))]
         let _ = run;
         let along = handrails::Along {

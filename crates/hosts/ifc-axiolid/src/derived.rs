@@ -152,8 +152,9 @@ pub(crate) fn validate(
     tolerance: f64,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
     if !tolerance.is_finite() || tolerance < 0.0 {
-        return Err(format!(
-            "the derived-source tolerance must be finite and not negative, not {tolerance}"
+        return Err(message!(
+            "the derived-source tolerance must be finite and not negative, not {tolerance}",
+            tolerance
         )
         .into());
     }
@@ -161,26 +162,25 @@ pub(crate) fn validate(
     for (copy, original) in declared {
         for source in [copy, original] {
             if session.snapshot(source).is_none() {
-                return Err(format!(
-                    "derived-source declaration names `{source}`, which the session does not hold"
+                return Err(message!(
+                    "derived-source declaration names `{source}`, which the session does not hold",
+                    source
                 )
                 .into());
             }
         }
         if copy == original {
-            return Err(format!("`{copy}` is declared derived from itself").into());
+            return Err(message!("`{copy}` is declared derived from itself", copy).into());
         }
         if !derived.insert(copy) {
-            return Err(format!("`{copy}` is declared derived from two sources").into());
+            return Err(message!("`{copy}` is declared derived from two sources", copy).into());
         }
     }
     if let Some((_, original)) = declared
         .iter()
         .find(|(_, original)| derived.contains(original))
     {
-        return Err(format!(
-            "`{original}` is declared derived and also the original of another source; declare each derived source from the original directly"
-        )
+        return Err(message!("`{original}` is declared derived and also the original of another source; declare each derived source from the original directly", original)
         .into());
     }
     Ok(())
@@ -425,10 +425,7 @@ pub(crate) fn supersede(
                 by: original.clone(),
                 reason: SupersessionReason::new(
                     by.kind(),
-                    format!(
-                        "a copy of {original} kept by the derived source `{}`, its body the original's within {tolerance} m",
-                        derived.source,
-                    ),
+                    message!("a copy of {original} kept by the derived source `{source}`, its body the original's within {tolerance} m", original, source = derived.source, tolerance),
                 ),
             });
             outcome.matches.push(DerivedMatch {

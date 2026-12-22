@@ -37,7 +37,7 @@ pub enum EnvelopeMembershipError {
     /// A bounding object's body is not known and nothing says where it
     /// lies, so it might bound the envelope anywhere (#509). Names the
     /// object and the cause.
-    #[error("envelope membership was not derived: {0}")]
+    #[error("{}", message!("envelope membership was not derived: {value}", value = _0))]
     Unbounded(String),
     /// The requested derivation is not supported by this source.
     #[error("requested envelope derivation is not supported by this source")]

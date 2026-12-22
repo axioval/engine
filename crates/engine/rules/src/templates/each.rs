@@ -518,13 +518,20 @@ pub(super) fn run(
         Ok(None) => {
             return CapabilityEvaluation::not_evaluated(
                 NotEvaluatedReason::InvalidDeclaration,
-                format!("{}: the form judges no members", plan.template.name),
+                message!(
+                    "{template}: the form judges no members",
+                    template = plan.template.name
+                ),
             );
         }
         Err((reason, message)) => {
             return CapabilityEvaluation::not_evaluated(
                 reason,
-                format!("{}: {message}", plan.template.name),
+                message!(
+                    "{template}: {message}",
+                    template = plan.template.name,
+                    message
+                ),
             );
         }
     };

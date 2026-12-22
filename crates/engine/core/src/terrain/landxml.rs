@@ -9,6 +9,7 @@
 //! grid definition and a face naming a point the surface lacks are
 //! refused, never guessed.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::HashMap;
 
 use super::{TerrainError, TerrainFrame, TerrainKind, TerrainSurface};
@@ -92,7 +93,9 @@ impl Document {
                         .iter()
                         .find(|(known, _)| known == linear)
                         .map(|(_, metres)| *metres)
-                        .ok_or_else(|| format!("the linear unit `{linear}` is not supported"))?;
+                        .ok_or_else(|| {
+                            message!("the linear unit `{linear}` is not supported", linear)
+                        })?;
                     self.unit = Some(metres);
                 }
             }
@@ -142,33 +145,35 @@ impl Document {
             .ok_or_else(|| "a point or face lies outside any surface".to_owned())?;
         let values: Vec<&str> = self.text.split_whitespace().collect();
         if element == "P" {
-            let id =
-                id.ok_or_else(|| format!("surface `{}`: a point states no `id`", read.name))?;
+            let id = id.ok_or_else(|| {
+                message!("surface `{read}`: a point states no `id`", read = read.name)
+            })?;
             let numbers: Option<Vec<f64>> = values.iter().map(|value| value.parse().ok()).collect();
             let Some([northing, easting, elevation]) = numbers
                 .as_deref()
                 .and_then(|numbers| <[f64; 3]>::try_from(numbers).ok())
             else {
-                return Err(format!(
-                    "surface `{}`: point `{id}` is not three numbers (northing, easting, \
-                     elevation)",
-                    read.name
+                return Err(message!(
+                    "surface `{read}`: point `{id}` is not three numbers (northing, easting, elevation)",
+                    read = read.name,
+                    id
                 ));
             };
             let index = u32::try_from(read.points.len())
                 .map_err(|_| "the surface has too many points".to_owned())?;
             if read.ids.insert(id.clone(), index).is_some() {
-                return Err(format!(
-                    "surface `{}`: point `{id}` is stated twice",
-                    read.name
+                return Err(message!(
+                    "surface `{read}`: point `{id}` is stated twice",
+                    read = read.name,
+                    id
                 ));
             }
             read.points.push([easting, northing, elevation]);
         } else if !invisible {
             let [a, b, c] = values[..] else {
-                return Err(format!(
-                    "surface `{}`: a face does not name three points",
-                    read.name
+                return Err(message!(
+                    "surface `{read}`: a face does not name three points",
+                    read = read.name
                 ));
             };
             read.faces.push([a.to_owned(), b.to_owned(), c.to_owned()]);
@@ -183,24 +188,26 @@ impl Document {
             .iter()
             .map(|read| format!("`{}`", read.name))
             .collect::<Vec<_>>()
-            .join(", ");
+            .listed(", ");
         let index = match wanted {
             Some(wanted) => self
                 .surfaces
                 .iter()
                 .position(|read| read.name == wanted)
                 .ok_or_else(|| {
-                    TerrainError::Unreadable(format!(
-                        "the file has no surface `{wanted}`; it has {}",
-                        if names.is_empty() { "none" } else { &names }
+                    TerrainError::Unreadable(message!(
+                        "the file has no surface `{wanted}`; it has {names}",
+                        wanted,
+                        names = if names.is_empty() { "none" } else { &names }
                     ))
                 })?,
             None => match self.surfaces.len() {
                 0 => return Err(TerrainError::Unreadable("the file has no surface".into())),
                 1 => 0,
                 _ => {
-                    return Err(TerrainError::Unreadable(format!(
-                        "the file has several surfaces ({names}); name one as FILE#SURFACE"
+                    return Err(TerrainError::Unreadable(message!(
+                        "the file has several surfaces ({names}); name one as FILE#SURFACE",
+                        names
                     )));
                 }
             },
@@ -208,13 +215,14 @@ impl Document {
         let read = self.surfaces.swap_remove(index);
         match read.surface_type.as_deref() {
             Some(kind) if kind.eq_ignore_ascii_case("TIN") => Ok(read),
-            Some(other) => Err(TerrainError::Unreadable(format!(
-                "surface `{}` is a `{other}` surface, not a TIN",
-                read.name
+            Some(other) => Err(TerrainError::Unreadable(message!(
+                "surface `{read}` is a `{other}` surface, not a TIN",
+                read = read.name,
+                other
             ))),
-            None => Err(TerrainError::Unreadable(format!(
-                "surface `{}` states no definition type",
-                read.name
+            None => Err(TerrainError::Unreadable(message!(
+                "surface `{read}` states no definition type",
+                read = read.name
             ))),
         }
     }
@@ -229,9 +237,10 @@ impl Read {
                 let mut corners = [0u32; 3];
                 for (slot, id) in corners.iter_mut().zip(face) {
                     *slot = *self.ids.get(id).ok_or_else(|| {
-                        TerrainError::Unreadable(format!(
-                            "surface `{}`: a face names point `{id}`, which it does not state",
-                            self.name
+                        TerrainError::Unreadable(message!(
+                            "surface `{name}`: a face names point `{id}`, which it does not state",
+                            name = self.name,
+                            id
                         ))
                     })?;
                 }

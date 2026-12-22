@@ -6,6 +6,7 @@
 //! refuses a bound call by them, and the authoring catalogue lists them, so the
 //! three cannot differ.
 
+use crate::wording::Listed as _;
 use std::collections::BTreeSet;
 
 use serde::Serialize;
@@ -273,7 +274,7 @@ impl MeasuredCall {
             Some(need) => Err(MeasuredError::Invalid {
                 name: self.descriptor.name.to_owned(),
                 key: need.parameter.to_owned(),
-                detail: format!("it is taken only with `{}`", need.needs),
+                detail: message!("it is taken only with `{needs}`", needs = need.needs),
             }),
         }
     }
@@ -380,14 +381,14 @@ fn check(
     Err(MeasuredError::Invalid {
         name,
         key: (*named.last().unwrap_or(&"")).to_owned(),
-        detail: format!(
-            "it is stated beside {}; state only {}",
-            named[..named.len().saturating_sub(1)]
+        detail: message!(
+            "it is stated beside {key}; state only {alternatives}",
+            key = named[..named.len().saturating_sub(1)]
                 .iter()
                 .map(|key| format!("`{key}`"))
                 .collect::<Vec<_>>()
-                .join(" and "),
-            listed(alternatives)
+                .listed(" and "),
+            alternatives = listed(alternatives)
         ),
     })
 }
@@ -401,13 +402,13 @@ fn listed(alternatives: &[impl AsRef<[&'static str]>]) -> String {
                 .iter()
                 .map(|key| format!("`{key}`"))
                 .collect::<Vec<_>>()
-                .join(" with ")
+                .listed(" with ")
         })
         .collect();
     match each.as_slice() {
         [] => String::new(),
         [one] => one.clone(),
-        [first @ .., last] => format!("{} or {last}", first.join(", ")),
+        [first @ .., last] => message!("{first} or {last}", first = first.listed(", "), last),
     }
 }
 

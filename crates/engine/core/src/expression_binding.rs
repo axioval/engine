@@ -54,15 +54,15 @@ impl TypeEnvironment for RuleEnvironment<'_> {
         let value = self
             .parameters
             .get(name)
-            .ok_or_else(|| format!("the rule has no parameter `{name}`"))?;
-        value_type(value).ok_or_else(|| format!("parameter `{name}` is no single value"))
+            .ok_or_else(|| message!("the rule has no parameter `{name}`", name))?;
+        value_type(value).ok_or_else(|| message!("parameter `{name}` is no single value", name))
     }
 
     fn derived(&self, name: &str) -> Result<Type, String> {
         self.values
             .get(name)
             .cloned()
-            .ok_or_else(|| format!("the ruleset derives no value `{name}`"))
+            .ok_or_else(|| message!("the ruleset derives no value `{name}`", name))
     }
 
     fn lookup(&self, table: &str, column: &str) -> Result<(BTreeMap<String, Type>, Type), String> {
@@ -70,7 +70,7 @@ impl TypeEnvironment for RuleEnvironment<'_> {
             .declared
             .get(table)
             .filter(|declared| declared.kind == ParameterKind::Table)
-            .ok_or_else(|| format!("the rule has no table parameter `{table}`"))?;
+            .ok_or_else(|| message!("the rule has no table parameter `{table}`", table))?;
         let columns: BTreeMap<String, Type> = declared
             .columns
             .iter()
@@ -84,7 +84,7 @@ impl TypeEnvironment for RuleEnvironment<'_> {
         let result = columns
             .get(column)
             .cloned()
-            .ok_or_else(|| format!("table `{table}` has no column `{column}`"))?;
+            .ok_or_else(|| message!("table `{table}` has no column `{column}`", table, column))?;
         Ok((columns, result))
     }
 
@@ -94,7 +94,10 @@ impl TypeEnvironment for RuleEnvironment<'_> {
 
     fn catalogue_ranges(&self, catalogue: &str) -> Result<Option<Type>, String> {
         if !self.catalogues.contains_key(catalogue) {
-            return Err(format!("the ruleset declares no catalogue `{catalogue}`"));
+            return Err(message!(
+                "the ruleset declares no catalogue `{catalogue}`",
+                catalogue
+            ));
         }
         Ok(self.ranges.get(catalogue).cloned())
     }
@@ -163,10 +166,17 @@ fn references(name: &str, parameters: &BTreeMap<String, ParameterValue>) -> Resu
         else {
             continue;
         };
-        let stated = || format!("`{}` parameter `{key}` names `@{parameter}`", call.name());
-        let value = parameters
-            .get(parameter)
-            .ok_or_else(|| format!("{}, which the rule does not state", stated()))?;
+        let stated = || {
+            message!(
+                "`{call}` parameter `{key}` names `@{parameter}`",
+                call = call.name(),
+                key,
+                parameter
+            )
+        };
+        let value = parameters.get(parameter).ok_or_else(|| {
+            message!("{stated}, which the rule does not state", stated = stated())
+        })?;
         let length = Unit::of(Some(QuantityDimension::Length));
         let (fits, what) = match reference {
             ParameterReference::Length => (
@@ -227,7 +237,11 @@ fn references(name: &str, parameters: &BTreeMap<String, ParameterValue>) -> Resu
             ),
         };
         if !fits {
-            return Err(format!("{}, which is not {what}", stated()));
+            return Err(message!(
+                "{stated}, which is not {what}",
+                stated = stated(),
+                what
+            ));
         }
     }
     Ok(())
@@ -347,7 +361,12 @@ pub(crate) fn check_rule_expressions(
             match expected {
                 Some(expected) if !fits(&expected, &found) => Err(invalid(
                     path.to_owned(),
-                    format!("`{path}`: {expected} is needed, not {found}"),
+                    message!(
+                        "`{path}`: {expected} is needed, not {found}",
+                        path,
+                        expected,
+                        found
+                    ),
                 )),
                 _ => Ok(()),
             }
@@ -490,8 +509,9 @@ pub(crate) fn check_values<'a>(
             .map_err(|error| invalid(error.to_string()))?;
         filter_concepts(concepts, &name, expression)?;
         if let Some(rule) = expression.rule_references().first() {
-            return Err(invalid(format!(
-                "it reads rule `{rule}`'s outcome; a value is derived before any rule runs"
+            return Err(invalid(message!(
+                "it reads rule `{rule}`'s outcome; a value is derived before any rule runs",
+                rule
             )));
         }
         let environment = RuleEnvironment {

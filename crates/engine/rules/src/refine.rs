@@ -11,6 +11,7 @@ use axioval_engine::{
     PropertyRead, Refining, RuleContext, SelectorVerdict, report_severity,
 };
 use axioval_ir::contract::{CategoryLevel, Selector, SeverityOverride};
+use axioval_ir::wording::Listed as _;
 use axioval_ir::{Evidence, Finding, Object, ObjectId, Scope, Severity};
 
 use crate::location::Locator;
@@ -147,6 +148,10 @@ fn categorised(
         Ok((headings, mut cited)) => {
             let prefix: String = headings.iter().flat_map(|text| ["[", text, "] "]).collect();
             finding.message.insert_str(0, &prefix);
+            axioval_ir::wording::composed(
+                &finding.message,
+                &[&prefix, &finding.message[prefix.len()..]],
+            );
             finding.categories = headings;
             cited.extend(std::mem::take(&mut finding.evidence));
             Ok(finding.with_evidence(cited))
@@ -154,9 +159,10 @@ fn categorised(
         Err((reason, why)) => Err(Undecided {
             scope: finding.scope.clone(),
             reason,
-            message: format!(
-                "the finding's category cannot be read: {why}; finding: {}",
-                finding.message
+            message: message!(
+                "the finding's category cannot be read: {why}; finding: {message}",
+                why,
+                message = finding.message
             ),
         }),
     }
@@ -205,9 +211,11 @@ fn overridden(
                 Selection::NotEvaluated(reason, message) => {
                     undecided.get_or_insert((
                         reason,
-                        format!(
-                            "severity override {index} cannot be decided for {}: {message}",
-                            object.id
+                        message!(
+                            "severity override {index} cannot be decided for {object}: {message}",
+                            index,
+                            object = object.id,
+                            message
                         ),
                     ));
                 }
@@ -240,10 +248,15 @@ fn overridden(
         (_, Some((reason, why))) => Err(Undecided {
             scope: finding.scope.clone(),
             reason,
-            message: format!(
-                "the severity is {} as far as can be decided: {why}; finding: {}",
-                possible.iter().map(label).collect::<Vec<_>>().join(" or "),
-                finding.message
+            message: message!(
+                "the severity is {label} as far as can be decided: {why}; finding: {message}",
+                label = possible
+                    .iter()
+                    .map(label)
+                    .collect::<Vec<_>>()
+                    .listed(" or "),
+                why,
+                message = finding.message
             ),
         }),
         (_, None) => unreachable!("several severities remain only with an undecided override"),

@@ -72,25 +72,39 @@ pub(super) fn run(
     let refused = |message: String| {
         CapabilityEvaluation::not_evaluated(
             NotEvaluatedReason::InvalidDeclaration,
-            format!("{}: {message}", plan.template.name),
+            message!(
+                "{template}: {message}",
+                template = plan.template.name,
+                message
+            ),
         )
     };
     let Some(Constant::Other(ParameterValue::Selector { value: selector })) =
         plan.constants.get(parts.selector)
     else {
-        return refused(format!("parameter `{}` is required", parts.selector));
+        return refused(message!(
+            "parameter `{selector}` is required",
+            selector = parts.selector
+        ));
     };
     let Some(Constant::Other(ParameterValue::StringList { value: steps })) =
         plan.constants.get(parts.path)
     else {
-        return refused(format!("parameter `{}` is required", parts.path));
+        return refused(message!(
+            "parameter `{path}` is required",
+            path = parts.path
+        ));
     };
     let traversal = match Traversal::path(steps) {
         Ok(traversal) => traversal,
         Err((reason, message)) => {
             return CapabilityEvaluation::not_evaluated(
                 reason,
-                format!("{}: {message}", plan.template.name),
+                message!(
+                    "{template}: {message}",
+                    template = plan.template.name,
+                    message
+                ),
             );
         }
     };

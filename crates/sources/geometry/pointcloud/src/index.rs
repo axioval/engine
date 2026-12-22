@@ -67,8 +67,9 @@ impl ScanIndexBuilder {
         budget: Option<Arc<MemoryBudget>>,
     ) -> Result<Self, PointCloudFileError> {
         if !(reach_metres.is_finite() && reach_metres > 0.0) {
-            return Err(invalid(format!(
-                "a reach of {reach_metres} m is no positive length"
+            return Err(invalid(message!(
+                "a reach of {reach_metres} m is no positive length",
+                reach_metres
             )));
         }
         Ok(Self {
@@ -141,11 +142,10 @@ impl ScanIndexBuilder {
         if let Some(budget) = &self.budget
             && budget.check(self.bytes).is_err()
         {
-            return Err(PointCloudFileError::TooLarge(format!(
-                "the points within {} m of the model's bodies take more than the check's memory \
-                 budget of {}",
-                self.reach,
-                size(budget.limit())
+            return Err(PointCloudFileError::TooLarge(message!(
+                "the points within {reach} m of the model's bodies take more than the check's memory budget of {limit}",
+                reach = self.reach,
+                limit = size(budget.limit())
             )));
         }
         Ok(())
@@ -264,9 +264,10 @@ impl ScanIndex {
     /// Refuses a reach farther than points are held.
     pub(crate) fn within(&self, reach: f64) -> Result<(), PointCloudError> {
         if reach > self.reach {
-            return Err(PointCloudError::Unavailable(format!(
-                "their points are held within {} m of the bodies, and {reach} m is asked",
-                self.reach
+            return Err(PointCloudError::Unavailable(message!(
+                "their points are held within {held} m of the bodies, and {reach} m is asked",
+                held = self.reach,
+                reach
             )));
         }
         Ok(())
@@ -352,8 +353,8 @@ fn offset(point: [f64; 3], at: Key, edge: f64) -> [f32; 3] {
 fn size(bytes: u64) -> String {
     let mebibytes = bytes as f64 / f64::from(1 << 20);
     if mebibytes < 1024.0 {
-        format!("{mebibytes:.1} MiB")
+        message!("{mebibytes:.1} MiB", mebibytes)
     } else {
-        format!("{:.1} GiB", mebibytes / 1024.0)
+        message!("{mebibytes:.1} GiB", mebibytes = mebibytes / 1024.0)
     }
 }

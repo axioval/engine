@@ -38,11 +38,11 @@ pub enum ContactError {
     Unavailable,
     /// As [`Self::Unavailable`], with the cause: the object that has no
     /// measured body, or what refused the measurement.
-    #[error("contact measurement is unavailable: {0}")]
+    #[error("{}", message!("contact measurement is unavailable: {value}", value = _0))]
     Unmeasured(String),
     /// As [`Self::InexactEvidence`], with the cause: the object whose shape
     /// is known too loosely for its contact.
-    #[error("contact evidence must be exact and reviewable: {0}")]
+    #[error("{}", message!("contact evidence must be exact and reviewable: {value}", value = _0))]
     Approximate(String),
     /// The object's body has no direction the adapter can orient against.
     #[error("object body has no checkable orientation")]

@@ -11,6 +11,7 @@
 
 mod obstacles;
 mod scenes;
+use axioval_ir::wording::Listed as _;
 use std::fmt::Write as _;
 use std::sync::Arc;
 
@@ -40,8 +41,12 @@ use obstacles::{BandFootprints, Body, Column, ObstacleKey, SolidColumns};
 
 /// The audit tolerance every measurement here shares.
 pub(crate) fn tolerance() -> Result<axiolid_core::Tolerance, FreeSpaceError> {
-    axiolid_core::Tolerance::new(1.0e-9, 1.0e-9)
-        .map_err(|error| FreeSpaceError::Unavailable(format!("tolerance: {error:?}")))
+    axiolid_core::Tolerance::new(1.0e-9, 1.0e-9).map_err(|error| {
+        FreeSpaceError::Unavailable(message!(
+            "tolerance: {error}",
+            error = format!("{:?}", error)
+        ))
+    })
 }
 
 /// Areas below this are numerical dust, not real obstruction.
@@ -565,14 +570,15 @@ fn reach(
     }
     let health = audit_mesh(mesh, tolerance);
     if !health.is_surface_usable() {
-        return Err(FreeSpaceError::Unavailable(format!(
-            "the mesh of obstacle {object} cannot be read"
+        return Err(FreeSpaceError::Unavailable(message!(
+            "the mesh of obstacle {object} cannot be read",
+            object
         )));
     }
     if !health.is_closed_two_manifold() {
-        return Err(FreeSpaceError::Unavailable(format!(
-            "obstacle {object} is not a closed, consistently wound surface, so it bounds no \
-             solid to test the clearance volume against"
+        return Err(FreeSpaceError::Unavailable(message!(
+            "obstacle {object} is not a closed, consistently wound surface, so it bounds no solid to test the clearance volume against",
+            object
         )));
     }
     let body = triangles(mesh);
@@ -582,8 +588,9 @@ fn reach(
         .map(|[a, b, c]| (*a - origin).dot((*b - origin).cross(*c - origin)))
         .sum();
     if signed_volume <= 0.0 {
-        return Err(FreeSpaceError::Unavailable(format!(
-            "obstacle {object} faces inward, so which side of it is solid is unknown"
+        return Err(FreeSpaceError::Unavailable(message!(
+            "obstacle {object} faces inward, so which side of it is solid is unknown",
+            object
         )));
     }
     if body.iter().any(|triangle| volume.inner.meets(triangle)) {
@@ -591,10 +598,11 @@ fn reach(
     }
     let winding = WindingMesh::prepare(mesh, tolerance)
         .and_then(|prepared| prepared.winding_number(volume.centre))
-        .map_err(|error| FreeSpaceError::Unavailable(format!("winding: {error}")))?;
+        .map_err(|error| FreeSpaceError::Unavailable(message!("winding: {error}", error)))?;
     if winding.skipped_singular_triangles > 0 || winding.value <= -INSIDE_WINDING {
-        return Err(FreeSpaceError::Unavailable(format!(
-            "obstacle {object} does not decide whether it encloses the clearance volume"
+        return Err(FreeSpaceError::Unavailable(message!(
+            "obstacle {object} does not decide whether it encloses the clearance volume",
+            object
         )));
     }
     if winding.value >= INSIDE_WINDING {
@@ -673,7 +681,12 @@ impl Measuring {
                 .deviation(id)
                 .ok_or(FreeSpaceError::InexactPlacementEvidence)
         };
-        let region_error = |e| FreeSpaceError::Unavailable(format!("bracketed footprint: {e:?}"));
+        let region_error = |e| {
+            FreeSpaceError::Unavailable(message!(
+                "bracketed footprint: {e}",
+                e = format!("{:?}", e)
+            ))
+        };
         // The greatest excess of a fast morphology result, kept as each is
         // taken: the union it joins states none.
         let excess = std::cell::Cell::new(None::<f64>);
@@ -699,8 +712,10 @@ impl Measuring {
                 None => floor = Some(low[2]),
                 Some(first) if (low[2] - first).abs() <= FLOOR_AGREEMENT_METRES => {}
                 Some(_) => {
-                    return Err(FreeSpaceError::Unavailable(format!(
-                        "merged scope {part} stands on another floor than {scope}"
+                    return Err(FreeSpaceError::Unavailable(message!(
+                        "merged scope {part} stands on another floor than {scope}",
+                        part,
+                        scope
                     )));
                 }
             }
@@ -1205,7 +1220,10 @@ fn hull_region(
         )
     };
     region.map_or_else(boxed, Ok).map_err(|error| {
-        FreeSpaceError::Unavailable(format!("the box of an open mesh's vertices: {error}"))
+        FreeSpaceError::Unavailable(message!(
+            "the box of an open mesh's vertices: {error}",
+            error
+        ))
     })
 }
 
@@ -1298,7 +1316,7 @@ pub(crate) fn without_shape(shapeless: &[ObjectId]) -> String {
 /// Objects named in order, comma separated.
 fn names(objects: &[ObjectId]) -> String {
     let named: Vec<String> = objects.iter().map(ToString::to_string).collect();
-    named.join(", ")
+    named.listed(", ")
 }
 
 /// Merged scopes whose floors differ by more than this are not one floor.
@@ -1565,11 +1583,10 @@ impl FreeSpaceService for AxiolidFreeSpaceService {
             // What an obstacle's bound leaves open is undecided, naming
             // the obstacles bounded rather than measured.
             Search::Undecided(why) if !scene.bounded.is_empty() => {
-                return Err(FreeSpaceError::Unavailable(format!(
-                    "the obstacles bounded rather than measured ({}) leave the placement \
-                     undecided: no witness avoids their bounds and no absence holds without \
-                     them ({why})",
-                    names(&scene.bounded)
+                return Err(FreeSpaceError::Unavailable(message!(
+                    "the obstacles bounded rather than measured ({bounded}) leave the placement undecided: no witness avoids their bounds and no absence holds without them ({why})",
+                    bounded = names(&scene.bounded),
+                    why
                 )));
             }
             // What a chord deviation leaves open is not exact evidence
@@ -1580,7 +1597,7 @@ impl FreeSpaceService for AxiolidFreeSpaceService {
             Search::Undecided(why) => return Err(FreeSpaceError::Unavailable(why.into())),
         };
         let origin = MetricPoint::try_new(request.scope().clone(), [centre.x, centre.y, floor])
-            .map_err(|e| FreeSpaceError::Unavailable(format!("witness: {e}")))?;
+            .map_err(|e| FreeSpaceError::Unavailable(message!("witness: {e}", e)))?;
         // A fixed orientation's witness uses the requested axes themselves,
         // and a frame-offset witness the anchor's.
         let frame = if let Some(PlacementOrientation::Fixed(fixed)) = request.shape().orientation()
@@ -1663,7 +1680,8 @@ impl FreeSpaceService for AxiolidFreeSpaceService {
             MorphologyMode::Exact,
             Some(&mut taken),
         )?;
-        let fail = |e| FreeSpaceError::Unavailable(format!("free floor: {e:?}"));
+        let fail =
+            |e| FreeSpaceError::Unavailable(message!("free floor: {e}", e = format!("{:?}", e)));
         let less = |scope: &Region, obstacles: &Region| {
             if obstacles.is_empty() {
                 Ok(scope.clone())
@@ -1727,6 +1745,7 @@ impl FreeSpaceService for AxiolidFreeSpaceService {
         )
     }
 
+    #[allow(clippy::too_many_lines)]
     fn measure_free_area(
         &self,
         request: &FreeAreaRequest,
@@ -1776,7 +1795,12 @@ impl FreeSpaceService for AxiolidFreeSpaceService {
             FillRule::NonZero,
             tolerance,
         )
-        .map_err(|error| FreeSpaceError::Unavailable(format!("overlay: {error:?}")))?;
+        .map_err(|error| {
+            FreeSpaceError::Unavailable(message!(
+                "overlay: {error}",
+                error = format!("{:?}", error)
+            ))
+        })?;
         let total: f64 = scope_union.polygons.iter().map(polygon_area).sum();
 
         // Obstacles are unioned too, so two overlapping obstacles do not
@@ -1813,7 +1837,12 @@ impl FreeSpaceService for AxiolidFreeSpaceService {
                 FillRule::NonZero,
                 tolerance,
             )
-            .map_err(|error| FreeSpaceError::Unavailable(format!("overlay: {error:?}")))?;
+            .map_err(|error| {
+                FreeSpaceError::Unavailable(message!(
+                    "overlay: {error}",
+                    error = format!("{:?}", error)
+                ))
+            })?;
             // Clip to the scope: an obstacle extending past the room does not
             // consume floor the room never had.
             overlay(
@@ -1829,7 +1858,12 @@ impl FreeSpaceService for AxiolidFreeSpaceService {
                 FillRule::NonZero,
                 tolerance,
             )
-            .map_err(|error| FreeSpaceError::Unavailable(format!("overlay: {error:?}")))?
+            .map_err(|error| {
+                FreeSpaceError::Unavailable(message!(
+                    "overlay: {error}",
+                    error = format!("{:?}", error)
+                ))
+            })?
             .polygons
             .iter()
             .map(polygon_area)

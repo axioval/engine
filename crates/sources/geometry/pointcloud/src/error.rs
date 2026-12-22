@@ -26,6 +26,6 @@ pub(crate) fn unsupported(why: impl Into<String>) -> PointCloudFileError {
 
 impl From<std::io::Error> for PointCloudFileError {
     fn from(error: std::io::Error) -> Self {
-        Self::Invalid(format!("the file cannot be read: {error}"))
+        Self::Invalid(message!("the file cannot be read: {error}", error))
     }
 }

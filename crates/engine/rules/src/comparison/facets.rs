@@ -1,5 +1,6 @@
 //! The facets of one matched pair and of one pair of sources.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 
 use std::sync::Arc;
@@ -548,20 +549,33 @@ impl Pair<'_, '_> {
             ] {
                 let mut sides = Vec::new();
                 if !base_list.is_empty() {
-                    sides.push(format!("base {}", base_list.join(", ")));
+                    sides.push(message!(
+                        "base {base_list}",
+                        base_list = base_list.listed(", ")
+                    ));
                 }
                 if !revised_list.is_empty() {
-                    sides.push(format!("revised {}", revised_list.join(", ")));
+                    sides.push(message!(
+                        "revised {revised_list}",
+                        revised_list = revised_list.listed(", ")
+                    ));
                 }
                 if !sides.is_empty() {
-                    gaps.push(format!("{what} related objects ({})", sides.join("; ")));
+                    gaps.push(message!(
+                        "{what} related objects ({sides})",
+                        what,
+                        sides = sides.listed("; ")
+                    ));
                 }
             }
             if !gaps.is_empty() {
                 self.unresolved(
                     Facet::Relationship,
                     kind.name(),
-                    format!("{}; compared through matched objects only", gaps.join(", ")),
+                    message!(
+                        "{gaps}; compared through matched objects only",
+                        gaps = gaps.listed(", ")
+                    ),
                 );
             }
         }
@@ -700,11 +714,7 @@ impl Pair<'_, '_> {
                         self.unresolved(
                             facet,
                             "mesh",
-                            format!(
-                                "the {} body is a tessellation without an exact boundary on \
-                                 both sides, so its surface distance cannot be certified",
-                                side.name()
-                            ),
+                            message!("the {side} body is a tessellation without an exact boundary on both sides, so its surface distance cannot be certified", side = side.name()),
                         );
                         return;
                     }
@@ -805,9 +815,9 @@ fn mirrored(revision: &Revision<'_>, object: &Object) -> Result<bool, String> {
     match facts.value("Mirrored").map_err(|(_, message)| message)? {
         None => Ok(false),
         Some(PropertyValue::Boolean(mirrored)) => Ok(mirrored),
-        Some(other) => Err(format!(
-            "`axioval:body.Mirrored` is {}, not a boolean",
-            display(Some(&other))
+        Some(other) => Err(message!(
+            "`axioval:body.Mirrored` is {other}, not a boolean",
+            other = display(Some(&other))
         )),
     }
 }
@@ -911,17 +921,26 @@ fn timestamp(
     side: &str,
 ) -> Result<(String, (i128, i128)), String> {
     let Some(Some(values)) = revision.timestamps.get(source) else {
-        return Err(format!("the {side} source's timestamp was not read"));
+        return Err(message!("the {side} source's timestamp was not read", side));
     };
     let [written] = values.as_slice() else {
         return Err(if values.is_empty() {
-            format!("the {side} source states no timestamp")
+            message!("the {side} source states no timestamp", side)
         } else {
-            format!("the {side} source states {} timestamps", values.len())
+            message!(
+                "the {side} source states {values} timestamps",
+                side,
+                values = values.len()
+            )
         });
     };
-    let instants = instants(written)
-        .ok_or_else(|| format!("the {side} source's timestamp `{written}` is no date-time"))?;
+    let instants = instants(written).ok_or_else(|| {
+        message!(
+            "the {side} source's timestamp `{written}` is no date-time",
+            side,
+            written
+        )
+    })?;
     Ok((written.clone(), instants))
 }
 
@@ -947,9 +966,7 @@ fn timestamps(
                 outcome.unresolved(
                     facet,
                     "",
-                    format!(
-                        "`{after}` and `{before}` may be in either order: a timestamp without a UTC offset may be in any zone"
-                    ),
+                    message!("`{after}` and `{before}` may be in either order: a timestamp without a UTC offset may be in any zone", after, before),
                 );
             }
         }

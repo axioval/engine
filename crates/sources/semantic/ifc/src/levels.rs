@@ -69,13 +69,19 @@ impl Levels {
             if *sibling == storey || *sibling_parent != parent {
                 continue;
             }
-            let elevation = index.elevations[sibling]
-                .clone()
-                .map_err(|why| format!("sibling storey {sibling} has no elevation: {why}"))?;
+            let elevation = index.elevations[sibling].clone().map_err(|why| {
+                message!(
+                    "sibling storey {sibling} has no elevation: {why}",
+                    sibling,
+                    why
+                )
+            })?;
             #[allow(clippy::float_cmp)]
             if elevation == own {
-                return Err(format!(
-                    "storey {sibling} shares the elevation of storey {storey}"
+                return Err(message!(
+                    "storey {sibling} shares the elevation of storey {storey}",
+                    sibling,
+                    storey
                 ));
             }
             if elevation > own && above.is_none_or(|(lowest, _)| elevation < lowest) {
@@ -92,8 +98,9 @@ fn index(release: Release, model: &Model) -> Result<Index, String> {
         Ok(unit) if unit.offset == 0.0 && unit.scale.is_finite() && unit.scale > 0.0 => unit.scale,
         Ok(_) => return Err("the project length unit has no positive finite scale".into()),
         Err(error) => {
-            return Err(format!(
-                "the project length unit cannot be resolved exactly: {error}"
+            return Err(message!(
+                "the project length unit cannot be resolved exactly: {error}",
+                error
             ));
         }
     };
@@ -105,7 +112,7 @@ fn index(release: Release, model: &Model) -> Result<Index, String> {
             .attribute_names(entity)
             .iter()
             .position(|candidate| *candidate == name)
-            .ok_or_else(|| format!("{entity} declares no {name}"))
+            .ok_or_else(|| message!("{entity} declares no {name}", entity, name))
     };
     let placement = slot("IfcBuildingStorey", "ObjectPlacement")?;
     let mut elevations = BTreeMap::new();
@@ -115,7 +122,7 @@ fn index(release: Release, model: &Model) -> Result<Index, String> {
                 .get(*storey)
                 .and_then(|entity| entity.attribute(placement))
             else {
-                return Err(format!("storey {storey} has no ObjectPlacement"));
+                return Err(message!("storey {storey} has no ObjectPlacement", storey));
             };
             let transform = resolver
                 .lock()
@@ -124,7 +131,7 @@ fn index(release: Release, model: &Model) -> Result<Index, String> {
                 .map_err(|error| error.to_string())?;
             let up = transform.basis[2];
             if up[0].abs() > 1e-12 || up[1].abs() > 1e-12 || (up[2] - 1.0).abs() > 1e-12 {
-                return Err(format!("storey {storey}'s placement is tilted"));
+                return Err(message!("storey {storey}'s placement is tilted", storey));
             }
             Ok(transform.origin[2] * metres)
         })();
@@ -137,7 +144,13 @@ fn index(release: Release, model: &Model) -> Result<Index, String> {
     let mut parents: BTreeMap<EntityId, Option<EntityId>> =
         storeys.iter().map(|storey| (*storey, None)).collect();
     for relationship in model.ids_of_type("IfcRelAggregates") {
-        let malformed = |what: &str| format!("{relationship} (IfcRelAggregates) {what}");
+        let malformed = |what: &str| {
+            message!(
+                "{relationship} (IfcRelAggregates) {what}",
+                relationship,
+                what
+            )
+        };
         let entity = model
             .get(*relationship)
             .ok_or_else(|| malformed("is indexed but absent"))?;
@@ -153,7 +166,10 @@ fn index(release: Release, model: &Model) -> Result<Index, String> {
             };
             if let Some(held) = parents.get_mut(object) {
                 if held.is_some_and(|held| held != *parent) {
-                    return Err(format!("storey {object} is aggregated by two parents"));
+                    return Err(message!(
+                        "storey {object} is aggregated by two parents",
+                        object
+                    ));
                 }
                 *held = Some(*parent);
             }

@@ -9,6 +9,7 @@
 //! in its source.
 
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
+use axioval_ir::wording::Listed as _;
 use axioval_ir::{ObjectId, QuantityDimension};
 
 use super::{Answer, Measures};
@@ -61,8 +62,9 @@ impl Measures {
             return self.intrusions(call, object, service);
         }
         let Some(alignment) = self.alignment_of(call, object)? else {
-            return Ok(Answer::Absent(format!(
-                "no alignment of the stated kinds is selected for {object}"
+            return Ok(Answer::Absent(message!(
+                "no alignment of the stated kinds is selected for {object}",
+                object
             )));
         };
         let station = Self::length_argument(call, "station")?;
@@ -100,8 +102,11 @@ impl Measures {
                 locator,
                 exact && extent.is_exact(),
             ),
-            None => Answer::Absent(format!(
-                "the section at station {station} misses {object} ({locator})"
+            None => Answer::Absent(message!(
+                "the section at station {station} misses {object} ({locator})",
+                station,
+                object,
+                locator
             )),
         })
     }
@@ -129,9 +134,10 @@ impl Measures {
             return Err(Self::unavailable(
                 name,
                 alignment,
-                &format!(
-                    "the range runs backwards, from station {} to station {}",
-                    range.0, range.1
+                &message!(
+                    "the range runs backwards, from station {range} to station {range_2}",
+                    range = range.0,
+                    range_2 = range.1
                 ),
             ));
         }
@@ -143,8 +149,9 @@ impl Measures {
                 0.0,
                 0.0,
                 None,
-                format!(
-                    "no body of the stated kinds in the source of {alignment}, so none intrudes"
+                message!(
+                    "no body of the stated kinds in the source of {alignment}, so none intrudes",
+                    alignment
                 ),
                 true,
             ));
@@ -161,7 +168,7 @@ impl Measures {
                 .intrusions()
                 .iter()
                 .filter_map(|(body, intrusion)| {
-                    matching(intrusion).map(|detail| format!("{body} {detail}"))
+                    matching(intrusion).map(|detail| message!("{body} {detail}", body, detail))
                 })
                 .collect();
             if listed.is_empty() {
@@ -171,7 +178,7 @@ impl Measures {
             locator.push_str("; ");
             locator.push_str(label);
             locator.push_str(": ");
-            locator.push_str(&listed[..listed.len().min(NAMED)].join(", "));
+            locator.push_str(&listed[..listed.len().min(NAMED)].listed(", "));
             if more > 0 {
                 locator.push_str(" and ");
                 locator.push_str(&more.to_string());
@@ -180,9 +187,9 @@ impl Measures {
         };
         named("intruding", &|intrusion| match intrusion {
             Intrusion::Sure { distance } => Some(format!(
-                "(proven inside at [{}, {}] m along it)",
-                distance.lower(),
-                distance.upper()
+                "(proven inside at [{distance}, {distance_2}] m along it)",
+                distance = distance.lower(),
+                distance_2 = distance.upper()
             )),
             _ => None,
         });

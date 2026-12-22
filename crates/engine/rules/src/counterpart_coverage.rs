@@ -184,7 +184,7 @@ impl<'a> Services<'a> {
         let missing = |what: &str| {
             (
                 NotEvaluatedReason::MissingService,
-                format!("{what} service is not registered"),
+                message!("{what} service is not registered", what),
             )
         };
         let areas = context
@@ -293,14 +293,19 @@ impl Subject<'_, '_> {
         };
         let own = self.services.rectangles.map(|service| {
             rectangle(service, &self.object.id).map_err(|(_, message)| {
-                format!("the axes of {} are unknown: {message}", self.object.id)
+                message!(
+                    "the axes of {object} are unknown: {message}",
+                    object = self.object.id,
+                    message
+                )
             })
         });
         let blind = self.counterparts.candidates.blind.len();
         if blind > 0 {
             cover.unread += blind;
-            cover.unknown.push(format!(
-                "{blind} counterpart(s) have no readable extent, so they may cover it"
+            cover.unknown.push(message!(
+                "{blind} counterpart(s) have no readable extent, so they may cover it",
+                blind
             ));
         }
         let near = self
@@ -317,9 +322,10 @@ impl Subject<'_, '_> {
                 Ok(uncovered) => uncovered,
                 Err(error) => {
                     cover.unread += 1;
-                    cover.unknown.push(format!(
-                        "whether {counterpart} covers it is unknown: {}",
-                        unavailable(error).1
+                    cover.unknown.push(message!(
+                        "whether {counterpart} covers it is unknown: {error}",
+                        counterpart,
+                        error = unavailable(error).1
                     ));
                     continue;
                 }
@@ -363,8 +369,13 @@ impl Subject<'_, '_> {
         let Some(service) = self.services.rectangles else {
             return Tri::Maybe;
         };
-        let theirs = rectangle(service, counterpart)
-            .map_err(|(_, message)| format!("the axes of {counterpart} are unknown: {message}"));
+        let theirs = rectangle(service, counterpart).map_err(|(_, message)| {
+            message!(
+                "the axes of {counterpart} are unknown: {message}",
+                counterpart,
+                message
+            )
+        });
         let (answer, why) = match (own, &theirs) {
             (Ok(own), Ok(theirs)) => {
                 cover
@@ -455,7 +466,7 @@ impl Subject<'_, '_> {
         if height.1 <= 0.0 {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("{} has no height", self.object.id),
+                message!("{object} has no height", object = self.object.id),
             ));
         }
         Ok(Share {
@@ -486,8 +497,9 @@ impl Subject<'_, '_> {
         let blind = found.candidates.blind.len();
         if blind > 0 {
             cover.unread += blind;
-            cover.unknown.push(format!(
-                "{blind} counterpart(s) have no readable extent, so they may cover it"
+            cover.unknown.push(message!(
+                "{blind} counterpart(s) have no readable extent, so they may cover it",
+                blind
             ));
         }
         let near = found
@@ -530,9 +542,10 @@ impl Subject<'_, '_> {
         let axis = own.long_axis().map_err(|why| {
             (
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "elevation: {} has no long axis to measure its elevation along: {why}",
-                    self.object.id
+                message!(
+                    "elevation: {object} has no long axis to measure its elevation along: {why}",
+                    object = self.object.id,
+                    why
                 ),
             )
         })?;

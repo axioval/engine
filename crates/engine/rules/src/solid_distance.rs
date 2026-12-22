@@ -58,7 +58,7 @@ fn is_solid(context: &RuleContext<'_>, object: &ObjectId) -> Result<bool, String
         Ok(ObjectNature::Physical) => Ok(true),
         Ok(ObjectNature::Spatial | ObjectNature::Void | ObjectNature::Virtual) => Ok(false),
         // A group has the body of its members, whatever those are.
-        Ok(ObjectNature::Abstract) => Err(format!("`{kind}` objects may be either")),
+        Ok(ObjectNature::Abstract) => Err(message!("`{kind}` objects may be either", kind)),
         Err(error) => Err(error.to_string()),
     }
 }
@@ -130,16 +130,23 @@ impl SolidDistance {
                     } else {
                         "a part of "
                     };
-                    Inside::Open(format!(
-                        "{part}{inner} lies inside {outer}, and whether {object} is a solid or a \
-                         volume of air is not known: {why}"
+                    Inside::Open(message!(
+                        "{part}{inner} lies inside {outer}, and whether {object} is a solid or a volume of air is not known: {why}",
+                        part,
+                        inner,
+                        outer,
+                        object,
+                        why
                     ))
                 }
             },
             Enclosure::Undecided(why) => match solid() {
                 Ok(false) => Inside::No,
-                Ok(true) | Err(_) => Inside::Open(format!(
-                    "whether {subject} or {counterpart} lies inside the other is not known: {why}"
+                Ok(true) | Err(_) => Inside::Open(message!(
+                    "whether {subject} or {counterpart} lies inside the other is not known: {why}",
+                    subject,
+                    counterpart,
+                    why
                 )),
             },
         };
@@ -192,11 +199,11 @@ impl SolidDistance {
         let (lower, upper) = self.surfaces;
         // Nothing but rounding reads as the point it is.
         let apart = if upper - lower <= 8.0 * f64::EPSILON * upper.max(1.0) {
-            format!("{lower:.4} m")
+            message!("{lower:.4} m", lower)
         } else {
-            format!("{lower:.4} to {upper:.4} m")
+            message!("{lower:.4} to {upper:.4} m", lower, upper)
         };
-        format!("; {words}, their surfaces {apart} apart")
+        message!("; {words}, their surfaces {apart} apart", words, apart)
     }
 
     /// Why two readings stand, if they do.

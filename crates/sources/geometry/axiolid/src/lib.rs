@@ -7,6 +7,18 @@
 //! substituted: missing backends return [`AxiolidError::IntegrationUnavailable`].
 
 pub(crate) mod adjacent_across;
+// `message!`, the wording of every message, in scope throughout.
+#[macro_use(message)]
+extern crate axioval_ir;
+
+/// This crate's message catalogue, for a host to compile
+/// ([`axioval_ir::wording::Catalogue`]).
+pub const MESSAGES: axioval_ir::wording::CatalogueFiles = axioval_ir::wording::CatalogueFiles {
+    owner: "axioval-axiolid",
+    en: include_str!("../messages/en.json"),
+    de: include_str!("../messages/de.json"),
+};
+
 pub mod boundary_coverage;
 pub mod certified_extent;
 mod circulation;
@@ -240,13 +252,13 @@ pub enum AxiolidError {
     #[error("geometry subject ID must not be empty")]
     EmptySubjectId,
     /// Evidence belonged to a different source scope.
-    #[error("geometry evidence belongs to a foreign subject: {subject_id}")]
+    #[error("{}", message!("geometry evidence belongs to a foreign subject: {subject_id}", subject_id))]
     ForeignSubject {
         /// The supplied source-qualified subject identity.
         subject_id: String,
     },
     /// A required kernel or CAD SDK integration is deliberately not implemented.
-    #[error("external integration unavailable: {integration}")]
+    #[error("{}", message!("external integration unavailable: {integration}", integration))]
     IntegrationUnavailable {
         /// Named external component that has not been linked.
         integration: &'static str,

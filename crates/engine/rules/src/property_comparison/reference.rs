@@ -1506,6 +1506,7 @@ fn make_finding(
 ) -> Finding {
     Finding {
         explanation: None,
+        wording: None,
         id: None,
         decision: None,
         rule_id: rule.id.clone(),

@@ -107,7 +107,7 @@ impl<'p> Locator<'p> {
             // nothing about it is in doubt.
             None if crate::selection::is_resource(context, id) => Located::default(),
             None => Located {
-                doubt: Some(format!("{id} is not in the project")),
+                doubt: Some(message!("{id} is not in the project", id)),
                 ..Located::default()
             },
         };
@@ -123,7 +123,7 @@ impl<'p> Locator<'p> {
         } else {
             match self.climb(context, id, &self.storeys) {
                 Ok(found) => located.storeys = found,
-                Err((_, why)) => located.doubt(format!("the storey of {id}: {why}")),
+                Err((_, why)) => located.doubt(message!("the storey of {id}: {why}", id, why)),
             }
         }
         if self.spaces.contains(id) {
@@ -136,7 +136,7 @@ impl<'p> Locator<'p> {
             };
             match spaces {
                 Ok(found) => located.spaces = found,
-                Err((_, why)) => located.doubt(format!("the space of {id}: {why}")),
+                Err((_, why)) => located.doubt(message!("the space of {id}: {why}", id, why)),
             }
         }
         // An element placed in no storey itself lies on its spaces' storeys.

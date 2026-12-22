@@ -72,8 +72,12 @@ pub(super) fn near(
     let reach = 2.0f64.mul_add(within, distance);
     let (mut all, mut any) = (true, false);
     for triangle in triangles {
-        let closest = closest_point_on_triangle(point, *triangle)
-            .map_err(|error| format!("closest point unavailable: {error:?}"))?;
+        let closest = closest_point_on_triangle(point, *triangle).map_err(|error| {
+            message!(
+                "closest point unavailable: {error}",
+                error = format!("{:?}", error)
+            )
+        })?;
         let off = (closest - point).length();
         if off > reach {
             continue;

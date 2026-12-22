@@ -52,6 +52,7 @@ fn report(document: &str, first: u64) -> Report {
         findings: vec![
             Finding {
                 explanation: None,
+                wording: None,
                 id: None,
                 decision: None,
                 rule_id: RuleId::new("slab-contact").unwrap(),
@@ -66,6 +67,7 @@ fn report(document: &str, first: u64) -> Report {
             .with_related([id(document, first + 1)]),
             Finding {
                 explanation: None,
+                wording: None,
                 id: None,
                 decision: None,
                 rule_id: RuleId::new("door-fire-rating").unwrap(),
@@ -80,6 +82,7 @@ fn report(document: &str, first: u64) -> Report {
         ],
         not_evaluated: vec![NotEvaluated {
             explanation: None,
+            wording: None,
             rule_id: RuleId::new("stair-headroom").unwrap(),
             scope: Scope::Project,
             reason: NotEvaluatedReason::MissingService,
@@ -355,6 +358,7 @@ fn related_objects_alone_are_never_selected() {
     report.findings = vec![
         Finding {
             explanation: None,
+            wording: None,
             id: None,
             decision: None,
             rule_id: RuleId::new("door-in-wall").unwrap(),
@@ -399,6 +403,7 @@ fn scoped_report(document: &str, first: u64) -> Report {
         ],
         not_evaluated: vec![NotEvaluated {
             explanation: None,
+            wording: None,
             rule_id: RuleId::new("storey-exists").unwrap(),
             scope: Scope::Source(source),
             reason: NotEvaluatedReason::IncompleteEvidence,

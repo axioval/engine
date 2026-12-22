@@ -22,6 +22,7 @@
 //! footprints. An opening whose selection is undecided is found only as
 //! not evaluated, and only where it would sit in an end wall.
 
+use axioval_ir::wording::Listed as _;
 use std::sync::LazyLock;
 
 use axioval_engine::template::Template;
@@ -104,13 +105,12 @@ fn standing(margins: Margins, contact: &WallContact) -> Standing {
     if gap.upper_metres() <= margins.wall_depth && facing.lower_metres() > margins.facing {
         return Standing::In;
     }
-    Standing::Unknown(format!(
-        "it lies {} m from an end wall and faces {} m of it, which straddles \
-         within {} m and more than {} m",
-        shown(gap.lower_metres(), gap.upper_metres()),
-        shown(facing.lower_metres(), facing.upper_metres()),
-        margins.wall_depth,
-        margins.facing
+    Standing::Unknown(message!(
+        "it lies {upper_metres} m from an end wall and faces {upper_metres_2} m of it, which straddles within {wall_depth} m and more than {facing} m",
+        upper_metres = shown(gap.lower_metres(), gap.upper_metres()),
+        upper_metres_2 = shown(facing.lower_metres(), facing.upper_metres()),
+        wall_depth = margins.wall_depth,
+        facing = margins.facing
     ))
 }
 
@@ -139,10 +139,11 @@ pub(crate) fn judge(
     for corridor_end in ends.ends() {
         let [x, y] = origin.to_model(corridor_end.point());
         match corridor_end.wall() {
-            EndWall::Undecided(why) => unknown.push(format!(
-                "the wall the end near ({}, {}) runs into is undecided: {why}",
-                shown(x, x),
-                shown(y, y)
+            EndWall::Undecided(why) => unknown.push(message!(
+                "the wall the end near ({x}, {y}) runs into is undecided: {why}",
+                x = shown(x, x),
+                y = shown(y, y),
+                why
             )),
             EndWall::Decided {
                 start,
@@ -152,7 +153,11 @@ pub(crate) fn judge(
                 Standing::In => walls.push((*start, *end, &contacts[index])),
                 Standing::Out => {}
                 Standing::Unknown(why) => {
-                    unknown.push(format!("{why} ({})", wall(*start, *end, origin)));
+                    unknown.push(message!(
+                        "{why} ({origin})",
+                        why,
+                        origin = wall(*start, *end, origin)
+                    ));
                 }
             },
         }
@@ -174,28 +179,28 @@ pub(crate) fn described(
     walls
         .iter()
         .map(|(start, end, contact)| {
-            format!(
-                "{} m from the wall {} and facing {} m of it",
-                shown(contact.gap().lower_metres(), contact.gap().upper_metres()),
-                wall(*start, *end, origin),
-                shown(
+            message!(
+                "{upper_metres} m from the wall {origin} and facing {upper_metres_2} m of it",
+                upper_metres = shown(contact.gap().lower_metres(), contact.gap().upper_metres()),
+                origin = wall(*start, *end, origin),
+                upper_metres_2 = shown(
                     contact.facing().lower_metres(),
                     contact.facing().upper_metres()
-                ),
+                )
             )
         })
         .collect::<Vec<_>>()
-        .join("; ")
+        .listed("; ")
 }
 
 fn wall(start: [f64; 2], end: [f64; 2], origin: axioval_engine::LocalOrigin) -> String {
     let (start, end) = (origin.to_model(start), origin.to_model(end));
-    format!(
-        "({}, {})–({}, {})",
-        shown(start[0], start[0]),
-        shown(start[1], start[1]),
-        shown(end[0], end[0]),
-        shown(end[1], end[1])
+    message!(
+        "({start}, {start_2})–({end}, {end_2})",
+        start = shown(start[0], start[0]),
+        start_2 = shown(start[1], start[1]),
+        end = shown(end[0], end[0]),
+        end_2 = shown(end[1], end[1])
     )
 }
 
@@ -210,6 +215,6 @@ pub(crate) fn unavailable(error: &PlanSpanError) -> Unavailable {
     };
     (
         reason,
-        format!("the corridor ends cannot be measured: {error}"),
+        message!("the corridor ends cannot be measured: {error}", error),
     )
 }

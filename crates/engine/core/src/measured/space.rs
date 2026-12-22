@@ -83,7 +83,13 @@ impl Measures {
         object: &ObjectId,
         error: &SpaceError,
     ) -> PropertyResolutionError {
-        let message = format!("`{MEASURED_SET}` value `{name}` of {object}: {error}");
+        let message = message!(
+            "`{MEASURED_SET}` value `{name}` of {object}: {error}",
+            MEASURED_SET,
+            name,
+            object,
+            error
+        );
         match error {
             SpaceError::Unavailable | SpaceError::Refused(_) | SpaceError::Unmeasured(_) => {
                 PropertyResolutionError::Incomplete(message)
@@ -171,8 +177,9 @@ impl Measures {
                 let mut request = CapRequest::new(cap);
                 if let Some(elements) = elements {
                     if elements.is_empty() {
-                        return Ok(Answer::Absent(format!(
-                            "no element of the kinds named can form the cap: {locator}"
+                        return Ok(Answer::Absent(message!(
+                            "no element of the kinds named can form the cap: {locator}",
+                            locator
                         )));
                     }
                     request = request.with_elements(elements);
@@ -232,10 +239,7 @@ fn unallocated(
         return Ok(Answer::Value(0.0, 0.0, None, locator, exact));
     }
     let share = UnallocatedRegion::storey_share(&regions).ok_or_else(|| {
-        PropertyResolutionError::Incomplete(format!(
-            "`{MEASURED_SET}` value `{name}` of {object}: the storey's gross floor area is \
-             not measured, so its unallocated share is undefined"
-        ))
+        PropertyResolutionError::Incomplete(message!("`{MEASURED_SET}` value `{name}` of {object}: the storey's gross floor area is not measured, so its unallocated share is undefined", MEASURED_SET, name, object))
     })?;
     let (lower, upper) = share.share();
     Ok(Answer::Value(

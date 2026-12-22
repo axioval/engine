@@ -94,10 +94,12 @@ pub(crate) fn corridor_ends(
     if space.deviation > 0.0
         && let Some(why) = pinched(&measured, space.deviation)
     {
-        return Err(PlanSpanError::Unavailable(format!(
-            "{named} {}, known within {:.1e} m, so no end wall can be named: {why}",
-            space.inexact(),
-            space.deviation
+        return Err(PlanSpanError::Unavailable(message!(
+            "{named} {inexact}, known within {deviation} m, so no end wall can be named: {why}",
+            named,
+            inexact = space.inexact(),
+            deviation = format!("{:.1e}", space.deviation),
+            why
         )));
     }
     let region: Vec<Polygon> = measured
@@ -111,8 +113,9 @@ pub(crate) fn corridor_ends(
         0.0
     };
     if region.is_empty() {
-        return Err(PlanSpanError::Unavailable(format!(
-            "{named} has no footprint, so it has no corridor"
+        return Err(PlanSpanError::Unavailable(message!(
+            "{named} has no footprint, so it has no corridor",
+            named
         )));
     }
     let skeleton = refined(named, &region)?;
@@ -181,11 +184,15 @@ fn polygons(object: &ObjectId, footprint: &Footprint) -> Result<Vec<Polygon>, Pl
     let tolerance =
         tolerance().map_err(|_| PlanSpanError::Unavailable("invalid overlay tolerance".into()))?;
     let polygons = footprint_polygons(&footprint.soup, tolerance).ok_or_else(|| {
-        PlanSpanError::Unavailable(format!("the footprint of {object} cannot be computed"))
+        PlanSpanError::Unavailable(message!(
+            "the footprint of {object} cannot be computed",
+            object
+        ))
     })?;
     if polygons.is_empty() {
-        return Err(PlanSpanError::Unavailable(format!(
-            "{object} has no footprint (no body)"
+        return Err(PlanSpanError::Unavailable(message!(
+            "{object} has no footprint (no body)",
+            object
         )));
     }
     Ok(polygons)
@@ -325,8 +332,10 @@ fn refined(space: &ObjectId, region: &[Polygon]) -> Result<Skeleton, PlanSpanErr
             break;
         }
         let built = skeleton(region, spacing, PRUNE).map_err(|error| {
-            PlanSpanError::Unavailable(format!(
-                "the skeleton of {space} cannot be built: {error:?}"
+            PlanSpanError::Unavailable(message!(
+                "the skeleton of {space} cannot be built: {error}",
+                space,
+                error = format!("{:?}", error)
             ))
         })?;
         let narrowest = 2.0
@@ -345,9 +354,9 @@ fn refined(space: &ObjectId, region: &[Polygon]) -> Result<Skeleton, PlanSpanErr
         }
         spacing = narrowest / 10.0;
     }
-    Err(PlanSpanError::Unavailable(format!(
-        "{space}'s footprint is too finely detailed for its skeleton to be sampled \
-         below an eighth of its narrowest width"
+    Err(PlanSpanError::Unavailable(message!(
+        "{space}'s footprint is too finely detailed for its skeleton to be sampled below an eighth of its narrowest width",
+        space
     )))
 }
 
@@ -398,8 +407,9 @@ fn end_wall(
         .ok_or_else(|| "the skeleton names a wall the footprint does not have".to_owned())?;
     let short = segment_distance(here, start, end) - node.clearance.1;
     if short > 2.0 * skeleton.spacing {
-        return Err(format!(
-            "the path ends {short:.3} m short of the wall ahead, so it does not stop at a wall"
+        return Err(message!(
+            "the path ends {short:.3} m short of the wall ahead, so it does not stop at a wall",
+            short
         ));
     }
     let from = behind(skeleton, index)
@@ -415,9 +425,9 @@ fn end_wall(
             *hit == key && distance(*at, start).min(distance(*at, end)) >= 4.0 * off
         });
         if hit.is_none() {
-            return Err(format!(
-                "a path direction within {:.0}° of the skeleton's meets another wall first",
-                SPREAD.to_degrees()
+            return Err(message!(
+                "a path direction within {to_degrees:.0}° of the skeleton's meets another wall first",
+                to_degrees = SPREAD.to_degrees()
             ));
         }
     }

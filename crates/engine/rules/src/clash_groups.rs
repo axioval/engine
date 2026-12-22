@@ -20,6 +20,7 @@
 //! unmeasured extents or extents straddling a rounding step) is reported on
 //! its own and says why, never folded into a group it might not belong to.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
 
 use axioval_engine::{
@@ -72,8 +73,9 @@ pub(crate) fn grouping<'a>(
             "type_pair" => Ok(GroupBy::TypePair),
             "subject" => Ok(GroupBy::Subject),
             "similar" => Ok(GroupBy::Similar),
-            other => Err(invalid(format!(
-                "`group_by` `{other}` is not `type_pair`, `subject` or `similar`"
+            other => Err(invalid(message!(
+                "`group_by` `{other}` is not `type_pair`, `subject` or `similar`",
+                other
             ))),
         })
         .transpose()?;
@@ -164,7 +166,13 @@ impl Key {
     pub(crate) fn sides_words(&self) -> String {
         self.sides
             .as_ref()
-            .map(|(a, b)| format!("{a} with {b}"))
+            .map(|(a, b)| {
+                message!(
+                    "{a} with {b}",
+                    a = axioval_ir::wording::Verbatim(a),
+                    b = axioval_ir::wording::Verbatim(b)
+                )
+            })
             .unwrap_or_default()
     }
 
@@ -174,13 +182,13 @@ impl Key {
         match self.storeys.as_deref() {
             None => String::new(),
             Some([]) => " on no storey".to_owned(),
-            Some(storeys) => format!(
-                " on {}",
-                storeys
+            Some(storeys) => message!(
+                " on {storeys}",
+                storeys = storeys
                     .iter()
                     .map(ToString::to_string)
                     .collect::<Vec<_>>()
-                    .join(", ")
+                    .listed(", ")
             ),
         }
     }
@@ -251,7 +259,7 @@ impl<'r> GroupKeys<'r> {
     /// An object's type, and its `group_property` value when declared.
     fn side(&mut self, object: &ObjectId) -> Result<String, String> {
         let Some(found) = self.context.project.object(object) else {
-            return Err(format!("{object} is not in the project"));
+            return Err(message!("{object} is not in the project", object));
         };
         let kind = found.kind.clone();
         let Some(property) = self.grouping.property else {
@@ -264,14 +272,27 @@ impl<'r> GroupKeys<'r> {
             .or_insert_with(|| {
                 let resolved = resolve(context, found, property)?;
                 Ok(match resolved.value() {
-                    value if undefined(value) => format!("{property} absent"),
-                    value => format!("{property} {}", display(value)),
+                    value if undefined(value) => message!("{property} absent", property),
+                    value => message!("{property} {value}", property, value = display(value)),
                 })
             })
             .clone();
         value
-            .map(|value| format!("{kind} ({value})"))
-            .map_err(|(_, message)| format!("{property} of {object} cannot be read: {message}"))
+            .map(|value| {
+                message!(
+                    "{kind} ({value})",
+                    kind = axioval_ir::wording::Verbatim(kind),
+                    value
+                )
+            })
+            .map_err(|(_, message)| {
+                message!(
+                    "{property} of {object} cannot be read: {message}",
+                    property,
+                    object,
+                    message
+                )
+            })
     }
 
     /// The key of the pair `(subject, counterpart)`, its class unset; an
@@ -324,7 +345,11 @@ impl<'r> GroupKeys<'r> {
                 match self.storeys_of(member) {
                     Ok(found) => storeys.extend(found),
                     Err((_, message)) => {
-                        return Err(format!("the storey of {member} cannot be read: {message}"));
+                        return Err(message!(
+                            "the storey of {member} cannot be read: {message}",
+                            member,
+                            message
+                        ));
                     }
                 }
             }

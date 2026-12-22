@@ -14,6 +14,7 @@
 //! every value the keys allow.
 
 use axioval_ir::contract::{ScalarValue, TableRow};
+use axioval_ir::wording::Listed as _;
 
 use super::evaluate::{Reason, Value, interval_reason};
 use super::interval::Interval;
@@ -51,10 +52,11 @@ pub(crate) fn read(
         let mut row_keys = Vec::with_capacity(axes.len());
         for axis in axes {
             row_keys.push(cell(row, axis.column).ok_or_else(|| {
-                Reason::Unreadable(format!(
-                    "row {} of table `{table}` states no `{}`",
-                    index + 1,
-                    axis.column
+                Reason::Unreadable(message!(
+                    "row {index} of table `{table}` states no `{column}`",
+                    index = index + 1,
+                    table,
+                    column = axis.column
                 ))
             })?);
         }
@@ -133,17 +135,19 @@ impl Grid<'_> {
                         if own == unit && value.contains(cell.lower))
                 })
             {
-                return Err(Reason::Unreadable(format!(
-                    "`{column}` {} cannot be matched to one row's key",
-                    axis.key
+                return Err(Reason::Unreadable(message!(
+                    "`{column}` {key} cannot be matched to one row's key",
+                    column,
+                    key = axis.key
                 )));
             }
             return Ok((vec![axis.key.clone()], Vec::new()));
         }
         let Value::Number { value, unit } = axis.key else {
-            return Err(Reason::Mismatch(format!(
-                "`{column}` is interpolated between numbers, not {}",
-                axis.key.kind()
+            return Err(Reason::Mismatch(message!(
+                "`{column}` is interpolated between numbers, not {kind}",
+                column,
+                kind = axis.key.kind()
             )));
         };
         unit.logarithmic().map_err(Reason::Mismatch)?;
@@ -155,18 +159,22 @@ impl Grid<'_> {
                     unit: own,
                 } if own == unit && cell.is_point() => lines.push(cell.lower),
                 Value::Number { unit: own, .. } if own != unit => {
-                    return Err(Reason::Mismatch(format!(
-                        "`{column}` is read at {unit}, but row {} of table `{}` states {own}",
-                        row + 1,
-                        self.table
+                    return Err(Reason::Mismatch(message!(
+                        "`{column}` is read at {unit}, but row {row} of table `{table}` states {own}",
+                        column,
+                        unit,
+                        row = row + 1,
+                        table = self.table,
+                        own
                     )));
                 }
                 other => {
-                    return Err(Reason::Mismatch(format!(
-                        "row {} of table `{}` states `{column}` as {}, not one number",
-                        row + 1,
-                        self.table,
-                        other.kind()
+                    return Err(Reason::Mismatch(message!(
+                        "row {row} of table `{table}` states `{column}` as {kind}, not one number",
+                        row = row + 1,
+                        table = self.table,
+                        column,
+                        kind = other.kind()
                     )));
                 }
             }
@@ -174,9 +182,9 @@ impl Grid<'_> {
         lines.sort_by(f64::total_cmp);
         lines.dedup();
         let (Some(&first), Some(&last)) = (lines.first(), lines.last()) else {
-            return Err(Reason::Unreadable(format!(
-                "table `{}` has no rows",
-                self.table
+            return Err(Reason::Unreadable(message!(
+                "table `{table}` has no rows",
+                table = self.table
             )));
         };
         let shown = |at: f64| Value::Number {
@@ -185,14 +193,16 @@ impl Grid<'_> {
         };
         if !clamp && (value.lower < first || value.upper > last) {
             let side = if value.upper > last {
-                format!("beyond its last row's, {}", shown(last))
+                message!("beyond its last row's, {last}", last = shown(last))
             } else {
-                format!("before its first row's, {}", shown(first))
+                message!("before its first row's, {first}", first = shown(first))
             };
-            return Err(Reason::Unreadable(format!(
-                "`{column}` {} lies {side}, in table `{}`; it is not extrapolated \
-                 unless `clamp` is declared",
-                axis.key, self.table
+            return Err(Reason::Unreadable(message!(
+                "`{column}` {key} lies {side}, in table `{table}`; it is not extrapolated unless `clamp` is declared",
+                column,
+                key = axis.key,
+                side,
+                table = self.table
             )));
         }
         let lower = value.lower.clamp(first, last);
@@ -231,7 +241,7 @@ impl Grid<'_> {
                 .copied()
                 .filter(|&row| same_key(&self.keys[row][index], key))
                 .collect();
-            named.push(format!("`{}` = {key}", current.column));
+            named.push(message!("`{column}` = {key}", column = current.column, key));
             let value = self.at(axes, at, &matching, named);
             named.pop();
             value
@@ -261,9 +271,12 @@ impl Grid<'_> {
         let (start, start_unit) = self.number(start)?;
         let (end, end_unit) = self.number(end)?;
         if start_unit != end_unit {
-            return Err(Reason::Mismatch(format!(
-                "`{}` of table `{}` holds {start_unit} and {end_unit}, which differ",
-                self.column, self.table
+            return Err(Reason::Mismatch(message!(
+                "`{column}` of table `{table}` holds {start_unit} and {end_unit}, which differ",
+                column = self.column,
+                table = self.table,
+                start_unit,
+                end_unit
             )));
         }
         let unit = start_unit.compared(&end_unit).map_err(Reason::Mismatch)?;
@@ -285,31 +298,39 @@ impl Grid<'_> {
 
     /// The `column` cell of the one row left at a grid point.
     fn cell(&self, candidates: &[usize], named: &[String]) -> Result<Value, Reason> {
-        let at = named.join(" and ");
+        let at = named.listed(" and ");
         match candidates {
-            [] => Err(Reason::Unreadable(format!(
-                "table `{}` has no row for {at}",
-                self.table
+            [] => Err(Reason::Unreadable(message!(
+                "table `{table}` has no row for {at}",
+                table = self.table,
+                at
             ))),
             [row] => {
                 let Some(cell) = self.rows[*row].get(self.column) else {
-                    return Err(Reason::Unreadable(format!(
-                        "table `{}` states no `{}` for {at}",
-                        self.table, self.column
+                    return Err(Reason::Unreadable(message!(
+                        "table `{table}` states no `{column}` for {at}",
+                        table = self.table,
+                        column = self.column,
+                        at
                     )));
                 };
                 let scalar = ScalarValue::try_from(cell.clone()).map_err(|_| {
-                    Reason::Mismatch(format!("column `{}` holds no single value", self.column))
+                    Reason::Mismatch(message!(
+                        "column `{column}` holds no single value",
+                        column = self.column
+                    ))
                 })?;
                 Value::from_literal(&scalar).map_err(Reason::Mismatch)
             }
-            rows => Err(Reason::Unreadable(format!(
-                "rows {} of table `{}` state the same keys, {at}",
-                rows.iter()
+            rows => Err(Reason::Unreadable(message!(
+                "rows {row} of table `{table}` state the same keys, {at}",
+                row = rows
+                    .iter()
                     .map(|row| (row + 1).to_string())
                     .collect::<Vec<_>>()
-                    .join(", "),
-                self.table
+                    .listed(", "),
+                table = self.table,
+                at
             ))),
         }
     }
@@ -317,11 +338,11 @@ impl Grid<'_> {
     fn number(&self, value: Value) -> Result<(Interval, Unit), Reason> {
         match value {
             Value::Number { value, unit } => Ok((value, unit)),
-            other => Err(Reason::Mismatch(format!(
-                "`{}` of table `{}` holds {}, which is not interpolated",
-                self.column,
-                self.table,
-                other.kind()
+            other => Err(Reason::Mismatch(message!(
+                "`{column}` of table `{table}` holds {kind}, which is not interpolated",
+                column = self.column,
+                table = self.table,
+                kind = other.kind()
             ))),
         }
     }
@@ -365,10 +386,11 @@ fn hull(values: Vec<Value>, column: &str) -> Result<Value, Reason> {
                 Value::Number { value, unit },
             ) if *own == unit => *hull = hull.hull(value),
             (_, other) => {
-                return Err(Reason::Mismatch(format!(
-                    "`{column}` holds {} and {}, which are not interpolated",
-                    first.kind(),
-                    other.kind()
+                return Err(Reason::Mismatch(message!(
+                    "`{column}` holds {kind} and {kind_2}, which are not interpolated",
+                    column,
+                    kind = first.kind(),
+                    kind_2 = other.kind()
                 )));
             }
         }

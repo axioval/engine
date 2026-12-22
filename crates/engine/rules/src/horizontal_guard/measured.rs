@@ -148,10 +148,10 @@ fn measured(
         let decided = |picked: Option<MeasuredSelection>| match picked {
             Some(picked) if !picked.undecided.is_empty() => Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "horizontal-guard: `{}` cannot be decided for {} object(s)",
-                    picked.parameter,
-                    picked.undecided.len()
+                message!(
+                    "horizontal-guard: `{parameter}` cannot be decided for {undecided_count} object(s)",
+                    parameter = picked.parameter,
+                    undecided_count = picked.undecided.len()
                 ),
             )),
             picked => Ok(picked.map(|picked| picked.matched.into_iter().collect::<Vec<_>>())),
@@ -426,7 +426,10 @@ impl MeasuredProvider for GuardMeasures {
         context: &RuleContext<'_>,
     ) -> Result<(Measurement, Citation), PropertyResolutionError> {
         let measured = measured(context, call, None).map_err(|(reason, why)| {
-            resolution_error((reason, format!("`{}` of the project: {why}", call.name())))
+            resolution_error((
+                reason,
+                message!("`{call}` of the project: {why}", call = call.name(), why),
+            ))
         })?;
         #[allow(clippy::cast_precision_loss)]
         let count = measured.evaluated as f64;

@@ -127,11 +127,21 @@ pub(crate) fn measure(
         let area = footprint.area;
         Bounds::of(&footprint, tolerance)
             .map(|bounds| (bounds, area))
-            .map_err(|error| unavailable(format!("the footprint of {role} {object}: {error}")))
+            .map_err(|error| {
+                unavailable(message!(
+                    "the footprint of {role} {object}: {error}",
+                    role,
+                    object,
+                    error
+                ))
+            })
     };
     let (footprint, area) = known(subject, "subject")?;
     if footprint.outer.is_empty() || area <= 0.0 {
-        return Err(unavailable(format!("{subject} has no plan footprint")));
+        return Err(unavailable(message!(
+            "{subject} has no plan footprint",
+            subject
+        )));
     }
     let area = if footprint.known_within > 0.0 {
         (footprint.inner.area(), footprint.outer.area())
@@ -141,7 +151,11 @@ pub(crate) fn measure(
     // Every union, intersection and difference here is held to the overlay
     // budget (#432); an overlay refusal reads as it always did.
     let overlay = |error: PlanarRefusal| {
-        unavailable(format!("the coverage of {subject}: {}", error.described()))
+        unavailable(message!(
+            "the coverage of {subject}: {described}",
+            subject,
+            described = error.described()
+        ))
     };
     let mut unmeasured = false;
     // Whether the free region is known only within bounds.
@@ -150,8 +164,14 @@ pub(crate) fn measure(
     let (free_inner, free_outer) = match request.reach() {
         EffectReach::Grown | EffectReach::Disc => (Region::empty(), Region::empty()),
         EffectReach::Travel | EffectReach::Visible => {
-            let (joined, cut) = joined(service, request, &footprint, about, tolerance)
-                .map_err(|error| unavailable(format!("the coverage of {subject}: {error}")))?;
+            let (joined, cut) =
+                joined(service, request, &footprint, about, tolerance).map_err(|error| {
+                    unavailable(message!(
+                        "the coverage of {subject}: {error}",
+                        subject,
+                        error
+                    ))
+                })?;
             let (joined_inner, joined_outer) = (joined.inner, joined.outer);
             loose |= joined.known_within > 0.0;
             rounded &= joined.rounded;
@@ -208,9 +228,9 @@ pub(crate) fn measure(
             // An empty sum is a negative zero.
             .map(|within| within.area() + 0.0)
             .map_err(|error| {
-                format!(
-                    "the overlay could not clip it to the footprint: {}",
-                    error.described()
+                message!(
+                    "the overlay could not clip it to the footprint: {described}",
+                    described = error.described()
                 )
             })
     };
@@ -226,7 +246,7 @@ pub(crate) fn measure(
             EffectReach::Grown => grown(service, object, range, about, tolerance),
             EffectReach::Disc => request
                 .centre_of(object)
-                .ok_or_else(|| format!("the request states no centre of {object}"))
+                .ok_or_else(|| message!("the request states no centre of {object}", object))
                 .and_then(|[x, y]| {
                     let centre = Point2::new(x - about[0], y - about[1]);
                     whole |= source.is_certain() && holds(&footprint.outer, centre, range.0);
@@ -246,7 +266,10 @@ pub(crate) fn measure(
                             })
                         })
                         .map_err(|error| {
-                            format!("the free region about it: {}", error.described())
+                            message!(
+                                "the free region about it: {described}",
+                                described = error.described()
+                            )
                         })?;
                     free.insert(off.to_bits(), known);
                 }
@@ -310,8 +333,12 @@ pub(crate) fn measure(
         effects.push((object.clone(), meets));
     }
     let union_area = |union: &Region, footprint: &Region| {
-        clipped(union, footprint)
-            .map_err(|_| unavailable(format!("the coverage of {subject} cannot be computed")))
+        clipped(union, footprint).map_err(|_| {
+            unavailable(message!(
+                "the coverage of {subject} cannot be computed",
+                subject
+            ))
+        })
     };
     let lower = if whole {
         area.0
@@ -577,7 +604,11 @@ fn joined(
     let (mut known_within, mut rounded) = (footprint.known_within, footprint.rounded);
     let mut cut = false;
     let failed = |object: &ObjectId, error: &PlanarRefusal| {
-        format!("joining {object}: {}", error.described())
+        message!(
+            "joining {object}: {described}",
+            object,
+            described = error.described()
+        )
     };
     for connection in request.connected().iter().chain(request.passages()) {
         let object = connection.object();
@@ -641,7 +672,8 @@ fn connection_region(
             .known(object, about)
             .map_err(|error| error.to_string())?
     };
-    Bounds::of(&footprint, tolerance).map_err(|error| format!("the footprint of {object}: {error}"))
+    Bounds::of(&footprint, tolerance)
+        .map_err(|error| message!("the footprint of {object}: {error}", object, error))
 }
 
 /// The footprint dilated by the least `range` from inside and by the largest
@@ -658,8 +690,14 @@ fn grown(
     }
     let source = connection_region(service, object, about, tolerance)?;
     let grown = |region, kind, range| {
-        planar::morphology(region, kind, range, tolerance)
-            .map_err(|error| format!("{object} grown by {range} m: {}", error.described()))
+        planar::morphology(region, kind, range, tolerance).map_err(|error| {
+            message!(
+                "{object} grown by {range} m: {described}",
+                object,
+                range,
+                described = error.described()
+            )
+        })
     };
     Ok((
         grown(&source.inner, Morphology::DilateInner, least)?,
@@ -675,13 +713,16 @@ fn centre(
     about: [f64; 2],
 ) -> Result<(Point2, f64), String> {
     if service.has_no_body(object) {
-        return Err(format!("{object} has no body, so no centre"));
+        return Err(message!("{object} has no body, so no centre", object));
     }
     let footprint = service
         .known(object, about)
         .map_err(|error| error.to_string())?;
     if footprint.area <= 0.0 {
-        return Err(format!("{object} has no plan footprint, so no centre"));
+        return Err(message!(
+            "{object} has no plan footprint, so no centre",
+            object
+        ));
     }
     let ((x, y), off) =
         AxiolidPlanSpanService::centre_of(object, &footprint).map_err(|error| error.to_string())?;
@@ -739,8 +780,10 @@ fn stands(
         None => {
             // Reported in model coordinates (#372).
             let [x, y] = origin.to_model([centre.x + about[0], centre.y + about[1]]);
-            Err(format!(
-                "the centre ({x:.6}, {y:.6}) lies on the boundary of the free region"
+            Err(message!(
+                "the centre ({x:.6}, {y:.6}) lies on the boundary of the free region",
+                x,
+                y
             ))
         }
     }
@@ -776,7 +819,7 @@ fn disc(centre: Point2, radius: f64, inner: bool, tolerance: Tolerance) -> Resul
         }],
         tolerance,
     )
-    .map_err(|error| format!("the range's disc: {error:?}"))
+    .map_err(|error| message!("the range's disc: {error}", error = format!("{:?}", error)))
 }
 
 /// How much farther, in metres, a free region is shrunk or grown where its
@@ -796,7 +839,10 @@ fn seen(
 ) -> Result<Region, String> {
     let refused = match free.visibility_polygon(centre, tolerance) {
         Ok(seen) => return Ok(seen),
-        Err(error) => format!("the view from the centre: {error:?}"),
+        Err(error) => message!(
+            "the view from the centre: {error}",
+            error = format!("{:?}", error)
+        ),
     };
     for by in STEPS {
         let Ok([less, more]) = planar::bracket(free.polygons(), by, tolerance) else {
@@ -826,8 +872,14 @@ fn visible(
         return Ok(Region::empty());
     }
     let seen = seen(free, centre, inner, tolerance)?;
-    planar::intersection(&seen, &disc(centre, range, inner, tolerance)?, tolerance)
-        .map_err(|error| format!("the view within range: {}", error.described()))
+    planar::intersection(&seen, &disc(centre, range, inner, tolerance)?, tolerance).map_err(
+        |error| {
+            message!(
+                "the view within range: {described}",
+                described = error.described()
+            )
+        },
+    )
 }
 
 /// The part of `judged`, a part of the free region, within `range` of
@@ -841,8 +893,12 @@ fn travel(
     inner: bool,
     tolerance: Tolerance,
 ) -> Result<Region, String> {
-    let map = distance_map(free.polygons(), &[], &[centre])
-        .map_err(|error| format!("the travel distances from the centre: {error:?}"))?;
+    let map = distance_map(free.polygons(), &[], &[centre]).map_err(|error| {
+        message!(
+            "the travel distances from the centre: {error}",
+            error = format!("{:?}", error)
+        )
+    })?;
     let mut cells = BinaryHeap::new();
     for polygon in judged.polygons() {
         for piece in trapezoids(&Plan::piece(polygon.clone())) {
@@ -972,8 +1028,12 @@ impl Eq for Cell {}
 /// The union of the reached travel cells as a region, held to the overlay
 /// budget (#432).
 fn united_cells(reached: &[Ring], tolerance: Tolerance) -> Result<Region, String> {
-    let cells =
-        |error: PlanarRefusal| format!("the travel cells within range: {}", error.described());
+    let cells = |error: PlanarRefusal| {
+        message!(
+            "the travel cells within range: {described}",
+            described = error.described()
+        )
+    };
     let polygons = planar::soup_union(reached, tolerance).map_err(cells)?;
     Region::new(polygons, tolerance).map_err(|error| cells(error.into()))
 }

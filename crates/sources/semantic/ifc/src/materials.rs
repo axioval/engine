@@ -203,11 +203,18 @@ impl Writer<'_> {
             .find(|candidate| candidate.name.eq_ignore_ascii_case(attribute))
             .map(|candidate| candidate.type_name.clone())
             .ok_or_else(|| {
-                PropertyResolutionError::Incomplete(format!("{entity} declares no {attribute}"))
+                PropertyResolutionError::Incomplete(message!(
+                    "{entity} declares no {attribute}",
+                    entity,
+                    attribute
+                ))
             })?;
         si_value(model, &declared, None, value)?.ok_or_else(|| {
-            PropertyResolutionError::Incomplete(format!(
-                "{entity}.{attribute} is declared {declared}, not a measure"
+            PropertyResolutionError::Incomplete(message!(
+                "{entity}.{attribute} is declared {declared}, not a measure",
+                entity,
+                attribute,
+                declared
             ))
         })
     }
@@ -288,9 +295,10 @@ fn compose(
             }
         }
         ResolvedMaterialSelect::Usage(MaterialUsageDefinition::ProfileSetTapering(usage)) => {
-            return Err(PropertyResolutionError::Unavailable(format!(
-                "{object} tapers between two profile sets ({}); one material cannot be named",
-                usage.id()
+            return Err(PropertyResolutionError::Unavailable(message!(
+                "{object} tapers between two profile sets ({usage}); one material cannot be named",
+                object,
+                usage = usage.id()
             )));
         }
         ResolvedMaterialSelect::List(list) => material_list(view, &mut writer, list)?,
@@ -301,8 +309,9 @@ fn compose(
             | MaterialDefinition::Profile(_)
             | MaterialDefinition::ProfileWithOffsets(_),
         ) => {
-            return Err(PropertyResolutionError::Unavailable(format!(
-                "{object} is associated with a lone layer, constituent or profile, not a set"
+            return Err(PropertyResolutionError::Unavailable(message!(
+                "{object} is associated with a lone layer, constituent or profile, not a set",
+                object
             )));
         }
     }
@@ -511,9 +520,11 @@ fn material(
     id: EntityId,
 ) -> Result<Material<'_>, PropertyResolutionError> {
     Material::try_from_view(view, id).map_err(|error| match error {
-        MaterialError::UnknownEntity { .. } => {
-            PropertyResolutionError::Incomplete(format!("{holder} references missing {id}"))
-        }
+        MaterialError::UnknownEntity { .. } => PropertyResolutionError::Incomplete(message!(
+            "{holder} references missing {id}",
+            holder,
+            id
+        )),
         MaterialError::WrongEntityType { .. } => wrong(holder, id, "IfcMaterial"),
         error => refusal(error),
     })
@@ -547,7 +558,12 @@ fn stated<T>(
 }
 
 fn wrong(holder: EntityId, target: EntityId, expected: &str) -> PropertyResolutionError {
-    PropertyResolutionError::Incomplete(format!("{holder} references {target}, not an {expected}"))
+    PropertyResolutionError::Incomplete(message!(
+        "{holder} references {target}, not an {expected}",
+        holder,
+        target,
+        expected
+    ))
 }
 
 /// Ambiguity is a conflict; anything malformed leaves the answer incomplete.

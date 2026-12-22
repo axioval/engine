@@ -92,7 +92,10 @@ fn reached(
     context: &RuleContext<'_>,
 ) -> Result<Vec<ObjectId>, Unavailable> {
     let Some(MeasuredArgument::Path(steps)) = call.argument(key) else {
-        return Err(crate::support::invalid(format!("`{key}` is required")));
+        return Err(crate::support::invalid(message!(
+            "`{key}` is required",
+            key
+        )));
     };
     let everything: Vec<&Object> = context.project.objects().collect();
     let (found, _) = Traversal::path(steps)?.related(context, object, &everything)?;
@@ -270,12 +273,12 @@ impl PlanMeasures {
                 let out = side.outward(measured.rectangle());
                 // Facing along the front, left is a quarter turn anticlockwise.
                 if front[0] * out[1] - front[1] * out[0] > 0.0 {
-                    format!("{label} to the left")
+                    message!("{label} to the left", label)
                 } else {
-                    format!("{label} to the right")
+                    message!("{label} to the right", label)
                 }
             }
-            None => format!("{label} beside the {} side", side.name()),
+            None => message!("{label} beside the {side} side", label, side = side.name()),
         };
         let sides: Vec<(String, Nearest)> = if call.choice("sides") == Some("both") {
             pair.into_iter()
@@ -292,7 +295,7 @@ impl PlanMeasures {
                 (a, b) => a.or(b),
             };
             vec![(
-                format!("{label} to the nearest wall"),
+                message!("{label} to the nearest wall", label),
                 Nearest { lower, sure },
             )]
         };
@@ -303,7 +306,7 @@ impl PlanMeasures {
                 let at = |field: &str| format!("centre_line_sides:{object}#{}:{field}", index + 1);
                 let none = |field: &str| {
                     MemberValue::Measured(Measurement::Absent {
-                        locator: format!("{}: no wall", at(field)),
+                        locator: format!("{field}: no wall", field = at(field)),
                     })
                 };
                 let (distance, lower) = match nearest.lower {
@@ -427,7 +430,7 @@ impl PlanMeasures {
         let at = |field: &str| format!("well_requirements:{object}:{field}");
         let absent = |field: &str| {
             MemberValue::Measured(Measurement::Absent {
-                locator: format!("{}: none", at(field)),
+                locator: format!("{field}: none", field = at(field)),
             })
         };
         let extents_exact = stack.iter().all(|member| member.evidence().exact);
@@ -583,7 +586,7 @@ impl PlanMeasures {
                     found.evidence().exact && depth.evidence().exact && width.evidence().exact;
                 let absent = |field: &str| {
                     MemberValue::Measured(Measurement::Absent {
-                        locator: format!("{}: no row holds the recess", at(field)),
+                        locator: format!("{field}: no row holds the recess", field = at(field)),
                     })
                 };
                 let (row, required) = match rows.as_ref().map(|rows| {
@@ -671,8 +674,10 @@ impl PlanMeasures {
                 let fields = match end.wall() {
                     EndWall::Undecided(why) => {
                         let undecided = || MemberValue::Undecided {
-                            why: format!(
-                                "the wall an end of {corridor} runs into is undecided: {why}"
+                            why: message!(
+                                "the wall an end of {corridor} runs into is undecided: {why}",
+                                corridor,
+                                why
                             ),
                         };
                         BTreeMap::from([("gap", undecided()), ("facing", undecided())])
@@ -734,9 +739,11 @@ impl PlanMeasures {
                         MemberValue::Measured(value((lower, upper), LENGTH, exact, at))
                     }
                     Err(why) => MemberValue::Undecided {
-                        why: format!(
-                            "the separation of {} and {} cannot be measured: {why}",
-                            pair.first, pair.second
+                        why: message!(
+                            "the separation of {pair} and {second} cannot be measured: {why}",
+                            pair = pair.first,
+                            second = pair.second,
+                            why
                         ),
                     },
                 };
@@ -790,9 +797,10 @@ fn well_members(
         if members.is_empty() {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "{object} reaches no space through {}",
-                    traversal.relationship
+                message!(
+                    "{object} reaches no space through {relationship}",
+                    object,
+                    relationship = traversal.relationship
                 ),
             ));
         }
@@ -853,7 +861,10 @@ fn refused(
     let name = call.name();
     let object = object.clone();
     move |(reason, why)| {
-        crate::measured_kinds::resolution_error((reason, format!("`{name}` of {object}: {why}")))
+        crate::measured_kinds::resolution_error((
+            reason,
+            message!("`{name}` of {object}: {why}", name, object, why),
+        ))
     }
 }
 

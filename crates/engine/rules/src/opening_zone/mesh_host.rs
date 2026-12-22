@@ -101,10 +101,16 @@ pub(super) fn read(
     mut evidence: Vec<Evidence>,
 ) -> Result<Host, Unavailable> {
     let refused = |reason: NotEvaluatedReason, cause: String| {
-        (reason, format!("host {host}: {why}, and {cause}"))
+        (
+            reason,
+            message!("host {host}: {why}, and {cause}", host, why, cause),
+        )
     };
     let surface = Surface::measured(context, host, false).map_err(|(reason, cause)| {
-        refused(reason, format!("its body cannot be measured: {cause}"))
+        refused(
+            reason,
+            message!("its body cannot be measured: {cause}", cause),
+        )
     })?;
     let stated = context
         .services
@@ -136,9 +142,9 @@ pub(super) fn read(
         Ok(off) => (off, None),
         Err(cause) => (
             0.0,
-            Some(format!(
-                "its host's body is read from its mesh, of which only the box around it is \
-                 known: {cause}"
+            Some(message!(
+                "its host's body is read from its mesh, of which only the box around it is known: {cause}",
+                cause
             )),
         ),
     };
@@ -230,7 +236,7 @@ fn body_axes(
     };
     let others = |axis: usize| ((axis + 1) % 3, (axis + 2) % 3);
     let upright = (0..3).find(|axis| up(*axis) >= UPRIGHT);
-    let unsure = |what: &str| format!("which of its sides is its {what} is not certain");
+    let unsure = |what: &str| message!("which of its sides is its {what} is not certain", what);
     let (length, height, through) = if faces.height == Axis::Extrusion {
         let height = upright.ok_or("no side of it runs up")?;
         let (a, b) = others(height);
@@ -275,9 +281,9 @@ fn body_axes(
             } else if stated(x, b) && stated(y, a) {
                 (b, a)
             } else {
-                return Err(format!(
-                    "{}: no side runs up, and its placement runs along none",
-                    unsure("length")
+                return Err(message!(
+                    "{unsure}: no side runs up, and its placement runs along none",
+                    unsure = unsure("length")
                 ));
             }
         };
@@ -419,18 +425,15 @@ fn stated_voids(
     let stated = openings
         .0
         .as_ref()
-        .map_err(|why| format!("its openings are not known: {why}"))?;
+        .map_err(|why| message!("its openings are not known: {why}", why))?;
     stated
         .iter()
         .map(|(opening, may_measure)| {
             if !may_measure {
-                return Err(format!(
-                    "its opening {opening} is of a kind the rule does not select, so what it \
-                     takes from the host is not measured"
-                ));
+                return Err(message!("its opening {opening} is of a kind the rule does not select, so what it takes from the host is not measured", opening));
             }
             let surface = Surface::measured(context, opening, true)
-                .map_err(|(_, why)| format!("its opening {opening} cannot be measured: {why}"))?;
+                .map_err(|(_, why)| message!("its opening {opening} cannot be measured: {why}", opening, why))?;
             let slack = surface.slack(origin);
             let (corners, spans) = surface.along(origin, axes);
             Ok(Stated {
@@ -537,7 +540,7 @@ impl Convex {
                 .all(|corner| plane.outside(*corner) <= slack + BULGE)
         });
         if !convex {
-            return Err(format!("the void of {opening} is not convex"));
+            return Err(message!("the void of {opening} is not convex", opening));
         }
         Ok(Self {
             faces,
@@ -789,7 +792,7 @@ fn filled(
             .min_by(|a, b| a.0.total_cmp(&b.0));
         let Some((by, index)) = held else {
             return Err(match unread.first() {
-                Some(why) => format!("it does not fill that box, and {why}"),
+                Some(why) => message!("it does not fill that box, and {why}", why),
                 None if stated.is_empty() => {
                     "it does not fill that box, and no opening is stated that takes the rest"
                         .to_owned()

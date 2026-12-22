@@ -144,7 +144,7 @@ impl E57 {
 }
 
 fn refused(error: &::e57::Error) -> PointCloudFileError {
-    invalid(format!("its E57 data cannot be read: {error}"))
+    invalid(message!("its E57 data cannot be read: {error}", error))
 }
 
 /// The bits a record of the type takes.

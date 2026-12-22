@@ -3,6 +3,7 @@
 //! [`axioval_engine::template::Decision::Conforms`]): each object's stated
 //! values compared with those of the other objects of its group.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 
 use axioval_engine::template::{Conformance, Consistent, ConsistentMessages, Unique};
@@ -245,7 +246,9 @@ impl Spread {
     fn shown(self) -> String {
         match self {
             Self::Number(amount) => amount.to_string(),
-            Self::Quantity(amount, dimension) => format!("{amount} {}", dimension.unit_symbol()),
+            Self::Quantity(amount, dimension) => {
+                axioval_ir::wording::quantity(amount, dimension.unit_symbol())
+            }
         }
     }
 
@@ -458,7 +461,7 @@ pub(super) fn consistent(
                 let unit = first
                     .class
                     .strip_prefix("numeric:quantity:")
-                    .map(|unit| format!(" {unit}"))
+                    .map(|unit| message!(" {unit}", unit))
                     .unwrap_or_default();
                 let group = Spreading {
                     words: &words,
@@ -498,7 +501,7 @@ pub(super) fn consistent(
                 .cloned()
                 .collect();
             let mut read = words.read(shown_key.as_ref(), member);
-            read.named.insert("others", other_values.join(", "));
+            read.named.insert("others", other_values.listed(", "));
             let message = if shown_key.is_some() {
                 messages.differs
             } else {
@@ -582,9 +585,14 @@ impl Spreading<'_, '_, '_, '_> {
         let median_lower = median(spans.iter().map(|span| span.0).collect());
         let median_upper = median(spans.iter().map(|span| span.1).collect());
         let median = if median_lower.total_cmp(&median_upper).is_eq() {
-            format!("{median_lower}{unit}")
+            axioval_ir::wording::concat(&[&axioval_ir::wording::number_text(median_lower), unit])
         } else {
-            format!("{median_lower} to {median_upper}{unit}")
+            message!(
+                "{median_lower} to {median_upper}{unit}",
+                median_lower,
+                median_upper,
+                unit
+            )
         };
         let mut outliers = Vec::new();
         let mut undecided = Vec::new();
@@ -613,7 +621,12 @@ impl Spreading<'_, '_, '_, '_> {
         } else {
             messages.beyond
         };
-        let range = format!("{least_lower} to {greatest_upper}{unit}");
+        let range = message!(
+            "{least_lower} to {greatest_upper}{unit}",
+            least_lower,
+            greatest_upper,
+            unit
+        );
         for &index in &outliers {
             let member = &self.members[index];
             let others: Vec<&Member<'_>> = self
@@ -713,7 +726,7 @@ pub(super) fn conforms(
                 .map(|property| bound_label(context, object, *property))
                 .collect();
             let mut read = Read::default();
-            read.named.insert("properties", names.join(", "));
+            read.named.insert("properties", names.listed(", "));
             let message = render(plan, &read, conformance.no_value);
             evaluation.push_finding(finding(rule, &object.id, message, evidence, vec![]));
             continue;
@@ -730,14 +743,14 @@ pub(super) fn conforms(
                 .iter()
                 .zip(&answers)
                 .map(|(property, answer)| {
-                    format!(
-                        "{} {}",
-                        bound_label(context, object, *property),
-                        display(answer.value())
+                    message!(
+                        "{property} {answer}",
+                        property = bound_label(context, object, *property),
+                        answer = display(answer.value())
                     )
                 })
                 .collect::<Vec<_>>()
-                .join(", "),
+                .listed(", "),
             objects: Vec::new(),
             evidence: Vec::new(),
         });

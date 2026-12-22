@@ -9,6 +9,7 @@
 //! the rows are read once per run for the table; whether a row's `to`
 //! picks a space is decided once per run.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -111,7 +112,7 @@ fn target(
             Some(object) => selector_matches(context, to, object, &mut Vec::new()),
             None => Selection::NotEvaluated(
                 NotEvaluatedReason::InvalidEvidence,
-                format!("{space} is not in the project"),
+                message!("{space} is not in the project", space),
             ),
         },
     )
@@ -236,17 +237,22 @@ fn access(
             (Selection::Match, Link::Sure { via, evidence }) => {
                 sure.push((other.clone(), via.clone(), evidence.clone()));
             }
-            (Selection::NotEvaluated(_, why), Link::Sure { via, .. }) => maybe.push(format!(
-                "{other}, reached through {via}, may be a space `to` picks: {why}"
+            (Selection::NotEvaluated(_, why), Link::Sure { via, .. }) => maybe.push(message!(
+                "{other}, reached through {via}, may be a space `to` picks: {why}",
+                other,
+                via,
+                why
             )),
-            (_, Link::Maybe(why)) => maybe.push(format!("{other} may be linked: {why}")),
+            (_, Link::Maybe(why)) => {
+                maybe.push(message!("{other} may be linked: {why}", other, why));
+            }
         }
     }
     let links = sure
         .iter()
-        .map(|(other, element, _)| format!("{other} through {element}"))
+        .map(|(other, element, _)| message!("{other} through {element}", other, element))
         .collect::<Vec<_>>()
-        .join(", ");
+        .listed(", ");
     let mut exact = true;
     let (linked, related) = if sure.is_empty() {
         let (elements, cited) = index.cited(space);
@@ -255,7 +261,7 @@ fn access(
         let linked = if maybe.is_empty() {
             Ok(false)
         } else {
-            Err(maybe.join("; "))
+            Err(maybe.listed("; "))
         };
         (linked, elements)
     } else {
@@ -354,10 +360,18 @@ impl MeasuredProvider for ConnectionMeasures {
         context: &RuleContext<'_>,
     ) -> Result<(Vec<MeasuredMember>, Vec<Evidence>), PropertyResolutionError> {
         let space = context.project.object(object).ok_or_else(|| {
-            PropertyResolutionError::Unavailable(format!("{object} is not in the project"))
+            PropertyResolutionError::Unavailable(message!("{object} is not in the project", object))
         })?;
         Self::connections(call, space, context).map_err(|(reason, why)| {
-            resolution_error((reason, format!("`{}` of {object}: {why}", call.name())))
+            resolution_error((
+                reason,
+                message!(
+                    "`{call}` of {object}: {why}",
+                    call = call.name(),
+                    object,
+                    why
+                ),
+            ))
         })
     }
 }

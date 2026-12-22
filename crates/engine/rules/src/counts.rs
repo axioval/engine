@@ -123,7 +123,10 @@ pub(crate) fn same_ends(
     if own.is_empty() {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!("`same_ends` {} reaches nothing from it", ends.relationship),
+            message!(
+                "`same_ends` {relationship} reaches nothing from it",
+                relationship = ends.relationship
+            ),
         ));
     }
     let own: BTreeSet<ObjectId> = own.into_iter().collect();
@@ -162,7 +165,7 @@ pub(crate) fn same_ends(
 pub(crate) fn relation_text(traversal: Option<&Traversal>) -> String {
     traversal.map_or_else(
         || "in the same source".to_owned(),
-        |traversal| format!("via {}", traversal.relationship),
+        |traversal| message!("via {relationship}", relationship = traversal.relationship),
     )
 }
 

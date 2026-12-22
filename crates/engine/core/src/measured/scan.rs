@@ -40,9 +40,10 @@ pub(super) const NAMES: &[&str] = &[COVERAGE, DEVIATION, DISTANCE];
 /// Refuses parameters that do not go together: a share above the whole.
 pub(super) fn validate(call: &MeasuredCall) -> Result<(), String> {
     match call.argument("coverage") {
-        Some(MeasuredArgument::Number(share)) if !(0.0..=1.0).contains(share) => Err(format!(
-            "`{}` parameter `coverage`: {share} is no share between 0 and 1",
-            call.name()
+        Some(MeasuredArgument::Number(share)) if !(0.0..=1.0).contains(share) => Err(message!(
+            "`{name}` parameter `coverage`: {share} is no share between 0 and 1",
+            name = call.name(),
+            share
         )),
         _ => Ok(()),
     }
@@ -109,15 +110,13 @@ impl Measures {
                 return Err(Self::unavailable(
                     name,
                     object,
-                    &format!(
-                        "the point clouds sample between {:.1} % and {:.1} % of a side of it at \
-                         a spacing of {} m, and {} % is asked: a place without points shows \
-                         nothing ({})",
-                        percent_down(surely),
-                        percent_down(possibly),
-                        length(call, "spacing")?,
-                        asked * 100.0,
-                        side.locator()
+                    &message!(
+                        "the point clouds sample between {surely:.1} % and {possibly:.1} % of a side of it at a spacing of {spacing} m, and {asked} % is asked: a place without points shows nothing ({locator})",
+                        surely = percent_down(surely),
+                        possibly = percent_down(possibly),
+                        spacing = length(call, "spacing")?,
+                        asked = asked * 100.0,
+                        locator = side.locator()
                     ),
                 ));
             };

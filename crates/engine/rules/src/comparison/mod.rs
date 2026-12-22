@@ -42,6 +42,7 @@
 //! unmeasured body -- is reported unresolved rather than compared as if it
 //! were empty.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 
 use axioval_engine::{EvidenceSession, RuleContext};
@@ -211,12 +212,16 @@ impl Matcher {
     pub fn label(&self) -> String {
         match self {
             Self::Scheme(scheme) => scheme.clone(),
-            Self::Property { base, revised } if base == revised => format!("property {base}"),
-            Self::Property { base, revised } => format!("property {base}/{revised}"),
+            Self::Property { base, revised } if base == revised => {
+                message!("property {base}", base)
+            }
+            Self::Property { base, revised } => {
+                message!("property {base}/{revised}", base, revised)
+            }
             Self::Geometry { .. } => "geometry".to_owned(),
             Self::Placement { .. } => "placement".to_owned(),
             Self::Overlap { .. } => "overlap".to_owned(),
-            Self::Related { path, .. } => format!("related {}", path.join(" > ")),
+            Self::Related { path, .. } => message!("related {path}", path = path.listed(" > ")),
         }
     }
 
@@ -639,9 +644,9 @@ impl Measure {
     /// degrees.
     fn format(self, value: f64) -> String {
         if self.is_angle() {
-            format!("{:.3}°", value.to_degrees())
+            axioval_ir::wording::attached(format!("{:.3}", value.to_degrees()), "°")
         } else if self.is_length() {
-            format!("{value:.4} m")
+            axioval_ir::wording::quantity(format!("{value:.4}"), "m")
         } else {
             format!("{value}")
         }
@@ -717,21 +722,25 @@ impl std::fmt::Display for Measurement {
         let measure = self.measure;
         let facet = measure.facet().name();
         let name = measure.name();
-        if self.is_exact() {
-            write!(
-                f,
-                "{facet} {name} differs by {}",
-                measure.format(self.upper)
-            )?;
+        let tolerance = measure.format(self.tolerance);
+        f.write_str(&if self.is_exact() {
+            message!(
+                "{facet} {name} differs by {measure} (tolerance {tolerance})",
+                facet,
+                name,
+                measure = measure.format(self.upper),
+                tolerance
+            )
         } else {
-            write!(
-                f,
-                "{facet} {name} differs by {} to {}",
-                measure.format(self.lower),
-                measure.format(self.upper)
-            )?;
-        }
-        write!(f, " (tolerance {})", measure.format(self.tolerance))
+            message!(
+                "{facet} {name} differs by {lower} to {upper} (tolerance {tolerance})",
+                facet,
+                name,
+                lower = measure.format(self.lower),
+                upper = measure.format(self.upper),
+                tolerance
+            )
+        })
     }
 }
 
@@ -823,11 +832,21 @@ impl Difference {
 
 impl std::fmt::Display for Difference {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let list = |items: &[String]| items.join(", ");
+        let list = |items: &[String]| items.listed(", ");
         match self {
-            Self::Kind { base, revised } => write!(f, "kind {base} -> {revised}"),
+            Self::Kind { base, revised } => {
+                write!(f, "{}", message!("kind {base} -> {revised}", base, revised))
+            }
             Self::Classifications { removed, added } => {
-                write!(f, "classifications -[{}] +[{}]", list(removed), list(added))
+                write!(
+                    f,
+                    "{}",
+                    message!(
+                        "classifications -[{removed}] +[{added}]",
+                        removed = list(removed),
+                        added = list(added)
+                    )
+                )
             }
             Self::Property {
                 property,
@@ -835,34 +854,66 @@ impl std::fmt::Display for Difference {
                 revised,
             } => write!(
                 f,
-                "property {property} {} -> {}",
-                display_value(base.as_ref()),
-                display_value(revised.as_ref())
+                "{}",
+                message!(
+                    "property {property} {base} -> {revised}",
+                    property,
+                    base = display_value(base.as_ref()),
+                    revised = display_value(revised.as_ref())
+                )
             ),
             Self::PropertySet {
                 property_set,
                 added,
             } => write!(
                 f,
-                "property set {property_set} {}",
-                if *added { "added" } else { "removed" }
+                "{}",
+                message!(
+                    "property set {property_set} {added}",
+                    property_set,
+                    added = if *added { "added" } else { "removed" }
+                )
             ),
             Self::OlderTimestamp { base, revised } => write!(
                 f,
-                "the revised file is older than the base: written {revised}, the base {base}"
+                "{}",
+                message!(
+                    "the revised file is older than the base: written {revised}, the base {base}",
+                    revised,
+                    base
+                )
             ),
             Self::Relationship {
                 name,
                 removed,
                 added,
-            } => write!(f, "{name} -[{}] +[{}]", list(removed), list(added)),
+            } => write!(
+                f,
+                "{}",
+                message!(
+                    "{name} -[{removed}] +[{added}]",
+                    name,
+                    removed = list(removed),
+                    added = list(added)
+                )
+            ),
             Self::Measured(measurement) => measurement.fmt(f),
             Self::Stated {
                 facet,
                 subject,
                 base,
                 revised,
-            } => write!(f, "{} {subject} {base} -> {revised}", facet.name()),
+            } => write!(
+                f,
+                "{}",
+                message!(
+                    "{facet} {subject} {base} -> {revised}",
+                    facet = facet.name(),
+                    subject,
+                    base,
+                    revised
+                )
+            ),
         }
     }
 }
@@ -872,26 +923,35 @@ fn display_value(value: Option<&PropertyValue>) -> String {
         None => "absent".to_owned(),
         Some(PropertyValue::Null) => "null".to_owned(),
         Some(PropertyValue::Boolean(value)) => value.to_string(),
-        Some(PropertyValue::Integer(value)) => value.to_string(),
-        Some(PropertyValue::Decimal(value)) => value.to_string(),
-        Some(PropertyValue::Quantity { value, dimension }) => format!("{value} ({dimension:?})"),
+        Some(PropertyValue::Integer(value)) => axioval_ir::wording::number_text(value),
+        Some(PropertyValue::Decimal(value)) => axioval_ir::wording::number_text(value),
+        Some(PropertyValue::Quantity { value, dimension }) => message!(
+            "{value} ({dimension})",
+            value,
+            dimension = format!("{:?}", dimension)
+        ),
         Some(PropertyValue::Measured {
             lower,
             upper,
             dimension,
-        }) => format!("{lower}..{upper} ({dimension:?})"),
+        }) => message!(
+            "{lower}..{upper} ({dimension})",
+            lower,
+            upper,
+            dimension = format!("{:?}", dimension)
+        ),
         Some(PropertyValue::String(value)) => format!("{value:?}"),
         Some(PropertyValue::Date(value)) => value.to_string(),
         Some(PropertyValue::DateTime(value)) => value.to_string(),
-        Some(PropertyValue::Reference(target)) => format!("-> {target}"),
+        Some(PropertyValue::Reference(target)) => message!("-> {target}", target),
         Some(PropertyValue::Complex) => "complex".to_owned(),
-        Some(PropertyValue::List(values)) => format!(
-            "[{}]",
-            values
+        Some(PropertyValue::List(values)) => message!(
+            "[{values}]",
+            values = values
                 .iter()
                 .map(|value| display_value(Some(value)))
                 .collect::<Vec<_>>()
-                .join(", ")
+                .listed(", ")
         ),
         Some(PropertyValue::Bounded {
             lower,
@@ -902,26 +962,26 @@ fn display_value(value: Option<&PropertyValue>) -> String {
                 part.as_deref().map(|value| display_value(Some(value)))
             };
             let range = match (shown(lower), shown(upper)) {
-                (Some(lower), Some(upper)) => format!("from {lower} to {upper}"),
-                (Some(lower), None) => format!("from {lower}, open above"),
-                (None, Some(upper)) => format!("up to {upper}, open below"),
+                (Some(lower), Some(upper)) => message!("from {lower} to {upper}", lower, upper),
+                (Some(lower), None) => message!("from {lower}, open above", lower),
+                (None, Some(upper)) => message!("up to {upper}, open below", upper),
                 (None, None) => "open".to_owned(),
             };
             match shown(set_point) {
-                Some(point) => format!("[range {range}, set point {point}]"),
-                None => format!("[range {range}]"),
+                Some(point) => message!("[range {range}, set point {point}]", range, point),
+                None => message!("[range {range}]", range),
             }
         }
         Some(PropertyValue::Table(rows)) => format!(
             "{{{}}}",
             rows.iter()
-                .map(|row| format!(
-                    "{} -> {}",
-                    display_value(Some(&row.defining)),
-                    display_value(Some(&row.defined))
+                .map(|row| message!(
+                    "{defining} -> {defined}",
+                    defining = display_value(Some(&row.defining)),
+                    defined = display_value(Some(&row.defined))
                 ))
                 .collect::<Vec<_>>()
-                .join(", ")
+                .listed(", ")
         ),
     }
 }
@@ -940,11 +1000,17 @@ pub struct Unresolved {
 
 impl std::fmt::Display for Unresolved {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(self.facet.name())?;
-        if !self.subject.is_empty() {
-            write!(f, " {}", self.subject)?;
-        }
-        write!(f, " not compared: {}", self.reason)
+        let (facet, reason) = (self.facet.name(), &self.reason);
+        f.write_str(&if self.subject.is_empty() {
+            message!("{facet} not compared: {reason}", facet, reason)
+        } else {
+            message!(
+                "{facet} {subject} not compared: {reason}",
+                facet,
+                subject = self.subject,
+                reason
+            )
+        })
     }
 }
 
@@ -1095,12 +1161,14 @@ impl ModelComparison {
         for (side, object) in &self.unidentified {
             not_evaluated.push(NotEvaluated {
                 explanation: None,
+                wording: None,
                 rule_id: rule_id.clone(),
                 scope: Scope::Object(object.clone()),
                 reason: NotEvaluatedReason::IncompleteEvidence,
-                message: format!(
-                    "{side:?} object has no `{}` identity and cannot be matched",
-                    self.scheme
+                message: message!(
+                    "{side} object has no `{scheme}` identity and cannot be matched",
+                    side = format!("{:?}", side),
+                    scheme = self.scheme
                 ),
                 location: None,
             });
@@ -1109,15 +1177,16 @@ impl ModelComparison {
             for object in &ambiguous.objects {
                 not_evaluated.push(NotEvaluated {
                     explanation: None,
+                    wording: None,
                     rule_id: rule_id.clone(),
                     scope: Scope::Object(object.clone()),
                     reason: NotEvaluatedReason::InvalidEvidence,
-                    message: format!(
-                        "{:?} identity {}:{} is claimed by {} objects",
-                        ambiguous.side,
-                        ambiguous.matcher,
-                        ambiguous.identity,
-                        ambiguous.objects.len()
+                    message: message!(
+                        "{side} identity {matcher}:{identity} is claimed by {objects} objects",
+                        side = format!("{:?}", ambiguous.side),
+                        matcher = ambiguous.matcher,
+                        identity = ambiguous.identity,
+                        objects = ambiguous.objects.len()
                     ),
                     location: None,
                 });
@@ -1126,12 +1195,14 @@ impl ModelComparison {
         for undecided in &self.undecided {
             not_evaluated.push(NotEvaluated {
                 explanation: None,
+                wording: None,
                 rule_id: rule_id.clone(),
                 scope: Scope::Object(undecided.object.clone()),
                 reason: undecided.reason.clone(),
-                message: format!(
-                    "{:?} object cannot be matched: {}",
-                    undecided.side, undecided.message
+                message: message!(
+                    "{side} object cannot be matched: {message}",
+                    side = format!("{:?}", undecided.side),
+                    message = undecided.message
                 ),
                 location: None,
             });
@@ -1180,6 +1251,7 @@ impl ModelComparison {
                 Some((object, reason, message)) => {
                     projection.not_evaluated.push(NotEvaluated {
                         explanation: None,
+                        wording: None,
                         rule_id: projection.rule("identity"),
                         scope: Scope::Object(object),
                         reason,
@@ -1197,9 +1269,9 @@ impl ModelComparison {
             projection.gap(
                 Facet::CoordinateSystem,
                 Scope::Source(source.clone()),
-                format!(
-                    "coordinate-system not compared: the {} source has no counterpart",
-                    match side {
+                message!(
+                    "coordinate-system not compared: the {side} source has no counterpart",
+                    side = match side {
                         Side::Base => "base",
                         Side::Revised => "revised",
                     }
@@ -1248,7 +1320,7 @@ impl Projection<'_> {
     fn changed(&self, facet: Facet, rest: &str) -> String {
         match self.naming {
             Naming::Suffixed(_) => format!("changed{rest}"),
-            Naming::Prefixed(_) => format!("{} changed{rest}", facet.name()),
+            Naming::Prefixed(_) => message!("{facet} changed{rest}", facet = facet.name(), rest),
         }
     }
 
@@ -1268,6 +1340,7 @@ impl Projection<'_> {
         };
         let finding = Finding {
             explanation: None,
+            wording: None,
             id: None,
             decision: None,
             rule_id: self.rule(suffix),
@@ -1291,6 +1364,7 @@ impl Projection<'_> {
     fn gap(&mut self, facet: Facet, scope: Scope, message: String) {
         self.not_evaluated.push(NotEvaluated {
             explanation: None,
+            wording: None,
             rule_id: self.rule(facet.name()),
             scope,
             reason: NotEvaluatedReason::IncompleteEvidence,
@@ -1307,7 +1381,7 @@ impl Projection<'_> {
             self.gap(
                 measurement.measure.facet(),
                 scope.clone(),
-                format!("{measurement}: undetermined"),
+                message!("{measurement}: undetermined", measurement),
             );
         }
     }
@@ -1320,14 +1394,14 @@ impl Projection<'_> {
                 "added",
                 Scope::Object(revised.clone()),
                 None,
-                format!("added ({matcher}:{identity})"),
+                message!("added ({matcher}:{identity})", matcher, identity),
                 (&revised.source, matcher, identity),
             ),
             ObjectChange::Removed { base } => self.finding(
                 "removed",
                 Scope::Object(base.clone()),
                 None,
-                format!("removed ({matcher}:{identity})"),
+                message!("removed ({matcher}:{identity})", matcher, identity),
                 (&base.source, matcher, identity),
             ),
             ObjectChange::Matched {
@@ -1338,7 +1412,10 @@ impl Projection<'_> {
                 undetermined,
             } => {
                 for (facet, changes) in by_facet(differences) {
-                    let message = self.changed(facet, &format!(": {}", changes.join("; ")));
+                    let message = self.changed(
+                        facet,
+                        &message!(": {changes}", changes = changes.listed("; ")),
+                    );
                     self.finding(
                         facet.name(),
                         Scope::Object(revised.clone()),
@@ -1399,7 +1476,14 @@ impl Projection<'_> {
         let scope = Scope::Source(source.revised.clone());
         let base = source.base.to_string();
         for (facet, changes) in by_facet(&source.differences) {
-            let message = self.changed(facet, &format!(" from `{base}`: {}", changes.join("; ")));
+            let message = self.changed(
+                facet,
+                &message!(
+                    " from `{base}`: {changes}",
+                    base,
+                    changes = changes.listed("; ")
+                ),
+            );
             let scheme = self.scheme;
             self.finding(
                 facet.name(),
@@ -1605,9 +1689,11 @@ fn related_names<'a>(
         for single in singles {
             related.insert(
                 single.object.id.clone(),
-                facets::RelatedName::Unmatched(format!(
-                    "{state} {}:{}",
-                    single.matcher, single.identity
+                facets::RelatedName::Unmatched(message!(
+                    "{state} {matcher}:{identity}",
+                    state,
+                    matcher = single.matcher,
+                    identity = single.identity
                 )),
             );
         }
@@ -1720,7 +1806,7 @@ fn compare<'a>(
             .iter()
             .map(Matcher::label)
             .collect::<Vec<_>>()
-            .join(", "),
+            .listed(", "),
         objects,
         unidentified,
         ambiguous,

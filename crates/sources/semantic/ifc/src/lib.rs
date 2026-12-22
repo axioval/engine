@@ -7,6 +7,18 @@
 //! the one model of an ifcZIP archive the same way. The older importer trait remains
 //! available for host-defined OpenBIM sources.
 
+// `message!`, the wording of every message, in scope throughout.
+#[macro_use(message)]
+extern crate axioval_ir;
+
+/// This crate's message catalogue, for a host to compile
+/// ([`axioval_ir::wording::Catalogue`]).
+pub const MESSAGES: axioval_ir::wording::CatalogueFiles = axioval_ir::wording::CatalogueFiles {
+    owner: "axioval-ifc",
+    en: include_str!("../messages/en.json"),
+    de: include_str!("../messages/de.json"),
+};
+
 mod archive;
 mod attributes;
 mod bodies;
@@ -242,7 +254,7 @@ pub enum OpenBimError {
     #[error("semantic entity ID must not be empty")]
     EmptyEntityId,
     /// Two entities shared the same local ID in one source.
-    #[error("duplicate entity ID {local_id:?} in source {source_id:?}")]
+    #[error("{}", message!("duplicate entity ID {local_id} in source {source_id}", local_id = format!("{:?}", local_id), source_id = format!("{:?}", source_id)))]
     DuplicateEntityId {
         /// Source whose local identity was duplicated.
         source_id: String,
@@ -250,7 +262,7 @@ pub enum OpenBimError {
         local_id: String,
     },
     /// A concrete external parser has not been selected or linked.
-    #[error("external integration unavailable: {integration}")]
+    #[error("{}", message!("external integration unavailable: {integration}", integration))]
     IntegrationUnavailable {
         /// Named external component that has not been linked.
         integration: &'static str,

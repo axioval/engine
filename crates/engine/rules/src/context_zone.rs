@@ -16,6 +16,7 @@
 //! that cannot be placed and a footprint that cannot be read are not
 //! evaluated, never inside.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 
 use axioval_engine::PointBox;
@@ -80,7 +81,10 @@ fn supplied<'a>(context: &RuleContext<'a>, wanted: &str) -> Result<&'a SuppliedZ
         .ok_or_else(|| {
             (
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("no context zones were supplied beside the model, so {wanted} is unknown"),
+                message!(
+                    "no context zones were supplied beside the model, so {wanted} is unknown",
+                    wanted
+                ),
             )
         })
 }
@@ -99,7 +103,7 @@ pub(crate) fn placed_id(
             let (file, zone) = supplied.zone(id).ok_or_else(|| {
                 (
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!("no supplied context zone is `{id}`"),
+                    message!("no supplied context zone is `{id}`", id),
                 )
             })?;
             let system = match file.reference() {
@@ -117,10 +121,7 @@ pub(crate) fn placed_id(
                     Some(handle.coordinate_system(source).map_err(|error| {
                         (
                             NotEvaluatedReason::IncompleteEvidence,
-                            format!(
-                                "zone `{id}` is stated in `{name}`, and the coordinate system of \
-                                 {source} cannot be read: {error}"
-                            ),
+                            message!("zone `{id}` is stated in `{name}`, and the coordinate system of {source} cannot be read: {error}", id, name, source, error),
                         )
                     })?)
                 }
@@ -241,7 +242,7 @@ fn named(ids: &[&str]) -> String {
     ids.iter()
         .map(|id| format!("`{id}`"))
         .collect::<Vec<_>>()
-        .join(", ")
+        .listed(", ")
 }
 
 /// The id of the supplied area of `kind` that `object` stands in, and the
@@ -263,7 +264,10 @@ pub(crate) fn stands_in(
 ) -> Result<(String, Evidence), Unavailable> {
     let key = (StandsKey, kind.to_owned(), object.clone());
     MeasuredMemo::of(context.services, key, || {
-        let supplied = supplied(context, &format!("the zone of kind `{kind}` it stands in"))?;
+        let supplied = supplied(
+            context,
+            &message!("the zone of kind `{kind}` it stands in", kind),
+        )?;
         let candidates: Vec<String> = supplied
             .of_kind(kind)
             .filter(|(_, zone)| matches!(zone.shape(), ZoneShape::Area(_)))
@@ -272,7 +276,7 @@ pub(crate) fn stands_in(
         if candidates.is_empty() {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("no supplied context zone is an area of kind `{kind}`"),
+                message!("no supplied context zone is an area of kind `{kind}`", kind),
             ));
         }
         let extent = footprint_extent(context, object);
@@ -282,7 +286,11 @@ pub(crate) fn stands_in(
             let zone = placed_id(context, id, &object.source).map_err(|(reason, why)| {
                 (
                     reason,
-                    format!("which zone of kind `{kind}` it stands in is undecided: {why}"),
+                    message!(
+                        "which zone of kind `{kind}` it stands in is undecided: {why}",
+                        kind,
+                        why
+                    ),
                 )
             })?;
             if extent.is_some_and(|extent| apart(&zone, polygons(&zone).unwrap_or(&[]), extent)) {
@@ -295,16 +303,16 @@ pub(crate) fn stands_in(
                 }
                 Location::Located(InZone::Possibly, _) => possibly.push(id.as_str()),
                 Location::Located(InZone::Not, sure) => exact &= sure,
-                Location::Unlocated(why) => unlocated.push(format!("`{id}`: {why}")),
+                Location::Unlocated(why) => unlocated.push(message!("`{id}`: {why}", id, why)),
             }
         }
         if !unlocated.is_empty() {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "which zone of kind `{kind}` it stands in is undecided, since it cannot be \
-                     located against {}",
-                    unlocated.join("; ")
+                message!(
+                    "which zone of kind `{kind}` it stands in is undecided, since it cannot be located against {unlocated}",
+                    kind,
+                    unlocated = unlocated.listed("; ")
                 ),
             ));
         }
@@ -320,25 +328,28 @@ pub(crate) fn stands_in(
             )),
             ([], []) => Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("it stands in no supplied context zone of kind `{kind}`"),
+                message!(
+                    "it stands in no supplied context zone of kind `{kind}`",
+                    kind
+                ),
             )),
             (_, []) => Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "it stands in {} zones of kind `{kind}`, {}, so which one is undecided",
-                    surely.len(),
-                    named(&surely)
+                message!(
+                    "it stands in {surely_count} zones of kind `{kind}`, {surely}, so which one is undecided",
+                    surely_count = surely.len(),
+                    kind,
+                    surely = named(&surely)
                 ),
             )),
             _ => {
                 let all: Vec<&str> = surely.iter().chain(&possibly).copied().collect();
                 Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "it may stand in {} of kind `{kind}`: its footprint straddles a \
-                         boundary or lies within its accuracy of one, so which zone it stands \
-                         in is undecided",
-                        named(&all)
+                    message!(
+                        "it may stand in {all} of kind `{kind}`: its footprint straddles a boundary or lies within its accuracy of one, so which zone it stands in is undecided",
+                        all = named(&all),
+                        kind
                     ),
                 ))
             }
@@ -352,10 +363,10 @@ pub(crate) fn polygons(zone: &PlacedZone) -> Result<&[PlanPolygon], Unavailable>
         ZoneShape::Area(polygons) => Ok(polygons),
         ZoneShape::Line(_) => Err((
             NotEvaluatedReason::InvalidDeclaration,
-            format!(
-                "zone `{}` is a {}, a line, which encloses no area",
-                zone.id(),
-                zone.kind()
+            message!(
+                "zone `{zone}` is a {kind}, a line, which encloses no area",
+                zone = zone.id(),
+                kind = zone.kind()
             ),
         )),
     }
@@ -397,7 +408,7 @@ fn proximity_error(error: &ProximityError) -> Unavailable {
         | ProximityError::UnsupportedProjection => NotEvaluatedReason::BackendUnavailable,
         _ => NotEvaluatedReason::InvalidEvidence,
     };
-    (reason, format!("proximity: {error}"))
+    (reason, message!("proximity: {error}", error))
 }
 
 /// The least plan distance from `object`'s footprint to the zone's line or
@@ -425,7 +436,7 @@ fn distance(
                 |error| {
                     (
                         NotEvaluatedReason::InvalidEvidence,
-                        format!("zone `{}`: {error}", zone.id()),
+                        message!("zone `{zone}`: {error}", zone = zone.id(), error),
                     )
                 },
             )
@@ -453,7 +464,7 @@ fn distance(
         if !upper.is_finite() {
             return Err((
                 NotEvaluatedReason::InvalidDeclaration,
-                format!("zone `{}` has no segment", zone.id()),
+                message!("zone `{zone}` has no segment", zone = zone.id()),
             ));
         }
         Ok((lower, upper, exact, evidence))
@@ -474,7 +485,10 @@ fn of_object(
             let bounds = zone.area_square_metres().ok_or_else(|| {
                 (
                     NotEvaluatedReason::InvalidDeclaration,
-                    format!("zone `{}` is a line, which encloses no area", zone.id()),
+                    message!(
+                        "zone `{zone}` is a line, which encloses no area",
+                        zone = zone.id()
+                    ),
                 )
             })?;
             (bounds, QuantityDimension::Area, zone.is_exact(), Vec::new())
@@ -535,9 +549,9 @@ fn of_project(
     );
     let mut notes = Vec::new();
     if !picked.undecided.is_empty() {
-        notes.push(format!(
-            "{} elements the selection leaves undecided may add to it",
-            picked.undecided.len()
+        notes.push(message!(
+            "{undecided_count} elements the selection leaves undecided may add to it",
+            undecided_count = picked.undecided.len()
         ));
     }
     let source = match sources.into_iter().collect::<Vec<_>>().as_slice() {
@@ -552,9 +566,9 @@ fn of_project(
         several => {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "the elements lie in {} sources, whose footprints are not measured together",
-                    several.len()
+                message!(
+                    "the elements lie in {several_count} sources, whose footprints are not measured together",
+                    several_count = several.len()
                 ),
             ));
         }
@@ -657,7 +671,7 @@ fn stated(
     let (file, zone) = supplied.zone(&id).ok_or_else(|| {
         (
             NotEvaluatedReason::IncompleteEvidence,
-            format!("no supplied context zone is `{id}`"),
+            message!("no supplied context zone is `{id}`", id),
         )
     })?;
     let mut locator = format!("{};value={key}", zone.locator(file));
@@ -676,7 +690,12 @@ fn stated(
         Some(ZoneValue::Unread { why }) => {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("zone `{id}` states `{key}` in a way that is not read: {why}"),
+                message!(
+                    "zone `{id}` states `{key}` in a way that is not read: {why}",
+                    id,
+                    key,
+                    why
+                ),
             ));
         }
         Some(ZoneValue::Stated {
@@ -691,10 +710,12 @@ fn stated(
         Some(ZoneValue::Text { statement, .. } | ZoneValue::Quantity { statement, .. }) => {
             return Err((
                 NotEvaluatedReason::InvalidEvidence,
-                format!(
-                    "zone `{id}` states `{key}` ({statement}) as text or a quantity of its own \
-                     unit, not as `{}` reads it; read it with a `zone` expression",
-                    call.name()
+                message!(
+                    "zone `{id}` states `{key}` ({statement}) as text or a quantity of its own unit, not as `{call}` reads it; read it with a `zone` expression",
+                    id,
+                    key,
+                    statement,
+                    call = call.name()
                 ),
             ));
         }
@@ -742,7 +763,7 @@ pub(crate) fn zone_statement(
     let (file, zone) = supplied.zone(id).ok_or_else(|| {
         (
             NotEvaluatedReason::IncompleteEvidence,
-            format!("no supplied context zone is `{id}`"),
+            message!("no supplied context zone is `{id}`", id),
         )
     })?;
     let mut evidence: Vec<Evidence> = chosen.into_iter().collect();
@@ -779,7 +800,12 @@ pub(crate) fn zone_statement(
         Some(ZoneValue::Unread { why }) => {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
-                format!("zone `{id}` states `{key}` in a way that is not read: {why}"),
+                message!(
+                    "zone `{id}` states `{key}` in a way that is not read: {why}",
+                    id,
+                    key,
+                    why
+                ),
             ));
         }
         Some(ZoneValue::Stated {
@@ -816,7 +842,12 @@ pub(crate) fn zone_statement(
 
 /// A refusal of `name` of the project, as a property resolution states it.
 fn refused_project(name: &str) -> impl Fn(Unavailable) -> PropertyResolutionError + '_ {
-    move |(reason, why)| resolution_error((reason, format!("`{name}` of the project: {why}")))
+    move |(reason, why)| {
+        resolution_error((
+            reason,
+            message!("`{name}` of the project: {why}", name, why),
+        ))
+    }
 }
 
 /// How `other` borders `zone`, both placed in one source: `Some(true)`
@@ -936,7 +967,7 @@ fn neighbours(
         let area = other.area_square_metres().ok_or_else(|| {
             (
                 NotEvaluatedReason::InvalidDeclaration,
-                format!("zone `{id}` encloses no area"),
+                message!("zone `{id}` encloses no area", id),
             )
         })?;
         let locator = format!(
@@ -1123,8 +1154,9 @@ pub(crate) fn locate_in(
             Ok(_) => "its footprint has no area",
             Err(axioval_engine::PlanAreaError::UnknownObject(_)) => "it has no footprint",
             Err(error) => {
-                return Ok(Location::Unlocated(format!(
-                    "its footprint cannot be measured: {error}"
+                return Ok(Location::Unlocated(message!(
+                    "its footprint cannot be measured: {error}",
+                    error
                 )));
             }
         };
@@ -1134,10 +1166,7 @@ pub(crate) fn locate_in(
             .ok_or_else(|| {
                 (
                     NotEvaluatedReason::MissingService,
-                    format!(
-                        "{object}: {footprint}, and the object-frame service that places it \
-                         is not registered"
-                    ),
+                    message!("{object}: {footprint}, and the object-frame service that places it is not registered", object, footprint),
                 )
             })?;
         Ok(match frames.object_frame(object) {
@@ -1146,8 +1175,10 @@ pub(crate) fn locate_in(
                 let exact = frame.evidence().exact && zone.is_exact();
                 Location::Located(by_point(zone, &zone_polygons, [x, y]), exact)
             }
-            Err(error) => Location::Unlocated(format!(
-                "{footprint}, and its placement cannot be read: {error}"
+            Err(error) => Location::Unlocated(message!(
+                "{footprint}, and its placement cannot be read: {error}",
+                footprint,
+                error
             )),
         })
     })

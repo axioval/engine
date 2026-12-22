@@ -1,6 +1,7 @@
 //! `opening-zone`: each opening lies within its host and inside the zone
 //! the host allows openings in.
 
+use axioval_ir::wording::Listed as _;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -157,7 +158,10 @@ pub(crate) fn distance(
     match parameters.quantity(name)? {
         None => Ok(None),
         Some((value, QuantityDimension::Length)) if value >= 0.0 => Ok(Some(value)),
-        Some(_) => Err(invalid(format!("`{name}` is not a non-negative length"))),
+        Some(_) => Err(invalid(message!(
+            "`{name}` is not a non-negative length",
+            name
+        ))),
     }
 }
 
@@ -181,8 +185,9 @@ impl<'a> Config<'a> {
                 ));
             }
             Some(other) => {
-                return Err(invalid(format!(
-                    "`zone` `{other}` is unsupported; use `section` or `web`"
+                return Err(invalid(message!(
+                    "`zone` `{other}` is unsupported; use `section` or `web`",
+                    other
                 )));
             }
         };
@@ -210,8 +215,9 @@ impl<'a> Config<'a> {
                 (Some(maximum), Some("bottom")) => Some((maximum, true, false)),
                 (Some(maximum), Some("top")) => Some((maximum, false, true)),
                 (Some(_), Some(other)) => {
-                    return Err(invalid(format!(
-                        "`maximum_edges` `{other}` is unsupported; use `top`, `bottom` or `both`"
+                    return Err(invalid(message!(
+                        "`maximum_edges` `{other}` is unsupported; use `top`, `bottom` or `both`",
+                        other
                     )));
                 }
             },
@@ -508,7 +514,7 @@ impl Placed {
     fn bounds(&self) -> String {
         const BOUNDS: &str = "where it lies in the host's section is known only within bounds";
         match &self.meshed {
-            Some(Meshed { why, .. }) => format!("{why}, so {BOUNDS}"),
+            Some(Meshed { why, .. }) => message!("{why}, so {BOUNDS}", why, BOUNDS),
             None => BOUNDS.to_owned(),
         }
     }
@@ -516,19 +522,20 @@ impl Placed {
     /// Why it may cross its host's outline.
     fn may_cross(&self) -> String {
         if let Some(Meshed { why, boxed: true }) = &self.meshed {
-            return format!(
-                "whether it lies inside its host {} is undecided: {why}",
-                self.host.local_id
+            return message!(
+                "whether it lies inside its host {host} is undecided: {why}",
+                host = self.host.local_id,
+                why
             );
         }
-        format!(
-            "it may cross the edge of its host {}'s outline: {}",
-            self.host.local_id,
-            match self.meshed {
+        message!(
+            "it may cross the edge of its host {host}'s outline: {bounds}",
+            host = self.host.local_id,
+            bounds = match self.meshed {
                 Some(_) => self.bounds(),
-                None => format!(
-                    "it is not extruded straight through the host, so {}",
-                    self.bounds()
+                None => message!(
+                    "it is not extruded straight through the host, so {bounds}",
+                    bounds = self.bounds()
                 ),
             }
         )
@@ -536,10 +543,11 @@ impl Placed {
 
     /// Why its area in the face may be below the minimum.
     fn small_undecided(&self) -> String {
-        format!(
-            "whether its area in its host {} is below `minimum_opening_area` is undecided: {}",
-            self.host.local_id,
-            self.meshed
+        message!(
+            "whether its area in its host {host} is below `minimum_opening_area` is undecided: {why}",
+            host = self.host.local_id,
+            why = self
+                .meshed
                 .as_ref()
                 .map_or("it is not extruded through the host", |meshed| &meshed.why)
         )
@@ -547,10 +555,10 @@ impl Placed {
 
     /// Its extent along an axis as a finding words it.
     fn spans(extent: Extent) -> String {
-        format!(
-            "{} to {}",
-            stated((extent.outer.0, extent.inner.0)),
-            stated((extent.inner.1, extent.outer.1))
+        message!(
+            "{inner} to {outer}",
+            inner = stated((extent.outer.0, extent.inner.0)),
+            outer = stated((extent.inner.1, extent.outer.1))
         )
     }
 }
@@ -606,11 +614,15 @@ impl Clearance {
     fn words(&self) -> String {
         let Self { clear, what, .. } = *self;
         if self.outline {
-            format!("is {} from {what}", stated_clear(clear))
+            message!("is {clear} from {what}", clear = stated_clear(clear), what)
         } else if clear.1 < 0.0 {
-            format!("reaches {} into {what}", stated((-clear.1, -clear.0)))
+            message!(
+                "reaches {clear} into {what}",
+                clear = stated((-clear.1, -clear.0)),
+                what
+            )
         } else {
-            format!("is {} from {what}", stated(clear))
+            message!("is {clear} from {what}", clear = stated(clear), what)
         }
     }
 }
@@ -676,7 +688,10 @@ pub(crate) fn hosts_of(
     if let Some(undecided) = reached.iter().find(|id| !hosts.matched.contains(*id)) {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,
-            format!("whether {undecided} is a checked host is undecided"),
+            message!(
+                "whether {undecided} is a checked host is undecided",
+                undecided
+            ),
         ));
     }
     Ok((reached, evidence))
@@ -686,7 +701,7 @@ pub(crate) fn list(ids: &[ObjectId]) -> String {
     ids.iter()
         .map(ToString::to_string)
         .collect::<Vec<_>>()
-        .join(", ")
+        .listed(", ")
 }
 
 impl Judge<'_, '_> {
@@ -786,7 +801,12 @@ impl Judge<'_, '_> {
                 void::stated_as_measured(self.context, object).map_err(|(reason, why)| {
                     (
                         reason,
-                        format!("it cannot be placed {what} {object}: {why}"),
+                        message!(
+                            "it cannot be placed {what} {object}: {why}",
+                            what,
+                            object,
+                            why
+                        ),
                     )
                 })?;
             }
@@ -802,9 +822,9 @@ impl Judge<'_, '_> {
                 *extent = extent.widened(measured.doubt);
             }
             laid.meshed = measured.loose.clone().or(laid.meshed).or_else(|| {
-                Some(format!(
-                    "its host is read from its measured body, known within {}",
-                    metres(measured.doubt)
+                Some(message!(
+                    "its host is read from its measured body, known within {doubt}",
+                    doubt = metres(measured.doubt)
                 ))
             });
         }
@@ -865,11 +885,12 @@ impl Judge<'_, '_> {
         .filter(|(_, found)| *found == fit)
         .map(|((name, extent, axis), _)| {
             let (_, bounds) = host.axis(axis);
-            format!(
-                "along its {name} it spans {}, the host {} to {}",
-                Placed::spans(extent),
-                metres(bounds.0),
-                metres(bounds.1)
+            message!(
+                "along its {name} it spans {extent}, the host {bounds} to {bounds_2}",
+                name,
+                extent = Placed::spans(extent),
+                bounds = metres(bounds.0),
+                bounds_2 = metres(bounds.1)
             )
         })
         .collect()
@@ -885,18 +906,11 @@ impl Judge<'_, '_> {
         }
         let open = self.reaching(host, placed, Fit::Open);
         (!open.is_empty()).then(|| {
-            format!(
-                "whether it lies partly outside its host {} is undecided: {}, past it by \
-                 {} within {}, the depth it may lie flush within",
-                placed.host.local_id,
-                open.join("; "),
-                metres(FLUSH),
-                if placed.meshed.is_some() {
+            message!("whether it lies partly outside its host {host} is undecided: {open}, past it by {metres} within {is_some}, the depth it may lie flush within", host = placed.host.local_id, open = open.listed("; "), metres = metres(FLUSH), is_some = if placed.meshed.is_some() {
                     "the doubt of what is measured"
                 } else {
                     "the rounding"
-                }
-            )
+                })
         })
     }
 
@@ -990,17 +1004,19 @@ impl Judge<'_, '_> {
             if host.measured.is_some() {
                 return (
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "its host {}'s body is a `{}`, whose section states no flanges",
-                        placed.host.local_id, host.family
+                    message!(
+                        "its host {host}'s body is a `{family}`, whose section states no flanges",
+                        host = placed.host.local_id,
+                        family = host.family
                     ),
                 );
             }
             (
                 NotEvaluatedReason::IncompleteEvidence,
-                format!(
-                    "its host {}'s `{}` profile has no web between flanges",
-                    placed.host.local_id, host.family
+                message!(
+                    "its host {host}'s `{family}` profile has no web between flanges",
+                    host = placed.host.local_id,
+                    family = host.family
                 ),
             )
         })

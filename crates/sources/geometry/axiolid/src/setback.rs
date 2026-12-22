@@ -92,8 +92,9 @@ fn swept(service: &AxiolidPlanAreaService, strip: &SetbackStrip) -> Result<Swept
     let bounded = bounded_footprint(&footprint.soup, tolerance)
         .map_err(|error| PlanAreaError::Unavailable(error.to_string()))?;
     if bounded.polygons.is_empty() {
-        return Err(PlanAreaError::Unavailable(format!(
-            "{object} has no footprint to sweep a setback from"
+        return Err(PlanAreaError::Unavailable(message!(
+            "{object} has no footprint to sweep a setback from",
+            object
         )));
     }
     let (least_depth, most_depth) = strip.depth_metres();

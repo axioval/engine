@@ -60,20 +60,20 @@ use crate::{ConvexPlanRegion, ElevationInterval, MetricDirection};
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum WalkingSurfaceError {
     /// The service holds no geometry for this object.
-    #[error("no geometry for `{0}`")]
+    #[error("{}", message!("no geometry for `{value}`", value = _0))]
     UnknownObject(ObjectId),
     /// The geometry could not be measured: a bodiless object, a body the
     /// host could not mesh, or a mesh that cannot be read.
-    #[error("walking surface unavailable: {0}")]
+    #[error("{}", message!("walking surface unavailable: {value}", value = _0))]
     Unavailable(String),
     /// The body is not a shape this service can decide, such as a winder,
     /// a stair in several pieces without one floor under it or a warped
     /// ramp. Never a verdict.
-    #[error("walking surface unsupported: {0}")]
+    #[error("{}", message!("walking surface unsupported: {value}", value = _0))]
     Unsupported(String),
     /// A tessellation of curved faces could change the answer, so the
     /// service refuses rather than report an estimate as a measurement.
-    #[error("walking surface is inexact: {0}")]
+    #[error("{}", message!("walking surface is inexact: {value}", value = _0))]
     InexactGeometry(String),
     /// Positions are unordered, a direction is not horizontal, or the
     /// measurement names another object or request.
@@ -2442,9 +2442,9 @@ pub trait WalkingSurfaceService: Send + Sync + 'static {
         &self,
         request: &LandingRequest,
     ) -> Result<LandingEvidence, WalkingSurfaceError> {
-        Err(WalkingSurfaceError::Unsupported(format!(
-            "landings of {} are not measured by this service",
-            request.subject()
+        Err(WalkingSurfaceError::Unsupported(message!(
+            "landings of {subject} are not measured by this service",
+            subject = request.subject()
         )))
     }
 
@@ -2455,9 +2455,9 @@ pub trait WalkingSurfaceService: Send + Sync + 'static {
         &self,
         request: &ClearanceBelowRequest,
     ) -> Result<ClearanceBelow, WalkingSurfaceError> {
-        Err(WalkingSurfaceError::Unsupported(format!(
-            "the clearance below {} is not measured by this service",
-            request.subject()
+        Err(WalkingSurfaceError::Unsupported(message!(
+            "the clearance below {subject} is not measured by this service",
+            subject = request.subject()
         )))
     }
 
@@ -2469,9 +2469,9 @@ pub trait WalkingSurfaceService: Send + Sync + 'static {
         &self,
         request: &HandrailRequest,
     ) -> Result<HandrailEvidence, WalkingSurfaceError> {
-        Err(WalkingSurfaceError::Unsupported(format!(
-            "handrails along {} are not measured by this service",
-            request.subject()
+        Err(WalkingSurfaceError::Unsupported(message!(
+            "handrails along {subject} are not measured by this service",
+            subject = request.subject()
         )))
     }
 
@@ -2483,9 +2483,9 @@ pub trait WalkingSurfaceService: Send + Sync + 'static {
         &self,
         request: &ClearWidthRequest,
     ) -> Result<ClearWidthEvidence, WalkingSurfaceError> {
-        Err(WalkingSurfaceError::Unsupported(format!(
-            "the clear width along {} is not measured by this service",
-            request.subject()
+        Err(WalkingSurfaceError::Unsupported(message!(
+            "the clear width along {subject} is not measured by this service",
+            subject = request.subject()
         )))
     }
 
@@ -2497,9 +2497,9 @@ pub trait WalkingSurfaceService: Send + Sync + 'static {
         &self,
         request: &LandingClearWidthRequest,
     ) -> Result<LandingClearWidthEvidence, WalkingSurfaceError> {
-        Err(WalkingSurfaceError::Unsupported(format!(
-            "the clear width of the landing at the end of {} is not measured by this service",
-            request.subject()
+        Err(WalkingSurfaceError::Unsupported(message!(
+            "the clear width of the landing at the end of {subject} is not measured by this service",
+            subject = request.subject()
         )))
     }
 }

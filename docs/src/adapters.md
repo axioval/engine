@@ -788,6 +788,18 @@ mesh with chord deviation `d` and footprint perimeter `P` measures within
 `2·P·d + π·d²`, the area of the band where the true and meshed boundaries can
 differ.
 
+The corners of a body written turned and rounded lie nanometres off one
+another in plan. Its footprint is then read as one whose corners each lie
+within the rounding of coordinates to single precision, `D / 2²³` for a body
+`D` across and at most 1 µm, of where they were meant: corners within twice
+that of one another are one, and what both leave open counts as deviation.
+Such a footprint's area and perimeter are intervals holding the ones meant,
+never exact, also where the overlay could unite the coordinates as they are.
+A slit no wider than twice the rounding is none; one hardly wider leaves the
+perimeter unavailable. Coverage, sections and recesses need an exact
+footprint and refuse one the overlay cannot unite as written, naming the
+rounded corners.
+
 An uncovered area is the footprint less its overlap with the union of the
 cover's footprints grown by a radius `r`. A disc has no exact polygon, so each
 projected cover triangle is grown by a regular 16-gon inside the disc and by

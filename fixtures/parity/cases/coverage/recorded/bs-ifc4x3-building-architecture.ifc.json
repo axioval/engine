@@ -627,7 +627,7 @@
       "rule_id": "slab-on-walls"
     },
     {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#135 cannot be computed",
+      "message": "plan area unavailable: subject ifc-step:bs-ifc4x3-building-architecture.ifc/#135 is written with corners rounded apart, so its footprint is not exact",
       "object_id": {
         "local_id": "#135",
         "source": {
@@ -639,7 +639,7 @@
       "rule_id": "terminals-cover-spaces"
     },
     {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#85 cannot be computed",
+      "message": "plan area unavailable: subject ifc-step:bs-ifc4x3-building-architecture.ifc/#85 is written with corners rounded apart, so its footprint is not exact",
       "object_id": {
         "local_id": "#85",
         "source": {
@@ -651,7 +651,7 @@
       "rule_id": "terminals-cover-spaces"
     },
     {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#135 cannot be computed",
+      "message": "plan area unavailable: subject ifc-step:bs-ifc4x3-building-architecture.ifc/#135 is written with corners rounded apart, so its footprint is not exact",
       "object_id": {
         "local_id": "#135",
         "source": {
@@ -663,7 +663,7 @@
       "rule_id": "terminals-reach-spaces"
     },
     {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#85 cannot be computed",
+      "message": "plan area unavailable: subject ifc-step:bs-ifc4x3-building-architecture.ifc/#85 is written with corners rounded apart, so its footprint is not exact",
       "object_id": {
         "local_id": "#85",
         "source": {

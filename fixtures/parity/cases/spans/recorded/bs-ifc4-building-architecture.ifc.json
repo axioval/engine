@@ -74,6 +74,84 @@
     {
       "evidence": [
         {
+          "exact": false,
+          "locator": "exit_separation;exit_path=@exit_path;exit_selector=@exit_selector;fraction=@fraction;flag=@flag;flag_path=@flag_path;flagged_fraction=@flagged_fraction;flag_sources=@flag_sources;flag_default=@flag_default;separation=@separation;pairs=@pairs;minimum_exits=@minimum_exits#1",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "8be3a5bf-84db-54fd-9507-eab6f568918b",
+      "message": "exits ifc-step:bs-ifc4-building-architecture.ifc/#182 and ifc-step:bs-ifc4-building-architecture.ifc/#228 are 0.4129 m apart between centres; required at least between 1.0308 and 1.6492 m (between 0.25 and 0.4 × the longest plan diagonal of 4.1231 m, axioval:attributes.axioval:parity.public.spans.sprinklered unknown: axioval:attributes.axioval:parity.public.spans.sprinklered has no value)",
+      "object_id": {
+        "local_id": "#135",
+        "source": {
+          "document": "bs-ifc4-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#182",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#228",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "exit-centres-flag",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": false,
+          "locator": "exit_separation;exit_path=@exit_path;exit_selector=@exit_selector;fraction=@fraction;flag=@flag;flag_path=@flag_path;flagged_fraction=@flagged_fraction;flag_sources=@flag_sources;flag_default=@flag_default;separation=@separation;pairs=@pairs;minimum_exits=@minimum_exits#1",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "07aa175f-265e-5780-8d56-519a168784c7",
+      "message": "exits ifc-step:bs-ifc4-building-architecture.ifc/#182 and ifc-step:bs-ifc4-building-architecture.ifc/#228 are 0.4129 m apart between centres; required at least between 1.5601 and 2.4962 m (between 0.25 and 0.4 × the longest plan diagonal of 6.2404 m, axioval:attributes.axioval:parity.public.spans.sprinklered unknown: axioval:attributes.axioval:parity.public.spans.sprinklered has no value)",
+      "object_id": {
+        "local_id": "#85",
+        "source": {
+          "document": "bs-ifc4-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#182",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#228",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "exit-centres-flag",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
           "exact": true,
           "locator": "ifc:sha256:8790a1e193e82b8e7e7f337ec2633cd40f2120590317a1443503a25b079e2e80:absence:#45:*:Sprinklered",
           "source": {
@@ -1293,24 +1371,8 @@
     {
       "evidence": [
         {
-          "exact": true,
-          "locator": "axiolid:distance:horizontal:ifc-step:bs-ifc4-building-architecture.ifc/#182:ifc-step:bs-ifc4-building-architecture.ifc/#228",
-          "source": {
-            "document": "bs-ifc4-building-architecture.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
           "exact": false,
-          "locator": "plan-rectangle:ifc-step:bs-ifc4-building-architecture.ifc/#182:(8.500000,6.900000):unique",
-          "source": {
-            "document": "bs-ifc4-building-architecture.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": false,
-          "locator": "plan-rectangle:ifc-step:bs-ifc4-building-architecture.ifc/#228:(8.162000,6.900000):unique",
+          "locator": "wall_spacing;members=@members;member_path=@member_path;angle_tolerance=@angle_tolerance;minimum=@minimum;maximum=@maximum;footprints=@footprints;footprint_path=@footprint_path;uncovered_above=@uncovered_above#3",
           "source": {
             "document": "bs-ifc4-building-architecture.ifc",
             "system": "ifc-step"
@@ -1396,54 +1458,6 @@
       "rule_id": "centre-line-against-wall"
     },
     {
-      "message": "the longest plan diagonal cannot be measured: plan span unavailable: the footprint of ifc-step:bs-ifc4-building-architecture.ifc/#135 cannot be computed",
-      "object_id": {
-        "local_id": "#135",
-        "source": {
-          "document": "bs-ifc4-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "exit-centres-flag"
-    },
-    {
-      "message": "the longest plan diagonal cannot be measured: plan span unavailable: the footprint of ifc-step:bs-ifc4-building-architecture.ifc/#85 cannot be computed",
-      "object_id": {
-        "local_id": "#85",
-        "source": {
-          "document": "bs-ifc4-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "exit-centres-flag"
-    },
-    {
-      "message": "the longest plan diagonal cannot be measured: plan span unavailable: the footprint of ifc-step:bs-ifc4-building-architecture.ifc/#135 cannot be computed",
-      "object_id": {
-        "local_id": "#135",
-        "source": {
-          "document": "bs-ifc4-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "exit-closest"
-    },
-    {
-      "message": "the longest plan diagonal cannot be measured: plan span unavailable: the footprint of ifc-step:bs-ifc4-building-architecture.ifc/#85 cannot be computed",
-      "object_id": {
-        "local_id": "#85",
-        "source": {
-          "document": "bs-ifc4-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "exit-closest"
-    },
-    {
       "message": "vertical extent unavailable: ifc-step:bs-ifc4-building-architecture.ifc/#220 has a body that was not measured: no shape representation",
       "object_id": {
         "local_id": "#45",
@@ -1456,7 +1470,7 @@
       "rule_id": "light-well-contents"
     },
     {
-      "message": "the shared plan section cannot be measured: plan span unavailable: the footprint of ifc-step:bs-ifc4-building-architecture.ifc/#135 cannot be computed",
+      "message": "the shared plan section cannot be measured: plan span unavailable: ifc-step:bs-ifc4-building-architecture.ifc/#135 is written with corners rounded apart, so the width of a section through it is not bounded",
       "object_id": {
         "local_id": "#45",
         "source": {
@@ -1468,7 +1482,7 @@
       "rule_id": "light-well-storeys"
     },
     {
-      "message": "the shared plan section cannot be measured: plan span unavailable: the footprint of ifc-step:bs-ifc4-building-architecture.ifc/#135 cannot be computed",
+      "message": "the shared plan section cannot be measured: plan span unavailable: ifc-step:bs-ifc4-building-architecture.ifc/#135 is written with corners rounded apart, so the width of a section through it is not bounded",
       "object_id": {
         "local_id": "#81",
         "source": {
@@ -1492,7 +1506,7 @@
       "rule_id": "parking-oriented"
     },
     {
-      "message": "the recesses of ifc-step:bs-ifc4-building-architecture.ifc/#135 cannot be measured: plan span unavailable: the footprint of ifc-step:bs-ifc4-building-architecture.ifc/#135 cannot be computed",
+      "message": "the recesses of ifc-step:bs-ifc4-building-architecture.ifc/#135 cannot be measured: plan span unavailable: ifc-step:bs-ifc4-building-architecture.ifc/#135 is written with corners rounded apart: its edges make and hide recesses, so none are measured",
       "object_id": {
         "local_id": "#135",
         "source": {
@@ -1504,7 +1518,7 @@
       "rule_id": "recess-spaces"
     },
     {
-      "message": "the recesses of ifc-step:bs-ifc4-building-architecture.ifc/#85 cannot be measured: plan span unavailable: the footprint of ifc-step:bs-ifc4-building-architecture.ifc/#85 cannot be computed",
+      "message": "the recesses of ifc-step:bs-ifc4-building-architecture.ifc/#85 cannot be measured: plan span unavailable: ifc-step:bs-ifc4-building-architecture.ifc/#85 is written with corners rounded apart: its edges make and hide recesses, so none are measured",
       "object_id": {
         "local_id": "#85",
         "source": {
@@ -1514,30 +1528,6 @@
       },
       "reason": "incomplete_evidence",
       "rule_id": "recess-spaces"
-    },
-    {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc4-building-architecture.ifc/#135 cannot be computed",
-      "object_id": {
-        "local_id": "#45",
-        "source": {
-          "document": "bs-ifc4-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "wall-spacing-walls"
-    },
-    {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc4-building-architecture.ifc/#85 cannot be computed",
-      "object_id": {
-        "local_id": "#45",
-        "source": {
-          "document": "bs-ifc4-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "wall-spacing-walls"
     },
     {
       "message": "minimum spacing: whether every parallel pair stands 2 m apart is unknown: ifc-step:bs-ifc4-building-architecture.ifc/#158 and ifc-step:bs-ifc4-building-architecture.ifc/#182 may be closer than 2 m (1.2 m)",
@@ -1576,17 +1566,17 @@
     },
     {
       "checked": 2,
-      "failed": 0,
-      "not_evaluated": 2,
+      "failed": 2,
+      "not_evaluated": 0,
       "rule_id": "exit-centres-flag",
-      "status": "not_evaluated"
+      "status": "failed"
     },
     {
       "checked": 2,
       "failed": 0,
-      "not_evaluated": 2,
+      "not_evaluated": 0,
       "rule_id": "exit-closest",
-      "status": "not_evaluated"
+      "status": "passed"
     },
     {
       "checked": 5,

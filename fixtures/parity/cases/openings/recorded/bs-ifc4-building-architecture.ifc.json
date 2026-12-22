@@ -73,6 +73,45 @@
       "evidence": [
         {
           "exact": false,
+          "locator": "footprint:ifc-step:bs-ifc4-building-architecture.ifc/#85",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:8790a1e193e82b8e7e7f337ec2633cd40f2120590317a1443503a25b079e2e80:attribute:#85:LongName",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": false,
+          "locator": "limited_values;limits=@limits;key_1=@key_1;key_1_path=@key_1_path;key_2=@key_2;key_2_path=@key_2_path;key_3=@key_3;key_3_path=@key_3_path;key_4=@key_4;key_4_path=@key_4_path;pair_key=@pair_key;case_sensitive=@case_sensitive;quantity=@quantity;quantity_property=@quantity_property;measured_value=@measured_value;floor_path=@floor_path;overall_width=@overall_width;width_deduction=@width_deduction;clear_width_from_leaves=@clear_width_from_leaves;overall_height=@overall_height;lining_thickness=@lining_thickness;threshold_thickness=@threshold_thickness;ramp_selector=@ramp_selector;ramp_reach=@ramp_reach;member_selector=@member_selector;relationship=@relationship;direction=@direction;follow_chain=@follow_chain;path=@path;skip_absent_relationship_ends=@skip_absent_relationship_ends;door_type_defaults=@door_type_defaults;glazing_ratio_per=@glazing_ratio_per#1",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "e99ca2f1-09e1-5491-80fb-2973953041cd",
+      "message": "plan area is 18.495 m²; required at most 10 m² (limit row 1: axioval:attributes.axioval:parity.public.openings.long-name `living room`)",
+      "object_id": {
+        "local_id": "#85",
+        "source": {
+          "document": "bs-ifc4-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "rule_id": "kl-space-long-name",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": false,
           "locator": "axioval:measured/body_extent;axis=up: directional-extent:ifc-step:bs-ifc4-building-architecture.ifc/#158:[0.000000000000000000000000000003668379928205197,0.0000000000000032836943041225645,1]",
           "source": {
             "document": "bs-ifc4-building-architecture.ifc",
@@ -932,66 +971,6 @@
       "rule_id": "kl-bad"
     },
     {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc4-building-architecture.ifc/#135 cannot be computed",
-      "object_id": {
-        "local_id": "#135",
-        "source": {
-          "document": "bs-ifc4-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "kl-space-area"
-    },
-    {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc4-building-architecture.ifc/#85 cannot be computed",
-      "object_id": {
-        "local_id": "#85",
-        "source": {
-          "document": "bs-ifc4-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "kl-space-area"
-    },
-    {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc4-building-architecture.ifc/#135 cannot be computed",
-      "object_id": {
-        "local_id": "#135",
-        "source": {
-          "document": "bs-ifc4-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "kl-space-long-name"
-    },
-    {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc4-building-architecture.ifc/#85 cannot be computed",
-      "object_id": {
-        "local_id": "#85",
-        "source": {
-          "document": "bs-ifc4-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "kl-space-long-name"
-    },
-    {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc4-building-architecture.ifc/#135 cannot be computed",
-      "object_id": {
-        "local_id": "#45",
-        "source": {
-          "document": "bs-ifc4-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "kl-storey-spaces"
-    },
-    {
       "message": "the applicable limit row cannot be decided: the adjacency evidence of ifc-step:bs-ifc4-building-architecture.ifc/#158 records neither a space nor the outside on its + face; the adjacency evidence of ifc-step:bs-ifc4-building-architecture.ifc/#158 records neither a space nor the outside on its - face",
       "object_id": {
         "local_id": "#158",
@@ -1607,23 +1586,23 @@
     {
       "checked": 2,
       "failed": 0,
-      "not_evaluated": 2,
+      "not_evaluated": 0,
       "rule_id": "kl-space-area",
-      "status": "not_evaluated"
+      "status": "passed"
     },
     {
       "checked": 2,
-      "failed": 0,
-      "not_evaluated": 2,
+      "failed": 1,
+      "not_evaluated": 0,
       "rule_id": "kl-space-long-name",
-      "status": "not_evaluated"
+      "status": "failed"
     },
     {
       "checked": 1,
       "failed": 0,
-      "not_evaluated": 1,
+      "not_evaluated": 0,
       "rule_id": "kl-storey-spaces",
-      "status": "not_evaluated"
+      "status": "passed"
     },
     {
       "checked": 4,

@@ -157,6 +157,69 @@
       ],
       "rule_id": "storey-slab-area",
       "severity": "error"
+    },
+    {
+      "evidence": [
+        {
+          "exact": false,
+          "locator": "axioval:measured/plan_area;measure=footprint: plan_area:ifc-step:bs-ifc2x3-building-architecture.ifc/#183",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": false,
+          "locator": "axioval:measured/plan_area;measure=footprint: plan_area:ifc-step:bs-ifc2x3-building-architecture.ifc/#296",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:c4db65ba847f6b369a95d6c54fa11f4750cbe6d59f021934e8923d8d578e5885:relationship-scan:IfcRelAggregates:5",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:c4db65ba847f6b369a95d6c54fa11f4750cbe6d59f021934e8923d8d578e5885:relationship:#184",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "25751d4d-c98e-5122-95f5-adbe23072a9d",
+      "message": "summed plan area of the members is 24.575 m²; required at least 50 m²",
+      "object_id": {
+        "local_id": "#36",
+        "source": {
+          "document": "bs-ifc2x3-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#183",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#296",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "storey-space-area",
+      "severity": "error"
     }
   ],
   "not_evaluated": [
@@ -167,55 +230,7 @@
       "rule_id": "coordinates"
     },
     {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#183 cannot be computed",
-      "object_id": {
-        "local_id": "#183",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "space-area"
-    },
-    {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#296 cannot be computed",
-      "object_id": {
-        "local_id": "#296",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "space-area"
-    },
-    {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#183 cannot be computed",
-      "object_id": {
-        "local_id": "#183",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "space-on-slab"
-    },
-    {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#296 cannot be computed",
-      "object_id": {
-        "local_id": "#296",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "space-on-slab"
-    },
-    {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#183 cannot be computed",
+      "message": "the denominator has no plan area",
       "object_id": {
         "local_id": "#36",
         "source": {
@@ -223,7 +238,7 @@
           "system": "ifc-step"
         }
       },
-      "reason": "backend_unavailable",
+      "reason": "incomplete_evidence",
       "rule_id": "space-share"
     },
     {
@@ -249,18 +264,6 @@
       },
       "reason": "incomplete_evidence",
       "rule_id": "storey-height"
-    },
-    {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#183 cannot be computed",
-      "object_id": {
-        "local_id": "#36",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "storey-space-area"
     },
     {
       "message": "facade area unavailable: ifc-step:bs-ifc2x3-building-architecture.ifc/#460 has a body that was not measured (no shape representation), so what the faces look at is unknown",
@@ -348,16 +351,16 @@
     {
       "checked": 2,
       "failed": 0,
-      "not_evaluated": 2,
+      "not_evaluated": 0,
       "rule_id": "space-area",
-      "status": "not_evaluated"
+      "status": "passed"
     },
     {
       "checked": 2,
       "failed": 0,
-      "not_evaluated": 2,
+      "not_evaluated": 0,
       "rule_id": "space-on-slab",
-      "status": "not_evaluated"
+      "status": "passed"
     },
     {
       "checked": 1,
@@ -396,10 +399,10 @@
     },
     {
       "checked": 1,
-      "failed": 0,
-      "not_evaluated": 1,
+      "failed": 1,
+      "not_evaluated": 0,
       "rule_id": "storey-space-area",
-      "status": "not_evaluated"
+      "status": "failed"
     },
     {
       "checked": 1,
@@ -481,6 +484,51 @@
         }
       ],
       "rule_id": "slab-area"
+    },
+    {
+      "columns": [
+        {
+          "dimension": "area",
+          "id": "plan_area",
+          "kind": "quantity"
+        }
+      ],
+      "name": "areas",
+      "rows": [
+        {
+          "object_id": {
+            "local_id": "#183",
+            "source": {
+              "document": "bs-ifc2x3-building-architecture.ifc",
+              "system": "ifc-step"
+            }
+          },
+          "values": [
+            {
+              "lower": 18.49497097259103,
+              "type": "interval",
+              "upper": 18.495029027408975
+            }
+          ]
+        },
+        {
+          "object_id": {
+            "local_id": "#296",
+            "source": {
+              "document": "bs-ifc2x3-building-architecture.ifc",
+              "system": "ifc-step"
+            }
+          },
+          "values": [
+            {
+              "lower": 6.07998796654782,
+              "type": "interval",
+              "upper": 6.0800120334521806
+            }
+          ]
+        }
+      ],
+      "rule_id": "space-area"
     },
     {
       "columns": [
@@ -581,6 +629,35 @@
         }
       ],
       "rule_id": "storey-slab-area"
+    },
+    {
+      "columns": [
+        {
+          "dimension": "area",
+          "id": "plan_area",
+          "kind": "quantity"
+        }
+      ],
+      "name": "areas",
+      "rows": [
+        {
+          "object_id": {
+            "local_id": "#36",
+            "source": {
+              "document": "bs-ifc2x3-building-architecture.ifc",
+              "system": "ifc-step"
+            }
+          },
+          "values": [
+            {
+              "lower": 24.574958939138853,
+              "type": "interval",
+              "upper": 24.575041060861157
+            }
+          ]
+        }
+      ],
+      "rule_id": "storey-space-area"
     },
     {
       "columns": [

@@ -26,6 +26,7 @@ use axioval_engine::{
 };
 use axioval_ir::{Evidence, ObjectId};
 
+use crate::adjacent_across;
 use crate::geometry::{AxiolidGeometry, Triangle, triangles};
 
 /// Mesh audit tolerance, as tight as the other services'.
@@ -312,7 +313,14 @@ impl VerticalExtentService for AxiolidVerticalExtentService {
             tessellation,
             closed,
         } = self.body(object, false)?;
-        crate::thickness::measure(object, direction, &soup, tessellation, closed)
+        let ends = || {
+            let mesh = self.geometry.mesh(object)?;
+            self.geometry
+                .is_rounded(object)
+                .then(|| adjacent_across::Ends::of(object, mesh, direction.components()))
+                .flatten()
+        };
+        crate::thickness::measure(object, direction, &soup, tessellation, closed, ends)
     }
 
     /// The certified normals of the face's triangles: chosen by their

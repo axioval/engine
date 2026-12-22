@@ -1016,7 +1016,8 @@ impl PlanSpanService for AxiolidPlanSpanService {
         let footprint = self.footprint(object)?;
         if footprint.deviation > 0.0 {
             return Err(PlanSpanError::Unavailable(format!(
-                "{object} is tessellated: its chords make and hide recesses, so none are measured"
+                "{object} {}: its edges make and hide recesses, so none are measured",
+                footprint.inexact()
             )));
         }
         let polygons = Self::polygons(object, &footprint.soup)?;
@@ -1057,7 +1058,8 @@ impl PlanSpanService for AxiolidPlanSpanService {
             // monotonically with the set, so a chord band cannot bound it.
             if footprint.deviation > 0.0 {
                 return Err(PlanSpanError::Unavailable(format!(
-                    "{object} is tessellated, so the width of a section through it is not bounded"
+                    "{object} {}, so the width of a section through it is not bounded",
+                    footprint.inexact()
                 )));
             }
             let own = Self::polygons(object, &footprint.soup)?;

@@ -3,6 +3,98 @@
     {
       "evidence": [
         {
+          "exact": false,
+          "locator": "axioval:measured/counterpart_uncovered_share;by=@counterparts;measure=elevation;horizontal=@horizontal;vertical=@vertical;axis_tolerance=@axis_tolerance;frame=@infill_counterparts;infill_above=@infill_above: counterpart-coverage:ifc-step:bs-ifc4-building-structural.ifc/#112",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "722fa140-5e1d-5beb-988e-818536ebed34",
+      "message": "elevation: 0.8942 of the elevation (3.343 of between 3.7384 and 3.7385 m²) lies outside every counterpart or the infill of the frame of ifc-step:bs-ifc4-building-structural.ifc/#175, ifc-step:bs-ifc4-building-structural.ifc/#229, grown by 0.1 m along its axis and 0.1 m in height; no counterpart overlaps it",
+      "object_id": {
+        "local_id": "#112",
+        "source": {
+          "document": "bs-ifc4-building-structural.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#175",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#229",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "walls-in-frames",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": false,
+          "locator": "axioval:measured/counterpart_uncovered_share;by=@counterparts;measure=elevation;horizontal=@horizontal;vertical=@vertical;axis_tolerance=@axis_tolerance;frame=@infill_counterparts;infill_above=@infill_above: counterpart-coverage:ifc-step:bs-ifc4-building-structural.ifc/#147",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "a81dd33f-e269-5992-9332-5bbd692a725b",
+      "message": "elevation: 0.8219 of the elevation (between 12.5192 and 12.5193 of between 15.2328 and 15.2329 m²) lies outside every counterpart or the infill of the frame of ifc-step:bs-ifc4-building-structural.ifc/#197, ifc-step:bs-ifc4-building-structural.ifc/#229, ifc-step:bs-ifc4-building-structural.ifc/#245, ifc-step:bs-ifc4-building-structural.ifc/#261, grown by 0.1 m along its axis and 0.1 m in height; no counterpart overlaps it",
+      "object_id": {
+        "local_id": "#147",
+        "source": {
+          "document": "bs-ifc4-building-structural.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#197",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#229",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#245",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#261",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "walls-in-frames",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
           "exact": true,
           "locator": "elevation-cover:ifc-step:bs-ifc4-building-structural.ifc/#69:(1.000000,0.000000):0.1:0.1:|",
           "source": {
@@ -141,6 +233,98 @@
     {
       "evidence": [
         {
+          "exact": false,
+          "locator": "axioval:measured/counterpart_uncovered_share;by=@counterparts;measure=height;horizontal=@horizontal;vertical=@vertical;infill_above=@infill_above: counterpart-coverage:ifc-step:bs-ifc4-building-structural.ifc/#112",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "02bba9fc-7325-5acd-b898-1a0fa48c3461",
+      "message": "height: 1 of the height (3.5257 of 3.5257 m) lies outside every counterpart overlapping it in plan, grown by 0.05 m; no counterpart overlaps it",
+      "object_id": {
+        "local_id": "#112",
+        "source": {
+          "document": "bs-ifc4-building-structural.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "rule_id": "walls-over-slabs",
+      "severity": "error"
+    },
+    {
+      "evidence": [
+        {
+          "exact": false,
+          "locator": "axioval:measured/counterpart_uncovered_share;by=@counterparts;measure=plan;horizontal=@horizontal;vertical=@vertical;infill_above=@infill_above: counterpart-coverage:ifc-step:bs-ifc4-building-structural.ifc/#112",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "587fc492-e9ce-55f7-90da-c77ec6e785af",
+      "message": "plan: 1 of the footprint (0.26 of 0.26 m²) lies outside every counterpart grown by 0.05 m; no counterpart overlaps it",
+      "object_id": {
+        "local_id": "#112",
+        "source": {
+          "document": "bs-ifc4-building-structural.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "rule_id": "walls-over-slabs",
+      "severity": "error"
+    },
+    {
+      "evidence": [
+        {
+          "exact": false,
+          "locator": "axioval:measured/counterpart_uncovered_share;by=@counterparts;measure=height;horizontal=@horizontal;vertical=@vertical;infill_above=@infill_above: counterpart-coverage:ifc-step:bs-ifc4-building-structural.ifc/#147",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "625d2eff-cce4-5392-a6db-787b1a2044b5",
+      "message": "height: 1 of the height (5.4757 of 5.4757 m) lies outside every counterpart overlapping it in plan, grown by 0.05 m; no counterpart overlaps it",
+      "object_id": {
+        "local_id": "#147",
+        "source": {
+          "document": "bs-ifc4-building-structural.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "rule_id": "walls-over-slabs",
+      "severity": "error"
+    },
+    {
+      "evidence": [
+        {
+          "exact": false,
+          "locator": "axioval:measured/counterpart_uncovered_share;by=@counterparts;measure=plan;horizontal=@horizontal;vertical=@vertical;infill_above=@infill_above: counterpart-coverage:ifc-step:bs-ifc4-building-structural.ifc/#147",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "af349e83-0993-5946-9bca-e066cfec3a92",
+      "message": "plan: 1 of the footprint (0.78 of 0.78 m²) lies outside every counterpart grown by 0.05 m; no counterpart overlaps it",
+      "object_id": {
+        "local_id": "#147",
+        "source": {
+          "document": "bs-ifc4-building-structural.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "rule_id": "walls-over-slabs",
+      "severity": "error"
+    },
+    {
+      "evidence": [
+        {
           "exact": true,
           "locator": "footprint:ifc-step:bs-ifc4-building-structural.ifc/#69",
           "source": {
@@ -269,54 +453,6 @@
       "object_id": null,
       "reason": "incomplete_evidence",
       "rule_id": "external-walls"
-    },
-    {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc4-building-structural.ifc/#112 cannot be computed",
-      "object_id": {
-        "local_id": "#112",
-        "source": {
-          "document": "bs-ifc4-building-structural.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "walls-in-frames"
-    },
-    {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc4-building-structural.ifc/#147 cannot be computed",
-      "object_id": {
-        "local_id": "#147",
-        "source": {
-          "document": "bs-ifc4-building-structural.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "walls-in-frames"
-    },
-    {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc4-building-structural.ifc/#112 cannot be computed",
-      "object_id": {
-        "local_id": "#112",
-        "source": {
-          "document": "bs-ifc4-building-structural.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "walls-over-slabs"
-    },
-    {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc4-building-structural.ifc/#147 cannot be computed",
-      "object_id": {
-        "local_id": "#147",
-        "source": {
-          "document": "bs-ifc4-building-structural.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "walls-over-slabs"
     }
   ],
   "rules": [
@@ -357,15 +493,15 @@
     },
     {
       "checked": 4,
-      "failed": 2,
-      "not_evaluated": 2,
+      "failed": 4,
+      "not_evaluated": 0,
       "rule_id": "walls-in-frames",
       "status": "failed"
     },
     {
       "checked": 4,
-      "failed": 2,
-      "not_evaluated": 2,
+      "failed": 4,
+      "not_evaluated": 0,
       "rule_id": "walls-over-slabs",
       "status": "failed"
     }

@@ -427,6 +427,46 @@
     {
       "evidence": [
         {
+          "exact": false,
+          "locator": "distance_rows;distances=@distances;storey_path=@storey_path;storey_selector=@storey_selector;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;walking_radius=@walking_radius;walking_height=@walking_height;walking_step=@walking_step;walking_slope=@walking_slope;stair_selector=@stair_selector;ramp_selector=@ramp_selector;lift_selector=@lift_selector;stair_length=@stair_length;vertical_factor=@vertical_factor#1",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": false,
+          "locator": "plan-span:centres:ifc-step:bs-ifc2x3-building-architecture.ifc/#183:ifc-step:bs-ifc2x3-building-architecture.ifc/#215",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "0f1b1383-5989-53ea-94a4-a174b137bcff",
+      "message": "the nearest destination, ifc-step:bs-ifc2x3-building-architecture.ifc/#215, is 2.2886 m away in a straight line between centres; row 0 allows at most 1 m",
+      "object_id": {
+        "local_id": "#183",
+        "source": {
+          "document": "bs-ifc2x3-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#215",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "sd-furniture",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
           "exact": true,
           "locator": "axiolid:distance:minimum_3d:ifc-step:bs-ifc2x3-building-architecture.ifc/#296:ifc-step:bs-ifc2x3-building-architecture.ifc/#319",
           "source": {
@@ -474,6 +514,46 @@
       "related": [
         {
           "local_id": "#319",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "sd-furniture",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": false,
+          "locator": "distance_rows;distances=@distances;storey_path=@storey_path;storey_selector=@storey_selector;access_path=@access_path;door_selector=@door_selector;opening_selector=@opening_selector;space_selector=@space_selector;walking_radius=@walking_radius;walking_height=@walking_height;walking_step=@walking_step;walking_slope=@walking_slope;stair_selector=@stair_selector;ramp_selector=@ramp_selector;lift_selector=@lift_selector;stair_length=@stair_length;vertical_factor=@vertical_factor#1",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": false,
+          "locator": "plan-span:centres:ifc-step:bs-ifc2x3-building-architecture.ifc/#215:ifc-step:bs-ifc2x3-building-architecture.ifc/#296",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "baba42c1-35d0-549d-a2de-5f403eb133ae",
+      "message": "the nearest destination, ifc-step:bs-ifc2x3-building-architecture.ifc/#215, is 3.585 m away in a straight line between centres; row 0 allows at most 1 m",
+      "object_id": {
+        "local_id": "#296",
+        "source": {
+          "document": "bs-ifc2x3-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#215",
           "source": {
             "document": "bs-ifc2x3-building-architecture.ifc",
             "system": "ifc-step"
@@ -552,7 +632,7 @@
       "rule_id": "er-invalid"
     },
     {
-      "message": "escape-route use 0: plan area unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#183 cannot be computed; the occupants relying on passage ifc-step:bs-ifc2x3-building-architecture.ifc/#183 are unknown: ifc-step:bs-ifc2x3-building-architecture.ifc/#183: its footprint is not measured",
+      "message": "escape-route use 0: the clear width of exit ifc-step:bs-ifc2x3-building-architecture.ifc/#319 is not stated, and 4 occupant(s) (18.495 m² at 5 m² each) require at least 0.8 m (use 0); the clear width of exit ifc-step:bs-ifc2x3-building-architecture.ifc/#370 is not stated, and 4 occupant(s) (18.495 m² at 5 m² each) require at least 0.8 m (use 0); the clear width of exit ifc-step:bs-ifc2x3-building-architecture.ifc/#415 is not stated, and 4 occupant(s) (18.495 m² at 5 m² each) require at least 0.8 m (use 0); the clear width of exit ifc-step:bs-ifc2x3-building-architecture.ifc/#468 is not stated, and 4 occupant(s) (18.495 m² at 5 m² each) require at least 0.8 m (use 0); the clear width of passage ifc-step:bs-ifc2x3-building-architecture.ifc/#183 is not stated, and 4 occupant(s) relying on it (from ifc-step:bs-ifc2x3-building-architecture.ifc/#183) require at least 1.2 m",
       "object_id": {
         "local_id": "#183",
         "source": {
@@ -560,11 +640,11 @@
           "system": "ifc-step"
         }
       },
-      "reason": "backend_unavailable",
+      "reason": "incomplete_evidence",
       "rule_id": "er-passages"
     },
     {
-      "message": "escape-route use 0: plan area unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#296 cannot be computed; the occupants relying on passage ifc-step:bs-ifc2x3-building-architecture.ifc/#296 are unknown: ifc-step:bs-ifc2x3-building-architecture.ifc/#296: its footprint is not measured",
+      "message": "escape-route use 0: the clear width of exit ifc-step:bs-ifc2x3-building-architecture.ifc/#319 is not stated, and 2 occupant(s) (6.08 m² at 5 m² each) require at least 0.8 m (use 0); the clear width of exit ifc-step:bs-ifc2x3-building-architecture.ifc/#370 is not stated, and 2 occupant(s) (6.08 m² at 5 m² each) require at least 0.8 m (use 0); the clear width of exit ifc-step:bs-ifc2x3-building-architecture.ifc/#415 is not stated, and 2 occupant(s) (6.08 m² at 5 m² each) require at least 0.8 m (use 0); the clear width of exit ifc-step:bs-ifc2x3-building-architecture.ifc/#468 is not stated, and 2 occupant(s) (6.08 m² at 5 m² each) require at least 0.8 m (use 0); the clear width of passage ifc-step:bs-ifc2x3-building-architecture.ifc/#296 is not stated, and 2 occupant(s) relying on it (from ifc-step:bs-ifc2x3-building-architecture.ifc/#296) require at least 1.2 m",
       "object_id": {
         "local_id": "#296",
         "source": {
@@ -572,7 +652,7 @@
           "system": "ifc-step"
         }
       },
-      "reason": "backend_unavailable",
+      "reason": "incomplete_evidence",
       "rule_id": "er-passages"
     },
     {
@@ -648,31 +728,7 @@
       "rule_id": "er-travel"
     },
     {
-      "message": "escape-route use 0: plan area unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#183 cannot be computed",
-      "object_id": {
-        "local_id": "#183",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "er-widths"
-    },
-    {
-      "message": "escape-route use 0: plan area unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#296 cannot be computed",
-      "object_id": {
-        "local_id": "#296",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "er-widths"
-    },
-    {
-      "message": "space-distance row 0: the nearest destination is unknown in a straight line between centres, at most 1 m required, and ifc-step:bs-ifc2x3-building-architecture.ifc/#183 to ifc-step:bs-ifc2x3-building-architecture.ifc/#215: plan span unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#183 cannot be computed",
+      "message": "escape-route use 0: the clear width of exit ifc-step:bs-ifc2x3-building-architecture.ifc/#319 is not stated, and 10 occupant(s) (18.495 m² at 2 m² each) require at least 0.9 m (use 0); the clear width of exit ifc-step:bs-ifc2x3-building-architecture.ifc/#370 is not stated, and 10 occupant(s) (18.495 m² at 2 m² each) require at least 0.9 m (use 0); the clear width of exit ifc-step:bs-ifc2x3-building-architecture.ifc/#415 is not stated, and 10 occupant(s) (18.495 m² at 2 m² each) require at least 0.9 m (use 0); the clear width of exit ifc-step:bs-ifc2x3-building-architecture.ifc/#468 is not stated, and 10 occupant(s) (18.495 m² at 2 m² each) require at least 0.9 m (use 0); its exits are 0 m wide together by their stated widths, and 10 occupant(s) require at least 1.8 m of exit width together (use 0)",
       "object_id": {
         "local_id": "#183",
         "source": {
@@ -681,10 +737,10 @@
         }
       },
       "reason": "incomplete_evidence",
-      "rule_id": "sd-furniture"
+      "rule_id": "er-widths"
     },
     {
-      "message": "space-distance row 0: the nearest destination is unknown in a straight line between centres, at most 1 m required, and ifc-step:bs-ifc2x3-building-architecture.ifc/#215 to ifc-step:bs-ifc2x3-building-architecture.ifc/#296: plan span unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#296 cannot be computed",
+      "message": "escape-route use 0: the clear width of exit ifc-step:bs-ifc2x3-building-architecture.ifc/#319 is not stated, and 4 occupant(s) (6.08 m² at 2 m² each) require at least 0.9 m (use 0); the clear width of exit ifc-step:bs-ifc2x3-building-architecture.ifc/#370 is not stated, and 4 occupant(s) (6.08 m² at 2 m² each) require at least 0.9 m (use 0); the clear width of exit ifc-step:bs-ifc2x3-building-architecture.ifc/#415 is not stated, and 4 occupant(s) (6.08 m² at 2 m² each) require at least 0.9 m (use 0); the clear width of exit ifc-step:bs-ifc2x3-building-architecture.ifc/#468 is not stated, and 4 occupant(s) (6.08 m² at 2 m² each) require at least 0.9 m (use 0); its exits are 0 m wide together by their stated widths, and 4 occupant(s) require at least 1.8 m of exit width together (use 0)",
       "object_id": {
         "local_id": "#296",
         "source": {
@@ -693,7 +749,7 @@
         }
       },
       "reason": "incomplete_evidence",
-      "rule_id": "sd-furniture"
+      "rule_id": "er-widths"
     },
     {
       "message": "space-distance: row 0 states no `minimum` or `maximum`",
@@ -702,79 +758,7 @@
       "rule_id": "sd-invalid"
     },
     {
-      "message": "space-distance row 0: the nearest destination is unknown in a straight line between centres, at most 100 m required, and ifc-step:bs-ifc2x3-building-architecture.ifc/#183 to ifc-step:bs-ifc2x3-building-architecture.ifc/#296: plan span unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#183 cannot be computed",
-      "object_id": {
-        "local_id": "#183",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "sd-storey"
-    },
-    {
-      "message": "space-distance row 0: the nearest destination is unknown in a straight line between centres, at most 100 m required, and ifc-step:bs-ifc2x3-building-architecture.ifc/#183 to ifc-step:bs-ifc2x3-building-architecture.ifc/#296: plan span unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#183 cannot be computed",
-      "object_id": {
-        "local_id": "#296",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "sd-storey"
-    },
-    {
-      "message": "space-distance row 0 (near): the nearest destination is unknown in a straight line between centres, at most 3 m required, and ifc-step:bs-ifc2x3-building-architecture.ifc/#183 to ifc-step:bs-ifc2x3-building-architecture.ifc/#296: plan span unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#183 cannot be computed",
-      "object_id": {
-        "local_id": "#183",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "sd-straight"
-    },
-    {
-      "message": "space-distance row 0 (near): the nearest destination is unknown in a straight line between centres, at most 3 m required, and ifc-step:bs-ifc2x3-building-architecture.ifc/#183 to ifc-step:bs-ifc2x3-building-architecture.ifc/#296: plan span unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#183 cannot be computed",
-      "object_id": {
-        "local_id": "#296",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "sd-straight"
-    },
-    {
-      "message": "space-distance row 0: the nearest destination is unknown in a straight line between centres, between 2 and 50 m required, and ifc-step:bs-ifc2x3-building-architecture.ifc/#183 to ifc-step:bs-ifc2x3-building-architecture.ifc/#296: plan span unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#183 cannot be computed",
-      "object_id": {
-        "local_id": "#183",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "sd-straight-far"
-    },
-    {
-      "message": "space-distance row 0: the nearest destination is unknown in a straight line between centres, between 2 and 50 m required, and ifc-step:bs-ifc2x3-building-architecture.ifc/#183 to ifc-step:bs-ifc2x3-building-architecture.ifc/#296: plan span unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#183 cannot be computed",
-      "object_id": {
-        "local_id": "#296",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "sd-straight-far"
-    },
-    {
-      "message": "space-distance row 0: the nearest destination is unknown walking, at most 20 m required, and the centre of ifc-step:bs-ifc2x3-building-architecture.ifc/#183: plan span unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#183 cannot be computed",
+      "message": "space-distance row 0: the nearest destination is unknown walking, at most 20 m required, and the centre of ifc-step:bs-ifc2x3-building-architecture.ifc/#183 is known only within 0 m, so no route starts or ends there",
       "object_id": {
         "local_id": "#183",
         "source": {
@@ -786,7 +770,7 @@
       "rule_id": "sd-walking"
     },
     {
-      "message": "space-distance row 0: the nearest destination is unknown walking, at most 20 m required, and the centre of ifc-step:bs-ifc2x3-building-architecture.ifc/#296: plan span unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#296 cannot be computed",
+      "message": "space-distance row 0: the nearest destination is unknown walking, at most 20 m required, and the centre of ifc-step:bs-ifc2x3-building-architecture.ifc/#296 is known only within 0 m, so no route starts or ends there",
       "object_id": {
         "local_id": "#296",
         "source": {
@@ -900,7 +884,7 @@
     {
       "checked": 2,
       "failed": 2,
-      "not_evaluated": 2,
+      "not_evaluated": 0,
       "rule_id": "sd-furniture",
       "status": "failed"
     },
@@ -914,23 +898,23 @@
     {
       "checked": 2,
       "failed": 0,
-      "not_evaluated": 2,
+      "not_evaluated": 0,
       "rule_id": "sd-storey",
-      "status": "not_evaluated"
+      "status": "passed"
     },
     {
       "checked": 2,
       "failed": 0,
-      "not_evaluated": 2,
+      "not_evaluated": 0,
       "rule_id": "sd-straight",
-      "status": "not_evaluated"
+      "status": "passed"
     },
     {
       "checked": 2,
       "failed": 0,
-      "not_evaluated": 2,
+      "not_evaluated": 0,
       "rule_id": "sd-straight-far",
-      "status": "not_evaluated"
+      "status": "passed"
     },
     {
       "checked": 2,

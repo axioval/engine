@@ -13,7 +13,7 @@ use axioval_engine::{
     ServiceRegistry, SourceSnapshot, VerticalExtentServiceHandle, measured_value,
 };
 use axioval_ir::{Evidence, ObjectId, Project, PropertyValue, SourceId};
-use invented::{AS_WRITTEN, FAR, Placed, prism, random, rectangle};
+use invented::{AS_WRITTEN, FAR, Placed, Rings, loft, random, rectangle};
 
 fn source() -> SourceId {
     SourceId::new("cad", "model").unwrap()
@@ -52,7 +52,12 @@ impl ObjectFrameService for Frames {
 /// A wall over `plan`, 2.5 m high, its coordinates `placed` and its
 /// placement turned by `frame`.
 fn wall(plan: Vec<[f64; 2]>, placed: Placed, frame: (f64, f64)) -> ServiceRegistry {
-    let mesh = placed.place(prism(plan, [0.0, 2.5], false));
+    body(&[(plan.clone(), 0.0), (plan, 2.5)], placed, frame)
+}
+
+/// A wall through plan `rings` at their elevations, as [`wall`].
+fn body(rings: &[(Vec<[f64; 2]>, f64)], placed: Placed, frame: (f64, f64)) -> ServiceRegistry {
+    let mesh = placed.place(loft(rings));
     // A host declares a mesh far out within the rounding of its placement.
     let geometry = if placed.at == FAR {
         AxiolidGeometry::new().with_tessellated_mesh(id("w"), mesh, FAR_ROUNDING)
@@ -287,4 +292,157 @@ fn holds_near(read: Result<(f64, f64), String>, value: f64, near: f64) {
         (lower - value).abs() <= near && (upper - value).abs() <= near,
         "{value}: {lower}..{upper}"
     );
+}
+
+/// A wall is as thick as between its two long faces, whatever its ends are
+/// cut to (#540).
+#[test]
+fn a_mitred_wall_is_as_thick_as_between_its_long_faces() {
+    for (degrees, noise, at) in [
+        (0.0, 0.0, [0.0; 3]),
+        (28.0, 0.0, [0.0; 3]),
+        (28.0, 5e-9, [37.0, -12.0, 3.1]),
+        (28.0, 5e-9, FAR),
+    ] {
+        let placed = Placed {
+            turn: turned(degrees),
+            at,
+            noise,
+            seed: 5,
+        };
+        for (left, right) in [
+            (0.0, 0.2),
+            (0.2, 0.2),
+            (-0.2, 0.2),
+            (0.0, 0.1),
+            (0.35, -0.5),
+        ] {
+            let plan = vec![[0.0, 0.0], [4.0, 0.0], [4.0 - right, 0.2], [left, 0.2]];
+            let services = wall(plan, placed, turned(degrees));
+            for direction in ["across", "own_y"] {
+                holds_near(
+                    read(&services, &format!("thickness;direction={direction}")),
+                    0.2,
+                    1e-6,
+                );
+            }
+        }
+        // An end cut to a point.
+        let plan = vec![[0.0, 0.0], [4.0, 0.0], [4.15, 0.1], [4.0, 0.2], [0.0, 0.2]];
+        let services = wall(plan, placed, turned(degrees));
+        holds_near(read(&services, "thickness;direction=across"), 0.2, 1e-6);
+    }
+}
+
+/// A mitred wall over a plan with `niche` cut 0.05 m into its `+` face, from
+/// `low` to `high` along it, over the height between `z0` and `z1`.
+fn niched([low, high]: [f64; 2], [z0, z1]: [f64; 2]) -> Rings {
+    let ring = |depth: f64| {
+        vec![
+            [0.0, 0.0],
+            [4.0, 0.0],
+            [3.8, 0.2],
+            [high, 0.2],
+            [high, 0.2 - depth],
+            [low, 0.2 - depth],
+            [low, 0.2],
+            [0.0, 0.2],
+        ]
+    };
+    let lean = 1e-4;
+    vec![
+        (ring(1e-3), 0.0),
+        (ring(1e-3), z0),
+        (ring(0.05), z0 + lean),
+        (ring(0.05), z1 - lean),
+        (ring(1e-3), z1),
+        (ring(1e-3), 2.5),
+    ]
+}
+
+/// Where a mitred wall is thinner along its length it says so: a taper, a
+/// niche in its middle, and one that reaches to where its end cut begins.
+#[test]
+fn a_mitred_wall_thinner_somewhere_is_not_read_as_equally_thick() {
+    for degrees in [0.0, 28.0] {
+        let placed = Placed {
+            turn: turned(degrees),
+            ..AS_WRITTEN
+        };
+        let taper = vec![[0.0, 0.0], [4.0, 0.0], [3.8, 0.19], [0.0, 0.2]];
+        let (lower, _) = read(
+            &wall(taper, placed, turned(degrees)),
+            "thickness;direction=across",
+        )
+        .unwrap();
+        assert!(lower < 0.191, "{lower}");
+        for along in [[1.0, 2.0], [3.0, 3.7999]] {
+            let services = body(&niched(along, [0.8, 1.6]), placed, turned(degrees));
+            let (lower, upper) = read(&services, "thickness;direction=across").unwrap();
+            assert!(
+                lower < 0.1501 && (upper - 0.2).abs() < 1e-6,
+                "{along:?}: {lower}..{upper}"
+            );
+        }
+    }
+}
+
+/// Walls of invented sizes with invented end cuts, turns and rounding: a
+/// wall equally thick reads its thickness, and one with a step in its face,
+/// however near its end, never reads that alone.
+#[test]
+fn a_sweep_of_mitred_walls_reads_their_thickness() {
+    let (mut whole, mut stepped) = (0, 0);
+    for case in 0..900_u64 {
+        let mut state = case.wrapping_mul(0x2545_f491_4f6c_dd1d);
+        let mut within =
+            |low: f64, high: f64| low + (high - low) * 0.5 * (1.0 + random(&mut state));
+        let (length, thickness) = (within(2.5, 9.0), within(0.05, 0.4));
+        let (left, right) = (within(-1.5, 1.5), within(-1.5, 1.5));
+        let degrees = within(0.0, 360.0);
+        let noise = [0.0, 5e-9, 2e-8][usize::try_from(case % 3).unwrap()];
+        let placed = Placed {
+            turn: turned(degrees),
+            at: PLACES[usize::try_from(case / 3).unwrap() % PLACES.len()],
+            noise,
+            seed: case,
+        };
+        let (start, end) = (left * thickness, length - right * thickness);
+        let depth = within(0.02, 0.5) * thickness;
+        let from = start.max(0.0) + within(0.01, 0.6) * (end - start.max(0.0));
+        let step = case % 2 == 1;
+        let plan = if step {
+            vec![
+                [0.0, 0.0],
+                [length, 0.0],
+                [end, thickness],
+                [from, thickness],
+                [from, thickness - depth],
+                [start, thickness - depth],
+            ]
+        } else {
+            vec![
+                [0.0, 0.0],
+                [length, 0.0],
+                [end, thickness],
+                [start, thickness],
+            ]
+        };
+        let read = read(
+            &wall(plan, placed, turned(degrees)),
+            "thickness;direction=across",
+        );
+        if step {
+            let (lower, _) = read.unwrap();
+            assert!(
+                lower <= thickness - depth + 1e-5,
+                "{case}: {lower} {thickness} {depth}"
+            );
+            stepped += 1;
+        } else {
+            holds_near(read, thickness, if noise > 0.0 { 1e-4 } else { 5e-6 });
+            whole += 1;
+        }
+    }
+    assert!(whole == 450 && stepped == 450);
 }

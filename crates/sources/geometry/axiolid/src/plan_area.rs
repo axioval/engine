@@ -11,6 +11,12 @@
 //! boundary of length `P`. The area is reported as that interval, never as a
 //! point.
 //!
+//! Corners written turned and rounded no longer lie over one another. Where
+//! the overlay refuses such a footprint, and for an object's own area and
+//! perimeter wherever its corners show it, the corners are settled and what
+//! that leaves open counts as deviation (`plan_area/rounded.rs`, #540): an interval
+//! holding the value meant, never exact.
+//!
 //! A bodiless group the host declares (a zone) has the union of its members'
 //! footprints. Membership is semantic, so the host states it; a member without
 //! a body, an unmeasured member or undecided membership refuses, never zero.
@@ -46,12 +52,15 @@ use axioval_engine::{
 };
 use axioval_ir::{Evidence, ObjectId, SourceId};
 
-use crate::geometry::{AxiolidGeometry, Triangle, triangles};
+pub(crate) mod rounded;
+
+use crate::geometry::{AxiolidGeometry, ROUNDED_WITHIN, Triangle, triangles};
 use crate::planar::{
-    Disc, OVERLAY_SNAP, PlanarRefusal, certified_perimeter, footprint_polygons, grown_polygons,
-    grown_region, hull_of, kept_fan_triangle, measured_footprint, plan_footprint,
-    plan_overlap_area, polygons_overlap_area, projected_polygons, ring_perimeter, snapping_area,
+    Disc, OVERLAY_SNAP, PlanarRefusal, certified_perimeter, grown_polygons, grown_region, hull_of,
+    kept_fan_triangle, measured_footprint, plan_footprint, plan_overlap_area,
+    polygons_overlap_area, projected_polygons, ring_perimeter, snapping_area,
 };
+use crate::walking_surface::coordinate_rounding;
 
 /// How far a computed band cut is moved, in metres, plus `CUT_SCALE` of the
 /// largest coordinate it is computed from: far above the rounding of a dot
@@ -72,6 +81,20 @@ pub(crate) struct Footprint {
     pub(crate) area: f64,
     pub(crate) perimeter: f64,
     pub(crate) deviation: f64,
+    /// The part of `deviation` that corners rounded apart add
+    /// ([`rounded`]); zero for a footprint of the corners as they are.
+    pub(crate) rounding: f64,
+}
+
+impl Footprint {
+    /// What an inexact footprint's object is, as a refusal states it.
+    pub(crate) fn inexact(&self) -> &'static str {
+        if self.deviation > self.rounding {
+            "is a tessellation"
+        } else {
+            "is written with corners rounded apart"
+        }
+    }
 }
 
 /// Measures plan areas of registered meshes using Axiolid.
@@ -150,18 +173,37 @@ impl AxiolidPlanAreaService {
     /// largest chord deviation among the meshes they came from.
     pub(crate) fn measure(&self, object: &ObjectId) -> Result<Footprint, PlanAreaError> {
         let (soup, deviation) = self.shadow(object)?;
-        let (area, perimeter) = measured_footprint(&soup, tolerance()?).map_err(|error| {
-            PlanAreaError::Unavailable(format!(
-                "the footprint of {object} cannot be computed{}",
-                error.budget_note()
-            ))
-        })?;
+        let measured = united(object, soup)?;
         Ok(Footprint {
-            soup,
-            area,
-            perimeter,
-            deviation,
+            area: measured.area(),
+            perimeter: measured.perimeter(),
+            soup: measured.soup,
+            deviation: deviation + measured.rounding,
+            rounding: measured.rounding,
         })
+    }
+
+    /// The object's footprint for its own area or perimeter: as
+    /// [`Self::measure`], but over settled corners also where the corners
+    /// as they are have a footprint and show that they rounded, so that the
+    /// value stated holds the one meant, not that of the nanometres.
+    fn own(&self, object: &ObjectId) -> Result<(rounded::Measured, f64), PlanAreaError> {
+        let (soup, deviation) = self.shadow(object)?;
+        // A body placed far out rounded, whatever its corners show.
+        let far = deviation > 0.0 && deviation <= ROUNDED_WITHIN;
+        if let Some(settled) = rounded::settled(&soup).filter(|settled| settled.rounded || far)
+            && let Ok(polygons) = plan_footprint(&settled.soup, tolerance()?)
+        {
+            return Ok((
+                rounded::Measured {
+                    soup: settled.soup,
+                    polygons,
+                    rounding: settled.deviation,
+                },
+                deviation,
+            ));
+        }
+        Ok((united(object, soup)?, deviation))
     }
 
     /// The object's plan triangles and the largest chord deviation among
@@ -269,9 +311,36 @@ impl AxiolidPlanAreaService {
     }
 }
 
+/// The footprint of `soup`, `object`'s triangles.
+fn united(object: &ObjectId, soup: Vec<Triangle>) -> Result<rounded::Measured, PlanAreaError> {
+    rounded::footprint(soup, tolerance()?).map_err(|error| {
+        PlanAreaError::Unavailable(format!(
+            "the footprint of {object} cannot be computed{}",
+            error.budget_note()
+        ))
+    })
+}
+
 pub(crate) fn tolerance() -> Result<axiolid_core::Tolerance, PlanAreaError> {
     axiolid_core::Tolerance::new(LINEAR_TOLERANCE, ANGULAR_TOLERANCE)
         .map_err(|_| PlanAreaError::Unavailable("invalid overlay tolerance".into()))
+}
+
+/// The plan overlap of two bodies over their corners settled together
+/// ([`rounded`]), and how far that may have moved either's; `None` where
+/// that is refused too.
+fn settled_overlap(
+    one: &[Triangle],
+    other: &[Triangle],
+) -> Result<Option<(f64, f64)>, PlanAreaError> {
+    let rounding =
+        coordinate_rounding(one.iter().flatten()).max(coordinate_rounding(other.iter().flatten()));
+    let both: Vec<Triangle> = one.iter().chain(other).copied().collect();
+    let Some(settled) = rounded::settle(&both, rounding) else {
+        return Ok(None);
+    };
+    let (one, other) = settled.soup.split_at(one.len());
+    Ok(plan_overlap_area(one, other, tolerance()?).map(|area| (area, settled.deviation)))
 }
 
 /// The part of the convex polygon `hull` (counter-clockwise) whose position
@@ -448,10 +517,10 @@ fn united_cover(
 
 impl PlanAreaService for AxiolidPlanAreaService {
     fn measure_footprint(&self, object: &ObjectId) -> Result<PlanArea, PlanAreaError> {
-        let footprint = self.measure(object)?;
+        let (footprint, deviation) = self.own(object)?;
         self.area(
-            footprint.area,
-            band(footprint.perimeter, footprint.deviation),
+            footprint.area(),
+            band(footprint.perimeter(), deviation + footprint.rounding),
             f64::INFINITY,
             format!("footprint:{object}"),
         )
@@ -480,9 +549,11 @@ impl PlanAreaService for AxiolidPlanAreaService {
         } else {
             format!("{first} and {} more", objects.len() - 1)
         };
-        let polygons = footprint_polygons(&soup, tolerance()?).ok_or_else(|| {
+        let footprint = rounded::footprint(soup, tolerance()?).map_err(|_| {
             PlanAreaError::Unavailable(format!("the footprint of {named} cannot be computed"))
         })?;
+        let polygons = footprint.polygons;
+        let deviation = deviation + footprint.rounding;
         if polygons.is_empty() {
             return Err(PlanAreaError::Unavailable(format!(
                 "{named} has no footprint to trace"
@@ -512,17 +583,26 @@ impl PlanAreaService for AxiolidPlanAreaService {
         &self,
         object: &ObjectId,
     ) -> Result<FootprintPerimeter, PlanAreaError> {
-        let footprint = self.measure(object)?;
-        let polygons = footprint_polygons(&footprint.soup, tolerance()?).ok_or_else(|| {
-            PlanAreaError::Unavailable(format!("the footprint of {object} cannot be computed"))
-        })?;
-        let (perimeter, rounding) = certified_perimeter(&polygons);
+        let (footprint, deviation) = self.own(object)?;
+        let polygons = &footprint.polygons;
+        let (perimeter, rounding) = certified_perimeter(polygons);
         let rings: usize = polygons.iter().map(|polygon| 1 + polygon.holes.len()).sum();
         #[allow(clippy::cast_precision_loss)]
-        let tessellation = 2.0 * std::f64::consts::PI * footprint.deviation * rings as f64;
+        let tessellation = 2.0 * std::f64::consts::PI * deviation * rings as f64;
         let slack = rounding + tessellation;
+        let (least, greatest) = if footprint.rounding > 0.0 {
+            rounded::outline_length(polygons, &footprint.soup, footprint.rounding).map_err(
+                |why| {
+                    PlanAreaError::Unavailable(format!(
+                        "the perimeter of {object} is not known: {why}"
+                    ))
+                },
+            )?
+        } else {
+            (perimeter, perimeter)
+        };
         let locator = format!("footprint-perimeter:{object}");
-        if slack == 0.0 {
+        if slack == 0.0 && footprint.rounding == 0.0 {
             return FootprintPerimeter::try_new(
                 object.clone(),
                 perimeter,
@@ -538,8 +618,8 @@ impl PlanAreaService for AxiolidPlanAreaService {
         };
         FootprintPerimeter::try_new(
             object.clone(),
-            (perimeter - slack).next_down().max(0.0),
-            (perimeter + slack).next_up(),
+            (least - slack).next_down().max(0.0),
+            (greatest + slack).next_up(),
             evidence,
         )
     }
@@ -551,14 +631,19 @@ impl PlanAreaService for AxiolidPlanAreaService {
     ) -> Result<PlanArea, PlanAreaError> {
         let one = self.measure(first)?;
         let other = self.measure(second)?;
-        let overlap = plan_overlap_area(&one.soup, &other.soup, tolerance()?).ok_or_else(|| {
-            PlanAreaError::Unavailable(format!(
-                "the overlap of {first} and {second} cannot be computed"
-            ))
-        })?;
+        let (overlap, settled) = match plan_overlap_area(&one.soup, &other.soup, tolerance()?) {
+            Some(overlap) => (overlap, 0.0),
+            // The corners of one may lie nanometres off the other's.
+            None => settled_overlap(&one.soup, &other.soup)?.ok_or_else(|| {
+                PlanAreaError::Unavailable(format!(
+                    "the overlap of {first} and {second} cannot be computed"
+                ))
+            })?,
+        };
         // The overlap's boundary runs along both footprints' boundaries, so
         // either one's band can move it.
-        let slack = band(one.perimeter, one.deviation) + band(other.perimeter, other.deviation);
+        let slack = band(one.perimeter, one.deviation + settled)
+            + band(other.perimeter, other.deviation + settled);
         // An overlap never exceeds either footprint.
         let cap = (one.area + band(one.perimeter, one.deviation))
             .min(other.area + band(other.perimeter, other.deviation));
@@ -659,7 +744,8 @@ impl PlanAreaService for AxiolidPlanAreaService {
                 let footprint = self.measure(member)?;
                 if footprint.deviation > 0.0 {
                     return Err(PlanAreaError::Unavailable(format!(
-                        "{member} is tessellated, so the band it bounds is not measured"
+                        "{member} {}, so the band it bounds is not measured",
+                        footprint.inexact()
                     )));
                 }
                 let vertices: Vec<(f64, f64)> = footprint

@@ -69,6 +69,8 @@ pub(crate) struct Wall {
     along: Vec2,
     /// The `-` and the `+` face.
     faces: [WallFace; 2],
+    /// The edges of its plan's outline that close its two ends.
+    cuts: Vec<(Point2, Point2)>,
     bottom: f64,
     top: f64,
     /// What the corners' departure from the faces adds to the margin.
@@ -243,12 +245,13 @@ fn shape(
     let along = normal.perp();
     let sides = span(&hull, normal);
     let footprint = band_footprint(element, mesh, bottom, top)?;
-    let faces = long_faces(&footprint, (normal, along), sides, close)
+    let (faces, cuts) = long_faces(&footprint, (normal, along), sides, close)
         .map_err(|why| format!("wall {element} is not a straight wall of one thickness: {why}"))?;
     Ok(Shape::Wall(Wall {
         normal,
         along,
         faces,
+        cuts,
         bottom,
         top,
         departure: departure(plan.iter().map(|point| point.dot(normal)), sides, close)
@@ -333,6 +336,9 @@ fn across(hull: &[Point2], rounding: f64) -> Result<Vec2, &'static str> {
 /// parallel to the long faces above all, is a stretch of another thickness.
 const FLATTEST_CUT: f64 = 4.0;
 
+/// A wall's `-` and `+` face and the edges of its outline that end it.
+type LongFaces = ([WallFace; 2], Vec<(Point2, Point2)>);
+
 /// The `-` and the `+` face of the wall with plan `footprint`, between the
 /// positions `low` and `high` along `normal`.
 ///
@@ -352,7 +358,7 @@ fn long_faces(
     (normal, along): (Vec2, Vec2),
     (low, high): (f64, f64),
     close: f64,
-) -> Result<[WallFace; 2], String> {
+) -> Result<LongFaces, String> {
     let thickness = high - low;
     if thickness <= 4.0 * close {
         return Err("it is too thin to tell its two faces apart".into());
@@ -379,7 +385,8 @@ fn long_faces(
         return Err("its plan is in several parts or has holes".into());
     }
     // Which line each corner lies on: 1 the `+` face's, -1 the `-` face's.
-    let corners: Vec<(f64, f64, i8)> = without_spikes(&ring.points, close)
+    let outline = without_spikes(&ring.points, close);
+    let corners: Vec<(f64, f64, i8)> = outline
         .iter()
         .map(|point| {
             let (u, v) = (point.dot(along), point.dot(normal));
@@ -445,7 +452,113 @@ fn long_faces(
     {
         return Err("an end cut runs too far along it".into());
     }
-    Ok([(low, minus), (high, plus)].map(|(at, ends)| WallFace { at, ends, drift }))
+    let faces = [(low, minus), (high, plus)].map(|(at, ends)| WallFace { at, ends, drift });
+    let lines: Vec<i8> = corners.iter().map(|corner| corner.2).collect();
+    Ok((faces, end_cuts(&outline, &lines, close)))
+}
+
+/// The straight stretches of `outline` that run off both long faces' lines:
+/// `lines` names the line each corner lies on, zero for none, and corners
+/// within `close` of the stretch through them, where edges a few nanometres
+/// apart cross, are none of its ends.
+fn end_cuts(outline: &[Point2], lines: &[i8], close: f64) -> Vec<(Point2, Point2)> {
+    let count = outline.len();
+    let Some(start) = lines.iter().position(|line| *line != 0) else {
+        return Vec::new();
+    };
+    let mut cuts = Vec::new();
+    let mut run: Vec<Point2> = Vec::new();
+    for step in 0..count {
+        let (from, to) = ((start + step) % count, (start + step + 1) % count);
+        if lines[from] == lines[to] && lines[from] != 0 {
+            continue;
+        }
+        let end = outline[to];
+        if let Some(first) = run.first().copied()
+            && run.last() == Some(&outline[from])
+            && lines[from] == 0
+            && run
+                .iter()
+                .all(|point| off_segment(*point, first, end) <= close)
+        {
+            run.push(end);
+            cuts.pop();
+        } else {
+            run = vec![outline[from], end];
+        }
+        cuts.push((run[0], end));
+    }
+    cuts
+}
+
+/// A straight wall's two long faces and the cuts that end it, for what is
+/// measured between the faces: its thickness.
+pub(crate) struct Ends {
+    /// The `-` and the `+` face's position along the direction asked.
+    faces: [f64; 2],
+    cuts: Vec<(Point2, Point2)>,
+    origin: [f64; 2],
+    /// How far a corner of either may lie off it.
+    close: f64,
+}
+
+impl Ends {
+    /// The ends of the body `mesh` read as a straight wall ([`separator`])
+    /// whose thickness runs along `direction`; `None` for any other body or
+    /// direction, or a wall whose ends are both square.
+    ///
+    /// A direction square to the wall's faces within `t` moves a point of a
+    /// face by at most `t` times the wall's length along it, which may not
+    /// exceed what tells a corner on a face.
+    pub(crate) fn of(object: &ObjectId, mesh: &TriMesh, direction: [f64; 3]) -> Option<Self> {
+        let Separator {
+            shape: Shape::Wall(wall),
+            origin,
+        } = separator(object, mesh).ok()?
+        else {
+            return None;
+        };
+        let across = Vec2::new(direction[0], direction[1]);
+        let [minus, plus] = wall.faces;
+        let length = plus.ends[1].max(minus.ends[1]) - plus.ends[0].min(minus.ends[0]);
+        let tilt = across.dot(wall.along).abs() + direction[2].abs() * (wall.top - wall.bottom);
+        if tilt * length > ROUNDING
+            || wall
+                .cuts
+                .iter()
+                .all(|(from, to)| (*to - *from).dot(wall.along).abs() <= ROUNDING)
+        {
+            return None;
+        }
+        let sign = across.dot(wall.normal).signum();
+        let mut faces = wall.faces.map(|face| sign * face.at);
+        faces.sort_by(f64::total_cmp);
+        Some(Self {
+            faces,
+            cuts: wall.cuts,
+            origin,
+            close: 4.0 * (ROUNDING + wall.departure),
+        })
+    }
+
+    /// Whether the position `at`, along the direction asked from the plan
+    /// origin, is one long face's (0 the `-` one's, 1 the `+` one's).
+    pub(crate) fn on_face(&self, at: f64, direction: [f64; 3]) -> Option<usize> {
+        let at = at - self.origin[0] * direction[0] - self.origin[1] * direction[1];
+        (0..2).find(|&face| (self.faces[face] - at).abs() <= self.close)
+    }
+
+    /// Whether the face through `corners` is one of an end: its shadow lies
+    /// on a cut of the plan's outline, so the body lies on one side of it
+    /// only and nothing of the wall beyond it.
+    pub(crate) fn holds(&self, corners: &[[f64; 3]; 3]) -> bool {
+        self.cuts.iter().any(|(from, to)| {
+            corners.iter().all(|corner| {
+                let point = Point2::new(corner[0] - self.origin[0], corner[1] - self.origin[1]);
+                off_segment(point, *from, *to) <= self.close
+            })
+        })
+    }
 }
 
 /// The corners of a ring without its spikes: a corner where the outline

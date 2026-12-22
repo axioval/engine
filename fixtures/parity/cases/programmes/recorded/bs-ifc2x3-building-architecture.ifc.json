@@ -217,6 +217,119 @@
     {
       "evidence": [
         {
+          "exact": false,
+          "locator": "allocations;rows=@rows;mode=@mode;key_1=@key_1;key_2=@key_2;key_3=@key_3;key_4=@key_4;case_sensitive=@case_sensitive;area_property=@area_property;area_mode=@area_mode;anchor_selector=@anchor_selector;anchor_key=@anchor_key;across_sources=@across_sources;relationship=@relationship;direction=@direction;follow_chain=@follow_chain;path=@path;skip_absent_relationship_ends=@skip_absent_relationship_ends;selection=@selection#1",
+          "source": {
+            "document": "project",
+            "system": "axioval"
+          }
+        },
+        {
+          "exact": false,
+          "locator": "footprint:ifc-step:bs-ifc2x3-building-architecture.ifc/#183",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": false,
+          "locator": "footprint:ifc-step:bs-ifc2x3-building-architecture.ifc/#296",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:c4db65ba847f6b369a95d6c54fa11f4750cbe6d59f021934e8923d8d578e5885:attribute:#183:Name",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:c4db65ba847f6b369a95d6c54fa11f4750cbe6d59f021934e8923d8d578e5885:attribute:#296:Name",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "e772f190-7aaa-5c7e-af8d-b1cdac512bfe",
+      "message": "row 1 (axioval:attributes.axioval:parity.public.programmes.name like `*`) sums 24.575 m² in source `ifc-step:bs-ifc2x3-building-architecture.ifc`; required 30 ± 5 m²",
+      "related": [
+        {
+          "local_id": "#183",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#296",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "ta-area",
+      "severity": "warning",
+      "source": {
+        "document": "bs-ifc2x3-building-architecture.ifc",
+        "system": "ifc-step"
+      }
+    },
+    {
+      "evidence": [
+        {
+          "exact": false,
+          "locator": "allocations;rows=@rows;mode=@mode;key_1=@key_1;key_2=@key_2;key_3=@key_3;key_4=@key_4;case_sensitive=@case_sensitive;area_property=@area_property;area_mode=@area_mode;anchor_selector=@anchor_selector;anchor_key=@anchor_key;across_sources=@across_sources;relationship=@relationship;direction=@direction;follow_chain=@follow_chain;path=@path;skip_absent_relationship_ends=@skip_absent_relationship_ends;selection=@selection#1",
+          "source": {
+            "document": "project",
+            "system": "axioval"
+          }
+        },
+        {
+          "exact": false,
+          "locator": "footprint:ifc-step:bs-ifc2x3-building-architecture.ifc/#296",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:c4db65ba847f6b369a95d6c54fa11f4750cbe6d59f021934e8923d8d578e5885:attribute:#296:ObjectType",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "9523df55-1aa1-5532-bdc4-d9dcdf664d5b",
+      "message": "row 2 (axioval:attributes.axioval:parity.public.programmes.object-type like `*`) has 1 object(s) in source `ifc-step:bs-ifc2x3-building-architecture.ifc`; required exactly 0",
+      "related": [
+        {
+          "local_id": "#296",
+          "source": {
+            "document": "bs-ifc2x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "ta-each",
+      "severity": "warning",
+      "source": {
+        "document": "bs-ifc2x3-building-architecture.ifc",
+        "system": "ifc-step"
+      }
+    },
+    {
+      "evidence": [
+        {
           "exact": true,
           "locator": "ifc:sha256:c4db65ba847f6b369a95d6c54fa11f4750cbe6d59f021934e8923d8d578e5885:attribute:#183:Name",
           "source": {
@@ -273,50 +386,6 @@
       "object_id": null,
       "reason": "invalid_declaration",
       "rule_id": "gc-invalid"
-    },
-    {
-      "message": "table-allocation: row 1 (axioval:attributes.axioval:parity.public.programmes.name like `*`) in source `ifc-step:bs-ifc2x3-building-architecture.ifc`: plan area unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#183 cannot be computed",
-      "object_id": null,
-      "reason": "backend_unavailable",
-      "rule_id": "ta-area",
-      "source": {
-        "document": "bs-ifc2x3-building-architecture.ifc",
-        "system": "ifc-step"
-      }
-    },
-    {
-      "message": "table-allocation: row 2 (axioval:attributes.axioval:parity.public.programmes.object-type like `*`) has 0 object(s) in source `ifc-step:bs-ifc2x3-building-architecture.ifc` and 2 more that may belong to it; required exactly 0",
-      "object_id": null,
-      "reason": "incomplete_evidence",
-      "rule_id": "ta-each",
-      "source": {
-        "document": "bs-ifc2x3-building-architecture.ifc",
-        "system": "ifc-step"
-      }
-    },
-    {
-      "message": "the row cannot be decided: plan area unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#183 cannot be computed",
-      "object_id": {
-        "local_id": "#183",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "ta-each"
-    },
-    {
-      "message": "the row cannot be decided: plan area unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#296 cannot be computed",
-      "object_id": {
-        "local_id": "#296",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "ta-each"
     },
     {
       "message": "table-allocation: row 1 fills `anchor`, but no `anchor_key` property is declared",
@@ -380,14 +449,14 @@
       "failed": 0,
       "not_evaluated": 0,
       "rule_id": "ta-area",
-      "status": "not_evaluated"
+      "status": "failed"
     },
     {
       "checked": 2,
       "failed": 0,
-      "not_evaluated": 2,
+      "not_evaluated": 0,
       "rule_id": "ta-each",
-      "status": "not_evaluated"
+      "status": "failed"
     },
     {
       "checked": 2,

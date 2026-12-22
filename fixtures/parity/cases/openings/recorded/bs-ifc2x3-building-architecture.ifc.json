@@ -932,30 +932,6 @@
       "rule_id": "kl-bad"
     },
     {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#183 cannot be computed",
-      "object_id": {
-        "local_id": "#183",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "kl-space-area"
-    },
-    {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#296 cannot be computed",
-      "object_id": {
-        "local_id": "#296",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "kl-space-area"
-    },
-    {
       "message": "the applicable limit row cannot be decided: axioval:attributes.axioval:parity.public.openings.long-name of ifc-step:bs-ifc2x3-building-architecture.ifc/#183 is absent",
       "object_id": {
         "local_id": "#183",
@@ -978,18 +954,6 @@
       },
       "reason": "incomplete_evidence",
       "rule_id": "kl-space-long-name"
-    },
-    {
-      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc2x3-building-architecture.ifc/#183 cannot be computed",
-      "object_id": {
-        "local_id": "#36",
-        "source": {
-          "document": "bs-ifc2x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "kl-storey-spaces"
     },
     {
       "message": "the applicable limit row cannot be decided: the adjacency evidence of ifc-step:bs-ifc2x3-building-architecture.ifc/#319 records neither a space nor the outside on its + face; the adjacency evidence of ifc-step:bs-ifc2x3-building-architecture.ifc/#319 records neither a space nor the outside on its - face",
@@ -1607,9 +1571,9 @@
     {
       "checked": 2,
       "failed": 0,
-      "not_evaluated": 2,
+      "not_evaluated": 0,
       "rule_id": "kl-space-area",
-      "status": "not_evaluated"
+      "status": "passed"
     },
     {
       "checked": 2,
@@ -1621,9 +1585,9 @@
     {
       "checked": 1,
       "failed": 0,
-      "not_evaluated": 1,
+      "not_evaluated": 0,
       "rule_id": "kl-storey-spaces",
-      "status": "not_evaluated"
+      "status": "passed"
     },
     {
       "checked": 4,

@@ -72,6 +72,12 @@ pub(crate) fn corridor_ends(
     origin: axioval_engine::LocalOrigin,
 ) -> Result<CorridorEnds, PlanSpanError> {
     let named = request.space();
+    if space.deviation > 0.0 && space.deviation <= space.rounding {
+        return Err(PlanSpanError::Unavailable(format!(
+            "{named} {}, so no end wall can be named",
+            space.inexact()
+        )));
+    }
     if space.deviation > 0.0 {
         return Err(PlanSpanError::Unavailable(format!(
             "{named} is tessellated: its footprint's edges are chords of a curved wall, \

@@ -30,10 +30,9 @@ use axioval_engine::{PlanAreaError, PlanPolygon, ZoneArea, ZoneAreaRequest};
 use axioval_ir::Evidence;
 
 use crate::geometry::Triangle;
-use crate::plan_area::{AxiolidPlanAreaService, band, tolerance};
+use crate::plan_area::{AxiolidPlanAreaService, band, rounded, tolerance};
 use crate::planar::{
-    Disc, bounded_footprint, footprint_measure, hull_of, kept_fan_triangle, plan_frame,
-    plan_overlay, polygon_area,
+    Disc, bounded_footprint, hull_of, kept_fan_triangle, plan_frame, plan_overlay, polygon_area,
 };
 
 /// The smallest accuracy drawn as a band, in metres: below it the overlay
@@ -257,9 +256,13 @@ pub(crate) fn measure(
             .collect::<Vec<_>>()
             .join(",")
     };
-    let (whole, perimeter) = footprint_measure(&soup, tolerance).ok_or_else(|| {
+    // The corners of one object may lie nanometres off another's.
+    let footprint = rounded::footprint(soup, tolerance).map_err(|_| {
         PlanAreaError::Unavailable(format!("the footprint of {} cannot be computed", named()))
     })?;
+    let (whole, perimeter) = (footprint.area(), footprint.perimeter());
+    deviation += footprint.rounding;
+    let soup = footprint.soup;
     let footprint = bounded_footprint(&soup, tolerance)
         .map_err(|error| PlanAreaError::Unavailable(error.to_string()))?;
     let zone: Vec<Polygon> = request.zone().iter().map(overlay_polygon).collect();

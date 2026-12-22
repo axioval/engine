@@ -148,6 +148,13 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- `area`, `plan_area`, `perimeter`, a plan overlap and a zone's area are
+  measured for bodies whose corners rounded by nanometres, whose footprint
+  the plan overlay refused: as intervals holding the value meant, also where
+  the coordinates as written had one. `thickness` across a straight wall is
+  measured between its two long faces: a mitred end no longer makes it reach
+  down to zero, while a niche, a step or a taper still counts
+  ([#540](https://github.com/axioval/engine/issues/540)).
 - `on_envelope` and `external-wall-validation` no longer call outer walls off
   the envelope around spaces that stop at the walls' inner faces. Beside such
   a space an object is not evaluated, naming the space, whether it covers

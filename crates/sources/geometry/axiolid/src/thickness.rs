@@ -13,6 +13,16 @@
 //! least and greatest values are found there: at every projected vertex and
 //! every crossing where a line meets as many forward as back faces.
 //!
+//! A straight wall's thickness is that between its two long faces, as
+//! `adjacent-across` tells them (#521), not that of the wedge a mitred end
+//! leaves beside them (#540). Where the thickness along such a wall's normal
+//! is no one value, the lines that leave it through an end are left out: a
+//! line crossing a face that lies on a cut of the plan's outline, and but for
+//! that only the wall's long faces. A line meeting anything else, a niche or
+//! a recess however near the end, still counts, and so does every line
+//! between the long faces. So what is left out lies between an end cut and
+//! a long face alone, where the wall has no second long face to be thick to.
+//!
 //! The body is measured about its own first corner, so nothing rounds with
 //! its distance from the origin: a corner less another rounds, if at all, in
 //! the difference's last place (#523). The thicknesses are widened by a part
@@ -23,6 +33,7 @@
 use axioval_engine::{MetricDirection, Thickness, VerticalExtentError};
 use axioval_ir::{Evidence, ObjectId};
 
+use crate::adjacent_across::Ends;
 use crate::geometry::Triangle;
 
 /// A face whose outward normal is within this cosine of the direction
@@ -37,6 +48,8 @@ const MAX_EDGE_PAIRS: usize = 4_000_000;
 struct Projected {
     corners: [[f64; 2]; 3],
     along: [f64; 3],
+    /// The triangle's index in the body's soup.
+    index: usize,
 }
 
 impl Projected {
@@ -137,13 +150,110 @@ fn unit_normal(points: &[[f64; 3]; 3]) -> Option<[f64; 3]> {
     (length > 0.0 && length.is_finite()).then(|| normal.map(|c| c / length))
 }
 
-/// The thicknesses of the closed mesh `soup` along `direction`.
+/// Where a line's thickness may be least or greatest: every corner of the
+/// projected faces and every crossing of a forward and a back face's edges.
+fn candidates(forward: &[Projected], back: &[Projected]) -> Vec<[f64; 2]> {
+    let mut candidates: Vec<[f64; 2]> = forward
+        .iter()
+        .chain(back)
+        .flat_map(|triangle| triangle.corners)
+        .collect();
+    for front in forward {
+        for behind in back {
+            for edge in front.edges() {
+                for other in behind.edges() {
+                    candidates.extend(crossing(edge, other));
+                }
+            }
+        }
+    }
+    candidates
+}
+
+/// The lines along a direction through a body, measured about its first
+/// corner.
+struct Lines<'a> {
+    d: [f64; 3],
+    soup: &'a [Triangle],
+    /// The position of that corner along the direction.
+    about: f64,
+    candidates: Vec<[f64; 2]>,
+    forward: Vec<Projected>,
+    back: Vec<Projected>,
+    slack: f64,
+}
+
+impl Lines<'_> {
+    /// The least and the greatest thickness over every line, or over those
+    /// that leave a wall by none of its `ends`.
+    fn thicknesses(&self, ends: Option<&Ends>) -> (f64, f64) {
+        let (mut least, mut most) = (f64::INFINITY, f64::NEG_INFINITY);
+        for q in &self.candidates {
+            let hits = |faces: &[Projected]| -> Vec<(f64, usize)> {
+                faces
+                    .iter()
+                    .filter_map(|t| t.at(*q, 1e-12).map(|at| (at, t.index)))
+                    .collect()
+            };
+            let (forward, back) = (hits(&self.forward), hits(&self.back));
+            let positions = |hits: &[(f64, usize)]| {
+                distinct(hits.iter().map(|(at, _)| *at).collect(), self.slack)
+            };
+            let (exits, entries) = (positions(&forward), positions(&back));
+            if exits.is_empty()
+                || exits.len() != entries.len()
+                || ends.is_some_and(|ends| self.leaves_by_an_end(ends, &forward, &back))
+            {
+                continue;
+            }
+            let thickness = exits.iter().sum::<f64>() - entries.iter().sum::<f64>();
+            least = least.min(thickness);
+            most = most.max(thickness);
+        }
+        (least, most)
+    }
+
+    /// Whether the line whose faces looking forward lie at `exits` and those
+    /// looking back at `entries`, each a position with its triangle, leaves
+    /// a wall through its `ends`: it crosses an end's face away from the
+    /// long faces, and otherwise nothing but long faces and layers meeting
+    /// inside.
+    fn leaves_by_an_end(
+        &self,
+        ends: &Ends,
+        exits: &[(f64, usize)],
+        entries: &[(f64, usize)],
+    ) -> bool {
+        let mut cut = false;
+        for (own, others, face) in [(exits, entries, 1), (entries, exits, 0)] {
+            for (position, index) in own {
+                if ends.on_face(position + self.about, self.d) == Some(face) {
+                    continue;
+                }
+                if ends.holds(&self.soup[*index].map(|corner| corner.to_array())) {
+                    cut = true;
+                } else if !others
+                    .iter()
+                    .any(|(at, _)| (at - position).abs() <= self.slack)
+                {
+                    return false;
+                }
+            }
+        }
+        cut
+    }
+}
+
+/// The thicknesses of the closed mesh `soup` along `direction`; `ends` reads
+/// the body's ends where it is a straight wall across that direction, asked
+/// only where the body is not equally thick all over.
 pub(crate) fn measure(
     object: &ObjectId,
     direction: MetricDirection,
     soup: &[Triangle],
     tessellation: Option<f64>,
     closed: bool,
+    ends: impl FnOnce() -> Option<Ends>,
 ) -> Result<Thickness, VerticalExtentError> {
     let unavailable = |reason: &str| VerticalExtentError::Unavailable(format!("{object} {reason}"));
     if !closed {
@@ -160,7 +270,7 @@ pub(crate) fn measure(
     let origin = soup
         .first()
         .map_or([0.0; 3], |corners| corners[0].to_array());
-    for triangle in soup {
+    for (index, triangle) in soup.iter().enumerate() {
         let points = triangle.map(|point| {
             let point = point.to_array();
             [0, 1, 2].map(|axis| point[axis] - origin[axis])
@@ -175,6 +285,7 @@ pub(crate) fn measure(
         let projected = Projected {
             corners: points.map(|p| [dot(p, u), dot(p, v)]),
             along: points.map(|p| dot(p, d)),
+            index,
         };
         if facing > LOOKS_ALONG {
             forward.push(projected);
@@ -191,34 +302,23 @@ pub(crate) fn measure(
         return Err(unavailable("is too detailed to measure its thickness"));
     }
     let slack = 1e-9 * size;
-    let mut candidates: Vec<[f64; 2]> = forward
-        .iter()
-        .chain(&back)
-        .flat_map(|triangle| triangle.corners)
-        .collect();
-    for front in &forward {
-        for behind in &back {
-            for edge in front.edges() {
-                for other in behind.edges() {
-                    candidates.extend(crossing(edge, other));
-                }
-            }
+    let lines = Lines {
+        d,
+        soup,
+        about: dot(origin, d),
+        candidates: candidates(&forward, &back),
+        forward,
+        back,
+        slack,
+    };
+    let (mut least, mut most) = lines.thicknesses(None);
+    if most - least > 2.0 * slack
+        && let Some(ends) = ends()
+    {
+        let between = lines.thicknesses(Some(&ends));
+        if between.0.is_finite() {
+            (least, most) = between;
         }
-    }
-    let mut least = f64::INFINITY;
-    let mut most = f64::NEG_INFINITY;
-    for q in candidates {
-        let exits = distinct(
-            forward.iter().filter_map(|t| t.at(q, 1e-12)).collect(),
-            slack,
-        );
-        let entries = distinct(back.iter().filter_map(|t| t.at(q, 1e-12)).collect(), slack);
-        if exits.is_empty() || exits.len() != entries.len() {
-            continue;
-        }
-        let thickness = exits.iter().sum::<f64>() - entries.iter().sum::<f64>();
-        least = least.min(thickness);
-        most = most.max(thickness);
     }
     if !least.is_finite() {
         return Err(unavailable(

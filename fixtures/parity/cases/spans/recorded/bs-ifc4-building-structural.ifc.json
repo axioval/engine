@@ -3,6 +3,61 @@
     {
       "evidence": [
         {
+          "exact": false,
+          "locator": "centre_line_sides;walls=@wall_selector;centre_line=@centre_line;sides=@sides;reach=@reach;inset=@inset#1",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "656cc86c-b411-5106-bc6a-6afe04d45815",
+      "message": "centre line to the nearest wall: too close: 0.2 m from ifc-step:bs-ifc4-building-structural.ifc/#69, less than the minimum 0.4 m",
+      "object_id": {
+        "local_id": "#213",
+        "source": {
+          "document": "bs-ifc4-building-structural.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#69",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "centre-line-nearest",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": false,
+          "locator": "centre_line_sides;walls=@wall_selector;centre_line=@centre_line;sides=@sides;reach=@reach;inset=@inset#1",
+          "source": {
+            "document": "bs-ifc4-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "e9446809-28c9-52ac-9a39-0945793d70b5",
+      "message": "centre line to the nearest wall: no wall nearby (none within 3 m)",
+      "object_id": {
+        "local_id": "#245",
+        "source": {
+          "document": "bs-ifc4-building-structural.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "rule_id": "centre-line-nearest",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
           "exact": true,
           "locator": "axiolid:distance:horizontal:ifc-step:bs-ifc4-building-structural.ifc/#112:ifc-step:bs-ifc4-building-structural.ifc/#93",
           "source": {
@@ -105,103 +160,7 @@
   ],
   "not_evaluated": [
     {
-      "message": "centre line: the walls beside ifc-step:bs-ifc4-building-structural.ifc/#175 cannot be measured: plan span unavailable: the footprint of ifc-step:bs-ifc4-building-structural.ifc/#112 cannot be computed",
-      "object_id": {
-        "local_id": "#175",
-        "source": {
-          "document": "bs-ifc4-building-structural.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "centre-line-nearest"
-    },
-    {
-      "message": "centre line: the walls beside ifc-step:bs-ifc4-building-structural.ifc/#197 cannot be measured: plan span unavailable: the footprint of ifc-step:bs-ifc4-building-structural.ifc/#112 cannot be computed",
-      "object_id": {
-        "local_id": "#197",
-        "source": {
-          "document": "bs-ifc4-building-structural.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "centre-line-nearest"
-    },
-    {
-      "message": "centre line: the walls beside ifc-step:bs-ifc4-building-structural.ifc/#213 cannot be measured: plan span unavailable: the footprint of ifc-step:bs-ifc4-building-structural.ifc/#112 cannot be computed",
-      "object_id": {
-        "local_id": "#213",
-        "source": {
-          "document": "bs-ifc4-building-structural.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "centre-line-nearest"
-    },
-    {
-      "message": "centre line: the walls beside ifc-step:bs-ifc4-building-structural.ifc/#229 cannot be measured: plan span unavailable: the footprint of ifc-step:bs-ifc4-building-structural.ifc/#112 cannot be computed",
-      "object_id": {
-        "local_id": "#229",
-        "source": {
-          "document": "bs-ifc4-building-structural.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "centre-line-nearest"
-    },
-    {
-      "message": "centre line: the walls beside ifc-step:bs-ifc4-building-structural.ifc/#245 cannot be measured: plan span unavailable: the footprint of ifc-step:bs-ifc4-building-structural.ifc/#112 cannot be computed",
-      "object_id": {
-        "local_id": "#245",
-        "source": {
-          "document": "bs-ifc4-building-structural.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "centre-line-nearest"
-    },
-    {
-      "message": "centre line: the walls beside ifc-step:bs-ifc4-building-structural.ifc/#261 cannot be measured: plan span unavailable: the footprint of ifc-step:bs-ifc4-building-structural.ifc/#112 cannot be computed",
-      "object_id": {
-        "local_id": "#261",
-        "source": {
-          "document": "bs-ifc4-building-structural.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "centre-line-nearest"
-    },
-    {
-      "message": "the longest plan diagonal cannot be measured: plan span unavailable: the footprint of ifc-step:bs-ifc4-building-structural.ifc/#112 cannot be computed",
-      "object_id": {
-        "local_id": "#112",
-        "source": {
-          "document": "bs-ifc4-building-structural.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "exit-slabs-closest"
-    },
-    {
-      "message": "the longest plan diagonal cannot be measured: plan span unavailable: the footprint of ifc-step:bs-ifc4-building-structural.ifc/#147 cannot be computed",
-      "object_id": {
-        "local_id": "#147",
-        "source": {
-          "document": "bs-ifc4-building-structural.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "exit-slabs-closest"
-    },
-    {
-      "message": "the shared plan section cannot be measured: plan span unavailable: the footprint of ifc-step:bs-ifc4-building-structural.ifc/#112 cannot be computed",
+      "message": "the shared plan section cannot be measured: plan span unavailable: ifc-step:bs-ifc4-building-structural.ifc/#112 is written with corners rounded apart, so the width of a section through it is not bounded",
       "object_id": {
         "local_id": "#45",
         "source": {
@@ -225,7 +184,7 @@
       "rule_id": "light-well-storeys"
     },
     {
-      "message": "the recesses of ifc-step:bs-ifc4-building-structural.ifc/#112 cannot be measured: plan span unavailable: the footprint of ifc-step:bs-ifc4-building-structural.ifc/#112 cannot be computed",
+      "message": "the recesses of ifc-step:bs-ifc4-building-structural.ifc/#112 cannot be measured: plan span unavailable: ifc-step:bs-ifc4-building-structural.ifc/#112 is written with corners rounded apart: its edges make and hide recesses, so none are measured",
       "object_id": {
         "local_id": "#112",
         "source": {
@@ -237,7 +196,7 @@
       "rule_id": "recess-slabs"
     },
     {
-      "message": "the recesses of ifc-step:bs-ifc4-building-structural.ifc/#147 cannot be measured: plan span unavailable: the footprint of ifc-step:bs-ifc4-building-structural.ifc/#147 cannot be computed",
+      "message": "the recesses of ifc-step:bs-ifc4-building-structural.ifc/#147 cannot be measured: plan span unavailable: ifc-step:bs-ifc4-building-structural.ifc/#147 is written with corners rounded apart: its edges make and hide recesses, so none are measured",
       "object_id": {
         "local_id": "#147",
         "source": {
@@ -302,10 +261,10 @@
     },
     {
       "checked": 6,
-      "failed": 0,
-      "not_evaluated": 6,
+      "failed": 2,
+      "not_evaluated": 0,
       "rule_id": "centre-line-nearest",
-      "status": "not_evaluated"
+      "status": "failed"
     },
     {
       "checked": 0,
@@ -331,7 +290,7 @@
     {
       "checked": 4,
       "failed": 1,
-      "not_evaluated": 2,
+      "not_evaluated": 0,
       "rule_id": "exit-slabs-closest",
       "status": "failed"
     },

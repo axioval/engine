@@ -98,7 +98,8 @@ pub(crate) fn measure(
         let footprint = service.measure(object)?;
         if footprint.deviation > 0.0 {
             return Err(unavailable(format!(
-                "{role} {object} is a tessellation, so its footprint is not exact"
+                "{role} {object} {}, so its footprint is not exact",
+                footprint.inexact()
             )));
         }
         let polygons = footprint_polygons(&footprint.soup, tolerance).ok_or_else(|| {
@@ -435,7 +436,8 @@ fn source_region(
     let footprint = service.measure(object).map_err(|error| error.to_string())?;
     if footprint.deviation > 0.0 {
         return Err(format!(
-            "{object} is a tessellation, so its effect is not exact"
+            "{object} {}, so its effect is not exact",
+            footprint.inexact()
         ));
     }
     let polygons = footprint_polygons(&footprint.soup, tolerance)

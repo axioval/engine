@@ -256,8 +256,10 @@ impl DerivationKind for IntersectingPairs {
     const NAME: &'static str = "intersecting pair";
     /// Bumped whenever the same pair could be decided otherwise: the
     /// proximity measurement or its thresholds changing what they return.
+    /// 3: a false crossing of the triangle distance is none
+    /// (axiolid/kernel#517).
     const VERSION: DerivationVersion = DerivationVersion::new(
-        2,
+        3,
         &[
             AXIOLID_CORE,
             AXIOLID_INSPECT,

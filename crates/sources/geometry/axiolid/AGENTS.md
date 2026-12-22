@@ -985,7 +985,11 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   `ProximityServiceHandle` and `DerivedRelationshipServiceHandle`
   (`read_through`, #440: the derived relationships measure through a
   proximity service of their own); a new service reading them is added
-  there. Measurements: separation from `closest_points_on_triangles`, plan overlap from
+  there. Measurements: separation from `closest_points_on_triangles`, always
+  `false_crossing.rs`'s, never the kernel's own: it takes a zero for
+  touching only where exact orientation signs say so, until
+  axiolid/kernel#517 ships (remove the module and `axiolid-predicates`
+  then; its first test fails once the kernel is right), plan overlap from
   the oriented footprint overlay in `planar.rs` (only when the request asks,
   `ProximityRequest::with_plan_overlap`: an overlay per pair), and penetration witnessed by
   sampling points (including midpoints between an edge's crossings of the

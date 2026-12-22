@@ -225,6 +225,12 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- Turned bodies whose faces lie in one plane, such as two walls in line with a
+  gap between them, are as far apart as the gap. The kernel's triangle
+  distance could take such faces for crossing and measure 0 m, a false finding
+  for a minimum distance, a clearance or a contact. A zero counts now only
+  where the triangles meet by exact orientation signs, until
+  [axiolid/kernel#517](https://github.com/axiolid/kernel/issues/517) ships.
 - A mesh is measured only where the compiler certifies its deviation both
   ways, not just that the body lies near the mesh. A disk swept along an
   ellipse, a B-spline or an elevated or banked curve, and one mitred beside

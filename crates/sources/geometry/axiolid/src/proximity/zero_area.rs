@@ -24,13 +24,14 @@
 use axiolid_core::{Point3, Ray3, Tolerance};
 use axiolid_measure::{
     ProximityError as KernelError, WindingMesh, closest_point_on_triangle,
-    closest_points_on_segments, closest_points_on_triangles,
+    closest_points_on_segments,
 };
 use axiolid_mesh::{TriMesh, audit_mesh};
 use axiolid_ray_mesh::{RayMeshError, intersect_triangle};
 use axioval_engine::ProximityError;
 
 use super::{INSIDE_WINDING, LINEAR_TOLERANCE, tolerance};
+use crate::false_crossing::closest_points_on_triangles;
 use crate::geometry::Triangle;
 
 /// A zero-area triangle whose corners lie off its longest edge by more than

@@ -681,6 +681,7 @@ dependencies = [
  "axiolid-mesh-compile-contract",
  "axiolid-model",
  "axiolid-overlay 0.4.2",
+ "axiolid-predicates",
  "axiolid-primitive",
  "axiolid-profile",
  "axiolid-ray-mesh",

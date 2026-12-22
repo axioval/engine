@@ -371,17 +371,6 @@ fn wall(built: Built, placement: Placement) -> AxiolidGeometry {
     parts.with_composed_body(id("wall"), body)
 }
 
-/// Whether a face of the two boxes lies in one plane. The kernel's triangle
-/// distance may take such faces for crossing once a turn has rounded them,
-/// however far apart they are in the plane.
-fn flush(inner: Cuboid, outer: Cuboid) -> bool {
-    (0..3).any(|axis| {
-        [inner.0[axis], inner.1[axis]]
-            .iter()
-            .any(|face| (face - outer.0[axis]).abs() < 1e-9 || (face - outer.1[axis]).abs() < 1e-9)
-    })
-}
-
 /// Every contained, touching, crossing and separate box of a sweep over
 /// sizes and offsets, turned and far from the origin, reads as it was
 /// placed, whole and built of parts.
@@ -432,7 +421,6 @@ fn boxes_read_as_they_were_placed() {
                                 assert!(near(0.0), "{what}: {lower}");
                                 seen[2] += 1;
                             }
-                            Truth::Outside(_) if flush(inner, WALL) => {}
                             Truth::Outside(apart) => {
                                 assert!(near(apart), "{what}: {lower}");
                                 assert_eq!(measured.enclosure(), Enclosure::Outside, "{what}");

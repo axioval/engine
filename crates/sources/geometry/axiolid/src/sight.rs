@@ -29,9 +29,7 @@
 
 use axiolid_core::{Point3, Vec3};
 use axiolid_inspect::{Sight, contains};
-use axiolid_measure::{
-    closest_point_on_triangle, closest_points_on_segments, closest_points_on_triangles,
-};
+use axiolid_measure::{closest_point_on_triangle, closest_points_on_segments};
 use axiolid_mesh::TriMesh;
 use axioval_engine::{
     SightError, SightEvidence, SightOutcome, SightRequest, SightService, SightSurvey,
@@ -41,6 +39,7 @@ use axioval_ir::{Evidence, ObjectId};
 use std::f64::consts::FRAC_PI_2;
 use std::rc::Rc;
 
+use crate::false_crossing::closest_points_on_triangles;
 use crate::free_space::within_bounds;
 use crate::geometry::{AxiolidGeometry, Extent, Triangle, mesh_extent, triangles};
 

@@ -120,9 +120,8 @@ use axiolid_measure::{
     BodyPlanOverlap, DistanceBounds, PlacedBody, PlanOverlap, body_boundary_distance,
     body_plan_boundary_clearance, body_plan_boundary_distance, body_plan_overlap,
     boundary_distance, closest_point_on_triangle, closest_points_on_segments,
-    closest_points_on_triangles, one_sided_body_boundary_hausdorff_with_budget,
-    one_sided_boundary_hausdorff_with_budget, plan_boundary_clearance, plan_boundary_distance,
-    plan_overlap,
+    one_sided_body_boundary_hausdorff_with_budget, one_sided_boundary_hausdorff_with_budget,
+    plan_boundary_clearance, plan_boundary_distance, plan_overlap,
 };
 use axiolid_mesh::TriMesh;
 use axiolid_spatial::{Bvh, SpatialItem};
@@ -144,6 +143,7 @@ use axioval_ir::{
 };
 
 use crate::exact_boundary::ExactBody;
+use crate::false_crossing::closest_points_on_triangles;
 use crate::geometry::{AxiolidGeometry, Triangle};
 use crate::planar::{BoundedOverlap, bounded_plan_overlap, plan_overlap_area, polygon_area};
 

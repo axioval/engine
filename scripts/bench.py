@@ -404,6 +404,10 @@ def verdict(records: list[dict], gate: bool) -> int:
 
 
 def main(argv: list[str]) -> int:
+    # Asked for help, or mistyped, it must not start a run of many minutes.
+    if any(argument in ("-h", "--help") for argument in argv):
+        print(__doc__)
+        return 0
     if not argv or argv[0] not in ("gate", "report", "judge"):
         print(__doc__, file=sys.stderr)
         return 2
@@ -413,6 +417,9 @@ def main(argv: list[str]) -> int:
             print("judge needs a result file", file=sys.stderr)
             return 2
         return verdict(load_records(Path(rest[0])), gate="--gate" in rest[1:])
+    if rest and (rest[0] != "--out" or len(rest) > 2):
+        print(f"unknown arguments: {' '.join(rest)}", file=sys.stderr)
+        return 2
     out = DEFAULT_OUT
     if "--out" in rest:
         index = rest.index("--out")

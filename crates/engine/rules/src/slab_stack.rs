@@ -16,9 +16,9 @@ use std::sync::LazyLock;
 
 use axioval_engine::template::Template;
 use axioval_engine::{
-    CapabilityEvaluation, CompiledRule, ElevationInterval, NotEvaluatedReason, ParameterDescriptor,
-    PlanArea, PlanAreaError, PlanAreaServiceHandle, ProximityServiceHandle, RuleCapability,
-    RuleContext, VerticalExtent, VerticalExtentError,
+    Bounds3, CapabilityEvaluation, CompiledRule, ElevationInterval, NotEvaluatedReason,
+    ParameterDescriptor, PlanArea, PlanAreaError, PlanAreaServiceHandle, ProximityServiceHandle,
+    RuleCapability, RuleContext, VerticalExtent, VerticalExtentError,
 };
 use axioval_ir::{Evidence, ObjectId};
 
@@ -162,6 +162,22 @@ struct Member {
     selected: bool,
 }
 
+/// How far a certified bound is taken to reach beyond its own elevations,
+/// for the rounding of placing it, in metres.
+const BOUND_ROUNDING: f64 = 1e-7;
+
+/// A slab whose extent could not be measured but whose body surely lies
+/// within some boxes (#507).
+struct Bounded {
+    id: ObjectId,
+    boxes: Vec<Bounds3>,
+}
+
+/// Whether two boxes share no area in plan.
+fn plan_apart(a: &Bounds3, b: &Bounds3) -> bool {
+    (0..2).any(|axis| a.max()[axis].min(b.max()[axis]) <= a.min()[axis].max(b.min()[axis]))
+}
+
 /// Whether two objects stack, as far as their footprints tell.
 #[derive(Clone)]
 enum Partnership {
@@ -209,19 +225,71 @@ impl Stacks<'_> {
             .clone()
     }
 
+    /// The box enclosing a member, where a proximity service states it.
+    fn enclosing(&self, index: usize) -> Option<Bounds3> {
+        let bounds = self.boxes?.bounds(&self.members[index].id).ok()?;
+        (bounds.object() == &self.members[index].id).then(|| bounds.enclosing())
+    }
+
     /// Whether the enclosing plan boxes of two objects share no area.
     fn plan_disjoint(&self, first: usize, second: usize) -> bool {
-        let Some(boxes) = self.boxes else {
+        let (Some(a), Some(b)) = (self.enclosing(first), self.enclosing(second)) else {
             return false;
         };
-        let plan = |index: usize| {
-            let bounds = boxes.bounds(&self.members[index].id).ok()?;
-            (bounds.object() == &self.members[index].id).then(|| bounds.enclosing())
-        };
-        let (Some(a), Some(b)) = (plan(first), plan(second)) else {
-            return false;
-        };
-        (0..2).any(|axis| a.max()[axis].min(b.max()[axis]) <= a.min()[axis].max(b.min()[axis]))
+        plan_apart(&a, &b)
+    }
+
+    /// The boxes of `bounded` that share plan area with a member's: where
+    /// the two stack, the area they share lies under one of them. None
+    /// means they surely do not stack, their footprints overlapping by
+    /// nothing and so falling short of any ratio.
+    ///
+    /// Any shared area may be enough: the ratio is of the smaller
+    /// footprint, and the unmeasured one may be as small as that area.
+    fn shared<'b>(
+        &self,
+        bounded: &'b Bounded,
+        member: usize,
+    ) -> impl Iterator<Item = &'b Bounds3> + use<'b> {
+        let own = self.enclosing(member);
+        bounded
+            .boxes
+            .iter()
+            .filter(move |held| own.is_none_or(|own| !plan_apart(&own, held)))
+    }
+
+    /// Whether `bounded` may stack with a member.
+    fn may_stack(&self, bounded: &Bounded, member: usize) -> bool {
+        self.shared(bounded, member).next().is_some()
+    }
+
+    /// Whether `bounded` could change which slab is the next one up of
+    /// `slab`, given the one `next_up` finds among the measured members.
+    ///
+    /// The next one up is the lowest-topped of the slabs that stack with
+    /// `slab` and top out above it. The unmeasured one surely is not it, and
+    /// leaves the found one in place, where it
+    ///
+    /// - cannot stack with `slab` at all ([`Self::may_stack`]);
+    /// - tops out below `slab`'s top even at the top of its highest box, so
+    ///   it comes before `slab` in the order;
+    /// - tops out above the found one's top and comes after it: stacking
+    ///   with `slab` it has a point in a box over or under `slab`
+    ///   ([`Self::shared`]), and every such box lies above that top. With
+    ///   none found it would be the next one up.
+    ///
+    /// Equal elevations are ordered by identity, so they decide nothing.
+    fn may_come_next(&self, bounded: &Bounded, slab: usize, next: Option<usize>) -> bool {
+        let top = |index: usize| self.members[index].extent.top();
+        let high = bounded
+            .boxes
+            .iter()
+            .map(|held| held.max()[2] + BOUND_ROUNDING)
+            .fold(f64::NEG_INFINITY, f64::max);
+        high >= top(slab).lower_metres()
+            && self.shared(bounded, slab).any(|held| {
+                next.is_none_or(|next| held.min()[2] - BOUND_ROUNDING <= top(next).upper_metres())
+            })
     }
 
     fn partnership(&mut self, first: usize, second: usize) -> Partnership {

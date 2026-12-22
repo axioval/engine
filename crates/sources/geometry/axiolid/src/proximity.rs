@@ -2491,6 +2491,17 @@ impl ProximityService for AxiolidProximityService {
         ObjectBounds::try_new(object.clone(), body.soup.bounds, self.fidelity(object)?)
     }
 
+    /// An unmeasured body's certified boxes; any other's enclosing box.
+    fn enclosing_boxes(&self, object: &ObjectId) -> Result<Vec<Bounds3>, ProximityError> {
+        match self.geometry.certified_boxes(object) {
+            Some(boxes) => boxes
+                .into_iter()
+                .map(|(min, max)| Bounds3::try_new(min, max))
+                .collect(),
+            None => Ok(vec![self.bounds(object)?.enclosing()]),
+        }
+    }
+
     /// The registered mesh as it stands, in the host's world coordinates.
     fn body_surface(&self, object: &ObjectId) -> Result<BodySurface, ProximityError> {
         let body = self.body(object)?;

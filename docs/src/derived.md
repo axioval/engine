@@ -2090,6 +2090,10 @@ measures the rise from top to top, bottom to bottom, or the clear gap from
 the slab's top to the next one's underside; none where nothing stacks above.
 Whether two slabs stack, or which is the next one up, left open by the
 intervals, and any slab of the kinds without an extent leave it open. A
+slab without an extent whose body surely lies within stated boxes
+(`ProximityService::enclosing_boxes`) leaves open only the slabs whose next
+one up it may be, and `stack_prevailing` in the stacks whose plan it may
+overlap. A
 bound on it, rounded to the micrometre, reaches each of the capability's
 thresholds on its fixtures; consistency within a stack stays with the
 capability.

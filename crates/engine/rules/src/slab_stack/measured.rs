@@ -4,6 +4,12 @@
 //! by the overlap of their footprints, are ordered by their tops, and each
 //! is measured against the next one up. Objects a selection cannot decide
 //! may stack, so they may be the next one up, but are never measured from.
+//!
+//! A slab whose extent cannot be measured may sit in any stack. Where a
+//! proximity service states boxes its body surely lies within, it leaves
+//! open only the slabs whose next one up it could be
+//! (`Stacks::may_come_next`) and the prevailing distance of the stacks it
+//! could join (#507).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -16,7 +22,7 @@ use axioval_engine::{
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall, SelectionIdentity};
 use axioval_ir::{Evidence, ObjectId, QuantityDimension};
 
-use super::{Measure, Member, Stacks, components, extent_unavailable};
+use super::{Bounded, Measure, Member, Stacks, components, extent_unavailable};
 use crate::level_spacing::prevailing;
 use crate::measured_kinds::{every_object_of_kinds, interval, refused};
 use crate::support::{Unavailable, invalid};
@@ -47,8 +53,8 @@ type Next = Result<Option<(usize, Vec<Evidence>)>, Unavailable>;
 struct Run {
     /// Why a slab's own extent cannot be measured.
     own: BTreeMap<ObjectId, Unavailable>,
-    /// The first slab whose extent cannot be measured: the stacks every
-    /// other slab may belong to are unknown.
+    /// The first slab whose extent cannot be measured and nothing bounds:
+    /// the stacks every other slab may belong to are unknown.
     unknown: Option<ObjectId>,
     members: Vec<Member>,
     /// Each member's place among `members`.
@@ -58,6 +64,8 @@ struct Run {
     next: BTreeMap<ObjectId, Next>,
     /// The consecutive pairs `(lower, upper)` of each slab's stack, by slab.
     stacks: BTreeMap<ObjectId, Arc<Vec<(usize, usize)>>>,
+    /// The slabs whose stack an unmeasured slab may join, with that slab.
+    joined: BTreeMap<ObjectId, ObjectId>,
 }
 
 /// The memo key of the slabs `call` names.
@@ -91,6 +99,27 @@ fn slabs(
     Ok(kinds.into_iter().map(|slab| (slab, true)).collect())
 }
 
+/// The next one up `found` of `slab` among the measured members, or the
+/// refusal naming a slab of `bounded` that may be it instead.
+fn beside(stacks: &Stacks<'_>, bounded: &[Bounded], slab: usize, found: Next) -> Next {
+    let found = found?;
+    let upper = found.as_ref().map(|(upper, _)| *upper);
+    let other = bounded
+        .iter()
+        .find(|other| stacks.may_come_next(other, slab, upper));
+    match other {
+        None => Ok(found),
+        Some(other) => Err((
+            NotEvaluatedReason::IncompleteEvidence,
+            format!(
+                "the vertical extent of {} could not be measured, and within its bound it may \
+                 be the next slab up",
+                other.id
+            ),
+        )),
+    }
+}
+
 /// The stacks over `slabs`, measured as `slab-stack-spacing` measures them.
 fn measure_stacks(
     context: &RuleContext<'_>,
@@ -116,6 +145,7 @@ fn measure_stacks(
     };
     let mut own = BTreeMap::new();
     let mut unknown = None;
+    let mut bounded = Vec::new();
     for (slab, selected) in slabs {
         match extents.measure_vertical_extent(&slab) {
             Ok(extent) => stacks.members.push(Member {
@@ -127,7 +157,12 @@ fn measure_stacks(
                 if selected {
                     own.insert(slab.clone(), extent_unavailable(&error));
                 }
-                unknown.get_or_insert(slab);
+                match stacks.boxes.map(|boxes| boxes.enclosing_boxes(&slab)) {
+                    Some(Ok(boxes)) => bounded.push(Bounded { id: slab, boxes }),
+                    _ => {
+                        unknown.get_or_insert(slab);
+                    }
+                }
             }
         }
     }
@@ -142,10 +177,15 @@ fn measure_stacks(
             if let Ok(Some((upper, evidence))) = &found {
                 pairs.push((slab, *upper, evidence.clone()));
             }
+            let found = beside(&stacks, &bounded, slab, found);
             next.insert(stacks.members[slab].id.clone(), found);
         }
     }
+    // The stacks as the measured slabs make them. An unmeasured slab that
+    // cannot stack with any member of one joins no pair of it, so its pairs,
+    // and the distance they share, are the same with it measured.
     let mut stacked = BTreeMap::new();
+    let mut joined = BTreeMap::new();
     for stack in components(stacks.members.len(), &pairs) {
         let shared: Arc<Vec<(usize, usize)>> = Arc::new(
             stack
@@ -153,8 +193,17 @@ fn measure_stacks(
                 .map(|index| (pairs[*index].0, pairs[*index].1))
                 .collect(),
         );
+        let joining = bounded.iter().find(|other| {
+            shared.iter().any(|(lower, upper)| {
+                stacks.may_stack(other, *lower) || stacks.may_stack(other, *upper)
+            })
+        });
         for index in &stack {
-            stacked.insert(stacks.members[pairs[*index].0].id.clone(), shared.clone());
+            let slab = &stacks.members[pairs[*index].0].id;
+            stacked.insert(slab.clone(), shared.clone());
+            if let Some(other) = joining {
+                joined.insert(slab.clone(), other.id.clone());
+            }
         }
     }
     let places = stacks
@@ -170,6 +219,7 @@ fn measure_stacks(
         members: stacks.members,
         next,
         stacks: stacked,
+        joined,
     })
 }
 
@@ -267,6 +317,15 @@ fn distance(
                     .collect(),
                 ..Citation::default()
             },
+        ));
+    }
+    if let Some(slab) = run.joined.get(object) {
+        return Err((
+            NotEvaluatedReason::IncompleteEvidence,
+            format!(
+                "the vertical extent of {slab} could not be measured, and within its bound it \
+                 may belong to the stack, whose prevailing distance is unknown"
+            ),
         ));
     }
     // The prevailing distance among the stack's consecutive pairs.

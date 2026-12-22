@@ -695,7 +695,10 @@ refusal (`SpaceError::Unmeasured`) naming the aspect and those objects:
 Boxes are judged with a 1 µm margin for the rounding of placing them; an
 object bounded by several boxes counts where any one of them does. An
 unmeasured object without a box, or with one that is not finite or is
-inverted, may be anywhere and refuses every space as before. The support
+inverted, may be anywhere and refuses every space as before.
+`AxiolidProximityService::enclosing_boxes` answers the boxes an unmeasured
+body lies within (cut to its enclosing solid's), so a rule can leave out a
+body that cannot matter; they never say the body reaches them. The support
 counts read no body, so they count an unmeasured slab and never refuse.
 
 Duplicates, overlaps and cap coverage rest on plan areas from the plan

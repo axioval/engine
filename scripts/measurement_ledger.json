@@ -703,6 +703,11 @@
         "stack_distance"
       ]
     },
+    "slab_stack::enclosing::bounds": {
+      "count": 1,
+      "searchOnly": "candidate-filter",
+      "reason": "the bounding boxes only propose the objects near enough to measure"
+    },
     "slab_stack::footprint::measure_footprint": {
       "count": 1,
       "providedBy": [
@@ -714,11 +719,6 @@
       "providedBy": [
         "plan_overlap"
       ]
-    },
-    "slab_stack::plan_disjoint::bounds": {
-      "count": 1,
-      "searchOnly": "candidate-filter",
-      "reason": "the bounding boxes only propose the objects near enough to measure"
     },
     "space_boundary_coverage::reference::evaluate::measure_boundary_coverage": {
       "count": 1,

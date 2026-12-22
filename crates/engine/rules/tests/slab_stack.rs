@@ -40,8 +40,11 @@ struct Slab {
 
 /// Geometry for the slab stubs, with a log of every overlap measured.
 #[derive(Default)]
+#[allow(clippy::struct_field_names)]
 struct Slabs {
     slabs: BTreeMap<ObjectId, Slab>,
+    /// Boxes holding a slab whose extent is not measured.
+    unmeasured: BTreeMap<ObjectId, Vec<Bounds3>>,
     overlaps: Mutex<BTreeSet<(String, String)>>,
 }
 
@@ -143,6 +146,13 @@ impl ProximityService for Slabs {
             Bounds3::try_new([x0, y0, slab.bottom], [x1, y1, slab.top])?,
             fidelity,
         )
+    }
+
+    fn enclosing_boxes(&self, object: &ObjectId) -> Result<Vec<Bounds3>, ProximityError> {
+        match self.unmeasured.get(object) {
+            Some(boxes) => Ok(boxes.clone()),
+            None => Ok(vec![self.bounds(object)?.enclosing()]),
+        }
     }
 
     fn measure_proximity(&self, _: &ProximityRequest) -> Result<ProximityEvidence, ProximityError> {
@@ -438,6 +448,47 @@ fn a_slab_without_an_extent_leaves_every_stack_unevaluated() {
             ("s3".to_owned(), NotEvaluatedReason::IncompleteEvidence),
         ]
     );
+}
+
+/// engine#507: with boxes holding the unmeasured slab, only the slabs it
+/// may come next to stay open; the replaced implementation left every slab
+/// so, and an empty bound holds nothing and still does.
+#[test]
+fn an_unmeasured_slab_bounded_beside_or_above_leaves_the_others_checked() {
+    let boxed = |min, max| Bounds3::try_new(min, max).unwrap();
+    let beside = boxed([20.0, 0.0, 2.0], [30.0, 8.0, 9.0]);
+    let above = boxed([0.0, 0.0, 8.0], [10.0, 8.0, 9.0]);
+    for (boxes, open) in [
+        (vec![beside], vec![]),
+        (vec![beside, above], vec!["s3"]),
+        (vec![], vec!["s1", "s2", "s3"]),
+    ] {
+        let mut slabs = three_stacked();
+        slabs.unmeasured.insert(id("ghost"), boxes);
+        let shared = Arc::new(slabs);
+        let evaluation = model(&shared).object("ghost", "slab").evaluate_measured(
+            &SlabStackSpacing,
+            &stack_rule(vec![("top_to_top_maximum", metres(3.2))]),
+            |services| {
+                services
+                    .register(VerticalExtentServiceHandle::new(shared.clone()))
+                    .unwrap();
+                services
+                    .register(PlanAreaServiceHandle::new(shared.clone()))
+                    .unwrap();
+                services
+                    .register(ProximityServiceHandle::new(shared.clone()))
+                    .unwrap();
+            },
+        );
+        let mut expected = vec![("ghost".to_owned(), NotEvaluatedReason::BackendUnavailable)];
+        expected.extend(
+            open.iter()
+                .map(|slab| ((*slab).to_owned(), NotEvaluatedReason::IncompleteEvidence)),
+        );
+        assert_eq!(unevaluated(&evaluation), expected);
+        assert_eq!(findings(&evaluation).len(), usize::from(open.len() < 3));
+    }
 }
 
 #[test]

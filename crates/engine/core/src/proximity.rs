@@ -2263,6 +2263,18 @@ pub trait ProximityService: Send + Sync + 'static {
     /// The extent of one object's measured geometry.
     // gate: measures length
     fn bounds(&self, object: &ObjectId) -> Result<ObjectBounds, ProximityError>;
+    /// Boxes whose union surely holds `object`'s true body, never empty: a
+    /// measured body's enclosing box, or, for a body that could not be
+    /// measured, the bound the host certified for it.
+    ///
+    /// They only say where the body cannot be; nothing says it reaches
+    /// them, so no relation, extent or size may be read off them. The
+    /// default answers from [`Self::bounds`], so a service knowing no bound
+    /// of an unmeasured body refuses.
+    // gate: measures length
+    fn enclosing_boxes(&self, object: &ObjectId) -> Result<Vec<Bounds3>, ProximityError> {
+        Ok(vec![self.bounds(object)?.enclosing()])
+    }
     /// How close two objects come and how far they overlap, in space.
     ///
     /// A request in any other projection is refused with
@@ -2466,6 +2478,16 @@ impl ProximityServiceHandle {
     }
     pub fn bounds(&self, object: &ObjectId) -> Result<ObjectBounds, ProximityError> {
         crate::timing::host("proximity", || self.service.bounds(object))
+    }
+    /// Boxes whose union surely holds the object's true body, measured or
+    /// not ([`ProximityService::enclosing_boxes`]). None at all holds
+    /// nothing and is refused.
+    pub fn enclosing_boxes(&self, object: &ObjectId) -> Result<Vec<Bounds3>, ProximityError> {
+        let boxes = crate::timing::host("proximity", || self.service.enclosing_boxes(object))?;
+        if boxes.is_empty() {
+            return Err(ProximityError::InvalidMeasurement);
+        }
+        Ok(boxes)
     }
     /// Whether one body is built from the other's
     /// ([`ProximityService::shares_body`]), so the two never form a pair.

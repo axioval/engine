@@ -11,6 +11,9 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Added
 
+- `ProximityService::enclosing_boxes`: boxes a body surely lies within,
+  measured or not; the default answers a measured body's enclosing box
+  ([#507](https://github.com/axioval/engine/issues/507)).
 - `FacadeFace::with_undecided_by` and `undecided_by` name the unmeasured
   objects that leave open whether a face looks outside
   ([#507](https://github.com/axioval/engine/issues/507)).
@@ -73,6 +76,11 @@ All notable changes are documented here. This project follows Semantic Versionin
   with one unmeasured body: a body whose certified bound lies apart from
   another shares nothing with it, and only the objects the bound may reach
   stay undecided, naming the body
+  ([#507](https://github.com/axioval/engine/issues/507)).
+- `stack_distance`, `stack_prevailing` and `slab-stack-spacing` no longer
+  leave every slab open for one slab without an extent. Where its body
+  surely lies within stated boxes, it leaves open only the slabs it may
+  come next to and the stacks it may belong to, naming it
   ([#507](https://github.com/axioval/engine/issues/507)).
 - `obstruction_angle` is measured beside an unmeasured obstacle whose
   certified bound stays behind the object, outside the sector or below the

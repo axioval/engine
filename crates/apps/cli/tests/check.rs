@@ -26012,6 +26012,76 @@ fn a_window_facing_south_measures_its_azimuth_tilt_and_obstruction() {
     assert_eq!(objects(&result, "findings"), ["#39"], "{result:#}");
 }
 
+/// engine#507: member #206 states only a `Box`, so its body is unmeasured
+/// within it. Away from the window it leaves the azimuth and the
+/// obstruction angle measured; before the window both stay open and name
+/// it; without a box it may be anywhere and leaves every window open.
+#[test]
+fn an_unmeasured_member_leaves_open_only_the_windows_its_box_stands_before() {
+    let case = Case::new("facade-beside-unmeasured");
+    let types = [("window", "IfcWindow")];
+    let degrees = |value: f64| json!({"kind": "literal", "value": {"type": "quantity", "value": value, "unit": "deg"}});
+    for (corner, open) in [
+        (Some("40.,-3.,0."), false),
+        (Some("3.,-1.3,0."), true),
+        (None, true),
+    ] {
+        let shape = corner.map_or(String::new(), |corner| {
+            format!(
+                "#200=IFCCARTESIANPOINT(({corner}));\n\
+                 #201=IFCBOUNDINGBOX(#200,4.,1.,3.);\n\
+                 #202=IFCSHAPEREPRESENTATION(#5,'Box','BoundingBox',(#201));\n\
+                 #203=IFCPRODUCTDEFINITIONSHAPE($,$,(#202));\n"
+            )
+        });
+        let representation = if corner.is_some() { "#203" } else { "$" };
+        let member = format!(
+            "{shape}#206=IFCMEMBER('0000000000000000000206',$,$,$,$,#3,{representation},$,$);\n\
+             ENDSEC;\nEND-ISO"
+        );
+        let model = window_before_a_block("0.,1.").replace("ENDSEC;\nEND-ISO", &member);
+        for (name, low, high) in [
+            ("azimuth", 179.99, 180.01),
+            (
+                "obstruction_angle;obstacles=IfcBuildingElementProxy",
+                26.56,
+                26.57,
+            ),
+        ] {
+            let (_, result) = case.geometry_rule(
+                &model,
+                &types,
+                "axioval:capability.expression",
+                &registry_signature("axioval:capability.expression"),
+                entity("window"),
+                json!({"requirement": {"type": "expression", "value": {
+                        "kind": "between",
+                        "operand": {"kind": "property", "propertySet": "axioval:measured",
+                                    "property": name, "label": "value"},
+                        "low": degrees(low), "high": degrees(high)}},
+                       "message": {"type": "string", "value": "measures {value}"}}),
+            );
+            assert!(finding_messages(&result).is_empty(), "{result:#}");
+            let outcomes = result["report"]["not_evaluated"].as_array().unwrap();
+            let window: Vec<&Value> = outcomes
+                .iter()
+                .filter(|outcome| outcome["object_id"]["local_id"] == "#39")
+                .collect();
+            assert_eq!(
+                window.len(),
+                usize::from(open),
+                "{corner:?} {name}: {result:#}"
+            );
+            for outcome in window {
+                assert!(
+                    outcome["message"].as_str().unwrap().contains("#206"),
+                    "{outcome:#}"
+                );
+            }
+        }
+    }
+}
+
 /// A box building 10 x 8 m in plan and 4 m high, in metres: walls #19
 /// (south, x 0..10, y 0..0.5), #29 (north, y 7.5..8), #39 (west, x 0..0.5)
 /// and #49 (east, x 9.5..10), 3 m high, between a floor slab #59

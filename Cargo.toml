@@ -56,7 +56,9 @@ axioval-binary = { path = "crates/packages/binary", version = "0.10.0" }
 axioval-java-stream = { path = "crates/codecs/java-stream", version = "0.10.0" }
 axioval-host-ifc-axiolid = { path = "crates/hosts/ifc-axiolid", version = "0.10.0" }
 serde = { version = "1.0.219", features = ["derive"] }
-serde_json = "1.0.143"
+# `float_roundtrip`: a contract's doubles read back bit for bit in every host,
+# not only where another crate happens to turn it on (#201).
+serde_json = { version = "1.0.143", features = ["float_roundtrip"] }
 thiserror = "2.0.16"
 indexmap = { version = "2.11.0", features = ["serde"] }
 # A fast keyed hasher for the run's memo of measurements (already in the

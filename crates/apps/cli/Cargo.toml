@@ -32,8 +32,7 @@ clap.workspace = true
 # between heavy steps, and memory does not grow with the threads' arenas.
 mimalloc.workspace = true
 serde.workspace = true
-# Every bit of a double is kept when a JSON result is converted.
-serde_json = { workspace = true, features = ["float_roundtrip"] }
+serde_json.workspace = true
 
 [dev-dependencies]
 # Write the ifcXML form of a test model with IFC4's attribute names.

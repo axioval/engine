@@ -24,8 +24,7 @@ serde.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
-# Compared with JSON as the engine reads it: every bit of a double.
-serde_json = { workspace = true, features = ["float_roundtrip"] }
+serde_json.workspace = true
 
 # Size and time against JSON; run with `cargo bench -p axioval-binary`.
 [[bench]]

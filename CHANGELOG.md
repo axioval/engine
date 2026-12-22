@@ -179,6 +179,10 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- The JSON contracts read every double back bit for bit in any host. That
+  hung on another crate turning on `serde_json`'s `float_roundtrip`: a host
+  using `axioval-ir` without the geometry kernel read some values one step
+  off ([#201](https://github.com/axioval/engine/issues/201)).
 - `axioval:derived.adjacent-space` decides openings and spaces that are
   tessellations within their deviations, instead of refusing every one of
   them: only an opening at the end of a space's face, two spaces beginning

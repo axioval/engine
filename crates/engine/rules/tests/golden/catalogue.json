@@ -79437,7 +79437,9 @@
             "options": [
               "own_x",
               "own_y",
-              "own_z"
+              "own_z",
+              "along",
+              "across"
             ]
           },
           "required": false,
@@ -79445,11 +79447,11 @@
           "help": [
             {
               "language": "en",
-              "text": "The member's own axis it is swept along: `own_x` for a beam or member as placed, `own_z` for a column."
+              "text": "The member's own axis it is swept along: `own_x` for a beam or member as placed, `own_z` for a column; or `along` or `across` its footprint, whatever its placement."
             },
             {
               "language": "de",
-              "text": "Die eigene Achse, entlang der das Bauteil verläuft: `own_x` für einen Träger, `own_z` für eine Stütze."
+              "text": "Die eigene Achse, entlang der das Bauteil verläuft: `own_x` für einen Träger, `own_z` für eine Stütze; oder längs (`along`) oder quer (`across`) zu seinem Grundriss, unabhängig von der Platzierung."
             }
           ],
           "references": "string"
@@ -79458,12 +79460,15 @@
       "dimension": "length",
       "services": [
         "vertical-extent",
-        "object-frame"
+        "object-frame",
+        "plan-span"
       ],
       "exactness": "measured",
       "notEvaluated": [
         "the object has no body the service can measure",
-        "the placement is not stated exactly"
+        "the placement is not stated exactly",
+        "the placement's axis is not one of the body's own",
+        "the footprint has no one long axis"
       ],
       "label": [
         {
@@ -87934,18 +87939,20 @@
               "own_z",
               "x",
               "y",
-              "z"
+              "z",
+              "across",
+              "along"
             ]
           },
           "required": false,
           "help": [
             {
               "language": "en",
-              "text": "The axis the thickness is measured along; this or `face`."
+              "text": "The axis the thickness is measured along: the body's own, `across` or `along` its footprint, an axis of its placement (`own_x`, `own_y`, `own_z`) or a world axis; this or `face`."
             },
             {
               "language": "de",
-              "text": "Die Achse, entlang der die Dicke gemessen wird; dies oder `face`."
+              "text": "Die Achse, entlang der die Dicke gemessen wird: die eigene des Körpers, quer (`across`) oder längs (`along`) zu seinem Grundriss, eine der Platzierung (`own_x`, `own_y`, `own_z`) oder eine Weltachse; dies oder `face`."
             }
           ],
           "references": "string"
@@ -87976,13 +87983,16 @@
       "dimension": "length",
       "services": [
         "vertical-extent",
-        "object-frame"
+        "object-frame",
+        "plan-span"
       ],
       "exactness": "measured",
       "notEvaluated": [
         "the object has no body the service can measure",
         "the body is not closed, so it has no inside",
-        "the face is not planar"
+        "the face is not planar",
+        "the placement's axis is not one of the body's own",
+        "the footprint has no one long axis"
       ],
       "label": [
         {

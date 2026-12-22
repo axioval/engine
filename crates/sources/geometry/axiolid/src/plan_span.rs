@@ -40,7 +40,8 @@
 //! which orientation encloses the true footprint with least area is not
 //! known: its orientation is unproven. Several orientations of least area
 //! (up to quarter turns) are tied, unless they are one within the rounding
-//! of the footprint's coordinates (`merge_near_ties`, #519).
+//! of the footprint's coordinates (`merge_near_ties`, #519) or of corners an
+//! authoring tool rounded to single precision (`rounded_rectangle`, #522).
 //!
 //! A section, the intersection of several exact footprints, takes its width
 //! and length from the same rectangle over its outer vertices, and only
@@ -59,7 +60,7 @@
 //! Corridor ends come from the footprint's region skeleton; see
 //! `corridor_end.rs`.
 
-use axiolid_core::Point2;
+use axiolid_core::{Point2, Point3};
 use axiolid_overlay::{
     FillRule, OverlayInput, OverlayOperation, Polygon, RectangleError, Ring, minimum_area_rectangle,
 };
@@ -77,6 +78,7 @@ use crate::planar::{
     PlanarRefusal, footprint_polygons, hull_of, plan_footprint, plan_frame, plan_overlay,
     polygon_area, polygon_moments, ring_segments,
 };
+use crate::walking_surface::coordinate_rounding;
 
 /// A point in plan.
 type Point = (f64, f64);
@@ -107,13 +109,7 @@ impl AxiolidPlanSpanService {
     }
 
     pub(crate) fn footprint(&self, object: &ObjectId) -> Result<Footprint, PlanSpanError> {
-        self.footprints
-            .measure(object)
-            .map_err(|error| match error {
-                PlanAreaError::UnknownObject(object) => PlanSpanError::UnknownObject(object),
-                PlanAreaError::Unavailable(reason) => PlanSpanError::Unavailable(reason),
-                other => PlanSpanError::Unavailable(other.to_string()),
-            })
+        self.footprints.measure(object).map_err(unread)
     }
 
     /// The convex hull of `object`'s footprint, refused when it has no point.
@@ -223,6 +219,15 @@ impl AxiolidPlanSpanService {
                 witness: None,
             },
         )
+    }
+}
+
+/// Why a footprint could not be read, as this service states it.
+fn unread(error: PlanAreaError) -> PlanSpanError {
+    match error {
+        PlanAreaError::UnknownObject(object) => PlanSpanError::UnknownObject(object),
+        PlanAreaError::Unavailable(reason) => PlanSpanError::Unavailable(reason),
+        other => PlanSpanError::Unavailable(other.to_string()),
     }
 }
 
@@ -472,10 +477,135 @@ fn merge_near_ties(points: &[Point2], chosen: &Chosen, tied: bool) -> Merged {
     }
 }
 
+/// The farthest, in radians, the orientations a rounded footprint may have
+/// may lie apart, or one of them from the chosen: past it they are not one.
+const ONE_ORIENTATION: f64 = 1e-3;
+
+/// The least-area rectangle of every shape within `deviation` of the plan
+/// hull of `points`, as one: `None` where they may have several.
+///
+/// Write `w(t)` for the extent of the measured hull along the direction at
+/// angle `t`, `A(t) = w(t) w(t + 90°)` for the area of its enclosing
+/// rectangle, `D` for its diameter and `d` for `deviation`.
+///
+/// 1. A shape within `d` of the hull has every extent within `2d` of it. So
+///    its least area is at most `(u + 2d)(v + 2d)` for the measured least
+///    rectangle `u × v`, and at the angle `t` where it takes it, `A(t) <=
+///    (u + 2d)(v + 2d) + 4dD =: T`, every extent being at most `D`.
+/// 2. `A` has period 90°. Between two neighbouring angles at which a
+///    rectangle's side lies along a hull edge, the corners it rests on are
+///    fixed, and `A` is `p cos(t - a) q cos(t - b)`, half `p q (cos(2t - a -
+///    b) + cos(a - b))`: with both extents positive, `2t - a - b` stays
+///    within half a turn of zero, where the cosine first rises and then
+///    falls. Hence where `A` exceeds `T` at two points of such a stretch it
+///    does between them.
+/// 3. So for a `reach` with `A > T` at that distance inside both ends of
+///    every stretch longer than twice it, every `t` with `A(t) <= T` lies
+///    within `2 * reach` of an edge angle with `A <= T`. The reach is sought by
+///    doubling, up to [`ONE_ORIENTATION`].
+/// 4. An extent changes by at most `D` per radian. So the sides of the
+///    shape's rectangle lie within `2 D reach + 2d` of those at such an edge
+///    angle, its centre, two midpoints of such extents along turned axes, within three times that,
+///    and its axes within `2 * reach`.
+///
+/// The hull over all those edge angles, their quarter turns matched, holds
+/// the true rectangle; they are one orientation where none lies farther
+/// than [`ONE_ORIENTATION`] from the chosen one.
+fn rounded_rectangle(points: &[Point2], chosen: &Chosen, deviation: f64) -> Option<Enclosing> {
+    use std::f64::consts::FRAC_PI_2;
+    let hull = hull_of(points.iter().map(|p| (p.x, p.y)).collect());
+    if hull.len() < 3 {
+        return None;
+    }
+    let diameter = farthest(&hull, &hull);
+    // The rounding of the projections below counts as deviation.
+    let size = hull
+        .iter()
+        .fold(0.0_f64, |size, (x, y)| size.max(x.abs()).max(y.abs()));
+    let deviation = deviation + 64.0 * f64::EPSILON * size;
+    let span = |[x, y]: [f64; 2]| {
+        hull.iter()
+            .map(|p| p.0 * x + p.1 * y)
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), t| {
+                (low.min(t), high.max(t))
+            })
+    };
+    let at = |angle: f64| {
+        let (sin, cos) = angle.sin_cos();
+        [span([cos, sin]), span([-sin, cos])]
+    };
+    let area = |[u, v]: [(f64, f64); 2]| (u.1 - u.0) * (v.1 - v.0);
+    let mut edges: Vec<f64> = (0..hull.len())
+        .map(|index| {
+            let (a, b) = (hull[index], hull[(index + 1) % hull.len()]);
+            (b.1 - a.1).atan2(b.0 - a.0).rem_euclid(FRAC_PI_2)
+        })
+        .collect();
+    edges.sort_by(f64::total_cmp);
+    let least = edges
+        .iter()
+        .map(|angle| at(*angle))
+        .min_by(|a, b| area(*a).total_cmp(&area(*b)))?;
+    let grown = |(low, high): (f64, f64)| high - low + 2.0 * deviation;
+    let most = grown(least[0]) * grown(least[1]) + 4.0 * deviation * diameter;
+    let mut reach = 4.0 * deviation / diameter;
+    let clear = |reach: f64| {
+        (0..edges.len()).all(|index| {
+            let start = edges[index];
+            let end = edges
+                .get(index + 1)
+                .copied()
+                .unwrap_or(edges[0] + FRAC_PI_2);
+            end - start <= 2.0 * reach
+                || (area(at(start + reach)) > most && area(at(end - reach)) > most)
+        })
+    };
+    while !clear(reach) {
+        reach *= 2.0;
+        if reach > ONE_ORIENTATION {
+            return None;
+        }
+    }
+    let own = chosen.axes[0][1].atan2(chosen.axes[0][0]);
+    let (mut turn, mut radius) = (0.0_f64, 0.0_f64);
+    let mut halves = [(f64::INFINITY, f64::NEG_INFINITY); 2];
+    let slack = diameter.mul_add(2.0 * reach, 2.0 * deviation);
+    for angle in edges.into_iter().filter(|angle| area(at(*angle)) <= most) {
+        // The quarter turn that brings this rectangle's axes nearest to the
+        // chosen ones.
+        let quarters = ((own - angle) / FRAC_PI_2).round();
+        let angle = quarters.mul_add(FRAC_PI_2, angle);
+        turn = turn.max((angle - own).abs());
+        let sides = at(angle);
+        let (sin, cos) = angle.sin_cos();
+        let [u, v] = sides.map(|(low, high)| f64::midpoint(low, high));
+        let centre = [u.mul_add(cos, -(v * sin)), u.mul_add(sin, v * cos)];
+        radius = radius.max((centre[0] - chosen.centre[0]).hypot(centre[1] - chosen.centre[1]));
+        for (half, (low, high)) in halves.iter_mut().zip(sides) {
+            let side = high - low;
+            *half = (
+                half.0.min(0.5 * (side - slack)).max(0.0),
+                half.1.max(0.5 * (side + slack)),
+            );
+        }
+    }
+    let turn = turn + 2.0 * reach;
+    (turn <= ONE_ORIENTATION).then_some(Enclosing {
+        centre: chosen.centre,
+        radius: radius + 3.0 * slack,
+        axes: chosen.axes,
+        turn,
+        halves,
+        orientation: RectangleOrientation::Unique,
+    })
+}
+
 /// The least-area rectangle around `points`, lying within `deviation` of
 /// the true shape's vertices: a positive deviation widens the centre and
 /// the half extents and leaves the orientation unproven, and several
-/// orientations of least area are tied.
+/// orientations of least area are tied, unless they are one for corners
+/// rounded to single precision ([`rounded_rectangle`], strict first as every
+/// such reading, [`coordinate_rounding`]).
 pub(crate) fn least_area_rectangle(
     points: &[Point2],
     deviation: f64,
@@ -516,15 +646,15 @@ pub(crate) fn least_area_rectangle(
             axis_error(a.max(b), error),
         )
     };
+    let chosen = Chosen {
+        axes,
+        centre,
+        halves: [
+            f64::midpoint(halves[0].0, halves[0].1),
+            f64::midpoint(halves[1].0, halves[1].1),
+        ],
+    };
     if deviation == 0.0 {
-        let chosen = Chosen {
-            axes,
-            centre,
-            halves: [
-                f64::midpoint(halves[0].0, halves[0].1),
-                f64::midpoint(halves[1].0, halves[1].1),
-            ],
-        };
         let tied = orientation == RectangleOrientation::Tied;
         match merge_near_ties(points, &chosen, tied) {
             Merged::Alone => {}
@@ -544,6 +674,13 @@ pub(crate) fn least_area_rectangle(
                 }
             }
             Merged::Differ => orientation = RectangleOrientation::Tied,
+        }
+        if orientation == RectangleOrientation::Tied {
+            let corners: Vec<Point3> = points.iter().map(|p| Point3::new(p.x, p.y, 0.0)).collect();
+            let rounding = coordinate_rounding(corners.iter());
+            if let Some(rounded) = rounded_rectangle(points, &chosen, rounding) {
+                return Ok(rounded);
+            }
         }
     }
     Ok(Enclosing {
@@ -768,9 +905,9 @@ impl PlanSpanService for AxiolidPlanSpanService {
     }
 
     fn measure_rectangle(&self, object: &ObjectId) -> Result<PlanRectangle, PlanSpanError> {
-        let footprint = self.footprint(object)?;
-        let points: Vec<Point2> = footprint
-            .soup
+        // Its corners alone decide it, whatever their union.
+        let (soup, deviation) = self.footprints.shadow(object).map_err(unread)?;
+        let points: Vec<Point2> = soup
             .iter()
             .flatten()
             .map(|point| Point2::new(point.x, point.y))
@@ -782,7 +919,7 @@ impl PlanSpanService for AxiolidPlanSpanService {
             turn,
             halves,
             orientation,
-        } = least_area_rectangle(&points, footprint.deviation).map_err(|error| match error {
+        } = least_area_rectangle(&points, deviation).map_err(|error| match error {
             RectangleError::Empty => {
                 PlanSpanError::Unavailable(format!("{object} has no footprint (no body)"))
             }
@@ -1090,5 +1227,103 @@ mod tests {
         let hull = convex_hull(&[triangle([(0.0, 0.0), (1.0, 0.0), (3.0, 0.0)])]);
         assert_eq!(hull, [(0.0, 0.0), (3.0, 0.0)]);
         assert!((farthest(&hull, &hull) - 3.0).abs() < 1e-12);
+    }
+
+    /// Rectangles, near squares, trapezoids, L shapes and octagons turned
+    /// and moved by up to a deviation: what is answered as one orientation
+    /// holds the sides, axes and centre of the shape as it was, and a shape
+    /// with several stays without one.
+    #[test]
+    fn a_rounded_rectangle_holds_that_of_the_shape_before_rounding() {
+        use axioval_engine::RectangleOrientation;
+        let mut state = 7_u64;
+        let mut unit = || {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1);
+            #[allow(clippy::cast_precision_loss)]
+            let unit = (state >> 32) as f64 / (1_u64 << 32) as f64;
+            unit
+        };
+        let (mut known, mut open) = (0, 0);
+        for case in 0..3000 {
+            let (a, b) = (2.0f64.mul_add(unit(), 1.0), 5.0f64.mul_add(unit(), 1.0));
+            let plan: Vec<(f64, f64)> = match case % 5 {
+                0 => vec![(0.0, 0.0), (a, 0.0), (a, b), (0.0, b)],
+                1 => vec![(0.0, 0.0), (a, 0.0), (a, a + 1e-6 * b), (0.0, a + 1e-6 * b)],
+                2 => vec![(0.0, 0.0), (b, 0.0), (0.7 * b, a), (0.0, a)],
+                3 => vec![
+                    (0.0, 0.0),
+                    (b, 0.0),
+                    (b, 0.3),
+                    (0.4, 0.3),
+                    (0.4, a),
+                    (0.0, a),
+                ],
+                _ => (0..8)
+                    .map(|k| (std::f64::consts::FRAC_PI_4 * f64::from(k)).sin_cos())
+                    .map(|(y, x)| (a * x, a * y))
+                    .collect(),
+            };
+            let (sin, cos) = (7.0 * unit()).sin_cos();
+            let deviation: f64 = [1e-9, 2e-8, 1e-6][case / 5 % 3];
+            let turned: Vec<_> = plan
+                .iter()
+                .map(|(x, y)| axiolid_core::Point2::new(x * cos - y * sin, x * sin + y * cos))
+                .collect();
+            let moved: Vec<_> = turned
+                .iter()
+                .map(|p| {
+                    let (dy, dx) = (7.0 * unit()).sin_cos();
+                    axiolid_core::Point2::new(
+                        deviation.mul_add(0.99 * dx, p.x),
+                        deviation.mul_add(0.99 * dy, p.y),
+                    )
+                })
+                .collect();
+            let hull = super::hull_of(moved.iter().map(|p| (p.x, p.y)).collect());
+            let kernel = super::minimum_area_rectangle(&moved).unwrap().rectangle;
+            let chosen = super::Chosen {
+                axes: kernel.axes.map(|axis| [axis.x, axis.y]),
+                centre: [kernel.centre.x, kernel.centre.y],
+                halves: kernel.half_extents,
+            };
+            assert!(hull.len() >= 3);
+            let Some(rounded) = super::rounded_rectangle(&moved, &chosen, deviation) else {
+                open += 1;
+                continue;
+            };
+            assert_eq!(rounded.orientation, RectangleOrientation::Unique);
+            assert_ne!(case % 5, 4, "an octagon has four orientations");
+            known += 1;
+            let truth = super::minimum_area_rectangle(&turned).unwrap().rectangle;
+            // The quarter turn matching the true axes to the chosen ones.
+            let [ux, uy] = rounded.axes[0];
+            let dot = truth.axes[0].x * ux + truth.axes[0].y * uy;
+            let swapped = dot.abs() < 0.5;
+            let near = if swapped {
+                truth.axes[1]
+            } else {
+                truth.axes[0]
+            };
+            let turn = (near.x * uy - near.y * ux).abs().asin();
+            assert!(
+                turn <= rounded.turn + 1e-12,
+                "{case}: {turn} {}",
+                rounded.turn
+            );
+            let mut halves = truth.half_extents;
+            if swapped {
+                halves.reverse();
+            }
+            for (half, (low, high)) in halves.into_iter().zip(rounded.halves) {
+                assert!(low - 1e-12 <= half && half <= high + 1e-12, "{case}");
+                assert!(high - low <= 1000.0 * deviation, "{case}: {low}..{high}");
+            }
+            let off =
+                (truth.centre.x - rounded.centre[0]).hypot(truth.centre.y - rounded.centre[1]);
+            assert!(off <= rounded.radius + 1e-12, "{case}");
+        }
+        assert!(known > 1500 && open >= 600, "{known} {open}");
     }
 }

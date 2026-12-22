@@ -149,9 +149,7 @@ impl AxiolidPlanAreaService {
     /// The object's plan triangles, footprint area and perimeter, and the
     /// largest chord deviation among the meshes they came from.
     pub(crate) fn measure(&self, object: &ObjectId) -> Result<Footprint, PlanAreaError> {
-        let mut soup = Vec::new();
-        let mut deviation = 0.0_f64;
-        self.collect(object, None, &mut Vec::new(), &mut soup, &mut deviation)?;
+        let (soup, deviation) = self.shadow(object)?;
         let (area, perimeter) = measured_footprint(&soup, tolerance()?).map_err(|error| {
             PlanAreaError::Unavailable(format!(
                 "the footprint of {object} cannot be computed{}",
@@ -164,6 +162,16 @@ impl AxiolidPlanAreaService {
             perimeter,
             deviation,
         })
+    }
+
+    /// The object's plan triangles and the largest chord deviation among
+    /// the meshes they came from, for what only their corners decide: no
+    /// overlay is built, so none can refuse.
+    pub(crate) fn shadow(&self, object: &ObjectId) -> Result<(Vec<Triangle>, f64), PlanAreaError> {
+        let mut soup = Vec::new();
+        let mut deviation = 0.0_f64;
+        self.collect(object, None, &mut Vec::new(), &mut soup, &mut deviation)?;
+        Ok((soup, deviation))
     }
 
     /// Gathers the triangles whose plan union is `object`'s footprint.

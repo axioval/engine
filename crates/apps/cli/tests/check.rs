@@ -7645,6 +7645,76 @@ impl FaceSetStorey {
     }
 }
 
+impl FaceSetStorey {
+    /// The ids `check` leaves not evaluated, with their messages, for the
+    /// requirement that `name` of every `kind` lies in `within` metres, both
+    /// ends counted; a panic on any finding.
+    fn measured(&self, case: &str, kind: &str, name: &str, within: [f64; 2]) -> Vec<String> {
+        let mut open = Vec::new();
+        for (operator, metres) in [
+            ("greaterThanOrEquals", within[0]),
+            ("lessThanOrEquals", within[1]),
+        ] {
+            let (output, result) = Case::new(case).geometry_rule(
+                &self.model(),
+                &[("measured", kind)],
+                "axioval:capability.expression",
+                &registry_signature("axioval:capability.expression"),
+                entity("measured"),
+                json!({"requirement": {"type": "expression", "value": {
+                    "kind": "compare", "operator": operator, "label": "value",
+                    "left": {"kind": "property", "propertySet": "axioval:measured",
+                             "property": name},
+                    "right": {"kind": "literal",
+                              "value": {"type": "quantity", "value": metres, "unit": "m"}}}}}),
+            );
+            assert_ne!(output.status.code(), Some(2), "{}", stderr(&output));
+            assert_eq!(finding_messages(&result), [], "{kind} {name}");
+            open.extend(
+                result["report"]["not_evaluated"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(ToString::to_string),
+            );
+        }
+        open
+    }
+}
+
+/// engine#522: a wall whose coordinates are written turned is 0.2 m thick
+/// across itself and 4 m long, and never 0.2265 m along an axis of its
+/// placement.
+#[test]
+fn with_geometry_a_wall_written_turned_is_measured_across_itself() {
+    let case = "geometry-own-axes";
+    let turned = FaceSetStorey {
+        turn: turned_28(),
+        ..FACE_SETS
+    };
+    for storey in [FACE_SETS, turned] {
+        for (name, within) in [
+            ("thickness;direction=across", [0.199_999, 0.200_001]),
+            ("length;axis=along", [3.999_999, 4.000_001]),
+        ] {
+            let open = storey.measured(case, "IfcWall", name, within);
+            assert!(open.is_empty(), "{name}: {open:?}");
+        }
+    }
+    for (name, within) in [
+        ("thickness;direction=own_y", [0.199_999, 0.200_001]),
+        ("length", [3.999_999, 4.000_001]),
+    ] {
+        let open = FACE_SETS.measured(case, "IfcWall", name, within);
+        assert!(open.is_empty(), "{name}: {open:?}");
+        let open = turned.measured(case, "IfcWall", name, [0.0, 10.0]);
+        assert!(
+            open.len() == 2 && open.iter().all(|why| why.contains("28.00°")),
+            "{name}: {open:?}"
+        );
+    }
+}
+
 /// engine#527: a slab whose side faces carry one more point is the slab it
 /// is. Each room reaches the wall and both slabs, never the wall alone.
 #[test]

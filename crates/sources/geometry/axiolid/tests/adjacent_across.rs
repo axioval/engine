@@ -5,6 +5,8 @@
 //! (z 3..3.2) covers both, with room `up` above it. Everything below the
 //! slab is 3 m high.
 
+mod invented;
+
 use std::sync::Arc;
 
 use axiolid_core::Point3;
@@ -16,6 +18,7 @@ use axioval_engine::{
     TraversalDirection, across_side,
 };
 use axioval_ir::{ObjectId, SourceId};
+use invented::{AS_WRITTEN, FAR, Placed, Rings, loft, prism, random, rectangle};
 
 fn source() -> SourceId {
     SourceId::new("cad", "model").expect("valid source")
@@ -336,139 +339,6 @@ fn an_enclosing_box_never_puts_two_bodies_farther_apart_than_they_are() {
     // A body with no known place has no box.
     let handle = service(geometry(), SPACES);
     assert!(handle.enclosing_box(&id("nowhere")).is_none());
-}
-
-/// Plan rings with their elevations, lowest first.
-type Rings = Vec<(Vec<[f64; 2]>, f64)>;
-
-/// The closed solid through `rings`: the same number of plan corners at
-/// each elevation, counter-clockwise, neighbouring rings joined by quads
-/// and the first and last capped by ear clipping.
-fn loft(rings: &[(Vec<[f64; 2]>, f64)]) -> (Vec<Point3>, Vec<u32>) {
-    let count = rings[0].0.len();
-    let points = rings
-        .iter()
-        .flat_map(|(ring, z)| ring.iter().map(|[x, y]| Point3::new(*x, *y, *z)))
-        .collect();
-    let at = |ring: usize, corner: usize| u32::try_from(ring * count + corner % count).unwrap();
-    let mut indices = Vec::new();
-    for [a, b, c] in ears(&rings[0].0) {
-        indices.extend([at(0, a), at(0, c), at(0, b)]);
-    }
-    for ring in 0..rings.len() - 1 {
-        for i in 0..count {
-            let (a, b) = (at(ring, i), at(ring, i + 1));
-            let (c, d) = (at(ring + 1, i + 1), at(ring + 1, i));
-            indices.extend([a, b, c, a, c, d]);
-        }
-    }
-    for [a, b, c] in ears(&rings[rings.len() - 1].0) {
-        indices.extend([
-            at(rings.len() - 1, a),
-            at(rings.len() - 1, b),
-            at(rings.len() - 1, c),
-        ]);
-    }
-    (points, indices)
-}
-
-/// The triangles of a counter-clockwise simple polygon.
-fn ears(ring: &[[f64; 2]]) -> Vec<[usize; 3]> {
-    let cross = |a: usize, b: usize, c: usize| {
-        let (a, b, c) = (ring[a], ring[b], ring[c]);
-        (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-    };
-    let mut left: Vec<usize> = (0..ring.len()).collect();
-    let mut found = Vec::new();
-    while left.len() > 3 {
-        let n = left.len();
-        let ear = (0..n)
-            .find(|&i| {
-                let (a, b, c) = (left[(i + n - 1) % n], left[i], left[(i + 1) % n]);
-                cross(a, b, c) > 1e-12
-                    && !left.iter().any(|&p| {
-                        p != a
-                            && p != b
-                            && p != c
-                            && cross(a, b, p) >= 0.0
-                            && cross(b, c, p) >= 0.0
-                            && cross(c, a, p) >= 0.0
-                    })
-            })
-            .expect("a simple polygon has an ear");
-        found.push([left[(ear + n - 1) % n], left[ear], left[(ear + 1) % n]]);
-        left.remove(ear);
-    }
-    found.push([left[0], left[1], left[2]]);
-    found
-}
-
-fn rectangle([x0, x1]: [f64; 2], [y0, y1]: [f64; 2]) -> Vec<[f64; 2]> {
-    vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
-}
-
-/// A prism over `plan`, with a point at mid height on every vertical edge
-/// where `pierced`.
-fn prism(plan: Vec<[f64; 2]>, [z0, z1]: [f64; 2], pierced: bool) -> (Vec<Point3>, Vec<u32>) {
-    let mut rings = vec![(plan.clone(), z0)];
-    if pierced {
-        rings.push((plan.clone(), f64::midpoint(z0, z1)));
-    }
-    rings.push((plan, z1));
-    loft(&rings)
-}
-
-/// Where the coordinates of a model lie: turned by a unit direction, moved
-/// to a place, and each then moved by up to `noise` metres.
-#[derive(Clone, Copy, Debug)]
-struct Placed {
-    turn: (f64, f64),
-    at: [f64; 3],
-    noise: f64,
-    seed: u64,
-}
-
-const AS_WRITTEN: Placed = Placed {
-    turn: (1.0, 0.0),
-    at: [0.0; 3],
-    noise: 0.0,
-    seed: 0,
-};
-
-/// The offset of a model stated in map coordinates.
-const FAR: [f64; 3] = [412_000.0, 5_653_000.0, 240.0];
-
-/// A number in `[-1, 1)` from a running state (splitmix64).
-fn random(state: &mut u64) -> f64 {
-    *state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
-    let mut z = *state;
-    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-    #[allow(clippy::cast_precision_loss)]
-    let unit = ((z ^ (z >> 31)) >> 11) as f64 / (1_u64 << 53) as f64;
-    2.0 * unit - 1.0
-}
-
-impl Placed {
-    fn place(mut self, (points, indices): (Vec<Point3>, Vec<u32>)) -> TriMesh {
-        let (c, s) = self.turn;
-        // Each body draws noise of its own.
-        self.seed ^= points.iter().fold(0, |seed: u64, p| {
-            seed.rotate_left(7) ^ (p.x + 3.0 * p.y + 7.0 * p.z).to_bits()
-        });
-        let points = points
-            .into_iter()
-            .map(|p| {
-                let mut moved = |value: f64| value + self.noise * random(&mut self.seed);
-                Point3::new(
-                    moved(self.at[0] + c * p.x - s * p.y),
-                    moved(self.at[1] + s * p.x + c * p.y),
-                    moved(self.at[2] + p.z),
-                )
-            })
-            .collect();
-        TriMesh::new(points, indices)
-    }
 }
 
 /// Two rooms `a` (y 0..3) and `b` (y 3.2..6.2) either side of wall `w`,

@@ -271,7 +271,7 @@
       "rule_id": "external-walls"
     },
     {
-      "message": "plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-structural.ifc/#112 cannot be computed",
+      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc4x3-building-structural.ifc/#112 cannot be computed",
       "object_id": {
         "local_id": "#112",
         "source": {
@@ -283,7 +283,7 @@
       "rule_id": "walls-in-frames"
     },
     {
-      "message": "plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-structural.ifc/#147 cannot be computed",
+      "message": "plan area unavailable: the footprint of ifc-step:bs-ifc4x3-building-structural.ifc/#147 cannot be computed",
       "object_id": {
         "local_id": "#147",
         "source": {

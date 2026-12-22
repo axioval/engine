@@ -44,6 +44,11 @@ All notable changes are documented here. This project follows Semantic Versionin
 - `ProximityService::enclosing_boxes`: boxes a body surely lies within,
   measured or not; the default answers a measured body's enclosing box
   ([#507](https://github.com/axioval/engine/issues/507)).
+- `thickness;direction=across|along` and `length;axis=along|across` follow
+  the body itself, the short and the long axis of its footprint's least-area
+  rectangle, whatever its placement states. A rule on a wall's thickness
+  should state `across`
+  ([#522](https://github.com/axioval/engine/issues/522)).
 - `FacadeFace::with_undecided_by` and `undecided_by` name the unmeasured
   objects that leave open whether a face looks outside
   ([#507](https://github.com/axioval/engine/issues/507)).
@@ -143,6 +148,18 @@ All notable changes are documented here. This project follows Semantic Versionin
   and the brackets widen by that rounding and the tilt it leaves the faces.
   Noise beyond it, such as a micrometre on a 4 m wall, stays not evaluated
   ([#524](https://github.com/axioval/engine/issues/524)).
+- `thickness` and `length` along `own_x` or `own_y` are not evaluated where
+  that axis of the placement is proven to be none of the body's own, naming
+  the angle between them. A wall whose coordinates are written turned under
+  a placement that is not was reported `t / cos a` thick. The axes keep
+  their meaning, and existing rules keep every value on bodies drawn along
+  their placement, tapered or irregular ones included; a rule that has to
+  hold for turned coordinates too states `across` or `along`. The rectangle
+  they follow, and `rectangle_side`, are read past a few nanometres of
+  rounding in the corners, as flights are, and from the corners alone: a
+  footprint whose union cannot be computed has its sides, so `parking-bay`
+  and `wall-spacing` judge bodies they left not evaluated
+  ([#522](https://github.com/axioval/engine/issues/522)).
 - `area`, `perimeter`, `uncovered_area` and `plan_overlap` of an object
   without a footprint, such as an opening, are not evaluated, as its
   `plan_area` is. They read as 0, so an upper limit passed every such object

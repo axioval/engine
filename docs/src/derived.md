@@ -483,8 +483,8 @@ ignoring ASCII case):
 | `gradient_direction[;face=…]` | the plan bearing of a face's steepest descent, an angle | as `slope` |
 | `inclination;axis=own_x\|own_y\|own_z` | the tilt of one of the placement's axes, an angle | `ObjectFrameService` |
 | `extent;axis=own_x\|own_y\|own_z\|x\|y\|z` or `extent;direction=<x,y,z>` | the body's extent along an axis or direction, a length | `VerticalExtentService::measure_directional_extent`, `ObjectFrameService` for own axes |
-| `length[;axis=own_x\|own_y\|own_z]` | a member's extent along its own sweep axis (`own_x` by default), a length | as `extent` |
-| `thickness;direction=…` or `thickness;face=top\|bottom` | every local thickness along an axis or square to a planar face, a length | `VerticalExtentService::measure_thickness` |
+| `length[;axis=own_x\|own_y\|own_z\|along\|across]` | a member's extent along its own sweep axis (`own_x` by default) or along or across its footprint, a length | as `extent`, `PlanSpanService::measure_rectangle` for `along` and `across` |
+| `thickness;direction=across\|along\|own_x\|own_y\|own_z\|x\|y\|z` or `thickness;face=top\|bottom` | every local thickness along an axis or square to a planar face, a length | `VerticalExtentService::measure_thickness`, `PlanSpanService::measure_rectangle` for `across` and `along` |
 | `perimeter` | the length of the footprint's boundary, holes included | `PlanAreaService::measure_footprint_perimeter` |
 | `headroom;obstacles=<kinds>` | the least vertical clearance above a walking surface | `WalkingSurfaceService::measure_headroom` |
 | `clearance_below;spaces=<kinds>` | the least clearance below a flight or ramp over the floors beneath | `WalkingSurfaceService::measure_clearance_below` |
@@ -905,6 +905,24 @@ spans its thinnest and thickest, and a sloped slab measured square to its
 top (`face=top`, whose pieces must share one normal) is as thick
 everywhere. The body must be closed. Exactly one of `direction` and `face`
 is stated.
+
+`across` and `along` are the body's own axes, the short and the long one of
+its footprint's least-area rectangle, whose sides `rectangle_side` measures:
+a rule on *the wall's thickness* states `thickness;direction=across`, one on
+its length `length;axis=along`. They do not depend on the placement. A
+footprint without one long axis (a round column, a square pier) is not
+evaluated.
+
+`own_x`, `own_y` and `own_z` are the placement's axes. A tool may write a
+body's coordinates turned under a placement that is not, and an own axis
+then runs obliquely through the wall, along which it is `t / cos a` thick.
+`thickness` and `length` along a level own axis are not evaluated, naming
+the angle and the choice to state instead, where that is proven: the
+footprint's rectangle has one orientation, the axis runs more than 0.05° off
+both its axes, and more of the body's upright faces look along the
+rectangle's axes than along the placement's. A tapered body drawn along its
+placement therefore keeps its values, and so does one that proves nothing (a
+round column). `extent` and the world axes are always measured as asked.
 
 `perimeter` is the length of the footprint's boundary in plan, holes
 included.

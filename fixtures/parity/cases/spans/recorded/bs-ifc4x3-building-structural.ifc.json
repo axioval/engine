@@ -62,6 +62,45 @@
       ],
       "rule_id": "exit-slabs-closest",
       "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": false,
+          "locator": "wall_spacing;members=@members;member_path=@member_path;angle_tolerance=@angle_tolerance;minimum=@minimum;maximum=@maximum;footprints=@footprints;footprint_path=@footprint_path;uncovered_above=@uncovered_above#3",
+          "source": {
+            "document": "bs-ifc4x3-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "07a57c65-c313-58f0-b9c2-0caeb957ea69",
+      "message": "ifc-step:bs-ifc4x3-building-structural.ifc/#147 and ifc-step:bs-ifc4x3-building-structural.ifc/#93 are parallel and 1.6 m apart in plan; at least 2 m required",
+      "object_id": {
+        "local_id": "#45",
+        "source": {
+          "document": "bs-ifc4x3-building-structural.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#147",
+          "source": {
+            "document": "bs-ifc4x3-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#93",
+          "source": {
+            "document": "bs-ifc4x3-building-structural.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "wall-spacing-walls",
+      "severity": "warning"
     }
   ],
   "not_evaluated": [
@@ -210,7 +249,7 @@
       "rule_id": "recess-slabs"
     },
     {
-      "message": "minimum spacing: whether every parallel pair stands 1 m apart is unknown: the axes of ifc-step:bs-ifc4x3-building-structural.ifc/#112 are unknown: plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-structural.ifc/#112 cannot be computed",
+      "message": "minimum spacing: whether every parallel pair stands 1 m apart is unknown: ifc-step:bs-ifc4x3-building-structural.ifc/#112 and ifc-step:bs-ifc4x3-building-structural.ifc/#147 may be closer than 1 m (0 m)",
       "object_id": {
         "local_id": "#45",
         "source": {
@@ -234,7 +273,7 @@
       "rule_id": "wall-spacing-walls"
     },
     {
-      "message": "minimum spacing: whether every parallel pair stands 2 m apart is unknown: the axes of ifc-step:bs-ifc4x3-building-structural.ifc/#112 are unknown: plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-structural.ifc/#112 cannot be computed; the axes of ifc-step:bs-ifc4x3-building-structural.ifc/#147 are unknown: plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-structural.ifc/#147 cannot be computed",
+      "message": "minimum spacing: whether every parallel pair stands 2 m apart is unknown: ifc-step:bs-ifc4x3-building-structural.ifc/#112 and ifc-step:bs-ifc4x3-building-structural.ifc/#147 may be closer than 2 m (0 m)",
       "object_id": {
         "local_id": "#45",
         "source": {
@@ -361,10 +400,10 @@
     },
     {
       "checked": 1,
-      "failed": 0,
+      "failed": 1,
       "not_evaluated": 1,
       "rule_id": "wall-spacing-walls",
-      "status": "not_evaluated"
+      "status": "failed"
     }
   ]
 }

@@ -292,16 +292,8 @@
     {
       "evidence": [
         {
-          "exact": true,
-          "locator": "axiolid:distance:horizontal:ifc-step:bs-ifc4x3-building-architecture.ifc/#261:ifc-step:bs-ifc4x3-building-architecture.ifc/#201",
-          "source": {
-            "document": "bs-ifc4x3-building-architecture.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
           "exact": false,
-          "locator": "plan-rectangle:ifc-step:bs-ifc4x3-building-architecture.ifc/#261:(3.900000,6.000000):unique",
+          "locator": "parking_bay;min_width=@min_width;max_width=@max_width;min_length=@min_length;max_length=@max_length;min_height=@min_height;max_height=@max_height;aisles=@aisles;aisle_reach=@aisle_reach;orientation=@orientation;angle_tolerance=@angle_tolerance;obstacles=@obstacles;obstruction_reach=@obstruction_reach;end_obstructions=@end_obstructions;side_obstructions=@side_obstructions;applies_when=@applies_when;orientations=@orientations;end_states=@end_states;side_states=@side_states;side_zone_length=@side_zone_length;neighbour_reach=@neighbour_reach;selection=@selection#1",
           "source": {
             "document": "bs-ifc4x3-building-architecture.ifc",
             "system": "ifc-step"
@@ -332,32 +324,31 @@
     {
       "evidence": [
         {
-          "exact": true,
-          "locator": "axiolid:distance:horizontal:ifc-step:bs-ifc4x3-building-architecture.ifc/#285:ifc-step:bs-ifc4x3-building-architecture.ifc/#158",
+          "exact": false,
+          "locator": "parking_bay;min_width=@min_width;max_width=@max_width;min_length=@min_length;max_length=@max_length;min_height=@min_height;max_height=@max_height;aisles=@aisles;aisle_reach=@aisle_reach;orientation=@orientation;angle_tolerance=@angle_tolerance;obstacles=@obstacles;obstruction_reach=@obstruction_reach;end_obstructions=@end_obstructions;side_obstructions=@side_obstructions;applies_when=@applies_when;orientations=@orientations;end_states=@end_states;side_states=@side_states;side_zone_length=@side_zone_length;neighbour_reach=@neighbour_reach;selection=@selection#3",
           "source": {
             "document": "bs-ifc4x3-building-architecture.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "axiolid:distance:horizontal:ifc-step:bs-ifc4x3-building-architecture.ifc/#285:ifc-step:bs-ifc4x3-building-architecture.ifc/#182",
-          "source": {
-            "document": "bs-ifc4x3-building-architecture.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "axiolid:distance:horizontal:ifc-step:bs-ifc4x3-building-architecture.ifc/#285:ifc-step:bs-ifc4x3-building-architecture.ifc/#228",
-          "source": {
-            "document": "bs-ifc4x3-building-architecture.ifc",
-            "system": "ifc-step"
-          }
-        },
+        }
+      ],
+      "id": "3edc68b9-c22e-5238-993b-80aef6cfc88e",
+      "message": "length along the bay's own axes is 6.6 m; at most 6 m (a bay with orientation perpendicular, ends obstructed none, sides obstructed none)",
+      "object_id": {
+        "local_id": "#261",
+        "source": {
+          "document": "bs-ifc4x3-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "rule_id": "parking-filter",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
         {
           "exact": false,
-          "locator": "plan-rectangle:ifc-step:bs-ifc4x3-building-architecture.ifc/#285:(7.000000,6.000000):unique",
+          "locator": "parking_bay;min_width=@min_width;max_width=@max_width;min_length=@min_length;max_length=@max_length;min_height=@min_height;max_height=@max_height;aisles=@aisles;aisle_reach=@aisle_reach;orientation=@orientation;angle_tolerance=@angle_tolerance;obstacles=@obstacles;obstruction_reach=@obstruction_reach;end_obstructions=@end_obstructions;side_obstructions=@side_obstructions;applies_when=@applies_when;orientations=@orientations;end_states=@end_states;side_states=@side_states;side_zone_length=@side_zone_length;neighbour_reach=@neighbour_reach;selection=@selection#1",
           "source": {
             "document": "bs-ifc4x3-building-architecture.ifc",
             "system": "ifc-step"
@@ -396,6 +387,29 @@
           }
         }
       ],
+      "rule_id": "parking-filter",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": false,
+          "locator": "parking_bay;min_width=@min_width;max_width=@max_width;min_length=@min_length;max_length=@max_length;min_height=@min_height;max_height=@max_height;aisles=@aisles;aisle_reach=@aisle_reach;orientation=@orientation;angle_tolerance=@angle_tolerance;obstacles=@obstacles;obstruction_reach=@obstruction_reach;end_obstructions=@end_obstructions;side_obstructions=@side_obstructions;applies_when=@applies_when;orientations=@orientations;end_states=@end_states;side_states=@side_states;side_zone_length=@side_zone_length;neighbour_reach=@neighbour_reach;selection=@selection#3",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "bfcfb5c4-d235-53b6-8d45-2f1c2145573a",
+      "message": "length along the bay's own axes is 6.6 m; at most 6 m (a bay with orientation perpendicular, ends obstructed none, sides obstructed none)",
+      "object_id": {
+        "local_id": "#285",
+        "source": {
+          "document": "bs-ifc4x3-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
       "rule_id": "parking-filter",
       "severity": "warning"
     },
@@ -562,6 +576,45 @@
           "system": "ifc-step"
         }
       },
+      "rule_id": "parking-oriented",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": false,
+          "locator": "parking_bay;min_width=@min_width;max_width=@max_width;min_length=@min_length;max_length=@max_length;min_height=@min_height;max_height=@max_height;aisles=@aisles;aisle_reach=@aisle_reach;orientation=@orientation;angle_tolerance=@angle_tolerance;obstacles=@obstacles;obstruction_reach=@obstruction_reach;end_obstructions=@end_obstructions;side_obstructions=@side_obstructions;applies_when=@applies_when;orientations=@orientations;end_states=@end_states;side_states=@side_states;side_zone_length=@side_zone_length;neighbour_reach=@neighbour_reach;selection=@selection#2",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "41fcfec0-a5fc-5a11-bbf3-efc0754ab3cf",
+      "message": "2 of its ends obstructed by ifc-step:bs-ifc4x3-building-architecture.ifc/#158, ifc-step:bs-ifc4x3-building-architecture.ifc/#201, one allowed",
+      "object_id": {
+        "local_id": "#135",
+        "source": {
+          "document": "bs-ifc4x3-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#158",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#201",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
       "rule_id": "parking-oriented",
       "severity": "warning"
     },
@@ -937,6 +990,130 @@
     {
       "evidence": [
         {
+          "exact": false,
+          "locator": "parking_bay;min_width=@min_width;max_width=@max_width;min_length=@min_length;max_length=@max_length;min_height=@min_height;max_height=@max_height;aisles=@aisles;aisle_reach=@aisle_reach;orientation=@orientation;angle_tolerance=@angle_tolerance;obstacles=@obstacles;obstruction_reach=@obstruction_reach;end_obstructions=@end_obstructions;side_obstructions=@side_obstructions;applies_when=@applies_when;orientations=@orientations;end_states=@end_states;side_states=@side_states;side_zone_length=@side_zone_length;neighbour_reach=@neighbour_reach;selection=@selection#3",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "098ddd7e-d1fe-5e2d-91d0-ba538c887658",
+      "message": "2 of its ends obstructed by ifc-step:bs-ifc4x3-building-architecture.ifc/#182, ifc-step:bs-ifc4x3-building-architecture.ifc/#201, ifc-step:bs-ifc4x3-building-architecture.ifc/#228, one allowed",
+      "object_id": {
+        "local_id": "#85",
+        "source": {
+          "document": "bs-ifc4x3-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#182",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#201",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#228",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "parking-oriented",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": false,
+          "locator": "parking_bay;min_width=@min_width;max_width=@max_width;min_length=@min_length;max_length=@max_length;min_height=@min_height;max_height=@max_height;aisles=@aisles;aisle_reach=@aisle_reach;orientation=@orientation;angle_tolerance=@angle_tolerance;obstacles=@obstacles;obstruction_reach=@obstruction_reach;end_obstructions=@end_obstructions;side_obstructions=@side_obstructions;applies_when=@applies_when;orientations=@orientations;end_states=@end_states;side_states=@side_states;side_zone_length=@side_zone_length;neighbour_reach=@neighbour_reach;selection=@selection#1",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "f67b9617-2ffd-5582-90a3-2f7fb053dd02",
+      "message": "ifc-step:bs-ifc4x3-building-architecture.ifc/#116 stands within the bay, past none of its edges",
+      "object_id": {
+        "local_id": "#85",
+        "source": {
+          "document": "bs-ifc4x3-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#116",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "parking-oriented",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": false,
+          "locator": "parking_bay;min_width=@min_width;max_width=@max_width;min_length=@min_length;max_length=@max_length;min_height=@min_height;max_height=@max_height;aisles=@aisles;aisle_reach=@aisle_reach;orientation=@orientation;angle_tolerance=@angle_tolerance;obstacles=@obstacles;obstruction_reach=@obstruction_reach;end_obstructions=@end_obstructions;side_obstructions=@side_obstructions;applies_when=@applies_when;orientations=@orientations;end_states=@end_states;side_states=@side_states;side_zone_length=@side_zone_length;neighbour_reach=@neighbour_reach;selection=@selection#2",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "150afa45-1498-5ee2-9e59-8209d8d4a683",
+      "message": "length along the bay's own axes is 3.8 m; at least 4 m",
+      "object_id": {
+        "local_id": "#135",
+        "source": {
+          "document": "bs-ifc4x3-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "rule_id": "parking-sizes",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": false,
+          "locator": "parking_bay;min_width=@min_width;max_width=@max_width;min_length=@min_length;max_length=@max_length;min_height=@min_height;max_height=@max_height;aisles=@aisles;aisle_reach=@aisle_reach;orientation=@orientation;angle_tolerance=@angle_tolerance;obstacles=@obstacles;obstruction_reach=@obstruction_reach;end_obstructions=@end_obstructions;side_obstructions=@side_obstructions;applies_when=@applies_when;orientations=@orientations;end_states=@end_states;side_states=@side_states;side_zone_length=@side_zone_length;neighbour_reach=@neighbour_reach;selection=@selection#1",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "051eaf2d-17fa-54a0-87db-a17587bfa29b",
+      "message": "width along the bay's own axes is 1.6 m; at least 2.3 m",
+      "object_id": {
+        "local_id": "#135",
+        "source": {
+          "document": "bs-ifc4x3-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "rule_id": "parking-sizes",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
           "exact": true,
           "locator": "vertical-extent:ifc-step:bs-ifc4x3-building-architecture.ifc/#285",
           "source": {
@@ -1303,54 +1480,6 @@
       "rule_id": "light-well-zones"
     },
     {
-      "message": "plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#135 cannot be computed; its orientation may be parallel or perpendicular or angled or unclear (plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#135 cannot be computed); its obstructed ends are unknown: plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#135 cannot be computed; its obstructed sides are unknown: plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#135 cannot be computed",
-      "object_id": {
-        "local_id": "#135",
-        "source": {
-          "document": "bs-ifc4x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "parking-filter"
-    },
-    {
-      "message": "length along the bay's own axes is 6.6 m; at most 6 m, if the bound applies to it: its orientation may be parallel or perpendicular or angled or unclear (the axes of ifc-step:bs-ifc4x3-building-architecture.ifc/#135 are unknown: plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#135 cannot be computed; the axes of ifc-step:bs-ifc4x3-building-architecture.ifc/#85 are unknown: plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#85 cannot be computed)",
-      "object_id": {
-        "local_id": "#261",
-        "source": {
-          "document": "bs-ifc4x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "parking-filter"
-    },
-    {
-      "message": "length along the bay's own axes is 6.6 m; at most 6 m, if the bound applies to it: its orientation may be parallel or perpendicular or angled or unclear (the axes of ifc-step:bs-ifc4x3-building-architecture.ifc/#135 are unknown: plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#135 cannot be computed; the axes of ifc-step:bs-ifc4x3-building-architecture.ifc/#85 are unknown: plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#85 cannot be computed)",
-      "object_id": {
-        "local_id": "#285",
-        "source": {
-          "document": "bs-ifc4x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "parking-filter"
-    },
-    {
-      "message": "plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#85 cannot be computed; its orientation may be parallel or perpendicular or angled or unclear (plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#85 cannot be computed); its obstructed ends are unknown: plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#85 cannot be computed; its obstructed sides are unknown: plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#85 cannot be computed",
-      "object_id": {
-        "local_id": "#85",
-        "source": {
-          "document": "bs-ifc4x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "parking-filter"
-    },
-    {
       "message": "how many of its ends are obstructed is unknown, one allowed: ifc-step:bs-ifc4x3-building-architecture.ifc/#228, ifc-step:bs-ifc4x3-building-architecture.ifc/#285, ifc-step:bs-ifc4x3-building-architecture.ifc/#53, ifc-step:bs-ifc4x3-building-architecture.ifc/#85 may obstruct them",
       "object_id": {
         "local_id": "#116",
@@ -1361,102 +1490,6 @@
       },
       "reason": "incomplete_evidence",
       "rule_id": "parking-oriented"
-    },
-    {
-      "message": "plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#135 cannot be computed",
-      "object_id": {
-        "local_id": "#135",
-        "source": {
-          "document": "bs-ifc4x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "parking-oriented"
-    },
-    {
-      "message": "plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#135 cannot be computed",
-      "object_id": {
-        "local_id": "#135",
-        "source": {
-          "document": "bs-ifc4x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "parking-oriented"
-    },
-    {
-      "message": "plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#135 cannot be computed",
-      "object_id": {
-        "local_id": "#135",
-        "source": {
-          "document": "bs-ifc4x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "parking-oriented"
-    },
-    {
-      "message": "plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#85 cannot be computed",
-      "object_id": {
-        "local_id": "#85",
-        "source": {
-          "document": "bs-ifc4x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "parking-oriented"
-    },
-    {
-      "message": "plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#85 cannot be computed",
-      "object_id": {
-        "local_id": "#85",
-        "source": {
-          "document": "bs-ifc4x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "parking-oriented"
-    },
-    {
-      "message": "plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#85 cannot be computed",
-      "object_id": {
-        "local_id": "#85",
-        "source": {
-          "document": "bs-ifc4x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "parking-oriented"
-    },
-    {
-      "message": "plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#135 cannot be computed",
-      "object_id": {
-        "local_id": "#135",
-        "source": {
-          "document": "bs-ifc4x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "parking-sizes"
-    },
-    {
-      "message": "plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#85 cannot be computed",
-      "object_id": {
-        "local_id": "#85",
-        "source": {
-          "document": "bs-ifc4x3-building-architecture.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "backend_unavailable",
-      "rule_id": "parking-sizes"
     },
     {
       "message": "the recesses of ifc-step:bs-ifc4x3-building-architecture.ifc/#135 cannot be measured: plan span unavailable: the footprint of ifc-step:bs-ifc4x3-building-architecture.ifc/#135 cannot be computed",
@@ -1593,21 +1626,21 @@
     {
       "checked": 5,
       "failed": 3,
-      "not_evaluated": 4,
+      "not_evaluated": 0,
       "rule_id": "parking-filter",
       "status": "failed"
     },
     {
       "checked": 6,
-      "failed": 4,
-      "not_evaluated": 3,
+      "failed": 6,
+      "not_evaluated": 1,
       "rule_id": "parking-oriented",
       "status": "failed"
     },
     {
       "checked": 5,
-      "failed": 2,
-      "not_evaluated": 2,
+      "failed": 3,
+      "not_evaluated": 0,
       "rule_id": "parking-sizes",
       "status": "failed"
     },

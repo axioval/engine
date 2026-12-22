@@ -34,6 +34,7 @@ pub(crate) mod elements;
 pub(crate) mod faces;
 pub(crate) mod layers;
 mod levels;
+mod own_axes;
 mod profile;
 pub(crate) mod provider;
 mod section;
@@ -41,6 +42,8 @@ mod sight_distance;
 mod space;
 mod surface;
 mod terrain;
+
+use own_axes::BodyAxis;
 
 use axioval_ir::measured::{
     ANGLE_TO, BEARING, CROSS_FALL, EXTENT, GRADIENT_DIRECTION, INCLINATION, LENGTH,
@@ -1244,43 +1247,30 @@ impl Measures {
             .ok_or_else(|| Self::missing(name, "vertical-extent"))?;
         let along = |key: &str| call.argument(key);
         if name == THICKNESS {
-            // A direction square to a face measured on a tessellation is
-            // itself approximate, whatever the thickness along it.
-            let mut stated = true;
-            let direction = match (along("direction"), call.choice("face")) {
-                (Some(argument), _) => self.direction(name, argument, object)?,
-                (None, face) => {
-                    let face = if face == Some("bottom") {
-                        SurfaceFace::Bottom
-                    } else {
-                        SurfaceFace::Top
-                    };
-                    let normals = service
-                        .measure_face_normals(object, face)
-                        .map_err(|error| unavailable(error.to_string()))?;
-                    stated = normals.evidence().exact;
-                    surface::plane_normal(normals.normals())
-                        .and_then(|normal| {
-                            MetricDirection::try_new(normal).map_err(|error| error.to_string())
-                        })
-                        .map_err(unavailable)?
-                }
-            };
-            let thickness = service
-                .measure_thickness(object, direction)
-                .map_err(|error| unavailable(error.to_string()))?;
-            return Ok(Answer::Value(
-                thickness.lower_metres(),
-                thickness.upper_metres(),
-                length,
-                thickness.evidence().locator.clone(),
-                stated && thickness.evidence().exact,
-            ));
+            return self.thickness(call, object, service);
         }
         let argument = along("axis")
             .or_else(|| along("direction"))
             .ok_or(PropertyResolutionError::InvalidRequest)?;
+        if let MeasuredArgument::Choice(choice) = argument
+            && let Some(axis) = BodyAxis::named(choice)
+        {
+            let own = self.body_axis(name, axis, object)?;
+            let extent = service
+                .measure_directional_extent(object, own.direction)
+                .map_err(|error| unavailable(error.to_string()))?;
+            return Ok(own_axes::along_body(
+                extent.length_metres(),
+                // An extent changes by at most the diagonal per radian.
+                own.turn * own.reach,
+                extent.evidence(),
+                &own.cited,
+            ));
+        }
         let direction = self.direction(name, argument, object)?;
+        if name == LENGTH {
+            self.axis_of_the_body(call, argument, object, direction)?;
+        }
         let extent = service
             .measure_directional_extent(object, direction)
             .map_err(|error| unavailable(error.to_string()))?;
@@ -1291,6 +1281,66 @@ impl Measures {
             length,
             extent.evidence().locator.clone(),
             extent.evidence().exact,
+        ))
+    }
+
+    /// The thickness of `object`'s body along the direction or square to the
+    /// face `call` names.
+    fn thickness(
+        &self,
+        call: &MeasuredCall,
+        object: &ObjectId,
+        service: &VerticalExtentServiceHandle,
+    ) -> Result<Answer, PropertyResolutionError> {
+        let name = call.name();
+        let unavailable = |error: String| Self::unavailable(name, object, &error);
+        // A direction square to a face measured on a tessellation is
+        // itself approximate, whatever the thickness along it.
+        let mut stated = true;
+        if let Some(axis) = call.choice("direction").and_then(BodyAxis::named) {
+            let own = self.body_axis(name, axis, object)?;
+            let thickness = service
+                .measure_thickness(object, own.direction)
+                .map_err(|error| unavailable(error.to_string()))?;
+            return Ok(own_axes::along_body(
+                (thickness.lower_metres(), thickness.upper_metres()),
+                self.turned_thickness(object, &own),
+                thickness.evidence(),
+                &own.cited,
+            ));
+        }
+        let direction = match (call.argument("direction"), call.choice("face")) {
+            (Some(argument), _) => {
+                let direction = self.direction(name, argument, object)?;
+                self.axis_of_the_body(call, argument, object, direction)?;
+                direction
+            }
+            (None, face) => {
+                let face = if face == Some("bottom") {
+                    SurfaceFace::Bottom
+                } else {
+                    SurfaceFace::Top
+                };
+                let normals = service
+                    .measure_face_normals(object, face)
+                    .map_err(|error| unavailable(error.to_string()))?;
+                stated = normals.evidence().exact;
+                surface::plane_normal(normals.normals())
+                    .and_then(|normal| {
+                        MetricDirection::try_new(normal).map_err(|error| error.to_string())
+                    })
+                    .map_err(unavailable)?
+            }
+        };
+        let thickness = service
+            .measure_thickness(object, direction)
+            .map_err(|error| unavailable(error.to_string()))?;
+        Ok(Answer::Value(
+            thickness.lower_metres(),
+            thickness.upper_metres(),
+            Some(QuantityDimension::Length),
+            thickness.evidence().locator.clone(),
+            stated && thickness.evidence().exact,
         ))
     }
 

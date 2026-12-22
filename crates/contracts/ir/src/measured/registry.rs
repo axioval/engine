@@ -1124,9 +1124,16 @@ const OWN_AXIS: MeasuredParameterKind = MeasuredParameterKind::Choice {
     options: &["own_x", "own_y", "own_z", "x", "y", "z"],
 };
 
+/// [`OWN_AXIS`] and the body's own: across and along its footprint.
+const BODY_AXIS: MeasuredParameterKind = MeasuredParameterKind::Choice {
+    options: &["own_x", "own_y", "own_z", "x", "y", "z", "across", "along"],
+};
+
 const PLAN_AXIS: MeasuredParameterKind = MeasuredParameterKind::Choice {
     options: &["x", "y", "own_x", "own_y"],
 };
+const NOT_THE_BODYS: &str = "the placement's axis is not one of the body's own";
+const UNORIENTED: &str = "the footprint has no one long axis";
 pub(super) const NO_GEOMETRY: &str = "the object has no body the service can measure";
 
 /// The members paired as `wall-spacing` pairs them.
@@ -5606,22 +5613,29 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
         parameters: &[MeasuredParameter {
             key: "axis",
             kind: MeasuredParameterKind::Choice {
-                options: &["own_x", "own_y", "own_z"],
+                options: &["own_x", "own_y", "own_z", "along", "across"],
             },
             required: false,
             default: Some("own_x"),
             help: &en_de(
                 "The member's own axis it is swept along: `own_x` for a beam or member \
-                 as placed, `own_z` for a column.",
+                 as placed, `own_z` for a column; or `along` or `across` its footprint, \
+                 whatever its placement.",
                 "Die eigene Achse, entlang der das Bauteil verläuft: `own_x` für einen \
-                 Träger, `own_z` für eine Stütze.",
+                 Träger, `own_z` für eine Stütze; oder längs (`along`) oder quer \
+                 (`across`) zu seinem Grundriss, unabhängig von der Platzierung.",
             ),
         }],
         dimension: Some(QuantityDimension::Length),
-        services: &["vertical-extent", "object-frame"],
+        services: &["vertical-extent", "object-frame", "plan-span"],
         exactness: MeasuredExactness::Measured,
         subject: MeasuredSubject::Object,
-        not_evaluated: &[NO_GEOMETRY, "the placement is not stated exactly"],
+        not_evaluated: &[
+            NO_GEOMETRY,
+            "the placement is not stated exactly",
+            NOT_THE_BODYS,
+            UNORIENTED,
+        ],
         label: &en_de("Length", "Länge"),
         help: &en_de(
             "A member's length: its body's extent along its own sweep axis.",
@@ -7701,12 +7715,17 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
         parameters: &[
             MeasuredParameter {
                 key: "direction",
-                kind: OWN_AXIS,
+                kind: BODY_AXIS,
                 required: false,
                 default: None,
                 help: &en_de(
-                    "The axis the thickness is measured along; this or `face`.",
-                    "Die Achse, entlang der die Dicke gemessen wird; dies oder `face`.",
+                    "The axis the thickness is measured along: the body's own, `across` or \
+                     `along` its footprint, an axis of its placement (`own_x`, `own_y`, \
+                     `own_z`) or a world axis; this or `face`.",
+                    "Die Achse, entlang der die Dicke gemessen wird: die eigene des Körpers, \
+                     quer (`across`) oder längs (`along`) zu seinem Grundriss, eine der \
+                     Platzierung (`own_x`, `own_y`, `own_z`) oder eine Weltachse; dies oder \
+                     `face`.",
                 ),
             },
             MeasuredParameter {
@@ -7723,13 +7742,15 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
             },
         ],
         dimension: Some(QuantityDimension::Length),
-        services: &["vertical-extent", "object-frame"],
+        services: &["vertical-extent", "object-frame", "plan-span"],
         exactness: MeasuredExactness::Measured,
         subject: MeasuredSubject::Object,
         not_evaluated: &[
             NO_GEOMETRY,
             "the body is not closed, so it has no inside",
             "the face is not planar",
+            NOT_THE_BODYS,
+            UNORIENTED,
         ],
         label: &en_de("Thickness", "Dicke"),
         help: &en_de(

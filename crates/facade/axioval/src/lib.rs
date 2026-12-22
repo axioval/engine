@@ -11,8 +11,8 @@
 //! interchange format of packages, reports, tables and meshes. Host compositions
 //! of several adapters come from the host layer: `ifc_geometry` (feature
 //! `ifc-geometry`) meshes IFC bodies and registers them as the Axiolid
-//! geometry services of an IFC session, with `CityJSON` city models
-//! (feature `cityjson`) placed beside them.
+//! geometry services of an IFC session, with city models
+//! (features `citygml` and `cityjson`) placed beside them.
 #![forbid(unsafe_code)]
 
 pub use axioval_engine as engine;
@@ -31,6 +31,8 @@ pub use axioval_bcf_snapshot as bcf_snapshot;
 pub use axioval_binary as binary;
 #[cfg(feature = "city")]
 pub use axioval_city as city;
+#[cfg(feature = "citygml")]
+pub use axioval_citygml as citygml;
 #[cfg(feature = "cityjson")]
 pub use axioval_cityjson as cityjson;
 #[cfg(feature = "ifc-geometry")]

@@ -1,6 +1,7 @@
 //! What the city objects' types are: the vocabulary of `CityJSON` 1.1 and
 //! 2.0, which flattens `CityGML`'s, its abstract classes, and what objects of
-//! a type mean to a check.
+//! a type mean to a check. Three types `CityJSON` has no name for keep
+//! `CityGML`'s: a relief feature, a track and a transportation complex.
 
 use axioval_engine::ObjectNature;
 use axioval_ir::measured::ObjectKind;
@@ -48,11 +49,19 @@ const TYPES: &[(&str, &str, CityRole, Option<ObjectKind>)] = {
         ("OtherConstruction", "", Material, None),
         ("PlantCover", "", Land, SPATIAL),
         ("Railway", "AbstractTransportationSpace", Land, SPATIAL),
+        ("ReliefFeature", "", Land, SPATIAL),
         ("Road", "AbstractTransportationSpace", Land, SPATIAL),
         ("SolitaryVegetationObject", "", Material, PHYSICAL),
         ("TINRelief", "", Land, SPATIAL),
+        ("Track", "AbstractTransportationSpace", Land, SPATIAL),
         (
             "TransportSquare",
+            "AbstractTransportationSpace",
+            Land,
+            SPATIAL,
+        ),
+        (
+            "TransportationComplex",
             "AbstractTransportationSpace",
             Land,
             SPATIAL,

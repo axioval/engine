@@ -88,12 +88,17 @@ pub struct ReferenceSystem {
 impl ReferenceSystem {
     /// The system `name` states: `EPSG:<code>` (or the bare code), an OGC
     /// URN or URL naming one EPSG code, or a compound of a plan and a
-    /// height system (`EPSG:25832+7837`, a compound URN or URL). A known
+    /// height system (`EPSG:25832+7837`, a compound URN or URL), or the
+    /// German surveying authorities' name of ETRS89 / UTM, alone or with a
+    /// height (`urn:adv:crs:ETRS89_UTM32*DE_DHHN2016_NH`). A known
     /// compound code is read as the two systems it joins. `None` for any
     /// other text, never a reading of part of it.
     #[must_use]
     pub fn parse(name: &str) -> Option<Self> {
         let name = folded(name);
+        if let Some(name) = name.strip_prefix("URN:ADV:CRS:") {
+            return surveyed(name);
+        }
         let (first, second) = if let Some(query) =
             opengis(&name).and_then(|path| path.strip_prefix("CRS-COMPOUND?"))
         {
@@ -163,6 +168,30 @@ pub fn height_system(name: &str) -> Option<u32> {
             .iter()
             .find(|(known, _)| *known == bare)
             .map(|(_, code)| *code)
+    })
+}
+
+/// A system by the name the German surveying authorities register,
+/// `ETRS89_UTM<zone>` and, after a `*`, its height system. The easting has no
+/// zone before it, so each is `EPSG:258<zone>`.
+fn surveyed(name: &str) -> Option<ReferenceSystem> {
+    let (plan, height) = match name.split_once('*') {
+        Some((plan, height)) => (plan, Some(height)),
+        None => (name, None),
+    };
+    let zone = plan
+        .strip_prefix("ETRS89_UTM")
+        .and_then(|zone| zone.parse::<u32>().ok())
+        .filter(|zone| (28..=37).contains(zone))?;
+    let height = match height {
+        None => None,
+        Some("DE_DHHN92_NH") => Some(5783),
+        Some("DE_DHHN2016_NH") => Some(7837),
+        Some(_) => return None,
+    };
+    Some(ReferenceSystem {
+        plan: 25_800 + zone,
+        height,
     })
 }
 
@@ -252,6 +281,26 @@ mod tests {
         }
         assert_eq!(codes("EPSG:7415"), Some((28992, Some(5709))));
         assert_eq!(codes("EPSG:5555+7837"), None);
+    }
+
+    #[test]
+    fn the_surveying_authorities_names_are_read() {
+        assert_eq!(codes("urn:adv:crs:ETRS89_UTM32"), Some((25832, None)));
+        assert_eq!(
+            codes("urn:adv:crs:ETRS89_UTM33*DE_DHHN2016_NH"),
+            Some((25833, Some(7837)))
+        );
+        assert_eq!(
+            codes("urn:adv:crs:ETRS89_UTM32*DE_DHHN92_NH"),
+            Some((25832, Some(5783)))
+        );
+        for name in [
+            "urn:adv:crs:ETRS89_UTM32*DE_DHHN12_NOH",
+            "urn:adv:crs:DE_DHDN_3GK4*DE_DHHN92_NH",
+            "urn:adv:crs:ETRS89_UTM99",
+        ] {
+            assert_eq!(codes(name), None, "{name}");
+        }
     }
 
     #[test]

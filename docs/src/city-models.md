@@ -2,8 +2,8 @@
 
 Planning checks ask what stands around a building: how far the neighbours
 are, whether a crane reaches over them, how a parcel lies. The surroundings
-come as a city model, so the engine reads **CityJSON** 1.1 and 2.0 files as
-sources of a check, beside the IFC models:
+come as a city model, so the engine reads **CityJSON** 1.1 and 2.0 and
+**CityGML** 2.0 files as sources of a check, beside the IFC models:
 
 ```bash
 axioval check --model building.ifc:architecture --model district.city.json:context \
@@ -11,15 +11,18 @@ axioval check --model building.ifc:architecture --model district.city.json:conte
 ```
 
 Every city object (a building, a building part, a parcel, a road) is an
-object of its own source, `cityjson:district.city.json/<id>`, and rules
-select, read and measure it as any other. CityGML is not read.
+object of its own source, `cityjson:district.city.json/<id>` or
+`citygml:district.gml/<id>`, and rules select, read and measure it as any
+other. The two formats state one conceptual model, so a building is the same
+object with the same measurements in either; what differs is told under
+[CityGML](#citygml).
 
 ## What an object states
 
 - Its **kind** is its CityJSON type (`Building`, `LandUse`). A package binds
   concepts to types and attributes in the type system
-  `https://www.cityjson.org/schemas/cityobjects`, one for both versions,
-  which name the same objects. The abstract classes `AbstractCityObject`,
+  `https://www.cityjson.org/schemas/cityobjects`, one for every format and
+  version, which name the same objects. The abstract classes `AbstractCityObject`,
   `AbstractBuilding`, `AbstractBridge`, `AbstractTunnel` and
   `AbstractTransportationSpace` select their subtypes. What an extension's
   type (`+NoiseBarrier`) is of is unknown, so a selection by class leaves it
@@ -37,19 +40,56 @@ is then not evaluated for that source, once per rule (see [Concept
 binding](./concept-binding.md)). Declare disciplines, as above, and scope the
 rule to its own.
 
-A malformed file is refused as a whole, by name and place: more than 256 MiB,
-another version, two objects with one id, a parent or child that is no
+A malformed CityJSON file is refused as a whole, by name and place: more than
+256 MiB, another version, two objects with one id, a parent or child that is no
 object, an object that is its own ancestor, an index past the vertices, a
 ring of fewer than three vertices, a scale that is not positive.
+
+## CityGML
+
+A CityGML 2.0 document is read into the same objects, named as CityJSON names
+them (`Room` is a `BuildingRoom`, `HollowSpace` a `TunnelHollowSpace`, an
+interior installation a `BuildingInstallation`). Three types CityJSON has no
+name for keep their own: `ReliefFeature`, `Track` and `TransportationComplex`.
+
+- **Bounding surfaces.** Walls, roofs, doors, windows and traffic areas are no
+  objects. Their faces are the object's at their level of detail, unless a
+  geometry of its own already states them, as a solid does that refers to its
+  walls.
+- **References.** `xlink:href` is followed within the document. A group's
+  members and a part stated elsewhere are related as if nested.
+- **Attributes.** Simple properties are attributes under their local names,
+  repeated ones a list. `measuredHeight` and every other measure is a quantity
+  in its `uom`, `storeysAboveGround` and `yearOfConstruction` are whole
+  numbers. A generic attribute goes by its `name`, one in a
+  `genericAttributeSet` in the property set of that name. A measure in an
+  unknown unit is not evaluated, never read as a number.
+- **Identity.** An object goes by its `gml:id`. One without is named by its
+  place in the document (`/cityObjectMember[3]/Building[1]`), and `integrity`
+  warns of it (`citygml.object-without-id`): another export may number it
+  differently.
+- **Not read:** a shape in a library file, a ring of curves, geometry an
+  extension states in its own terms. Such an object is unmeasured. Of a
+  terrain, only the `TINRelief` is read (`citygml.relief-not-read`).
+
+A document is refused as a whole, by name, when it declares a document type
+(so no entity is ever declared, fetched or expanded), nests elements more than
+256 deep, states two reference systems, refers to an element that is not there
+or to another file, or holds a reference leading back to itself, a ring that
+does not end where it starts, two elements with one id, or references that
+would multiply its faces beyond eight for each of its elements.
 
 ## Where it stands
 
 With `--geometry`, a city model is placed in the coordinates of the first IFC
 model. The two meet on the map, and only there: the IFC model's map
-conversion (`IfcMapConversion` onto an `IfcProjectedCRS`) and the city model's
-`referenceSystem` must both name **one plan system by its EPSG code**. A
+conversion (`IfcMapConversion` onto an `IfcProjectedCRS`) and the reference
+system the city model states (CityJSON's `referenceSystem`, CityGML's
+`srsName`) must both name **one plan system by its EPSG code**. A
 compound code is read as the systems it joins, so `EPSG:7415` and
-`EPSG:28992` name one plan. The conversion's offset, turn and scale are
+`EPSG:28992` name one plan. The German surveying authorities' names of ETRS89
+/ UTM (`urn:adv:crs:ETRS89_UTM32*DE_DHHN2016_NH`) are read as the codes they
+stand for. The conversion's offset, turn and scale are
 applied. No coordinate is converted from one reference system into another.
 
 The city model is not placed, and all its objects are unmeasured with the
@@ -121,4 +161,5 @@ Textures and materials, points and lines (terrain intersections among them)
 and semantic surfaces are not read; `integrity` warns of the first two
 (`cityjson.appearance-not-read`, `cityjson.points-and-lines-not-read`), of an
 extension's types (`cityjson.extension-type`), and of a parent and child only
-one of which names the other (`cityjson.one-sided-relation`).
+one of which names the other (`cityjson.one-sided-relation`). A CityGML
+source's codes begin with `citygml.` instead.

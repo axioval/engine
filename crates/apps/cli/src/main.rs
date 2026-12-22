@@ -48,7 +48,7 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 use axioval::ifc_geometry as geometry;
 
 use axioval::{
-    bcf, bcf_snapshot, cityjson,
+    bcf, bcf_snapshot, citygml, cityjson,
     engine::{
         DisciplineMap, DisciplineOrigin, DisciplineRule, EvidenceSession, ExecutionPlan,
         GeometryDemand, IntegritySeverity, LocationMethod, LocationPolicy,
@@ -317,7 +317,7 @@ struct CheckArgs {
     /// unmeasured. Off by default.
     #[arg(long, requires = "geometry")]
     declare_shared_frame: bool,
-    /// With `--geometry`, the level of detail the objects of `CityJSON` models
+    /// With `--geometry`, the level of detail the objects of city models
     /// are measured at: `2` for the finest of level 2, `2.2` for exactly
     /// that one. An object stating none of it is unmeasured. The highest
     /// level each object states unless given.
@@ -2660,7 +2660,7 @@ fn sources(models: &[ModelArg]) -> Result<(EvidenceSession, geometry::ModelBytes
 }
 
 /// Imports the model at `path`, a STEP file, an ifcZIP archive or a
-/// `CityJSON` city model, as the
+/// `CityJSON` or `CityGML` city model, as the
 /// source `document`, by default its file name, so a report does not depend
 /// on where the file was checked from. An archive's source is named by the
 /// archive and its model member (`m.ifczip/m.ifc`).
@@ -2692,6 +2692,11 @@ pub(crate) fn import(
     };
     if cityjson::is_city_json(&content) {
         let session = cityjson::import_city_json_session(document, &content)
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+        return Ok((session, content));
+    }
+    if citygml::is_city_gml(&content) {
+        let session = citygml::import_city_gml_session(document, &content)
             .map_err(|error| format!("{}: {error}", path.display()))?;
         return Ok((session, content));
     }

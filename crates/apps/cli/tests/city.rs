@@ -18,6 +18,8 @@ const FIXTURES: &str = concat!(
 
 struct Case {
     dir: PathBuf,
+    /// The city model's file name.
+    city: &'static str,
 }
 
 impl Case {
@@ -25,7 +27,10 @@ impl Case {
         let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        Self { dir }
+        Self {
+            dir,
+            city: "city.city.json",
+        }
     }
 
     fn write(&self, name: &str, contents: &str) {
@@ -104,7 +109,7 @@ impl Case {
         let output = Command::new(env!("CARGO_BIN_EXE_axioval"))
             .current_dir(&self.dir)
             .arg("check")
-            .args(["--model", "model.ifc", "--model", "city.city.json"])
+            .args(["--model", "model.ifc", "--model", self.city])
             .args(["--definitions", "definitions.json"])
             .args(["--ruleset", "ruleset.json"])
             .args(["--geometry", "--report", saved.to_str().unwrap()])
@@ -359,6 +364,126 @@ fn without_one_map_no_distance_across_the_models_is_evaluated() {
             let why = unmeasured[0]["reason"].as_str().unwrap();
             assert!(why.contains(reason), "{reason}: {why}");
         }
+    }
+}
+
+/// [`neighbour`] as `CityGML`, and `attributes` within the building.
+fn neighbour_gml(crs: &str, content: &str) -> String {
+    let file: Value = serde_json::from_str(&neighbour(Some(crs))).unwrap();
+    let written = |index: &Value| {
+        let vertex = &file["vertices"][usize::try_from(index.as_u64().unwrap()).unwrap()];
+        [EAST, NORTH, ABOVE]
+            .iter()
+            .enumerate()
+            .map(|(axis, base)| {
+                #[allow(clippy::cast_possible_truncation)]
+                let mm = vertex[axis].as_i64().unwrap() + (base * 1000.0) as i64;
+                format!("{}.{:03}", mm / 1000, mm % 1000)
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let shell = &file["CityObjects"]["N1"]["geometry"][0]["boundaries"][0];
+    let mut faces = String::new();
+    for face in shell.as_array().unwrap() {
+        let ring = face[0].as_array().unwrap();
+        let positions: Vec<String> = ring.iter().chain(ring.first()).map(written).collect();
+        let _ = write!(
+            faces,
+            "<gml:surfaceMember><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList>{}\
+             </gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember>",
+            positions.join(" ")
+        );
+    }
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+         <CityModel xmlns=\"http://www.opengis.net/citygml/2.0\" \
+         xmlns:bldg=\"http://www.opengis.net/citygml/building/2.0\" \
+         xmlns:gml=\"http://www.opengis.net/gml\" xmlns:xlink=\"http://www.w3.org/1999/xlink\">\
+         <cityObjectMember><bldg:Building gml:id=\"N1\">{content}\
+         <bldg:storeysAboveGround>2</bldg:storeysAboveGround>\
+         <bldg:lod2Solid><gml:Solid srsName=\"{crs}\"><gml:exterior><gml:CompositeSurface>{faces}\
+         </gml:CompositeSurface></gml:exterior></gml:Solid></bldg:lod2Solid>\
+         </bldg:Building></cityObjectMember></CityModel>"
+    )
+}
+
+/// #543, done when: the same buildings as `CityGML` and `CityJSON` give the
+/// same distances and findings.
+#[test]
+fn a_neighbour_is_one_finding_in_either_format() {
+    let mut case = Case::new("city-formats");
+    case.write("model.ifc", &wall(DHHN2016));
+    case.write("city.city.json", &neighbour(Some(COMPOUND)));
+    case.write("city.gml", &neighbour_gml(COMPOUND, ""));
+    for projection in ["horizontal", "minimum_3d"] {
+        for minimum in [2.999, 3.0, 3.001, 4.999, 5.0, 5.001] {
+            let mut run = |city: &'static str, key: &str| {
+                case.city = city;
+                let (output, result) = case.boundary_distance(minimum, projection, &[]);
+                // Alike but for the source's own name, and the finding's id,
+                // which derives from it.
+                let report = result["report"]
+                    .to_string()
+                    .replace(city, "city")
+                    .replace(key, "format");
+                let mut report: Value = serde_json::from_str(&report).unwrap();
+                for finding in report["findings"].as_array_mut().unwrap() {
+                    finding.as_object_mut().unwrap().remove("id");
+                }
+                let placed = result["geometry"]["placed_sources"][0].clone();
+                (output.status.code(), report, placed)
+            };
+            let (json_code, json, json_placed) = run("city.city.json", "cityjson");
+            let (gml_code, gml, gml_placed) = run("city.gml", "citygml");
+            assert!(matches!(json_code, Some(0 | 3 | 4)), "{json:#}");
+            assert_eq!(json_code, gml_code, "{minimum}: {gml:#}");
+            assert_eq!(json, gml, "{projection} {minimum}");
+            assert_eq!(json_placed["height_system"], gml_placed["height_system"]);
+        }
+    }
+}
+
+/// #543, done when: an external entity, a reference cycle and mixed reference
+/// systems are refused by name, before anything is checked.
+#[test]
+fn a_hostile_or_contradictory_gml_is_refused_by_name() {
+    let mut case = Case::new("city-gml-refused");
+    case.city = "city.gml";
+    case.write("model.ifc", &wall(DHHN2016));
+    let good = neighbour_gml(COMPOUND, "");
+    let cycle = "<bldg:lod1MultiSurface><gml:MultiSurface gml:id=\"m\">\
+                 <gml:surfaceMember xlink:href=\"#m\"/></gml:MultiSurface></bldg:lod1MultiSurface>";
+    let other =
+        "<bldg:lod1MultiSurface><gml:MultiSurface srsName=\"EPSG:25833\"/></bldg:lod1MultiSurface>";
+    for (file, why) in [
+        (
+            good.replacen(
+                "?>",
+                "?><!DOCTYPE m [<!ENTITY e SYSTEM \"file:///etc/hostname\">]>",
+                1,
+            ),
+            "declares a document type",
+        ),
+        (
+            neighbour_gml(COMPOUND, cycle),
+            "a reference leads from `m` back to itself",
+        ),
+        (neighbour_gml(COMPOUND, other), "mixes reference systems"),
+        (
+            good.replace("/2.0\"", "/1.0\""),
+            "CityGML version 1.0 is not read",
+        ),
+    ] {
+        case.write("city.gml", &file);
+        let (output, result) = case.boundary_distance(1.0, "horizontal", &[]);
+        assert_eq!(output.status.code(), Some(1), "{why}");
+        assert_eq!(result, Value::Null);
+        let message = stderr(&output);
+        assert!(
+            message.contains("city.gml") && message.contains(why),
+            "{message}"
+        );
     }
 }
 

@@ -115,8 +115,10 @@ benchmark) is its first consumer.
   and `a_tessellated_copy_is_confirmed…` pin it end to end. Each object's model is looked up by its source, spatial
   trees are built per source, and every service is bound to all snapshots.
   Never key anything on a bare local id: two files share `#10`.
-- City models (`src/city.rs`, #192): a source whose bytes are JSON is a
-  CityJSON model. It parses to an empty IFC model with unresolvable units, so
+- City models (`src/city.rs`, #192): a source whose bytes are JSON or
+  XML of a CityGML namespace (`city::is_city`) is a city model, read into
+  `axioval-city`'s `CityModel` whatever its format; nothing past `read` asks
+  which. It parses to an empty IFC model with unresolvable units, so
   every reader of IFC facts finds none, and `Cities` places and meshes its
   objects in one pass of its own, each ending in one state too. The
   reference is the first IFC model with bytes, else the first city model. A

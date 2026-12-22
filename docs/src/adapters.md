@@ -660,9 +660,11 @@ measures the bodies, and the host composes the two (see
 city objects under their ids, attributes as properties, parents and children
 as relationships, and the identity onto the reference system the file names as
 coordinate system. `axioval-cityjson` reads CityJSON 1.1 and 2.0 into it
-(`import_city_json_session`). Neither depends on an IFC crate or a geometry
+(`import_city_json_session`) and `axioval-citygml` CityGML 2.0
+(`import_city_gml_session`), so a building is one object whichever encoding it
+came in. None depends on an IFC crate or a geometry
 kernel. A host that measures a city model reads the same bytes with
-`read_city_json` and takes each object's polygons at a level of detail from
+`read_city_json` or `read_city_gml` and takes each object's polygons at a level of detail from
 `CityModel::shape`, each coordinate computed on decimals and rounded once; `axioval-host-ifc-axiolid` meshes them and places them beside
 the IFC models. See [City models beside a model](./city-models.md).
 

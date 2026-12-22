@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 STAGING = ROOT / "staging"
-EXPECTED_MEMBERS = 22
+EXPECTED_MEMBERS = 23
 
 
 def failures() -> list[str]:

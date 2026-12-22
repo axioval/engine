@@ -1,9 +1,9 @@
 //! City models placed beside the IFC models and meshed (#192).
 //!
-//! A `CityJSON` source states its geometry in map coordinates, an IFC model
-//! in its own. The two meet only on the map: a city model is placed where
-//! the IFC model's map conversion and the city model's `referenceSystem`
-//! name one plan system by its EPSG code, and nowhere else. No coordinate is
+//! A city model, `CityJSON` or `CityGML`, states its geometry in map
+//! coordinates, an IFC model in its own. The two meet only on the map: a city
+//! model is placed where the IFC model's map conversion and the reference
+//! system the city model names are one plan system by its EPSG code, and nowhere else. No coordinate is
 //! converted from one reference system into another.
 //!
 //! **Placement.** A map point `(E, N, H)` is the reference model's
@@ -76,14 +76,23 @@ pub struct PlacedSource {
 /// than this many metres.
 const ANY_HEIGHT: f64 = 1e5;
 
+/// Whether `bytes` are a city model of any format read.
+pub(super) fn is_city(bytes: &[u8]) -> bool {
+    axioval_cityjson::is_city_json(bytes) || axioval_citygml::is_city_gml(bytes)
+}
+
 /// Every city model among `models`, read once.
 pub(super) fn read(models: &ModelBytes) -> Result<BTreeMap<SourceId, CityModel>, String> {
     models
         .iter()
-        .filter(|(_, bytes)| axioval_cityjson::is_city_json(bytes))
+        .filter(|(_, bytes)| is_city(bytes))
         .map(|(source, bytes)| {
-            axioval_cityjson::read_city_json(bytes)
-                .map(|city| (source.clone(), city))
+            let city = if axioval_cityjson::is_city_json(bytes) {
+                axioval_cityjson::read_city_json(bytes).map_err(|error| error.to_string())
+            } else {
+                axioval_citygml::read_city_gml(bytes).map_err(|error| error.to_string())
+            };
+            city.map(|city| (source.clone(), city))
                 .map_err(|error| format!("{}: {error}", source.document))
         })
         .collect()

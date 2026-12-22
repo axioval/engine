@@ -1275,7 +1275,7 @@ fn parse(
         };
         // A city model has no IFC model: `city` meshes its objects, and
         // every reader of IFC facts finds none.
-        if axioval_cityjson::is_city_json(bytes) {
+        if city::is_city(bytes) {
             parsed.insert(
                 source.clone(),
                 Parsed {
@@ -1898,7 +1898,11 @@ pub fn unattached(
     for object in session.project().objects() {
         if bodied(&object.id, &is_a)
             || is_a(&object.id, "IfcOpeningElement")
-            || object.id.source.system == axioval_cityjson::CITYJSON_SOURCE
+            || [
+                axioval_cityjson::CITYJSON_SOURCE,
+                axioval_citygml::CITYGML_SOURCE,
+            ]
+            .contains(&object.id.source.system.as_str())
         {
             report.not_meshed += 1;
         } else {

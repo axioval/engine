@@ -1,0 +1,22 @@
+[package]
+name = "axioval-citygml"
+description = "CityGML semantic source adapter for Axioval"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+# No IFC crate and no geometry kernel: the adapter hands a host the polygons
+# the file states, and a host crate meshes and places them.
+[dependencies]
+axioval-city.workspace = true
+axioval-engine.workspace = true
+axioval-ir.workspace = true
+quick-xml.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

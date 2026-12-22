@@ -22,6 +22,15 @@ All notable changes are documented here. This project follows Semantic Versionin
   `UnavailableIcddContainerReader` and
   `ICDDAssemblyError::IntegrationUnavailable` are gone
   ([#200](https://github.com/axioval/engine/issues/200)).
+- CityGML 2.0 city models as sources of a check, in the new crate
+  `axioval-citygml` (facade feature `citygml`), read into the same objects,
+  attributes, relations and shapes as CityJSON, so a neighbour gives the same
+  distances and findings in either. References between surfaces, implicit
+  geometries and measures with units are read. A document that declares a
+  document type, mixes reference systems or holds a reference leading back to
+  itself is refused by name. `ReferenceSystem` reads the German surveying
+  authorities' names of ETRS89 / UTM
+  ([#543](https://github.com/axioval/engine/issues/543)).
 - CityJSON 1.1 and 2.0 city models as sources of a check, in the new crate
   `axioval-cityjson` (facade feature `cityjson`), over `axioval-city`, which
   every city model format shares: city objects with their

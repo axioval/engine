@@ -199,7 +199,7 @@ fn check(geometry: &Stated, vertices: usize, templates: Option<usize>) -> Result
             .try_for_each(|index| within(*index))
     };
     match &geometry.kind {
-        StatedKind::Pointwise => Ok(()),
+        StatedKind::Pointwise | StatedKind::Unread(_) => Ok(()),
         StatedKind::Surfaces(surfaces) => polygons(surfaces),
         StatedKind::Solids(solids) => solids.iter().try_for_each(|solid| polygons(solid)),
         StatedKind::Instance { template, at, .. } => {

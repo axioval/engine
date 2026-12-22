@@ -36,8 +36,8 @@ new sibling directory — nothing outside it changes.
   adapter itself: objects, attributes, parents and children, and their
   surfaces as polygons for a host to mesh; no IFC crate and no kernel
   (`SIDELESS_ADAPTERS`).
-- `semantic/cityjson` (`axioval-cityjson`) — CityJSON city models read into
-  it.
+- `semantic/citygml` (`axioval-citygml`) and `semantic/cityjson`
+  (`axioval-cityjson`) — CityGML and CityJSON city models read into it.
 - `geometry/axiolid` (`axioval-axiolid`) — Axiolid geometry adapter.
 - `assembly/icdd` (`axioval-icdd`) — ISO 21597-1 containers, read and
   written: a report's container and its links, the project assembly in one
@@ -121,7 +121,7 @@ for a combined adapter.
 ## facade/ and apps/
 
 - `axioval` — feature-gated facade. One feature per source adapter or sink,
-  named for the format or library it adapts (`ifc`, `cityjson`, `axiolid`, `icdd`, `bcf`,
+  named for the format or library it adapts (`ifc`, `citygml`, `cityjson`, `axiolid`, `icdd`, `bcf`,
   `bcf-api`, `bcf-snapshot`, `xlsx`, `html`), and one per host crate, named
   for what it gives a host (`ifc-geometry`).
 - `cli` (`axioval-cli`) — command-line frontend; takes the geometry bridge

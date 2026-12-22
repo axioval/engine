@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use axioval::icdd::{self, Container, ContainerDocument};
 use axioval::ir::{DefinitionPackage, Project, Report, RuleSetPackage, SourceId};
-use axioval::{bcf, cityjson, engine::QUALIFIED_RULE_SEPARATOR, ifc};
+use axioval::{bcf, citygml, cityjson, engine::QUALIFIED_RULE_SEPARATOR, ifc};
 use clap::{Args, Subcommand};
 
 /// The ontology files of the standard a container may hold copies of.
@@ -113,7 +113,9 @@ impl Parts {
 
     /// The model `content` read as `source`, in `folder` below `models`.
     fn model(&mut self, folder: Option<&str>, source: &SourceId, content: Vec<u8>) {
-        let (filetype, format) = if ifc::is_ifc_xml(&content) {
+        let (filetype, format) = if citygml::is_city_gml(&content) {
+            ("gml", "application/gml+xml")
+        } else if ifc::is_ifc_xml(&content) {
             ("ifcxml", "application/xml")
         } else if cityjson::is_city_json(&content) {
             ("cityjson", "application/city+json")

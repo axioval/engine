@@ -645,6 +645,7 @@ dependencies = [
  "axioval-bcf-snapshot",
  "axioval-binary",
  "axioval-city",
+ "axioval-citygml",
  "axioval-cityjson",
  "axioval-engine",
  "axioval-host-ifc-axiolid",
@@ -757,6 +758,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "axioval-citygml"
+version = "0.10.0"
+dependencies = [
+ "axioval-city",
+ "axioval-engine",
+ "axioval-ir",
+ "quick-xml",
+ "thiserror",
+]
+
+[[package]]
 name = "axioval-cityjson"
 version = "0.10.0"
 dependencies = [
@@ -841,6 +853,7 @@ dependencies = [
  "axiolid-topology",
  "axioval-axiolid",
  "axioval-city",
+ "axioval-citygml",
  "axioval-cityjson",
  "axioval-engine",
  "axioval-ifc",

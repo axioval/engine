@@ -168,6 +168,9 @@ pub enum StatedKind {
         /// An affine matrix, row by row, applied to the template first.
         matrix: [f64; 16],
     },
+    /// A shape the adapter does not read, and why: the object has a body,
+    /// and nothing is known of it.
+    Unread(String),
 }
 
 /// The vertices the geometries of a model index.
@@ -343,6 +346,7 @@ impl Source<'_> {
         match kind {
             StatedKind::Surfaces(surfaces) => !surfaces.is_empty(),
             StatedKind::Solids(solids) => solids.iter().any(|solid| !solid.is_empty()),
+            StatedKind::Unread(_) => true,
             StatedKind::Pointwise | StatedKind::Instance { .. } => false,
         }
     }
@@ -547,9 +551,10 @@ impl CityModel {
                 continue;
             }
             let Some(lod) = source.lod(geometry) else {
-                return Err(Unshaped::Unreadable(
-                    "its geometry states no level of detail".into(),
-                ));
+                return Err(Unshaped::Unreadable(match &geometry.kind {
+                    StatedKind::Unread(why) => why.clone(),
+                    _ => "its geometry states no level of detail".into(),
+                }));
             };
             if lod.major == 0 && !land {
                 footprint = true;
@@ -605,6 +610,7 @@ impl CityModel {
                         pieces.push(solid.finish()?);
                     }
                 }
+                StatedKind::Unread(why) => return Err(why.clone()),
                 StatedKind::Pointwise | StatedKind::Instance { .. } => {}
             }
         }

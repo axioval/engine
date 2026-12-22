@@ -176,8 +176,9 @@ CLI output and exit codes are public automation contracts. Parse packages fail c
 - `check --derived-from DERIVED=ORIGINAL` (#390, with `--geometry`, models by source document, resolved in `geometry_options` after the models are read) sets the bridge's `Options::with_derived_from`, with `--derived-match id|id-or-geometry` and `--derived-tolerance`. The report's `superseded`, the additive `geometry.superseded` (`digest::SupersededRecord`) and `geometry.derived_unmatched`, and the summary's `derived:` line show what was superseded and why the rest stays evaluated; the result's `objects` labels superseded objects too. Without the flag the result is unchanged; an unresolvable declaration fails with status 1 before anything is written.
 - `check --rule-status` records `Report::rules`; the summary lists them bounded by `--top` (rules that did not pass first) and never changes the exit status.
 - `check --rule-timings` (`Runtime::with_rule_timings`, implying `--rule-status`) adds each rule's `timing` to its summary; the summary's `slowest` lists the slowest rules bounded by `--top`. Without the `timing` fields the result equals the `--rule-status` one (`tests/check.rs` pins it); never let a timing change a finding, an identity or the exit status. `--timings` stays stderr only.
-- CityJSON models (#192) are `--model`s like any other, told by their first
-  character (`cityjson::is_city_json`), never by the file name.
+- City models (#192, #543) are `--model`s like any other, told by their
+  content (`cityjson::is_city_json`, `citygml::is_city_gml` before ifcXML's
+  own test), never by the file name.
   `--city-lod` picks the level of detail; `geometry.placed_sources` records
   the map both models name and whether their heights are compared
   (`tests/city.rs`).

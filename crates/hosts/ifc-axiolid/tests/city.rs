@@ -207,17 +207,92 @@ fn city(bodies: &[Vec<[i64; 3]>], missing: &[&[usize]], map: Map) -> String {
     .to_string()
 }
 
+/// [`city`] as `CityGML`: the same buildings, every coordinate written out
+/// and every solid's faces shared with the walls that bound the building.
+fn gml(bodies: &[Vec<[i64; 3]>], missing: &[&[usize]], map: Map) -> String {
+    let written = |[x, y, z]: [i64; 3]| {
+        let translate = map.translate().map(millimetres);
+        [x + translate[0], y + translate[1], z + translate[2]]
+            .map(|mm| {
+                let sign = if mm < 0 { "-" } else { "" };
+                format!("{sign}{}.{:03}", mm.abs() / 1000, mm.abs() % 1000)
+            })
+            .join(" ")
+    };
+    let mut objects = String::new();
+    for (index, body) in bodies.iter().enumerate() {
+        let polygon = |id: &str, face: &[u32; 4]| {
+            let ring: Vec<String> = [0, 1, 2, 3, 0]
+                .map(|at: usize| written(body[face[at] as usize]))
+                .to_vec();
+            format!(
+                "<gml:surfaceMember><gml:Polygon gml:id=\"{id}\"><gml:exterior><gml:LinearRing>\
+                 <gml:posList>{}</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon>\
+                 </gml:surfaceMember>",
+                ring.join(" ")
+            )
+        };
+        let mut walls = String::new();
+        let mut shell = String::new();
+        for (side, face) in FACES.iter().enumerate() {
+            let id = format!("n{index}f{side}");
+            let _ = write!(
+                walls,
+                "<b:boundedBy><b:WallSurface><b:lod1MultiSurface><gml:MultiSurface>{}\
+                 </gml:MultiSurface></b:lod1MultiSurface></b:WallSurface></b:boundedBy>",
+                polygon(&id, face)
+            );
+            let _ = write!(shell, "<gml:surfaceMember xlink:href=\"#{id}\"/>");
+        }
+        let _ = write!(
+            objects,
+            "<cityObjectMember><b:Building gml:id=\"n{index}\"><b:lod1Solid><gml:Solid>\
+             <gml:exterior><gml:CompositeSurface>{shell}</gml:CompositeSurface></gml:exterior>\
+             </gml:Solid></b:lod1Solid>{walls}</b:Building></cityObjectMember>"
+        );
+        if let Some(missing) = missing.get(index) {
+            let open: String = FACES
+                .iter()
+                .enumerate()
+                .filter(|(side, _)| !missing.contains(side))
+                .map(|(side, face)| polygon(&format!("o{index}f{side}"), face))
+                .collect();
+            let _ = write!(
+                objects,
+                "<cityObjectMember><b:Building gml:id=\"o{index}\"><b:lod1MultiSurface>\
+                 <gml:MultiSurface>{open}</gml:MultiSurface></b:lod1MultiSurface></b:Building>\
+                 </cityObjectMember>"
+            );
+        }
+    }
+    format!(
+        "<CityModel xmlns=\"http://www.opengis.net/citygml/2.0\" \
+         xmlns:b=\"http://www.opengis.net/citygml/building/2.0\" \
+         xmlns:gml=\"http://www.opengis.net/gml\" xmlns:xlink=\"http://www.w3.org/1999/xlink\">\
+         <gml:boundedBy><gml:Envelope srsName=\"urn:adv:crs:ETRS89_UTM32*DE_DHHN2016_NH\"/>\
+         </gml:boundedBy>{objects}</CityModel>"
+    )
+}
+
 fn attached(ifc: &str, city: &str) -> (EvidenceSession, GeometryReport) {
+    let (system, city_session) = if city.starts_with('<') {
+        (
+            "citygml",
+            axioval_citygml::import_city_gml_session("c.city", city.as_bytes()).unwrap(),
+        )
+    } else {
+        (
+            "cityjson",
+            axioval_cityjson::import_city_json_session("c.city", city.as_bytes()).unwrap(),
+        )
+    };
     let members = [
         axioval_ifc::import_ifc_session("m.ifc", ifc.as_bytes()).unwrap(),
-        axioval_cityjson::import_city_json_session("c.city.json", city.as_bytes()).unwrap(),
+        city_session,
     ];
     let bytes: ModelBytes = [
         (SourceId::new("ifc-step", "m.ifc").unwrap(), ifc.into()),
-        (
-            SourceId::new("cityjson", "c.city.json").unwrap(),
-            city.into(),
-        ),
+        (SourceId::new(system, "c.city").unwrap(), city.into()),
     ]
     .into();
     attach(
@@ -237,7 +312,7 @@ fn wall(number: usize) -> ObjectId {
 }
 
 fn building(id: impl Into<String>) -> ObjectId {
-    ObjectId::new(SourceId::new("cityjson", "c.city.json").unwrap(), id).unwrap()
+    ObjectId::new(SourceId::new("cityjson", "c.city").unwrap(), id).unwrap()
 }
 
 fn measured(
@@ -250,6 +325,25 @@ fn measured(
         .measure_distance(&request)
         .unwrap()
         .interval_metres()
+}
+
+/// Whether both formats' session give every building the same distances to
+/// wall `#100`, to the last bit.
+fn alike(json: &EvidenceSession, gml: &EvidenceSession, buildings: &[String]) {
+    let [json, gml] =
+        [json, gml].map(|session| session.service::<ProximityServiceHandle>().unwrap());
+    let written = SourceId::new("citygml", "c.city").unwrap();
+    for name in buildings {
+        for projection in [
+            ProximityProjection::Minimum3d,
+            ProximityProjection::Horizontal,
+        ] {
+            let one = measured(json, (&wall(100), &building(name)), projection);
+            let other = ObjectId::new(written.clone(), name).unwrap();
+            let two = measured(gml, (&wall(100), &other), projection);
+            assert_eq!(one, two, "{name}");
+        }
+    }
 }
 
 /// The distance between two convex quadrilaterals, zero where they meet:
@@ -336,7 +430,12 @@ fn every_distance_holds_the_one_computed_on_the_map() {
                     blocks.iter().map(|block| vertices(block, map)).collect();
                 let mut twins = vec![subject];
                 twins.extend(&blocks);
-                let (session, report) = attached(&ifc(&twins, map), &city(&bodies, &[], map));
+                let model = ifc(&twins, map);
+                let (session, report) = attached(&model, &city(&bodies, &[], map));
+                let (written, again) = attached(&model, &gml(&bodies, &[], map));
+                assert_eq!(report.unmeasured, again.unmeasured);
+                let names: Vec<String> = (0..bodies.len()).map(|i| format!("n{i}")).collect();
+                alike(&session, &written, &names);
                 assert_eq!(report.unmeasured, [], "{map:?}");
                 assert_eq!(report.placed_sources[0].height_system, Some(7837));
                 let service = session.service::<ProximityServiceHandle>().unwrap();
@@ -434,7 +533,13 @@ fn an_open_buildings_distance_holds_the_whole_ones() {
     let missing: Vec<&[usize]> = (0..blocks.len())
         .map(|i| choices[i % choices.len()])
         .collect();
-    let (session, report) = attached(&ifc(&[subject], map), &city(&bodies, &missing, map));
+    let model = ifc(&[subject], map);
+    let (session, report) = attached(&model, &city(&bodies, &missing, map));
+    let (written, _) = attached(&model, &gml(&bodies, &missing, map));
+    let names: Vec<String> = (0..bodies.len())
+        .flat_map(|i| [format!("n{i}"), format!("o{i}")])
+        .collect();
+    alike(&session, &written, &names);
     assert_eq!(report.unmeasured, []);
     assert_eq!(
         report.model_data.len(),
@@ -484,7 +589,7 @@ fn a_placed_model_answers_the_reference_models_conversion() {
     );
     let service = session.service::<CoordinateSystemServiceHandle>().unwrap();
     let system = service
-        .coordinate_system(&SourceId::new("cityjson", "c.city.json").unwrap())
+        .coordinate_system(&SourceId::new("cityjson", "c.city").unwrap())
         .unwrap();
     let placed = MapPlacement::of(&system, Some("EPSG:25832")).unwrap();
     let [east, north] = placed.to_map([10.0, 0.0]);

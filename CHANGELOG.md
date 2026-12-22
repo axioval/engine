@@ -86,6 +86,14 @@ All notable changes are documented here. This project follows Semantic Versionin
   certified bound stays behind the object, outside the sector or below the
   greatest angle measured; one that may rise higher is still refused by
   name ([#507](https://github.com/axioval/engine/issues/507)).
+- A stair flight whose mesh carries rounding of a few nanometres keeps its
+  width, and one whose treads are off level by it keeps every measure. Where
+  the strict reading refuses the flight or leaves a tread without sides, it is
+  read again as rounded to single precision (`D / 2²³` per corner, `D` the
+  diagonal of the flight's box, at most 1 µm; never the precision the model
+  states), and its goings, widths, landings and handrails widen by that bound,
+  so none is exact and a tread skewed by more still has no width
+  ([#516](https://github.com/axioval/engine/issues/516)).
 - `levels_above`, `levels_below` and `storey_end` (and `slab-contact`'s
   storey skipping) read the storeys' `Elevation` attribute through the
   property concept whose external name is `Elevation`, as rule properties

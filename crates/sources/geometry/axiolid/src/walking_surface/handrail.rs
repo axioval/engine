@@ -52,7 +52,7 @@ use axioval_engine::{
 use axioval_ir::{Evidence, ObjectId};
 
 use super::{
-    AxiolidWalkingSurfaceService, PlanFrame, edge_counts, interval, plan_cross, rectangle,
+    AxiolidWalkingSurfaceService, PlanFrame, edge_counts, interval, plan_cross, rounded_rectangle,
 };
 use crate::flight::TreadFrame;
 use crate::geometry::{Triangle, mesh_extent};
@@ -84,6 +84,9 @@ pub(super) struct Pitch {
     /// Whether the line starts and ends where the stretch does, so a rail's
     /// rise beyond them is measured.
     ends: (bool, bool),
+    /// How far `direction` may lie off the one the flight's corners stood
+    /// for before they were rounded ([`TreadFrame::tilt`]).
+    tilt: f64,
 }
 
 fn middle(value: ElevationInterval) -> f64 {
@@ -109,7 +112,14 @@ impl Pitch {
             after: None,
             window: (f64::NEG_INFINITY, f64::INFINITY),
             ends: (true, true),
+            tilt: 0.0,
         }
+    }
+
+    /// The line along a direction that may lie `tilt` radians off.
+    fn tilted(mut self, tilt: f64) -> Self {
+        self.tilt = tilt;
+        self
     }
 
     /// The line through the middles of its points, dropping any that does
@@ -339,6 +349,16 @@ struct Part {
     /// Its first and last tread, by index.
     treads: (usize, usize),
     sides: (ElevationInterval, ElevationInterval),
+    /// The most any of its treads' frames may lie off ([`TreadFrame::tilt`]).
+    tilt: f64,
+}
+
+/// The most any of `frames` may lie off ([`TreadFrame::tilt`]).
+fn most_tilt(frames: &[Option<TreadFrame>]) -> f64 {
+    frames
+        .iter()
+        .flatten()
+        .fold(0.0, |most, frame| most.max(frame.tilt))
 }
 
 /// A turning flight's parts, bottom to top: its runs of consecutive treads
@@ -366,6 +386,7 @@ fn parts(frames: &[Option<TreadFrame>]) -> Result<Vec<Part>, WalkingSurfaceError
                 direction,
                 treads: (first, last),
                 sides: outermost(&sides).ok_or(WalkingSurfaceError::InvalidMeasurement)?,
+                tilt: most_tilt(&frames[first..=last]),
             })
         })
         .collect()
@@ -380,6 +401,7 @@ type Located = Option<([f64; 3], [f64; 3])>;
 pub(super) fn flight_pitch(
     subject: &ObjectId,
     flight: &TreadFlight,
+    frames: &[Option<TreadFrame>],
 ) -> Result<Pitch, WalkingSurfaceError> {
     let WalkingLine::Straight(direction) = flight.walking_line() else {
         return Err(WalkingSurfaceError::InvalidMeasurement);
@@ -399,7 +421,7 @@ pub(super) fn flight_pitch(
     let sides = sides
         .and_then(|sides| outermost(&sides))
         .ok_or_else(|| unmeasured(subject))?;
-    Ok(Pitch::straight(*direction, points, sides))
+    Ok(Pitch::straight(*direction, points, sides).tilted(most_tilt(frames)))
 }
 
 fn unmeasured(subject: &ObjectId) -> WalkingSurfaceError {
@@ -441,7 +463,7 @@ impl AxiolidWalkingSurfaceService {
                 if flight.walking_line().is_turning() {
                     return self.turning_handrails(request, &flight, &frames);
                 }
-                flight_pitch(subject, &flight)?
+                flight_pitch(subject, &flight, &frames)?
             }
             WalkingStretch::Run(index) => self.run_pitch(subject, index)?,
         };
@@ -516,6 +538,7 @@ impl AxiolidWalkingSurfaceService {
     /// flight. A rail near the flight must fill a rectangle along exactly
     /// one part's direction, longer along it than across, within the reach
     /// of that part's sides and on one side of its middle.
+    #[allow(clippy::too_many_lines)]
     fn assign(
         &self,
         rail: &ObjectId,
@@ -566,7 +589,7 @@ impl AxiolidWalkingSurfaceService {
                         || mapped.iter().all(|corner| corner[axis] > to + slack)
                 });
             if !apart {
-                candidates.push((index, frame));
+                candidates.push((index, frame, part.tilt));
             }
         }
         if candidates.is_empty() {
@@ -592,8 +615,10 @@ impl AxiolidWalkingSurfaceService {
             .copied()
             .collect();
         let mut along = Vec::new();
-        for (index, frame) in candidates {
-            let Some([(start, end), (left, right)]) = rectangle(&upward, &frame, 0.0)? else {
+        for (index, frame, tilt) in candidates {
+            let Some(([(start, end), (left, right)], _)) =
+                rounded_rectangle(&upward, &frame, tilt)?
+            else {
                 continue;
             };
             let length = end.lower_metres() - start.upper_metres();
@@ -697,6 +722,8 @@ impl AxiolidWalkingSurfaceService {
         let Some(found) = self.rail(rail, stretch)? else {
             return Ok(None);
         };
+        // A rail measured as rounded lies as far off as a tessellated one.
+        let deviation = deviation + found.slack;
         let (start, end) = (found.start, found.end);
         let (left, right) = found.across;
         let along = end.upper_metres() + deviation >= strip.0.0
@@ -758,7 +785,8 @@ impl AxiolidWalkingSurfaceService {
             })
             .copied()
             .collect();
-        let Some([(start, end), across]) = rectangle(&upward, frame, 0.0)? else {
+        let Some(([(start, end), across], slack)) = rounded_rectangle(&upward, frame, pitch.tilt)?
+        else {
             return Err(WalkingSurfaceError::Unsupported(format!(
                 "rail {rail} does not run straight along {subject}: its plan is no rectangle \
                  along the walking direction"
@@ -828,6 +856,7 @@ impl AxiolidWalkingSurfaceService {
                 .1
                 .then(|| beyond((last.0, last.0 + extension)))
                 .flatten(),
+            slack,
         }))
     }
 }
@@ -1051,6 +1080,7 @@ fn side_pitch(
         before: (first > 0).then(|| treads[first - 1].elevation()),
         after,
         window: extent(soup, &frame),
+        tilt: part.tilt,
         ends: (
             index == 0 && first == 0,
             index + 1 == parts.len() && last + 1 == count,
@@ -1144,4 +1174,6 @@ struct RailFound {
     scale: f64,
     bottom_rise: Option<(f64, f64)>,
     top_rise: Option<(f64, f64)>,
+    /// How far its corners may lie off, read as rounded; zero read strictly.
+    slack: f64,
 }

@@ -254,14 +254,14 @@ impl AxiolidWalkingSurfaceService {
         let subject = request.subject();
         let pitch: Pitch = match request.stretch() {
             WalkingStretch::Flight => {
-                let (flight, _) = self.framed_flight(subject)?;
+                let (flight, frames) = self.framed_flight(subject)?;
                 if flight.walking_line().is_turning() {
                     return Err(WalkingSurfaceError::Unsupported(format!(
                         "{subject} is a turning flight, whose clear width across its winders is \
                          not measured"
                     )));
                 }
-                flight_pitch(subject, &flight)?
+                flight_pitch(subject, &flight, &frames)?
             }
             WalkingStretch::Run(index) => self.run_pitch(subject, index)?,
         };

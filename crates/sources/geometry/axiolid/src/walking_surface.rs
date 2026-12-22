@@ -67,7 +67,7 @@ use axioval_engine::{
 };
 use axioval_ir::{Evidence, ObjectId};
 
-use crate::flight::TreadFrame;
+use crate::flight::{TreadFrame, plan_diagonal};
 use crate::geometry::{AxiolidGeometry, Triangle, mesh_extent, triangles};
 
 /// Mesh audit tolerance, as tight as the other services'.
@@ -95,6 +95,67 @@ const HEADROOM_MARGIN: f64 = 1e-9;
 /// and still meet it: the rounding two objects' placements leave, not a
 /// modelling gap.
 pub const LANDING_REACH: f64 = 1e-6;
+
+/// Half a unit in the last place of a single-precision number, relative to
+/// the power of two at or below it: the most rounding to one moves a value.
+const SINGLE_ROUNDING: f64 = 1.0 / 16_777_216.0;
+
+/// The most, in metres, a corner may be taken as rounded off whatever the
+/// size of its body, so that no skew anyone could see is ever rounding.
+const MOST_ROUNDING: f64 = STRAIGHT_TOLERANCE;
+
+/// How far a corner of a body may lie, in any direction, from where it was
+/// before its coordinates were rounded to single precision about the body
+/// itself (#516).
+///
+/// A tool keeping coordinates of magnitude `m` in single precision moves
+/// each by at most `2⁻²⁴ m`, half a unit in the last place; a body modelled
+/// about its own origin has none larger than its extent, taken here as the
+/// diagonal `D` of its box, which no placement changes. All three
+/// coordinates move a corner by at most `√3` of that, taken as two:
+/// `D / 2²³`, 0.2 µm for a flight 1.5 m across. Rounding about an origin
+/// far from the body moves corners farther and is not covered: such a body
+/// stays as unmeasured as it was. Never more than [`MOST_ROUNDING`].
+pub(crate) fn coordinate_rounding<'p>(points: impl Iterator<Item = &'p Point3>) -> f64 {
+    let (min, max) = points.fold(
+        ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]),
+        |(mut min, mut max), point| {
+            for (axis, value) in point.to_array().into_iter().enumerate() {
+                min[axis] = min[axis].min(value);
+                max[axis] = max[axis].max(value);
+            }
+            (min, max)
+        },
+    );
+    let [x, y, z] = [0, 1, 2].map(|axis| (max[axis] - min[axis]).max(0.0));
+    (2.0 * SINGLE_ROUNDING * x.hypot(y).hypot(z)).min(MOST_ROUNDING)
+}
+
+/// The rectangle `faces` fill along `frame`, read strictly first; else as
+/// corners rounded to single precision ([`coordinate_rounding`]) along a
+/// direction known only within `tilt` radians. Every side is widened by the
+/// slack both leave, returned with it; zero for a strict one.
+fn rounded_rectangle(
+    faces: &[Triangle],
+    frame: &PlanFrame,
+    tilt: f64,
+) -> Result<Option<(Rectangle, f64)>, WalkingSurfaceError> {
+    // Its sides turn with a direction that may.
+    if tilt == 0.0
+        && let Some(strict) = rectangle(faces, frame, 0.0)?
+    {
+        return Ok(Some((strict, 0.0)));
+    }
+    let slack = 2.0f64.mul_add(
+        coordinate_rounding(faces.iter().flatten()),
+        tilt * plan_diagonal(faces.iter().flatten()),
+    );
+    Ok(rectangle(faces, frame, slack)?.map(|sides| (sides, slack)))
+}
+
+/// The `(lowest, highest)` positions of a rectangle along a direction and
+/// across it.
+type Rectangle = [(ElevationInterval, ElevationInterval); 2];
 
 /// Measures stair flights, ramps and headroom over registered meshes.
 #[derive(Debug)]
@@ -571,15 +632,16 @@ impl WalkingSurfaceService for AxiolidWalkingSurfaceService {
             )));
         }
         let landing = found.pop().map(|(carrier, faces)| {
-            let extent = rectangle(&faces, &frame, 0.0).ok().flatten().and_then(
-                |[(_, far), (left, right)]| {
+            let extent = rounded_rectangle(&faces, &frame, end.tilt)
+                .ok()
+                .flatten()
+                .and_then(|([(_, far), (left, right)], _)| {
                     if far.lower_metres() > end.edge.upper_metres() {
                         LandingExtent::try_new(far, left, right).ok()
                     } else {
                         None
                     }
-                },
-            );
+                });
             Landing::new(carrier, extent)
         });
         let exact = end.edge.is_exact()
@@ -1014,7 +1076,7 @@ pub(crate) fn rectangle(
     faces: &[Triangle],
     frame: &PlanFrame,
     slack: f64,
-) -> Result<Option<[(ElevationInterval, ElevationInterval); 2]>, WalkingSurfaceError> {
+) -> Result<Option<Rectangle>, WalkingSurfaceError> {
     if faces.is_empty() {
         return Ok(None);
     }
@@ -1092,6 +1154,9 @@ struct EndGeometry {
     reach: (f64, f64),
     /// The end's sure width across `direction`.
     across: (f64, f64),
+    /// How far `direction` may lie off the one the subject's corners stood
+    /// for before they were rounded ([`TreadFrame::tilt`]).
+    tilt: f64,
 }
 
 /// The positions across a leaving direction of sides measured across the
@@ -1114,6 +1179,7 @@ fn sides_across(
 }
 
 impl AxiolidWalkingSurfaceService {
+    #[allow(clippy::too_many_lines)]
     fn walking_end(
         &self,
         subject: &ObjectId,
@@ -1152,6 +1218,11 @@ impl AxiolidWalkingSurfaceService {
                         (frame.direction, frame.along, Some(frame.sides))
                     }
                 };
+                let tilt = frames
+                    .get(index)
+                    .copied()
+                    .flatten()
+                    .map_or(0.0, |frame| frame.tilt);
                 let direction = if bottom {
                     reversed(climbing)?
                 } else {
@@ -1176,6 +1247,7 @@ impl AxiolidWalkingSurfaceService {
                         elevation: flight.base(),
                         reach: (edge.lower_metres(), body_end),
                         across: sides_across(sides, true, subject)?,
+                        tilt,
                     })
                 } else {
                     let (edge, elevation) = if flight.ends_in_riser() {
@@ -1190,6 +1262,7 @@ impl AxiolidWalkingSurfaceService {
                         elevation,
                         reach: (back.lower_metres(), body_end),
                         across: sides_across(sides, false, subject)?,
+                        tilt,
                     })
                 }
             }
@@ -1219,6 +1292,7 @@ impl AxiolidWalkingSurfaceService {
                     elevation,
                     reach: (edge.lower_metres(), edge.upper_metres()),
                     across: sides_across(run.sides(), bottom, subject)?,
+                    tilt: 0.0,
                 })
             }
         }
@@ -1259,7 +1333,8 @@ impl AxiolidWalkingSurfaceService {
             end.elevation.lower_metres() - level,
             end.elevation.upper_metres() + level,
         );
-        if max[2] < low || min[2] > high {
+        let rounding = coordinate_rounding(mesh.positions.iter());
+        if max[2] < low - rounding || min[2] > high + rounding {
             return Ok(Vec::new());
         }
         // The extent's plan corners along and across the leaving direction.
@@ -1292,11 +1367,17 @@ impl AxiolidWalkingSurfaceService {
         let solid = self.solid(carrier)?;
         let mut faces = Vec::new();
         for triangle in &solid.soup {
-            if facing(carrier, triangle)? != Facing::Level {
-                continue;
-            }
             let (bottom, top) = elevations(triangle);
-            if bottom >= low && top <= high {
+            // A face whose corners were rounded lies off level, and off the
+            // end's elevation, by no more than each of them may.
+            let (cross, bound) = plan_cross(triangle);
+            let rounded = cross > bound
+                && top - bottom <= 2.0 * rounding
+                && bottom >= low - rounding
+                && top <= high + rounding;
+            if rounded
+                || (facing(carrier, triangle)? == Facing::Level && bottom >= low && top <= high)
+            {
                 faces.push(*triangle);
             }
         }

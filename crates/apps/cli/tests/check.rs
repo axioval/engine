@@ -28603,3 +28603,146 @@ fn with_geometry_a_rectangular_space_in_a_rotated_building_has_its_own_axes() {
     assert_eq!(judged(&result, "findings"), ["#139"], "{result:#}");
     assert!(judged(&result, "not_evaluated").is_empty(), "{result:#}");
 }
+
+/// Stair flight #109 as an authoring tool exports it: a closed polygonal
+/// face set of three 0.17 m risers with 0.28 m goings, 1.2 m wide, climbing
+/// along +y with a stepped underside, each point of its side at x = 1.2
+/// moved by `moved`, `(profile point, displacement)`.
+fn a_polygonal_flight(moved: &[(usize, [f64; 3])]) -> String {
+    let profile = [
+        [0.0, 0.0],
+        [0.38, 0.0],
+        [0.38, 0.13],
+        [0.66, 0.13],
+        [0.66, 0.3],
+        [0.84, 0.3],
+        [0.84, 0.51],
+        [0.56, 0.51],
+        [0.56, 0.34],
+        [0.28, 0.34],
+        [0.28, 0.17],
+        [0.0, 0.17],
+    ];
+    let count = profile.len();
+    let mut points: Vec<[f64; 3]> = [0.0, 1.2]
+        .iter()
+        .flat_map(|x| profile.iter().map(|[y, z]| [*x, *y, *z]))
+        .collect();
+    for (corner, by) in moved {
+        for axis in 0..3 {
+            points[count + corner][axis] += by[axis];
+        }
+    }
+    let coordinates = points
+        .iter()
+        .map(|[x, y, z]| format!("({x:.9},{y:.9},{z:.9})"))
+        .collect::<Vec<_>>()
+        .join(",");
+    let ring = |corners: Vec<usize>| {
+        corners
+            .iter()
+            .map(|corner| (corner + 1).to_string())
+            .collect::<Vec<_>>()
+            .join(",")
+    };
+    // The profile runs anticlockwise seen from +x (y right, z up).
+    let mut faces = vec![
+        ring((0..count).rev().collect()),
+        ring((count..2 * count).collect()),
+    ];
+    for from in 0..count {
+        let to = (from + 1) % count;
+        faces.push(ring(vec![from, to, to + count, from + count]));
+    }
+    let mut text = String::new();
+    let mut names = Vec::new();
+    for (index, face) in faces.iter().enumerate() {
+        writeln!(text, "#{}=IFCINDEXEDPOLYGONALFACE(({face}));", 200 + index).unwrap();
+        names.push(format!("#{}", 200 + index));
+    }
+    format!(
+        "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('n','t',(''),(''),'p','o','a');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n\
+         #1=IFCCARTESIANPOINT((0.,0.,0.));\n\
+         #2=IFCAXIS2PLACEMENT3D(#1,$,$);\n\
+         #3=IFCLOCALPLACEMENT($,#2);\n\
+         #5=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#2,$);\n\
+         #6=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n\
+         #7=IFCUNITASSIGNMENT((#6));\n\
+         #8=IFCPROJECT('0000000000000000000008',$,'P',$,$,$,$,(#5),#7);\n\
+         #100=IFCCARTESIANPOINTLIST3D(({coordinates}));\n\
+         {text}\
+         #101=IFCPOLYGONALFACESET(#100,.T.,({}),$);\n\
+         #102=IFCSHAPEREPRESENTATION(#5,'Body','Tessellation',(#101));\n\
+         #103=IFCPRODUCTDEFINITIONSHAPE($,$,(#102));\n\
+         #109=IFCSTAIRFLIGHT('0000000000000000000109',$,$,$,$,#3,#103,$,$,$,$,$,$);\n\
+         ENDSEC;\nEND-ISO-10303-21;\n",
+        names.join(",")
+    )
+}
+
+#[test]
+fn with_geometry_a_flight_exported_with_nanometre_rounding_keeps_its_width() {
+    let case = Case::new("geometry-flight-rounding");
+    let width = |model: &str, minimum: f64| {
+        let (output, result) = case.geometry_rule(
+            model,
+            &[("flight", "IfcStairFlight")],
+            "axioval:capability.stair-geometry",
+            &registry_signature("axioval:capability.stair-geometry"),
+            entity("flight"),
+            json!({
+                "width_minimum": {"type": "quantity", "value": minimum, "unit": "m"},
+                // The risers are exactly at their limit, and stay so.
+                "riser_maximum": {"type": "quantity", "value": 0.17, "unit": "m"},
+                "going_minimum": {"type": "quantity", "value": 0.27, "unit": "m"},
+            }),
+        );
+        (
+            output.status.code(),
+            finding_messages(&result),
+            result["report"]["not_evaluated"].clone(),
+        )
+    };
+    // Two points of the side at x = 1.2 some nanometres off, as
+    // single-precision coordinates leave them.
+    let noisy = a_polygonal_flight(&[(10, [5e-9, 0.0, 0.0]), (9, [-3e-9, 4e-9, 0.0])]);
+    assert!(
+        noisy.contains("(1.200000005,0.280000000,0.170000000)"),
+        "{noisy}"
+    );
+    assert!(
+        noisy.contains("(1.199999997,0.280000004,0.340000000)"),
+        "{noisy}"
+    );
+    // The width is an interval within the rounding, 5 µm either way.
+    for (model, wide) in [
+        (a_polygonal_flight(&[]), "1.2 m"),
+        (noisy, "between 1.199995 m and 1.200005 m"),
+    ] {
+        assert_eq!(width(&model, 1.19), (Some(0), vec![], json!([])));
+        assert_eq!(
+            width(&model, 1.21),
+            (
+                Some(3),
+                vec![(
+                    "#109".to_owned(),
+                    format!("the flight is {wide} wide; at least 1.21 m required")
+                )],
+                json!([])
+            )
+        );
+    }
+    // One corner 2 cm off is a skewed tread, not rounding: its faces are
+    // warped, and the width straddles.
+    let skewed = a_polygonal_flight(&[(10, [0.02, 0.0, 0.0]), (9, [0.02, 0.0, 0.0])]);
+    let (code, findings, open) = width(&skewed, 1.19);
+    assert_eq!((code, findings), (Some(4), vec![]), "{open:#}");
+    assert!(
+        open.as_array().unwrap().iter().any(|entry| {
+            entry["message"]
+                .as_str()
+                .is_some_and(|message| message.ends_with("wide, which straddles at least 1.19 m"))
+        }),
+        "{open:#}"
+    );
+}

@@ -50,9 +50,25 @@
 //!   plane of the first nosing cover the strip below it down to the base;
 //!   otherwise it is not measured, since a riser set back behind a nosing
 //!   leaves the same strip uncovered as an open one.
+//! - A flight is read **strictly** first: its corners are where the mesh
+//!   puts them, up to its declared deviation. Where that refuses the flight
+//!   or leaves a tread without sides, it is read again as a body whose
+//!   corners were **rounded** to single precision before they were written
+//!   (#516): authoring tools keep meshes in such coordinates, so a level
+//!   square tread comes out a few nanometres off. The tolerance is the
+//!   mesh's own, [`crate::walking_surface::coordinate_rounding`], never the
+//!   precision a model states: that one bounds what its author calls equal
+//!   (a hundredth of a metre in some models), not how far its corners lie
+//!   from the shape they stand for. The second reading takes that bound
+//!   as further deviation, and the angle it leaves open in the walking
+//!   direction over the whole flight, so every position widens by both and
+//!   none is exact. It is taken only where it measures more than the strict
+//!   one, so a flight read strictly keeps its answer, and elevations the
+//!   strict reading found level corner by corner stay as it measured them.
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use axiolid_core::Point3;
 use axiolid_inspect::{PlaneTolerance, detect_planes};
 use axiolid_mesh::{TriMesh, TriangleMeshView};
 use axioval_engine::{
@@ -63,8 +79,8 @@ use axioval_ir::{Evidence, ObjectId};
 
 use crate::geometry::Triangle;
 use crate::walking_surface::{
-    LEVEL_TOLERANCE, PlanFrame, Projection, STRAIGHT_TOLERANCE, Solid, plan_cross, plan_direction,
-    rectangle,
+    LEVEL_TOLERANCE, PlanFrame, Projection, STRAIGHT_TOLERANCE, Solid, coordinate_rounding,
+    plan_cross, plan_direction, rectangle,
 };
 
 /// The widest angle, in radians, between a triangle and the plane it joins
@@ -116,6 +132,9 @@ struct Walk {
     frame: Option<MetricDirection>,
     entry: Option<Crossing>,
     exit: Option<Crossing>,
+    /// How far, in radians, `frame` may lie off the direction the tread's
+    /// corners stood for before they were rounded.
+    tilt: f64,
 }
 
 fn unsupported(message: String) -> WalkingSurfaceError {
@@ -169,6 +188,11 @@ pub(crate) struct TreadFrame {
     pub(crate) along: (ElevationInterval, ElevationInterval),
     /// Its sides across the direction, as the tread states them.
     pub(crate) sides: (ElevationInterval, ElevationInterval),
+    /// How far, in radians, the direction may lie off the one the flight's
+    /// corners stood for before they were rounded; zero for a flight read
+    /// strictly. Whatever is measured along the direction beyond the
+    /// flight widens by it.
+    pub(crate) tilt: f64,
 }
 
 /// Measures the stair flight of a closed, outward, one-piece body.
@@ -181,10 +205,89 @@ pub(crate) fn measure(
 
 /// The stair flight of a closed, outward, one-piece body, and each tread's
 /// rectangle where it fills one along its walking direction.
+///
+/// Read strictly, and as a body of rounded corners where that measures more
+/// (see the module's documentation).
 pub(crate) fn measure_framed(
     request: &TreadFlightRequest,
     solid: &Solid<'_>,
-) -> Result<(TreadFlight, Vec<Option<TreadFrame>>), WalkingSurfaceError> {
+) -> Result<Framed, WalkingSurfaceError> {
+    let strict = read(request, solid, 0.0);
+    let sided = |(_, frames): &Framed| frames.iter().flatten().count();
+    if let Ok(framed) = &strict
+        && sided(framed) == framed.1.len()
+    {
+        return strict;
+    }
+    let rounding = coordinate_rounding(solid.soup.iter().flatten());
+    let rounded = Solid {
+        mesh: solid.mesh,
+        soup: solid.soup.clone(),
+        deviation: solid.deviation + rounding,
+    };
+    match (&strict, read(request, &rounded, rounding)) {
+        (Ok(framed), Ok(more)) if sided(&more) > sided(framed) => {
+            Ok((with_levels(more.0, &framed.0)?, more.1))
+        }
+        (Err(_), Ok(more)) => Ok(more),
+        _ => strict,
+    }
+}
+
+/// `flight`, read as rounded, at the elevations `strict` measured: a strict
+/// reading found every tread level corner by corner, so only the plan shows
+/// rounding, and its risers stay what they were.
+fn with_levels(
+    flight: TreadFlight,
+    strict: &TreadFlight,
+) -> Result<TreadFlight, WalkingSurfaceError> {
+    if flight.treads().len() != strict.treads().len() {
+        return Ok(flight);
+    }
+    let treads = flight
+        .treads()
+        .iter()
+        .zip(strict.treads())
+        .map(|(tread, level)| {
+            let mut at = Tread::try_new(level.elevation(), tread.front(), tread.back())?
+                .with_riser_below(tread.riser_below());
+            if let Some((left, right)) = tread.sides() {
+                at = at.with_sides(left, right)?;
+            }
+            Ok(match tread.nosing() {
+                Some(nosing) => at.with_nosing(nosing),
+                None => at,
+            })
+        })
+        .collect::<Result<Vec<_>, WalkingSurfaceError>>()?;
+    let closures = flight.riser_closures();
+    let levelled = TreadFlight::try_new(
+        flight.request().clone(),
+        flight.walking_line().clone(),
+        strict.base(),
+        strict.top(),
+        treads,
+        flight.evidence().clone(),
+    )?;
+    Ok(match closures.last() {
+        Some(last) if flight.ends_in_riser() => levelled.with_final_riser(*last),
+        _ => levelled,
+    })
+}
+
+/// A flight and each tread's rectangle where it fills one.
+type Framed = (TreadFlight, Vec<Option<TreadFrame>>);
+
+/// The flight of a body whose corners lie within its deviation of the true
+/// ones, `rounding` of it the rounding of the coordinates themselves: that
+/// part turns the walking direction, which is derived from the corners, by
+/// up to a tilt the positions along it widen by.
+#[allow(clippy::too_many_lines)]
+fn read(
+    request: &TreadFlightRequest,
+    solid: &Solid<'_>,
+    rounding: f64,
+) -> Result<Framed, WalkingSurfaceError> {
     let object = request.object();
     let deviation = solid.deviation;
     let scale = solid.soup.iter().flatten().fold(1.0_f64, |scale, p| {
@@ -204,9 +307,9 @@ pub(crate) fn measure_framed(
     }
     let straight = follows_a_line(&regions, STRAIGHT_TOLERANCE + 2.0 * deviation);
     let (line, walks, exact) = if straight {
-        straight_walk(solid, &regions)?
+        straight_walk(solid, &regions, rounding)?
     } else {
-        turning_walk(object, request, &regions, scale, deviation)?
+        turning_walk(object, request, &regions, scale, (deviation, rounding))?
     };
     let edges = edge_map(solid.mesh);
     let (base, top) = solid
@@ -217,11 +320,19 @@ pub(crate) fn measure_framed(
             (low.min(point.z), high.max(point.z))
         });
     let linear = MARGIN.mul_add(scale, 2.0 * deviation);
+    let reach = plan_diagonal(solid.soup.iter().flatten());
     let mut treads = Vec::with_capacity(regions.len());
     let mut frames = Vec::with_capacity(regions.len());
     for (index, (region, walk)) in regions.iter().zip(&walks).enumerate() {
         let elevation = interval(region.low - deviation, region.high + deviation)?;
-        let mut tread = Tread::try_new(elevation, walk.front, walk.back)?;
+        // Positions turned by the tilt move by it over at most the flight's
+        // plan diagonal, against each other.
+        let lean = walk.tilt * reach;
+        let mut tread = Tread::try_new(
+            elevation,
+            widened(walk.front, lean)?,
+            widened(walk.back, lean)?,
+        )?;
         let mut tread_frame = None;
         if let Some(direction) = walk.frame {
             let faces: Vec<Triangle> = region
@@ -234,7 +345,7 @@ pub(crate) fn measure_framed(
             // extremes; the true sides lie within the deviation beyond.
             let frame = PlanFrame::new(direction);
             if let Some([(front, back), (left, right)]) =
-                rectangle(&faces, &frame, 2.0 * deviation)?
+                rectangle(&faces, &frame, 2.0f64.mul_add(deviation, lean))?
             {
                 let sides = (widened(left, deviation)?, widened(right, deviation)?);
                 tread = tread.with_sides(sides.0, sides.1)?;
@@ -242,6 +353,7 @@ pub(crate) fn measure_framed(
                     direction,
                     along: (widened(front, deviation)?, widened(back, deviation)?),
                     sides,
+                    tilt: walk.tilt,
                 });
             }
         }
@@ -269,7 +381,11 @@ pub(crate) fn measure_framed(
     }
     let evidence = Evidence {
         source: object.source.clone(),
-        locator: format!("tread-flight:{object}"),
+        locator: if rounding > 0.0 {
+            format!("tread-flight:{object}:coordinates-rounded-within={rounding:.1e}m")
+        } else {
+            format!("tread-flight:{object}")
+        },
         exact: exact && deviation == 0.0,
         witness: None,
     };
@@ -540,6 +656,7 @@ fn on_line(region: &Region, edge: Edge, tolerance: f64) -> Option<(Vec<Edge>, Pl
 fn straight_walk(
     solid: &Solid<'_>,
     regions: &[Region],
+    rounding: f64,
 ) -> Result<(WalkingLine, Vec<Walk>, bool), WalkingSurfaceError> {
     let (Some(first), Some(last)) = (regions.first(), regions.last()) else {
         return Err(WalkingSurfaceError::InvalidMeasurement);
@@ -548,6 +665,8 @@ fn straight_walk(
     let [ux, uy, _] = direction.components();
     let forward = Projection::new(direction);
     let deviation = solid.deviation;
+    let run = sub(last.centre, first.centre);
+    let tilt = tilt(rounding, run[0].hypot(run[1]));
     let mut walks = Vec::with_capacity(regions.len());
     for region in regions {
         let points = || {
@@ -564,6 +683,7 @@ fn straight_walk(
             frame: Some(direction),
             entry: crossings.map(|(entry, _)| entry),
             exit: crossings.map(|(_, exit)| exit),
+            tilt,
         });
     }
     #[allow(clippy::float_cmp)]
@@ -584,12 +704,13 @@ fn straight_walk(
 /// winder is crossed along the bisector of its two edges and has no sides.
 /// The walking line's vertex lies on that chord, midway or at the requested
 /// distance from its inner end.
+#[allow(clippy::too_many_lines)]
 fn turning_walk(
     object: &ObjectId,
     request: &TreadFlightRequest,
     regions: &[Region],
     scale: f64,
-    deviation: f64,
+    (deviation, rounding): (f64, f64),
 ) -> Result<(WalkingLine, Vec<Walk>, bool), WalkingSurfaceError> {
     let count = regions.len();
     let centroids: Vec<Plan> = regions.iter().map(|region| region.centroid).collect();
@@ -619,7 +740,7 @@ fn turning_walk(
     let mut vertices = Vec::with_capacity(count);
     let mut frames = Vec::with_capacity(count);
     // The frame of the tread below and its nosing, while it has one.
-    let mut previous: Option<(MetricDirection, [Plan; 2])> = None;
+    let mut previous: Option<(MetricDirection, [Plan; 2], f64)> = None;
     for (index, (region, (mut across, parallel, walking, nosing))) in
         regions.iter().zip(shapes).enumerate()
     {
@@ -660,17 +781,23 @@ fn turning_walk(
                 [across[1], -across[0]]
             };
             let own = plan_direction([0.0, 0.0], square)?;
+            let edge = sub(nosing[1], nosing[0]);
+            let tilt = tilt(rounding, edge[0].hypot(edge[1]));
             Some(match previous {
-                Some((below, lower)) if same_frame(below, own, lower, nosing, deviation) => below,
-                _ => own,
+                // Its own direction may lie off by its tilt, and the two
+                // apart by what both leave open.
+                Some((below, lower, under)) if same_frame(below, own, lower, nosing, deviation) => {
+                    (below, under + tilt)
+                }
+                _ => (own, tilt),
             })
         } else {
             None
         };
-        previous = frame.map(|direction| (direction, nosing));
+        previous = frame.map(|(direction, tilt)| (direction, nosing, tilt));
         frames.push(frame);
     }
-    let (arc, _) = arc_lengths(object, &vertices)?;
+    let (arc, lengths) = arc_lengths(object, &vertices)?;
     let edges = crossings(object, regions, &vertices, slack)?;
     let mut walks = Vec::with_capacity(count);
     for (index, ((entry, exit), frame)) in edges.into_iter().zip(frames).enumerate() {
@@ -681,12 +808,47 @@ fn turning_walk(
         walks.push(Walk {
             front: interval(front - before, front + before)?,
             back: interval(back - after, back + after)?,
-            frame,
+            frame: frame.map(|(direction, _)| direction),
             entry: Some(entry),
             exit: Some(exit),
+            tilt: frame.map_or_else(
+                || {
+                    tilt(
+                        rounding,
+                        lengths.iter().skip(1).copied().fold(f64::MAX, f64::min),
+                    )
+                },
+                |(_, tilt)| tilt,
+            ),
         });
     }
     Ok((WalkingLine::Turning(vertices), walks, false))
+}
+
+/// How far, in radians, a direction read between two points `length` apart
+/// may turn when each may lie `rounding` off along both plan axes: each end
+/// moves by `√2` of it, so the direction by `2√2` of it over the length,
+/// taken as four for the arc over its chord.
+fn tilt(rounding: f64, length: f64) -> f64 {
+    if rounding == 0.0 {
+        0.0
+    } else {
+        4.0 * rounding / length
+    }
+}
+
+/// The diagonal of some points' plan bounding box.
+pub(crate) fn plan_diagonal<'p>(points: impl Iterator<Item = &'p Point3>) -> f64 {
+    let (min, max) = points.fold(
+        ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]),
+        |(min, max), p| {
+            (
+                [min[0].min(p.x), min[1].min(p.y)],
+                [max[0].max(p.x), max[1].max(p.y)],
+            )
+        },
+    );
+    (max[0] - min[0]).hypot(max[1] - min[1])
 }
 
 /// Whether a tread climbing along `own` over the nosing `upper` walks in

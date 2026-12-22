@@ -1904,3 +1904,223 @@ fn a_landings_clear_width_lies_between_the_walls_bounding_it() {
     let none = landing_clear_width(&stairs, &[], &["right", "left"]).unwrap();
     assert!(none.landing().is_none());
 }
+
+/// A mesh with every coordinate moved by up to `noise`.
+fn noisy(mut mesh: TriMesh, noise: f64, state: &mut u64) -> TriMesh {
+    for point in &mut mesh.positions {
+        point.x += noise * wobble(state);
+        point.y += noise * wobble(state);
+        point.z += noise * wobble(state);
+    }
+    mesh
+}
+
+/// `mesh`, modelled about its own origin, placed: turned by the unit
+/// direction `turn` in plan and moved by `offset`.
+fn placed(mut mesh: TriMesh, turn: [f64; 2], offset: [f64; 3]) -> TriMesh {
+    for point in &mut mesh.positions {
+        let (x, y) = (point.x, point.y);
+        point.x = offset[0] + x * turn[0] - y * turn[1];
+        point.y = offset[1] + x * turn[1] + y * turn[0];
+        point.z += offset[2];
+    }
+    mesh
+}
+
+/// Placements a rounded flight is swept over: along the axes, by 30°, by
+/// (0.6, 0.8) and nearly along an axis, at the origin and far from it.
+const PLACEMENTS: [([f64; 2], [f64; 3]); 6] = [
+    ([1.0, 0.0], [0.0; 3]),
+    ([0.0, 1.0], [2.0, 1.0, 0.0]),
+    ([0.866_025_403_784_438_6, 0.5], [-14.3, 8.6, 3.2]),
+    ([0.6, 0.8], [0.0; 3]),
+    ([-0.8, 0.6], [1812.5, -940.25, 87.5]),
+    ([0.999_999_5, 0.000_999_999_833_3], [310.0, 45.0, -3.0]),
+];
+
+/// Every flight the sweeps below measure: riser heights, going and width.
+fn swept_flights() -> Vec<(Vec<f64>, f64, f64)> {
+    let mut flights = Vec::new();
+    for count in [2_usize, 3, 9, 18] {
+        for (riser, going) in [(0.17, 0.28), (0.21, 0.22), (0.1251, 0.3917)] {
+            for width in [0.6, 1.2, 2.45] {
+                let mut risers = vec![riser; count];
+                risers[count / 2] += 0.012;
+                flights.push((risers, going, width));
+            }
+        }
+    }
+    flights
+}
+
+#[test]
+fn a_flight_rounded_by_nanometres_keeps_its_measures_within_their_bound() {
+    let mut state = 516;
+    let (mut cases, mut widest) = (0, 0.0_f64);
+    for (risers, going, width) in swept_flights() {
+        let exact = prism(&flight_profile(&risers, going), width, 0.0, [0.0; 3]);
+        for (turn, offset) in PLACEMENTS {
+            for noise in [0.0, 1e-9, 5e-9, 1e-8] {
+                let case = format!("{risers:?} {going} {width} {turn:?} {offset:?} {noise}");
+                let mesh = placed(noisy(exact.clone(), noise, &mut state), turn, offset);
+                let flight = walk(
+                    &service(AxiolidGeometry::new().with_mesh(id("flight"), mesh)),
+                    "flight",
+                )
+                .unwrap_or_else(|error| panic!("{case}: {error}"));
+                assert!(!flight.walking_line().is_turning(), "{case}");
+                assert!(noise == 0.0 || !flight.is_exact(), "{case}");
+                let measured = flight.width().unwrap_or_else(|| panic!("{case}: no width"));
+                let mut pairs = vec![
+                    (measured, width),
+                    (flight.rise(), risers.iter().sum::<f64>()),
+                ];
+                pairs.extend(flight.risers().into_iter().zip(risers.iter().copied()));
+                pairs.extend(flight.goings().into_iter().map(|value| (value, going)));
+                pairs.extend(flight.nosings().into_iter().map(|value| (value, 0.0)));
+                for (value, expected) in pairs {
+                    // Placing the flight rounds its coordinates once more.
+                    let slack = 4.0 * f64::EPSILON * 2000.0;
+                    assert!(
+                        value.lower() - slack <= expected && expected <= value.upper() + slack,
+                        "{case}: {value:?} {expected}"
+                    );
+                    widest = widest.max(value.upper() - value.lower());
+                }
+                assert!(
+                    flight.risers().len() == risers.len()
+                        && flight
+                            .treads()
+                            .iter()
+                            .all(|tread| tread.riser_below() == RiserClosure::Closed),
+                    "{case}: {:?}",
+                    flight.riser_closures()
+                );
+                cases += 1;
+            }
+        }
+    }
+    assert_eq!(cases, 864);
+    // The bound stays far below anything a rule asks of a flight.
+    assert!(widest < 1e-4, "{widest}");
+}
+
+#[test]
+fn a_skewed_tread_is_never_taken_as_rounded() {
+    let mut state = 517;
+    for (risers, going, width) in swept_flights() {
+        let exact = prism(&flight_profile(&risers, going), width, 0.0, [0.0; 3]);
+        // The corner on the far side where the first tread ends.
+        let corner = exact
+            .positions
+            .iter()
+            .position(|p| (p.x - going).abs() < 1e-9 && p.y > 0.0 && (p.z - risers[0]).abs() < 1e-9)
+            .unwrap();
+        for (turn, offset) in PLACEMENTS {
+            // A tenth of a millimetre, a millimetre and a centimetre, with
+            // and without noise.
+            for (skew, noise) in [(1e-4, 0.0), (-1e-4, 1e-8), (1e-3, 1e-8), (-1e-2, 5e-9)] {
+                let mut mesh = noisy(exact.clone(), noise, &mut state);
+                mesh.positions[corner].y += skew;
+                let mesh = placed(mesh, turn, offset);
+                let flight = walk(
+                    &service(AxiolidGeometry::new().with_mesh(id("flight"), mesh)),
+                    "flight",
+                );
+                assert!(
+                    flight
+                        .as_ref()
+                        .map_or(true, |flight| flight.width().is_none()),
+                    "{risers:?} {going} {width} {turn:?} {skew} {noise}: {flight:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_rounded_quarter_turn_keeps_its_straight_treads_and_goings() {
+    let mut state = 518;
+    let exact = walk(
+        &service(AxiolidGeometry::new().with_mesh(id("flight"), quarter_turn())),
+        "flight",
+    )
+    .unwrap();
+    for (turn, offset) in PLACEMENTS {
+        for noise in [1e-9, 5e-9, 1e-8, 1e-8] {
+            let mesh = placed(noisy(quarter_turn(), noise, &mut state), turn, offset);
+            let flight = walk(
+                &service(AxiolidGeometry::new().with_mesh(id("flight"), mesh)),
+                "flight",
+            )
+            .unwrap();
+            assert!(!flight.is_exact());
+            for (index, tread) in flight.treads().iter().enumerate() {
+                match tread.width() {
+                    None => assert!((3..6).contains(&index), "{turn:?} {index}"),
+                    Some(width) => assert!(holds(width, 1.0), "{turn:?} {index} {width:?}"),
+                }
+            }
+            for (going, expected) in flight.goings().iter().zip(exact.goings()) {
+                assert!(
+                    holds(*going, f64::midpoint(expected.lower(), expected.upper())),
+                    "{turn:?} {going:?} {expected:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn landings_and_rails_of_a_rounded_flight_are_measured_too() {
+    let mut state = 519;
+    for noise in [0.0, 5e-9, 1e-8] {
+        for (turn, offset) in PLACEMENTS {
+            let mut put = |mesh: TriMesh| placed(noisy(mesh, noise, &mut state), turn, offset);
+            let stairs = service(
+                AxiolidGeometry::new()
+                    .with_mesh(
+                        id("flight"),
+                        put(prism(&flight_profile(&[0.18; 4], 0.28), 1.2, 0.0, [0.0; 3])),
+                    )
+                    .with_mesh(
+                        id("landing"),
+                        put(cuboid([1.12, -0.1, 0.52], [2.12, 1.4, 0.72])),
+                    )
+                    .with_mesh(
+                        id("rail"),
+                        put(rail(&along_flight(0.9, 0.3, 0.3), 0.05, 1.25, 0.05)),
+                    ),
+            );
+            let top = landing(&stairs, WalkingEnd::FlightTop, &["landing"]).unwrap();
+            assert!(
+                holds(top.depth().unwrap(), 2.12 - 0.84) && holds(top.width().unwrap(), 1.5),
+                "{turn:?} {noise}: {top:?}"
+            );
+            let rails = handrails(&stairs, WalkingStretch::Flight, "flight", &["rail"]).unwrap();
+            let rail = rail_of(&rails, "rail");
+            assert!(
+                holds(rail.lowest(), 0.9) && holds(rail.highest(), 0.9),
+                "{turn:?} {noise}: {rail:?}"
+            );
+            assert!(holds(rails.top_extension(rail).unwrap(), 0.3));
+        }
+    }
+    // A landing a millimetre lower still meets nothing, one skewed by a
+    // millimetre is found but not measured.
+    let mut skewed = cuboid([1.12, -0.1, 0.52], [2.12, 1.4, 0.72]);
+    let corner = skewed
+        .positions
+        .iter()
+        .position(|p| p.x > 2.0 && p.y > 1.0 && p.z > 0.7)
+        .unwrap();
+    skewed.positions[corner].x += 1e-3;
+    let stairs = flight_with(vec![
+        ("low", cuboid([1.12, 0.0, 0.519], [2.12, 1.2, 0.719])),
+        ("skewed", skewed),
+    ]);
+    let low = landing(&stairs, WalkingEnd::FlightTop, &["low"]).unwrap();
+    assert!(low.landing().is_none(), "{low:?}");
+    let found = landing(&stairs, WalkingEnd::FlightTop, &["skewed"]).unwrap();
+    assert!(found.landing().is_some() && found.depth().is_none());
+}

@@ -598,8 +598,22 @@ pub(crate) fn span_unavailable(error: &PlanSpanError) -> Unavailable {
     )
 }
 
-/// A measured separation, kept for the rule: exits reached by several
-/// spaces are the same pair in each.
+/// The steps one space's separations may take together (#515), as the
+/// proximity service counts them; a span between centres or farthest points
+/// counts [`SPAN_STEPS`]. Every pair of a space's exits is measured, so the
+/// pairs grow with the square of the exits, and a pair of finely faceted
+/// bodies lying in one another takes many steps itself: 49 doors of 7,000
+/// triangles each took 58 million, about 25 million a second. Past it the space
+/// is not evaluated, with the budget named, and every other space still is.
+pub(crate) const SEPARATION_STEPS: u64 = 500_000_000;
+
+/// What a span between two exits' centres or farthest points counts as.
+const SPAN_STEPS: u64 = 1_000;
+
+/// A measured separation and the steps it took, kept for the rule: exits
+/// reached by several spaces are the same pair in each. The steps are
+/// charged to every space alike, so which one measured the pair changes
+/// nothing.
 #[derive(Clone, PartialEq, Eq, Hash)]
 struct PairKey {
     first: ObjectId,
@@ -608,9 +622,10 @@ struct PairKey {
     between: &'static str,
 }
 
-type Kept = Result<(f64, f64, Evidence), String>;
+type Kept = (Result<(f64, f64, Evidence), String>, u64);
 
-/// Every pair of `exits` with its measured separation.
+/// Every pair of `exits` with its measured separation, within
+/// [`SEPARATION_STEPS`].
 pub(crate) fn measure_pairs(
     context: &RuleContext<'_>,
     spans: &PlanSpanServiceHandle,
@@ -633,31 +648,43 @@ pub(crate) fn measure_pairs(
     };
     let measure = |first: &ObjectId, second: &ObjectId| -> Kept {
         match (separation, proximity) {
-            (Separation::Closest, Some(proximity)) => ProximityRequest::projected(
-                first.clone(),
-                second.clone(),
-                ProximityProjection::Horizontal,
-            )
-            .and_then(|request| proximity.measure_distance(&request))
-            .map(|distance| {
-                let (lower, upper) = distance.interval_metres();
-                (lower, upper, distance.evidence().clone())
-            })
-            .map_err(|error| error.to_string()),
-            (Separation::Span(between), _) => spans
-                .measure_span(first, second, between)
-                .map(|length| {
-                    (
-                        length.lower_metres(),
-                        length.upper_metres(),
-                        length.evidence().clone(),
-                    )
-                })
-                .map_err(|error| error.to_string()),
+            (Separation::Closest, Some(proximity)) => {
+                let request = match ProximityRequest::projected(
+                    first.clone(),
+                    second.clone(),
+                    ProximityProjection::Horizontal,
+                ) {
+                    Ok(request) => request,
+                    Err(error) => return (Err(error.to_string()), 1),
+                };
+                let (distance, steps) =
+                    proximity.measure_distance_within(&request, SEPARATION_STEPS);
+                let measured = distance
+                    .map(|distance| {
+                        let (lower, upper) = distance.interval_metres();
+                        (lower, upper, distance.evidence().clone())
+                    })
+                    .map_err(|error| error.to_string());
+                (measured, steps)
+            }
+            (Separation::Span(between), _) => {
+                let measured = spans
+                    .measure_span(first, second, between)
+                    .map(|length| {
+                        (
+                            length.lower_metres(),
+                            length.upper_metres(),
+                            length.evidence().clone(),
+                        )
+                    })
+                    .map_err(|error| error.to_string());
+                (measured, SPAN_STEPS)
+            }
             (Separation::Closest, None) => unreachable!("the proximity service was required"),
         }
     };
     let mut pairs = Vec::new();
+    let mut taken = 0_u64;
     for (index, first) in exits.iter().enumerate() {
         for second in &exits[index + 1..] {
             let key = PairKey {
@@ -665,7 +692,19 @@ pub(crate) fn measure_pairs(
                 second: second.clone(),
                 between: separation.describe(),
             };
-            let measured = MeasuredMemo::of_rule(context.services, key, || measure(first, second));
+            let (measured, steps) =
+                MeasuredMemo::of_rule(context.services, key, || measure(first, second));
+            taken = taken.saturating_add(steps);
+            if taken > SEPARATION_STEPS {
+                return Err((
+                    NotEvaluatedReason::ResourceLimit,
+                    message!(
+                        "the separations of its {exits} exits were not all measured: they take more than the separation budget of {SEPARATION_STEPS} steps",
+                        exits = exits.len(),
+                        SEPARATION_STEPS
+                    ),
+                ));
+            }
             pairs.push(Pair {
                 first: first.clone(),
                 second: second.clone(),

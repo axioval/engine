@@ -644,6 +644,15 @@ All notable changes are documented here. This project follows Semantic Versionin
   `SightSurvey` and `SightService::survey_sights`, which defaults to one
   `assess_sight` per target
   ([#515](https://github.com/axioval/engine/issues/515)).
+- A subject of `component-visibility` or `exit-separation` whose search
+  takes more than 500 million steps is not evaluated as `resource_limit`,
+  with the sight or separation budget named, and every other subject is
+  still judged. Steps are counted, never timed, and count alike whatever
+  was kept, so reports stay the same on any machine and with any number of
+  threads. New: `SightError::OverBudget`, `ProximityError::OverBudget` and
+  `ProximityService::measure_distance_within`, whose default counts one
+  step. **Breaking** for code matching either error exhaustively
+  ([#515](https://github.com/axioval/engine/issues/515)).
 - A definition may declare a parameter required that its capability leaves
   optional; its rules must then state it. It was refused, so a capability
   making a parameter optional broke every package that declared it

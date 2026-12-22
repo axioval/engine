@@ -37,6 +37,9 @@ struct Scene {
     asked: Mutex<Vec<SightRequest>>,
     /// Whether the line-of-sight service answers from a tessellation.
     approximate: bool,
+    /// The component whose views take more than the service's budget, by
+    /// the eastings of its eye.
+    exhausting: Option<f64>,
 }
 
 impl Scene {
@@ -54,6 +57,13 @@ impl SightService for Scene {
     fn assess_sight(&self, request: &SightRequest) -> Result<SightEvidence, SightError> {
         self.asked.lock().unwrap().push(request.clone());
         let target = request.target();
+        if self
+            .exhausting
+            .is_some_and(|east| (request.eye()[0] - east).abs() < 1e-9)
+            && target == &id("t2")
+        {
+            return Err(SightError::OverBudget { budget: 9 });
+        }
         let (distance, seen) = *self
             .targets
             .get(target)
@@ -105,7 +115,7 @@ impl PlanSpanService for Scene {
     fn measure_centre(&self, object: &ObjectId) -> Result<PlanCentre, PlanSpanError> {
         PlanCentre::try_new(
             object.clone(),
-            [1.0, 2.0],
+            [if object == &id("d2") { 5.0 } else { 1.0 }, 2.0],
             0.0,
             CentrePlacement::Inside,
             evidence(format!("centre:{object}")),
@@ -324,6 +334,37 @@ fn a_blocker_whose_selection_is_undecided_cannot_prove_a_target_hidden() {
     );
 }
 
+/// The views of one desk take more than the budget: that desk alone is not
+/// evaluated, with the budget named, though its first door was in view.
+#[test]
+fn a_component_whose_views_run_out_of_budget_is_not_evaluated_and_others_are() {
+    let scene = || Scene {
+        exhausting: Some(5.0),
+        ..Scene::default()
+            .with("t1", 6.0, Seen::Open)
+            .with("t2", 6.0, Seen::HiddenBy("w"))
+    };
+    for (mode, minimum, flagged) in [
+        ("at-least", Some(1), vec![]),
+        ("at-least", Some(2), vec!["d"]),
+        ("none", None, vec!["d"]),
+    ] {
+        let scene = scene();
+        let model = model(&scene).object("d2", "desk");
+        let evaluation = run_with(model, Arc::new(scene), &visibility(mode, minimum));
+        assert_eq!(common::flagged(&evaluation), flagged, "{mode}");
+        assert_eq!(
+            unevaluated(&evaluation),
+            [("d2".to_owned(), NotEvaluatedReason::ResourceLimit)]
+        );
+        assert_eq!(
+            evaluation.not_evaluated_outcomes()[0].message(),
+            "the view from above test:model/d2 was not decided: the search for the views was \
+             stopped past the sight budget of 9 steps"
+        );
+    }
+}
+
 #[test]
 fn a_bad_declaration_or_a_missing_service_is_not_evaluated() {
     let refused = |mode: &str, minimum: Option<i64>| {
@@ -392,6 +433,7 @@ fn generated_views_hold_parity() {
                     targets: scene.targets.clone(),
                     asked: Mutex::new(Vec::new()),
                     approximate: doors % 2 == 1,
+                    exhausting: None,
                 });
                 let model = model(&scene).object("p", "pillar").unreadable("p");
                 // `run_with` holds the template to the reference.

@@ -89,6 +89,14 @@ pub enum ProximityError {
     /// The request's projection is not measured by this method or service.
     #[error("the requested proximity projection is not supported")]
     UnsupportedProjection,
+    /// The measurement takes more steps than the caller allows it
+    /// ([`ProximityService::measure_distance_within`]), counted in work and
+    /// never in time.
+    #[error("{}", message!("the distance was not measured within a budget of {budget} steps", budget))]
+    OverBudget {
+        /// The steps allowed.
+        budget: u64,
+    },
 }
 
 /// An axis-aligned box in canonical metres.
@@ -2441,6 +2449,26 @@ pub trait ProximityService: Send + Sync + 'static {
             _ => Err(ProximityError::UnsupportedProjection),
         }
     }
+    /// [`Self::measure_distance`] within `budget` steps of work, and the
+    /// steps it took: a function of the two bodies and the projection
+    /// alone, whatever the service kept from earlier measurements, so a
+    /// caller adding up the steps of many pairs stops at the same pair on
+    /// every machine and with any number of threads.
+    ///
+    /// Past the budget the answer is [`ProximityError::OverBudget`] and the
+    /// steps are more than `budget`. The default counts every measurement
+    /// as one step.
+    // gate: measures length
+    fn measure_distance_within(
+        &self,
+        request: &ProximityRequest,
+        budget: u64,
+    ) -> (Result<ProjectedDistanceEvidence, ProximityError>, u64) {
+        if budget == 0 {
+            return (Err(ProximityError::OverBudget { budget }), 1);
+        }
+        (self.measure_distance(request), 1)
+    }
     /// The signed distance from one body to a class of another's faces.
     ///
     /// The default refuses with [`FaceDistanceError::Unsupported`], so a
@@ -2657,6 +2685,25 @@ impl ProximityServiceHandle {
             return Err(ProximityError::InvalidMeasurement);
         }
         Ok(measured)
+    }
+    /// [`Self::measure_distance`] within `budget` steps, and the steps it
+    /// took ([`ProximityService::measure_distance_within`]).
+    pub fn measure_distance_within(
+        &self,
+        request: &ProximityRequest,
+        budget: u64,
+    ) -> (Result<ProjectedDistanceEvidence, ProximityError>, u64) {
+        let (measured, steps) = crate::timing::host("proximity", || {
+            self.service.measure_distance_within(request, budget)
+        });
+        let measured = measured.and_then(|measured| {
+            if measured.request() == request {
+                Ok(measured)
+            } else {
+                Err(ProximityError::InvalidMeasurement)
+            }
+        });
+        (measured, steps)
     }
     /// The signed face distance. Evidence answering another request is
     /// refused.

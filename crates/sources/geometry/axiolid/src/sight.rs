@@ -46,6 +46,13 @@ use crate::geometry::{AxiolidGeometry, Extent, Triangle, mesh_extent, triangles}
 
 mod view;
 
+/// The steps one survey's views may take together, one plane of a blocker
+/// read at one point each (`view::Steps`), counted and never timed, so a
+/// survey runs out alike on every machine and with any number of threads
+/// (#515). A room's 70 targets past 60 walls of 3 to 6 layers took up to 13
+/// million, about 25 million a second.
+const SIGHT_STEPS: u64 = 500_000_000;
+
 /// Relative rounding bound on a measured distance, and its absolute floor.
 const DISTANCE_SLACK: f64 = 1e-9;
 
@@ -92,12 +99,12 @@ impl AxiolidSightService {
 
 impl SightService for AxiolidSightService {
     fn assess_sight(&self, request: &SightRequest) -> Result<SightEvidence, SightError> {
-        let mut lookout = Lookout::new(self, request.eye(), request.blockers());
+        let mut lookout = Lookout::new(self, request.eye(), request.blockers(), SIGHT_STEPS);
         lookout.look_at(request.target(), request.within_metres())
     }
 
     fn survey_sights(&self, survey: &SightSurvey) -> Vec<Result<SightEvidence, SightError>> {
-        let mut lookout = Lookout::new(self, survey.eye(), survey.blockers());
+        let mut lookout = Lookout::new(self, survey.eye(), survey.blockers(), SIGHT_STEPS);
         survey
             .targets()
             .iter()
@@ -225,17 +232,23 @@ enum Standing<'g> {
 }
 
 /// The views from one eye past one set of blockers: each blocker is read
-/// once for all targets.
+/// once for all targets, and all targets share one budget of steps.
 struct Lookout<'g> {
     service: &'g AxiolidSightService,
     eye: [f64; 3],
     /// The blockers with a body, in the order asked.
     blockers: Vec<(&'g ObjectId, Standing<'g>)>,
     steps: view::Steps,
+    budget: u64,
 }
 
 impl<'g> Lookout<'g> {
-    fn new(service: &'g AxiolidSightService, eye: [f64; 3], blockers: &'g [ObjectId]) -> Self {
+    fn new(
+        service: &'g AxiolidSightService,
+        eye: [f64; 3],
+        blockers: &'g [ObjectId],
+        budget: u64,
+    ) -> Self {
         let blockers = blockers
             .iter()
             .filter(|blocker| !service.geometry.has_no_body(blocker))
@@ -256,7 +269,8 @@ impl<'g> Lookout<'g> {
             service,
             eye,
             blockers,
-            steps: view::Steps::default(),
+            steps: view::Steps::new(budget),
+            budget,
         }
     }
 
@@ -320,7 +334,7 @@ impl<'g> Lookout<'g> {
         let blockers: Vec<Rc<view::Blocker>> =
             near.iter().map(|(_, seen)| Rc::clone(seen)).collect();
         let sight = view::line_of_sight(eye, mesh, &blockers, &self.steps)
-            .map_err(|refusal| refused(target, refusal))?;
+            .map_err(|refusal| self.refused(target, refusal))?;
         let (outcome, what) = match sight {
             Sight::Visible { through, .. } => (
                 SightOutcome::Visible {
@@ -346,6 +360,19 @@ impl<'g> Lookout<'g> {
             _ => (SightOutcome::Undecided, "undecided".to_owned()),
         };
         SightEvidence::try_new(target.clone(), bounds, Some(outcome), evidence(&what))
+    }
+
+    fn refused(&self, target: &ObjectId, refusal: view::Refusal) -> SightError {
+        match refusal {
+            view::Refusal::Exhausted => SightError::OverBudget {
+                budget: self.budget,
+            },
+            refusal => SightError::Unavailable(message!(
+                "the view of {target} cannot be assessed: {error}",
+                target,
+                error = format!("{:?}", refusal)
+            )),
+        }
     }
 
     /// The blockers whose box meets `reach`, the box holding the eye and
@@ -382,7 +409,7 @@ impl<'g> Lookout<'g> {
                 seen
             } else {
                 let read = view::Blocker::new(Point3::new(x, y, z), mesh, &self.steps)
-                    .map_err(|refusal| refused(target, refusal))?;
+                    .map_err(|refusal| self.refused(target, refusal))?;
                 let read = Rc::new(read);
                 if let Standing::Body { seen, .. } = &mut self.blockers[index].1 {
                     *seen = Some(Rc::clone(&read));
@@ -393,14 +420,6 @@ impl<'g> Lookout<'g> {
         }
         Ok(near)
     }
-}
-
-fn refused(target: &ObjectId, refusal: view::Refusal) -> SightError {
-    SightError::Unavailable(message!(
-        "the view of {target} cannot be assessed: {error}",
-        target,
-        error = format!("{:?}", refusal)
-    ))
 }
 
 /// Bodies a straight sight line between two points is tested against,
@@ -572,7 +591,8 @@ impl<'g> SightObstacles<'g> {
             })
             .collect();
         let spot = TriMesh::new(corners, vec![0, 1, 2]);
-        let steps = view::Steps::default();
+        // The search is bounded by its cells; one small triangle takes few.
+        let steps = view::Steps::new(u64::MAX);
         let sight = candidates
             .iter()
             .map(|obstacle| view::Blocker::new(from, obstacle.mesh, &steps).map(Rc::new))
@@ -924,10 +944,10 @@ mod tests {
     #[test]
     fn a_survey_answers_each_target_as_alone_for_less_work() {
         let (service, targets, blockers) = street();
-        let mut together = Lookout::new(&service, EYE, &blockers);
+        let mut together = Lookout::new(&service, EYE, &blockers, u64::MAX);
         let (mut seen, mut apart) = ([0; 2], 0);
         for target in &targets {
-            let mut alone = Lookout::new(&service, EYE, &blockers);
+            let mut alone = Lookout::new(&service, EYE, &blockers, u64::MAX);
             let answer = alone.look_at(target, None).unwrap();
             assert_eq!(together.look_at(target, None).unwrap(), answer);
             seen[usize::from(matches!(
@@ -938,5 +958,35 @@ mod tests {
         }
         assert!(seen.iter().all(|count| *count > 0), "{seen:?}");
         assert!(together.steps.taken() < apart);
+    }
+
+    /// Steps are counted alike every time, one step fewer runs out, and
+    /// every target after that is refused with the budget named.
+    #[test]
+    fn views_past_their_shared_budget_are_refused_by_name() {
+        let (service, targets, blockers) = street();
+        let run = |budget: u64| {
+            let mut lookout = Lookout::new(&service, EYE, &blockers, budget);
+            let answers: Vec<_> = targets
+                .iter()
+                .map(|target| lookout.look_at(target, None))
+                .collect();
+            (answers, lookout.steps.taken())
+        };
+        let (all, steps) = run(u64::MAX);
+        assert!(all.iter().all(Result::is_ok));
+        assert_eq!(run(steps), (all.clone(), steps));
+        let budget = steps / 2;
+        let (some, _) = run(budget);
+        let decided = some.iter().take_while(|answer| answer.is_ok()).count();
+        assert!((1..targets.len()).contains(&decided), "{decided}");
+        assert_eq!(some[..decided], all[..decided]);
+        for answer in &some[decided..] {
+            assert_eq!(answer, &Err(SightError::OverBudget { budget }));
+        }
+        assert_eq!(
+            SightError::OverBudget { budget: 12 }.to_string(),
+            "the search for the views was stopped past the sight budget of 12 steps"
+        );
     }
 }

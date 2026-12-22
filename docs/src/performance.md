@@ -1388,3 +1388,14 @@ Release, one thread, the machine loaded by other builds:
 | exits by storey, 180 spaces, 294 doors with handles, closest | 259 s | 5.3 s |
 | the same, centres | none after 15 min | 1.2 s |
 | the same, farthest | none after 15 min | 1.1 s |
+
+What remains grows with the targets times the blockers' faces, and with the
+square of a space's exits, so each subject has a budget: the views from one
+eye may take 500 million steps together, one plane read at one point each,
+and the separations of one space as many, one box or triangle compared each
+(about 20 s of either on one thread). The largest subjects of those buildings
+took 13 and 58 million. A subject past its budget is not evaluated, with the budget
+named, and every other subject is still judged. Steps are counted, never
+timed, and a pair or blocker kept from an earlier subject counts as if it
+were measured, so reports do not depend on the machine, the threads or the
+order of rules.

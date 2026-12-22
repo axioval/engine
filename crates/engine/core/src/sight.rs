@@ -38,6 +38,14 @@ pub enum SightError {
     /// whose bounds are reversed.
     #[error("{}", message!("line-of-sight evidence is invalid: {value}", value = _0))]
     InvalidEvidence(String),
+    /// The views asked together take more work than their budget, counted in
+    /// steps of the search and never in time, so the same question runs out
+    /// alike on every machine.
+    #[error("{}", message!("the search for the views was stopped past the sight budget of {budget} steps", budget))]
+    OverBudget {
+        /// The budget, in steps.
+        budget: u64,
+    },
 }
 
 /// A question about one target: is any part of it in view from `eye`?
@@ -112,7 +120,8 @@ impl SightRequest {
 /// A question about many targets from one eye: is any part of each in view
 /// past the same blockers?
 ///
-/// A target among the blockers does not block the view of itself.
+/// A target among the blockers does not block the view of itself. The
+/// answers share one budget of work ([`SightError::OverBudget`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SightSurvey {
     eye: [f64; 3],
@@ -489,8 +498,10 @@ pub trait SightService: Send + Sync + 'static {
     /// Whether any part of each of the survey's targets is in view from its
     /// eye: one answer per target, in the survey's order.
     ///
-    /// A service may read the blockers once for all targets. The default
-    /// asks [`Self::assess_sight`] for each.
+    /// A service may read the blockers once for all targets, and stops with
+    /// [`SightError::OverBudget`] once the targets together take more work
+    /// than it allows one survey; every target not decided by then is
+    /// answered with it. The default asks [`Self::assess_sight`] for each.
     // gate: measures truth
     fn survey_sights(&self, survey: &SightSurvey) -> Vec<Result<SightEvidence, SightError>> {
         survey
@@ -796,7 +807,7 @@ mod tests {
                 unreachable!("only surveyed")
             }
             fn survey_sights(&self, _: &SightSurvey) -> Vec<Result<SightEvidence, SightError>> {
-                vec![Err(SightError::Unavailable("none".into()))]
+                vec![Err(SightError::OverBudget { budget: 7 })]
             }
         }
         assert!(SightSurvey::try_new([f64::NAN, 0.0, 0.0], vec![], vec![], None).is_err());

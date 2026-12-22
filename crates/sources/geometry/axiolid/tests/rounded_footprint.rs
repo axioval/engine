@@ -2,8 +2,8 @@
 
 mod invented;
 
-use axioval_axiolid::{AxiolidGeometry, AxiolidPlanAreaService};
-use axioval_engine::PlanAreaService;
+use axioval_axiolid::{AxiolidGeometry, AxiolidPlanAreaService, AxiolidPlanSpanService};
+use axioval_engine::{DerivationStore, PlanAreaService, PlanSpan, PlanSpanService};
 use axioval_ir::{ObjectId, SourceId};
 use invented::{AS_WRITTEN, FAR, Placed, loft, prism, random, rectangle};
 
@@ -278,4 +278,46 @@ fn rounded_bodies_overlap_by_what_they_share() {
             );
         }
     }
+}
+
+/// Spans between walls whose corners rounded hold the ones meant, kept in a
+/// check's store as measured afresh: what settling the corners leaves open
+/// is in the kept shape (#515).
+#[test]
+fn spans_between_rounded_walls_hold_the_ones_meant_kept_or_not() {
+    let mut rounded = 0;
+    for seed in 0..40 {
+        let wall = |x: f64, more: u64| {
+            Placed {
+                turn: turned(28.0),
+                noise: 5e-9,
+                seed: seed + more,
+                ..AS_WRITTEN
+            }
+            .place(prism(rectangle([x, x + 4.0], [3.0, 3.2]), [0.0, 2.5], true))
+        };
+        let geometry = AxiolidGeometry::new()
+            .with_mesh(id("a"), wall(0.0, 0))
+            .with_mesh(id("b"), wall(10.0, 100));
+        let service = AxiolidPlanSpanService::new(geometry, source());
+        let measure = || {
+            [PlanSpan::Centres, PlanSpan::Farthest]
+                .map(|between| service.measure_span(&id("a"), &id("b"), between).unwrap())
+        };
+        let fresh = measure();
+        for (length, meant) in fresh.iter().zip([10.0, 14.0_f64.hypot(0.2)]) {
+            holds(
+                (length.lower_metres() - 1e-7, length.upper_metres() + 1e-7),
+                meant,
+                1e-3,
+                "span",
+            );
+            rounded += usize::from(!length.is_exact());
+        }
+        let store = DerivationStore::new();
+        let _entered = store.enter();
+        assert_eq!(measure(), fresh);
+        assert_eq!(measure(), fresh);
+    }
+    assert!(rounded > 0, "no footprint was settled");
 }

@@ -899,12 +899,121 @@ impl AxiolidProximityService {
         }))
     }
 
+    /// The distance in the request's projection, its steps counted.
+    fn distance_within(
+        &self,
+        request: &ProximityRequest,
+        meter: &plan::Meter,
+    ) -> Result<ProjectedDistanceEvidence, ProximityError> {
+        if request.projection() == ProximityProjection::Horizontal
+            && let Some(plan) = self.in_plan()
+        {
+            return plan.distance_within(request, meter);
+        }
+        let subject = self.body(request.subject())?;
+        let counterpart = self.body(request.counterpart())?;
+        let fidelity = self
+            .fidelity(request.subject())?
+            .combined(self.fidelity(request.counterpart())?);
+        // A distance in space carries its closest pair (#388); no other
+        // projection's distance is witnessed by a pair of points in space.
+        // It is the surfaces' distance, so whether a body lies inside the
+        // other is stated beside it (#542): asked only of surfaces that
+        // are apart, on their meshes or surely.
+        let ((lower, upper), closest, enclosure) = match request.projection() {
+            ProximityProjection::Minimum3d => {
+                let (separation, closest) =
+                    separation_with_witness(&subject.soup, &counterpart.soup)?;
+                let (lower, upper) = self.space_interval(request, separation)?;
+                let enclosure = if upper > 0.0 && (separation > 0.0 || lower > 0.0) {
+                    let apart = Apart {
+                        separation,
+                        deviation: fidelity.deviation_metres(),
+                    };
+                    self.enclosure(request, (&subject, &counterpart), apart)?
+                } else {
+                    Enclosure::Outside
+                };
+                ((lower, upper), closest, Some(enclosure))
+            }
+            _ => (
+                self.projected_interval(request, &subject, &counterpart, meter)?,
+                None,
+                None,
+            ),
+        };
+        let contained = match enclosure {
+            Some(Enclosure::Inside(containment)) => format!(":contained={containment:?}"),
+            _ => String::new(),
+        };
+        let witness = closest
+            .map(|pair| self.separation_witness(request, pair))
+            .transpose()?;
+        let measured = ProjectedDistanceEvidence::try_new(
+            request.clone(),
+            lower,
+            upper,
+            fidelity,
+            Evidence {
+                source: request.subject().source.clone(),
+                locator: match request.projection() {
+                    ProximityProjection::Vertical {
+                        direction,
+                        surfaces:
+                            VerticalSurfaces::Between {
+                                subject,
+                                counterpart,
+                            },
+                        ..
+                    } => format!(
+                        "axiolid:distance:vertical-{}-{}-to-{}:{}:{}",
+                        direction.name(),
+                        subject.name(),
+                        counterpart.name(),
+                        request.subject(),
+                        request.counterpart()
+                    ),
+                    ProximityProjection::Vertical {
+                        direction: direction @ (VerticalDirection::Above | VerticalDirection::Below),
+                        ..
+                    } => format!(
+                        "axiolid:distance:vertical-{}:{}:{}",
+                        direction.name(),
+                        request.subject(),
+                        request.counterpart()
+                    ),
+                    projection => format!(
+                        "axiolid:distance:{}:{}:{}",
+                        projection.name(),
+                        request.subject(),
+                        request.counterpart()
+                    ),
+                } + &contained
+                    + &self
+                        .geometry
+                        .body_note(&[request.subject(), request.counterpart()]),
+                exact: fidelity.is_exact(),
+                witness: None,
+            },
+        )?;
+        let measured = match enclosure {
+            Some(enclosure) => measured.with_enclosure(enclosure)?,
+            None => measured,
+        };
+        // A witness the interval does not support is left out.
+        Ok(match witness {
+            Some(witness) => measured.clone().with_witness(witness).unwrap_or(measured),
+            None => measured,
+        })
+    }
+
     /// Measures the pair in the request's projection.
     fn projected_interval(
         &self,
         request: &ProximityRequest,
         subject: &Body<'_>,
         counterpart: &Body<'_>,
+        meter: &plan::Meter,
     ) -> Result<(f64, f64), ProximityError> {
         let subject_fidelity = self.fidelity(request.subject())?;
         let counterpart_fidelity = self.fidelity(request.counterpart())?;
@@ -918,8 +1027,14 @@ impl AxiolidProximityService {
                 self.space_interval(request, separation(&subject.soup, &counterpart.soup)?)?
             }
             ProximityProjection::Horizontal => narrow(
-                widen(plan_separation(subject, counterpart)?),
-                boundaries.and_then(Boundaries::plan_distance),
+                widen(plan_separation_within(subject, counterpart, meter)?),
+                match boundaries {
+                    Some(boundaries) => {
+                        meter.take(plan::CERTIFIED_STEPS)?;
+                        boundaries.plan_distance()
+                    }
+                    None => None,
+                },
             )?,
             ProximityProjection::PlanOverlap => {
                 match relation(
@@ -1314,10 +1429,19 @@ fn region_flats(region: &ConvexPlanRegion) -> Result<Indexed<Flat>, ProximityErr
 
 /// Plan distance between two bodies' footprints; zero when they meet.
 fn plan_separation(first: &Body<'_>, second: &Body<'_>) -> Result<f64, ProximityError> {
+    plan_separation_within(first, second, &plan::Meter::unlimited())
+}
+
+/// [`plan_separation`], its steps counted.
+fn plan_separation_within(
+    first: &Body<'_>,
+    second: &Body<'_>,
+    meter: &plan::Meter,
+) -> Result<f64, ProximityError> {
     plan::nearest(
         footprint(first)?.as_ref(),
         footprint(second)?.as_ref(),
-        &plan::Meter::default(),
+        meter,
     )
 }
 
@@ -3020,7 +3144,7 @@ impl ProximityService for AxiolidProximityService {
         let distance = plan::nearest(
             &region_flats(request.region())?,
             footprint(&body)?.as_ref(),
-            &plan::Meter::default(),
+            &plan::Meter::unlimited(),
         )?;
         let deviation = fidelity.deviation_metres();
         RegionDistanceEvidence::try_new(
@@ -3080,7 +3204,7 @@ impl ProximityService for AxiolidProximityService {
             plan::nearest(
                 &Indexed::build(vec![line], boxes)?,
                 footprint(&body)?.as_ref(),
-                &plan::Meter::default(),
+                &plan::Meter::unlimited(),
             )?
         } else {
             let line = [from, to, to];
@@ -3126,106 +3250,21 @@ impl ProximityService for AxiolidProximityService {
         &self,
         request: &ProximityRequest,
     ) -> Result<ProjectedDistanceEvidence, ProximityError> {
-        if request.projection() == ProximityProjection::Horizontal
-            && let Some(plan) = self.in_plan()
-        {
-            return plan.measure_distance(request);
-        }
-        let subject = self.body(request.subject())?;
-        let counterpart = self.body(request.counterpart())?;
-        let fidelity = self
-            .fidelity(request.subject())?
-            .combined(self.fidelity(request.counterpart())?);
-        // A distance in space carries its closest pair (#388); no other
-        // projection's distance is witnessed by a pair of points in space.
-        // It is the surfaces' distance, so whether a body lies inside the
-        // other is stated beside it (#542): asked only of surfaces that
-        // are apart, on their meshes or surely.
-        let ((lower, upper), closest, enclosure) = match request.projection() {
-            ProximityProjection::Minimum3d => {
-                let (separation, closest) =
-                    separation_with_witness(&subject.soup, &counterpart.soup)?;
-                let (lower, upper) = self.space_interval(request, separation)?;
-                let enclosure = if upper > 0.0 && (separation > 0.0 || lower > 0.0) {
-                    let apart = Apart {
-                        separation,
-                        deviation: fidelity.deviation_metres(),
-                    };
-                    self.enclosure(request, (&subject, &counterpart), apart)?
-                } else {
-                    Enclosure::Outside
-                };
-                ((lower, upper), closest, Some(enclosure))
-            }
-            _ => (
-                self.projected_interval(request, &subject, &counterpart)?,
-                None,
-                None,
-            ),
-        };
-        let contained = match enclosure {
-            Some(Enclosure::Inside(containment)) => format!(":contained={containment:?}"),
-            _ => String::new(),
-        };
-        let witness = closest
-            .map(|pair| self.separation_witness(request, pair))
-            .transpose()?;
-        let measured = ProjectedDistanceEvidence::try_new(
-            request.clone(),
-            lower,
-            upper,
-            fidelity,
-            Evidence {
-                source: request.subject().source.clone(),
-                locator: match request.projection() {
-                    ProximityProjection::Vertical {
-                        direction,
-                        surfaces:
-                            VerticalSurfaces::Between {
-                                subject,
-                                counterpart,
-                            },
-                        ..
-                    } => format!(
-                        "axiolid:distance:vertical-{}-{}-to-{}:{}:{}",
-                        direction.name(),
-                        subject.name(),
-                        counterpart.name(),
-                        request.subject(),
-                        request.counterpart()
-                    ),
-                    ProximityProjection::Vertical {
-                        direction: direction @ (VerticalDirection::Above | VerticalDirection::Below),
-                        ..
-                    } => format!(
-                        "axiolid:distance:vertical-{}:{}:{}",
-                        direction.name(),
-                        request.subject(),
-                        request.counterpart()
-                    ),
-                    projection => format!(
-                        "axiolid:distance:{}:{}:{}",
-                        projection.name(),
-                        request.subject(),
-                        request.counterpart()
-                    ),
-                } + &contained
-                    + &self
-                        .geometry
-                        .body_note(&[request.subject(), request.counterpart()]),
-                exact: fidelity.is_exact(),
-                witness: None,
-            },
-        )?;
-        let measured = match enclosure {
-            Some(enclosure) => measured.with_enclosure(enclosure)?,
-            None => measured,
-        };
-        // A witness the interval does not support is left out.
-        Ok(match witness {
-            Some(witness) => measured.clone().with_witness(witness).unwrap_or(measured),
-            None => measured,
-        })
+        self.distance_within(request, &plan::Meter::unlimited())
+    }
+
+    /// Counts the steps of a horizontal distance; every other projection is
+    /// one.
+    fn measure_distance_within(
+        &self,
+        request: &ProximityRequest,
+        budget: u64,
+    ) -> (Result<ProjectedDistanceEvidence, ProximityError>, u64) {
+        let meter = plan::Meter::new(budget);
+        let measured = meter
+            .take(1)
+            .and_then(|()| self.distance_within(request, &meter));
+        (measured, meter.taken())
     }
 }
 

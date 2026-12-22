@@ -1,5 +1,6 @@
 //! Distances between footprints: each body's projected triangles indexed
-//! once per check, and the search for the closest two (#515).
+//! once per check, and the search for the closest two, its steps counted
+//! (#515).
 
 use std::any::TypeId;
 use std::cell::Cell;
@@ -15,21 +16,43 @@ use super::bodies::{self, BodyKey};
 use super::{Flat, Indexed, LINEAR_TOLERANCE, flat_box, flat_distance, flatten};
 use crate::derivations::{self, AXIOLID_CORE, AXIOLID_MEASURE, AXIOLID_MESH, AXIOLID_SPATIAL};
 
-/// Steps of a measurement. One step is one box or one projected triangle
-/// compared.
-#[derive(Default)]
+/// What one certified distance between exact boundaries counts as: the
+/// kernel's refinement is bounded by its own budget and took about as long
+/// as this many triangle pairs between two doors with round handles.
+pub(crate) const CERTIFIED_STEPS: u64 = 5_000;
+
+/// Steps of a measurement counted against a budget. One step is one box or
+/// one projected triangle compared.
 pub(crate) struct Meter {
     taken: Cell<u64>,
+    budget: u64,
 }
 
 impl Meter {
-    #[cfg(test)]
+    pub(crate) fn new(budget: u64) -> Self {
+        Self {
+            taken: Cell::new(0),
+            budget,
+        }
+    }
+
+    pub(crate) fn unlimited() -> Self {
+        Self::new(u64::MAX)
+    }
+
     pub(crate) fn taken(&self) -> u64 {
         self.taken.get()
     }
 
-    pub(crate) fn take(&self, steps: u64) {
+    /// Counts `steps` before they are taken, refusing them past the budget.
+    pub(crate) fn take(&self, steps: u64) -> Result<(), ProximityError> {
         self.taken.set(self.taken.get().saturating_add(steps));
+        if self.taken.get() > self.budget {
+            return Err(ProximityError::OverBudget {
+                budget: self.budget,
+            });
+        }
+        Ok(())
     }
 }
 
@@ -68,7 +91,7 @@ pub(crate) fn nearest(
             found = second.near(&a_box.expanded(best));
             &found
         };
-        meter.take(near.len() as u64);
+        meter.take(near.len() as u64)?;
         for &b in near {
             if a_box.gap(&second.boxes[b]) < best {
                 best = best.min(measure(a, b)?);
@@ -104,7 +127,7 @@ fn facing(
     (a, b): (usize, usize),
     meter: &Meter,
 ) -> Result<(Vec<usize>, Vec<usize>), ProximityError> {
-    meter.take(2 * (first.items.len() + second.items.len()) as u64);
+    meter.take(2 * (first.items.len() + second.items.len()) as u64)?;
     let toward = direction(&first.boxes[a], &second.boxes[b]);
     let slack = 1e-9
         * [first.bounds, second.bounds]
@@ -207,7 +230,7 @@ fn start(
     meter: &Meter,
 ) -> Result<(f64, (usize, usize)), ProximityError> {
     let nearest_to = |set: &Indexed<Flat>, to: &Bounds3| {
-        meter.take(set.boxes.len() as u64);
+        meter.take(set.boxes.len() as u64)?;
         set.boxes
             .iter()
             .enumerate()
@@ -296,11 +319,14 @@ pub(crate) fn indexed(key: &BodyKey) -> Result<Arc<Indexed<Flat>>, ProximityErro
 
 #[cfg(test)]
 mod tests {
+    use super::super::AxiolidProximityService;
     use super::*;
     use crate::geometry::AxiolidGeometry;
     use axiolid_core::Point3;
     use axiolid_mesh::TriMesh;
-    use axioval_engine::KeyCompleteness;
+    use axioval_engine::{
+        KeyCompleteness, ProximityProjection, ProximityRequest, ProximityService,
+    };
     use axioval_ir::{ObjectId, SourceId};
 
     fn id(local: &str) -> ObjectId {
@@ -368,7 +394,7 @@ mod tests {
                 let first = index_of(&ball([0.1, 0.2, 0.0], 1.0, bands));
                 let second = index_of(&ball(centre, 0.4 + 0.02 * at, bands + 2));
                 let expected = exhaustive(&first, &second);
-                let found = nearest(&first, &second, &Meter::default()).unwrap();
+                let found = nearest(&first, &second, &Meter::unlimited()).unwrap();
                 let scanned = super::super::nearest(&first, &second, flat_distance).unwrap();
                 assert_eq!(found.to_bits(), expected.to_bits(), "{bands} {step}");
                 assert_eq!(found.to_bits(), scanned.to_bits(), "{bands} {step}");
@@ -385,7 +411,7 @@ mod tests {
         let steps = |bands: u32| {
             let first = index_of(&ball([0.0; 3], 0.4, bands));
             let second = index_of(&ball([5.0, 1.0, 0.0], 0.4, bands));
-            let meter = Meter::default();
+            let meter = Meter::unlimited();
             nearest(&first, &second, &meter).unwrap();
             (meter.taken(), first.items.len() + second.items.len())
         };
@@ -393,6 +419,32 @@ mod tests {
             let (taken, triangles) = steps(bands);
             assert!(taken < 16 * triangles as u64, "{bands}: {taken}");
         }
+    }
+
+    /// The steps are the same whatever the store kept, and a budget they
+    /// pass refuses by name.
+    #[test]
+    fn a_distance_past_its_budget_is_refused_and_counts_alike_when_kept() {
+        let geometry = AxiolidGeometry::new()
+            .with_mesh(id("a"), ball([0.0; 3], 0.4, 12))
+            .with_mesh(id("b"), ball([2.0, 0.0, 0.0], 0.4, 12));
+        let service = AxiolidProximityService::new(geometry);
+        let request =
+            ProximityRequest::projected(id("a"), id("b"), ProximityProjection::Horizontal).unwrap();
+        let (alone, steps) = service.measure_distance_within(&request, u64::MAX);
+        assert_eq!(alone, service.measure_distance(&request));
+        let store = DerivationStore::new();
+        let _entered = store.enter();
+        for _ in 0..2 {
+            let (kept, again) = service.measure_distance_within(&request, steps);
+            assert_eq!((kept, again), (alone.clone(), steps));
+        }
+        let (refused, over) = service.measure_distance_within(&request, steps - 1);
+        assert_eq!(
+            refused,
+            Err(ProximityError::OverBudget { budget: steps - 1 })
+        );
+        assert!(over >= steps);
     }
 
     /// Every input a footprint's index is built from is in its key (#439).

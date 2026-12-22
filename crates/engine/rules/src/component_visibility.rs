@@ -45,7 +45,8 @@ pub(crate) const NAME: &str = "component-visibility";
 /// undecided. Undecided targets, targets whose selection or distance is
 /// undecided, and undecided blockers leave the component not evaluated
 /// unless they cannot change the verdict. An eye whose centre or base is
-/// not known exactly is not evaluated.
+/// not known exactly is not evaluated, and neither is a component whose views
+/// together take more work than the sight service's budget.
 ///
 /// Transparent blockers are left out by the `blockers` selection, through
 /// `axioval:presentation.Transparency`; the rule has no threshold of its own.
@@ -166,6 +167,7 @@ pub(crate) struct View {
 impl View {
     /// The view from the eye `eye_height` above the component's base over
     /// its centre, of the targets within `radius`.
+    #[allow(clippy::too_many_lines)] // One measurement, read in order.
     pub(crate) fn of(
         services: &Services<'_>,
         (eye_height, radius): (f64, f64),
@@ -217,21 +219,33 @@ impl View {
             hidden: Vec::new(),
             evidence: vec![centre.evidence().clone(), extent.evidence().clone()],
         };
-        // Looked at together, so the service reads each blocker once.
+        // The targets are looked at together: the service reads each blocker
+        // once, and the whole view shares one budget.
         let except_own = |list: &mut dyn Iterator<Item = &ObjectId>| -> Vec<ObjectId> {
             list.filter(|object| *object != own).cloned().collect()
         };
         let looked_at = except_own(&mut targets.all());
-        let ask = |targets: &[ObjectId], past: Vec<ObjectId>| match SightSurvey::try_new(
-            eye,
-            targets.to_vec(),
-            past,
-            Some(radius),
-        ) {
-            Ok(survey) => services.sight.survey_sights(&survey),
-            Err(error) => vec![Err(error); targets.len()],
+        let ask = |targets: &[ObjectId], past: Vec<ObjectId>| {
+            let answers = match SightSurvey::try_new(eye, targets.to_vec(), past, Some(radius)) {
+                Ok(survey) => services.sight.survey_sights(&survey),
+                Err(error) => vec![Err(error); targets.len()],
+            };
+            match answers
+                .iter()
+                .find(|answer| matches!(answer, Err(SightError::OverBudget { .. })))
+            {
+                Some(Err(error)) => Err((
+                    NotEvaluatedReason::ResourceLimit,
+                    message!(
+                        "the view from above {own} was not decided: {error}",
+                        own,
+                        error
+                    ),
+                )),
+                _ => Ok(answers),
+            }
         };
-        let answers = ask(&looked_at, except_own(&mut blockers.all()));
+        let answers = ask(&looked_at, except_own(&mut blockers.all()))?;
         // Targets hidden by blockers whose selection is undecided are looked
         // at again past the others alone.
         let doubtful: Vec<ObjectId> = looked_at
@@ -248,7 +262,7 @@ impl View {
             if doubtful.is_empty() {
                 BTreeMap::new()
             } else {
-                let answers = ask(&doubtful, except_own(&mut blockers.matched.iter()));
+                let answers = ask(&doubtful, except_own(&mut blockers.matched.iter()))?;
                 doubtful.into_iter().zip(answers).collect()
             };
         for (target, answer) in looked_at.iter().zip(answers) {

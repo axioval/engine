@@ -288,7 +288,7 @@ fn hold(seed: u64, scenes: usize, cells: usize) -> Found {
     let mut found = Found::default();
     for index in 0..scenes {
         let (eye, target, blockers) = scene(&mut random);
-        let ours = seen(eye, &target, &blockers, &Steps::default());
+        let ours = seen(eye, &target, &blockers, &Steps::new(u64::MAX));
         let kernel = |meshes: &[TriMesh]| {
             let meshes: Vec<&TriMesh> = meshes.iter().collect();
             line_of_sight_within(eye, &target, &meshes, cells).unwrap()
@@ -416,7 +416,7 @@ fn a_box_hides_another_exactly_when_it_shadows_all_its_corners() {
             place.at([0.0; 3]),
             &solid(target.0, target.1),
             &[solid(blocker.0, blocker.1)],
-            &Steps::default(),
+            &Steps::new(u64::MAX),
         );
         let is_hidden = matches!(answer, Sight::Hidden { .. });
         if corners.iter().all(|corner| *corner == Some(true)) {
@@ -460,7 +460,7 @@ fn a_column_behind_a_plate_does_not_hide_the_strip_in_view() {
         let end = 0.45 * (1.25 - strip);
         let near = extrusions(laid, &[(rectangle([0.9, 1.0], [-1.0, end]), [-1.0, 1.0])]);
         let blockers = [near, column.clone()];
-        let answer = seen(eye, &plate, &blockers, &Steps::default());
+        let answer = seen(eye, &plate, &blockers, &Steps::new(u64::MAX));
         assert!(!matches!(answer, Sight::Hidden { .. }), "{strip}");
         assert_eq!(matches!(answer, Sight::Visible { .. }), in_view, "{strip}");
         assert_eq!(sampled(eye, &plate, &blockers) > 0, in_view, "{strip}");
@@ -479,7 +479,7 @@ fn a_box_behind_the_target_does_not_hide_it() {
     let target = extrusions(place, &[(rectangle([0.2, 0.4], [-1.2, -1.0]), [0.4, 0.6])]);
     let behind = extrusions(place, &[(rectangle([0.0, 10.0], [0.0, 0.3]), [0.0, 3.0])]);
     let before = extrusions(place, &[(rectangle([-1.0, 1.0], [-3.0, -2.8]), [0.0, 3.0])]);
-    let steps = Steps::default();
+    let steps = Steps::new(u64::MAX);
     let look = |blockers: &[TriMesh]| seen(eye, &target, blockers, &steps);
     assert!(matches!(
         look(std::slice::from_ref(&behind)),

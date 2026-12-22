@@ -436,6 +436,7 @@ pub(crate) fn facade_unavailable(error: &FacadeAreaError) -> Unavailable {
 
 fn sight_unavailable(error: &SightError) -> Unavailable {
     let reason = match error {
+        SightError::OverBudget { .. } => NotEvaluatedReason::ResourceLimit,
         SightError::Unavailable(_) | SightError::UnknownObject(_) => {
             NotEvaluatedReason::BackendUnavailable
         }

@@ -106,6 +106,7 @@ pub(crate) fn reason(error: ProximityError) -> NotEvaluatedReason {
             NotEvaluatedReason::IncompleteEvidence
         }
         ProximityError::UnsupportedProjection => NotEvaluatedReason::BackendUnavailable,
+        ProximityError::OverBudget { .. } => NotEvaluatedReason::ResourceLimit,
         ProximityError::InvalidMeasurement
         | ProximityError::EvidenceFidelityMismatch
         | ProximityError::SameObject => NotEvaluatedReason::InvalidEvidence,

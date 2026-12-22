@@ -377,7 +377,7 @@
         "rectangle_side"
       ]
     },
-    "exit_separation::measure_pairs::measure_distance": {
+    "exit_separation::measure_pairs::measure_distance_within": {
       "count": 1,
       "providedBy": [
         "exit_pairs",

@@ -89,13 +89,21 @@ const DEEP: u32 = 4;
 /// interval arithmetic.
 const EXACT_STEPS: u64 = 16;
 
-/// Work counted. One step is one plane read at one point.
-#[derive(Debug, Default)]
+/// Work counted against a limit. One step is one plane read at one point.
+#[derive(Debug)]
 pub(crate) struct Steps {
     taken: Cell<u64>,
+    limit: u64,
 }
 
 impl Steps {
+    pub(crate) fn new(limit: u64) -> Self {
+        Self {
+            taken: Cell::new(0),
+            limit,
+        }
+    }
+
     /// The steps counted so far.
     #[cfg(test)]
     pub(crate) fn taken(&self) -> u64 {
@@ -104,6 +112,12 @@ impl Steps {
 
     fn count(&self, steps: u64) {
         self.taken.set(self.taken.get().saturating_add(steps));
+    }
+
+    /// Whether the limit is passed. Nothing is counted past it: a search
+    /// asks between pieces of work of bounded size.
+    pub(crate) fn exhausted(&self) -> bool {
+        self.taken.get() > self.limit
     }
 }
 
@@ -114,6 +128,8 @@ pub(crate) enum Refusal {
     NonFinite,
     /// The target has no triangles with area.
     EmptyTarget,
+    /// The steps ran out.
+    Exhausted,
 }
 
 type Vector<T> = [T; 3];
@@ -317,6 +333,9 @@ fn triangles(eye: Point3, mesh: &TriMesh, steps: &Steps) -> Result<Vec<Triangle>
         if has_area {
             out.push(([a, b, c], [ra, rb, rc]));
         }
+        if steps.exhausted() {
+            return Err(Refusal::Exhausted);
+        }
     }
     Ok(out)
 }
@@ -343,9 +362,9 @@ impl Blocker {
                 }
             })
             .collect();
-        let pieces = match solid(mesh, &own, steps) {
+        let pieces = match solid(mesh, &own, steps)? {
             Some(solid) => vec![solid],
-            None => polygons(&own, steps),
+            None => polygons(&own, steps)?,
         };
         Ok(Self { walls, pieces })
     }
@@ -358,7 +377,7 @@ type Triangles = [Triangle];
 
 /// The convex quadrilaterals two coplanar triangles form, and the
 /// triangles in none, off whose planes the eye lies.
-fn polygons(own: &Triangles, steps: &Steps) -> Vec<Piece> {
+fn polygons(own: &Triangles, steps: &Steps) -> Result<Vec<Piece>, Refusal> {
     let mut edges: HashMap<[[u64; 3]; 2], Vec<usize>> = HashMap::new();
     for (index, (corners, _)) in own.iter().enumerate() {
         let corners = corners.map(bits);
@@ -374,6 +393,9 @@ fn polygons(own: &Triangles, steps: &Steps) -> Vec<Piece> {
             pairs.extend(sharing[at + 1..].iter().map(|second| (*first, *second)));
             steps.count(sharing.len() as u64);
         }
+        if steps.exhausted() {
+            return Err(Refusal::Exhausted);
+        }
     }
     // The map's order is no function of the mesh.
     pairs.sort_unstable();
@@ -385,11 +407,14 @@ fn polygons(own: &Triangles, steps: &Steps) -> Vec<Piece> {
             in_quad[second] = true;
             out.extend(polygon(&ring, steps));
         }
+        if steps.exhausted() {
+            return Err(Refusal::Exhausted);
+        }
     }
     for ((_, corners), _) in own.iter().zip(&in_quad).filter(|(_, in_quad)| !**in_quad) {
         out.extend(polygon(corners, steps));
     }
-    out
+    Ok(out)
 }
 
 /// The piece of a convex ring, unless the eye lies on its plane.
@@ -447,10 +472,10 @@ fn convex_quad(
 /// A closed convex blocker the eye is strictly outside of, as one piece:
 /// its cone is bounded by the planes through the eye and two of its
 /// vertices with every vertex on one side.
-fn solid(mesh: &TriMesh, own: &Triangles, steps: &Steps) -> Option<Piece> {
+fn solid(mesh: &TriMesh, own: &Triangles, steps: &Steps) -> Result<Option<Piece>, Refusal> {
     steps.count(own.len() as u64);
     if own.is_empty() || !audit_mesh(mesh, Tolerance::ZERO).is_closed_two_manifold() {
-        return None;
+        return Ok(None);
     }
     let mut vertices: Vec<([u64; 3], &Rc<Ray>)> = own
         .iter()
@@ -478,7 +503,7 @@ fn solid(mesh: &TriMesh, own: &Triangles, steps: &Steps) -> Option<Piece> {
     for (_, [a, b, c]) in own {
         let plane = Plane::of_face([a, b, c]);
         let Ok(side) = one_side(&plane) else {
-            return None;
+            return Ok(None);
         };
         let eye_side = plane.eye_side(steps);
         let known = |other: &Plane| {
@@ -491,9 +516,12 @@ fn solid(mesh: &TriMesh, own: &Triangles, steps: &Steps) -> Option<Piece> {
         } else if eye_side != side && !planes.iter().any(known) {
             planes.push(plane.flipped(eye_side == Sign::Positive));
         }
+        if steps.exhausted() {
+            return Err(Refusal::Exhausted);
+        }
     }
     if planes.is_empty() && !on_a_face {
-        return None;
+        return Ok(None);
     }
     for (i, (_, a)) in vertices.iter().enumerate() {
         for (_, b) in &vertices[i + 1..] {
@@ -505,8 +533,11 @@ fn solid(mesh: &TriMesh, own: &Triangles, steps: &Steps) -> Option<Piece> {
                 _ => {}
             }
         }
+        if steps.exhausted() {
+            return Err(Refusal::Exhausted);
+        }
     }
-    Some(Piece { planes })
+    Ok(Some(Piece { planes }))
 }
 
 /// A corner of a cell by its weights at the target triangle's corners,
@@ -911,6 +942,10 @@ impl<'r> Search<'r> {
         }
         for (index, u) in borders.iter().enumerate() {
             for v in &borders[index + 1..] {
+                if steps.exhausted() {
+                    // The caller asks again and stops.
+                    return true;
+                }
                 let crossing = Crossing::of(u, v);
                 let Some(inside) = crossing.inside(steps) else {
                     continue;
@@ -931,7 +966,7 @@ impl<'r> Search<'r> {
     /// Covers the triangle's cells, counting them in `cells` and naming the
     /// blockers used, or `None` when some point is covered by no region or
     /// the cells run out.
-    fn cover(&self, cells: &mut usize, used: &mut Vec<usize>) -> Option<()> {
+    fn cover(&self, cells: &mut usize, used: &mut Vec<usize>) -> Result<Option<()>, Refusal> {
         let root = [
             Corner::of([1.0, 0.0, 0.0]),
             Corner::of([0.0, 1.0, 0.0]),
@@ -943,7 +978,10 @@ impl<'r> Search<'r> {
         while let Some((cell, depth, among, mut covered)) = queue.pop_front() {
             *cells += 1;
             if *cells > CELLS {
-                return None;
+                return Ok(None);
+            }
+            if self.steps.exhausted() {
+                return Err(Refusal::Exhausted);
             }
             let covering = among
                 .iter()
@@ -969,11 +1007,14 @@ impl<'r> Search<'r> {
                     .into_iter()
                     .any(|edge| !self.swept(&among, edge))
             {
-                return None;
+                return Ok(None);
             }
             if !covered && (among.len() <= FEW || depth >= DEEP) {
                 if self.pinned(&among, &cell) {
-                    return None;
+                    if self.steps.exhausted() {
+                        return Err(Refusal::Exhausted);
+                    }
+                    return Ok(None);
                 }
                 covered = true;
             }
@@ -983,7 +1024,7 @@ impl<'r> Search<'r> {
                     .into_iter()
                     .any(|edge| !self.swept(&among, edge))
             {
-                return None;
+                return Ok(None);
             }
             let [a, b, c] = cell;
             for quarter in [
@@ -995,7 +1036,7 @@ impl<'r> Search<'r> {
                 queue.push_back((quarter, depth + 1, Rc::clone(&among), covered));
             }
         }
-        Some(())
+        Ok(Some(()))
     }
 }
 
@@ -1085,12 +1126,15 @@ pub(crate) fn line_of_sight(
                     planes: piece.planes.iter().map(Sheet::new).collect(),
                 }),
         );
+        if steps.exhausted() {
+            return Err(Refusal::Exhausted);
+        }
     }
     let points = Target::new(&targets);
     let (mut cells, mut used) = (0, Vec::new());
     let mut open = None;
     for (index, at) in points.triangles.iter().enumerate() {
-        let Some(regions) = regions(&pieces, (&points, *at), steps, &mut used) else {
+        let Some(regions) = regions(&pieces, (&points, *at), steps, &mut used)? else {
             // Covered whole, in one cell.
             cells += 1;
             if cells > CELLS {
@@ -1103,7 +1147,7 @@ pub(crate) fn line_of_sight(
             regions: &regions,
             steps,
         };
-        if search.cover(&mut cells, &mut used).is_none() {
+        if search.cover(&mut cells, &mut used)?.is_none() {
             open = Some(index);
             break;
         }
@@ -1120,8 +1164,11 @@ pub(crate) fn line_of_sight(
                 .iter()
                 .filter(|wall| !around.clear_of(wall, steps)),
         );
+        if steps.exhausted() {
+            return Err(Refusal::Exhausted);
+        }
     }
-    Ok(witness(eye, &targets, open, &walls, steps))
+    witness(eye, &targets, open, &walls, steps)
 }
 
 /// The pieces that may cover some of the target's triangle of corners `at`;
@@ -1131,10 +1178,13 @@ fn regions<'p>(
     (target, at): (&'p Target, [usize; 3]),
     steps: &Steps,
     used: &mut Vec<usize>,
-) -> Option<Vec<Region<'p>>> {
+) -> Result<Option<Vec<Region<'p>>>, Refusal> {
     let mut out = Vec::new();
     'pieces: for piece in pieces {
         steps.count(1);
+        if steps.exhausted() {
+            return Err(Refusal::Exhausted);
+        }
         let mut rows = Vec::with_capacity(piece.planes.len());
         for sheet in &piece.planes {
             let row = Row::new(sheet, target, at, steps);
@@ -1147,19 +1197,25 @@ fn regions<'p>(
             if !used.contains(&piece.blocker) {
                 used.push(piece.blocker);
             }
-            return None;
+            return Ok(None);
         }
         out.push(Region {
             blocker: piece.blocker,
             rows,
         });
     }
-    Some(out)
+    Ok(Some(out))
 }
 
 /// The first ray, over the target's triangles from `open` on and the points
 /// spread over each, that meets the triangle before every blocker.
-fn witness(eye: Point3, targets: &Triangles, open: usize, walls: &[&Wall], steps: &Steps) -> Sight {
+fn witness(
+    eye: Point3,
+    targets: &Triangles,
+    open: usize,
+    walls: &[&Wall],
+    steps: &Steps,
+) -> Result<Sight, Refusal> {
     // Barycentric weights: the centroid first, then a grid inside.
     let mut weights: Vec<[f64; 3]> = vec![[1.0 / 3.0; 3]];
     let n = 6_u32;
@@ -1182,6 +1238,9 @@ fn witness(eye: Point3, targets: &Triangles, open: usize, walls: &[&Wall], steps
             plane: Plane::of_face([a, b, c]),
         };
         for w in &weights {
+            if steps.exhausted() {
+                return Err(Refusal::Exhausted);
+            }
             let through = t[0] * w[0] + t[1] * w[1] + t[2] * w[2];
             if through == eye {
                 continue;
@@ -1196,15 +1255,15 @@ fn witness(eye: Point3, targets: &Triangles, open: usize, walls: &[&Wall], steps
             match walls.iter().find(|wall| wall.blocks(&ray, &own, steps)) {
                 Some(wall) => last = Some(wall),
                 None => {
-                    return Sight::Visible {
+                    return Ok(Sight::Visible {
                         through,
                         triangle: index,
-                    };
+                    });
                 }
             }
         }
     }
-    Sight::Undecided
+    Ok(Sight::Undecided)
 }
 
 impl Wall {

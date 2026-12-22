@@ -38,8 +38,12 @@ impl Shape {
 /// Everything a shape is measured from (#439): the geometry (by identity:
 /// its meshes, groups and deviations), the object, whether the centre is
 /// measured, and the precision class (#438); the kind's version
-/// ([`PlanShapes::VERSION`]) beside it. The overlay is exact, so every
-/// reader asks Exact.
+/// ([`PlanShapes::VERSION`]) beside it. The footprint is
+/// [`AxiolidPlanSpanService::footprint`]'s, about the geometry's own origin
+/// and of material alone: corners rounded apart are settled there, and what
+/// that leaves open is in [`Shape::deviation`]. A shape about another
+/// origin, or of a void, would need either in the key. The overlay is
+/// exact, so every reader asks Exact.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub(crate) struct ShapeKey {
     pub(crate) geometry: OverGeometry,

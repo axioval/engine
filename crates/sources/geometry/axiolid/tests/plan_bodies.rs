@@ -6,8 +6,8 @@ use axiolid_core::Point3;
 use axiolid_mesh::TriMesh;
 use axioval_axiolid::{AxiolidGeometry, AxiolidProximityService};
 use axioval_engine::{
-    ProximityError, ProximityProjection, ProximityRequest, ProximityService, VerticalDirection,
-    VerticalSurfaces,
+    DerivationStore, ProximityError, ProximityProjection, ProximityRequest, ProximityService,
+    VerticalDirection, VerticalSurfaces,
 };
 use axioval_ir::{ObjectId, SourceId};
 
@@ -87,4 +87,64 @@ fn a_body_placed_in_plan_alone_answers_plan_distances_only() {
     let voids = service.measuring_voids();
     assert_eq!(measure(&voids, "parcel", horizontal), Ok((5.0, 5.0)));
     assert!(measure(&voids, "parcel", ProximityProjection::Minimum3d).is_err());
+}
+
+/// What the check keeps of a body in plan is of the body read: one placed in
+/// plan alone, a void or a material body, each for itself in one store, with
+/// the steps counted alike whether it was kept (#515).
+#[test]
+fn plan_indexes_kept_in_one_check_are_of_the_body_each_view_reads() {
+    let why = "its heights are in another system";
+    let plan = AxiolidGeometry::new()
+        .with_mesh(id("there"), cube(4.0, 100.0))
+        .with_void(id("parcel"), cube(6.0, 100.0));
+    let geometry = AxiolidGeometry::new()
+        .with_mesh(id("here"), cube(0.0, 0.0))
+        .with_mesh(id("near"), cube(2.5, 0.0))
+        .with_no_body(id("opening"))
+        .with_void(id("opening"), cube(9.0, 0.0))
+        .with_unmeasured(id("there"), why)
+        .with_unmeasured_void(id("parcel"), why)
+        .with_plan_bodies(plan);
+    let service = AxiolidProximityService::new(geometry);
+    let voids = service.measuring_voids();
+    let measure = || {
+        let mut found = Vec::new();
+        for service in [&service, &voids] {
+            for to in ["near", "there", "parcel", "opening"] {
+                let request = ProximityRequest::projected(
+                    id("here"),
+                    id(to),
+                    ProximityProjection::Horizontal,
+                )
+                .unwrap();
+                let (within, steps) = service.measure_distance_within(&request, u64::MAX);
+                assert_eq!(within, service.measure_distance(&request), "{to}");
+                found.push((within.map(|measured| measured.interval_metres()), steps));
+            }
+        }
+        found
+    };
+    let fresh = measure();
+    let lengths: Vec<_> = fresh
+        .iter()
+        .map(|(found, _)| found.as_ref().ok().map(|(lower, _)| *lower))
+        .collect();
+    assert_eq!(
+        lengths,
+        [
+            Some(1.5),
+            Some(3.0),
+            None,
+            None,
+            Some(1.5),
+            Some(3.0),
+            Some(5.0),
+            Some(8.0)
+        ]
+    );
+    let store = DerivationStore::new();
+    let _entered = store.enter();
+    assert_eq!(measure(), fresh);
+    assert_eq!(measure(), fresh);
 }

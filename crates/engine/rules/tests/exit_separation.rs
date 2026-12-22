@@ -108,6 +108,8 @@ struct Plan {
     distances: BTreeMap<(String, String), (f64, f64)>,
     /// Pairs whose distance cannot be measured.
     unmeasured: Vec<(String, String)>,
+    /// The steps each distance is counted as, one where not stated.
+    steps: Option<u64>,
 }
 
 impl Plan {
@@ -159,6 +161,18 @@ impl ProximityService for Plan {
             fidelity,
             interval(lower, upper, format!("distance:{a}:{b}")),
         )
+    }
+
+    fn measure_distance_within(
+        &self,
+        request: &ProximityRequest,
+        budget: u64,
+    ) -> (Result<ProjectedDistanceEvidence, ProximityError>, u64) {
+        let steps = self.steps.unwrap_or(1);
+        if steps > budget {
+            return (Err(ProximityError::OverBudget { budget }), steps);
+        }
+        (self.measure_distance(request), steps)
     }
 }
 
@@ -665,6 +679,58 @@ fn an_undecided_exit_can_only_add_pairs() {
     // With every pair required, a pair too close stands.
     let evaluation = run_tagged(Plan::default().apart("d1", "d2", 2.0, 2.0), "all");
     assert_eq!(findings(&evaluation).len(), 1, "{evaluation:?}");
+}
+
+/// Hall `hall` with three doors and room `room` with the first two, every
+/// distance counted as `steps`.
+fn hall_and_room(steps: u64) -> (Model, Spans, Plan) {
+    let model = three_doors()
+        .object("room", "space")
+        .edge("bounds", "d1", "room")
+        .edge("bounds", "d2", "room");
+    let spans = hall().diameter("room", 10.0, 10.0);
+    let plan = Plan {
+        steps: Some(steps),
+        ..Plan::default()
+            .apart("d1", "d2", 2.0, 2.0)
+            .apart("d1", "d3", 12.0, 12.0)
+            .apart("d2", "d3", 12.0, 12.0)
+    };
+    (model, spans, plan)
+}
+
+/// The hall's three pairs take more than the separation budget: it alone is
+/// not evaluated, with the budget named. The room's one pair is within it
+/// and still judged, though the hall measured the same pair.
+#[test]
+fn a_space_whose_separations_run_out_of_budget_is_not_evaluated_and_others_are() {
+    let (model, spans, plan) = hall_and_room(200_000_000);
+    let evaluation = evaluate(model, spans, plan, vec![]);
+    assert_eq!(
+        findings(&evaluation)
+            .iter()
+            .map(|(space, _)| space.as_str())
+            .collect::<Vec<_>>(),
+        ["room"]
+    );
+    assert_eq!(
+        unevaluated(&evaluation),
+        [("hall".to_owned(), NotEvaluatedReason::ResourceLimit)]
+    );
+    assert_eq!(
+        evaluation.not_evaluated_outcomes()[0].message(),
+        "the separations of its 3 exits were not all measured: they take more than the \
+         separation budget of 500000000 steps"
+    );
+    // One pair alone past it refuses both.
+    let (model, spans, plan) = hall_and_room(500_000_001);
+    let evaluation = evaluate(model, spans, plan, vec![]);
+    assert!(findings(&evaluation).is_empty());
+    assert_eq!(unevaluated(&evaluation).len(), 2);
+    // At the budget everything is judged.
+    let (model, spans, plan) = hall_and_room(166_000_000);
+    let evaluation = evaluate(model, spans, plan, vec![]);
+    assert!(unevaluated(&evaluation).is_empty(), "{evaluation:?}");
 }
 
 #[test]

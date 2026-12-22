@@ -55,6 +55,7 @@ impl MeasuredProvider for HeightMeasures {
 fn proximity_reason(error: ProximityError) -> NotEvaluatedReason {
     match error {
         ProximityError::UnsupportedProjection => NotEvaluatedReason::BackendUnavailable,
+        ProximityError::OverBudget { .. } => NotEvaluatedReason::ResourceLimit,
         ProximityError::InvalidMeasurement
         | ProximityError::EvidenceFidelityMismatch
         | ProximityError::SameObject => NotEvaluatedReason::InvalidEvidence,

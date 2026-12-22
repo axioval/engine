@@ -1819,6 +1819,9 @@ pub struct ProportionGroups {
 pub struct ConsistentMessages {
     pub differs: &'static str,
     pub differs_unkeyed: &'static str,
+    /// A value known only within bounds that may or may not be the others',
+    /// without a tolerance.
+    pub overlaps: &'static str,
     pub keyed: &'static str,
     pub unkeyed: &'static str,
     pub straddles: &'static str,
@@ -2913,6 +2916,7 @@ mod tests {
                 messages: ConsistentMessages {
                     differs: "",
                     differs_unkeyed: "",
+                    overlaps: "",
                     keyed: "",
                     unkeyed: "",
                     straddles: "",

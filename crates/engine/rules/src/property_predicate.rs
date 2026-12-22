@@ -3,10 +3,15 @@
 
 use std::sync::LazyLock;
 
+use axioval_engine::comparison::{self as shared, Order, Undecided};
 use axioval_engine::template::Template;
 use axioval_engine::{
-    CapabilityEvaluation, CompiledRule, ParameterDescriptor, RuleCapability, RuleContext,
+    CapabilityEvaluation, CompiledRule, NotEvaluatedReason, ParameterDescriptor, RuleCapability,
+    RuleContext,
 };
+use axioval_ir::QuantityDimension;
+
+use crate::support::{Tolerance, Unavailable};
 
 #[cfg(feature = "parity-reference")]
 pub(crate) mod reference;
@@ -37,6 +42,11 @@ mod template;
 /// the same dimension, never with a bare number; otherwise the object is not
 /// evaluated.
 ///
+/// A value known only within bounds, such as an area measured on a
+/// tessellated body, satisfies or fails a numeric target where every value
+/// between the bounds does alike, and is not evaluated where it straddles
+/// it.
+///
 /// A numeric target may declare `tolerance`, `relative_tolerance` or
 /// `decimals`: a value within the tolerance of the target, or rounding to the
 /// same number, is equal to it, and only a value beyond the tolerance is
@@ -48,6 +58,37 @@ mod template;
 /// comparison judge (`Decision::Compare`) through the one comparison every
 /// rule uses ([`axioval_engine::comparison`]).
 pub struct PropertyPredicate;
+
+/// `order` between a value known only within `bounds` and `expected`, each of
+/// its dimension (`None` for a plain number): decided where every value
+/// between the bounds answers alike.
+pub(crate) fn between(
+    order: Order,
+    (lower, upper): (f64, f64),
+    held: Option<QuantityDimension>,
+    (expected, dimension): (f64, Option<QuantityDimension>),
+    tolerance: &Tolerance,
+) -> Result<bool, Unavailable> {
+    let refused = |why: String| (NotEvaluatedReason::InvalidEvidence, why);
+    match (held, dimension) {
+        (None, Some(_)) => Err(refused(
+            "a unit-less number cannot be compared with a quantity".into(),
+        )),
+        (Some(_), None) => Err(refused(
+            "a quantity cannot be compared with a unit-less target".into(),
+        )),
+        (Some(held), Some(dimension)) if held != dimension => Err(refused(message!("a quantity in {unit_symbol} cannot be compared with one in {unit_symbol_2}", unit_symbol = held.unit_symbol(), unit_symbol_2 = dimension.unit_symbol()))),
+        _ => shared::numbers(order, (lower, upper), (expected, expected), tolerance).map_err(
+            |undecided| match undecided {
+                Undecided::NotFinite => refused("the value is not finite".into()),
+                Undecided::Straddles => (
+                    NotEvaluatedReason::IncompleteEvidence,
+                    message!("the value lies between {lower} and {upper}{unit_symbol}, which straddles the target", lower, upper, unit_symbol = held.map_or_else(String::new, |held| message!(" {unit_symbol}", unit_symbol = held.unit_symbol()))),
+                ),
+            },
+        ),
+    }
+}
 
 static TEMPLATE: LazyLock<Template> = LazyLock::new(template::template);
 

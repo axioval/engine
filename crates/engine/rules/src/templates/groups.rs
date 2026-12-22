@@ -454,9 +454,23 @@ pub(super) fn consistent(
         messages,
         spread,
     };
+    // Measured numbers are no exact keys: without a tolerance they are
+    // compared, pair by pair. Even one key may stand for two values where
+    // it is an interval.
+    let geometry = super::of_geometry(plan, value);
+    let bounded = |member: &Member<'_>| {
+        spread.is_none() && matches!(member.stated, Some(PropertyValue::Measured { .. }))
+    };
+    let same = |one: &Member<'_>, other: &Member<'_>| {
+        let keys = one.class == other.class;
+        if spread.is_some() {
+            return Some(keys);
+        }
+        crate::consistent_value::same([one.stated.as_ref(), other.stated.as_ref()], keys, geometry)
+    };
     for (shown_key, members) in groups.into_values() {
         let distinct: BTreeSet<&str> = members.iter().map(|m| m.class.as_str()).collect();
-        if distinct.len() < 2 {
+        if distinct.len() < 2 && !members.iter().any(bounded) {
             if let (Some(spread), Some(first)) = (spread, members.first())
                 && first.span.is_some()
             {
@@ -478,10 +492,27 @@ pub(super) fn consistent(
             continue;
         }
         for member in &members {
-            let others: Vec<&Member<'_>> = members
+            let related: Vec<(&Member<'_>, Option<bool>)> = members
                 .iter()
-                .filter(|other| other.class != member.class)
+                .filter(|other| other.object.id != member.object.id)
+                .map(|other| (other, same(member, other)))
                 .collect();
+            let of = |verdict: Option<bool>| -> Vec<&Member<'_>> {
+                related
+                    .iter()
+                    .filter(|(_, same)| *same == verdict)
+                    .map(|(other, _)| *other)
+                    .collect()
+            };
+            // One it surely differs from decides, whatever others may be.
+            let (mut others, overlapping) = (of(Some(false)), of(None));
+            let open = others.is_empty();
+            if open {
+                if overlapping.is_empty() {
+                    continue;
+                }
+                others = overlapping;
+            }
             let mut seen = BTreeSet::new();
             // Numbers of one domain are one class under a tolerance; each
             // is still shown.
@@ -504,6 +535,14 @@ pub(super) fn consistent(
                 .collect();
             let mut read = words.read(shown_key.as_ref(), member);
             read.named.insert("others", other_values.listed(", "));
+            if open {
+                evaluation.push_object_not_evaluated(
+                    member.object.id.clone(),
+                    NotEvaluatedReason::IncompleteEvidence,
+                    render(plan, &read, messages.overlaps),
+                );
+                continue;
+            }
             let message = if shown_key.is_some() {
                 messages.differs
             } else {

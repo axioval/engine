@@ -225,6 +225,17 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- `property-predicate` judges a value known only within bounds, such as an
+  area measured on a tessellated body: it passes or is a finding where the
+  whole interval lies on one side of the target, and is not evaluated where it
+  straddles it. Every such value was a finding, 2.4 to 2.5 m² for "at least
+  1 m²" too. `consistent-value` without a tolerance reported overlapping
+  intervals as differing and passed equal ones; they are not evaluated now,
+  and values lying apart are findings as before. `property-comparison` compares
+  and sums plain numbers known within bounds, and `keyed-limit`'s `property`
+  quantity takes them, which left objects not evaluated. **Breaking** for code
+  building `ConsistentMessages`: it has a new message, `overlaps`
+  ([#547](https://github.com/axioval/engine/issues/547)).
 - Turned bodies whose faces lie in one plane, such as two walls in line with a
   gap between them, are as far apart as the gap. The kernel's triangle
   distance could take such faces for crossing and measure 0 m, a false finding

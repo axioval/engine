@@ -448,3 +448,93 @@ mod generated {
         }
     }
 }
+
+/// #547: a width known only within bounds, plain or a length, is judged as a
+/// whole: by its candidate, in a range, and summed with the others.
+#[test]
+fn widths_known_within_bounds_are_judged_whole() {
+    use axioval_ir::QuantityDimension::Length;
+    for dimension in [None, Some(Length)] {
+        let model = || {
+            let exact = |value: f64| match dimension {
+                None => PropertyValue::Decimal(value),
+                Some(dimension) => PropertyValue::Quantity { value, dimension },
+            };
+            rooms()
+                .value("c1", "Pset", "Depth", exact(0.5))
+                .value("c2", "Pset", "Depth", exact(0.5))
+                .value(
+                    "c3",
+                    "Pset",
+                    "Depth",
+                    PropertyValue::Measured {
+                        lower: 0.4,
+                        upper: 0.6,
+                        dimension,
+                    },
+                )
+                .value("c4", "Pset", "Depth", exact(0.5))
+        };
+        let judged = |quantifier: &str, operator: &str, bounds: &[(&str, f64)]| {
+            let mut extra = vec![("compared_property", property(Some("Pset"), "Depth"))];
+            for (side, value) in bounds {
+                let (name, value) = match dimension {
+                    None => (format!("{side}_number"), number(*value)),
+                    Some(_) => (
+                        format!("{side}_quantity"),
+                        ParameterValue::Quantity {
+                            value: *value,
+                            unit: "m".into(),
+                        },
+                    ),
+                };
+                extra.push((&*name.leak(), value));
+            }
+            let evaluation = compare(model(), quantifier, operator, extra);
+            (flagged(&evaluation), unevaluated(&evaluation))
+        };
+        let open = || vec![("r1".to_owned(), NotEvaluatedReason::IncompleteEvidence)];
+        let none = Vec::<String>::new;
+        for (quantifier, operator, bounds, found, undecided) in [
+            ("each", "less", vec![("target", 0.7)], none(), vec![]),
+            ("each", "less", vec![("target", 0.55)], none(), open()),
+            (
+                "each",
+                "less",
+                vec![("target", 0.3)],
+                vec!["r1".into(), "r1".into(), "r1".into(), "r2".into()],
+                vec![],
+            ),
+            (
+                "each",
+                "between",
+                vec![("minimum", 0.4), ("maximum", 0.6)],
+                none(),
+                vec![],
+            ),
+            (
+                "each",
+                "between",
+                vec![("minimum", 0.45), ("maximum", 0.6)],
+                none(),
+                open(),
+            ),
+            // 1.4 to 1.6 in all, and 0.5 in the other room.
+            ("sum", "less", vec![("target", 1.7)], none(), vec![]),
+            ("sum", "less", vec![("target", 1.5)], none(), open()),
+            (
+                "sum",
+                "less",
+                vec![("target", 1.3)],
+                vec!["r1".into()],
+                vec![],
+            ),
+        ] {
+            assert_eq!(
+                judged(quantifier, operator, &bounds),
+                (found, undecided),
+                "{quantifier} {operator} {bounds:?} {dimension:?}"
+            );
+        }
+    }
+}

@@ -29,7 +29,10 @@ use crate::support::{
 /// A group whose members disagree raises one finding per member, naming the
 /// members that hold another value. An absent value is a value of its own:
 /// "some doors of this type state a rating and some do not" is a
-/// disagreement. Objects with no key value (absent, null or blank) form one
+/// disagreement. Values known only within bounds, such as an area measured
+/// on a tessellated body, disagree where their bounds lie apart; where they
+/// overlap, the objects are not evaluated unless they surely disagree with
+/// another. Objects with no key value (absent, null or blank) form one
 /// group of their own in each scope, so a missing key is reported only when
 /// those objects disagree on the value.
 ///
@@ -55,6 +58,7 @@ type Group<'a> = (Option<String>, Vec<Member<'a>>);
 
 struct Member<'a> {
     object: &'a Object,
+    stated: Option<PropertyValue>,
     /// The value's class: its exact key, or with a tolerance its numeric
     /// domain.
     value: String,
@@ -242,6 +246,7 @@ impl RuleCapability for ConsistentValue {
             };
             let member = Member {
                 object,
+                stated: found_value.value().cloned(),
                 value: class,
                 shown: display(found_value.value()),
                 span,
@@ -260,9 +265,20 @@ impl RuleCapability for ConsistentValue {
                 .push(member);
         }
         let names = Names { key, value };
+        let geometry = axioval_engine::expression::from_geometry(value.set, value.name);
+        let bounded = |member: &Member<'_>| {
+            spread.is_none() && matches!(member.stated, Some(PropertyValue::Measured { .. }))
+        };
+        let same = |one: &Member<'_>, other: &Member<'_>| {
+            let keys = one.value == other.value;
+            if spread.is_some() {
+                return Some(keys);
+            }
+            super::same([one.stated.as_ref(), other.stated.as_ref()], keys, geometry)
+        };
         for (shown_key, members) in groups.into_values() {
             let distinct: BTreeSet<&str> = members.iter().map(|m| m.value.as_str()).collect();
-            if distinct.len() < 2 {
+            if distinct.len() < 2 && !members.iter().any(bounded) {
                 if let (Some(spread), Some(first)) = (spread, members.first())
                     && first.span.is_some()
                 {
@@ -281,10 +297,21 @@ impl RuleCapability for ConsistentValue {
                 continue;
             }
             for member in &members {
-                let others: Vec<&Member<'_>> = members
-                    .iter()
-                    .filter(|other| other.value != member.value)
-                    .collect();
+                let of = |verdict: Option<bool>| -> Vec<&Member<'_>> {
+                    members
+                        .iter()
+                        .filter(|other| other.object.id != member.object.id)
+                        .filter(|other| same(member, other) == verdict)
+                        .collect()
+                };
+                let mut others = of(Some(false));
+                let open = others.is_empty();
+                if open {
+                    others = of(None);
+                    if others.is_empty() {
+                        continue;
+                    }
+                }
                 let mut seen = BTreeSet::new();
                 // Numbers of one domain are one class under a tolerance;
                 // each is still shown.
@@ -299,6 +326,23 @@ impl RuleCapability for ConsistentValue {
                     })
                     .map(|other| other.shown.as_str())
                     .collect();
+                if open {
+                    let objects = shown_key.as_ref().map_or_else(
+                        || format!("objects without {key}"),
+                        |shown_key| format!("objects with {key} {shown_key}"),
+                    );
+                    evaluation.push_object_not_evaluated(
+                        member.object.id.clone(),
+                        NotEvaluatedReason::IncompleteEvidence,
+                        format!(
+                            "consistent-value: {value} is {}, which may or may not be the value \
+                             of the other {objects}: {}",
+                            member.shown,
+                            other_values.join(", ")
+                        ),
+                    );
+                    continue;
+                }
                 let mut evidence = member.evidence.clone();
                 evidence.extend(
                     others

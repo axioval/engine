@@ -1808,6 +1808,30 @@ fn measured_unit<'r>(
     })
 }
 
+/// The unit of `stated`, what the plan's value `name` states, where it is
+/// measured from geometry: a value judged as the source states it is never
+/// evaluated, so it carries no unit of its own ([`measured_unit`]).
+fn stated_unit(
+    plan: &Plan<'_>,
+    name: &str,
+    stated: Option<&PropertyValue>,
+) -> Option<axioval_engine::expression::Unit> {
+    use axioval_engine::expression::Unit;
+    if !of_geometry(plan, name) {
+        return None;
+    }
+    let (_, _, dimension) = crate::support::number_bounds(stated?)?;
+    Some(Unit::of(dimension).of_measured())
+}
+
+/// Whether the plan's value `name` reads a property measured from geometry.
+fn of_geometry(plan: &Plan<'_>, name: &str) -> bool {
+    plan.values()
+        .find(|(step, _)| step.name == name)
+        .and_then(|(_, expression)| property_read(expression))
+        .is_some_and(|(set, name)| axioval_engine::expression::from_geometry(set, name))
+}
+
 /// The value `value` against the value `reference` within `tolerance`
 /// ([`each::near`]): what a check's `Near` decision decides.
 fn near_judged(
@@ -3669,10 +3693,13 @@ fn judge_object(
     }
     if let (Decision::Compare { value, .. }, Some(comparison)) = (decision, &plan.comparison) {
         let stated = read.stated.get(value).cloned().flatten();
-        let outcome = match comparison.holds(stated.as_ref(), measured_unit(&read, &[value])) {
+        let measured = measured_unit(&read, &[value])
+            .cloned()
+            .or_else(|| stated_unit(plan, value, stated.as_ref()));
+        let outcome = match comparison.holds(stated.as_ref(), measured.as_ref()) {
             Ok(true) => Outcome::Passed,
             Ok(false) => Outcome::finding(render(plan, &read, plan.form.fail), read.evidence),
-            Err(why) => Outcome::Open(NotEvaluatedReason::InvalidEvidence, why),
+            Err((reason, why)) => Outcome::Open(reason, why),
         };
         return Judgement {
             outcome,

@@ -845,7 +845,7 @@ fn each(
             }
             (_, Some(value)) => compare_side(value, &target, config).map_err(|message| {
                 (
-                    crate::support::undecided_reason(&[value, target.value()]),
+                    crate::support::undecided_reason(&target.beside(value)),
                     message,
                 )
             }),
@@ -916,6 +916,14 @@ enum Side<'a> {
 }
 
 impl Side<'_> {
+    /// `left` and every target value it is compared with.
+    fn beside<'v>(&'v self, left: &'v PropertyValue) -> Vec<&'v PropertyValue> {
+        match self {
+            Self::Range(lower, upper, _) => vec![left, lower, upper],
+            _ => vec![left, self.value()],
+        }
+    }
+
     /// The target value, or null for a side that is not one value.
     fn value(&self) -> &PropertyValue {
         match self {
@@ -1246,13 +1254,14 @@ fn aggregate(
                 combined(&evidence, target.evidence(), &[]),
             );
         }
-        Err(message) => outcome
-            .unevaluated
-            .push((NotEvaluatedReason::InvalidEvidence, message)),
+        Err(message) => outcome.unevaluated.push((
+            crate::support::undecided_reason(&target.beside(&left)),
+            message,
+        )),
     }
 }
 
-/// The total of exact values of one kind: integers, numbers, or quantities of one dimension.
+/// The total of values of one kind: integers, numbers, or quantities of one dimension.
 fn sum(values: &[PropertyValue]) -> Result<PropertyValue, String> {
     if values
         .iter()
@@ -1269,6 +1278,12 @@ fn sum(values: &[PropertyValue]) -> Result<PropertyValue, String> {
     }
     if values.iter().any(crate::support::is_level) {
         return Err("levels in decibels are logarithmic and are not added".into());
+    }
+    if values
+        .iter()
+        .any(|value| matches!(value, PropertyValue::Measured { .. }))
+    {
+        return measured_sum(values);
     }
     if let Some(PropertyValue::Quantity { dimension, .. }) = values.first() {
         let mut total = 0.0;
@@ -1302,6 +1317,35 @@ fn sum(values: &[PropertyValue]) -> Result<PropertyValue, String> {
         Ok(PropertyValue::Decimal(total))
     } else {
         Err("sum is not finite".into())
+    }
+}
+
+/// The total of values of which some are known only within bounds, each sum
+/// of bounds rounded outwards.
+fn measured_sum(values: &[PropertyValue]) -> Result<PropertyValue, String> {
+    let mut total: Option<(f64, f64, Option<axioval_ir::QuantityDimension>)> = None;
+    for value in values {
+        let (lower, upper, dimension) = crate::support::number_bounds(value)
+            .ok_or_else(|| "summed values are not all numbers".to_owned())?;
+        total = Some(match total {
+            None => (lower, upper, dimension),
+            Some((least, most, held)) if held == dimension => (
+                (least + lower).next_down(),
+                (most + upper).next_up(),
+                dimension,
+            ),
+            Some(_) => return Err("summed quantities differ in dimension or kind".into()),
+        });
+    }
+    match total {
+        Some((lower, upper, dimension)) if lower.is_finite() && upper.is_finite() => {
+            Ok(PropertyValue::Measured {
+                lower,
+                upper,
+                dimension,
+            })
+        }
+        _ => Err("sum is not finite".into()),
     }
 }
 
@@ -1427,7 +1471,7 @@ fn compare(
         _ => Err("property values have incompatible types or dimensions".into()),
     }
 }
-/// Compares quantities of which at least one is a measured interval: every
+/// Compares numbers or quantities of which at least one is a measured interval: every
 /// pair of values they may take must give one answer, or the comparison
 /// straddles its bound.
 fn measured(
@@ -1438,8 +1482,8 @@ fn measured(
     order: Option<Order>,
 ) -> Result<bool, String> {
     let (Some((a, b, left_dimension)), Some((c, d, right_dimension))) = (
-        crate::support::quantity_bounds(left),
-        crate::support::quantity_bounds(right),
+        crate::support::number_bounds(left),
+        crate::support::number_bounds(right),
     ) else {
         return Err("property values have incompatible types or dimensions".into());
     };

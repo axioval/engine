@@ -124,6 +124,8 @@ pub(crate) fn template() -> Template {
                                   {key:stated} have {others}",
                         differs_unkeyed: "{key} has no value, and {value} is {value:stated} \
                                           where other objects without {key} have {others}",
+                        overlaps: "consistent-value: {value} is {value:stated}, which may or may \
+                                   not be the value of the other {objects}: {others}",
                         keyed: "objects with {key} {key:stated}",
                         unkeyed: "objects without {key}",
                         straddles: "consistent-value: the range of {value} over the {objects} \

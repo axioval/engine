@@ -4,17 +4,18 @@
 //! capability of any registry.
 
 use axioval_engine::comparison::{self as shared, Order, Pattern, TextOptions};
+use axioval_engine::expression::{Unit, from_geometry};
 use axioval_engine::{
     CapabilityEvaluation, CompiledRule, ParameterDescriptor, ParameterType, RuleCapability,
     RuleContext,
 };
-use axioval_ir::{PropertyValue, QuantityDimension, TemporalPrecision};
+use axioval_ir::{NotEvaluatedReason, PropertyValue, QuantityDimension, TemporalPrecision};
 use regex::Regex;
 
 use crate::selection::select_objects;
 use crate::support::{
-    Parameters, PropertyRef, Tolerance, Unavailable, display, exact_f64, finding, invalid, resolve,
-    undefined,
+    Parameters, PropertyRef, Tolerance, Unavailable, display, exact_f64, finding, invalid,
+    quantity_bounds, resolve, undefined,
 };
 
 /// Checks one property of each selected object against a declared predicate:
@@ -220,7 +221,52 @@ impl Predicate {
     }
 
     /// Whether `actual` satisfies the predicate; `Err` when it cannot be judged.
-    fn holds(&self, actual: Option<&PropertyValue>, tolerance: &Tolerance) -> Result<bool, String> {
+    fn holds(
+        &self,
+        actual: Option<&PropertyValue>,
+        tolerance: &Tolerance,
+    ) -> Result<bool, Unavailable> {
+        let Some(PropertyValue::Measured {
+            lower,
+            upper,
+            dimension,
+        }) = actual
+        else {
+            return self
+                .holds_point(actual, tolerance)
+                .map_err(|why| (NotEvaluatedReason::InvalidEvidence, why));
+        };
+        let (order, target) = match self {
+            Self::Integer(order, expected) => match exact_f64(*expected) {
+                Some(expected) => (*order, (expected, None)),
+                None => {
+                    return Err((
+                        NotEvaluatedReason::InvalidEvidence,
+                        "an integer beyond 2^53 cannot be compared with a number".into(),
+                    ));
+                }
+            },
+            Self::Number(order, expected) => (*order, (*expected, None)),
+            Self::Quantity(order, expected, held) => (*order, (*expected, Some(*held))),
+            Self::Defined(defined) => return Ok(*defined),
+            Self::Temporal(..) => return Ok(false),
+            _ if dimension.is_none() => return Ok(false),
+            _ => {
+                return Err((
+                    NotEvaluatedReason::InvalidEvidence,
+                    "a quantity cannot be compared with a unit-less target".into(),
+                ));
+            }
+        };
+        super::between(order, (*lower, *upper), *dimension, target, tolerance)
+    }
+
+    /// [`Self::holds`] of one stated value, or of none.
+    fn holds_point(
+        &self,
+        actual: Option<&PropertyValue>,
+        tolerance: &Tolerance,
+    ) -> Result<bool, String> {
         if let Self::Defined(defined) = self {
             return Ok(undefined(actual) != *defined);
         }
@@ -410,6 +456,17 @@ impl RuleCapability for PropertyPredicate {
                     continue;
                 }
             };
+            // The last digits of a value measured from geometry decide nothing
+            // (#369).
+            let tolerance = if from_geometry(property.set, property.name) {
+                let dimension = resolved
+                    .value()
+                    .and_then(quantity_bounds)
+                    .map(|(_, _, dimension)| dimension);
+                tolerance.and_measured(&Unit::of(dimension).of_measured())
+            } else {
+                tolerance
+            };
             match predicate.holds(resolved.value(), &tolerance) {
                 Ok(true) => {}
                 Ok(false) => evaluation.push_finding(finding(
@@ -422,11 +479,9 @@ impl RuleCapability for PropertyPredicate {
                     resolved.evidence(),
                     vec![],
                 )),
-                Err(message) => evaluation.push_object_not_evaluated(
-                    object.id.clone(),
-                    axioval_ir::NotEvaluatedReason::InvalidEvidence,
-                    message,
-                ),
+                Err((reason, message)) => {
+                    evaluation.push_object_not_evaluated(object.id.clone(), reason, message);
+                }
             }
         }
         evaluation

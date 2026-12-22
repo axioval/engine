@@ -815,7 +815,10 @@ traversal, in the capability's order. Its findings read `{value}
 objects without {key} have {others}`, and under a tolerance `{value} is
 {value:stated}, farther than the tolerance {spread} from the median
 {median} of the {objects}` or `…, at an end of the range {range} of
-{value} over the {objects}, which exceeds the tolerance {spread}`.
+{value} over the {objects}, which exceeds the tolerance {spread}`. Without a
+tolerance, a value known only within bounds that overlap another's is open:
+`{value} is {value:stated}, which may or may not be the value of the other
+{objects}: {others}`.
 
 ### `selector-conformance`
 
@@ -908,6 +911,8 @@ from the prevailing {reference:length}`, `space bottom elevation is …`,
 
 Its finding reads `property {property_set}.{property} does not satisfy
 {operator}{target}{tolerance:suffix}; actual value is {actual:stated}`. A
+value known only within bounds is open where it straddles the target: `the
+value lies between 2.4 and 2.5 m², which straddles the target`. A
 target computed per object (`per_object`) is evaluated to a literal per
 object first (`object_parameters::per_object`), as before.
 

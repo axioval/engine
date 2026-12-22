@@ -720,6 +720,60 @@ mod consistent {
         assert!(evaluation.not_evaluated_outcomes().is_empty());
     }
 
+    /// #547: without a tolerance, values known only within bounds disagree
+    /// where the bounds lie apart and may be one value where they overlap,
+    /// even where both read alike.
+    #[test]
+    fn measured_widths_disagree_only_where_their_bounds_lie_apart() {
+        let measured = |lower, upper| PropertyValue::Measured {
+            lower,
+            upper,
+            dimension: Some(axioval_ir::QuantityDimension::Length),
+        };
+        let open = |evaluation: &axioval_engine::CapabilityEvaluation| {
+            assert!(evaluation.findings().is_empty(), "{evaluation:?}");
+            unevaluated(evaluation)
+        };
+        let both = [
+            ("w1".to_owned(), NotEvaluatedReason::IncompleteEvidence),
+            ("w2".to_owned(), NotEvaluatedReason::IncompleteEvidence),
+        ];
+        for other in [
+            metres(0.24),
+            measured(0.2395, 0.2415),
+            measured(0.241, 0.25),
+        ] {
+            let evaluation = thickness(walls(&[measured(0.2395, 0.2415), other]), None);
+            assert_eq!(open(&evaluation), both);
+        }
+        let evaluation = thickness(walls(&[measured(0.2395, 0.2415), metres(0.24)]), None);
+        assert_eq!(
+            evaluation.not_evaluated_outcomes()[0].message(),
+            "consistent-value: Pset.Width is 0.2395 to 0.2415 m (measured), which may or may \
+             not be the value of the other objects with Pset.Type `T1`: 0.24 m"
+        );
+        // Apart they surely differ; and one sure disagreement decides an
+        // object whatever another may be.
+        let evaluation = thickness(walls(&[measured(0.2395, 0.2415), metres(0.3)]), None);
+        assert_eq!(flagged(&evaluation), ["w1", "w2"]);
+        assert!(evaluation.not_evaluated_outcomes().is_empty());
+        let evaluation = thickness(
+            walls(&[measured(0.2395, 0.2415), metres(0.24), metres(0.3)]),
+            None,
+        );
+        assert_eq!(flagged(&evaluation), ["w1", "w2", "w3"]);
+        assert_eq!(evaluation.findings()[0].related.len(), 1);
+        assert!(
+            evaluation.findings()[0].message.ends_with("have 0.3 m"),
+            "{}",
+            evaluation.findings()[0].message
+        );
+        // Alone it agrees with itself.
+        let evaluation = thickness(walls(&[measured(0.2395, 0.2415)]), None);
+        assert!(evaluation.findings().is_empty());
+        assert!(evaluation.not_evaluated_outcomes().is_empty());
+    }
+
     #[test]
     fn a_tolerance_that_does_not_fit_is_refused() {
         // A length tolerance does not apply to an area.

@@ -43,8 +43,8 @@ use crate::opening_spaces::is_adjacency;
 use crate::plan_area::{Measure, Verdict, footprint, judge_length as judge, member_areas, shown};
 use crate::support::table::{Compile, Matched, RowSelection, RowTest, TextPattern, match_rows};
 use crate::support::{
-    Parameters, PropertyRef, Traversal, Unavailable, display, exact_f64, invalid, resolve,
-    traversal_parameters, undefined,
+    Parameters, PropertyRef, Traversal, Unavailable, display, exact_f64, invalid, number_bounds,
+    resolve, traversal_parameters, undefined,
 };
 
 /// How many keys a table may be keyed by.
@@ -1877,47 +1877,53 @@ fn measure(
                 evidence: resolved.evidence(),
             })
         }
-        Quantity::Property(property) => {
-            let resolved = resolve(context, object, *property)?;
-            let (value, unit) = match resolved.value() {
-                Some(PropertyValue::Quantity { value, dimension }) if value.is_finite() => (
-                    *value,
-                    message!(" {unit_symbol}", unit_symbol = dimension.unit_symbol()),
-                ),
-                Some(PropertyValue::Decimal(value)) if value.is_finite() => (*value, String::new()),
-                Some(PropertyValue::Integer(value)) => (
-                    exact_f64(*value).ok_or_else(|| {
-                        (
-                            NotEvaluatedReason::InvalidEvidence,
-                            message!(
-                                "{property} {value} cannot be compared exactly",
-                                property,
-                                value
-                            ),
-                        )
-                    })?,
-                    String::new(),
-                ),
-                other => {
-                    return Err((
-                        NotEvaluatedReason::IncompleteEvidence,
-                        message!(
-                            "{property} states no number or quantity ({other})",
-                            property,
-                            other = display(other)
-                        ),
-                    ));
-                }
-            };
-            Ok(Measured {
-                lower: value,
-                upper: value,
-                unit,
-                what: property.to_string(),
-                evidence: resolved.evidence(),
-            })
-        }
+        Quantity::Property(property) => stated_number(context, object, *property),
     }
+}
+
+/// The number or quantity `object` states under `property`, a value known
+/// only within bounds (an area of a tessellated body) as its interval.
+fn stated_number(
+    context: &RuleContext<'_>,
+    object: &Object,
+    property: PropertyRef<'_>,
+) -> Result<Measured, Unavailable> {
+    let resolved = resolve(context, object, property)?;
+    if let Some(PropertyValue::Integer(value)) = resolved.value()
+        && exact_f64(*value).is_none()
+    {
+        return Err((
+            NotEvaluatedReason::InvalidEvidence,
+            message!(
+                "{property} {value} cannot be compared exactly",
+                property,
+                value
+            ),
+        ));
+    }
+    let Some((lower, upper, dimension)) = resolved
+        .value()
+        .and_then(number_bounds)
+        .filter(|(lower, upper, _)| lower.is_finite() && upper.is_finite())
+    else {
+        return Err((
+            NotEvaluatedReason::IncompleteEvidence,
+            message!(
+                "{property} states no number or quantity ({other})",
+                property,
+                other = display(resolved.value())
+            ),
+        ));
+    };
+    Ok(Measured {
+        lower,
+        upper,
+        unit: dimension.map_or_else(String::new, |dimension| {
+            message!(" {unit_symbol}", unit_symbol = dimension.unit_symbol())
+        }),
+        what: property.to_string(),
+        evidence: resolved.evidence(),
+    })
 }
 
 /// The quantity a rule limits, with the members it sums, if any.

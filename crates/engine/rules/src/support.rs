@@ -1713,6 +1713,25 @@ pub(crate) fn quantity_bounds(value: &PropertyValue) -> Option<(f64, f64, Quanti
     }
 }
 
+/// Any number as the interval it lies in, with its dimension: `None` for a
+/// plain number. An integer beyond 2^53, which no float states, is none.
+pub(crate) fn number_bounds(
+    value: &PropertyValue,
+) -> Option<(f64, f64, Option<QuantityDimension>)> {
+    match value {
+        PropertyValue::Decimal(value) => Some((*value, *value, None)),
+        PropertyValue::Integer(value) => exact_f64(*value).map(|value| (value, value, None)),
+        PropertyValue::Measured {
+            lower,
+            upper,
+            dimension: None,
+        } => Some((*lower, *upper, None)),
+        other => {
+            quantity_bounds(other).map(|(lower, upper, dimension)| (lower, upper, Some(dimension)))
+        }
+    }
+}
+
 /// Why a comparison involving `value` could not be decided: a measured
 /// interval is incomplete evidence, anything else invalid.
 pub(crate) fn undecided_reason(values: &[&PropertyValue]) -> NotEvaluatedReason {

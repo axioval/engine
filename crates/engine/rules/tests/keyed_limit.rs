@@ -422,6 +422,48 @@ fn a_stated_quantity_is_checked_against_the_row() {
     );
 }
 
+/// #547: a stated quantity known only within bounds is judged as a whole.
+#[test]
+fn a_property_known_within_bounds_decides_only_where_it_agrees() {
+    let mut model = Model::default();
+    for (room, lower, upper) in [("r1", 21.0, 22.0), ("r2", 19.0, 21.0), ("r3", 18.0, 20.0)] {
+        model = model
+            .object(room, "room")
+            .text(room, "Pset", "UseClass", "Office")
+            .value(
+                room,
+                "Pset",
+                "Occupants",
+                PropertyValue::Measured {
+                    lower,
+                    upper,
+                    dimension: None,
+                },
+            );
+    }
+    let evaluation = model.evaluate(
+        &HELD,
+        &rule(
+            ID,
+            kind("room"),
+            vec![
+                (
+                    "limits",
+                    table(vec![row([Some("Office"), None, None], None, Some(20.0))]),
+                ),
+                ("quantity", string("property")),
+                ("quantity_property", property(Some("Pset"), "Occupants")),
+                ("key_1", property(Some("Pset"), "UseClass")),
+            ],
+        ),
+    );
+    assert_eq!(flagged(&evaluation), ["r1"]);
+    assert_eq!(
+        unevaluated(&evaluation),
+        [("r2".to_owned(), NotEvaluatedReason::IncompleteEvidence)]
+    );
+}
+
 #[test]
 fn a_key_that_differs_between_reached_objects_is_not_evaluated() {
     // A compartment spanning both storeys has no single sprinkler flag.

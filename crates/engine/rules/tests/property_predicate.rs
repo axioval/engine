@@ -40,6 +40,175 @@ fn check(
     )
 }
 
+/// `area` of `a` against a quantity, as findings and open outcomes.
+fn against(
+    area: &PropertyValue,
+    operator: &str,
+    target: Vec<(&str, ParameterValue)>,
+) -> (Vec<String>, Vec<(NotEvaluatedReason, String)>) {
+    let mut parameters = vec![
+        ("property_set", string("Pset")),
+        ("property", string("Area")),
+        ("operator", string(operator)),
+    ];
+    parameters.extend(target);
+    let model = Model::default()
+        .object("a", "wall")
+        .value("a", "Pset", "Area", area.clone());
+    let evaluation = common::predicate(model, &common::rule(CAPABILITY, Selector::All, parameters));
+    (
+        evaluation
+            .findings()
+            .iter()
+            .map(|finding| finding.message.clone())
+            .collect(),
+        evaluation
+            .not_evaluated_outcomes()
+            .iter()
+            .map(|open| (open.reason().clone(), open.message().to_owned()))
+            .collect(),
+    )
+}
+
+/// #547: a value known within bounds passes or fails where all of it lies on
+/// one side of the target, and is not evaluated where it straddles it.
+#[test]
+fn an_interval_is_judged_whole() {
+    use axioval_ir::QuantityDimension::Area;
+    for dimension in [Some(Area), None] {
+        let area = PropertyValue::Measured {
+            lower: 2.4,
+            upper: 2.5,
+            dimension,
+        };
+        let target = |value: f64| {
+            vec![if dimension.is_some() {
+                (
+                    "quantity",
+                    ParameterValue::Quantity {
+                        value,
+                        unit: "m2".into(),
+                    },
+                )
+            } else {
+                ("number", number(value))
+            }]
+        };
+        // The operator's verdict below, within and above the interval, at
+        // targets of 1, 2.45 and 3.
+        for (operator, verdicts) in [
+            ("greater_or_equal", [Some(true), None, Some(false)]),
+            ("greater_than", [Some(true), None, Some(false)]),
+            ("less_or_equal", [Some(false), None, Some(true)]),
+            ("less_than", [Some(false), None, Some(true)]),
+            ("equal", [Some(false), None, Some(false)]),
+            ("not_equal", [Some(true), None, Some(true)]),
+        ] {
+            for (value, verdict) in [1.0, 2.45, 3.0].into_iter().zip(verdicts) {
+                let (found, open) = against(&area, operator, target(value));
+                let what = format!("{operator} {value} {dimension:?}: {found:?} {open:?}");
+                match verdict {
+                    Some(true) => assert!(found.is_empty() && open.is_empty(), "{what}"),
+                    Some(false) => {
+                        assert!(found.len() == 1 && open.is_empty(), "{what}");
+                        assert!(found[0].contains("actual value is 2.4 to 2.5"), "{what}");
+                    }
+                    None => {
+                        assert!(found.is_empty() && open.len() == 1, "{what}");
+                        assert_eq!(open[0].0, NotEvaluatedReason::IncompleteEvidence);
+                        assert!(
+                            open[0].1.contains("between 2.4 and 2.5")
+                                && open[0].1.contains("straddles"),
+                            "{what}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Heights as a geometry service bounds them: from zero to a top between two
+/// elevations, one body 2.5 m but for the last digits (#369).
+struct Heights;
+
+impl axioval_engine::VerticalExtentService for Heights {
+    fn measure_vertical_extent(
+        &self,
+        object: &axioval_ir::ObjectId,
+    ) -> Result<axioval_engine::VerticalExtent, axioval_engine::VerticalExtentError> {
+        let (lower, upper) = match object.local_id.as_str() {
+            "tessellated" => (2.499, 2.501),
+            _ => (2.5 - 1e-10, 2.5 - 1e-10),
+        };
+        axioval_engine::VerticalExtent::try_new(
+            object.clone(),
+            axioval_engine::ElevationInterval::exact(0.0)?,
+            axioval_engine::ElevationInterval::try_new(lower, upper)?,
+            axioval_ir::Evidence {
+                source: common::source(),
+                locator: format!("extent:{object}"),
+                exact: lower >= upper,
+                witness: None,
+            },
+        )
+    }
+}
+
+/// #547 as it was reported: a height the engine measured on a tessellated
+/// body was a finding whatever the limit, and an exact one at its limit
+/// meets it.
+#[test]
+fn a_measured_height_is_judged_by_its_bounds() {
+    let held = common::Held(
+        &axioval_rules::PropertyPredicate,
+        &axioval_rules::reference::PropertyPredicate,
+    );
+    for (metres, passes) in [
+        (1.0, ["tessellated", "turned"].as_slice()),
+        (2.5, &["turned"]),
+        (3.0, &[]),
+    ] {
+        let model = Model::default()
+            .object("tessellated", "wall")
+            .object("turned", "wall");
+        let rule = common::rule(
+            CAPABILITY,
+            Selector::All,
+            vec![
+                ("property_set", string("axioval:measured")),
+                ("property", string("extent_z")),
+                ("operator", string("greater_or_equal")),
+                (
+                    "quantity",
+                    ParameterValue::Quantity {
+                        value: metres,
+                        unit: "m".into(),
+                    },
+                ),
+            ],
+        );
+        let evaluation = model.evaluate_measured(&held, &rule, |services| {
+            services
+                .register(axioval_engine::VerticalExtentServiceHandle::new(
+                    std::sync::Arc::new(Heights),
+                ))
+                .unwrap();
+        });
+        let open = unevaluated(&evaluation);
+        let found = flagged(&evaluation);
+        let passed: Vec<&str> = ["tessellated", "turned"]
+            .into_iter()
+            .filter(|name| {
+                !found.iter().any(|flagged| flagged == name)
+                    && !open.iter().any(|(object, _)| object == name)
+            })
+            .collect();
+        assert_eq!(passed, passes, "{metres}: {evaluation:?}");
+        assert_eq!(open.len(), usize::from(passes.len() == 1), "{metres}");
+    }
+}
+
 #[test]
 fn text_equality_is_case_sensitive_unless_declared_otherwise() {
     let strict = check("FireRating", "equal", vec![("text", string("F30"))]);

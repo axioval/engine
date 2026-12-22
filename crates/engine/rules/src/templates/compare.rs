@@ -5,10 +5,10 @@
 //!
 //! [`Decision::Compare`]: axioval_engine::template::Decision::Compare
 
-use axioval_engine::CompiledRule;
 use axioval_engine::comparison::{self as shared, Order, Pattern, TextOptions, Tolerance};
 use axioval_engine::expression::Unit;
 use axioval_engine::template::{Comparison, ComparisonTarget, TargetKind, Test};
+use axioval_engine::{CompiledRule, NotEvaluatedReason};
 use axioval_ir::contract::{Expression, ParameterValue, ScalarValue};
 use axioval_ir::wording::Listed as _;
 use axioval_ir::{PropertyValue, QuantityDimension, TemporalPrecision};
@@ -293,7 +293,7 @@ impl Bound {
         &self,
         actual: Option<&PropertyValue>,
         measured: Option<&Unit>,
-    ) -> Result<bool, String> {
+    ) -> Result<bool, Unavailable> {
         let tolerance = &measured.map_or(self.tolerance, |unit| self.tolerance.and_measured(unit));
         if let Judge::Presence(defined) = self.judge {
             return Ok(undefined(actual) != defined);
@@ -302,10 +302,53 @@ impl Bound {
         let Some(actual) = actual else {
             return Ok(false);
         };
+        let invalid_evidence = |why| (NotEvaluatedReason::InvalidEvidence, why);
         if let Judge::Temporal(order, expected) = &self.judge {
             // A value of another type fails, as for every other target.
-            return shared::temporal(*order, actual, expected, self.precision).unwrap_or(Ok(false));
+            return shared::temporal(*order, actual, expected, self.precision)
+                .unwrap_or(Ok(false))
+                .map_err(invalid_evidence);
         }
+        if let PropertyValue::Measured {
+            lower,
+            upper,
+            dimension: held,
+        } = actual
+        {
+            let (order, target) = match &self.judge {
+                Judge::Integer(order, expected) => match exact_f64(*expected) {
+                    Some(expected) => (*order, (expected, None)),
+                    None => {
+                        return Err(invalid_evidence(
+                            "an integer beyond 2^53 cannot be compared with a number".into(),
+                        ));
+                    }
+                },
+                Judge::Number(order, expected) => (*order, (*expected, None)),
+                Judge::Quantity(order, expected, dimension) => {
+                    (*order, (*expected, Some(*dimension)))
+                }
+                // A number is no text and no truth.
+                _ if held.is_none() => return Ok(false),
+                _ => {
+                    return Err(invalid_evidence(
+                        "a quantity cannot be compared with a unit-less target".into(),
+                    ));
+                }
+            };
+            return crate::property_predicate::between(
+                order,
+                (*lower, *upper),
+                *held,
+                target,
+                tolerance,
+            );
+        }
+        self.point(actual, tolerance).map_err(invalid_evidence)
+    }
+
+    /// [`Self::holds`] of one stated value.
+    fn point(&self, actual: &PropertyValue, tolerance: &Tolerance) -> Result<bool, String> {
         match (&self.judge, actual) {
             (
                 Judge::Quantity(order, expected, dimension),

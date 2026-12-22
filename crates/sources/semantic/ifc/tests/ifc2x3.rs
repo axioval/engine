@@ -12,6 +12,7 @@ use axioval_engine::{
     TraversalDirection, TypeHierarchyError, TypeHierarchyServiceHandle,
 };
 use axioval_ifc::{IFC2X3_TYPE_SYSTEM, IFC4_TYPE_SYSTEM, import_ifc_session};
+use axioval_ir::measured::ObjectKind;
 use axioval_ir::{ObjectId, PropertyValue, SourceId};
 
 fn step(schema: &str, data: &str) -> Vec<u8> {
@@ -195,6 +196,16 @@ fn ifc2x3_kinds_map_to_their_nature() {
     assert_eq!(nature("IfcZone"), ObjectNature::Abstract);
     assert_eq!(nature("IfcGrid"), ObjectNature::Abstract);
     assert!(hierarchy.nature(&source(), "IfcSpatialZone").is_err());
+
+    // The finer kinds measured values are defined for (#501).
+    let kind = |kind: &str| hierarchy.object_kind(&source(), kind).unwrap();
+    assert_eq!(kind("IfcSpace"), Some(ObjectKind::Space));
+    assert_eq!(kind("IfcRampFlight"), Some(ObjectKind::RampFlight));
+    assert_eq!(kind("IfcWallStandardCase"), Some(ObjectKind::Physical));
+    assert_eq!(kind("IfcZone"), Some(ObjectKind::Abstract));
+    assert_eq!(kind("IfcBuildingElementProxy"), None);
+    assert_eq!(kind("IfcBuildingElementPart"), None);
+    assert!(hierarchy.object_kind(&source(), "IfcSpatialZone").is_err());
 }
 
 #[test]

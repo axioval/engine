@@ -362,7 +362,7 @@
       "rule_id": "ds-bad"
     },
     {
-      "message": "door-swing: the leaves of ifc-step:bs-ifc2x3-building-architecture.ifc/#319 are unknown: `ifc-step:bs-ifc2x3-building-architecture.ifc/#319` is not a door or window",
+      "message": "door-swing: `hinged_leaves` is defined for doors and windows only, and the object is of kind `IFCWALL`",
       "object_id": {
         "local_id": "#319",
         "source": {
@@ -370,11 +370,11 @@
           "system": "ifc-step"
         }
       },
-      "reason": "incomplete_evidence",
+      "reason": "invalid_declaration",
       "rule_id": "ds-walls-both"
     },
     {
-      "message": "door-swing: the leaves of ifc-step:bs-ifc2x3-building-architecture.ifc/#370 are unknown: `ifc-step:bs-ifc2x3-building-architecture.ifc/#370` is not a door or window",
+      "message": "door-swing: `hinged_leaves` is defined for doors and windows only, and the object is of kind `IFCWALL`",
       "object_id": {
         "local_id": "#370",
         "source": {
@@ -382,11 +382,11 @@
           "system": "ifc-step"
         }
       },
-      "reason": "incomplete_evidence",
+      "reason": "invalid_declaration",
       "rule_id": "ds-walls-both"
     },
     {
-      "message": "door-swing: the leaves of ifc-step:bs-ifc2x3-building-architecture.ifc/#415 are unknown: `ifc-step:bs-ifc2x3-building-architecture.ifc/#415` is not a door or window",
+      "message": "door-swing: `hinged_leaves` is defined for doors and windows only, and the object is of kind `IFCWALL`",
       "object_id": {
         "local_id": "#415",
         "source": {
@@ -394,11 +394,11 @@
           "system": "ifc-step"
         }
       },
-      "reason": "incomplete_evidence",
+      "reason": "invalid_declaration",
       "rule_id": "ds-walls-both"
     },
     {
-      "message": "door-swing: the leaves of ifc-step:bs-ifc2x3-building-architecture.ifc/#468 are unknown: `ifc-step:bs-ifc2x3-building-architecture.ifc/#468` is not a door or window",
+      "message": "door-swing: `hinged_leaves` is defined for doors and windows only, and the object is of kind `IFCWALL`",
       "object_id": {
         "local_id": "#468",
         "source": {
@@ -406,7 +406,7 @@
           "system": "ifc-step"
         }
       },
-      "reason": "incomplete_evidence",
+      "reason": "invalid_declaration",
       "rule_id": "ds-walls-both"
     },
     {

@@ -254,7 +254,7 @@
       "rule_id": "ramp-slopes"
     },
     {
-      "message": "the stair's rise is not measured: flight ifc-step:bs-ifc4x3-building-architecture.ifc/#53 is not measured: walking surface unsupported: the mesh of ifc-step:bs-ifc4x3-building-architecture.ifc/#53 is not a closed surface, so which faces look up is unknown",
+      "message": "`stair_continuity` is defined for stairs, stair flights and slabs only, and the object is of kind `IFCBUILDINGSTOREY`",
       "object_id": {
         "local_id": "#45",
         "source": {
@@ -262,11 +262,11 @@
           "system": "ifc-step"
         }
       },
-      "reason": "incomplete_evidence",
+      "reason": "invalid_declaration",
       "rule_id": "stair-whole"
     },
     {
-      "message": "whether the handrails continue across the stair's landings is not judged: flight ifc-step:bs-ifc4x3-building-architecture.ifc/#53 is not measured: walking surface unsupported: the mesh of ifc-step:bs-ifc4x3-building-architecture.ifc/#53 is not a closed surface, so which faces look up is unknown",
+      "message": "`stairs` is defined for stairs, stair flights and slabs only, and the object is of kind `IFCBUILDINGSTOREY`",
       "object_id": {
         "local_id": "#45",
         "source": {
@@ -274,7 +274,7 @@
           "system": "ifc-step"
         }
       },
-      "reason": "incomplete_evidence",
+      "reason": "invalid_declaration",
       "rule_id": "stair-whole"
     },
     {

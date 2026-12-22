@@ -1603,7 +1603,7 @@
       "rule_id": "ds-bad"
     },
     {
-      "message": "door-swing: the leaves of ifc-step:bs-ifc4-wall-with-opening-and-window.ifc/#45 are unknown: `ifc-step:bs-ifc4-wall-with-opening-and-window.ifc/#45` is not a door or window",
+      "message": "door-swing: `hinged_leaves` is defined for doors and windows only, and the object is of kind `IFCWALL`",
       "object_id": {
         "local_id": "#45",
         "source": {
@@ -1611,7 +1611,7 @@
           "system": "ifc-step"
         }
       },
-      "reason": "incomplete_evidence",
+      "reason": "invalid_declaration",
       "rule_id": "ds-walls-both"
     },
     {

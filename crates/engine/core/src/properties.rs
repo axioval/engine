@@ -52,8 +52,10 @@ pub enum PropertyResolutionError {
     UnreadableValue(Box<UnreadableValue>),
     /// A measured value's argument, bound from a rule's parameter, is not
     /// one it can measure with (a parameter the rule does not state, of
-    /// another kind, or not realisable): the rule's declaration is invalid,
-    /// whatever the object.
+    /// another kind, or not realisable), whatever the object; or the rule
+    /// reads the value on an object of a kind it is not defined for
+    /// ([`axioval_ir::measured::MeasuredDomain`]): the rule's declaration
+    /// is invalid.
     #[error("{0}")]
     InvalidArgument(String),
     /// A measured value was refused before it was built because it is past

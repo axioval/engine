@@ -28,8 +28,9 @@ use axioval_ir::contract::{
     PropertySetDefinition, RuleDefinition,
 };
 use axioval_ir::measured::{
-    LocalizedText, MEASURED_MEMBERS, MEASURED_VALUES, MeasuredDescriptor, MemberDescriptor,
-    ParameterNeed, en_de,
+    ANY_BODY, ANY_OBJECT, DomainWith, LocalizedText, MEASURED_MEMBERS, MEASURED_VALUES,
+    MeasuredDescriptor, MeasuredDomain, MemberDescriptor, OBJECT_KINDS, ObjectKind, ParameterNeed,
+    en_de,
 };
 use serde::Serialize;
 
@@ -201,6 +202,8 @@ pub struct Catalogue {
     pub value_types: &'static [ValueTypeEntry],
     pub units: Units,
     pub capabilities: Vec<CapabilityEntry>,
+    /// The words `definedFor` of a measured value names.
+    pub object_kinds: Vec<ObjectKindEntry>,
     pub measured_values: Vec<MeasuredEntry>,
     pub measured_members: Vec<MemberEntry>,
     pub expression_categories: &'static [Category],
@@ -368,6 +371,63 @@ pub struct ColumnEntry {
     pub required: bool,
 }
 
+/// One word a measured value's `definedFor` names.
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObjectKindEntry {
+    pub kind: ObjectKindWord,
+    /// The kind it is a finer kind of: a value defined for that one is
+    /// defined for its objects too.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub within: Option<ObjectKind>,
+    /// The name of its objects, in the plural.
+    pub label: [LocalizedText; 2],
+    pub help: [LocalizedText; 2],
+}
+
+/// A kind of object, or a word for every object.
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(untagged)]
+pub enum ObjectKindWord {
+    /// `any` or `body`.
+    Every(&'static str),
+    Kind(ObjectKind),
+}
+
+/// Every word `definedFor` names: `any` and `body`, then the kinds.
+fn object_kinds() -> Vec<ObjectKindEntry> {
+    let every = [
+        ObjectKindEntry {
+            kind: ObjectKindWord::Every(ANY_OBJECT),
+            within: None,
+            label: en_de("Every object", "Alle Objekte"),
+            help: en_de(
+                "Every object: the value reads what any object has or states.",
+                "Alle Objekte: Der Wert liest, was jedes Objekt hat oder angibt.",
+            ),
+        },
+        ObjectKindEntry {
+            kind: ObjectKindWord::Every(ANY_BODY),
+            within: None,
+            label: en_de("Every object with a body", "Alle Objekte mit Körper"),
+            help: en_de(
+                "Every object with a body, whatever it is; one without is not evaluated.",
+                "Alle Objekte mit einem Körper, gleich welcher Art; eines ohne Körper wird \
+                 nicht ausgewertet.",
+            ),
+        },
+    ];
+    every
+        .into_iter()
+        .chain(OBJECT_KINDS.iter().map(|kind| ObjectKindEntry {
+            kind: ObjectKindWord::Kind(*kind),
+            within: kind.within(),
+            label: kind.label(),
+            help: kind.help(),
+        }))
+        .collect()
+}
+
 /// The alternatives of a one-of group, each the parameters stated together.
 pub type OneOf = &'static [&'static [&'static str]];
 
@@ -384,6 +444,13 @@ pub struct MeasuredEntry {
     /// The value's parameters taken only with another.
     #[serde(skip_serializing_if = "<[ParameterNeed]>::is_empty")]
     pub needs: &'static [ParameterNeed],
+    /// The objects the value is defined for: `any`, `body` or kinds of
+    /// `objectKinds`. A rule reading it on another object leaves that
+    /// object not evaluated.
+    pub defined_for: MeasuredDomain,
+    /// The parameter that widens the domain where it is stated.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub defined_for_with: Option<DomainWith>,
     /// The coherent SI unit it is answered in.
     pub unit: &'static str,
     /// Whether a registered provider or the engine measures it; a rule
@@ -400,6 +467,8 @@ pub struct MemberEntry {
     /// The list's one-of group, as a measured value's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub one_of: Option<OneOf>,
+    /// The objects the list is defined for, as a measured value's.
+    pub defined_for: MeasuredDomain,
     pub available: bool,
 }
 
@@ -782,12 +851,15 @@ pub fn catalogue(
             dimensions: DIMENSIONS,
         },
         capabilities,
+        object_kinds: object_kinds(),
         measured_values: MEASURED_VALUES
             .iter()
             .map(|descriptor| MeasuredEntry {
                 descriptor,
                 one_of: descriptor.one_of(),
                 needs: descriptor.needs(),
+                defined_for: descriptor.defined_for(),
+                defined_for_with: descriptor.defined_for_with(),
                 unit: descriptor.unit(),
                 available: registry.measures(descriptor.name),
             })
@@ -797,6 +869,7 @@ pub fn catalogue(
             .map(|descriptor| MemberEntry {
                 descriptor,
                 one_of: descriptor.list.one_of(),
+                defined_for: descriptor.list.defined_for(),
                 available: registry.measures_members(descriptor.list.name),
             })
             .collect(),

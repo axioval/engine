@@ -107,6 +107,14 @@ All notable changes are documented here. This project follows Semantic Versionin
   `mean_terrain_height`, the `setback_*` and `light_*` values, `distance`,
   `threshold_step` and `travel_distance` validated and were then not
   evaluated on every object.
+- The catalogue (1.10.0) states which objects each measured value and
+  member list is defined for as `definedFor`: `any`, `body` or kinds listed
+  in the new `objectKinds`, with `definedForWith` where a parameter widens
+  it. New in the source-neutral contract: `MeasuredDomain`, `ObjectKind` and
+  `TypeHierarchyService::object_kind`, which the IFC adapter answers; its
+  default leaves a kind open, so an adapter without it is refused nothing
+  its `nature` does not rule out
+  ([#501](https://github.com/axioval/engine/issues/501)).
 
 ### Fixed
 
@@ -349,6 +357,18 @@ All notable changes are documented here. This project follows Semantic Versionin
 - **Breaking:** `EnvelopeMembershipError` has a new variant, `Unbounded`,
   naming the object nothing bounds, and is no longer `Copy`
   ([#509](https://github.com/axioval/engine/issues/509)).
+- A measured value read on an object it is not defined for is not evaluated,
+  naming the value, the object's kind and the kinds it is defined for.
+  `clear_height` and `space_height` answered a wall's, a door's or a
+  flight's own height, `level_index` a wall's place among the walls,
+  `level_height` none and `unallocated_share` zero for what is no storey,
+  and the other space values any body's they were asked for, so rules passed
+  or failed such objects on a number that is not the value's. A rule selecting objects
+  of several kinds may now end not evaluated where it passed or failed;
+  select the kinds the value is defined for. `door-swing` on what is no door
+  or window, `stair-geometry` on what is no stair and `ramp-geometry` on what
+  is no ramp stay not evaluated, for the new reason
+  ([#501](https://github.com/axioval/engine/issues/501)).
 - A disc is searched on free floors of up to 200,000 corners, up from
   100,000, and the search's cost estimate no longer takes time growing with
   the square of a toothed wall's corners: a floor of 100,000 corners with

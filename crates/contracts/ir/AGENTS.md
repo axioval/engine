@@ -134,6 +134,13 @@ Keep this crate serializable and deterministic. It must not depend on a source f
   several parameters, or one beside another, needs an entry there; `measured_one_of.rs` of the rules
   crate holds the two to each other. A
   member list takes none.
+  Which objects a value or list is defined for is `measured/domain.rs`
+  (`MeasuredDescriptor::defined_for`), the one table the engine refuses an
+  object by and the catalogue lists; every registered name needs an entry.
+  Narrow a domain only after reading what the service answers other objects
+  with, and take the wider one in doubt. The finer `ObjectKind`s are
+  answered by the adapter (`TypeHierarchyService::object_kind`): add one only
+  where a domain needs it.
 - `RuleSetPackage::values` (`ValueDefinition`: localized name, optional
   description, expression) is omitted when empty so rulesets serialize as
   before; `VALUE_SET` is a derived set. The MCS ruleset schema must mirror

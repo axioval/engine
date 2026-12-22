@@ -440,6 +440,16 @@ pub fn measured_members_bound(
         }
         axioval_ir::measured::MeasuredSubject::Object => {}
     }
+    super::domain::check(
+        call.defined_for(),
+        call.name(),
+        object,
+        providers
+            .project
+            .object(object)
+            .map(axioval_ir::Object::kind),
+        services.get::<crate::TypeHierarchyServiceHandle>(),
+    )?;
     provider.members_cited(call, object, &context)
 }
 

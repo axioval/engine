@@ -10,6 +10,7 @@ use axioval_engine::{
     SourceIntegrityServiceHandle, SourceSnapshot, TypeHierarchyError, TypeHierarchyService,
     TypeHierarchyServiceHandle, UnreadableValue,
 };
+use axioval_ir::measured::ObjectKind;
 use axioval_ir::{
     Evidence, ExternalId, IrError, Object, ObjectId, Project, Property, PropertyTableRow,
     PropertyValue, SourceId, is_reserved_set,
@@ -131,6 +132,54 @@ impl TypeHierarchyService for IfcTypeHierarchy {
         } else {
             ObjectNature::Abstract
         })
+    }
+
+    /// IFC's own classes (#501). Zones and external spaces are spaces;
+    /// plates, coverings, pavements and courses are laid as slabs are. A
+    /// class that names no building element of its own leaves its objects'
+    /// kind open: a proxy, an assembly (a stair delivered whole), a part,
+    /// a transport element (an escalator), a civil or geographic element,
+    /// and the element supertypes a release lets a file instantiate.
+    fn object_kind(&self, kind: &str) -> Result<Option<ObjectKind>, TypeHierarchyError> {
+        const KINDS: &[(&str, ObjectKind)] = &[
+            ("IfcSpace", ObjectKind::Space),
+            ("IfcSpatialZone", ObjectKind::Space),
+            ("IfcExternalSpatialStructureElement", ObjectKind::Space),
+            ("IfcBuildingStorey", ObjectKind::Storey),
+            ("IfcDoor", ObjectKind::Door),
+            ("IfcWindow", ObjectKind::Window),
+            ("IfcStair", ObjectKind::Stair),
+            ("IfcStairFlight", ObjectKind::StairFlight),
+            ("IfcRamp", ObjectKind::Ramp),
+            ("IfcRampFlight", ObjectKind::RampFlight),
+            ("IfcSlab", ObjectKind::Slab),
+            ("IfcPlate", ObjectKind::Slab),
+            ("IfcCovering", ObjectKind::Slab),
+            ("IfcPavement", ObjectKind::Slab),
+            ("IfcCourse", ObjectKind::Slab),
+            ("IfcAlignment", ObjectKind::Alignment),
+        ];
+        const OPEN: &[&str] = &[
+            "IfcBuildingElementProxy",
+            "IfcElementAssembly",
+            "IfcBuildingElementPart",
+            "IfcTransportElement",
+            "IfcCivilElement",
+            "IfcGeographicElement",
+        ];
+        const SUPERTYPES: &[&str] = &["IfcElement", "IfcBuildingElement", "IfcBuiltElement"];
+        let nature = self.nature(kind)?;
+        let schema = self.release.schema;
+        let is_a =
+            |ancestor: &str| schema.entity(ancestor).is_some() && schema.is_a(kind, ancestor);
+        if let Some((_, known)) = KINDS.iter().find(|(class, _)| is_a(class)) {
+            return Ok(Some(*known));
+        }
+        let open = OPEN.iter().any(|class| is_a(class))
+            || SUPERTYPES
+                .iter()
+                .any(|class| kind.eq_ignore_ascii_case(class));
+        Ok((!open).then(|| nature.into()))
     }
 }
 

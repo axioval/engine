@@ -68903,6 +68903,409 @@
       }
     }
   ],
+  "objectKinds": [
+    {
+      "kind": "any",
+      "label": [
+        {
+          "language": "en",
+          "text": "Every object"
+        },
+        {
+          "language": "de",
+          "text": "Alle Objekte"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Every object: the value reads what any object has or states."
+        },
+        {
+          "language": "de",
+          "text": "Alle Objekte: Der Wert liest, was jedes Objekt hat oder angibt."
+        }
+      ]
+    },
+    {
+      "kind": "body",
+      "label": [
+        {
+          "language": "en",
+          "text": "Every object with a body"
+        },
+        {
+          "language": "de",
+          "text": "Alle Objekte mit Körper"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Every object with a body, whatever it is; one without is not evaluated."
+        },
+        {
+          "language": "de",
+          "text": "Alle Objekte mit einem Körper, gleich welcher Art; eines ohne Körper wird nicht ausgewertet."
+        }
+      ]
+    },
+    {
+      "kind": "physical",
+      "label": [
+        {
+          "language": "en",
+          "text": "Physical elements"
+        },
+        {
+          "language": "de",
+          "text": "Bauteile"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "A physical element: built, installed or placed, occupying space, such as a wall, a column, furniture or a duct."
+        },
+        {
+          "language": "de",
+          "text": "Ein Bauteil: gebaut, eingebaut oder aufgestellt, das Raum einnimmt, etwa eine Wand, eine Stütze, Möbel oder ein Kanal."
+        }
+      ]
+    },
+    {
+      "kind": "spatial",
+      "label": [
+        {
+          "language": "en",
+          "text": "Spatial elements"
+        },
+        {
+          "language": "de",
+          "text": "Räumliche Elemente"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "A spatial element: a site, building, storey, space or zone."
+        },
+        {
+          "language": "de",
+          "text": "Ein räumliches Element: ein Grundstück, Gebäude, Geschoss, Raum oder eine Zone."
+        }
+      ]
+    },
+    {
+      "kind": "void",
+      "label": [
+        {
+          "language": "en",
+          "text": "Openings"
+        },
+        {
+          "language": "de",
+          "text": "Öffnungen"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "A void another element is cut by: an opening or a recess."
+        },
+        {
+          "language": "de",
+          "text": "Ein Hohlraum, um den ein Bauteil ausgeschnitten ist: eine Öffnung oder Nische."
+        }
+      ]
+    },
+    {
+      "kind": "virtual",
+      "label": [
+        {
+          "language": "en",
+          "text": "Virtual elements"
+        },
+        {
+          "language": "de",
+          "text": "Virtuelle Elemente"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "A virtual element: a boundary drawn where nothing is built."
+        },
+        {
+          "language": "de",
+          "text": "Ein virtuelles Element: eine Grenze, wo nichts gebaut ist."
+        }
+      ]
+    },
+    {
+      "kind": "abstract",
+      "label": [
+        {
+          "language": "en",
+          "text": "Abstract objects"
+        },
+        {
+          "language": "de",
+          "text": "Abstrakte Objekte"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Anything else: a group, a system, a grid, an annotation, a type."
+        },
+        {
+          "language": "de",
+          "text": "Alles andere: eine Gruppe, ein System, ein Raster, eine Beschriftung, ein Typ."
+        }
+      ]
+    },
+    {
+      "kind": "space",
+      "within": "spatial",
+      "label": [
+        {
+          "language": "en",
+          "text": "Spaces"
+        },
+        {
+          "language": "de",
+          "text": "Räume"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "A space or a zone of space, indoors or outdoors."
+        },
+        {
+          "language": "de",
+          "text": "Ein Raum oder eine räumliche Zone, innen oder außen."
+        }
+      ]
+    },
+    {
+      "kind": "storey",
+      "within": "spatial",
+      "label": [
+        {
+          "language": "en",
+          "text": "Storeys"
+        },
+        {
+          "language": "de",
+          "text": "Geschosse"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "A storey of a building."
+        },
+        {
+          "language": "de",
+          "text": "Ein Geschoss eines Gebäudes."
+        }
+      ]
+    },
+    {
+      "kind": "door",
+      "within": "physical",
+      "label": [
+        {
+          "language": "en",
+          "text": "Doors"
+        },
+        {
+          "language": "de",
+          "text": "Türen"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "A door or gate."
+        },
+        {
+          "language": "de",
+          "text": "Eine Tür oder ein Tor."
+        }
+      ]
+    },
+    {
+      "kind": "window",
+      "within": "physical",
+      "label": [
+        {
+          "language": "en",
+          "text": "Windows"
+        },
+        {
+          "language": "de",
+          "text": "Fenster"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "A window."
+        },
+        {
+          "language": "de",
+          "text": "Ein Fenster."
+        }
+      ]
+    },
+    {
+      "kind": "stair",
+      "within": "physical",
+      "label": [
+        {
+          "language": "en",
+          "text": "Stairs"
+        },
+        {
+          "language": "de",
+          "text": "Treppen"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "A whole stair, or one modelled as a single body."
+        },
+        {
+          "language": "de",
+          "text": "Eine ganze Treppe, auch eine als ein Körper modellierte."
+        }
+      ]
+    },
+    {
+      "kind": "stairFlight",
+      "within": "physical",
+      "label": [
+        {
+          "language": "en",
+          "text": "Stair flights"
+        },
+        {
+          "language": "de",
+          "text": "Treppenläufe"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "One flight of a stair."
+        },
+        {
+          "language": "de",
+          "text": "Ein Lauf einer Treppe."
+        }
+      ]
+    },
+    {
+      "kind": "ramp",
+      "within": "physical",
+      "label": [
+        {
+          "language": "en",
+          "text": "Ramps"
+        },
+        {
+          "language": "de",
+          "text": "Rampen"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "A whole ramp, or one modelled as a single body."
+        },
+        {
+          "language": "de",
+          "text": "Eine ganze Rampe, auch eine als ein Körper modellierte."
+        }
+      ]
+    },
+    {
+      "kind": "rampFlight",
+      "within": "physical",
+      "label": [
+        {
+          "language": "en",
+          "text": "Ramp flights"
+        },
+        {
+          "language": "de",
+          "text": "Rampenläufe"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "One flight of a ramp."
+        },
+        {
+          "language": "de",
+          "text": "Ein Lauf einer Rampe."
+        }
+      ]
+    },
+    {
+      "kind": "slab",
+      "within": "physical",
+      "label": [
+        {
+          "language": "en",
+          "text": "Slabs"
+        },
+        {
+          "language": "de",
+          "text": "Decken und Platten"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "A slab, or a layer or plate laid as one: a floor, a landing, a pavement, a ramp or flight modelled as a slab."
+        },
+        {
+          "language": "de",
+          "text": "Eine Decke oder Platte oder eine wie sie verlegte Schicht: ein Boden, ein Podest, eine Fahrbahn, eine als Platte modellierte Rampe oder ein Lauf."
+        }
+      ]
+    },
+    {
+      "kind": "alignment",
+      "within": "abstract",
+      "label": [
+        {
+          "language": "en",
+          "text": "Alignments"
+        },
+        {
+          "language": "de",
+          "text": "Achsen"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "An alignment of a road or railway."
+        },
+        {
+          "language": "de",
+          "text": "Eine Achse einer Straße oder Bahnstrecke."
+        }
+      ]
+    }
+  ],
   "measuredValues": [
     {
       "name": "above_terrain",
@@ -69075,6 +69478,9 @@
           "needs": "outline"
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "m",
       "available": true
     },
@@ -69151,6 +69557,9 @@
           "text": "Wie weit ein Schienenkopf über dem anderen steht, an der Station des Objekts, ohne Vorzeichen; keine, wenn die Achse keine Überhöhung angibt."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "m",
       "available": true
     },
@@ -69225,6 +69634,9 @@
           "language": "de",
           "text": "Die Überhöhung an der Station des Objekts über dem Schienenkopfabstand, ohne Vorzeichen: der Sinus des Querneigungswinkels, eine reine Zahl; keine, wenn die Achse keine Überhöhung angibt."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "1",
       "available": true
@@ -69301,6 +69713,9 @@
           "text": "Die Krümmung der Achse im Lageplan an der Station des Objekts, je Meter: positiv nach links, null auf einer Geraden."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "1",
       "available": true
     },
@@ -69375,6 +69790,9 @@
           "language": "de",
           "text": "Steigung der Gradiente über der Lagelänge an der Station des Objekts, positiv steigend in Stationierungsrichtung."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "1",
       "available": true
@@ -69453,6 +69871,9 @@
           "text": "Der Radius der Achse im Lageplan an der Station des Objekts, ohne Vorzeichen; nicht ausgewertet, wo die Achse dort gerade verlaufen kann."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "m",
       "available": true
     },
@@ -69527,6 +69948,9 @@
           "language": "de",
           "text": "Die Krümmung der Gradiente in ihrer lotrechten Ebene an der Station des Objekts, je Meter: positiv in einer Wanne, negativ auf einer Kuppe, null bei konstanter Längsneigung."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "1",
       "available": true
@@ -69604,6 +70028,9 @@
           "language": "de",
           "text": "Der Halbmesser der Gradiente in ihrer lotrechten Ebene an der Station des Objekts, ohne Vorzeichen, Kuppe oder Wanne; nicht ausgewertet, wo sie dort mit konstanter Längsneigung verlaufen kann."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "m",
       "available": true
@@ -69685,6 +70112,9 @@
           "text": "Der Winkel zwischen dem Objekt und den Objekten, die ein Pfad erreicht."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "rad",
       "available": true
     },
@@ -69757,6 +70187,9 @@
           "text": "Ob eine der Wände der Quelle sich als außenliegend angibt: 1, wo eine es sicher tut, 0, wo keine es kann, dazwischen, wo eine Wand ohne Angabe oder ein Objekt, das eine Wand sein kann, es könnte; in Kennungsreihenfolge bis zur ersten gelesen, wie `opening-spaces` die Quelle liest."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "1",
       "available": true
     },
@@ -69790,6 +70223,9 @@
           "language": "de",
           "text": "Die Fläche des Grundrisses des Objekts, Überlappungen einmal gezählt."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m2",
       "available": true
@@ -69984,6 +70420,9 @@
           "text": "Einer Achse: wie weit voraus entlang der Achse, in Metern der Lagelänge bis `range`, das Ziel vom Augpunkt an `station` aus sichtbar bleibt: die größte Entfernung, für die die gerade Sichtlinie zu jedem näheren Ziel über der Gradiente (der Fahrbahn im abgewickelten Längsschnitt) bleibt und die ausgewählten Hindernisse meidet. Bis zur unteren Grenze als frei, an der oberen als verdeckt bewiesen; ein weder freies noch sicher verdeckendes Hindernis verbreitert sie. Gelände zählt nur als ausgewählter Körper."
         }
       ],
+      "definedFor": [
+        "alignment"
+      ],
       "unit": "m",
       "available": true
     },
@@ -70047,6 +70486,9 @@
           "language": "de",
           "text": "Die Himmelsrichtung, in die das Objekt weist, im Uhrzeigersinn von Norden in `[0, 2π)`: die Grundrissrichtung der äußeren Normale seiner nach außen blickenden Flächen, derjenigen der einen Richtung, die sicher die größte Fläche hat (die Außenseite eines Fensters, die Außenseite einer Wand)."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "rad",
       "available": true
@@ -70200,6 +70642,9 @@
           "text": "Die größte Fläche eines erreichten Grundrissobjekts außerhalb aller Bänder zwischen parallelen Bauteilen mit höchstens `maximum` Abstand, wie `wall-spacing` die Abdeckung misst."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "m2",
       "available": true
     },
@@ -70286,6 +70731,9 @@
           "text": "Die Grundrissrichtung einer Achse, im Uhrzeigersinn von Norden."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "rad",
       "available": true
     },
@@ -70345,6 +70793,9 @@
           "language": "de",
           "text": "Die Tiefe des Körpers entlang einer eigenen Achse seiner Platzierung, wie `body-extent` sie misst: der höchste weniger der tiefste auf die Achse projizierte Punkt."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m",
       "available": true
@@ -70428,6 +70879,9 @@
           "text": "Wo der Körper entlang einer eigenen Achse seiner Platzierung beginnt oder endet: sein tiefster oder höchster auf die Achse projizierter Punkt, gemessen vom Ursprung der Koordinaten entlang der Achse. `body_extent` ist das hohe weniger das tiefe Ende; die Lagen sind die Größen, mit denen die binäre Rundung dieser Differenz wächst."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "m",
       "available": true
     },
@@ -70461,6 +70915,9 @@
           "language": "de",
           "text": "Die Höhe des tiefsten Punkts des Objekts."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m",
       "available": true
@@ -70518,6 +70975,9 @@
           "language": "de",
           "text": "Die Unterkante des Objekts über dem Ursprung des einen Geschosses, das der Pfad erreicht; keine, wenn er kein Geschoss erreicht."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m",
       "available": true
@@ -70595,6 +71055,9 @@
           "text": "Die summierte Raumbegrenzungsfläche eines Raums gegen Bauteile einer Art."
         }
       ],
+      "definedFor": [
+        "space"
+      ],
       "unit": "m2",
       "available": true
     },
@@ -70650,6 +71113,9 @@
           "language": "de",
           "text": "Wie viele Raumbegrenzungen eines Raums auf keiner Fläche seines Körpers liegen, wie `space-boundary-coverage` es misst; er nennt die Bauteile, gegen die sie begrenzen, und vermerkt die Begrenzungen."
         }
+      ],
+      "definedFor": [
+        "space"
       ],
       "unit": "1",
       "available": true
@@ -70708,6 +71174,9 @@
           "text": "Die Fläche, die die Raumbegrenzungen eines Raums doppelt bedecken, wie `space-boundary-coverage` sie misst; er nennt die Bauteile der sicher überlappenden Begrenzungen und vermerkt diese Paare."
         }
       ],
+      "definedFor": [
+        "space"
+      ],
       "unit": "m2",
       "available": true
     },
@@ -70763,6 +71232,9 @@
           "language": "de",
           "text": "Der Anteil der Oberfläche eines Raumkörpers, den seine Raumbegrenzungen bedecken, von 0 bis 1, wie `space-boundary-coverage` ihn misst."
         }
+      ],
+      "definedFor": [
+        "space"
       ],
       "unit": "1",
       "available": true
@@ -70821,6 +71293,9 @@
           "text": "Die Fläche der Oberfläche des Raumkörpers, gegen die seine Raumbegrenzungen gemessen werden, wie `space-boundary-coverage` sie misst."
         }
       ],
+      "definedFor": [
+        "space"
+      ],
       "unit": "m2",
       "available": true
     },
@@ -70878,6 +71353,9 @@
           "text": "Die Fläche der Oberfläche eines Raumkörpers, die keine Raumbegrenzung bedeckt, wie `space-boundary-coverage` sie misst."
         }
       ],
+      "definedFor": [
+        "space"
+      ],
       "unit": "m2",
       "available": true
     },
@@ -70931,6 +71409,9 @@
           "language": "de",
           "text": "Der Anteil der Oberfläche eines Raumkörpers, den seine Raumbegrenzungen bedecken, von 0 bis 1."
         }
+      ],
+      "definedFor": [
+        "space"
       ],
       "unit": "1",
       "available": true
@@ -71028,6 +71509,9 @@
           "text": "Wie viel vom Rand eines Raums kein Bauteil bedeckt, wie `space-validation` es zählt."
         }
       ],
+      "definedFor": [
+        "space"
+      ],
       "unit": "m",
       "available": true
     },
@@ -71081,6 +71565,9 @@
           "language": "de",
           "text": "Wie viele Raumbegrenzungen eines Raums auf keiner Fläche seines Körpers liegen und daher nichts bedecken."
         }
+      ],
+      "definedFor": [
+        "space"
       ],
       "unit": "1",
       "available": true
@@ -71137,6 +71624,9 @@
           "text": "Die Fläche, die die Raumbegrenzungen doppelt bedecken."
         }
       ],
+      "definedFor": [
+        "space"
+      ],
       "unit": "m2",
       "available": true
     },
@@ -71191,6 +71681,9 @@
           "language": "de",
           "text": "Die Fläche der Oberfläche eines Raumkörpers, die keine Raumbegrenzung bedeckt."
         }
+      ],
+      "definedFor": [
+        "space"
       ],
       "unit": "m2",
       "available": true
@@ -71303,6 +71796,9 @@
           "text": "1, wo die Ableitung um das Objekt erfolgt (ein Raum, der die Hülle begrenzt, ein Mitglied einer Gruppe), sonst 0."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "1",
       "available": true
     },
@@ -71376,6 +71872,9 @@
           "language": "de",
           "text": "Der Anteil der Ober- oder Unterseite eines Raums, den die Bauteile bedecken, von 0 bis 1; keiner, wenn kein Bauteil der genannten Arten besteht."
         }
+      ],
+      "definedFor": [
+        "space"
       ],
       "unit": "1",
       "available": true
@@ -71517,6 +72016,9 @@
           "text": "Wie weit die Mittellinie des kleinsten umschließenden Rechtecks des Grundrisses von der nächsten Wand daneben liegt, rechtwinklig zu ihr; knapp jenseits von `reach`, wo eine Wand liegen kann, aber nicht muss, keiner, wo keine liegen kann."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "m",
       "available": true
     },
@@ -71551,6 +72053,9 @@
           "language": "de",
           "text": "Die lichte Höhe eines Raums, wie der Raumdienst sie für `space-validation` misst."
         }
+      ],
+      "definedFor": [
+        "space"
       ],
       "unit": "m",
       "available": true
@@ -71669,6 +72174,13 @@
           "text": "Die kleinste freie Breite quer über einen Lauf oder die Läufe einer Rampe zwischen zwei Höhen über der Steigungslinie, wie `stair-geometry` sie misst."
         }
       ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "ramp",
+        "rampFlight",
+        "slab"
+      ],
       "unit": "m",
       "available": true
     },
@@ -71725,6 +72237,9 @@
           "text": "Die kleinste Höhe zwischen der Unterseite eines Laufs oder einer Rampe und den Böden der Räume darunter; keine, wenn sie über keinem steht."
         }
       ],
+      "definedFor": [
+        "physical"
+      ],
       "unit": "m",
       "available": true
     },
@@ -71779,6 +72294,9 @@
           "language": "de",
           "text": "Des Projekts: `envelope_area` durch `envelope_volume` derselben Bauteile, je Meter (A/V)."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "1",
       "available": true
@@ -71916,6 +72434,9 @@
           "language": "de",
           "text": "Die Fläche einer Seite in Kontakt mit Objekten der genannten Arten, wie `slab-contact` sie misst."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m2",
       "available": true
@@ -72055,6 +72576,9 @@
           "text": "Wie weit das nächste Objekt der genannten Arten von der Fläche entfernt ist, wie der Kontaktdienst es mit der Kontaktfläche meldet; keiner, wo er keines in der Nähe meldet."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "m",
       "available": true
     },
@@ -72191,6 +72715,9 @@
           "text": "Der Anteil einer Seite in Kontakt, von 0 bis 1, wie `slab-contact` ihn beurteilt."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "1",
       "available": true
     },
@@ -72244,6 +72771,9 @@
           "language": "de",
           "text": "Wie viele Quellen des Laufs mit der Referenzquelle verglichen werden (der der Disziplin, die `reference` nennt, oder der ersten nach Kennung), die er nennt: mindestens eine."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "1",
       "available": true
@@ -72324,6 +72854,9 @@
           "text": "Wie weit die Quelle eine Angabe ihres Koordinatensystems gegenüber der Referenzquelle verschiebt, wie `coordinate-consistency` sie vergleicht; keiner, wo keine ein Grundstück angibt."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "m",
       "available": true
     },
@@ -72402,6 +72935,9 @@
           "language": "de",
           "text": "Wie weit die Quelle eine Angabe ihres Koordinatensystems gegenüber der Referenzquelle dreht, wie `coordinate-consistency` sie vergleicht; keine, wo keine ein Grundstück oder geografisch Nord angibt."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "rad",
       "available": true
@@ -72573,6 +73109,9 @@
         [
           "zone"
         ]
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "1",
       "available": true
@@ -72754,6 +73293,9 @@
           "text": "Wie viele Gegenstücke einen Teil des Bauteils bedecken: von den sicher bedeckenden bis zu allen möglicherweise bedeckenden, auch denen, deren Ausdehnung oder Bedeckung nicht lesbar ist; null, wo nichts sie bedeckt oder bedecken könnte."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "1",
       "available": true
     },
@@ -72933,6 +73475,9 @@
           "language": "de",
           "text": "In der Ansicht, ob die Ausfachung des Rahmens aus `frame` bedeckt: 1, wo ohne sie sicher mehr als `infill_above` unbedeckt ist, 0, wo sicher nicht oder kein Rahmen angegeben ist, zwischen 0 und 1, wo unentschieden; sie nennt die Rahmenbauteile."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "1",
       "available": true
@@ -73114,6 +73659,9 @@
           "text": "Der Teil der Grundfläche (m²), Höhe (m) oder Ansicht (m²) des Bauteils außerhalb aller Gegenstücke, wie `counterpart_uncovered_share` ihn misst: von der größten möglichen bis zur sicheren Bedeckung."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "1",
       "available": true
     },
@@ -73293,6 +73841,9 @@
           "language": "de",
           "text": "Der Anteil der Grundfläche, Höhe oder Ansicht des Bauteils außerhalb aller Gegenstücke, von 0 bis 1, wie `counterpart-coverage` ihn misst: von der größten möglichen bis zur sicheren Bedeckung."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "1",
       "available": true
@@ -73474,6 +74025,9 @@
           "text": "Die Grundfläche (m²), Höhe (m) oder Ansicht (m²) des Bauteils, das Ganze, dessen Anteil `counterpart_uncovered_share` ist."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "1",
       "available": true
     },
@@ -73554,6 +74108,9 @@
           "language": "de",
           "text": "Der kleinste Abstand eines eingebetteten Objekts, über seinen ganzen Körper, zu den gewählten Seiten seines Wirts: die Betondeckung eines Stabs oder Hüllrohrs; keiner, wo der Pfad keinen Wirt erreicht."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m",
       "available": true
@@ -73678,6 +74235,9 @@
           "text": "Das Gefälle der Fläche quer zu einer Grundrissachse, ohne Vorzeichen, als Winkel; die Hülle über ihre Teile."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "rad",
       "available": true
     },
@@ -73789,6 +74349,9 @@
           "language": "de",
           "text": "1, wo das Modell das Objekt als Teil der Gebäudehülle (außen) angibt, 0, wo es es als innen angibt, wie die Ableitung die Angaben liest."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "1",
       "available": true
@@ -73992,6 +74555,9 @@
           "needs": "subject_surface"
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "m",
       "available": true
     },
@@ -74118,6 +74684,9 @@
           "text": "Der kleinste Abstand vom Objekt zur nächsten Dachlinie der Art auf den Dächern, etwa eines Dachfensters zur Kehle oder eines Schornsteins zum First; keiner, wenn die Dächer keine solche Linie haben."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "m",
       "available": true
     },
@@ -74238,6 +74807,11 @@
           "stated",
           "overall"
         ]
+      ],
+      "definedFor": [
+        "door",
+        "window",
+        "void"
       ],
       "unit": "m",
       "available": true
@@ -74385,6 +74959,11 @@
           "deduction"
         ]
       ],
+      "definedFor": [
+        "door",
+        "window",
+        "void"
+      ],
       "unit": "m",
       "available": true
     },
@@ -74462,6 +75041,9 @@
           "text": "Der längste Weg, den Wasser auf der Oberseite des Objekts zurücklegt, entlang des steilsten Gefälles und seiner Kehlen, von einer entwässerten Stelle bis zum Grundriss eines Ablaufs, entlang der Fläche; `null`, wo keine Stelle entwässert."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "m",
       "available": true
     },
@@ -74494,6 +75076,9 @@
           "language": "de",
           "text": "Wie viele andere Räume denselben Körper wie der Raum haben."
         }
+      ],
+      "definedFor": [
+        "space"
       ],
       "unit": "1",
       "available": true
@@ -74611,6 +75196,9 @@
           "text": "Der Teil des Grundrisses, den die Wirkbereiche der Quellen bedecken, wie `effective-coverage` ihn misst."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "m2",
       "available": true
     },
@@ -74725,6 +75313,9 @@
           "language": "de",
           "text": "Der Anteil des Grundrisses, den die Wirkbereiche der Quellen bedecken, von 0 bis 1."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "1",
       "available": true
@@ -75038,6 +75629,9 @@
         [
           "range_property"
         ]
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "m2",
       "available": true
@@ -75366,6 +75960,9 @@
           "capacity_multiplier_property"
         ]
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "m2",
       "available": true
     },
@@ -75679,6 +76276,9 @@
           "range_property"
         ]
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "m2",
       "available": true
     },
@@ -75991,6 +76591,9 @@
           "range_property"
         ]
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "1",
       "available": true
     },
@@ -76302,6 +76905,9 @@
         [
           "range_property"
         ]
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "1",
       "available": true
@@ -76629,6 +77235,9 @@
           "capacity_multiplier_property"
         ]
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "1",
       "available": true
     },
@@ -76687,6 +77296,11 @@
           "language": "de",
           "text": "Die Breite, mit der ein Podest an einem Ende eines Laufs verglichen wird: die des Laufs oder bei einem gewendelten Lauf die der angrenzenden Stufe."
         }
+      ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "slab"
       ],
       "unit": "m",
       "available": true
@@ -76790,6 +77404,9 @@
           "language": "de",
           "text": "Des Projekts: die Summe der Flächen der Bauteile, die nach außen blicken, jeder Neigung, oder derer, die in eine Himmelsrichtung blicken. Nur teilweise nach außen blickende Flächen, Flächen, die auch anders blicken können, und Bauteile, die die Auswahl offenlässt, erhöhen nur den Höchstwert."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "m2",
       "available": true
@@ -76920,6 +77537,9 @@
           "text": "Wie viele der ausgewählten Körper in die längs der Achse von `from` bis `to` geführte Lichtraumumgrenzung hineinragen, gemessen an der Achse: von den sicher hineinragenden bis zu denen, die hineinragen können. Zwischen den Schnitten wird die Umgrenzung um ihre mögliche Bewegung vergrößert, sodass ein Körper zwischen zwei Schnitten nie übersehen wird; ein unentscheidbarer verbreitert die Anzahl."
         }
       ],
+      "definedFor": [
+        "alignment"
+      ],
       "unit": "1",
       "available": true
     },
@@ -77032,6 +77652,9 @@
           "text": "Wie viele Objekte die Ableitung auf die Gebäudehülle legt, was immer das Modell angibt: die Hülle des Projekts, einmal je Lauf abgeleitet."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "1",
       "available": true
     },
@@ -77087,6 +77710,9 @@
           "language": "de",
           "text": "Des Projekts: das Volumen, das die nach außen blickenden Flächen der Bauteile gemeinsam umschließen, das Bruttovolumen eines Gebäudes, das seine Wände, Dächer, Decken, Fenster und Türen begrenzen, über die Laibungen vor zurückgesetzten Fenstern und Türen geschlossen; verweigert, wo diese Flächen sich nicht schließen."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "m3",
       "available": true
@@ -77176,6 +77802,9 @@
           "direction"
         ]
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "m",
       "available": true
     },
@@ -77209,6 +77838,9 @@
           "language": "de",
           "text": "Die Ausdehnung des Körpers entlang der x-Achse."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m",
       "available": true
@@ -77244,6 +77876,9 @@
           "text": "Die Ausdehnung des Körpers entlang der y-Achse."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "m",
       "available": true
     },
@@ -77277,6 +77912,9 @@
           "language": "de",
           "text": "Die vertikale Ausdehnung des Körpers."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m",
       "available": true
@@ -77408,6 +78046,9 @@
           "text": "Wie viele der Objekte der Quelle das Modell in einer ableitbaren Ableitung als außen angibt: ein Intervall bis zu denen, deren Angabe in einer unbekannt ist (weder außen noch innen angegeben oder nicht gemessen)."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "1",
       "available": true
     },
@@ -77442,6 +78083,9 @@
           "text": "Die Fassadenfläche des Objekts, wie `plan-area` mit `measure` `facade` sie liest."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "m2",
       "available": true
     },
@@ -77475,6 +78119,9 @@
           "language": "de",
           "text": "Die Fläche der größten ebenen Seite des Objekts: die Seite einer Wand oder Decke."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m2",
       "available": true
@@ -77512,6 +78159,9 @@
           "language": "de",
           "text": "Wie weit ein Strang in Fließrichtung je Grundrisslänge fällt, als Verhältnis: von der Lage des Anschlusses, durch den der Durchfluss eintritt (Senke), zu dem, durch den er austritt (Quelle), positiv bei Gefälle, negativ, wo er gegen die Fließrichtung verlegt ist."
         }
+      ],
+      "definedFor": [
+        "physical"
       ],
       "unit": "1",
       "available": true
@@ -77568,6 +78218,11 @@
           "text": "Wie hoch ein Treppenlauf steigt, von seinem Fuß bis zur Oberkante der letzten Steigung."
         }
       ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "slab"
+      ],
       "unit": "m",
       "available": true
     },
@@ -77603,6 +78258,11 @@
           "language": "de",
           "text": "Die Breite eines Treppenlaufs: die seiner schmalsten Stufe quer zur Laufrichtung."
         }
+      ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "slab"
       ],
       "unit": "m",
       "available": true
@@ -77703,6 +78363,9 @@
           "language": "de",
           "text": "Die Grundrissrichtung des steilsten Gefälles der Fläche, im Uhrzeigersinn von Plannord (der y-Achse)."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "rad",
       "available": true
@@ -77993,6 +78656,9 @@
           "surfaces"
         ]
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "1",
       "available": true
     },
@@ -78220,6 +78886,13 @@
           "text": "Wie oft der Handlauf entlang einer ganzen Treppe über ihren Podesten oder entlang einer Rampe über den Podesten zwischen ihren Läufen unterbrochen ist, wie `stair-geometry` und `ramp-geometry` es beurteilen."
         }
       ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "ramp",
+        "rampFlight",
+        "slab"
+      ],
       "unit": "1",
       "available": true
     },
@@ -78275,6 +78948,9 @@
           "language": "de",
           "text": "Der kleinste lichte Abstand über einer Lauffläche; keiner, wenn nichts Ausgewähltes darüber steht."
         }
+      ],
+      "definedFor": [
+        "physical"
       ],
       "unit": "m",
       "available": true
@@ -78351,6 +79027,9 @@
           "text": "Die Höhe des Bezugspunkts über der Gradiente der Achse an seinem Lotfußpunkt."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "m",
       "available": true
     },
@@ -78426,6 +79105,15 @@
           "text": "Die Höhe des Geschosses über dem Erdgeschoss der Quelle: dem niedrigsten Geschoss auf oder über der Bezugshöhe."
         }
       ],
+      "definedFor": [
+        "spatial"
+      ],
+      "definedForWith": {
+        "parameter": "path",
+        "definedFor": [
+          "any"
+        ]
+      },
       "unit": "m",
       "available": true
     },
@@ -78506,6 +79194,9 @@
           "text": "Der kleinste lotrechte Abstand von den oberen oder unteren Seiten des Objekts zur nächsten gewählten Oberfläche darunter, über die ganze Kante: die Höhe einer Aufkantung über einem geneigten Dach."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "m",
       "available": true
     },
@@ -78539,6 +79230,10 @@
           "language": "de",
           "text": "Wie viele Drehflügel eine Tür oder ein Fenster hat, wie ihre Bedienart sie angibt; verweigert für ein Objekt ohne, sodass eine Prüfung, wohin eine Tür aufschlägt, dort offen bleibt, bevor anderes gelesen wird."
         }
+      ],
+      "definedFor": [
+        "door",
+        "window"
       ],
       "unit": "1",
       "available": true
@@ -78611,6 +79306,9 @@
           "text": "Wie viele Wände die Quelle sicher enthält."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "1",
       "available": true
     },
@@ -78668,6 +79366,9 @@
           "language": "de",
           "text": "Die Neigung einer Achse der Platzierung des Objekts."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "rad",
       "available": true
@@ -78740,6 +79441,9 @@
           "language": "de",
           "text": "Wie viele Körper den Raum enthalten, in ihm liegen oder ihn wesentlich durchdringen, wie `space-validation` sie zählt."
         }
+      ],
+      "definedFor": [
+        "space"
       ],
       "unit": "1",
       "available": true
@@ -78874,6 +79578,11 @@
           "text": "Die lichte Breite des Podests an einem Ende eines Laufs zwischen zwei Höhen über seiner Höhe, quer zur Richtung aus dem Lauf; keine, wenn kein ausgewähltes Objekt eines trägt."
         }
       ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "slab"
+      ],
       "unit": "m",
       "available": true
     },
@@ -78972,6 +79681,13 @@
           "language": "de",
           "text": "Ob ein Podest der Arten ein Ende eines Laufs oder einer Rampe trifft: 1 oder 0."
         }
+      ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "ramp",
+        "rampFlight",
+        "slab"
       ],
       "unit": "1",
       "available": true
@@ -79073,6 +79789,13 @@
           "language": "de",
           "text": "Wie tief das Podest an einem Ende eines Laufs oder einer Rampe in Gehrichtung ist; keine, wenn kein ausgewähltes Objekt eines trägt."
         }
+      ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "ramp",
+        "rampFlight",
+        "slab"
       ],
       "unit": "m",
       "available": true
@@ -79213,6 +79936,13 @@
           "text": "An wie vielen Podesten an den Enden eines Laufs oder einer Rampe eine Tür in der Säule darüber steht oder mit `swing=yes` darüber aufschlägt."
         }
       ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "ramp",
+        "rampFlight",
+        "slab"
+      ],
       "unit": "1",
       "available": true
     },
@@ -79314,6 +80044,13 @@
           "text": "Wie breit das Podest an einem Ende eines Laufs oder einer Rampe quer zur Gehrichtung ist; keine, wenn kein ausgewähltes Objekt eines trägt."
         }
       ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "ramp",
+        "rampFlight",
+        "slab"
+      ],
       "unit": "m",
       "available": true
     },
@@ -79348,6 +80085,9 @@
           "text": "Die größte zusammenhängende Geschossfläche, die kein Raum bedeckt; null, wenn keine."
         }
       ],
+      "definedFor": [
+        "storey"
+      ],
       "unit": "m2",
       "available": true
     },
@@ -79380,6 +80120,10 @@
           "language": "de",
           "text": "Wie viele Flügel eine Tür oder ein Fenster hat."
         }
+      ],
+      "definedFor": [
+        "door",
+        "window"
       ],
       "unit": "1",
       "available": true
@@ -79439,6 +80183,10 @@
           "language": "de",
           "text": "Eine Breite der Flügel einer Tür oder eines Fensters."
         }
+      ],
+      "definedFor": [
+        "door",
+        "window"
       ],
       "unit": "m",
       "available": true
@@ -79506,6 +80254,9 @@
           "text": "Die Länge eines Bauteils: die Ausdehnung seines Körpers entlang seiner eigenen Achse."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "m",
       "available": true
     },
@@ -79561,6 +80312,15 @@
           "text": "Die Höhe des Platzierungsursprungs des Geschosses; keine, wenn der Pfad kein Geschoss erreicht."
         }
       ],
+      "definedFor": [
+        "spatial"
+      ],
+      "definedForWith": {
+        "parameter": "path",
+        "definedFor": [
+          "any"
+        ]
+      },
       "unit": "m",
       "available": true
     },
@@ -79594,6 +80354,9 @@
           "language": "de",
           "text": "Die Höhe eines Geschosses bis zum nächsten Geschoss desselben räumlichen Elternteils, wie die Quelle sie angibt; keine für das oberste Geschoss."
         }
+      ],
+      "definedFor": [
+        "storey"
       ],
       "unit": "m",
       "available": true
@@ -79669,6 +80432,15 @@
           "text": "Der Index des Geschosses vom Erdgeschoss aus: 0 auf ihm, aufwärts darüber, negativ darunter; Geschosse gleicher Höhe teilen einen Index."
         }
       ],
+      "definedFor": [
+        "spatial"
+      ],
+      "definedForWith": {
+        "parameter": "path",
+        "definedFor": [
+          "any"
+        ]
+      },
       "unit": "1",
       "available": true
     },
@@ -79861,6 +80633,9 @@
           "text": "Die Höhe eines Geschosses, wie `level-spacing` sie misst: der Anstieg seiner Höhenlage (`order`) zum nächsthöheren Geschoss seines Ankers, die des höchsten aus seinem Inhalt; keine für ein übergangenes Geschoss."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "m",
       "available": true
     },
@@ -79932,6 +80707,9 @@
           "text": "Wie viele Geschosse der Quelle des Objekts nach ihrem Attribut `Elevation` über seinem Geschoss liegen, eine ganze Zahl: keines auf dem obersten Geschoss, wie `slab-contact` es entscheidet."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "1",
       "available": true
     },
@@ -80002,6 +80780,9 @@
           "language": "de",
           "text": "Wie viele Geschosse der Quelle des Objekts nach ihrem Attribut `Elevation` unter seinem Geschoss liegen, eine ganze Zahl: keines auf dem untersten Geschoss, wie `slab-contact` es entscheidet."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "1",
       "available": true
@@ -80228,6 +81009,10 @@
           "needs": "light_type"
         }
       ],
+      "definedFor": [
+        "physical",
+        "void"
+      ],
       "unit": "m2",
       "available": true
     },
@@ -80448,6 +81233,10 @@
           "parameter": "light_type_path",
           "needs": "light_type"
         }
+      ],
+      "definedFor": [
+        "physical",
+        "void"
       ],
       "unit": "m",
       "available": true
@@ -80671,6 +81460,10 @@
           "needs": "light_type"
         }
       ],
+      "definedFor": [
+        "physical",
+        "void"
+      ],
       "unit": "1",
       "available": true
     },
@@ -80747,6 +81540,9 @@
           "text": "1, wo die Quelle eine Kartenumrechnung angibt, 0, wo sie nicht georeferenziert ist."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "1",
       "available": true
     },
@@ -80801,6 +81597,9 @@
           "text": "Wie weit der Maßstab der Kartenumrechnung der Quelle von dem der Referenzquelle abweicht, eine reine Zahl."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "1",
       "available": true
     },
@@ -80854,6 +81653,9 @@
           "language": "de",
           "text": "1, wo die Kartenumrechnung der Quelle ein anderes Zielsystem nennt als die der Referenzquelle, 0, wo beide dasselbe nennen."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "1",
       "available": true
@@ -80991,6 +81793,9 @@
           "language": "de",
           "text": "Einer Achse: der größte Wert von `of` entlang der Achse von Station `from` bis `to`, in seiner eigenen Einheit. Wo sich der Wert über ein Stück des Gesetzes monoton ändert, wird er an dessen Enden exakt gelesen; sonst über seine Änderungsrate abgeschätzt. Mit `rate=true` stattdessen die größte Änderungsrate je Meter. Der Nachweis nennt die Stationen, an denen er erreicht werden kann."
         }
+      ],
+      "definedFor": [
+        "alignment"
       ],
       "unit": "1",
       "available": true
@@ -81309,6 +82114,9 @@
           "zone"
         ]
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "1",
       "available": true
     },
@@ -81416,6 +82224,9 @@
           "parameter": "outline_path",
           "needs": "outline"
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "m",
       "available": true
@@ -81734,6 +82545,9 @@
           "zone"
         ]
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "1",
       "available": true
     },
@@ -81817,6 +82631,9 @@
           "language": "de",
           "text": "Die Fläche der Ansicht eines Wirts auf seiner Mittelebene, wie `empty-host` seine Öffnungen mit ihr vergleicht: Länge mal Höhe des Quaders, die Fläche des Umrisses oder seine Sehne entlang der Ansicht mal der Höhe."
         }
+      ],
+      "definedFor": [
+        "physical"
       ],
       "unit": "m2",
       "available": true
@@ -81954,6 +82771,9 @@
           "language": "de",
           "text": "Einer Achse: der kleinste Wert von `of` entlang der Achse von Station `from` bis `to`, so abgeschätzt wie `max_along` den größten. Der Nachweis nennt die Stationen, an denen er erreicht werden kann."
         }
+      ],
+      "definedFor": [
+        "alignment"
       ],
       "unit": "1",
       "available": true
@@ -82272,6 +83092,9 @@
           "zone"
         ]
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "1",
       "available": true
     },
@@ -82443,6 +83266,11 @@
           "text": "Wie viele der vor der ersten und hinter der letzten Steigung eines Laufs (oder einer ganzen Treppe) geforderten taktilen Streifen kein ausgewähltes Objekt bedeckt."
         }
       ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "slab"
+      ],
       "unit": "1",
       "available": true
     },
@@ -82579,6 +83407,13 @@
           "text": "In wie viele der Freiräume vor der ersten und hinter der letzten Steigung eines Laufs (oder vor dem untersten und hinter dem obersten Rampenlauf) ein Hindernis reicht."
         }
       ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "ramp",
+        "rampFlight",
+        "slab"
+      ],
       "unit": "1",
       "available": true
     },
@@ -82658,6 +83493,9 @@
           "language": "de",
           "text": "Wie hoch Hindernisse vor dem Objekt aufragen, ein Winkel über dem Horizont in `[0, π/2]`: die größte Erhebung eines ihrer Punkte vom Schwerpunkt seiner nach außen blickenden Flächen aus, echt davor in deren Richtung nach außen und innerhalb des Sektors; 0, wo nichts über den Horizont ragt."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "rad",
       "available": true
@@ -82777,6 +83615,9 @@
           "text": "Wie viele Enden oder Seiten des flächenkleinsten Rechtecks Hindernisse in Reichweite versperren oder wie viele darin stehen, wie `parking-bay` sie zählt: eine Zahl, ein Intervall, wenn ein Hindernis nur versperren kann."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "1",
       "available": true
     },
@@ -82874,6 +83715,9 @@
           "language": "de",
           "text": "Der vorzeichenbehaftete Abstand des Bezugspunkts von der Achse im Lageplan, senkrecht zu ihr an seinem Lotfußpunkt."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "m",
       "available": true
@@ -82985,6 +83829,9 @@
           "language": "de",
           "text": "1, wo die Ableitung das Objekt auf die Gebäudehülle legt, was immer das Modell angibt, sonst 0 (ein Objekt, dessen Körper nicht gemessen werden konnte, liegt nicht darauf)."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "1",
       "available": true
@@ -83149,6 +83996,9 @@
           "text": "Die summierten Schnittflächen der Öffnungen eines Wirts auf seiner Mittelebene, wie `opening-area` sie mit `gross_area − net_area` vergleicht."
         }
       ],
+      "definedFor": [
+        "physical"
+      ],
       "unit": "m2",
       "available": true
     },
@@ -83311,6 +84161,9 @@
           "text": "Wie viele Öffnungen eines Wirts seiner Mittelebene Fläche nehmen, wie `opening_area` sie summiert: Nischen davor und Öffnungen unter dem Minimum zählen nicht."
         }
       ],
+      "definedFor": [
+        "physical"
+      ],
       "unit": "1",
       "available": true
     },
@@ -83414,6 +84267,10 @@
           "text": "Die Fläche, die eine Öffnung der Mittelebene ihres Wirts nimmt: null für eine Nische, die davor endet; keine, wenn sie keinen Wirt durchbricht."
         }
       ],
+      "definedFor": [
+        "physical",
+        "void"
+      ],
       "unit": "m2",
       "available": true
     },
@@ -83447,6 +84304,9 @@
           "language": "de",
           "text": "Die Länge des Grundrissrands, Löcher eingeschlossen."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m",
       "available": true
@@ -83507,6 +84367,9 @@
           "language": "de",
           "text": "Die eigene Fläche des Objekts, wie `plan-area` sie misst: sein Grundriss, der bei einem Objekt mit Körper nie leer ist, oder seine Fassadenfläche."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m2",
       "available": true
@@ -83671,6 +84534,9 @@
           "text": "Der Anteil des Grundrisses des Objekts innerhalb des Kandidaten, der ihn am meisten überdeckt, wie `plan-coverage` die erreichten Kandidaten durchsucht: ein Kandidat, der das Minimum sicher überdeckt, beendet die Suche, und ein Anteil oder Kandidat, der es erreichen kann, lässt den Wert es mindestens erreichen."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "1",
       "available": true
     },
@@ -83704,6 +84570,9 @@
           "language": "de",
           "text": "Der größte Abstand zweier Punkte des Grundrisses."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m",
       "available": true
@@ -83782,6 +84651,9 @@
           "text": "Die Überlappung des Grundrisses mit Objekten der genannten Arten; mit der Grundfläche `area` das Verhältnis von `plan-coverage`."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "m2",
       "available": true
     },
@@ -83852,6 +84724,9 @@
           "language": "de",
           "text": "Wie viele weitere Objekte der Quelle Wände sein können: ihre Auswahl ist unentschieden."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "1",
       "available": true
@@ -83967,6 +84842,9 @@
           "language": "de",
           "text": "Die Unter- oder Oberkante, die die meisten Räume des Geschosses des Raums teilen, die niedrigste unter gleich häufigen, nur aus exakten Höhen, wie `level-spacing` mit `space_elevation` sie vergleicht; keine für ein Geschoss mit weniger als zwei Räumen."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m",
       "available": true
@@ -84179,6 +85057,9 @@
           "text": "Die Geschosshöhe, die die meisten geprüften Geschosse des Ankers teilen, die niedrigste unter gleich häufigen, nur aus exakten Höhen, wie `level-spacing` mit `consistent` sie vergleicht; keine bei weniger als zwei Höhen oder keiner exakten."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "m",
       "available": true
     },
@@ -84253,6 +85134,9 @@
           "text": "Eine Abmessung des Profils des Bauteils, bei einem gespiegelten die seines Ursprungs; keine, wenn die Familie sie nicht hat oder die Quelle sie nicht angibt."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "m",
       "available": true
     },
@@ -84311,6 +85195,9 @@
           "language": "de",
           "text": "Eine Neigung des Profils des Bauteils, ein Winkel."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "rad",
       "available": true
@@ -84446,6 +85333,11 @@
           "text": "Wie oft ein Handlauf einer Rampe oder ein damit verbundener über eine barrierefreie Fläche im Grundriss reicht."
         }
       ],
+      "definedFor": [
+        "ramp",
+        "rampFlight",
+        "slab"
+      ],
       "unit": "1",
       "available": true
     },
@@ -84545,6 +85437,9 @@
           "language": "de",
           "text": "Einer Achse: wie schnell sich `of` je Meter Lagelänge entlang der Achse ändert, die Ableitung an `station` (beide einseitigen Ableitungen, wo dort zwei Gesetze aneinanderstoßen), oder mit `over` die Änderung von `station` bis zur Station `over` weiter über der Lagelänge dazwischen."
         }
+      ],
+      "definedFor": [
+        "alignment"
       ],
       "unit": "1",
       "available": true
@@ -84646,6 +85541,9 @@
           "text": "Die Fläche des Objekts, wie `area-ratio` sie summiert: die angegebene Fläche oder sein Grundriss (ein leerer zählt null) oder seine Fassadenfläche."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "m2",
       "available": true
     },
@@ -84704,6 +85602,9 @@
           "text": "Eine Seite des flächenkleinsten Rechtecks um den Grundriss: seine Größe entlang der eigenen Achsen, wie `parking-bay` Breite und Länge prüft."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "m",
       "available": true
     },
@@ -84737,6 +85638,11 @@
           "language": "de",
           "text": "Wie viele geneigte Läufe der Laufflächendienst an einer Rampe misst, wie `ramp-geometry` sie misst, bevor es einen beurteilt."
         }
+      ],
+      "definedFor": [
+        "ramp",
+        "rampFlight",
+        "slab"
       ],
       "unit": "1",
       "available": true
@@ -84772,6 +85678,9 @@
           "language": "de",
           "text": "Die Fläche des Profils: Rechtecke, Hohlrechtecke ohne Ausrundung, Kreise, Hohlkreise, Ellipsen und I-Profile ohne Neigung."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m2",
       "available": true
@@ -84831,6 +85740,9 @@
           "language": "de",
           "text": "Das elastische Widerstandsmoment rechteckiger und kreisförmiger Profile, voll oder hohl."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m3",
       "available": true
@@ -84986,6 +85898,9 @@
           "needs": "roof"
         }
       ],
+      "definedFor": [
+        "physical"
+      ],
       "unit": "m2",
       "available": true
     },
@@ -85135,6 +86050,9 @@
           "parameter": "roof_share",
           "needs": "roof"
         }
+      ],
+      "definedFor": [
+        "physical"
       ],
       "unit": "m",
       "available": true
@@ -85338,6 +86256,9 @@
           "needs": "roof"
         }
       ],
+      "definedFor": [
+        "physical"
+      ],
       "unit": "m2",
       "available": true
     },
@@ -85510,6 +86431,9 @@
           "parameter": "roof_share",
           "needs": "roof"
         }
+      ],
+      "definedFor": [
+        "physical"
       ],
       "unit": "m2",
       "available": true
@@ -85748,6 +86672,9 @@
           "openings"
         ]
       ],
+      "definedFor": [
+        "space"
+      ],
       "unit": "m",
       "available": true
     },
@@ -85984,6 +86911,9 @@
           "openings"
         ]
       ],
+      "definedFor": [
+        "space"
+      ],
       "unit": "m",
       "available": true
     },
@@ -86062,6 +86992,9 @@
           "text": "Die Unterkante des Objekts über den erreichten Böden, wie `keyed-limit` `sill-height` je Boden beurteilt; keine, wenn keiner erreicht wird."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "m",
       "available": true
     },
@@ -86116,6 +87049,9 @@
           "language": "de",
           "text": "Wie weit die Längsachse des Grundrisses von rechtwinklig zu den Längsachsen der erreichten Objekte abweicht, in `[0, π/2]`: die Schiefe eines Pfeilers."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "rad",
       "available": true
@@ -86215,6 +87151,9 @@
           "text": "Das steilste Gefälle der Fläche als Winkel zur Waagerechten; eine gekrümmte oder verwundene Fläche ergibt die Hülle über ihre Teile. `convertSlope` rechnet es in ein Verhältnis oder Prozent um."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "rad",
       "available": true
     },
@@ -86299,6 +87238,9 @@
           "language": "de",
           "text": "Das Gefälle der Fläche in einer Grundrissrichtung als Winkel mit Vorzeichen: steigend ist positiv."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "rad",
       "available": true
@@ -86393,6 +87335,9 @@
           "text": "Der Anteil des oberen oder unteren Abschlusses eines Raums, den die Bauteile bedecken, wie `space-validation` ihn misst, mit den bedeckenden Bauteilen; als fehlend angegeben, wo der Abschluss nicht geprüft wird, die Auswahl kein Bauteil nennt oder kein Bauteil des Modells ihn bilden kann."
         }
       ],
+      "definedFor": [
+        "space"
+      ],
       "unit": "1",
       "available": true
     },
@@ -86445,6 +87390,9 @@
           "text": "Wie viele andere Räume denselben Körper haben, wie `space-validation` es misst, mit diesen Räumen."
         }
       ],
+      "definedFor": [
+        "space"
+      ],
       "unit": "1",
       "available": true
     },
@@ -86478,6 +87426,9 @@
           "language": "de",
           "text": "Die lichte Höhe eines Raums, wie `space-validation` sie misst."
         }
+      ],
+      "definedFor": [
+        "space"
       ],
       "unit": "m",
       "available": true
@@ -86550,6 +87501,9 @@
           "language": "de",
           "text": "Wie viele Körper ein Raum enthält, ihn enthalten oder ihn durchdringen, wie `space-validation` sie zählt (`space_overlaps` listet sie); als fehlend angegeben, wo die Auswahl kein Bauteil nennt."
         }
+      ],
+      "definedFor": [
+        "space"
       ],
       "unit": "1",
       "available": true
@@ -86658,6 +87612,9 @@
           "text": "Wie viele Platten das Modell für einen Abschluss hat, beim Raumdienst nur erfragt, wo ein geprüfter Abschluss keine eigenen Bauteile nennt, wie `space-validation` es fragt: sonst null."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "1",
       "available": true
     },
@@ -86730,6 +87687,9 @@
           "language": "de",
           "text": "Die summierte Länge der Abschnitte des Raumrands, die kein Bauteil bedeckt, jeder mindestens `segment` lang, wie `space-validation` sie misst, mit den Bauteilen daran; als fehlend angegeben, wo die Auswahl kein Bauteil nennt."
         }
+      ],
+      "definedFor": [
+        "space"
       ],
       "unit": "m",
       "available": true
@@ -86829,6 +87789,9 @@
           "language": "de",
           "text": "Der Abstand von der Platte zur nächsthöheren Platte ihres Stapels, wie `slab-stack-spacing` sie paart und misst; keiner, wo keine Platte darüber liegt."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m",
       "available": true
@@ -86949,6 +87912,9 @@
           "text": "Der Abstand, den die meisten aufeinanderfolgenden Platten des Stapels der Platte innerhalb der Toleranz teilen (der niedrigste unter gleich häufigen), wie `slab-stack-spacing` sie vergleicht; keiner, wo über der Platte keine liegt, ihr Stapel weniger als zwei Paare hat oder kein Abstand vorherrscht."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "m",
       "available": true
     },
@@ -87022,6 +87988,11 @@
           "text": "Wie hoch eine ganze Treppe steigt, vom Fuß ihres untersten Laufs bis zum Kopf ihres obersten."
         }
       ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "slab"
+      ],
       "unit": "m",
       "available": true
     },
@@ -87074,6 +88045,9 @@
           "language": "de",
           "text": "Die Länge, die das Objekt unter einer Eigenschaft angibt; `null`, wo es keine angibt: der Wert fehlt, ist null oder leer. Eine bloße Zahl nennt keine Einheit und ist keine Länge."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "m",
       "available": true
@@ -87149,6 +88123,9 @@
           "language": "de",
           "text": "Die Station des Lotfußpunkts des Bezugspunkts auf der Achse: sein Abstand vom Anfang im Lageplan, bezeichnet über die Stationsgleichungen der Achse."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "m",
       "available": true
@@ -87243,6 +88220,9 @@
           "language": "de",
           "text": "Die Fläche des Körpers des Objekts im lotrechten Schnitt normal zur Achse an der Station; null, wo der Schnitt ihn verfehlt."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m2",
       "available": true
@@ -87360,6 +88340,9 @@
           "language": "de",
           "text": "Wie weit der Schnitt des Objekts an der Station in der Richtung reicht: lotrecht vom tiefsten zum höchsten Punkt, waagerecht vom rechten zum linken Rand; keine, wo der Schnitt ihn verfehlt."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m",
       "available": true
@@ -87534,6 +88517,9 @@
         [
           "path"
         ]
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "1",
       "available": true
@@ -87852,6 +88838,9 @@
           "zone"
         ]
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "1",
       "available": true
     },
@@ -87909,6 +88898,9 @@
           "text": "Wie viele Decken oder Dächer das Modell hat, die Raumabdeckungen bilden können."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "1",
       "available": true
     },
@@ -87943,6 +88935,10 @@
           "language": "de",
           "text": "Die Grundrissfläche, die die Flügel einer Tür oder eines Fensters überstreichen."
         }
+      ],
+      "definedFor": [
+        "door",
+        "window"
       ],
       "unit": "m2",
       "available": true
@@ -87998,6 +88994,10 @@
           "language": "de",
           "text": "In wie viele der erreichten Räume die Flügel einer Tür aufschlagen."
         }
+      ],
+      "definedFor": [
+        "door",
+        "window"
       ],
       "unit": "1",
       "available": true
@@ -88097,6 +89097,9 @@
         [
           "face"
         ]
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m",
       "available": true
@@ -88243,6 +89246,11 @@
           "needs": "ramps"
         }
       ],
+      "definedFor": [
+        "door",
+        "window",
+        "void"
+      ],
       "unit": "m",
       "available": true
     },
@@ -88280,6 +89288,9 @@
           "text": "Wie weit die nach außen blickenden Flächen des Objekts vom Blick senkrecht nach oben abweichen, in `[0, π]`: 0 für ein Flachdach, `π/2` für eine senkrechte Fassade, `π` für eine Fläche, die senkrecht nach unten blickt; die der einen Richtung, die sicher die größte Fläche hat."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "rad",
       "available": true
     },
@@ -88313,6 +89324,9 @@
           "language": "de",
           "text": "Die Höhe des höchsten Punkts des Objekts."
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m",
       "available": true
@@ -88493,6 +89507,9 @@
           "needs": "door_kinds"
         }
       ],
+      "definedFor": [
+        "space"
+      ],
       "unit": "m",
       "available": true
     },
@@ -88527,6 +89544,9 @@
           "text": "Wie viele Dreiecke das Netz des Hosts für den Körper enthält, wie `triangle-count` es liest: eine ganze Zahl, als angenähert belegt, wo das Netz gekrümmte Flächen zerlegt und die Anzahl damit vom Host abhängt. Ein Objekt ohne Körper zählt keine."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "1",
       "available": true
     },
@@ -88560,6 +89580,9 @@
           "language": "de",
           "text": "Der Anteil der Brutto-Geschossfläche, den kein Raum bedeckt, von 0 bis 1."
         }
+      ],
+      "definedFor": [
+        "storey"
       ],
       "unit": "1",
       "available": true
@@ -88635,6 +89658,9 @@
           "text": "Der Teil des Grundrisses, den die Objekte der genannten Arten, vergrößert, im Grundriss unbedeckt lassen."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "m2",
       "available": true
     },
@@ -88686,6 +89712,9 @@
           "language": "de",
           "text": "Wie viele Objekte außer diesem eine Auswahl nicht entscheiden kann: eine ganze Zahl, keines, wo sie jedes andere Objekt entscheidet."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "1",
       "available": true
@@ -88757,6 +89786,9 @@
           "language": "de",
           "text": "Wie viele Wände der Quelle keine verwertbare Lage angeben (fehlend, `null` oder kein Wahrheitswert), wo keine sich als außenliegend angibt; 0, wo eine es tut."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "1",
       "available": true
@@ -88833,6 +89865,9 @@
           "text": "Die Grundrissfläche der Oberseite des Objekts, deren Wasser keinen Ablauf erreicht: in einer Mulde, auf einer waagerechten Kante oder einer Fläche mit weniger als dem kleinsten Gefälle gehalten, oder über ihren Rand abgelaufen. Sie entwässert, wo diese 0 m² beträgt; was sich nicht entscheiden lässt (eine im Rundungsrahmen waagerechte Fläche, eine Tessellierung), weitet die obere Grenze."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "m2",
       "available": true
     },
@@ -88868,6 +89903,9 @@
           "text": "Das vom Körper des Objekts umschlossene Volumen."
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "m3",
       "available": true
     },
@@ -88901,6 +89939,11 @@
           "language": "de",
           "text": "Ob ein Treppenlauf sich wendet und also Wendelstufen hat: 1, oder 0 für einen geraden Lauf."
         }
+      ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "slab"
       ],
       "unit": "1",
       "available": true
@@ -88956,6 +89999,9 @@
           "text": "Die größte senkrechte Lücke zwischen aufeinanderfolgenden gestapelten Räumen, von unten nach oben."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "m",
       "available": true
     },
@@ -89009,6 +90055,9 @@
           "language": "de",
           "text": "Vom tiefsten Boden bis zur höchsten Oberkante der gestapelten Räume."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "m",
       "available": true
@@ -89064,6 +90113,9 @@
           "language": "de",
           "text": "Die Fläche des Grundrissquerschnitts, den die gestapelten Räume teilen."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "m2",
       "available": true
@@ -89121,6 +90173,9 @@
           "text": "Die kurze Seite des kleinsten umschließenden Rechtecks des geteilten Querschnitts; keine bei leerem Querschnitt."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "m",
       "available": true
     },
@@ -89154,6 +90209,9 @@
           "language": "de",
           "text": "Die x-Koordinate des Platzierungsursprungs des Objekts."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "m",
       "available": true
@@ -89189,6 +90247,9 @@
           "text": "Die y-Koordinate des Platzierungsursprungs des Objekts."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "m",
       "available": true
     },
@@ -89222,6 +90283,9 @@
           "language": "de",
           "text": "Die z-Koordinate des Platzierungsursprungs des Objekts."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "m",
       "available": true
@@ -89328,6 +90392,9 @@
           "stands_in"
         ]
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "rad",
       "available": true
     },
@@ -89409,6 +90476,9 @@
         [
           "stands_in"
         ]
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "m2",
       "available": true
@@ -89493,6 +90563,9 @@
           "stands_in"
         ]
       ],
+      "definedFor": [
+        "body"
+      ],
       "unit": "m",
       "available": true
     },
@@ -89570,6 +90643,9 @@
           "text": "Des Projekts: die Summe der Grundfläche jedes gewählten Bauteils innerhalb einer Kontextzone, etwa der Bodenplatte jedes Geschosses, sodass übereinanderliegende Geschosse jedes zählen. Die GFZ ist sie durch `zone_area`. Bauteile, die die Auswahl offenlässt, erhöhen nur den Höchstwert."
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "m2",
       "available": true
     },
@@ -89646,6 +90722,9 @@
           "language": "de",
           "text": "Des Projekts: die Fläche der Vereinigung der Grundflächen der gewählten Bauteile innerhalb einer Kontextzone, Überlappungen einmal gezählt: die Fläche, die die Gebäude eines Flurstücks überdecken. Die GRZ ist sie durch `zone_area`. Bauteile, die die Auswahl offenlässt, erhöhen nur den Höchstwert."
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "m2",
       "available": true
@@ -89730,6 +90809,9 @@
         [
           "stands_in"
         ]
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m2",
       "available": true
@@ -89842,6 +90924,9 @@
           "stands_in"
         ]
       ],
+      "definedFor": [
+        "any"
+      ],
       "unit": "m",
       "available": true
     },
@@ -89925,6 +91010,9 @@
         [
           "stands_in"
         ]
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m2",
       "available": true
@@ -90033,6 +91121,9 @@
         [
           "stands_in"
         ]
+      ],
+      "definedFor": [
+        "any"
       ],
       "unit": "1",
       "available": true
@@ -90493,6 +91584,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "alignment"
       ],
       "available": true
     },
@@ -91307,6 +92401,9 @@
           "selection"
         ]
       ],
+      "definedFor": [
+        "any"
+      ],
       "available": true
     },
     {
@@ -91436,6 +92533,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "available": true
     },
@@ -91708,6 +92808,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "available": true
     },
@@ -92488,6 +93591,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "available": true
     },
@@ -94000,6 +95106,9 @@
           ]
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "available": true
     },
     {
@@ -95386,6 +96495,9 @@
           ]
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "available": true
     },
     {
@@ -95771,6 +96883,13 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "ramp",
+        "rampFlight",
+        "slab"
       ],
       "available": true
     },
@@ -96793,6 +97912,9 @@
           ]
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "available": true
     },
     {
@@ -96970,6 +98092,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "physical"
       ],
       "available": true
     },
@@ -97836,6 +98961,9 @@
           "path"
         ]
       ],
+      "definedFor": [
+        "any"
+      ],
       "available": true
     },
     {
@@ -98249,6 +99377,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "available": true
     },
@@ -98666,6 +99797,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "available": true
     },
@@ -99217,6 +100351,9 @@
           ]
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "available": true
     },
     {
@@ -99427,6 +100564,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "available": true
     },
@@ -99694,6 +100834,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "available": true
     },
@@ -100570,6 +101713,9 @@
           ]
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "available": true
     },
     {
@@ -101104,6 +102250,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "available": true
     },
@@ -101701,6 +102850,9 @@
           ]
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "available": true
     },
     {
@@ -102106,6 +103258,9 @@
           "capacity_multiplier_property"
         ]
       ],
+      "definedFor": [
+        "any"
+      ],
       "available": true
     },
     {
@@ -102255,6 +103410,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "available": true
     },
@@ -102514,6 +103672,13 @@
           ]
         }
       ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "ramp",
+        "rampFlight",
+        "slab"
+      ],
       "available": true
     },
     {
@@ -102639,6 +103804,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "available": true
     },
@@ -103466,6 +104634,9 @@
           ]
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "available": true
     },
     {
@@ -103589,6 +104760,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "available": true
     },
@@ -104283,6 +105457,9 @@
           ]
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "available": true
     },
     {
@@ -104460,6 +105637,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "available": true
     },
@@ -104672,6 +105852,11 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "slab"
       ],
       "available": true
     },
@@ -105357,6 +106542,9 @@
           "length_metres"
         ]
       ],
+      "definedFor": [
+        "body"
+      ],
       "available": true
     },
     {
@@ -105663,6 +106851,9 @@
           "width",
           "length"
         ]
+      ],
+      "definedFor": [
+        "body"
       ],
       "available": true
     },
@@ -106294,6 +107485,9 @@
           ]
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "available": true
     },
     {
@@ -106677,6 +107871,13 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "ramp",
+        "rampFlight",
+        "slab"
       ],
       "available": true
     },
@@ -107155,6 +108356,13 @@
           ]
         }
       ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "ramp",
+        "rampFlight",
+        "slab"
+      ],
       "available": true
     },
     {
@@ -107392,6 +108600,13 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "ramp",
+        "rampFlight",
+        "slab"
       ],
       "available": true
     },
@@ -107631,6 +108846,13 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "ramp",
+        "rampFlight",
+        "slab"
       ],
       "available": true
     },
@@ -107990,6 +109212,13 @@
           ]
         }
       ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "ramp",
+        "rampFlight",
+        "slab"
+      ],
       "available": true
     },
     {
@@ -108310,6 +109539,9 @@
           ]
         }
       ],
+      "definedFor": [
+        "physical"
+      ],
       "available": true
     },
     {
@@ -108451,6 +109683,10 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "door",
+        "window"
       ],
       "available": true
     },
@@ -108790,6 +110026,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "available": true
     },
@@ -109696,6 +110935,9 @@
           ]
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "available": true
     },
     {
@@ -110077,6 +111319,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "available": true
     },
@@ -110551,6 +111796,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "available": true
     },
@@ -111138,6 +112386,9 @@
           "gap_free"
         ]
       ],
+      "definedFor": [
+        "any"
+      ],
       "available": true
     },
     {
@@ -111438,6 +112689,10 @@
           ]
         }
       ],
+      "definedFor": [
+        "physical",
+        "void"
+      ],
       "available": true
     },
     {
@@ -111578,6 +112833,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "available": true
     },
@@ -112503,6 +113761,9 @@
           ]
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "available": true
     },
     {
@@ -112779,6 +114040,11 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "ramp",
+        "rampFlight",
+        "slab"
       ],
       "available": true
     },
@@ -113269,6 +114535,13 @@
           ]
         }
       ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "ramp",
+        "rampFlight",
+        "slab"
+      ],
       "available": true
     },
     {
@@ -113600,6 +114873,13 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "ramp",
+        "rampFlight",
+        "slab"
       ],
       "available": true
     },
@@ -113960,6 +115240,13 @@
           ]
         }
       ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "ramp",
+        "rampFlight",
+        "slab"
+      ],
       "available": true
     },
     {
@@ -114216,6 +115503,11 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "ramp",
+        "rampFlight",
+        "slab"
       ],
       "available": true
     },
@@ -114516,6 +115808,9 @@
           ]
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "available": true
     },
     {
@@ -114702,6 +115997,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "available": true
     },
@@ -114939,6 +116237,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "available": true
     },
@@ -115491,6 +116792,9 @@
           ]
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "available": true
     },
     {
@@ -115915,6 +117219,11 @@
           ]
         }
       ],
+      "definedFor": [
+        "ramp",
+        "rampFlight",
+        "slab"
+      ],
       "available": true
     },
     {
@@ -116208,6 +117517,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "body"
       ],
       "available": true
     },
@@ -116554,6 +117866,9 @@
           "opening_selector"
         ]
       ],
+      "definedFor": [
+        "body"
+      ],
       "available": true
     },
     {
@@ -116783,6 +118098,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "space"
       ],
       "available": true
     },
@@ -117053,6 +118371,11 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "slab"
       ],
       "available": true
     },
@@ -117400,6 +118723,11 @@
           ]
         }
       ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "slab"
+      ],
       "available": true
     },
     {
@@ -117647,6 +118975,11 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "slab"
       ],
       "available": true
     },
@@ -117915,6 +119248,11 @@
           ]
         }
       ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "slab"
+      ],
       "available": true
     },
     {
@@ -118155,6 +119493,10 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "door",
+        "window"
       ],
       "available": true
     },
@@ -118453,6 +119795,11 @@
           ]
         }
       ],
+      "definedFor": [
+        "stair",
+        "stairFlight",
+        "slab"
+      ],
       "available": true
     },
     {
@@ -118566,6 +119913,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "available": true
     },
@@ -118733,6 +120083,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "available": true
     },
@@ -119210,6 +120563,9 @@
           ]
         }
       ],
+      "definedFor": [
+        "any"
+      ],
       "available": true
     },
     {
@@ -119369,6 +120725,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "available": true
     },
@@ -119657,6 +121016,9 @@
             }
           ]
         }
+      ],
+      "definedFor": [
+        "any"
       ],
       "available": true
     },
@@ -120953,6 +122315,9 @@
           ]
         }
       ],
+      "definedFor": [
+        "body"
+      ],
       "available": true
     },
     {
@@ -121133,6 +122498,9 @@
         [
           "stands_in"
         ]
+      ],
+      "definedFor": [
+        "any"
       ],
       "available": true
     }

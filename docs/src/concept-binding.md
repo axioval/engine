@@ -149,6 +149,24 @@ other `IfcElement` (additions, coverings and proxies included) physical,
 `IfcSpatialElement` (IFC4) and `IfcSpatialStructureElement` spatial, and
 anything else abstract.
 
+### Object kinds
+
+`TypeHierarchyService::object_kind` (#501) says the finest `ObjectKind` the
+objects of a kind are, the vocabulary
+[measured values are defined for](./derived.md#objects-a-value-is-defined-for):
+the five natures, and within them `Space` and `Storey` (spatial), `Door`,
+`Window`, `Stair`, `StairFlight`, `Ramp`, `RampFlight` and `Slab` (physical)
+and `Alignment` (abstract). An object of none of the finer kinds is its
+nature (a wall is `Physical`), and a kind that leaves open which it is
+answers `None`, as the default does for an adapter that maps none; the
+object's nature then still says what it cannot be. The IFC adapter maps the
+classes of those names, `IfcBuildingStorey` as a storey, `IfcSpatialZone`
+and external spaces as spaces, and `IfcPlate`, `IfcCovering`, `IfcPavement`
+and `IfcCourse` as slabs. It leaves open `IfcBuildingElementProxy`,
+`IfcElementAssembly`, `IfcBuildingElementPart`, `IfcTransportElement`,
+`IfcCivilElement`, `IfcGeographicElement` and an instance of
+`IfcBuiltElement` itself.
+
 An `entityType` selector of a rule's applicability is bound per source before
 any rule runs, and the bound class is asked of the source's resource service
 (see [Entity types and resource objects](./capabilities.md#entity-types-and-resource-objects)).

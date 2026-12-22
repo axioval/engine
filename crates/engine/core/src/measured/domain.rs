@@ -1,0 +1,122 @@
+//! The objects a measured value is defined for
+//! ([`axioval_ir::measured::MeasuredDomain`]), asked of the source's type
+//! hierarchy before anything is measured: a service measures any body it is
+//! given, so a wall's own height would answer for `clear_height`.
+//!
+//! An object is refused only where its source says what it is and that is
+//! outside the domain, or where the source's own schema does not know its
+//! type. A source that maps no vocabulary, or an object whose kind leaves
+//! open which it is (a proxy), is measured, and what it measures is the
+//! service's to judge.
+
+use axioval_ir::measured::{MeasuredDomain, ObjectKind};
+use axioval_ir::{MEASURED_SET, ObjectId};
+
+use super::{MeasuredName, Measures};
+use crate::concepts::{TypeHierarchyError, TypeHierarchyServiceHandle};
+use crate::properties::PropertyResolutionError;
+
+impl MeasuredName {
+    /// The objects the value is defined for, with the parameters it states.
+    fn defined_for(&self) -> MeasuredDomain {
+        match self {
+            Self::Plain(name) => MeasuredDomain::of(name),
+            Self::BottomAboveLevel(_) => MeasuredDomain::of(super::MEASURED_BOTTOM_ABOVE_LEVEL),
+            Self::BoundaryArea { .. } => MeasuredDomain::of(super::MEASURED_BOUNDARY_AREA),
+            Self::Surface(call)
+            | Self::Angle(call, _)
+            | Self::Clearance(call)
+            | Self::Space(call)
+            | Self::Level(call)
+            | Self::Area(call)
+            | Self::Dimension(call)
+            | Self::Alignment(call)
+            | Self::Section(call)
+            | Self::Profile(call)
+            | Self::SightDistance(call)
+            | Self::Terrain(call)
+            | Self::Provided(call) => call.defined_for(),
+        }
+    }
+
+    /// Whether some kind of object is outside its domain.
+    pub(super) fn narrow(&self) -> bool {
+        matches!(self.defined_for(), MeasuredDomain::Kinds(_))
+    }
+
+    /// Its name, as the registry spells it.
+    fn name(&self) -> &'static str {
+        match self {
+            Self::Plain(name) => name,
+            Self::BottomAboveLevel(_) => super::MEASURED_BOTTOM_ABOVE_LEVEL,
+            Self::BoundaryArea { .. } => super::MEASURED_BOUNDARY_AREA,
+            Self::Surface(call)
+            | Self::Angle(call, _)
+            | Self::Clearance(call)
+            | Self::Space(call)
+            | Self::Level(call)
+            | Self::Area(call)
+            | Self::Dimension(call)
+            | Self::Alignment(call)
+            | Self::Section(call)
+            | Self::Profile(call)
+            | Self::SightDistance(call)
+            | Self::Terrain(call)
+            | Self::Provided(call) => call.name(),
+        }
+    }
+}
+
+impl Measures {
+    /// Refuses `object` where the value `name` is not defined for it.
+    pub(super) fn defined(
+        &self,
+        name: &MeasuredName,
+        object: &ObjectId,
+    ) -> Result<(), PropertyResolutionError> {
+        let domain = name.defined_for();
+        if !matches!(domain, MeasuredDomain::Kinds(_)) {
+            return Ok(());
+        }
+        let kind = self.kinds.get(object).map(String::as_str);
+        check(domain, name.name(), object, kind, self.hierarchy.as_ref())
+    }
+}
+
+/// Refuses `object`, of the source kind `kind`, where `hierarchy` says it
+/// is outside `domain`, the domain of the value or list `name`: naming the
+/// value, the object's kind and the kinds it is defined for.
+pub(super) fn check(
+    domain: MeasuredDomain,
+    name: &str,
+    object: &ObjectId,
+    kind: Option<&str>,
+    hierarchy: Option<&TypeHierarchyServiceHandle>,
+) -> Result<(), PropertyResolutionError> {
+    let (MeasuredDomain::Kinds(_), Some(kind), Some(hierarchy)) = (domain, kind, hierarchy) else {
+        return Ok(());
+    };
+    // A template drops what stands before the object, so the value is named
+    // again after it.
+    let refused = |why: &str| {
+        Err(PropertyResolutionError::InvalidArgument(format!(
+            "`{MEASURED_SET}` value `{name}` of {object}: `{name}` is defined for {} only, and {why}",
+            domain.described()
+        )))
+    };
+    let source = &object.source;
+    let held = match hierarchy.object_kind(source, kind) {
+        Ok(Some(own)) => domain.holds(own),
+        Ok(None) => match hierarchy.nature(source, kind) {
+            Ok(nature) => domain.may_hold(ObjectKind::from(nature)),
+            Err(TypeHierarchyError::Unmapped(_) | TypeHierarchyError::UncoveredSource(_)) => true,
+            Err(error) => return refused(&error.to_string()),
+        },
+        Err(TypeHierarchyError::Unmapped(_) | TypeHierarchyError::UncoveredSource(_)) => true,
+        Err(error) => return refused(&error.to_string()),
+    };
+    if held {
+        return Ok(());
+    }
+    refused(&format!("the object is of kind `{kind}`"))
+}

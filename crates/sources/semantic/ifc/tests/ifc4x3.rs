@@ -16,6 +16,7 @@ use axioval_engine::{
 use axioval_ifc::{
     IFC4_TYPE_SYSTEM, IFC4X3_TYPE_SYSTEM, ZONE_MEMBER_NOT_SPATIAL, import_ifc_session,
 };
+use axioval_ir::measured::ObjectKind;
 use axioval_ir::{ATTRIBUTE_SET, MATERIAL_SET, ObjectId, PropertyValue, SourceId};
 
 const MODEL: &str = "ISO-10303-21;
@@ -119,6 +120,43 @@ fn ifc4x3_kinds_map_to_their_nature() {
     assert_eq!(nature("IfcDistributionPort"), ObjectNature::Abstract);
     assert_eq!(nature("IfcProject"), ObjectNature::Abstract);
     assert!(hierarchy.nature(&source(), "IfcNoSuchThing").is_err());
+
+    // The finer kinds measured values are defined for (#501).
+    let kind = |kind: &str| hierarchy.object_kind(&source(), kind).unwrap();
+    for (class, expected) in [
+        ("IfcSpace", ObjectKind::Space),
+        ("IfcSpatialZone", ObjectKind::Space),
+        ("IfcExternalSpatialElement", ObjectKind::Space),
+        ("IfcBuildingStorey", ObjectKind::Storey),
+        ("IfcBuilding", ObjectKind::Spatial),
+        ("IfcDoor", ObjectKind::Door),
+        ("IfcWindow", ObjectKind::Window),
+        ("IfcStair", ObjectKind::Stair),
+        ("IfcStairFlight", ObjectKind::StairFlight),
+        ("IfcRamp", ObjectKind::Ramp),
+        ("IfcRampFlight", ObjectKind::RampFlight),
+        ("IfcSlab", ObjectKind::Slab),
+        ("IfcPavement", ObjectKind::Slab),
+        ("IfcWall", ObjectKind::Physical),
+        ("IfcReinforcingBar", ObjectKind::Physical),
+        ("IfcOpeningElement", ObjectKind::Void),
+        ("IfcVirtualElement", ObjectKind::Virtual),
+        ("IfcAlignment", ObjectKind::Alignment),
+        ("IfcGrid", ObjectKind::Abstract),
+    ] {
+        assert_eq!(kind(class), Some(expected), "{class}");
+    }
+    // What leaves open which element it is.
+    for class in [
+        "IfcBuildingElementProxy",
+        "IfcElementAssembly",
+        "IfcBuildingElementPart",
+        "IfcTransportElement",
+        "IfcBuiltElement",
+    ] {
+        assert_eq!(kind(class), None, "{class}");
+    }
+    assert!(hierarchy.object_kind(&source(), "IfcNoSuchThing").is_err());
 }
 
 #[test]

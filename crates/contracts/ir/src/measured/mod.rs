@@ -26,10 +26,12 @@ use serde::Serialize;
 use serde::ser::SerializeStruct;
 
 mod alternatives;
+mod domain;
 mod members;
 mod registry;
 
 pub use alternatives::ParameterNeed;
+pub use domain::{ANY_BODY, ANY_OBJECT, DomainWith, MeasuredDomain, OBJECT_KINDS, ObjectKind};
 pub use members::{
     MEASURED_MEMBERS, MemberDescriptor, MemberField, MemberFieldKind, is_member_field,
     member_descriptor, members_of, parse_members,

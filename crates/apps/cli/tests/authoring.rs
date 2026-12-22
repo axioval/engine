@@ -53,6 +53,16 @@ impl Case {
     }
 
     fn check(&self, model: &str, definitions: &Value, rules: &[Value]) -> Output {
+        self.check_with(model, definitions, rules, &[])
+    }
+
+    fn check_with(
+        &self,
+        model: &str,
+        definitions: &Value,
+        rules: &[Value],
+        flags: &[&str],
+    ) -> Output {
         let model = self.write("model.ifc", model);
         let (definitions, ruleset) = self.packages(definitions, rules);
         Command::new(env!("CARGO_BIN_EXE_axioval"))
@@ -64,6 +74,7 @@ impl Case {
             .arg("--ruleset")
             .arg(ruleset)
             .arg("--rule-status")
+            .args(flags)
             .output()
             .unwrap()
     }
@@ -762,4 +773,77 @@ fn a_level_is_refused_beside_anything_else_and_never_added() {
         assert_eq!(output.status.code(), Some(1), "{requirement}");
         assert!(stderr(&output).contains(expected), "{}", stderr(&output));
     }
+}
+
+/// A wall 4.0 m long, 0.2 m thick and 2.8 m high beside a room of 4.0 m by
+/// 3.0 m, 2.6 m high.
+fn wall_beside_a_room() -> String {
+    "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\n\
+     FILE_NAME('m','2026-12-08T00:00:00',(''),(''),'','','');\nFILE_SCHEMA(('IFC4'));\n\
+     ENDSEC;\nDATA;\n\
+     #1=IFCCARTESIANPOINT((0.,0.,0.));\n#2=IFCAXIS2PLACEMENT3D(#1,$,$);\n\
+     #3=IFCLOCALPLACEMENT($,#2);\n#4=IFCDIRECTION((0.,0.,1.));\n\
+     #5=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#2,$);\n\
+     #6=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n#7=IFCUNITASSIGNMENT((#6));\n\
+     #9=IFCPROJECT('0000000000000000000009',$,'Example',$,$,$,$,(#5),#7);\n\
+     #100=IFCCARTESIANPOINT((2.0,0.0));\n#101=IFCAXIS2PLACEMENT2D(#100,$);\n\
+     #102=IFCRECTANGLEPROFILEDEF(.AREA.,$,#101,4.0,0.2);\n\
+     #103=IFCEXTRUDEDAREASOLID(#102,#2,#4,2.8);\n\
+     #104=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#103));\n\
+     #105=IFCPRODUCTDEFINITIONSHAPE($,$,(#104));\n\
+     #106=IFCWALL('0000000000000000000106',$,'Wall',$,$,#3,#105,$,$);\n\
+     #110=IFCCARTESIANPOINT((2.0,1.6));\n#111=IFCAXIS2PLACEMENT2D(#110,$);\n\
+     #112=IFCRECTANGLEPROFILEDEF(.AREA.,$,#111,4.0,3.0);\n\
+     #113=IFCEXTRUDEDAREASOLID(#112,#2,#4,2.6);\n\
+     #114=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#113));\n\
+     #115=IFCPRODUCTDEFINITIONSHAPE($,$,(#114));\n\
+     #116=IFCSPACE('0000000000000000000116',$,'Room',$,$,#3,#115,$,.ELEMENT.,.SPACE.,$);\n\
+     ENDSEC;\nEND-ISO-10303-21;\n"
+        .to_owned()
+}
+
+/// #501: a wall has no clear height, whatever limit its own height would
+/// meet or miss; its room's is judged, and the wall's own extent is.
+#[test]
+fn a_measured_value_is_not_evaluated_on_an_object_it_is_not_defined_for() {
+    let case = Case::new("domain");
+    let at_least = |name: &str, metres: f64| {
+        json!({"kind": "compare", "operator": "greaterThanOrEquals",
+               "left": {"kind": "property", "propertySet": "axioval:measured", "property": name},
+               "right": {"kind": "literal",
+                         "value": {"type": "quantity", "value": metres, "unit": "m"}}})
+    };
+    let rules = [
+        expression_rule("low", &at_least("clear_height", 2.7)),
+        expression_rule("high", &at_least("clear_height", 3.0)),
+        expression_rule("own-height", &at_least("extent_z", 2.7)),
+    ];
+    let check = |class: &str| {
+        let definitions = definitions(class, &[], &requirement());
+        case.check_with(&wall_beside_a_room(), &definitions, &rules, &["--geometry"])
+    };
+    let wall = check("IfcWall");
+    assert_eq!(
+        statuses(&wall),
+        ["not_evaluated", "not_evaluated", "passed"],
+        "{}",
+        stderr(&wall)
+    );
+    for outcome in report(&wall)["not_evaluated"].as_array().unwrap() {
+        assert_eq!(outcome["reason"], "invalid_declaration", "{outcome:#}");
+        let why = outcome["message"].as_str().unwrap();
+        assert!(
+            why.contains("`clear_height`")
+                && why.contains("defined for spaces only")
+                && why.contains("of kind `IFCWALL`"),
+            "{why}"
+        );
+    }
+    let room = check("IfcSpace");
+    assert_eq!(
+        statuses(&room),
+        ["failed", "failed", "failed"],
+        "{}",
+        stderr(&room)
+    );
 }

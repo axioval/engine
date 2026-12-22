@@ -2,7 +2,7 @@
   "findings": [],
   "not_evaluated": [
     {
-      "message": "walking surface unsupported: a face of ifc-step:bs-ifc4x3-building-structural.ifc/#175 slopes at 45°, neither walkable nor steep",
+      "message": "`run_count` is defined for ramps, ramp flights and slabs only, and the object is of kind `IFCBEAM`",
       "object_id": {
         "local_id": "#175",
         "source": {
@@ -10,11 +10,11 @@
           "system": "ifc-step"
         }
       },
-      "reason": "incomplete_evidence",
+      "reason": "invalid_declaration",
       "rule_id": "beam-ramps"
     },
     {
-      "message": "walking surface unsupported: a face of ifc-step:bs-ifc4x3-building-structural.ifc/#197 slopes at 45°, neither walkable nor steep",
+      "message": "`run_count` is defined for ramps, ramp flights and slabs only, and the object is of kind `IFCBEAM`",
       "object_id": {
         "local_id": "#197",
         "source": {
@@ -22,11 +22,11 @@
           "system": "ifc-step"
         }
       },
-      "reason": "incomplete_evidence",
+      "reason": "invalid_declaration",
       "rule_id": "beam-ramps"
     },
     {
-      "message": "walking surface unsupported: a face of ifc-step:bs-ifc4x3-building-structural.ifc/#213 slopes at 45°, neither walkable nor steep",
+      "message": "`run_count` is defined for ramps, ramp flights and slabs only, and the object is of kind `IFCBEAM`",
       "object_id": {
         "local_id": "#213",
         "source": {
@@ -34,11 +34,11 @@
           "system": "ifc-step"
         }
       },
-      "reason": "incomplete_evidence",
+      "reason": "invalid_declaration",
       "rule_id": "beam-ramps"
     },
     {
-      "message": "walking surface unsupported: a face of ifc-step:bs-ifc4x3-building-structural.ifc/#229 slopes at 45°, neither walkable nor steep",
+      "message": "`run_count` is defined for ramps, ramp flights and slabs only, and the object is of kind `IFCBEAM`",
       "object_id": {
         "local_id": "#229",
         "source": {
@@ -46,11 +46,11 @@
           "system": "ifc-step"
         }
       },
-      "reason": "incomplete_evidence",
+      "reason": "invalid_declaration",
       "rule_id": "beam-ramps"
     },
     {
-      "message": "walking surface unsupported: ifc-step:bs-ifc4x3-building-structural.ifc/#245 has no sloped face looking up, so no ramp run",
+      "message": "`run_count` is defined for ramps, ramp flights and slabs only, and the object is of kind `IFCBEAM`",
       "object_id": {
         "local_id": "#245",
         "source": {
@@ -58,11 +58,11 @@
           "system": "ifc-step"
         }
       },
-      "reason": "incomplete_evidence",
+      "reason": "invalid_declaration",
       "rule_id": "beam-ramps"
     },
     {
-      "message": "walking surface unsupported: a face of ifc-step:bs-ifc4x3-building-structural.ifc/#261 slopes at 45°, neither walkable nor steep",
+      "message": "`run_count` is defined for ramps, ramp flights and slabs only, and the object is of kind `IFCBEAM`",
       "object_id": {
         "local_id": "#261",
         "source": {
@@ -70,11 +70,11 @@
           "system": "ifc-step"
         }
       },
-      "reason": "incomplete_evidence",
+      "reason": "invalid_declaration",
       "rule_id": "beam-ramps"
     },
     {
-      "message": "the stair's rise is not measured: IfcRelContainedInSpatialStructure reaches no selected flight",
+      "message": "`stair_continuity` is defined for stairs, stair flights and slabs only, and the object is of kind `IFCBUILDINGSTOREY`",
       "object_id": {
         "local_id": "#45",
         "source": {
@@ -82,11 +82,11 @@
           "system": "ifc-step"
         }
       },
-      "reason": "incomplete_evidence",
+      "reason": "invalid_declaration",
       "rule_id": "stair-whole"
     },
     {
-      "message": "whether the handrails continue across the stair's landings is not judged: IfcRelContainedInSpatialStructure reaches no selected flight",
+      "message": "`stairs` is defined for stairs, stair flights and slabs only, and the object is of kind `IFCBUILDINGSTOREY`",
       "object_id": {
         "local_id": "#45",
         "source": {
@@ -94,7 +94,7 @@
           "system": "ifc-step"
         }
       },
-      "reason": "incomplete_evidence",
+      "reason": "invalid_declaration",
       "rule_id": "stair-whole"
     }
   ],

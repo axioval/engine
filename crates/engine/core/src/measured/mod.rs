@@ -30,6 +30,7 @@ mod alignment;
 mod angles;
 mod areas;
 mod clearance;
+pub(crate) mod domain;
 pub(crate) mod elements;
 pub(crate) mod faces;
 pub(crate) mod layers;
@@ -711,6 +712,7 @@ impl Measures {
         request: &PropertyRequest,
     ) -> Result<PropertyResolution, PropertyResolutionError> {
         let name = Self::parsed(request.property())?;
+        self.defined(&name, request.object_id())?;
         if *name == MeasuredName::Plain(MEASURED_LEVEL_HEIGHT) {
             return self.level_height(request);
         }
@@ -826,6 +828,39 @@ impl Measures {
         if Property::new(MEASURED_SET, name, PropertyValue::Null).is_err() {
             return refused(PropertyResolutionError::InvalidRequest);
         }
+        // An object the value is not defined for is refused, and never
+        // reaches a provider's batch.
+        if !parsed.narrow() {
+            return self.read_defined(name, &parsed, objects);
+        }
+        let defined: Vec<Result<(), PropertyResolutionError>> = objects
+            .iter()
+            .map(|object| self.defined(&parsed, object))
+            .collect();
+        let held: Vec<&ObjectId> = objects
+            .iter()
+            .zip(&defined)
+            .filter(|(_, defined)| defined.is_ok())
+            .map(|(object, _)| *object)
+            .collect();
+        let mut read = self.read_defined(name, &parsed, &held).into_iter();
+        defined
+            .into_iter()
+            .map(|defined| {
+                defined?;
+                read.next()
+                    .unwrap_or(Err(PropertyResolutionError::ResponseRequestMismatch))
+            })
+            .collect()
+    }
+
+    /// [`Self::read_batch`] of objects the value is defined for.
+    fn read_defined(
+        &self,
+        name: &str,
+        parsed: &MeasuredName,
+        objects: &[&ObjectId],
+    ) -> Vec<Result<MeasuredRead, PropertyResolutionError>> {
         if *parsed == MeasuredName::Plain(MEASURED_LEVEL_HEIGHT) {
             return objects
                 .iter()
@@ -847,7 +882,7 @@ impl Measures {
                 })
                 .collect();
         }
-        let answers = match &*parsed {
+        let answers = match parsed {
             MeasuredName::Provided(call) => self.provided_batch(call, objects),
             parsed => objects
                 .iter()
@@ -919,6 +954,7 @@ impl Measures {
     ) -> Vec<Result<BoundRead, PropertyResolutionError>> {
         let written = &key.parts.0;
         let measure = |object: &ObjectId| -> Result<BoundRead, PropertyResolutionError> {
+            self.defined(name, object)?;
             let (answer, citation) = match name {
                 MeasuredName::Provided(call) => self.provided_cited(call, object)?,
                 name => (self.measure(name, object)?, provider::Citation::default()),

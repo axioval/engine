@@ -308,7 +308,7 @@
       "rule_id": "ds-bad"
     },
     {
-      "message": "door-swing: the leaves of ifc-step:bs-ifc2x3-building-structural.ifc/#153 are unknown: `ifc-step:bs-ifc2x3-building-structural.ifc/#153` is not a door or window",
+      "message": "door-swing: `hinged_leaves` is defined for doors and windows only, and the object is of kind `IFCWALL`",
       "object_id": {
         "local_id": "#153",
         "source": {
@@ -316,11 +316,11 @@
           "system": "ifc-step"
         }
       },
-      "reason": "incomplete_evidence",
+      "reason": "invalid_declaration",
       "rule_id": "ds-walls-both"
     },
     {
-      "message": "door-swing: the leaves of ifc-step:bs-ifc2x3-building-structural.ifc/#309 are unknown: `ifc-step:bs-ifc2x3-building-structural.ifc/#309` is not a door or window",
+      "message": "door-swing: `hinged_leaves` is defined for doors and windows only, and the object is of kind `IFCWALL`",
       "object_id": {
         "local_id": "#309",
         "source": {
@@ -328,11 +328,11 @@
           "system": "ifc-step"
         }
       },
-      "reason": "incomplete_evidence",
+      "reason": "invalid_declaration",
       "rule_id": "ds-walls-both"
     },
     {
-      "message": "door-swing: the leaves of ifc-step:bs-ifc2x3-building-structural.ifc/#463 are unknown: `ifc-step:bs-ifc2x3-building-structural.ifc/#463` is not a door or window",
+      "message": "door-swing: `hinged_leaves` is defined for doors and windows only, and the object is of kind `IFCWALL`",
       "object_id": {
         "local_id": "#463",
         "source": {
@@ -340,11 +340,11 @@
           "system": "ifc-step"
         }
       },
-      "reason": "incomplete_evidence",
+      "reason": "invalid_declaration",
       "rule_id": "ds-walls-both"
     },
     {
-      "message": "door-swing: the leaves of ifc-step:bs-ifc2x3-building-structural.ifc/#685 are unknown: `ifc-step:bs-ifc2x3-building-structural.ifc/#685` is not a door or window",
+      "message": "door-swing: `hinged_leaves` is defined for doors and windows only, and the object is of kind `IFCWALL`",
       "object_id": {
         "local_id": "#685",
         "source": {
@@ -352,7 +352,7 @@
           "system": "ifc-step"
         }
       },
-      "reason": "incomplete_evidence",
+      "reason": "invalid_declaration",
       "rule_id": "ds-walls-both"
     },
     {

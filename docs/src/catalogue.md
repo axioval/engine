@@ -24,8 +24,9 @@ takes the host's texts for every capability it registered.
 | `valueTypes` | The value types expression fields take and nodes yield. |
 | `units` | The base units, every unit symbol a written unit may use (scale, exponents, aliases, and since 1.9.0 the `offset` added after scaling, which only `°C` has: such a symbol is a value's whole unit, never part of one; `level` marks `dB`, a dimension of its own whose exponents are all zero, whole too, and never compared with a plain number), and the dimensions measured values are answered in. |
 | `capabilities` | Every registered capability by id: whether it grades deviations or takes authored parameters, and each parameter's package kind, requirement, whether it may be per object, the type an expression parameter must have, and a table's columns. A capability built as a [template](./templates.md) also carries `template`: its declaration checks, services, message texts and forms, and `requirements`, each form as one expression with its block tree, for an editor to expand. |
-| `measuredValues` | The registry of measured values: parameters, dimension and unit, services, exactness, whose value each is (`subject`: `source` or `project`, each object's where left out; since 1.2.0), the one-of group (`oneOf`, below; since 1.9.0), the parameters taken only with another (`needs`, below; since 1.10.0), what leaves them not evaluated, and whether this host measures them (`available`). |
-| `measuredMembers` | The measured member lists with their fields, and `oneOf` as a measured value's. |
+| `measuredValues` | The registry of measured values: parameters, dimension and unit, services, exactness, whose value each is (`subject`: `source` or `project`, each object's where left out; since 1.2.0), the one-of group (`oneOf`, below; since 1.9.0), the parameters taken only with another (`needs`, below; since 1.10.0), the objects it is defined for (`definedFor`, below; since 1.10.0), what leaves them not evaluated, and whether this host measures them (`available`). |
+| `measuredMembers` | The measured member lists with their fields, and `oneOf` and `definedFor` as a measured value's. |
+| `objectKinds` | Every word a `definedFor` names, with the kind each is `within` (since 1.10.0). |
 | `expressionCategories`, `expressionKinds` | Every expression node kind: its `kind` tag, category, fields (each an expression of the value types it accepts, a list of them, a name and what it names, a choice, a flag, a selector, a path or a literal), and how its result type follows (`resultRule`). `floor` and `ceil` take an optional `step`, and `interpolate` and `lookup2` are listed, since 1.3.0; `catalogue`, with the names it refers to `catalogue` and `catalogueColumn`, since 1.5.0; `zone`, referring to `zone`, `zoneKind` and `zoneValue`, and the `catalogue` field `at`, since 1.6.0. |
 | `expressionComparisons` | The operators of `compare`, with the value types each compares. |
 | `aggregateFunctions`, `aggregateSources` | What an aggregate computes and what it ranges over. |
@@ -70,6 +71,28 @@ What only one option of another parameter takes (`direction` with
 The lists a built-in capability reads with its whole declaration
 (`distance_items`, `parking_bay`, the `…_verdicts`) have no group: their
 modes and rows decide what they need, and the capability checks that.
+
+### Objects a value is defined for
+
+`definedFor` on every measured value and member list lists the objects it is
+defined for (since 1.10.0): `any`, any object; `body`, any object with a
+body; or the kinds of object, each an entry of `objectKinds`:
+
+```json
+{"name": "clear_height", "definedFor": ["space"]}
+{"name": "swing_area", "definedFor": ["door", "window"]}
+{"name": "level_index", "definedFor": ["spatial"],
+                        "definedForWith": {"parameter": "path", "definedFor": ["any"]}}
+{"kind": "door", "within": "physical", "label": "Doors", "help": "A door or gate."}
+```
+
+A kind `within` another is one of it, so a value defined for `physical` is
+defined for doors. `definedForWith` names the parameter that widens the
+domain where the request states it. An editor offers a value only where the
+rule's selection can hold such an object; a rule reading it on another
+leaves that object
+[not evaluated](./derived.md#objects-a-value-is-defined-for), by the same
+table. A value of a source or the project is defined for `any`.
 
 Every list is in a stable order: capabilities by id, measured values and
 member lists as their registries order them, node kinds and selector kinds

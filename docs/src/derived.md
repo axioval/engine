@@ -693,6 +693,53 @@ rule `r` reads measured value `boundary_area;kind=wall;depth=1`:
   so it leaves the space not evaluated, and so does a subtype question
   without a type-hierarchy service.
 
+### Objects a value is defined for
+
+Some measured values mean nothing of most objects: a wall has a height, but
+no clear height. The registry states for every value and member list which
+objects it is defined for (`MeasuredDescriptor::defined_for`, a
+`MeasuredDomain`), and the authoring catalogue lists it as
+[`definedFor`](./catalogue.md#objects-a-value-is-defined-for):
+
+| Defined for | Values |
+| --- | --- |
+| any object | What is read of a placement, a stated property, a path, a group, a source or the project: `x`, `station`, `ratio_area`, `effective_share`, `max_within`, `levels_above`, `well_height` |
+| any object with a body | What measures the body, whatever it is: `area`, `top`, `extent`, `slope`, `volume`, `distance`, `contact_area`, `sill_height`, `profile_dimension` |
+| spaces | `clear_height`, `space_*`, `boundary_*`, `cap_coverage`, `duplicate_count`, `intersection_count`, `shelf_*`, `travel_distance` |
+| storeys | `level_height`, `largest_unallocated_region`, `unallocated_share` |
+| spatial elements | `level_index`, `level_elevation` and `height_above_ground` of the object itself; with a `path` to its level, any object |
+| physical elements | `headroom`, `clearance_below`, `middle_face_area`, `opening_area`, `opening_count`, `setback_*`, `fall_in_flow` |
+| physical elements and openings | `light_*`, `opening_section_area` |
+| doors and windows | `leaf_count`, `leaf_width`, `hinged_leaves`, `swing_area`, `swings_into`; openings too: `door_clear_width`, `door_clear_height`, `threshold_step` |
+| stairs, their flights and slabs | `flight_rise`, `flight_width`, `end_width`, `stair_rise`, `walking_line_turns`, `landing_clear_width`, `missing_tactile_strips` |
+| ramps, their flights and slabs | `run_count`, `rails_over_surfaces` |
+| all of these | `clear_width`, `landing_*`, `handrail_breaks`, `obstructed_end_spaces` |
+| alignments | `max_along`, `min_along`, `rate_along`, `available_sight_distance`, `envelope_intrusions` |
+
+A slab counts among flights and ramps because either is often modelled as
+one; the walking-surface service still refuses a slab that has neither
+treads nor sloped runs.
+
+An object outside is not evaluated (`invalid_declaration`), naming the
+value, the object's kind and the kinds the value is defined for, before
+anything is measured:
+
+```text
+`axioval:measured` value `clear_height` of ifc-step:model.ifc/#106:
+`clear_height` is defined for spaces only, and the object is of kind `IFCWALL`
+```
+
+What an object is, the source's type hierarchy says
+([Object kinds](./concept-binding.md#object-kinds)). A kind that leaves it
+open, such as a proxy, is refused only for what it cannot be (a proxy is no
+space, and may be a stair), and a source that maps no vocabulary, or a run
+without a type hierarchy, is measured as asked.
+
+Validation reads no model, and a selector's class says which kinds it may
+reach only through the source's schema, so `axioval validate` accepts a value
+under any selector; a program composing rules knows the kinds from the
+catalogue.
+
 ### Slopes, falls and tilts
 
 The slope family measures a face of the body from the normals the

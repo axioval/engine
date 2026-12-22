@@ -14,6 +14,7 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use axioval_ir::SourceId;
 use axioval_ir::contract::{ClassTree, ClassificationProperty, ExternalName};
+use axioval_ir::measured::ObjectKind;
 use thiserror::Error;
 
 use crate::session::{SnapshotBoundService, SourceSnapshot};
@@ -385,6 +386,18 @@ pub enum ObjectNature {
     Abstract,
 }
 
+impl From<ObjectNature> for ObjectKind {
+    fn from(nature: ObjectNature) -> Self {
+        match nature {
+            ObjectNature::Physical => Self::Physical,
+            ObjectNature::Spatial => Self::Spatial,
+            ObjectNature::Void => Self::Void,
+            ObjectNature::Virtual => Self::Virtual,
+            ObjectNature::Abstract => Self::Abstract,
+        }
+    }
+}
+
 /// Source-declared subtype relation, used for `includeSubtypes` selection.
 pub trait TypeHierarchyService: Send + Sync {
     /// Exact source snapshots this hierarchy answers for.
@@ -406,6 +419,17 @@ pub trait TypeHierarchyService: Send + Sync {
     // gate: reads
     fn nature(&self, kind: &str) -> Result<ObjectNature, TypeHierarchyError> {
         Err(TypeHierarchyError::Unmapped(kind.to_owned()))
+    }
+    /// The finest [`ObjectKind`] objects of `kind` are, by which a measured
+    /// value is left not evaluated for objects it is not defined for:
+    /// their nature where it is none of the finer kinds (a wall is
+    /// `Physical`), and `None` where `kind` leaves open which it is (a
+    /// proxy may be a stair), as by default. An adapter never answers a
+    /// kind its own vocabulary does not state.
+    // gate: reads
+    fn object_kind(&self, kind: &str) -> Result<Option<ObjectKind>, TypeHierarchyError> {
+        let _ = kind;
+        Ok(None)
     }
 }
 
@@ -444,13 +468,8 @@ impl TypeHierarchyServiceHandle {
         }
     }
 
-    /// Answers for one object's source, refusing sources the service does not cover.
-    pub fn is_a(
-        &self,
-        source: &SourceId,
-        kind: &str,
-        ancestor: &str,
-    ) -> Result<bool, TypeHierarchyError> {
+    /// The service covering `source`.
+    fn covering(&self, source: &SourceId) -> Result<&dyn TypeHierarchyService, TypeHierarchyError> {
         self.members
             .iter()
             .find(|member| {
@@ -459,8 +478,18 @@ impl TypeHierarchyServiceHandle {
                     .iter()
                     .any(|snapshot| snapshot.source() == source)
             })
-            .ok_or_else(|| TypeHierarchyError::UncoveredSource(source.clone()))?
-            .is_a(kind, ancestor)
+            .map(|member| &**member)
+            .ok_or_else(|| TypeHierarchyError::UncoveredSource(source.clone()))
+    }
+
+    /// Answers for one object's source, refusing sources the service does not cover.
+    pub fn is_a(
+        &self,
+        source: &SourceId,
+        kind: &str,
+        ancestor: &str,
+    ) -> Result<bool, TypeHierarchyError> {
+        self.covering(source)?.is_a(kind, ancestor)
     }
 
     /// What objects of `kind` in `source` are, refusing sources the
@@ -475,16 +504,21 @@ impl TypeHierarchyServiceHandle {
         source: &SourceId,
         kind: &str,
     ) -> Result<ObjectNature, TypeHierarchyError> {
-        self.members
-            .iter()
-            .find(|member| {
-                member
-                    .source_snapshots()
-                    .iter()
-                    .any(|snapshot| snapshot.source() == source)
-            })
-            .ok_or_else(|| TypeHierarchyError::UncoveredSource(source.clone()))?
-            .nature(kind)
+        self.covering(source)?.nature(kind)
+    }
+
+    /// The finest kind objects of `kind` in `source` are, `None` where
+    /// `kind` leaves it open ([`TypeHierarchyService::object_kind`]).
+    ///
+    /// # Errors
+    ///
+    /// An uncovered source or an unknown type.
+    pub fn object_kind(
+        &self,
+        source: &SourceId,
+        kind: &str,
+    ) -> Result<Option<ObjectKind>, TypeHierarchyError> {
+        self.covering(source)?.object_kind(kind)
     }
 }
 

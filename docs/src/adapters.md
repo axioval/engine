@@ -1399,7 +1399,13 @@ elevation is stationary, the one root of a linear equation. The angle is
 widened by 1e-9 rad for rounding, zero where nothing rises above the
 horizon, and names the obstacles that may attain it. An obstacle whose box
 lies wholly behind the eye is skipped; one in front that is tessellated or
-unmeasured refuses, and a bodiless one is skipped.
+unmeasured refuses, and a bodiless one is skipped. An unmeasured obstacle
+the host bounds rises no higher than its bound, whose greatest elevation in
+the sector lies on the boxes' top faces (grown by 0.1 µm for rounding).
+Where that stays below the greatest angle measured, or below the horizon
+where nothing measured rises above it, the answer is the one with the
+obstacle measured, and its locator names it (`:bounded-not-measured=`);
+otherwise the request refuses, naming it (#507).
 
 `SightObstacles` tests straight sight lines between two points against a
 set of bodies read once, for a host that samples many of them (the sight

@@ -69,6 +69,10 @@ All notable changes are documented here. This project follows Semantic Versionin
   the body, only where they could change it. An unmeasured body without a
   bound still refuses every facade
   ([#507](https://github.com/axioval/engine/issues/507)).
+- `obstruction_angle` is measured beside an unmeasured obstacle whose
+  certified bound stays behind the object, outside the sector or below the
+  greatest angle measured; one that may rise higher is still refused by
+  name ([#507](https://github.com/axioval/engine/issues/507)).
 - `levels_above`, `levels_below` and `storey_end` (and `slab-contact`'s
   storey skipping) read the storeys' `Elevation` attribute through the
   property concept whose external name is `Elevation`, as rule properties

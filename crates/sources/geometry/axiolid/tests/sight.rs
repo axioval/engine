@@ -282,3 +282,121 @@ fn a_tessellated_obstacle_never_blocks_and_an_unmeasured_one_refuses() {
         Err(SightError::UnknownObject(_))
     ));
 }
+
+/// engine#507: an unmeasured obstacle counts only where something within
+/// its bound could rise above what was measured.
+#[test]
+fn an_unmeasured_obstacle_bounded_below_the_others_is_left_out() {
+    let half_plane = std::f64::consts::FRAC_PI_2;
+    let known = obstruction(street(), half_plane, &["block"]).unwrap();
+    let with = |min: [f64; 3], max: [f64; 3], obstacles: &[&str]| {
+        let geometry = street()
+            .with_unmeasured(id("ghost"), "curved")
+            .with_unmeasured_bound(id("ghost"), min, max);
+        obstruction(geometry, half_plane, obstacles)
+    };
+    // Behind the window however high, or in front but lower than the block.
+    for (min, max) in [
+        ([0.0, 0.0, 0.0], [10.0, 5.0, 90.0]),
+        ([0.0, -20.0, 0.0], [10.0, -10.0, 5.0]),
+    ] {
+        let answer = with(min, max, &["block", "ghost"]).unwrap();
+        assert_eq!(answer.angle_radians(), known.angle_radians());
+        assert_eq!(answer.highest(), known.highest());
+    }
+    // It may rise above the block, or be the only thing above the horizon.
+    for (max, obstacles) in [(9.0, ["block", "ghost"]), (2.0, ["tower", "ghost"])] {
+        let refused = with([0.0, -20.0, 0.0], [10.0, -10.0, max], &obstacles);
+        let Err(SightError::Unavailable(why)) = refused else {
+            panic!("{refused:?}");
+        };
+        assert!(why.contains(&id("ghost").to_string()), "{why}");
+    }
+    // Below the horizon it obstructs nothing.
+    let low = with([0.0, -20.0, 0.0], [10.0, -10.0, 1.7], &["ghost"]).unwrap();
+    assert_eq!(low.angle_radians(), (0.0, 0.0));
+    assert!(low.evidence().locator.contains(":bounded-not-measured="));
+}
+
+/// engine#507: over many streets, turns and sectors, an angle decided
+/// beside a bounded unmeasured obstacle is the one measured with its body.
+#[test]
+fn decided_obstructions_agree_with_the_fully_measured_scene() {
+    let mut state = 507_u64;
+    let mut draw = |low: f64, high: f64| {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        let share = f64::from(u32::try_from(state >> 33).unwrap()) / f64::from(1_u32 << 31);
+        low + (high - low) * share
+    };
+    let half = 0.75_f64.sqrt();
+    let (mut decided, mut refused) = (0, 0);
+    for round in 0..4_000 {
+        let (cos, sin) = [(1.0, 0.0), (half, 0.5), (0.6, 0.8), (-0.8, 0.6)][round % 4];
+        let origin = [[0.0, 0.0], [600_000.0, 5_600_000.0]][round % 2];
+        let mut obstacle = |own: f64| {
+            let min = [draw(-30.0, 25.0), draw(-40.0, 5.0), draw(-3.0, 4.0)];
+            let size = [draw(0.2, 12.0), draw(0.2, 12.0), draw(0.1, 12.0)];
+            let mut mesh = cuboid([0.0; 3], size);
+            for point in &mut mesh.positions {
+                let (x, y) = (
+                    min[0] + point.x * own.cos() - point.y * own.sin(),
+                    min[1] + point.x * own.sin() + point.y * own.cos(),
+                );
+                *point = Point3::new(
+                    x * cos - y * sin + origin[0],
+                    x * sin + y * cos + origin[1],
+                    min[2] + point.z,
+                );
+            }
+            mesh
+        };
+        let (known, body) = (obstacle(0.0), obstacle(0.3));
+        let slack = if round % 3 == 0 { 0.3 } else { 0.0 };
+        let at = |axis: usize, sign: f64| {
+            sign * body
+                .positions
+                .iter()
+                .map(|point| sign * point.to_array()[axis])
+                .fold(f64::NEG_INFINITY, f64::max)
+                + sign * slack
+        };
+        let base = AxiolidGeometry::new().with_mesh(id("known"), known);
+        let ask = |geometry: AxiolidGeometry| {
+            let request = SkyObstructionRequest::try_new(
+                id("window"),
+                [origin[0], origin[1], 1.75],
+                [sin, -cos],
+                [0.0, 0.3, 1.2, std::f64::consts::FRAC_PI_2][(round / 4) % 4],
+                vec![id("known"), id("body")],
+            )
+            .unwrap();
+            AxiolidSightService::new(geometry).measure_sky_obstruction(&request)
+        };
+        let bounded = base
+            .clone()
+            .with_unmeasured(id("body"), "refused")
+            .with_unmeasured_bound(
+                id("body"),
+                std::array::from_fn(|axis| at(axis, -1.0)),
+                std::array::from_fn(|axis| at(axis, 1.0)),
+            );
+        let truth = ask(base.with_mesh(id("body"), body)).unwrap();
+        match ask(bounded) {
+            Ok(answer) => {
+                decided += 1;
+                assert_eq!(
+                    (answer.angle_radians(), answer.highest()),
+                    (truth.angle_radians(), truth.highest()),
+                    "round {round}"
+                );
+            }
+            Err(error) => {
+                refused += 1;
+                assert!(error.to_string().contains(&id("body").to_string()));
+            }
+        }
+    }
+    assert!(decided > 1_000 && refused > 600, "{decided} {refused}");
+}

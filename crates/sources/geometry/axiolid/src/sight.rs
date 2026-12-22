@@ -19,6 +19,10 @@
 //! blocker whose box lies apart from the box holding the eye and the target
 //! cannot meet any segment between them, so it is not handed over.
 //!
+//! The sky obstruction of an eye takes an unmeasured obstacle the host
+//! bounds within its bound: it is left out where nothing in the bound could
+//! rise as high as what was measured, and refused by name otherwise (#507).
+//!
 //! The distance to the target is the least distance from the eye to its
 //! triangles, widened by a rounding bound, so a target is left unlooked-at
 //! only when it lies surely beyond the requested range.
@@ -36,6 +40,7 @@ use axioval_engine::{
 use axioval_ir::{Evidence, ObjectId};
 use std::f64::consts::FRAC_PI_2;
 
+use crate::free_space::within_bounds;
 use crate::geometry::{AxiolidGeometry, Extent, Triangle, mesh_extent, triangles};
 
 /// Relative rounding bound on a measured distance, and its absolute floor.
@@ -179,8 +184,21 @@ impl SightService for AxiolidSightService {
         // Each obstacle's own greatest elevation, where it has a point in
         // front within the sector.
         let mut tops: Vec<(&ObjectId, f64)> = Vec::new();
+        // The greatest elevation each unmeasured obstacle may reach within
+        // its certified bound, where the bound comes in front.
+        let mut bounded: Vec<(&ObjectId, f64)> = Vec::new();
         for obstacle in request.obstacles() {
             if self.geometry.has_no_body(obstacle) {
+                continue;
+            }
+            if let Some(boxes) = self.geometry.certified_boxes(obstacle) {
+                let top = boxes
+                    .iter()
+                    .filter_map(|boxed| wedge.highest_within(boxed))
+                    .reduce(f64::max);
+                if let Some(top) = top {
+                    bounded.push((obstacle, top));
+                }
                 continue;
             }
             let mesh = self.mesh(obstacle, "obstacle")?;
@@ -200,6 +218,23 @@ impl SightService for AxiolidSightService {
             .iter()
             .map(|(_, top)| *top)
             .fold(f64::NEG_INFINITY, f64::max);
+        // An unmeasured obstacle rises no higher than its bound, so one
+        // whose bound stays below every angle that counts (below the
+        // horizon where nothing measured rises above it, else more than the
+        // angles' rounding below the greatest measured) neither raises the
+        // angle nor joins the obstacles attaining it: the answer is the one
+        // it would have measured. Any other could raise the angle.
+        let counts = (greatest - 2.0 * ANGLE_SLACK).max(-ANGLE_SLACK);
+        if let Some((obstacle, _)) = bounded.iter().find(|(_, top)| *top >= counts) {
+            let reason = self
+                .geometry
+                .unmeasured_of(obstacle)
+                .map_or("", |(_, reason)| reason);
+            return Err(SightError::Unavailable(format!(
+                "obstacle {obstacle} has a body that was not measured ({reason}) and within its \
+                 bound may rise above the others"
+            )));
+        }
         let highest: Vec<ObjectId> = tops
             .iter()
             .filter(|(_, top)| *top > -ANGLE_SLACK && *top >= greatest - 2.0 * ANGLE_SLACK)
@@ -227,9 +262,15 @@ impl SightService for AxiolidSightService {
             source: request.from().source.clone(),
             locator: format!(
                 "sky-obstruction:{}:({x},{y},{z}):toward=({east},{north}):half-width={}:\
-                 highest={named}",
+                 highest={named}{}",
                 request.from(),
-                request.half_width()
+                request.half_width(),
+                within_bounds(
+                    &bounded
+                        .iter()
+                        .map(|(id, _)| (*id).clone())
+                        .collect::<Vec<_>>()
+                )
             ),
             exact: true,
             witness: None,
@@ -483,6 +524,10 @@ fn distance_to(
 /// Bound on the rounding of a measured elevation angle, in radians.
 const ANGLE_SLACK: f64 = 1e-9;
 
+/// How far a certified bound is taken to reach beyond its own coordinates,
+/// for the rounding of placing it, in metres.
+const BOUND_ROUNDING: f64 = 1e-7;
+
 /// How far in front of the eye, along the direction looked, a point must
 /// lie to count: a body flush with the face the eye stands on does not
 /// rise straight above it.
@@ -558,6 +603,24 @@ impl Wedge {
         ]
         .into_iter()
         .all(|value| value <= IN_FRONT)
+    }
+
+    /// The greatest elevation of any point of a body lying within `boxed`,
+    /// `None` where no part of the box is within the sector.
+    ///
+    /// The box is grown by [`BOUND_ROUNDING`] for the rounding of placing
+    /// it. Over any point of the plan the elevation grows with height, so
+    /// the greatest within the box lies on its top face.
+    fn highest_within(&self, (min, max): &Extent) -> Option<f64> {
+        let min = min.map(|value| value - BOUND_ROUNDING);
+        let max = max.map(|value| value + BOUND_ROUNDING);
+        let corner = |x: f64, y: f64| Point3::new(x, y, max[2]);
+        let (a, b) = (corner(min[0], min[1]), corner(max[0], min[1]));
+        let (c, d) = (corner(max[0], max[1]), corner(min[0], max[1]));
+        [[a, b, c], [a, c, d]]
+            .iter()
+            .filter_map(|triangle| self.highest(triangle))
+            .reduce(f64::max)
     }
 
     /// The greatest elevation of the triangle's part within the sector,

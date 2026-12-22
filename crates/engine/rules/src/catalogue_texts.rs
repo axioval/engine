@@ -1630,13 +1630,23 @@ pub(crate) const CAPABILITY_TEXTS: &[CapabilityText] = &[
             ),
             param!(
                 "subject_extent",
-                "`leaf_swing`: measure the subject by the plan area its leaves or panels sweep instead of its body.",
-                "`leaf_swing`: das Objekt über die von seinen Flügeln überstrichene Grundrissfläche statt über seinen Körper messen.",
+                "`leaf_swing` or `disc`: measure the subject by the plan area its leaves or panels sweep, or by the disc of `subject_radius_property` about its placement point, instead of its body.",
+                "`leaf_swing` oder `disc`: das Objekt über die von seinen Flügeln überstrichene Grundrissfläche oder über den Kreis von `subject_radius_property` um seinen Platzierungspunkt statt über seinen Körper messen.",
             ),
             param!(
                 "counterpart_extent",
-                "`leaf_swing`: measure counterparts by the plan area their leaves or panels sweep instead of their bodies.",
-                "`leaf_swing`: Gegenobjekte über die von ihren Flügeln überstrichene Grundrissfläche statt über ihren Körper messen.",
+                "`leaf_swing` or `disc`: measure counterparts by the plan area their leaves or panels sweep, or by the disc of `counterpart_radius_property` about their placement points, instead of their bodies.",
+                "`leaf_swing` oder `disc`: Gegenobjekte über die von ihren Flügeln überstrichene Grundrissfläche oder über den Kreis von `counterpart_radius_property` um ihre Platzierungspunkte statt über ihren Körper messen.",
+            ),
+            param!(
+                "subject_radius_property",
+                "With `subject_extent` `disc`: the radius each subject states, a length.",
+                "Bei `subject_extent` `disc`: der Radius, den jedes Objekt angibt, eine Länge.",
+            ),
+            param!(
+                "counterpart_radius_property",
+                "With `counterpart_extent` `disc`: the radius each counterpart states, a length.",
+                "Bei `counterpart_extent` `disc`: der Radius, den jedes Gegenobjekt angibt, eine Länge.",
             ),
             param!(
                 "subject_surface",

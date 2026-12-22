@@ -1119,7 +1119,8 @@ declared distance. It takes these parameters:
 | `projection` | string, optional | `minimum_3d` (default), `horizontal`, `vertical`, `plan_overlap` |
 | `footprint_offset_metres` | number, optional | grows the subject's footprint for `vertical` |
 | `vertical_direction` | string, optional | `either` (default), `above` or `below`: where a counterpart must lie for `vertical` |
-| `subject_extent`, `counterpart_extent` | string, optional | `body` (default) or `leaf_swing` (also `door_swing`): what each side is measured by |
+| `subject_extent`, `counterpart_extent` | string, optional | `body` (default), `leaf_swing` (also `door_swing`) or `disc`: what each side is measured by |
+| `subject_radius_property`, `counterpart_radius_property` | propertyReference, optional | with `disc` on that side: the radius each of its objects states, a length |
 | `subject_surface`, `counterpart_surface` | string, optional | `vertical` only, declared together: `top` or `bottom` of the subject to `top`, `bottom` or `nearest` of the counterpart |
 | `elevation_overlap` | string, optional | `any` (default) or `overlapping`: `horizontal` only relates counterparts at the subject's heights |
 | `elevation_offset_metres` | number, optional | with `overlapping`, the height gap a counterpart must stay under (zero: the heights overlap) |
@@ -1218,6 +1219,25 @@ chord deviation, which bounds the distance from below. "No column within
 0.5 m of a door's swing" is `none_closer_than` with `subject_extent`
 `leaf_swing`; "no door swing within 0.5 m of another" declares both sides,
 and "no casement opening over a walkway" selects the windows.
+
+**Reach discs.** With `subject_extent` or `counterpart_extent` `disc`, that
+side is measured by the disc of the radius its objects state under
+`subject_radius_property` or `counterpart_radius_property`, about their
+placement points: the origin the source places the object at, never its
+footprint's centre, so a turned placement or a jib drawn in some slew
+position changes nothing. Only `horizontal` is allowed, as for swings. The
+distance needs no polygon: it is the plan distance from the centre, to a
+body's footprint (`measure_line_distance`), to a door's swing or to another
+disc's centre, less the radius or both radii, and zero where that is
+negative. Its rounding is bracketed, and a radius measured to an interval
+widens it. A radius is a length: a bare number states no unit and leaves the
+object not evaluated, as a negative one does. A subject stating no radius
+(absent, null or blank) is one finding, `missing value: its
+Pset.CounterJibLength is not stated`, and nothing else of it is judged; a
+counterpart stating none is as unknown as one whose extent cannot be read.
+"Containers keep 2 m from the circle a counter jib sweeps" is
+`none_closer_than` with `counterpart_extent` `disc` and
+`counterpart_radius_property` the jib's length.
 
 These capabilities fail closed:
 

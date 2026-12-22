@@ -1862,6 +1862,26 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                     ),
                 },
                 MeasuredParameter {
+                    key: "subject_radius_property",
+                    kind: MeasuredParameterKind::Property,
+                    required: false,
+                    default: None,
+                    help: &en_de(
+                        "The radius a subject measured by a disc states.",
+                        "Der Radius, den ein als Kreis gemessenes Subjekt angibt.",
+                    ),
+                },
+                MeasuredParameter {
+                    key: "counterpart_radius_property",
+                    kind: MeasuredParameterKind::Property,
+                    required: false,
+                    default: None,
+                    help: &en_de(
+                        "The radius a counterpart measured by a disc states.",
+                        "Der Radius, den ein als Kreis gemessenes Gegenstück angibt.",
+                    ),
+                },
+                MeasuredParameter {
                     key: "subject_surface",
                     kind: MeasuredParameterKind::Pattern,
                     required: false,
@@ -1991,6 +2011,26 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             ),
         },
         fields: &[
+            field(
+                "missing",
+                TRUTH,
+                &en_de("Radius missing", "Radius fehlt"),
+                &en_de(
+                    "Whether the subject is measured by a disc and states no radius: nothing \
+                     else is then judged.",
+                    "Ob das Subjekt als Kreis gemessen wird und keinen Radius angibt: sonst \
+                     wird dann nichts beurteilt.",
+                ),
+            ),
+            field(
+                "missing_words",
+                MemberFieldKind::Text,
+                &en_de("Radius missing, worded", "Radius fehlt, in Worten"),
+                &en_de(
+                    "What a finding on the missing radius says.",
+                    "Was ein Befund zum fehlenden Radius sagt.",
+                ),
+            ),
             field(
                 "apart_checked",
                 TRUTH,
@@ -2218,6 +2258,26 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                     help: &en_de(
                         "What a counterpart is measured by, as the rule states it.",
                         "Woran ein Gegenstück gemessen wird, wie die Regel es angibt.",
+                    ),
+                },
+                MeasuredParameter {
+                    key: "subject_radius_property",
+                    kind: MeasuredParameterKind::Property,
+                    required: false,
+                    default: None,
+                    help: &en_de(
+                        "The radius a subject measured by a disc states.",
+                        "Der Radius, den ein als Kreis gemessenes Subjekt angibt.",
+                    ),
+                },
+                MeasuredParameter {
+                    key: "counterpart_radius_property",
+                    kind: MeasuredParameterKind::Property,
+                    required: false,
+                    default: None,
+                    help: &en_de(
+                        "The radius a counterpart measured by a disc states.",
+                        "Der Radius, den ein als Kreis gemessenes Gegenstück angibt.",
                     ),
                 },
                 MeasuredParameter {

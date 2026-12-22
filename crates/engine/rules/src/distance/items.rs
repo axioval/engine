@@ -57,6 +57,10 @@ fn stated(call: &MeasuredCall) -> BTreeMap<String, ParameterValue> {
                     value: steps.clone(),
                 },
                 MeasuredArgument::Truth(value) => ParameterValue::Boolean { value: *value },
+                MeasuredArgument::Property { set, name } => ParameterValue::PropertyReference {
+                    property_set: set.clone(),
+                    property: name.clone(),
+                },
                 MeasuredArgument::Objects(_) => ParameterValue::Selector {
                     value: Box::new(Selector::All),
                 },
@@ -260,6 +264,30 @@ fn fields(
     }
 }
 
+/// The one item of a subject stating no radius: its finding, nothing else
+/// judged.
+fn missing(words: &str, cited: &[Evidence]) -> MeasuredMember {
+    let unjudged = [
+        "apart_checked",
+        "reach_checked",
+        "count_checked",
+        "none_within",
+    ];
+    MeasuredMember {
+        certain: true,
+        exact: exact(cited),
+        evidence: cited.to_vec(),
+        fields: unjudged
+            .into_iter()
+            .map(|name| (name, truth(false)))
+            .chain([
+                ("missing", truth(true)),
+                ("missing_words", text(words.to_owned())),
+            ])
+            .collect(),
+    }
+}
+
 /// The item of one subject.
 fn items(
     call: &MeasuredCall,
@@ -273,6 +301,9 @@ fn items(
         kinds,
         caches,
     } = judging.as_ref().as_ref().map_err(Clone::clone)?;
+    if let Some((words, cited)) = pairs.missing(object) {
+        return Ok(vec![missing(words, cited)]);
+    }
     if pairs.unmeasurable_subjects().contains(object) {
         // Its extent could not be read: open as the broad phase left it.
         let (_, reason, message) = pairs
@@ -292,7 +323,7 @@ fn items(
     );
     let judged = verdicts((context, declared), pairs, &mut scope, object)?;
     let at = object.to_string();
-    let mut held = Vec::new();
+    let mut held = vec![("missing", truth(false))];
     let nearest = matches!(declared.mode, super::Mode::Nearest);
     let mut sure = fields(
         "apart",

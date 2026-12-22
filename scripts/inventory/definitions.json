@@ -771,6 +771,17 @@
           },
           "required": false
         },
+        "counterpart_radius_property": {
+          "allowedValues": [],
+          "citations": [],
+          "id": "counterpart_radius_property",
+          "kind": "propertyReference",
+          "name": {
+            "default": "counterpart_radius_property",
+            "translations": {}
+          },
+          "required": false
+        },
         "counterpart_surface": {
           "allowedValues": [],
           "citations": [],
@@ -932,6 +943,17 @@
           "kind": "string",
           "name": {
             "default": "subject_extent",
+            "translations": {}
+          },
+          "required": false
+        },
+        "subject_radius_property": {
+          "allowedValues": [],
+          "citations": [],
+          "id": "subject_radius_property",
+          "kind": "propertyReference",
+          "name": {
+            "default": "subject_radius_property",
             "translations": {}
           },
           "required": false

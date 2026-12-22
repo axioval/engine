@@ -240,7 +240,13 @@
         "bottom"
       ]
     },
-    "distance::among::bounds": {
+    "distance::disc_to_body::measure_line_distance": {
+      "count": 1,
+      "providedBy": [
+        "distance_items"
+      ]
+    },
+    "distance::read::bounds": {
       "count": 1,
       "searchOnly": "candidate-filter",
       "reason": "the bounding boxes only propose the objects near enough to measure"
@@ -690,8 +696,15 @@
     "reach_disc::centre::object_frame": {
       "count": 1,
       "providedBy": [
+        "distance_items",
         "effective_reaching",
         "effective_share"
+      ]
+    },
+    "reach_disc::root::sqrt": {
+      "count": 1,
+      "providedBy": [
+        "distance_items"
       ]
     },
     "recess_width::reference::evaluate::measure_recesses": {

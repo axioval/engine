@@ -326,6 +326,24 @@
           "kind": "string",
           "required": false
         },
+        "subject_radius_property": {
+          "id": "subject_radius_property",
+          "name": {
+            "default": "subject_radius_property",
+            "translations": {}
+          },
+          "kind": "propertyReference",
+          "required": false
+        },
+        "counterpart_radius_property": {
+          "id": "counterpart_radius_property",
+          "name": {
+            "default": "counterpart_radius_property",
+            "translations": {}
+          },
+          "kind": "propertyReference",
+          "required": false
+        },
         "subject_surface": {
           "id": "subject_surface",
           "name": {

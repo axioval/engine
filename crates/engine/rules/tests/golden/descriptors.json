@@ -2012,6 +2012,20 @@
       },
       {
         "expressionText": false,
+        "kind": "propertyReference",
+        "name": "subject_radius_property",
+        "perObject": false,
+        "required": false
+      },
+      {
+        "expressionText": false,
+        "kind": "propertyReference",
+        "name": "counterpart_radius_property",
+        "perObject": false,
+        "required": false
+      },
+      {
+        "expressionText": false,
         "kind": "string",
         "name": "subject_surface",
         "perObject": false,

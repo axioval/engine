@@ -1466,10 +1466,12 @@ binds untrimmed (`pattern`).
 
 The list is the capability's own reading (`Pairs::among`, then `verdicts`
 for each subject): one broad phase per rule over the bound subjects and
-counterparts (or their door swings), the counterparts each subject shares a
+counterparts (or their door swings or discs), the counterparts each subject shares a
 container with and stands at the heights of, measured in the declared
 projection, and what keeping them apart and having them within reach come
-to. A subject's one item holds `apart` (the nearest counterpart surely
+to. A subject measured by a disc and stating no radius is one item whose
+`missing` is a finding (`{missing_words}`), nothing else of it judged; any
+other's one item holds `apart` (the nearest counterpart surely
 closer than `minimum_metres`, at least the minimum, graded), `reach` (in
 `nearest`, the nearest counterpart where none surely lies within, at most
 `maximum_metres`, graded), `none_within` (no counterpart near at all, a

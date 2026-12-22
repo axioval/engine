@@ -15622,6 +15622,58 @@ fn with_geometry_a_yard_is_covered_by_the_jibs_its_cranes_state() {
     assert_eq!(open, ["#19"], "{result:#}");
 }
 
+#[test]
+fn with_geometry_containers_keep_clear_of_the_circle_a_jib_sweeps() {
+    // Container #19, x 12..14, stands 2 m beyond the 10 m circle about crane
+    // #119's placement point; the crane's own body lies beside it.
+    let container = "IFCFURNISHINGELEMENT('GID',$,$,$,$,PL,REP,$)";
+    let run = |name: &str, minimum: f64, reach: Option<f64>| {
+        Case::new(name).geometry_rule(
+            &ifc4_model(&format!(
+                "{}{}",
+                placed_box(10, [13.0, 0.0, 0.0], [2.0, 2.0, 2.5], container),
+                crane(110, [0.0, 0.0, 0.0], reach, None),
+            )),
+            &[
+                ("container", "IfcFurnishingElement"),
+                ("crane", "IfcBuildingElementProxy"),
+            ],
+            "axioval:capability.distance",
+            &registry_signature("axioval:capability.distance"),
+            entity("container"),
+            json!({
+                "counterparts": {"type": "selector", "value": entity("crane")},
+                "projection": {"type": "string", "value": "horizontal"},
+                "mode": {"type": "string", "value": "none_closer_than"},
+                "minimum_metres": {"type": "number", "value": minimum},
+                "counterpart_extent": {"type": "string", "value": "disc"},
+                "counterpart_radius_property": crane_property("clear-width"),
+            }),
+        )
+    };
+    let (output, result) = run("jib-clear", 2.0, Some(10.0));
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}\n{result:#}",
+        stderr(&output)
+    );
+    let (output, result) = run("jib-close", 2.5, Some(10.0));
+    assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
+    let found = finding_messages(&result);
+    assert_eq!(found.len(), 1, "{result:#}");
+    assert_eq!(found[0].0, "#19");
+    assert!(
+        found[0].1.contains("#119 at horizontal distance 2.0000 m"),
+        "{found:#?}"
+    );
+    // Without a stated reach the crane may sweep the container.
+    let (_, result) = run("jib-unknown", 2.5, None);
+    let (findings, open) = subjects_of(&result);
+    assert!(findings.is_empty(), "{result:#}");
+    assert!(open.contains(&"#19".into()), "{result:#}");
+}
+
 /// Rooms #19 (x 0 to 4) and #29 (x 4.2 to 8.2), both 4 m deep, joined by
 /// the bodiless opening #39 at y 3 to 4, with sprinkler #49 in #29 at
 /// (6.2, 3.5).

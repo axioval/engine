@@ -11,6 +11,13 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Added
 
+- `distance` measures a side by the disc of a radius its objects state about
+  their placement points: `subject_extent` or `counterpart_extent` `disc`,
+  with `subject_radius_property` or `counterpart_radius_property`, against
+  bodies, door swings and other discs, in plan. The distance is the centre's
+  less the radius, without polygons. A subject stating no radius is a
+  `missing value:` finding
+  ([#482](https://github.com/axioval/engine/issues/482)).
 - `effective-coverage` reads each source's own range with `range_property`,
   in every mode, in place of the one `range`: the broad phase, the measured
   effect and its evidence locator follow it. A source stating none is one

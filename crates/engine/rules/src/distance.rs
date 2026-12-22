@@ -36,6 +36,15 @@
 //! rectangle. A door or window whose leaves neither swing nor tilt sweeps
 //! nothing and has no distance to anything.
 //!
+//! With `subject_extent` or `counterpart_extent` `disc`, that side is
+//! measured by the disc of the radius it states under
+//! `subject_radius_property` or `counterpart_radius_property` about its
+//! placement point ([`crate::reach_disc`]), in plan too: the circle a
+//! crane's jib sweeps about its mast, whatever its body shows. The distance
+//! of the centre less the radius needs no polygon. A subject stating no
+//! radius is a `missing value:` finding; a counterpart stating none is as
+//! undecided as one whose extent cannot be read.
+//!
 //! Every distance is an interval, a point for exact geometry. A counterpart
 //! counts only when its whole interval satisfies the bound, and is certainly
 //! excluded only when its whole interval misses it; one whose interval
@@ -60,10 +69,11 @@ use std::sync::LazyLock;
 use axioval_engine::template::Template;
 use axioval_engine::{
     CandidatePair, CapabilityEvaluation, CompiledRule, ConvexPlanRegion, CounterpartSurface,
-    GeometryFidelity, NotEvaluatedReason, ObjectFrameServiceHandle, ParameterDescriptor,
-    ParameterType, ProjectedDistanceEvidence, ProximityProjection, ProximityRequest,
-    ProximityServiceHandle, RegionDistanceRequest, RuleCapability, RuleContext, SubjectSurface,
-    VerticalDirection, VerticalExtent, VerticalExtentServiceHandle, VerticalSurfaces,
+    GeometryFidelity, LineDistanceRequest, LineProjection, NotEvaluatedReason,
+    ObjectFrameServiceHandle, ParameterDescriptor, ParameterType, PointBox,
+    ProjectedDistanceEvidence, ProximityProjection, ProximityRequest, ProximityServiceHandle,
+    RegionDistanceRequest, RuleCapability, RuleContext, SubjectSurface, VerticalDirection,
+    VerticalExtent, VerticalExtentServiceHandle, VerticalSurfaces,
 };
 use axioval_ir::contract::ParameterValue;
 #[cfg(feature = "parity-reference")]
@@ -72,9 +82,12 @@ use axioval_ir::{Evidence, Object, ObjectId};
 
 use crate::door_swing::{self, Footprint, box_gap};
 use crate::pairs::{Prepared, Unevaluated, Voids, fidelity_note, reason};
+use crate::reach_disc::{Disc, NoDisc, beyond};
 #[cfg(feature = "parity-reference")]
 use crate::selection::select_objects;
-use crate::support::{Parameters, Traversal, Unavailable, invalid, traversal_parameters};
+use crate::support::{
+    Parameters, PropertyRef, Traversal, Unavailable, invalid, traversal_parameters,
+};
 
 mod items;
 mod measured;
@@ -149,6 +162,11 @@ pub(crate) fn parameters() -> Vec<ParameterDescriptor> {
         ParameterDescriptor::optional("vertical_direction", ParameterType::String),
         ParameterDescriptor::optional("subject_extent", ParameterType::String),
         ParameterDescriptor::optional("counterpart_extent", ParameterType::String),
+        ParameterDescriptor::optional("subject_radius_property", ParameterType::PropertyReference),
+        ParameterDescriptor::optional(
+            "counterpart_radius_property",
+            ParameterType::PropertyReference,
+        ),
         ParameterDescriptor::optional("subject_surface", ParameterType::String),
         ParameterDescriptor::optional("counterpart_surface", ParameterType::String),
         ParameterDescriptor::optional("elevation_overlap", ParameterType::String),
@@ -176,11 +194,33 @@ pub(crate) enum Mode {
     AtLeast(u64),
 }
 
+/// What one side of the pairs is measured by.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Side {
+    /// The body.
+    Body,
+    /// The plan area its door leaves or window panels sweep.
+    Swing,
+    /// The disc of the radius stated under this property about the
+    /// placement point.
+    Disc { set: Option<String>, name: String },
+}
+
+impl Side {
+    /// How the rule names the extent.
+    fn name(&self) -> &'static str {
+        match self {
+            Self::Body => "body",
+            Self::Swing => "leaf_swing",
+            Self::Disc { .. } => "disc",
+        }
+    }
+}
+
 pub(crate) struct Declaration {
     pub(crate) mode: Mode,
-    /// Whether the subjects and the counterparts are measured by their
-    /// door swings rather than their bodies.
-    pub(crate) swings: (bool, bool),
+    /// What the subjects and the counterparts are measured by.
+    pub(crate) sides: (Side, Side),
     pub(crate) minimum: Option<f64>,
     pub(crate) maximum: Option<f64>,
     pub(crate) projection: ProximityProjection,
@@ -312,19 +352,7 @@ pub(crate) fn declaration(rule: &CompiledRule) -> Result<Declaration, Unavailabl
             return Err(invalid(format!("projection `{other}` is unsupported")));
         }
     };
-    let extent = |name: &str| match parameters.string(name)? {
-        None | Some("body") => Ok(false),
-        Some("leaf_swing" | "door_swing") => Ok(true),
-        Some(other) => Err(invalid(format!(
-            "`{name}` `{other}` is unsupported; use `body` or `leaf_swing`"
-        ))),
-    };
-    let swings = (extent("subject_extent")?, extent("counterpart_extent")?);
-    if (swings.0 || swings.1) && projection != ProximityProjection::Horizontal {
-        return Err(invalid(
-            "a `leaf_swing` extent is a plan footprint: declare `projection` `horizontal`",
-        ));
-    }
+    let sides = sides(&parameters, projection)?;
     let scope = parameters.traversal()?;
     let containers = parameters.selector("container_selector")?;
     if containers.is_some() && scope.is_none() {
@@ -335,7 +363,7 @@ pub(crate) fn declaration(rule: &CompiledRule) -> Result<Declaration, Unavailabl
     }
     Ok(Declaration {
         mode,
-        swings,
+        sides,
         minimum,
         maximum,
         elevation: elevation(&parameters, projection)?,
@@ -344,6 +372,60 @@ pub(crate) fn declaration(rule: &CompiledRule) -> Result<Declaration, Unavailabl
         #[cfg(feature = "parity-reference")]
         containers: containers.cloned(),
     })
+}
+
+/// What each side is measured by, a swing or a disc only in plan.
+fn sides(
+    parameters: &Parameters<'_>,
+    projection: ProximityProjection,
+) -> Result<(Side, Side), Unavailable> {
+    let subject = side(parameters, "subject_extent", "subject_radius_property")?;
+    let counterpart = side(
+        parameters,
+        "counterpart_extent",
+        "counterpart_radius_property",
+    )?;
+    if projection != ProximityProjection::Horizontal
+        && let Some(plan) = [&subject, &counterpart]
+            .into_iter()
+            .find(|side| **side != Side::Body)
+    {
+        return Err(invalid(format!(
+            "a `{}` extent is a plan footprint: declare `projection` `horizontal`",
+            plan.name()
+        )));
+    }
+    Ok((subject, counterpart))
+}
+
+/// What the parameter `extent` measures its side by, a disc by the radius
+/// stated under `radius`.
+fn side(parameters: &Parameters<'_>, extent: &str, radius: &str) -> Result<Side, Unavailable> {
+    let property = parameters.property(radius)?;
+    let side = match (parameters.string(extent)?, property) {
+        (Some("disc"), Some(property)) => {
+            return Ok(Side::Disc {
+                set: property.set.map(str::to_owned),
+                name: property.name.to_owned(),
+            });
+        }
+        (Some("disc"), None) => {
+            return Err(invalid(format!("`{extent}` `disc` needs `{radius}`")));
+        }
+        (None | Some("body"), _) => Side::Body,
+        (Some("leaf_swing" | "door_swing"), _) => Side::Swing,
+        (Some(other), _) => {
+            return Err(invalid(format!(
+                "`{extent}` `{other}` is unsupported; use `body`, `leaf_swing` or `disc`"
+            )));
+        }
+    };
+    if property.is_some() {
+        return Err(invalid(format!(
+            "`{radius}` applies only to `{extent}` `disc`"
+        )));
+    }
+    Ok(side)
 }
 
 /// The declared surface pair, when both surfaces are declared.
@@ -410,6 +492,10 @@ fn elevation(
 }
 
 impl Declaration {
+    /// Whether both sides are measured by their bodies.
+    pub(crate) fn bodies(&self) -> bool {
+        self.sides == (Side::Body, Side::Body)
+    }
     /// No counterpart may come closer than this.
     pub(crate) fn keep_apart(&self) -> Option<f64> {
         match self.mode {
@@ -536,7 +622,10 @@ fn describe(measured: &Measured) -> String {
     let (projection, side) = (&measured.what, measured.side);
     match measured.interval_metres() {
         (lower, _) if lower.is_infinite() => format!("no {projection}{side}"),
-        (lower, upper) if lower >= upper => format!("{projection} {lower:.4} m{side}"),
+        // An interval of nothing but rounding reads as the point it is.
+        (lower, upper) if upper - lower <= 8.0 * f64::EPSILON * upper.max(1.0) => {
+            format!("{projection} {lower:.4} m{side}")
+        }
         (lower, upper) if upper.is_infinite() => {
             format!("{projection} of at least {lower:.4} m{side}, or none")
         }
@@ -1049,36 +1138,115 @@ enum Extent {
     Body(([f64; 2], [f64; 2])),
     /// The swing footprint of a door's or window's leaves.
     Swing(Footprint),
+    /// The disc of a stated radius about the placement point.
+    Disc(Disc),
+}
+
+/// Why an extent is not read: the object states no radius (the finding's
+/// words, with what they cite), or it cannot be.
+enum Unread {
+    Missing(String, Vec<Evidence>),
+    Unavailable(Unavailable),
+}
+
+impl From<Unavailable> for Unread {
+    fn from(unavailable: Unavailable) -> Self {
+        Self::Unavailable(unavailable)
+    }
+}
+
+/// A distance measured in plan between extents that are no two bodies.
+fn horizontal((lower, upper): (f64, f64), evidence: Vec<Evidence>) -> Measured {
+    Measured {
+        lower: lower.max(0.0),
+        upper: upper.max(0.0),
+        what: "horizontal distance".to_owned(),
+        side: "",
+        note: String::new(),
+        evidence,
+    }
 }
 
 impl Extent {
+    /// What `object` is measured by, as its side declares.
+    fn read(
+        context: &RuleContext<'_>,
+        (frames, proximity): (&ObjectFrameServiceHandle, Option<&ProximityServiceHandle>),
+        object: &ObjectId,
+        side: &Side,
+    ) -> Result<Self, Unread> {
+        match side {
+            Side::Body => {}
+            Side::Swing => {
+                let leaves = door_swing::leaves(frames, object)?;
+                return Ok(Extent::Swing(Footprint::of(&leaves)?));
+            }
+            Side::Disc { set, name } => {
+                let property = PropertyRef {
+                    set: set.as_deref(),
+                    name,
+                };
+                return match Disc::of(context, object, property) {
+                    Ok(disc) => Ok(Extent::Disc(disc)),
+                    Err(NoDisc::Missing(cited)) => Err(Unread::Missing(
+                        format!("missing value: its {property} is not stated"),
+                        cited,
+                    )),
+                    Err(NoDisc::Unknown(unavailable)) => Err(unavailable.into()),
+                };
+            }
+        }
+        let Some(service) = proximity else {
+            return Err(Unread::Unavailable((
+                NotEvaluatedReason::MissingService,
+                "proximity service is not registered".into(),
+            )));
+        };
+        let bounds = service
+            .bounds(object)
+            .map_err(|error| (reason(error), error.to_string()))?;
+        if bounds.object() != object {
+            return Err(Unread::Unavailable((
+                NotEvaluatedReason::InvalidEvidence,
+                "proximity bounds name a different object".into(),
+            )));
+        }
+        let enclosing = bounds.enclosing();
+        let (low, high) = (enclosing.min(), enclosing.max());
+        Ok(Extent::Body(([low[0], low[1]], [high[0], high[1]])))
+    }
+
     /// The plan box around the extent; `None` for a footprint sweeping
     /// nothing.
     fn plan_box(&self) -> Option<([f64; 2], [f64; 2])> {
         match self {
             Self::Body(plan) => Some(*plan),
             Self::Swing(footprint) => footprint.plan_box(),
+            Self::Disc(disc) => Some(disc.plan_box()),
         }
     }
 }
 
-/// Subjects and counterparts measured by door swings on at least one side,
-/// with their extents read.
+/// Subjects and counterparts measured by door swings or discs on at least
+/// one side, with their extents read.
 pub(crate) struct Swings {
     #[cfg(feature = "parity-reference")]
     subjects: Vec<ObjectId>,
     unmeasurable_subjects: BTreeSet<ObjectId>,
+    /// The subjects stating no radius, each with its finding's words and
+    /// what they cite.
+    missing: BTreeMap<ObjectId, (String, Vec<Evidence>)>,
     counterparts: Vec<ObjectId>,
-    extents: BTreeMap<(ObjectId, bool), Extent>,
+    extents: BTreeMap<(ObjectId, Side), Extent>,
     unmeasurable_counterparts: BTreeSet<ObjectId>,
     unevaluated: Unevaluated,
     margin: f64,
-    sides: (bool, bool),
+    sides: (Side, Side),
 }
 
 impl Swings {
-    /// Reads each selected object's extent, its door swing or its body, as
-    /// its side declares; `unevaluated` the objects the selections left
+    /// Reads each selected object's extent, its door swing, its disc or its
+    /// body, as its side declares; `unevaluated` the objects the selections left
     /// undecided. Why every subject is refused, when a service is missing.
     fn among(
         context: &RuleContext<'_>,
@@ -1087,57 +1255,50 @@ impl Swings {
         mut unevaluated: Unevaluated,
     ) -> Result<Self, Unavailable> {
         let Some(frames) = context.services.get::<ObjectFrameServiceHandle>() else {
+            let swings = declared.sides.0 == Side::Swing || declared.sides.1 == Side::Swing;
             return Err((
                 NotEvaluatedReason::MissingService,
-                "door swings need the object-frame service, which is not registered".to_owned(),
+                format!(
+                    "{} need the object-frame service, which is not registered",
+                    if swings { "door swings" } else { "discs" }
+                ),
             ));
         };
         let proximity = crate::pairs::proximity(context, Voids::Measured);
-        if proximity.is_none() && !(declared.swings.0 && declared.swings.1) {
+        if proximity.is_none() && (declared.sides.0 == Side::Body || declared.sides.1 == Side::Body)
+        {
             return Err((
                 NotEvaluatedReason::MissingService,
                 "proximity service is not registered".to_owned(),
             ));
         }
-        let read = |object: &ObjectId, swing: bool| -> Result<Extent, Unavailable> {
-            if swing {
-                let leaves = door_swing::leaves(frames, object)?;
-                return Footprint::of(&leaves).map(Extent::Swing);
-            }
-            let Some(service) = proximity else {
-                return Err((
-                    NotEvaluatedReason::MissingService,
-                    "proximity service is not registered".into(),
-                ));
-            };
-            let bounds = service
-                .bounds(object)
-                .map_err(|error| (reason(error), error.to_string()))?;
-            if bounds.object() != object {
-                return Err((
-                    NotEvaluatedReason::InvalidEvidence,
-                    "proximity bounds name a different object".into(),
-                ));
-            }
-            let enclosing = bounds.enclosing();
-            let (low, high) = (enclosing.min(), enclosing.max());
-            Ok(Extent::Body(([low[0], low[1]], [high[0], high[1]])))
-        };
         let mut extents = BTreeMap::new();
         let mut kept = (Vec::new(), Vec::new());
         let mut unmeasurable_subjects = BTreeSet::new();
+        let mut missing = BTreeMap::new();
         let mut unmeasurable_counterparts = BTreeSet::new();
-        for (objects, swing, is_subject) in [
-            (subjects, declared.swings.0, true),
-            (counterparts, declared.swings.1, false),
+        for (objects, side, is_subject) in [
+            (subjects, &declared.sides.0, true),
+            (counterparts, &declared.sides.1, false),
         ] {
             for object in objects {
-                if let Entry::Vacant(slot) = extents.entry((object.id.clone(), swing)) {
-                    match read(&object.id, swing) {
+                if let Entry::Vacant(slot) = extents.entry((object.id.clone(), side.clone())) {
+                    match Extent::read(context, (frames, proximity), &object.id, side) {
                         Ok(extent) => {
                             slot.insert(extent);
                         }
-                        Err((why, message)) => {
+                        Err(Unread::Missing(words, cited)) if is_subject => {
+                            unmeasurable_subjects.insert(object.id.clone());
+                            missing.insert(object.id.clone(), (words, cited));
+                            continue;
+                        }
+                        Err(unread) => {
+                            let (why, message) = match unread {
+                                Unread::Missing(words, _) => {
+                                    (NotEvaluatedReason::IncompleteEvidence, words)
+                                }
+                                Unread::Unavailable(unavailable) => unavailable,
+                            };
                             unevaluated.push(
                                 object.id.clone(),
                                 why,
@@ -1170,12 +1331,13 @@ impl Swings {
             #[cfg(feature = "parity-reference")]
             subjects: kept.0,
             unmeasurable_subjects,
+            missing,
             counterparts: kept.1,
             extents,
             unmeasurable_counterparts,
             unevaluated,
             margin: declared.margin(),
-            sides: declared.swings,
+            sides: declared.sides.clone(),
         })
     }
 
@@ -1228,6 +1390,53 @@ impl Swings {
         Ok(measured)
     }
 
+    /// The plan distance from `disc` to `body`'s footprint: its centre's,
+    /// less the radius.
+    fn disc_to_body(
+        proximity: Option<&ProximityServiceHandle>,
+        disc: &Disc,
+        body: &ObjectId,
+    ) -> Result<Measured, Unavailable> {
+        let Some(service) = proximity else {
+            return Err((
+                NotEvaluatedReason::MissingService,
+                "proximity service is not registered".into(),
+            ));
+        };
+        let [x, y] = disc.centre;
+        let centre = PointBox::exact([x, y, 0.0])
+            .map_err(|error| crate::orientation::extent_unavailable(&error))?;
+        let request = LineDistanceRequest::new(body.clone(), centre, centre, LineProjection::Plan);
+        let measured = service.measure_line_distance(&request).map_err(|error| {
+            (
+                reason(error),
+                format!("the distance from a disc to {body} could not be measured: {error}"),
+            )
+        })?;
+        let mut evidence = disc.evidence.clone();
+        evidence.push(measured.evidence().clone());
+        Ok(horizontal(
+            beyond(
+                (measured.lower_metres(), measured.upper_metres()),
+                disc.radius,
+            ),
+            evidence,
+        ))
+    }
+
+    /// The plan distance between `disc` and a door's swing: its centre's to
+    /// the circumscribed and the inscribed regions, less the radius.
+    fn disc_to_swing(disc: &Disc, footprint: &Footprint) -> Measured {
+        let mut nearest = (f64::INFINITY, f64::INFINITY);
+        for (inner, outer) in &footprint.parts {
+            nearest.0 = nearest.0.min(outer.distance_to(disc.centre));
+            nearest.1 = nearest.1.min(inner.distance_to(disc.centre));
+        }
+        let mut evidence = disc.evidence.clone();
+        evidence.push(footprint.evidence.clone());
+        horizontal(beyond(nearest, disc.radius), evidence)
+    }
+
     fn measure(
         &self,
         proximity: Option<&ProximityServiceHandle>,
@@ -1235,8 +1444,9 @@ impl Swings {
         counterpart: &ObjectId,
     ) -> Result<Measured, Unavailable> {
         let (Some(from), Some(to)) = (
-            self.extents.get(&(subject.clone(), self.sides.0)),
-            self.extents.get(&(counterpart.clone(), self.sides.1)),
+            self.extents.get(&(subject.clone(), self.sides.0.clone())),
+            self.extents
+                .get(&(counterpart.clone(), self.sides.1.clone())),
         ) else {
             return Err((
                 NotEvaluatedReason::IncompleteEvidence,
@@ -1245,20 +1455,25 @@ impl Swings {
         };
         match (from, to) {
             (Extent::Swing(from), Extent::Swing(to)) => {
-                let (lower, upper) = from.distance_to(to);
-                Ok(Measured {
-                    lower,
-                    upper,
-                    what: "horizontal distance".to_owned(),
-                    side: "",
-                    note: String::new(),
-                    evidence: vec![from.evidence.clone(), to.evidence.clone()],
-                })
+                let evidence = vec![from.evidence.clone(), to.evidence.clone()];
+                Ok(horizontal(from.distance_to(to), evidence))
             }
+            (Extent::Disc(from), Extent::Disc(to)) => {
+                let evidence = [&from.evidence[..], &to.evidence[..]].concat();
+                Ok(horizontal(from.gap(to), evidence))
+            }
+            (Extent::Disc(disc), Extent::Swing(footprint))
+            | (Extent::Swing(footprint), Extent::Disc(disc)) => {
+                Ok(Self::disc_to_swing(disc, footprint))
+            }
+            (Extent::Disc(disc), Extent::Body(_)) => {
+                Self::disc_to_body(proximity, disc, counterpart)
+            }
+            (Extent::Body(_), Extent::Disc(disc)) => Self::disc_to_body(proximity, disc, subject),
             (Extent::Swing(from), Extent::Body(_)) => Self::to_body(proximity, from, counterpart),
             (Extent::Body(_), Extent::Swing(to)) => Self::to_body(proximity, to, subject),
             (Extent::Body(_), Extent::Body(_)) => Err(invalid(
-                "neither side is a door swing, so this pair belongs to the body path",
+                "neither side is a door swing or a disc, so this pair belongs to the body path",
             )),
         }
     }
@@ -1274,7 +1489,7 @@ impl Swings {
         let mut measured = Vec::new();
         let from = self
             .extents
-            .get(&(subject.clone(), self.sides.0))
+            .get(&(subject.clone(), self.sides.0.clone()))
             .and_then(Extent::plan_box);
         for counterpart in &self.counterparts {
             if counterpart == subject {
@@ -1282,7 +1497,7 @@ impl Swings {
             }
             let to = self
                 .extents
-                .get(&(counterpart.clone(), self.sides.1))
+                .get(&(counterpart.clone(), self.sides.1.clone()))
                 .and_then(Extent::plan_box);
             // A footprint sweeping nothing has no distance; a box gap
             // beyond the margin bounds the distance from below.
@@ -1313,7 +1528,7 @@ impl Swings {
 }
 
 /// Where the pairs come from: bodies through the broad phase, or door
-/// swings on at least one side.
+/// swings or discs on at least one side.
 pub(crate) enum Pairs {
     Bodies(Bodies),
     Swings(Swings),
@@ -1330,9 +1545,7 @@ impl Pairs {
         groups: (&[&Object], &[&Object]),
         unevaluated: Unevaluated,
     ) -> Result<Self, Unavailable> {
-        if declared.swings.0 || declared.swings.1 {
-            Swings::among(context, declared, groups, unevaluated).map(Pairs::Swings)
-        } else {
+        if declared.bodies() {
             crate::pairs::prepare_among(
                 context,
                 groups,
@@ -1340,6 +1553,8 @@ impl Pairs {
                 (declared.margin(), declared.projection, Voids::Measured),
             )
             .map(|prepared| Pairs::Bodies(prepared.into()))
+        } else {
+            Swings::among(context, declared, groups, unevaluated).map(Pairs::Swings)
         }
     }
 
@@ -1357,6 +1572,15 @@ impl Pairs {
         match self {
             Self::Bodies(bodies) => &bodies.unmeasurable_subjects,
             Self::Swings(swings) => &swings.unmeasurable_subjects,
+        }
+    }
+
+    /// The finding of a subject stating no radius: its words, and what they
+    /// cite.
+    pub(crate) fn missing(&self, subject: &ObjectId) -> Option<&(String, Vec<Evidence>)> {
+        match self {
+            Self::Bodies(_) => None,
+            Self::Swings(swings) => swings.missing.get(subject),
         }
     }
 

@@ -21,7 +21,10 @@ const ITEMS: &str = "distance_items;counterparts=@counterparts;\
                      mode=@mode;count=@count;projection=@projection;\
                      footprint_offset_metres=@footprint_offset_metres;\
                      vertical_direction=@vertical_direction;subject_extent=@subject_extent;\
-                     counterpart_extent=@counterpart_extent;subject_surface=@subject_surface;\
+                     counterpart_extent=@counterpart_extent;\
+                     subject_radius_property=@subject_radius_property;\
+                     counterpart_radius_property=@counterpart_radius_property;\
+                     subject_surface=@subject_surface;\
                      counterpart_surface=@counterpart_surface;\
                      elevation_overlap=@elevation_overlap;\
                      elevation_offset_metres=@elevation_offset_metres;\
@@ -35,7 +38,10 @@ const OPEN: &str = "distance_open;counterparts=@counterparts;\
                     mode=@mode;count=@count;projection=@projection;\
                     footprint_offset_metres=@footprint_offset_metres;\
                     vertical_direction=@vertical_direction;subject_extent=@subject_extent;\
-                    counterpart_extent=@counterpart_extent;subject_surface=@subject_surface;\
+                    counterpart_extent=@counterpart_extent;\
+                    subject_radius_property=@subject_radius_property;\
+                    counterpart_radius_property=@counterpart_radius_property;\
+                    subject_surface=@subject_surface;\
                     counterpart_surface=@counterpart_surface;\
                     elevation_overlap=@elevation_overlap;\
                     elevation_offset_metres=@elevation_offset_metres;\
@@ -93,6 +99,18 @@ fn range(
 }
 
 fn checks() -> Vec<ItemCheck> {
+    // A subject measured by a disc stating no radius: nothing else is judged.
+    let missing = ItemTest {
+        related: None,
+        ..test(
+            Vec::new(),
+            Judge::Truth {
+                value: "missing",
+                finding: true,
+            },
+            ("{missing_words}", "object"),
+        )
+    };
     // No counterpart closer than the minimum: the nearest violating one.
     let apart = test(
         vec![checked("apart_checked")],
@@ -135,7 +153,7 @@ fn checks() -> Vec<ItemCheck> {
         ),
         ("{count_words}", "count_related"),
     );
-    vec![apart, reach, none, count]
+    vec![missing, apart, reach, none, count]
         .into_iter()
         .map(|test| ItemCheck::Test(Box::new(test)))
         .collect()

@@ -61,10 +61,10 @@ impl RuleCapability for Distance {
                 &subjects,
                 selection,
                 &NotEvaluatedReason::InvalidDeclaration,
-                if declared.swings.0 || declared.swings.1 {
-                    "`counterparts` is not a selector"
-                } else {
+                if declared.bodies() {
                     "pairwise declaration is missing or not physically realisable"
+                } else {
+                    "`counterparts` is not a selector"
                 },
             );
         };

@@ -14527,11 +14527,11 @@
           "help": [
             {
               "language": "en",
-              "text": "`leaf_swing`: measure the subject by the plan area its leaves or panels sweep instead of its body."
+              "text": "`leaf_swing` or `disc`: measure the subject by the plan area its leaves or panels sweep, or by the disc of `subject_radius_property` about its placement point, instead of its body."
             },
             {
               "language": "de",
-              "text": "`leaf_swing`: das Objekt über die von seinen Flügeln überstrichene Grundrissfläche statt über seinen Körper messen."
+              "text": "`leaf_swing` oder `disc`: das Objekt über die von seinen Flügeln überstrichene Grundrissfläche oder über den Kreis von `subject_radius_property` um seinen Platzierungspunkt statt über seinen Körper messen."
             }
           ]
         },
@@ -14544,11 +14544,45 @@
           "help": [
             {
               "language": "en",
-              "text": "`leaf_swing`: measure counterparts by the plan area their leaves or panels sweep instead of their bodies."
+              "text": "`leaf_swing` or `disc`: measure counterparts by the plan area their leaves or panels sweep, or by the disc of `counterpart_radius_property` about their placement points, instead of their bodies."
             },
             {
               "language": "de",
-              "text": "`leaf_swing`: Gegenobjekte über die von ihren Flügeln überstrichene Grundrissfläche statt über ihren Körper messen."
+              "text": "`leaf_swing` oder `disc`: Gegenobjekte über die von ihren Flügeln überstrichene Grundrissfläche oder über den Kreis von `counterpart_radius_property` um ihre Platzierungspunkte statt über ihren Körper messen."
+            }
+          ]
+        },
+        {
+          "name": "subject_radius_property",
+          "kind": "propertyReference",
+          "required": false,
+          "perObject": false,
+          "expressionText": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "With `subject_extent` `disc`: the radius each subject states, a length."
+            },
+            {
+              "language": "de",
+              "text": "Bei `subject_extent` `disc`: der Radius, den jedes Objekt angibt, eine Länge."
+            }
+          ]
+        },
+        {
+          "name": "counterpart_radius_property",
+          "kind": "propertyReference",
+          "required": false,
+          "perObject": false,
+          "expressionText": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "With `counterpart_extent` `disc`: the radius each counterpart states, a length."
+            },
+            {
+              "language": "de",
+              "text": "Bei `counterpart_extent` `disc`: der Radius, den jedes Gegenobjekt angibt, eine Länge."
             }
           ]
         },
@@ -14731,7 +14765,7 @@
           {
             "kind": "arguments",
             "when": [],
-            "value": "distance_items;counterparts=@counterparts;minimum_metres=@minimum_metres;maximum_metres=@maximum_metres;mode=@mode;count=@count;projection=@projection;footprint_offset_metres=@footprint_offset_metres;vertical_direction=@vertical_direction;subject_extent=@subject_extent;counterpart_extent=@counterpart_extent;subject_surface=@subject_surface;counterpart_surface=@counterpart_surface;elevation_overlap=@elevation_overlap;elevation_offset_metres=@elevation_offset_metres;container_selector=@container_selector;relationship=@relationship;direction=@direction;follow_chain=@follow_chain;path=@path;skip_absent_relationship_ends=@skip_absent_relationship_ends;selection=@selection"
+            "value": "distance_items;counterparts=@counterparts;minimum_metres=@minimum_metres;maximum_metres=@maximum_metres;mode=@mode;count=@count;projection=@projection;footprint_offset_metres=@footprint_offset_metres;vertical_direction=@vertical_direction;subject_extent=@subject_extent;counterpart_extent=@counterpart_extent;subject_radius_property=@subject_radius_property;counterpart_radius_property=@counterpart_radius_property;subject_surface=@subject_surface;counterpart_surface=@counterpart_surface;elevation_overlap=@elevation_overlap;elevation_offset_metres=@elevation_offset_metres;container_selector=@container_selector;relationship=@relationship;direction=@direction;follow_chain=@follow_chain;path=@path;skip_absent_relationship_ends=@skip_absent_relationship_ends;selection=@selection"
           }
         ],
         "services": {
@@ -14774,9 +14808,19 @@
                 "decision": {
                   "kind": "items",
                   "applies": {},
-                  "list": "distance_items;counterparts=@counterparts;minimum_metres=@minimum_metres;maximum_metres=@maximum_metres;mode=@mode;count=@count;projection=@projection;footprint_offset_metres=@footprint_offset_metres;vertical_direction=@vertical_direction;subject_extent=@subject_extent;counterpart_extent=@counterpart_extent;subject_surface=@subject_surface;counterpart_surface=@counterpart_surface;elevation_overlap=@elevation_overlap;elevation_offset_metres=@elevation_offset_metres;container_selector=@container_selector;relationship=@relationship;direction=@direction;follow_chain=@follow_chain;path=@path;skip_absent_relationship_ends=@skip_absent_relationship_ends;selection=@selection",
+                  "list": "distance_items;counterparts=@counterparts;minimum_metres=@minimum_metres;maximum_metres=@maximum_metres;mode=@mode;count=@count;projection=@projection;footprint_offset_metres=@footprint_offset_metres;vertical_direction=@vertical_direction;subject_extent=@subject_extent;counterpart_extent=@counterpart_extent;subject_radius_property=@subject_radius_property;counterpart_radius_property=@counterpart_radius_property;subject_surface=@subject_surface;counterpart_surface=@counterpart_surface;elevation_overlap=@elevation_overlap;elevation_offset_metres=@elevation_offset_metres;container_selector=@container_selector;relationship=@relationship;direction=@direction;follow_chain=@follow_chain;path=@path;skip_absent_relationship_ends=@skip_absent_relationship_ends;selection=@selection",
                   "refused": "{why}",
                   "checks": [
+                    {
+                      "kind": "test",
+                      "judge": {
+                        "kind": "truth",
+                        "value": "missing",
+                        "finding": true
+                      },
+                      "fail": "{missing_words}",
+                      "undecided": "{why}"
+                    },
                     {
                       "kind": "test",
                       "when": [
@@ -14935,7 +14979,7 @@
                 "decision": {
                   "kind": "items",
                   "applies": {},
-                  "list": "distance_open;counterparts=@counterparts;minimum_metres=@minimum_metres;maximum_metres=@maximum_metres;mode=@mode;count=@count;projection=@projection;footprint_offset_metres=@footprint_offset_metres;vertical_direction=@vertical_direction;subject_extent=@subject_extent;counterpart_extent=@counterpart_extent;subject_surface=@subject_surface;counterpart_surface=@counterpart_surface;elevation_overlap=@elevation_overlap;elevation_offset_metres=@elevation_offset_metres;container_selector=@container_selector;relationship=@relationship;direction=@direction;follow_chain=@follow_chain;path=@path;skip_absent_relationship_ends=@skip_absent_relationship_ends;selection=@selection",
+                  "list": "distance_open;counterparts=@counterparts;minimum_metres=@minimum_metres;maximum_metres=@maximum_metres;mode=@mode;count=@count;projection=@projection;footprint_offset_metres=@footprint_offset_metres;vertical_direction=@vertical_direction;subject_extent=@subject_extent;counterpart_extent=@counterpart_extent;subject_radius_property=@subject_radius_property;counterpart_radius_property=@counterpart_radius_property;subject_surface=@subject_surface;counterpart_surface=@counterpart_surface;elevation_overlap=@elevation_overlap;elevation_offset_metres=@elevation_offset_metres;container_selector=@container_selector;relationship=@relationship;direction=@direction;follow_chain=@follow_chain;path=@path;skip_absent_relationship_ends=@skip_absent_relationship_ends;selection=@selection",
                   "checks": [
                     {
                       "kind": "test",
@@ -14968,13 +15012,21 @@
                   "function": "none",
                   "over": {
                     "kind": "measured",
-                    "name": "distance_items;counterparts=@counterparts;minimum_metres=@minimum_metres;maximum_metres=@maximum_metres;mode=@mode;count=@count;projection=@projection;footprint_offset_metres=@footprint_offset_metres;vertical_direction=@vertical_direction;subject_extent=@subject_extent;counterpart_extent=@counterpart_extent;subject_surface=@subject_surface;counterpart_surface=@counterpart_surface;elevation_overlap=@elevation_overlap;elevation_offset_metres=@elevation_offset_metres;container_selector=@container_selector;relationship=@relationship;direction=@direction;follow_chain=@follow_chain;path=@path;skip_absent_relationship_ends=@skip_absent_relationship_ends;selection=@selection"
+                    "name": "distance_items;counterparts=@counterparts;minimum_metres=@minimum_metres;maximum_metres=@maximum_metres;mode=@mode;count=@count;projection=@projection;footprint_offset_metres=@footprint_offset_metres;vertical_direction=@vertical_direction;subject_extent=@subject_extent;counterpart_extent=@counterpart_extent;subject_radius_property=@subject_radius_property;counterpart_radius_property=@counterpart_radius_property;subject_surface=@subject_surface;counterpart_surface=@counterpart_surface;elevation_overlap=@elevation_overlap;elevation_offset_metres=@elevation_offset_metres;container_selector=@container_selector;relationship=@relationship;direction=@direction;follow_chain=@follow_chain;path=@path;skip_absent_relationship_ends=@skip_absent_relationship_ends;selection=@selection"
                   },
                   "value": {
                     "kind": "not",
                     "operand": {
                       "kind": "and",
                       "operands": [
+                        {
+                          "kind": "not",
+                          "operand": {
+                            "kind": "property",
+                            "propertySet": "axioval:member",
+                            "property": "missing"
+                          }
+                        },
                         {
                           "kind": "compare",
                           "operator": "greaterThanOrEquals",
@@ -15060,6 +15112,7 @@
                               "container_selector": "@container_selector",
                               "count": "@count",
                               "counterpart_extent": "@counterpart_extent",
+                              "counterpart_radius_property": "@counterpart_radius_property",
                               "counterpart_surface": "@counterpart_surface",
                               "counterparts": "@counterparts",
                               "direction": "@direction",
@@ -15076,6 +15129,7 @@
                               "selection": "@selection",
                               "skip_absent_relationship_ends": "@skip_absent_relationship_ends",
                               "subject_extent": "@subject_extent",
+                              "subject_radius_property": "@subject_radius_property",
                               "subject_surface": "@subject_surface",
                               "vertical_direction": "@vertical_direction"
                             }
@@ -15091,6 +15145,20 @@
                                   "inputs": {
                                     "operands": {
                                       "blocks": [
+                                        {
+                                          "type": "expression.not",
+                                          "inputs": {
+                                            "operand": {
+                                              "block": {
+                                                "type": "expression.property",
+                                                "fields": {
+                                                  "property": "missing",
+                                                  "propertySet": "axioval:member"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        },
                                         {
                                           "type": "expression.compare",
                                           "fields": {
@@ -99000,6 +99068,42 @@
           "references": "string"
         },
         {
+          "key": "subject_radius_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The radius a subject measured by a disc states."
+            },
+            {
+              "language": "de",
+              "text": "Der Radius, den ein als Kreis gemessenes Subjekt angibt."
+            }
+          ],
+          "references": "property"
+        },
+        {
+          "key": "counterpart_radius_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The radius a counterpart measured by a disc states."
+            },
+            {
+              "language": "de",
+              "text": "Der Radius, den ein als Kreis gemessenes Gegenstück angibt."
+            }
+          ],
+          "references": "property"
+        },
+        {
           "key": "subject_surface",
           "kind": {
             "type": "pattern"
@@ -99230,6 +99334,58 @@
         }
       ],
       "fields": [
+        {
+          "name": "missing",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Radius missing"
+            },
+            {
+              "language": "de",
+              "text": "Radius fehlt"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether the subject is measured by a disc and states no radius: nothing else is then judged."
+            },
+            {
+              "language": "de",
+              "text": "Ob das Subjekt als Kreis gemessen wird und keinen Radius angibt: sonst wird dann nichts beurteilt."
+            }
+          ]
+        },
+        {
+          "name": "missing_words",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Radius missing, worded"
+            },
+            {
+              "language": "de",
+              "text": "Radius fehlt, in Worten"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "What a finding on the missing radius says."
+            },
+            {
+              "language": "de",
+              "text": "Was ein Befund zum fehlenden Radius sagt."
+            }
+          ]
+        },
         {
           "name": "apart_checked",
           "kind": {
@@ -99785,6 +99941,42 @@
             }
           ],
           "references": "string"
+        },
+        {
+          "key": "subject_radius_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The radius a subject measured by a disc states."
+            },
+            {
+              "language": "de",
+              "text": "Der Radius, den ein als Kreis gemessenes Subjekt angibt."
+            }
+          ],
+          "references": "property"
+        },
+        {
+          "key": "counterpart_radius_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The radius a counterpart measured by a disc states."
+            },
+            {
+              "language": "de",
+              "text": "Der Radius, den ein als Kreis gemessenes Gegenstück angibt."
+            }
+          ],
+          "references": "property"
         },
         {
           "key": "subject_surface",

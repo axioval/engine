@@ -1016,3 +1016,134 @@ fn a_space_without_a_mesh_refuses_every_read() {
         Err(RelationshipSelectionError::Unavailable(message)) if message.contains("ghost")
     ));
 }
+
+/// engine#507: an unmeasured body bounded away from an object shares
+/// nothing with it; one whose bound may reach it is named.
+#[test]
+fn an_unmeasured_body_bounded_apart_shares_nothing() {
+    let with = |bounds: Vec<([f64; 3], [f64; 3])>| {
+        handle(AxiolidDerivedRelationshipService::new(
+            members()
+                .with_unmeasured(id("pipe"), "curved")
+                .with_unmeasured_bounds(id("pipe"), bounds),
+        ))
+    };
+    let ask = |handle: &DerivedRelationshipServiceHandle, anchor: &str, universe: &[&str]| {
+        select(
+            handle,
+            anchor,
+            universe,
+            INTERSECTS,
+            TraversalDirection::Backward,
+        )
+    };
+    // In two parts on either side of the beam, the box around both holding
+    // the beam.
+    let apart = with(vec![
+        ([0.0, -3.0, 2.0], [6.0, -2.0, 3.0]),
+        ([0.0, 2.0, 2.0], [6.0, 3.0, 3.0]),
+    ]);
+    let (reached, _) = ask(&apart, "beam", &["through", "pipe"]).unwrap();
+    assert_eq!(reached, ["through"]);
+    // Asked from the unmeasured body too, and of a bodiless one.
+    let (reached, _) = ask(&apart, "pipe", &["beam", "storey"]).unwrap();
+    assert!(reached.is_empty());
+    // Within reach, or touching, it may share volume with the beam alone.
+    for bottom in [2.9, 3.0] {
+        let near = with(vec![([0.0, -0.1, bottom], [0.5, 0.1, 3.5])]);
+        let why = refusal(ask(&near, "beam", &["pipe"]));
+        assert!(why.contains(&id("pipe").to_string()), "{why}");
+        let (reached, _) = ask(&near, "apart", &["pipe", "beam"]).unwrap();
+        assert!(reached.is_empty());
+    }
+    // Two unmeasured bodies are apart where their bounds are.
+    let two = |min: [f64; 3], max: [f64; 3]| {
+        handle(AxiolidDerivedRelationshipService::new(
+            members()
+                .with_unmeasured(id("pipe"), "curved")
+                .with_unmeasured_bound(id("pipe"), [0.0; 3], [1.0; 3])
+                .with_unmeasured(id("cable"), "curved")
+                .with_unmeasured_bound(id("cable"), min, max),
+        ))
+    };
+    assert!(ask(&two([2.0; 3], [3.0; 3]), "pipe", &["cable"]).is_ok());
+    assert!(ask(&two([0.5; 3], [3.0; 3]), "pipe", &["cable"]).is_err());
+}
+
+/// engine#507: over many pairs, turned and far from the origin, whatever is
+/// decided beside a bounded unmeasured body is what is measured with it.
+#[test]
+fn decided_intersections_agree_with_the_measured_bodies() {
+    let mut state = 507_u64;
+    let mut draw = |low: f64, high: f64| {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        let share = f64::from(u32::try_from(state >> 33).unwrap()) / f64::from(1_u32 << 31);
+        low + (high - low) * share
+    };
+    let half = 0.75_f64.sqrt();
+    let (mut decided, mut refused, mut shared) = (0, 0, 0);
+    for round in 0..4_000 {
+        let (cos, sin) = [(1.0, 0.0), (half, 0.5), (0.6, 0.8)][round % 3];
+        let origin = [[0.0, 0.0], [600_000.0, 5_600_000.0]][round % 2];
+        let mut placed = |flush: bool| {
+            let size = [draw(0.1, 2.0), draw(0.1, 2.0), draw(0.1, 2.0)];
+            let min = if flush {
+                [1.0, draw(-1.0, 1.0), draw(-1.0, 1.0)]
+            } else {
+                [draw(-2.0, 2.0), draw(-2.0, 2.0), draw(-2.0, 2.0)]
+            };
+            let mut mesh = cuboid(min, std::array::from_fn(|axis| min[axis] + size[axis]));
+            for point in &mut mesh.positions {
+                *point = Point3::new(
+                    point.x * cos - point.y * sin + origin[0],
+                    point.x * sin + point.y * cos + origin[1],
+                    point.z,
+                );
+            }
+            mesh
+        };
+        let (one, body) = (placed(false), placed(round % 5 == 0));
+        let bound = |sign: f64| -> [f64; 3] {
+            std::array::from_fn(|axis| {
+                sign * body
+                    .positions
+                    .iter()
+                    .map(|point| sign * point.to_array()[axis])
+                    .fold(f64::NEG_INFINITY, f64::max)
+            })
+        };
+        let base = AxiolidGeometry::new().with_mesh(id("one"), one);
+        let unmeasured = base
+            .clone()
+            .with_unmeasured(id("body"), "refused")
+            .with_unmeasured_bound(id("body"), bound(-1.0), bound(1.0));
+        let ask = |geometry: AxiolidGeometry| {
+            select(
+                &handle(AxiolidDerivedRelationshipService::new(geometry)),
+                "one",
+                &["body"],
+                INTERSECTS,
+                TraversalDirection::Forward,
+            )
+            .map(|(reached, _)| reached)
+        };
+        let truth = ask(base.with_mesh(id("body"), body)).unwrap();
+        shared += truth.len();
+        match ask(unmeasured) {
+            Ok(reached) => {
+                decided += 1;
+                assert_eq!(reached, truth, "round {round}");
+            }
+            Err(error) => {
+                refused += 1;
+                assert!(error.to_string().contains(&id("body").to_string()));
+            }
+        }
+    }
+    assert!(
+        decided > 2_000 && refused > 300 && shared > 200,
+        "{decided} {refused} {shared}"
+    );
+}

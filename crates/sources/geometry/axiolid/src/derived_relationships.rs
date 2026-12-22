@@ -891,8 +891,8 @@ impl Declared {
     /// point deeper inside than the chord deviations allow, or a certified
     /// shared volume above rounding. Bodies apart at the surface, or sharing
     /// no more than rounding, only touch. A bodiless object shares nothing;
-    /// an unmeasured one, two open surfaces, or a volume that may be either
-    /// is undecided.
+    /// an unmeasured one whose certified bound may reach the other, two open
+    /// surfaces, or a volume that may be either is undecided.
     fn intersects(self: &Arc<Self>, a: &ObjectId, b: &ObjectId) -> Pair {
         if a == b {
             return Ok(None);
@@ -905,6 +905,9 @@ impl Declared {
     }
 
     fn measure_intersection(&self, a: &ObjectId, b: &ObjectId) -> Pair {
+        if let Some(apart) = self.bounded_apart(a, b) {
+            return apart;
+        }
         let (Some(first), Some(second)) = (self.body_extent(a)?, self.body_extent(b)?) else {
             // Declared bodiless: it occupies no place.
             return Ok(None);
@@ -967,6 +970,45 @@ impl Declared {
                  bounded away from rounding"
             )),
         }
+    }
+
+    /// Whether `a` and `b` share volume, where one is unmeasured and the
+    /// host certified a bound of it (#507); `None` where neither is, which
+    /// the measurement decides.
+    ///
+    /// Each body lies within its boxes: an unmeasured one within its
+    /// certified bound, a measured one within its mesh's extent grown by its
+    /// chord deviation. Boxes farther apart than [`ON_SURFACE`], the gap past
+    /// which measured bodies only touch, hold no common point, so whatever
+    /// the unmeasured body is, the two share nothing. Boxes any nearer
+    /// decide nothing: the pair stays undecided, naming the body.
+    fn bounded_apart(&self, a: &ObjectId, b: &ObjectId) -> Option<Pair> {
+        let (unmeasured, reason, boxes, other) =
+            [(a, b), (b, a)].into_iter().find_map(|(one, other)| {
+                let (one, reason) = self.geometry.unmeasured_of(one)?;
+                Some((one, reason, self.geometry.certified_boxes(one)?, other))
+            })?;
+        if self.geometry.has_no_body(other) {
+            return Some(Ok(None));
+        }
+        let others = self.geometry.certified_boxes(other).or_else(|| {
+            self.geometry
+                .enclosing_extent(other)
+                .map(|extent| vec![extent])
+        })?;
+        let apart = boxes.iter().all(|one| {
+            others
+                .iter()
+                .all(|other| extent_gap(one, other, false) > ON_SURFACE)
+        });
+        Some(if apart {
+            Ok(None)
+        } else {
+            Err(format!(
+                "{unmeasured} has a body that was not measured ({reason}) and may meet {other} \
+                 within its bound"
+            ))
+        })
     }
 
     /// An object's extent: `None` when the host declared it bodiless.

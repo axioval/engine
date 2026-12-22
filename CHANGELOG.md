@@ -69,6 +69,11 @@ All notable changes are documented here. This project follows Semantic Versionin
   the body, only where they could change it. An unmeasured body without a
   bound still refuses every facade
   ([#507](https://github.com/axioval/engine/issues/507)).
+- `axioval:derived.intersects` no longer refuses every object of a model
+  with one unmeasured body: a body whose certified bound lies apart from
+  another shares nothing with it, and only the objects the bound may reach
+  stay undecided, naming the body
+  ([#507](https://github.com/axioval/engine/issues/507)).
 - `obstruction_angle` is measured beside an unmeasured obstacle whose
   certified bound stays behind the object, outside the sector or below the
   greatest angle measured; one that may rise higher is still refused by

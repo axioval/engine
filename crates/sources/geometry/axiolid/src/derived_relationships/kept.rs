@@ -257,7 +257,7 @@ impl DerivationKind for IntersectingPairs {
     /// Bumped whenever the same pair could be decided otherwise: the
     /// proximity measurement or its thresholds changing what they return.
     const VERSION: DerivationVersion = DerivationVersion::new(
-        1,
+        2,
         &[
             AXIOLID_CORE,
             AXIOLID_INSPECT,

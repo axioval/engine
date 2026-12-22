@@ -1341,7 +1341,10 @@ has no extent, so it refuses every read that probes spaces.
   combined chord deviation, or a certified shared volume above 1e-12 m³
   shares volume; bodies apart at the surface beyond rounding, or sharing
   no more than that volume, only touch. A bodiless object shares nothing.
-  An unmeasured body, two open surfaces, or a pair meeting with neither a
+  An unmeasured body the host bounds shares nothing with a body whose
+  extent (or bound, where it is unmeasured too) lies beyond rounding from
+  every box of the bound (#507); a nearer one, or one without a bound,
+  refuses, naming it. Two open surfaces, or a pair meeting with neither a
   deep witness nor a volume bounded away from rounding refuses the answer.
   Each pair is decided once; tessellated bodies are measured, not refused,
   and decided only beyond their deviations.

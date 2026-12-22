@@ -337,3 +337,322 @@ fn an_enclosing_box_never_puts_two_bodies_farther_apart_than_they_are() {
     let handle = service(geometry(), SPACES);
     assert!(handle.enclosing_box(&id("nowhere")).is_none());
 }
+
+/// Plan rings with their elevations, lowest first.
+type Rings = Vec<(Vec<[f64; 2]>, f64)>;
+
+/// The closed solid through `rings`: the same number of plan corners at
+/// each elevation, counter-clockwise, neighbouring rings joined by quads
+/// and the first and last capped by ear clipping.
+fn loft(rings: &[(Vec<[f64; 2]>, f64)]) -> (Vec<Point3>, Vec<u32>) {
+    let count = rings[0].0.len();
+    let points = rings
+        .iter()
+        .flat_map(|(ring, z)| ring.iter().map(|[x, y]| Point3::new(*x, *y, *z)))
+        .collect();
+    let at = |ring: usize, corner: usize| u32::try_from(ring * count + corner % count).unwrap();
+    let mut indices = Vec::new();
+    for [a, b, c] in ears(&rings[0].0) {
+        indices.extend([at(0, a), at(0, c), at(0, b)]);
+    }
+    for ring in 0..rings.len() - 1 {
+        for i in 0..count {
+            let (a, b) = (at(ring, i), at(ring, i + 1));
+            let (c, d) = (at(ring + 1, i + 1), at(ring + 1, i));
+            indices.extend([a, b, c, a, c, d]);
+        }
+    }
+    for [a, b, c] in ears(&rings[rings.len() - 1].0) {
+        indices.extend([
+            at(rings.len() - 1, a),
+            at(rings.len() - 1, b),
+            at(rings.len() - 1, c),
+        ]);
+    }
+    (points, indices)
+}
+
+/// The triangles of a counter-clockwise simple polygon.
+fn ears(ring: &[[f64; 2]]) -> Vec<[usize; 3]> {
+    let cross = |a: usize, b: usize, c: usize| {
+        let (a, b, c) = (ring[a], ring[b], ring[c]);
+        (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    };
+    let mut left: Vec<usize> = (0..ring.len()).collect();
+    let mut found = Vec::new();
+    while left.len() > 3 {
+        let n = left.len();
+        let ear = (0..n)
+            .find(|&i| {
+                let (a, b, c) = (left[(i + n - 1) % n], left[i], left[(i + 1) % n]);
+                cross(a, b, c) > 1e-12
+                    && !left.iter().any(|&p| {
+                        p != a
+                            && p != b
+                            && p != c
+                            && cross(a, b, p) >= 0.0
+                            && cross(b, c, p) >= 0.0
+                            && cross(c, a, p) >= 0.0
+                    })
+            })
+            .expect("a simple polygon has an ear");
+        found.push([left[(ear + n - 1) % n], left[ear], left[(ear + 1) % n]]);
+        left.remove(ear);
+    }
+    found.push([left[0], left[1], left[2]]);
+    found
+}
+
+fn rectangle([x0, x1]: [f64; 2], [y0, y1]: [f64; 2]) -> Vec<[f64; 2]> {
+    vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+}
+
+/// A prism over `plan`, with a point at mid height on every vertical edge
+/// where `pierced`.
+fn prism(plan: Vec<[f64; 2]>, [z0, z1]: [f64; 2], pierced: bool) -> (Vec<Point3>, Vec<u32>) {
+    let mut rings = vec![(plan.clone(), z0)];
+    if pierced {
+        rings.push((plan.clone(), f64::midpoint(z0, z1)));
+    }
+    rings.push((plan, z1));
+    loft(&rings)
+}
+
+/// Where the coordinates of a model lie: turned by a unit direction, moved
+/// to a place, and each then moved by up to `noise` metres.
+#[derive(Clone, Copy, Debug)]
+struct Placed {
+    turn: (f64, f64),
+    at: [f64; 3],
+    noise: f64,
+    seed: u64,
+}
+
+const AS_WRITTEN: Placed = Placed {
+    turn: (1.0, 0.0),
+    at: [0.0; 3],
+    noise: 0.0,
+    seed: 0,
+};
+
+/// The offset of a model stated in map coordinates.
+const FAR: [f64; 3] = [412_000.0, 5_653_000.0, 240.0];
+
+/// A number in `[-1, 1)` from a running state (splitmix64).
+fn random(state: &mut u64) -> f64 {
+    *state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+    let mut z = *state;
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    #[allow(clippy::cast_precision_loss)]
+    let unit = ((z ^ (z >> 31)) >> 11) as f64 / (1_u64 << 53) as f64;
+    2.0 * unit - 1.0
+}
+
+impl Placed {
+    fn place(mut self, (points, indices): (Vec<Point3>, Vec<u32>)) -> TriMesh {
+        let (c, s) = self.turn;
+        // Each body draws noise of its own.
+        self.seed ^= points.iter().fold(0, |seed: u64, p| {
+            seed.rotate_left(7) ^ (p.x + 3.0 * p.y + 7.0 * p.z).to_bits()
+        });
+        let points = points
+            .into_iter()
+            .map(|p| {
+                let mut moved = |value: f64| value + self.noise * random(&mut self.seed);
+                Point3::new(
+                    moved(self.at[0] + c * p.x - s * p.y),
+                    moved(self.at[1] + s * p.x + c * p.y),
+                    moved(self.at[2] + p.z),
+                )
+            })
+            .collect();
+        TriMesh::new(points, indices)
+    }
+}
+
+/// Two rooms `a` (y 0..3) and `b` (y 3.2..6.2) either side of wall `w`,
+/// between slab `s` below them and slab `up` above, which reach over both;
+/// all four are separating elements.
+struct Storey {
+    wall: Vec<[f64; 2]>,
+    /// The rooms' extents along the wall.
+    rooms: [[f64; 2]; 2],
+    /// The slabs' rings, from their underside at 0 upwards.
+    slab: fn() -> Rings,
+    pierced: bool,
+}
+
+fn plate() -> Vec<[f64; 2]> {
+    rectangle([0.0, 4.0], [0.0, 6.2])
+}
+
+fn plain_slab() -> Rings {
+    vec![(plate(), 0.0), (plate(), 0.2)]
+}
+
+fn pierced_slab() -> Rings {
+    vec![(plate(), 0.0), (plate(), 0.1), (plate(), 0.2)]
+}
+
+/// A slab whose upper half stands back from its edge.
+fn rebated_slab() -> Rings {
+    let inner = rectangle([0.1, 3.9], [0.1, 6.1]);
+    vec![
+        (plate(), 0.0),
+        (plate(), 0.1),
+        (inner.clone(), 0.1),
+        (inner, 0.2),
+    ]
+}
+
+/// A slab whose lower edge is chamfered.
+fn chamfered_slab() -> Rings {
+    let inner = rectangle([0.05, 3.95], [0.05, 6.15]);
+    vec![(inner, 0.0), (plate(), 0.05), (plate(), 0.2)]
+}
+
+impl Default for Storey {
+    fn default() -> Self {
+        Self {
+            wall: rectangle([0.0, 4.0], [3.0, 3.2]),
+            rooms: [[0.0, 4.0]; 2],
+            slab: plain_slab,
+            pierced: false,
+        }
+    }
+}
+
+const ELEMENTS: [&str; 3] = ["w", "s", "up"];
+
+impl Storey {
+    fn service(&self, placed: Placed) -> DerivedRelationshipServiceHandle {
+        let slab = |z: f64| {
+            let rings: Vec<_> = (self.slab)()
+                .into_iter()
+                .map(|(ring, height)| (ring, z + height))
+                .collect();
+            placed.place(loft(&rings))
+        };
+        let room = |along: [f64; 2], across: [f64; 2]| {
+            placed.place(prism(rectangle(along, across), [0.0, 2.5], self.pierced))
+        };
+        let geometry = AxiolidGeometry::new()
+            .with_mesh(id("a"), room(self.rooms[0], [0.0, 3.0]))
+            .with_mesh(id("b"), room(self.rooms[1], [3.2, 6.2]))
+            .with_mesh(
+                id("w"),
+                placed.place(prism(self.wall.clone(), [0.0, 2.5], self.pierced)),
+            )
+            .with_mesh(id("s"), slab(-0.2))
+            .with_mesh(id("up"), slab(2.5));
+        let mut service = AxiolidDerivedRelationshipService::new(geometry);
+        for space in ["a", "b"] {
+            service = service.with_space(id(space));
+        }
+        for element in ELEMENTS {
+            service = service.with_separating_element(id(element));
+        }
+        DerivedRelationshipServiceHandle::new(Arc::new(service))
+    }
+}
+
+/// The spaces beside `element`, in order, or why they are not known.
+fn reached(handle: &DerivedRelationshipServiceHandle, element: &str) -> Result<String, String> {
+    handle
+        .select(&request(element, &["a", "b"], TraversalDirection::Forward))
+        .map(|selection| {
+            selection
+                .candidates()
+                .iter()
+                .map(|space| space.local_id.as_str())
+                .collect()
+        })
+        .map_err(|error| error.to_string())
+}
+
+/// A slab is told by its faces: points on its side faces, a rebate or a
+/// chamfered edge leave it the slab it is (#527).
+#[test]
+fn a_slab_with_points_on_its_side_faces_is_still_a_slab() {
+    for (name, slab) in [
+        ("plain", plain_slab as fn() -> _),
+        ("pierced", pierced_slab),
+        ("rebated", rebated_slab),
+        ("chamfered", chamfered_slab),
+    ] {
+        let storey = Storey {
+            slab,
+            pierced: true,
+            ..Storey::default()
+        };
+        for turn in [(1.0, 0.0), (0.6, 0.8)] {
+            for at in [[0.0; 3], FAR] {
+                let placed = Placed {
+                    turn,
+                    at,
+                    ..AS_WRITTEN
+                };
+                let handle = storey.service(placed);
+                for element in ["s", "up"] {
+                    assert_eq!(
+                        reached(&handle, element).as_deref(),
+                        Ok("ab"),
+                        "{name} {element} {placed:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// A body lower than it is wide is a slab or refused, never a wall, and one
+/// whose recess a space reaches into is undecided there.
+#[test]
+fn a_low_body_without_flat_faces_is_refused_by_name() {
+    // A ridge: its top is a line.
+    let ridge = || vec![(plate(), 0.0), (rectangle([1.9, 2.1], [0.1, 6.1]), 0.2)];
+    let handle = Storey {
+        slab: ridge,
+        ..Storey::default()
+    }
+    .service(AS_WRITTEN);
+    let refused = reached(&handle, "s").unwrap_err();
+    assert!(
+        refused.contains("neither a flat slab nor a wall") && refused.contains("model/s"),
+        "{refused}"
+    );
+
+    // Slab `s` steps down by 1 m over a quarter of it; room `b` stands on
+    // the lower part, too far below the top to be beside it.
+    let step = |inner: Vec<[f64; 2]>| {
+        vec![
+            (plate(), -1.2),
+            (plate(), -1.0),
+            (inner.clone(), -1.0),
+            (inner, 0.0),
+        ]
+    };
+    let upper = rectangle([0.0, 4.0], [0.0, 4.6]);
+    let geometry = |room: [f64; 2]| {
+        AxiolidGeometry::new()
+            .with_mesh(id("s"), AS_WRITTEN.place(loft(&step(upper.clone()))))
+            .with_mesh(
+                id("a"),
+                AS_WRITTEN.place(prism(rectangle([0.0, 4.0], [0.0, 3.0]), [0.0, 2.5], false)),
+            )
+            .with_mesh(
+                id("b"),
+                AS_WRITTEN.place(prism(rectangle([0.0, 4.0], [4.7, 6.2]), room, false)),
+            )
+    };
+    let refused = reached(&service(geometry([-1.0, -0.1]), &["a", "b"]), "s").unwrap_err();
+    assert!(
+        refused.contains("undecided") && refused.contains("model/b"),
+        "{refused}"
+    );
+    assert_eq!(
+        reached(&service(geometry([1.0, 2.0]), &["a", "b"]), "s").as_deref(),
+        Ok("a")
+    );
+}

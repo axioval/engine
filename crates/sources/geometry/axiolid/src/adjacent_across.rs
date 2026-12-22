@@ -1,12 +1,21 @@
 //! The spaces beside a separating element: `adjacent-across`.
 //!
-//! A separating element is a straight wall or a flat slab. A wall's faces
-//! are the two long sides of its plan rectangle, and a space lies beside one
+//! A separating element is a straight wall or a flat slab. A body lower than
+//! it is wide is a slab or nothing, and one higher than wide a wall or
+//! nothing: neither is ever read as the other (#527). A wall's faces are the two long sides of its plan rectangle, and a space lies beside one
 //! when the part of its body within the height the two share comes within
 //! the tolerance of the face along at least the overlap. A slab's faces are
 //! its top and its bottom, and a space lies beside one when the part of its
 //! body within the tolerance of the face shares at least the overlap
 //! squared of footprint with the slab.
+//!
+//! A flat slab is told by its faces, not by where its vertices lie: its top
+//! and its bottom, the plan regions where its surface lies on its highest
+//! and lowest plane, each cover more than half of its footprint. Points on
+//! its side faces, a rebate or a chamfered edge do not matter. Where one of
+//! the faces leaves footprint uncovered, a space anywhere over that part and
+//! above the slab's underside (below its top) may be beside the surface
+//! there, so it counts towards the outer bracket and never the inner one.
 //!
 //! Every measurement is bracketed: an inner band, shrunk by the margin,
 //! shows a space surely beside a face; an outer band, grown by it, shows it
@@ -23,7 +32,7 @@ use axioval_ir::ObjectId;
 use crate::derived_relationships::{convex_hull, span, thin_axis};
 use crate::geometry::mesh_extent;
 use crate::planar::{ring_area, ring_perimeter};
-use crate::walkable::{Plan, band_footprint, intersect, polygon};
+use crate::walkable::{Plan, band_footprint, intersect, polygon, subtract};
 
 /// The overlay's rounding and the snapping of its output, in metres: no
 /// band edge is trusted closer than this.
@@ -50,6 +59,19 @@ pub(crate) struct Slab {
     bottom: f64,
     top: f64,
     footprint: Plan,
+    /// The top and the bottom face.
+    faces: [SlabFace; 2],
+}
+
+/// One horizontal face of a slab.
+#[derive(Clone, Debug)]
+struct SlabFace {
+    /// The part of the footprint the face covers.
+    covered: Plan,
+    /// The part it does not cover: a rebate, a chamfer.
+    uncovered: Plan,
+    /// The area of what neither names, slivers of the overlay's rounding.
+    unnamed: f64,
 }
 
 /// A separating element ready to be measured against spaces.
@@ -88,9 +110,10 @@ pub(crate) struct Beside {
 ///
 /// # Errors
 ///
-/// An element that is neither a flat slab (every vertex on its bottom or
-/// top plane, thinner than it is wide) nor a straight wall (a plan of one
-/// rectangle with a single narrowest direction).
+/// An element that is neither a flat slab (lower than it is wide, its top
+/// and bottom faces covering its footprint, [`slab`]) nor a straight wall
+/// (higher than it is wide, a plan of one rectangle with a single narrowest
+/// direction).
 pub(crate) fn separator(element: &ObjectId, mesh: &TriMesh) -> Result<Separator, String> {
     let (min, max) =
         mesh_extent(mesh).ok_or_else(|| format!("element {element} has an empty mesh"))?;
@@ -103,19 +126,14 @@ pub(crate) fn separator(element: &ObjectId, mesh: &TriMesh) -> Result<Separator,
     if hull.len() < 3 {
         return Err(format!("element {element} has no plan area"));
     }
-    let flat = positions
-        .iter()
-        .all(|p| (p.z - bottom).abs() <= ROUNDING || (p.z - top).abs() <= ROUNDING);
-    if flat && top - bottom < least_width(&hull) - ROUNDING {
-        let footprint = band_footprint(element, mesh, bottom, top)?;
-        if footprint.is_empty() {
-            return Err(format!("slab {element} has no footprint"));
-        }
-        return Ok(Separator::Slab(Slab {
-            bottom,
-            top,
-            footprint,
-        }));
+    let (height, width) = (top - bottom, least_width(&hull));
+    if (height - width).abs() <= ROUNDING {
+        return Err(format!(
+            "element {element} is neither a flat slab nor a wall: it is as high as it is wide"
+        ));
+    }
+    if height < width {
+        return slab(element, mesh, (bottom, top)).map(Separator::Slab);
     }
     let axis = thin_axis(&plan).ok_or_else(|| {
         format!("element {element} is neither a flat slab nor a wall with one direction across it")
@@ -144,6 +162,53 @@ pub(crate) fn separator(element: &ObjectId, mesh: &TriMesh) -> Result<Separator,
         bottom,
         top,
     }))
+}
+
+/// The flat slab `mesh` is, between its lowest and highest elevation.
+///
+/// Each face is the plan of the body's part within [`ROUNDING`] of its
+/// plane: there the surface lies on the plane but for that much, which the
+/// margin of every bracket covers.
+fn slab(element: &ObjectId, mesh: &TriMesh, (bottom, top): (f64, f64)) -> Result<Slab, String> {
+    let footprint = band_footprint(element, mesh, bottom, top)?;
+    if footprint.is_empty() {
+        return Err(format!("slab {element} has no footprint"));
+    }
+    let (area, perimeter, _) = measure(&footprint);
+    let face = |name: &str, (low, high): (f64, f64)| {
+        let covered = band_footprint(element, mesh, low, high)?;
+        let left = (area - covered.area()).max(0.0);
+        if left >= 0.5 * area {
+            return Err(format!(
+                "element {element} is neither a flat slab nor a wall: it is lower than it is \
+                 wide, but its {name} face covers {:.0} % of its footprint",
+                100.0 * covered.area() / area
+            ));
+        }
+        if left <= ROUNDING * perimeter {
+            return Ok(SlabFace {
+                covered: footprint.clone(),
+                uncovered: Plan::empty(),
+                unnamed: left,
+            });
+        }
+        let uncovered = subtract(&footprint, &covered)?;
+        Ok(SlabFace {
+            unnamed: (left - uncovered.area()).max(0.0),
+            covered,
+            uncovered,
+        })
+    };
+    let faces = [
+        face("top", (top - ROUNDING, top))?,
+        face("bottom", (bottom, bottom + ROUNDING))?,
+    ];
+    Ok(Slab {
+        bottom,
+        top,
+        footprint,
+        faces,
+    })
 }
 
 /// The faces of `separator` (body deviation `element_deviation`) the space
@@ -273,29 +338,45 @@ fn beside_slab(
     let margin = ROUNDING + deviation;
     let need = overlap * overlap;
     for sign in [1.0, -1.0] {
-        let (outer, inner) = if sign > 0.0 {
+        // Where the face leaves footprint uncovered, the surface lies
+        // somewhere between the slab's two planes (`deep`).
+        let (face, outer, inner, deep) = if sign > 0.0 {
             (
+                &slab.faces[0],
                 (slab.top - margin, slab.top + tolerance + margin),
                 (slab.top + margin, slab.top + tolerance - margin),
+                (slab.bottom + margin, slab.top + tolerance + margin),
             )
         } else {
             (
+                &slab.faces[1],
                 (slab.bottom - tolerance - margin, slab.bottom + margin),
                 (slab.bottom - tolerance + margin, slab.bottom - margin),
+                (slab.bottom - tolerance - margin, slab.top - margin),
             )
+        };
+        let grown = |plan: &Plan| {
+            let (area, perimeter, vertices) = measure(plan);
+            area + deviation * perimeter + std::f64::consts::PI * deviation * deviation * vertices
         };
         let hit = intersect(
             &band_footprint(space, mesh, outer.0, outer.1)?,
             &slab.footprint,
         )?;
-        let upper = (!hit.is_empty()).then(|| {
-            let (area, perimeter, vertices) = measure(&hit);
-            area + deviation * perimeter + std::f64::consts::PI * deviation * deviation * vertices
-        });
+        let mut upper = (!hit.is_empty()).then(|| grown(&hit) + face.unnamed);
+        if !face.uncovered.is_empty() {
+            let hit = intersect(
+                &band_footprint(space, mesh, deep.0, deep.1)?,
+                &face.uncovered,
+            )?;
+            if !hit.is_empty() {
+                upper = Some(upper.unwrap_or(face.unnamed) + grown(&hit));
+            }
+        }
         let lower = if inner.1 - inner.0 > 0.0 {
             let hit = intersect(
                 &band_footprint(space, mesh, inner.0, inner.1)?,
-                &slab.footprint,
+                &face.covered,
             )?;
             (!hit.is_empty()).then(|| {
                 let (area, perimeter, _) = measure(&hit);

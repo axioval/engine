@@ -581,7 +581,9 @@ Geometry evidence for any source, measured with the Axiolid kernel.
 - `AxiolidDerivedRelationshipService::enclosing_box` (#505) states the box a body surely lies within, its mesh's extent widened by the chord deviation, and none for a body without a mesh; the engine rules a missing space-boundary end out by it, so it must never be smaller than the body.
 - `src/adjacent_across.rs` (internal) measures `adjacent-across` for
   `derived_relationships.rs`: a declared separating element is a flat slab
-  or a straight wall (one plan rectangle) or refuses; spaces are measured
+  (lower than wide, its top and bottom faces covering its footprint, #527)
+  or a straight wall (higher than wide, one plan rectangle) or refuses:
+  never let a body that fails one test fall through to the other; spaces are measured
   through `walkable::band_footprint` against a strip along each wall face
   (overlap along the wall) or a band above or below a slab (overlap area
   with its footprint), each twice, shrunk and grown by rounding plus both

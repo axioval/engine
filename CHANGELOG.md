@@ -123,6 +123,13 @@ All notable changes are documented here. This project follows Semantic Versionin
   bound of a union, a whole's included, is now less what the overlapping
   pieces surely share, so two overlapping pieces are measured as narrowly as
   one ([#525](https://github.com/axioval/engine/issues/525)).
+- `axioval:derived.adjacent-across` tells a flat slab by its top and bottom
+  faces instead of by every vertex lying on them. A slab with one more point
+  on a side face, a rebate or a chamfered edge was read as a wall as thick
+  as the slab is wide, and the spaces above and below it were left out
+  without a word. A body lower than it is wide is now a slab or not
+  evaluated, never a wall
+  ([#527](https://github.com/axioval/engine/issues/527)).
 - `area`, `perimeter`, `uncovered_area` and `plan_overlap` of an object
   without a footprint, such as an opening, are not evaluated, as its
   `plan_area` is. They read as 0, so an upper limit passed every such object

@@ -1382,9 +1382,10 @@ has no extent, so it refuses every read that probes spaces.
   deep witness nor a volume bounded away from rounding refuses the answer.
   Each pair is decided once; tessellated bodies are measured, not refused,
   and decided only beyond their deviations.
-- **adjacent-across.** A declared element is a flat slab when every vertex
-  lies on its bottom or top plane and it is thinner than the least width of
-  its plan hull, and a straight wall when its plan has one narrowest
+- **adjacent-across.** A declared element lower than the least width of
+  its plan hull is a flat slab when its top and its bottom face each cover
+  more than half of its footprint, wherever other vertices lie, and refuses
+  otherwise; one higher than that width is a straight wall when its plan has one narrowest
   direction (rotating calipers) and its hull and footprint are that one
   rectangle; anything else refuses. Against a wall, a space is measured in
   the height the two share (none, beyond the deviations, is not beside it):
@@ -1393,7 +1394,10 @@ has no extent, so it refuses every read that probes spaces.
   and as long as the wall, and how far the hit reaches along the wall is the
   overlap. Against a slab, the footprint of the space's body within
   `tolerance` above the top (below the bottom) is intersected with the
-  slab's footprint, and the overlap is its area. Each measurement is taken
+  slab's footprint, and the overlap is its area; over a part one of the
+  faces does not cover (a rebate, a chamfer) a space may be beside the
+  surface anywhere between the two planes, so it adds to the upper bound
+  only (#527). Each measurement is taken
   twice: with the strip or band shrunk by a margin (1 µm of overlay rounding
   plus both chord deviations) for a lower bound, grown by it for an upper
   bound; a length is widened by twice the space's deviation and an area by

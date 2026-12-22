@@ -24,6 +24,7 @@ use std::{
 
 mod binary;
 mod bounds;
+mod cloud;
 mod compare;
 mod digest;
 mod draft;
@@ -287,6 +288,39 @@ struct CheckArgs {
     /// above the terrain not evaluated.
     #[arg(long = "terrain-in", value_enum, requires = "terrains")]
     terrain_in: Option<terrain::TerrainIn>,
+    /// Supply a scan of what was built (a LAS, LAZ or E57 point cloud) to
+    /// compare the model's bodies with: its accuracy in metres, the farthest
+    /// any of its points may lie from the surface it was scanned on
+    /// (instrument, registration and georeferencing together; no file states
+    /// it), and the file. Repeat for several files of one scan. A cloud is
+    /// evidence, never objects: `scan_deviation`, `scan_coverage` and
+    /// `scan_distance` are measured against it, and a place without points is
+    /// not evaluated. A file that cannot be read stops the check; the result
+    /// records each file's SHA-256.
+    #[arg(
+        long = "point-cloud",
+        value_name = "ACCURACY=FILE",
+        value_parser = cloud::point_cloud_arg,
+        requires_all = ["geometry", "point_cloud_in"]
+    )]
+    point_clouds: Vec<cloud::PointCloudArg>,
+    /// The coordinates the `--point-cloud` files are in: the first model's
+    /// own, in metres (`model`), or the map the first model's map conversion
+    /// and each cloud name by an EPSG code (`map`). A cloud on the map that
+    /// cannot be placed leaves every value read against the scan not
+    /// evaluated.
+    #[arg(long = "point-cloud-in", value_enum, requires = "point_clouds")]
+    point_cloud_in: Option<cloud::PointCloudIn>,
+    /// How far from a body, in metres, points are kept; a rule reaching
+    /// farther is not evaluated. More points take more of `--memory-budget`.
+    #[arg(
+        long = "point-cloud-reach",
+        value_name = "METRES",
+        value_parser = cloud::reach_arg,
+        default_value_t = geometry::DEFAULT_POINT_CLOUD_REACH_METRES,
+        requires = "point_clouds"
+    )]
+    point_cloud_reach: f64,
     /// Mesh the model's bodies so geometric rules can run. Off by default:
     /// meshing costs time and purely semantic rulesets do not need it.
     /// Only the bodies some rule can ask about are meshed: none for rules
@@ -1251,6 +1285,17 @@ pub(crate) fn model_data_records(found: Vec<geometry::ModelData>) -> Vec<Integri
         .collect()
 }
 
+/// [`geometry_record`], its point clouds nothing was compared with warned of
+/// in `integrity`.
+fn warned_record(
+    report: geometry::GeometryReport,
+    integrity: &mut Vec<IntegrityRecord>,
+) -> digest::GeometryRecord {
+    let record = geometry_record(report);
+    integrity.extend(cloud::refused(&record));
+    record
+}
+
 /// What `--geometry` measured, as the result records it.
 fn geometry_record(report: geometry::GeometryReport) -> digest::GeometryRecord {
     digest::GeometryRecord {
@@ -1295,6 +1340,7 @@ fn geometry_record(report: geometry::GeometryReport) -> digest::GeometryRecord {
                 heights: placed.heights,
             })
             .collect(),
+        point_clouds: cloud::records(report.point_clouds),
         superseded: report
             .superseded
             .into_iter()
@@ -1442,7 +1488,7 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
         ran.keep_meshes(&args.output, report);
         snapshot_meshes(std::mem::take(&mut report.meshes))
     });
-    let geometry = meshed.map(geometry_record);
+    let geometry = meshed.map(|report| warned_record(report, &mut integrity));
     let output = CheckOutput::new(result, integrity, geometry, session.project())
         .with_sources(source_infos(&session))
         .with_unmatched_topics(unmatched);
@@ -1580,7 +1626,12 @@ fn run_check(
             (session, report, Some(every))
         }
         demand => {
-            let mut options = geometry_options(args, &session)?;
+            let mut options = cloud::with_point_clouds(
+                geometry_options(args, &session)?,
+                args,
+                plan,
+                runtime.memory_budget(),
+            );
             let mut watched = None;
             if let GeometryDemand::Objects { objects, services } = demand {
                 options = options.with_only(objects.clone());
@@ -1689,6 +1740,7 @@ fn supply_inputs(plan: &mut ExecutionPlan, args: &CheckArgs) -> Result<Supplied,
     let mut unsupplied = unsupplied_relations(plan);
     unsupplied.extend(unsupplied_catalogues(plan));
     unsupplied.extend(unsupplied_zones);
+    unsupplied.extend(cloud::supplied(plan, args));
     let terrain = terrain::read_terrains(&args.terrains, args.terrain_in, plan)?;
     unsupplied.extend(terrain.warnings);
     Ok(Supplied {
@@ -2155,6 +2207,18 @@ fn html_inputs(output: &CheckOutput, rulesets: Vec<html::Input>) -> Vec<html::In
         file(
             html::InputRole::Terrain,
             format!("{}: {}, {}", record.terrain, record.file, record.surface),
+            None,
+            &record.sha256,
+        )
+    }));
+    let clouds = output
+        .geometry
+        .iter()
+        .flat_map(|record| &record.point_clouds);
+    inputs.extend(clouds.map(|record| {
+        file(
+            html::InputRole::PointCloud,
+            record.file.clone(),
             None,
             &record.sha256,
         )

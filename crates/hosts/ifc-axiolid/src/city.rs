@@ -107,22 +107,36 @@ pub(super) fn origin(city: &CityModel) -> Option<LocalOrigin> {
     LocalOrigin::new([x.floor(), y.floor()])
 }
 
-/// How a city model's map coordinates become the reference model's.
-struct Placement {
+/// How map coordinates become the reference model's, less its local origin:
+/// a city model's, and a point cloud's (`cloud.rs`).
+pub(super) struct Placement {
     /// The local origin on the map, and the model's zero height.
-    base: [f64; 3],
+    pub(super) base: [f64; 3],
     /// The map direction of the model's x axis.
     axis: [f64; 2],
     scale: f64,
     /// The largest magnitude met on the way, `0` where nothing far out is
     /// subtracted but whole metres.
-    reach: f64,
+    pub(super) reach: f64,
     /// Why heights are not comparable, if they are not.
     heights: Option<String>,
 }
 
 impl Placement {
-    fn apply(&self, [x, y, z]: [f64; 3]) -> Vec3 {
+    /// Of coordinates that are the reference model's own, measured about
+    /// `origin`.
+    pub(super) fn about(origin: LocalOrigin) -> Self {
+        let [x, y] = origin.metres();
+        Self {
+            base: [x, y, 0.0],
+            axis: [1.0, 0.0],
+            scale: 1.0,
+            reach: x.abs().max(y.abs()),
+            heights: None,
+        }
+    }
+
+    pub(super) fn apply(&self, [x, y, z]: [f64; 3]) -> Vec3 {
         let [cos, sin] = self.axis;
         #[allow(clippy::float_cmp)] // As stated, the identity rounds nothing.
         if self.axis == [1.0, 0.0] && self.scale == 1.0 {
@@ -138,7 +152,7 @@ impl Placement {
     /// How far apart the two readings of a height lie, one scaling it with
     /// the plan and one not, for a body reaching `height` metres from the
     /// model's zero.
-    fn height_slack(&self, height: f64) -> f64 {
+    pub(super) fn height_slack(&self, height: f64) -> f64 {
         height * (1.0 / self.scale - 1.0).abs()
     }
 }
@@ -148,6 +162,11 @@ fn plan_system(city: &CityModel) -> Result<ReferenceSystem, String> {
     let name = city
         .reference_system()
         .ok_or("it states no coordinate reference system, so where it stands is unknown")?;
+    system_named(name)
+}
+
+/// The system `name` names, in easting and northing metres.
+pub(super) fn system_named(name: &str) -> Result<ReferenceSystem, String> {
     let system = ReferenceSystem::parse(name).ok_or_else(|| {
         format!("its coordinate reference system `{name}` names no EPSG code that can be read")
     })?;
@@ -184,16 +203,21 @@ fn one_height(
     }
 }
 
-/// Places `source` in the coordinates of `reference`, less `origin`.
-fn place(
+/// Why the heights of two sources are not surely in one system, and whether
+/// only a missing statement leaves it open; else that system's code, `None`
+/// where a source is compared with itself.
+pub(super) type OneHeight = Result<Option<u32>, (String, bool)>;
+
+/// How coordinates in the system `own` become those of `reference`, less
+/// `origin`, and whether their heights are in one system. `same` says that
+/// the coordinates are `reference`'s own.
+pub(super) fn on_map(
     session: &EvidenceSession,
     cities: &BTreeMap<SourceId, CityModel>,
-    (source, reference): (&SourceId, &SourceId),
+    (own, same): (&ReferenceSystem, bool),
+    reference: &SourceId,
     origin: LocalOrigin,
-    declared: bool,
-) -> Result<(Placement, PlacedSource), String> {
-    let city = &cities[source];
-    let own = plan_system(city)?;
+) -> Result<(Placement, OneHeight), String> {
     let other_plan = |plan: u32| {
         if plan == own.plan() {
             Ok(())
@@ -206,15 +230,15 @@ fn place(
         }
     };
     let [x, y] = origin.metres();
-    let (mut placement, heights) = if let Some(host) = cities.get(reference) {
+    if let Some(host) = cities.get(reference) {
         let system = plan_system(host).map_err(|why| format!("`{reference}`: {why}"))?;
         other_plan(system.plan())?;
-        let heights = if source == reference {
+        let heights = if same {
             // Its own heights are one system, whatever it is called.
             Ok(own.height())
         } else {
             let other = system.height().ok_or(HeightsUnknown::Unstated);
-            one_height(&own, other, reference).map(Some)
+            one_height(own, other, reference).map(Some)
         };
         let placement = Placement {
             base: [x, y, 0.0],
@@ -223,50 +247,74 @@ fn place(
             reach: 0.0,
             heights: None,
         };
-        (placement, heights)
-    } else {
-        let system = session
-            .service::<CoordinateSystemServiceHandle>()
-            .ok_or("no coordinate-system service states where the models stand")?
-            .coordinate_system(reference)
-            .map_err(|error| {
-                format!("the coordinate system of `{reference}` cannot be read: {error}")
-            })?;
-        let map = system.map().ok_or_else(|| {
-            format!("`{reference}` states no map conversion, so where it stands is unknown")
+        return Ok((placement, heights));
+    }
+    let system = session
+        .service::<CoordinateSystemServiceHandle>()
+        .ok_or("no coordinate-system service states where the models stand")?
+        .coordinate_system(reference)
+        .map_err(|error| {
+            format!("the coordinate system of `{reference}` cannot be read: {error}")
         })?;
-        let target = map
-            .target()
-            .and_then(ReferenceSystem::parse)
-            .ok_or_else(|| {
-                format!(
-                    "the map conversion of `{reference}` names {}",
-                    map.target().map_or_else(
-                        || "no reference system".into(),
-                        |name| format!("`{name}`, no EPSG code that can be read")
-                    )
+    let map = system.map().ok_or_else(|| {
+        format!("`{reference}` states no map conversion, so where it stands is unknown")
+    })?;
+    let target = map
+        .target()
+        .and_then(ReferenceSystem::parse)
+        .ok_or_else(|| {
+            format!(
+                "the map conversion of `{reference}` names {}",
+                map.target().map_or_else(
+                    || "no reference system".into(),
+                    |name| format!("`{name}`, no EPSG code that can be read")
                 )
-            })?;
-        other_plan(target.plan())?;
-        let conversion = MapPlacement::of(&system, None)
-            .map_err(|refusal| format!("`{reference}` cannot be placed on the map: {refusal}"))?;
-        let [east, north] = conversion.to_map([x, y]);
-        let [east_0, north_0, height] = conversion.offset_metres();
+            )
+        })?;
+    other_plan(target.plan())?;
+    let conversion = MapPlacement::of(&system, None)
+        .map_err(|refusal| format!("`{reference}` cannot be placed on the map: {refusal}"))?;
+    let [east, north] = conversion.to_map([x, y]);
+    let [east_0, north_0, height] = conversion.offset_metres();
+    let placement = Placement {
+        base: [east, north, height],
+        axis: conversion.x_axis(),
+        scale: conversion.scale(),
+        reach: [east_0, north_0, height, east, north, x, y]
+            .into_iter()
+            .fold(0.0, |most, value| most.max(value.abs())),
+        heights: None,
+    };
+    Ok((
+        placement,
+        one_height(own, map.heights(), reference).map(Some),
+    ))
+}
+
+/// Places `source` in the coordinates of `reference`, less `origin`.
+fn place(
+    session: &EvidenceSession,
+    cities: &BTreeMap<SourceId, CityModel>,
+    (source, reference): (&SourceId, &SourceId),
+    origin: LocalOrigin,
+    declared: bool,
+) -> Result<(Placement, PlacedSource), String> {
+    let city = &cities[source];
+    let own = plan_system(city)?;
+    let (mut placement, heights) = on_map(
+        session,
+        cities,
+        (&own, source == reference),
+        reference,
+        origin,
+    )?;
+    // Among city models nothing far out is subtracted but whole metres.
+    if !cities.contains_key(reference) {
         let reach = city
             .reach()
             .ok_or("its coordinates are out of the range measured in")?;
-        let placement = Placement {
-            base: [east, north, height],
-            axis: conversion.x_axis(),
-            scale: conversion.scale(),
-            reach: [east_0, north_0, height, east, north, x, y]
-                .into_iter()
-                .fold(reach, |most, value| most.max(value.abs())),
-            heights: None,
-        };
-        let heights = one_height(&own, map.heights(), reference).map(Some);
-        (placement, heights)
-    };
+        placement.reach = placement.reach.max(reach);
+    }
     let mut placed = PlacedSource {
         source: source.clone(),
         reference: reference.clone(),
@@ -337,6 +385,11 @@ impl Cities {
             placements,
             lod,
         }
+    }
+
+    /// The models, by their sources.
+    pub(super) fn models(&self) -> &BTreeMap<SourceId, CityModel> {
+        &self.models
     }
 
     pub(super) fn holds(&self, source: &SourceId) -> bool {

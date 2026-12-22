@@ -170,6 +170,15 @@ CLI output and exit codes are public automation contracts. Parse packages fail c
   (`terrain_kinds_read`) that no file supplies is the integrity warning
   `terrain-not-supplied`; its values are not evaluated, never measured
   against the other ground. `tests/terrain.rs` runs it end to end.
+- `check --point-cloud ACCURACY=FILE --point-cloud-in model|map` (#191,
+  `src/cloud.rs`) hands the clouds to the bridge
+  (`Options::with_point_clouds`) with the check's memory budget, only when
+  the plan reads one (`reads_point_clouds`) and never when bodies are meshed
+  again for BCF cameras. The accuracy and the frame are required: never
+  default either. What became of each is `geometry.point_clouds`; a cloud
+  not compared with is also an integrity warning.
+  `tests/point_cloud.rs` runs it end to end in all three formats, written by
+  the adapter's own test writers.
 - `check --threads N` runs the independent rules at once on more than one thread (`Runtime::with_rules_at_once`, #406) unless `--serial-rules`; the result is the same either way, and the determinism gate runs both.
 - `check --timings` prints each phase's time on stderr as it ends (`src/timings.rs`, `Stopwatch`; the bridge's phases through `Options::with_timings`; rules through `Runtime::with_rule_observer`, each timed from its own start by rule id, since rules at once interleave) and never changes the result or status; `tests/check.rs` pins it. Envelope declarations (`IsExternal` of every meshed object) are read on the first envelope membership request (`LazyEnvelope`), never eagerly: a ruleset without an envelope rule resolves none (the same test).
 - `check --stats` prints the reuse report on stderr at the end of each run (`src/stats.rs`, through `Runtime::with_derivation_observer`, #442): a `stats` header naming `stats::FIELDS`, then one tab-separated line per derivation kind or memo table. `--timings` prints no derivation lines; keep reuse in `--stats`. `tests/check.rs` (`with_geometry_stats_report_each_derivation_kind_outside_the_result`) pins the fields, not the timings, and that the result is byte-identical with and without it.

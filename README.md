@@ -25,6 +25,7 @@ There is deliberately no combined OpenBIM–Axiolid adapter. `axioval-ifc` maps 
 | `axioval-city` | City models as evidence: what the city-model adapters share |
 | `axioval-citygml` | Independent CityGML city-model source adapter |
 | `axioval-cityjson` | Independent CityJSON city-model source adapter |
+| `axioval-pointcloud` | Independent point cloud evidence adapter (LAS, LAZ, E57) |
 | `axioval-axiolid` | Independent Axiolid geometry evidence adapter |
 | `axioval-icdd` | ISO 21597-1 (ICDD) containers: a result with its models, rules and issues, linked, written and read |
 | `axioval-bcf` | BCF 2.1 and 3.0 issue archives from validation reports |

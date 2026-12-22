@@ -265,6 +265,8 @@ pub enum InputRole {
     Zones,
     /// A terrain surface beside the model.
     Terrain,
+    /// A scan the model's bodies were compared with.
+    PointCloud,
 }
 
 /// A file or package the run was given beside the models.

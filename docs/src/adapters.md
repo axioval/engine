@@ -668,6 +668,18 @@ kernel. A host that measures a city model reads the same bytes with
 `CityModel::shape`, each coordinate computed on decimals and rounded once; `axioval-host-ifc-axiolid` meshes them and places them beside
 the IFC models. See [City models beside a model](./city-models.md).
 
+## Point clouds
+
+`axioval-pointcloud` reads LAS, LAZ and E57 point clouds and measures bodies
+against them, as the engine's `PointCloudService`. It is a geometry adapter
+without objects: no session, no source, and no IFC crate or geometry kernel.
+A host opens each file (`PointCloudFile::open`), names the surfaces points
+are wanted near (`ScanIndexBuilder::near`, which takes the `BodySurface` any
+proximity service hands out), streams the points through its own placement
+into the builder, and registers the finished `ScanIndex`.
+`axioval-host-ifc-axiolid` does so with `Options::with_point_clouds`. See
+[Point clouds beside a model](./point-clouds.md).
+
 ## Axiolid
 
 `axioval-axiolid` supplies geometry evidence for any source capable of exposing Axiolid-compatible geometry handles. A proprietary CAD adapter can use it directly without importing OpenBIM or IFC.

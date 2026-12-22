@@ -1178,6 +1178,7 @@ mod path;
 mod plan_area;
 mod plan_region;
 mod plan_span;
+mod point_cloud;
 mod properties;
 mod proximity;
 pub mod reference_system;
@@ -1353,6 +1354,11 @@ pub use plan_region::ConvexPlanRegion;
 pub use plan_span::{
     CentrePlacement, PlanCentre, PlanLength, PlanRecess, PlanRecesses, PlanRectangle, PlanSection,
     PlanSpan, PlanSpanError, PlanSpanService, PlanSpanServiceHandle, RectangleOrientation,
+};
+pub use point_cloud::{
+    POINT_CLOUD_LOCATOR_PREFIX, POINT_CLOUD_VALUES, PointCloudError, PointCloudService,
+    PointCloudServiceHandle, ScanDistanceEvidence, ScanDistanceRequest, ScanSideEvidence,
+    ScanSideRequest, reads_point_clouds,
 };
 pub use properties::{
     CompletePropertyAbsenceEvidence, NameMatch, NamePattern, PropertyEnumeration,
@@ -1721,6 +1727,13 @@ impl Runtime {
     pub fn with_memory_budget(mut self, budget: Arc<MemoryBudget>) -> Self {
         self.memory_budget = Some(budget);
         self
+    }
+
+    /// The memory budget its runs admit heavy steps against, if it has one
+    /// ([`Self::with_memory_budget`]).
+    #[must_use]
+    pub fn memory_budget(&self) -> Option<&Arc<MemoryBudget>> {
+        self.memory_budget.as_ref()
     }
     /// Reports per-rule counts and status ([`Report::rules`]): how many
     /// objects each rule surely selected, how many it found or left not

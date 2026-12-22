@@ -2437,6 +2437,77 @@ const TERRAIN_UNPLACED: &str = "the terrain is in map coordinates and the object
 const TERRAIN_NO_OUTLINE: &str = "the outline's objects have no footprint the service can \
      measure, or none is selected";
 
+const SCAN_DIRECTION: MeasuredParameter = MeasuredParameter {
+    key: "direction",
+    kind: BODY_AXIS,
+    required: true,
+    default: None,
+    help: &en_de(
+        "The axis whose sides are compared: `across` or `along` the body's footprint, an axis \
+         of its placement (`own_x`, `own_y`, `own_z`) or a world axis. A side is every surface \
+         of the body whose outward normal lies within 45 degrees of it.",
+        "Die Achse, deren Seiten verglichen werden: quer (`across`) oder längs (`along`) zum \
+         Grundriss des Körpers, eine Achse seiner Platzierung (`own_x`, `own_y`, `own_z`) oder \
+         eine Weltachse. Eine Seite ist jede Fläche des Körpers, deren äußere Normale höchstens \
+         45 Grad von ihr abweicht.",
+    ),
+};
+
+const SCAN_SIDE: MeasuredParameter = MeasuredParameter {
+    key: "side",
+    kind: MeasuredParameterKind::Choice {
+        options: &["front", "back", "both", "seen"],
+    },
+    required: true,
+    default: None,
+    help: &en_de(
+        "Which sides are compared: the one facing along the axis (`front`), the one facing \
+         against it (`back`), each of the two (`both`), or those the scan has points of \
+         (`seen`), so a wall scanned from one room is judged by that side alone and nothing \
+         is said of the other.",
+        "Welche Seiten verglichen werden: die in Richtung der Achse (`front`), die ihr \
+         entgegen (`back`), beide (`both`) oder die, von denen der Scan Punkte hat (`seen`): \
+         Eine nur aus einem Raum gescannte Wand wird dann nach dieser Seite beurteilt, und \
+         über die andere wird nichts gesagt.",
+    ),
+};
+
+const SCAN_REACH: MeasuredParameter = MeasuredParameter {
+    key: "reach",
+    kind: MeasuredParameterKind::Length { minimum: 1.0e-6 },
+    required: true,
+    default: None,
+    help: &en_de(
+        "How far in front of or behind the side, in metres, a point is still taken as a point \
+         of it; at most half the distance to an opposite side. A surface farther off leaves \
+         the side without points.",
+        "Wie weit vor oder hinter der Seite, in Metern, ein Punkt noch als Punkt von ihr gilt; \
+         höchstens der halbe Abstand zu einer gegenüberliegenden Seite. Eine weiter entfernte \
+         Fläche lässt die Seite ohne Punkte.",
+    ),
+};
+
+const SCAN_SPACING: MeasuredParameter = MeasuredParameter {
+    key: "spacing",
+    kind: MeasuredParameterKind::Length { minimum: 1.0e-4 },
+    required: true,
+    default: None,
+    help: &en_de(
+        "How near, in metres along the side, a point must lie to a place for the place to \
+         count as scanned: about twice the scan's own point spacing there. The smaller it is, \
+         the narrower the interval and the denser the scan needed.",
+        "Wie nah, in Metern entlang der Seite, ein Punkt an einer Stelle liegen muss, damit \
+         sie als gescannt gilt: etwa das Doppelte des dortigen Punktabstands. Je kleiner, \
+         desto enger das Intervall und desto dichter der nötige Scan.",
+    ),
+};
+
+const SCAN_SERVICES: &[&str] = &["point-cloud", "proximity", "object-frame", "plan-span"];
+const SCAN_UNSUPPLIED: &str = "no point cloud is supplied, or one supplied could not be placed \
+     beside the model or takes more than the memory budget";
+const SCAN_NO_SIDE: &str = "no surface of the body faces the axis, its surfaces do not close, or \
+     the reach is more than half the distance to an opposite side";
+
 const SETBACK_FACTOR: MeasuredParameter = MeasuredParameter {
     key: "factor",
     kind: MeasuredParameterKind::Number { minimum: 0.0 },
@@ -6835,6 +6906,117 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
              `ramp-geometry` measures them before it judges any.",
             "Wie viele geneigte Läufe der Laufflächendienst an einer Rampe misst, wie \
              `ramp-geometry` sie misst, bevor es einen beurteilt.",
+        ),
+    },
+    MeasuredDescriptor {
+        name: "scan_coverage",
+        parameters: &[SCAN_DIRECTION, SCAN_SIDE, SCAN_REACH, SCAN_SPACING],
+        dimension: None,
+        services: SCAN_SERVICES,
+        exactness: MeasuredExactness::Measured,
+        subject: MeasuredSubject::Object,
+        not_evaluated: &[SCAN_UNSUPPLIED, SCAN_NO_SIDE, NO_GEOMETRY],
+        label: &en_de("Scanned share of a side", "Gescannter Anteil einer Seite"),
+        help: &en_de(
+            "The share of the object's side, from 0 to 1, that has a point of the scan within \
+             `spacing` along the side and `reach` in front of or behind it; of several sides \
+             the least. It says where the scan can be read, never that something is missing.",
+            "Der Anteil der Seite des Objekts, von 0 bis 1, an dem ein Punkt des Scans \
+             höchstens `spacing` entlang der Seite und `reach` vor oder hinter ihr liegt; von \
+             mehreren Seiten der kleinste. Er sagt, wo der Scan etwas aussagt, nie, dass etwas \
+             fehlt.",
+        ),
+    },
+    MeasuredDescriptor {
+        name: "scan_deviation",
+        parameters: &[
+            SCAN_DIRECTION,
+            SCAN_SIDE,
+            SCAN_REACH,
+            SCAN_SPACING,
+            MeasuredParameter {
+                key: "coverage",
+                kind: MeasuredParameterKind::Number { minimum: 0.0 },
+                required: false,
+                default: Some("1"),
+                help: &en_de(
+                    "The share of each side, from 0 to 1, that must be scanned; the deviation \
+                     is then of the scanned part. By default the whole side.",
+                    "Der Anteil jeder Seite, von 0 bis 1, der gescannt sein muss; die Abweichung \
+                     ist dann die des gescannten Teils. Ohne Angabe die ganze Seite.",
+                ),
+            },
+        ],
+        dimension: Some(QuantityDimension::Length),
+        services: SCAN_SERVICES,
+        exactness: MeasuredExactness::Measured,
+        subject: MeasuredSubject::Object,
+        not_evaluated: &[
+            SCAN_UNSUPPLIED,
+            "less of a side than `coverage` asks has points of the scan near it",
+            SCAN_NO_SIDE,
+            NO_GEOMETRY,
+        ],
+        label: &en_de("Deviation from the scan", "Abweichung vom Scan"),
+        help: &en_de(
+            "How far the object's side lies from the scanned surface, at the place of it that \
+             lies farthest off: an interval including the scan's stated accuracy and the gaps \
+             between its points. The upper bound is proven by the points; the lower one takes \
+             a surface near a scanned place to be scanned as densely as that place.",
+            "Wie weit die Seite des Objekts von der gescannten Fläche entfernt ist, an ihrer am \
+             weitesten entfernten Stelle: ein Intervall einschließlich der angegebenen \
+             Genauigkeit des Scans und der Lücken zwischen seinen Punkten. Die obere Grenze \
+             belegen die Punkte; die untere setzt voraus, dass eine Fläche nahe einer \
+             gescannten Stelle so dicht gescannt ist wie diese.",
+        ),
+    },
+    MeasuredDescriptor {
+        name: "scan_distance",
+        parameters: &[
+            MeasuredParameter {
+                key: "reach",
+                kind: MeasuredParameterKind::Length { minimum: 1.0e-6 },
+                required: true,
+                default: None,
+                help: &en_de(
+                    "How far from the body, in metres, points of the scan are looked for.",
+                    "Wie weit um den Körper, in Metern, nach Punkten des Scans gesucht wird.",
+                ),
+            },
+            MeasuredParameter {
+                key: "surroundings_spacing",
+                kind: MeasuredParameterKind::Length { minimum: 1.0e-4 },
+                required: false,
+                default: None,
+                help: &en_de(
+                    "The claim that everything within `reach` of the body was scanned with no \
+                     gap between points wider than this, in metres. Points cannot prove it; \
+                     without it the distance has no lower bound but 0, so a least distance is \
+                     never found kept.",
+                    "Die Zusicherung, dass alles im Umkreis `reach` des Körpers gescannt wurde, \
+                     ohne Lücken zwischen Punkten über diesem Maß, in Metern. Punkte können \
+                     das nicht belegen; ohne sie ist die untere Grenze des Abstands 0, ein \
+                     Mindestabstand wird also nie als eingehalten befunden.",
+                ),
+            },
+        ],
+        dimension: Some(QuantityDimension::Length),
+        services: &["point-cloud", "proximity"],
+        exactness: MeasuredExactness::Measured,
+        subject: MeasuredSubject::Object,
+        not_evaluated: &[
+            SCAN_UNSUPPLIED,
+            "the scan has no point within `reach` of the body, or too few for the spacing \
+             claimed",
+            NO_GEOMETRY,
+        ],
+        label: &en_de("Distance to the scan", "Abstand zum Scan"),
+        help: &en_de(
+            "The least distance between the object's body and anything scanned, 0 where \
+             something scanned lies in it: an interval including the scan's stated accuracy.",
+            "Der kleinste Abstand zwischen dem Körper des Objekts und irgendetwas Gescanntem, 0, \
+             wo etwas Gescanntes in ihm liegt: ein Intervall einschließlich der angegebenen \
+             Genauigkeit des Scans.",
         ),
     },
     plain!(

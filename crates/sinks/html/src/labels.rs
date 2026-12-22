@@ -166,5 +166,6 @@ pub fn input_role(role: InputRole) -> &'static str {
         InputRole::Relation => "Relation pairs",
         InputRole::Zones => "Context zones",
         InputRole::Terrain => "Terrain",
+        InputRole::PointCloud => "Point clouds",
     }
 }

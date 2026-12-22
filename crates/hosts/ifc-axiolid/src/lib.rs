@@ -199,12 +199,17 @@ use std::sync::{Arc, OnceLock};
 
 pub use axioval_city::LodChoice;
 pub use city::PlacedSource;
+pub use cloud::{
+    DEFAULT_POINT_CLOUD_REACH_METRES, PointCloudFrame, PointCloudInput, PointCloudRecord,
+    PointClouds,
+};
 pub use derived::{DEFAULT_TOLERANCE_METRES, DerivedMatch, MatchedBy, Matching, Unmatched};
 
 mod alignment;
 mod authored_faces;
 mod chain;
 mod city;
+mod cloud;
 mod derived;
 mod glazing;
 mod local_frame;
@@ -308,6 +313,11 @@ pub struct GeometryReport {
     /// both name (#192), in source order. One that could not be placed is
     /// not listed; its objects are unmeasured with the reason.
     pub placed_sources: Vec<PlacedSource>,
+    /// Every point cloud the bodies are compared with
+    /// ([`Options::with_point_clouds`], #191), in the order given: how many
+    /// points were kept, and why none is compared with where one could not
+    /// be placed or held.
+    pub point_clouds: Vec<PointCloudRecord>,
     /// Every object of a derived source superseded by its original
     /// ([`Options::with_derived_from`], #390), with how it was matched,
     /// sorted by the derived object.
@@ -350,9 +360,10 @@ pub fn service_types() -> Vec<(std::any::TypeId, &'static str)> {
         DerivedRelationshipServiceHandle, EnvelopeMembershipServiceHandle, FacadeAreaServiceHandle,
         FreeSpaceServiceHandle, GuardServiceHandle, LeafGlazingServiceHandle,
         LinearQuantityServiceHandle, LocalOrigins, MetricRoutingServiceHandle,
-        PlanAreaServiceHandle, PlanSpanServiceHandle, ProximityServiceHandle, ServiceWatch,
-        SightServiceHandle, SpaceServiceHandle, TriangleCountServiceHandle,
-        VerticalExtentServiceHandle, WalkabilityServiceHandle, WalkingSurfaceServiceHandle,
+        PlanAreaServiceHandle, PlanSpanServiceHandle, PointCloudServiceHandle,
+        ProximityServiceHandle, ServiceWatch, SightServiceHandle, SpaceServiceHandle,
+        TriangleCountServiceHandle, VerticalExtentServiceHandle, WalkabilityServiceHandle,
+        WalkingSurfaceServiceHandle,
     };
     vec![
         ServiceWatch::of::<ContactServiceHandle>(),
@@ -363,6 +374,7 @@ pub fn service_types() -> Vec<(std::any::TypeId, &'static str)> {
         ServiceWatch::of::<LinearQuantityServiceHandle>(),
         ServiceWatch::of::<PlanAreaServiceHandle>(),
         ServiceWatch::of::<PlanSpanServiceHandle>(),
+        ServiceWatch::of::<PointCloudServiceHandle>(),
         ServiceWatch::of::<TriangleCountServiceHandle>(),
         ServiceWatch::of::<VerticalExtentServiceHandle>(),
         ServiceWatch::of::<WalkingSurfaceServiceHandle>(),
@@ -670,6 +682,9 @@ pub struct Options {
     /// The level of detail the objects of city models are measured at, the
     /// highest each states unless chosen ([`Self::with_city_lod`]).
     pub city_lod: LodChoice,
+    /// The point clouds bodies are compared with
+    /// ([`Self::with_point_clouds`]), none by default.
+    pub point_clouds: Option<PointClouds>,
     /// Whether the geometry services keep what they built for later
     /// requests: the free-space service's placement scenes and obstacle
     /// footprints. On by default. Off only to show that no answer depends
@@ -710,6 +725,7 @@ impl Options {
             derived_tolerance_metres: DEFAULT_TOLERANCE_METRES,
             only: None,
             city_lod: LodChoice::Highest,
+            point_clouds: None,
             reuse: true,
         }
     }
@@ -750,6 +766,22 @@ impl Options {
     pub fn with_city_lod(self, lod: LodChoice) -> Self {
         Self {
             city_lod: lod,
+            ..self
+        }
+    }
+
+    /// The same, comparing bodies with the point clouds `clouds`: each is
+    /// placed beside the reference model, and the points near a body are
+    /// kept and served
+    /// ([`PointCloudServiceHandle`](axioval_engine::PointCloudServiceHandle)).
+    /// A cloud that cannot be placed, or whose points do not fit the memory
+    /// budget, leaves every comparison refused with the reason
+    /// ([`GeometryReport::point_clouds`]); a file that cannot be read is an
+    /// error of [`attach`].
+    #[must_use]
+    pub fn with_point_clouds(self, clouds: PointClouds) -> Self {
+        Self {
+            point_clouds: Some(clouds),
             ..self
         }
     }
@@ -1349,6 +1381,7 @@ pub fn attach(
         return Err("geometry needs a session over at least one source".into());
     }
     let cities = city::read(models)?;
+    let clouds = options.point_clouds.map(cloud::open).transpose()?;
     // The reference frame is the first source that has bytes: one without
     // cannot be in any frame. A city model is placed beside an IFC model,
     // never the other way round, so it is the reference only among its like.
@@ -1770,6 +1803,23 @@ pub fn attach(
     geometry = with_voids(geometry, &voids, &mut report);
     report.applied_openings.sort();
     clock.lap("geometry: compose wholes");
+    // Every body stands: the clouds' points near one are kept.
+    let scan = match clouds {
+        Some(clouds) => {
+            let beside = cloud::Beside {
+                session: &session,
+                cities: cities.models(),
+                reference: &source,
+                origin,
+                declared: options.declared_shared_frame,
+            };
+            let (service, records) = clouds.serve(&beside, &geometry, &objects)?;
+            report.point_clouds = records;
+            clock.lap("geometry: point clouds");
+            Some(service)
+        }
+        None => None,
+    };
     report.unmeasured.sort_by(|a, b| a.0.cmp(&b.0));
     open_surfaces.sort();
     let open_cities = std::mem::take(&mut report.model_data);
@@ -1820,6 +1870,10 @@ pub fn attach(
     let session = session
         .with_local_origins(origins)?
         .with_placed_sources(moved)?;
+    let session = match scan {
+        Some(scan) => session.with_host_service(scan, &snapshots)?,
+        None => session,
+    };
     let session = register(
         session,
         &snapshots,

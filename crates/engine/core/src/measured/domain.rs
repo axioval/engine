@@ -35,6 +35,7 @@ impl MeasuredName {
             | Self::Profile(call)
             | Self::SightDistance(call)
             | Self::Terrain(call)
+            | Self::Scan(call)
             | Self::Provided(call) => call.defined_for(),
         }
     }
@@ -62,6 +63,7 @@ impl MeasuredName {
             | Self::Profile(call)
             | Self::SightDistance(call)
             | Self::Terrain(call)
+            | Self::Scan(call)
             | Self::Provided(call) => call.name(),
         }
     }

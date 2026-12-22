@@ -50,9 +50,10 @@ fn geometry_services() -> Vec<(std::any::TypeId, &'static str)> {
         DerivedRelationshipServiceHandle, EnvelopeMembershipServiceHandle, FacadeAreaServiceHandle,
         FreeSpaceServiceHandle, GuardServiceHandle, LeafGlazingServiceHandle,
         LinearQuantityServiceHandle, LocalOrigins, MetricRoutingServiceHandle,
-        PlanAreaServiceHandle, PlanSpanServiceHandle, ProximityServiceHandle, ServiceWatch,
-        SightServiceHandle, SpaceServiceHandle, TerrainServiceHandle, TriangleCountServiceHandle,
-        VerticalExtentServiceHandle, WalkabilityServiceHandle, WalkingSurfaceServiceHandle,
+        PlanAreaServiceHandle, PlanSpanServiceHandle, PointCloudServiceHandle,
+        ProximityServiceHandle, ServiceWatch, SightServiceHandle, SpaceServiceHandle,
+        TerrainServiceHandle, TriangleCountServiceHandle, VerticalExtentServiceHandle,
+        WalkabilityServiceHandle, WalkingSurfaceServiceHandle,
     };
     vec![
         ServiceWatch::of::<AlignmentServiceHandle>(),
@@ -69,6 +70,7 @@ fn geometry_services() -> Vec<(std::any::TypeId, &'static str)> {
         ServiceWatch::of::<MetricRoutingServiceHandle>(),
         ServiceWatch::of::<PlanAreaServiceHandle>(),
         ServiceWatch::of::<PlanSpanServiceHandle>(),
+        ServiceWatch::of::<PointCloudServiceHandle>(),
         ServiceWatch::of::<ProximityServiceHandle>(),
         ServiceWatch::of::<SightServiceHandle>(),
         ServiceWatch::of::<SpaceServiceHandle>(),

@@ -137,6 +137,17 @@ benchmark) is its first consumer.
   city source refuses IFC relationships. `tests/city.rs` sweeps placements
   against distances computed on the map, open and warped bodies against the
   whole ones; `crates/apps/cli/tests/city.rs` runs it end to end.
+- Point clouds (`src/cloud.rs`, #191): `Options::with_point_clouds` opens the
+  files before anything is meshed and streams them once every body, whole and
+  void is registered, into `axioval-pointcloud`'s index of the points near a
+  body. On the map a cloud is placed by `city::on_map`, the rules of a city
+  model; without comparable heights not at all, since a deviation is one in
+  space. In the model's own coordinates it stands on the host's word only.
+  Its error is the stated accuracy plus what is read (the file's rounding,
+  the placement's, the height scale's two readings): never subtract from it,
+  never default it. One cloud not placed or held refuses every comparison;
+  never answer from the others alone. A cloud never adds an object, a source
+  or a finding.
 - One geometry set for every service (#450): `attach` builds the
   `AxiolidGeometry` completely (bodies, wholes, voids, exact bodies),
   then hands each service a clone of it, which shares every mesh. Never

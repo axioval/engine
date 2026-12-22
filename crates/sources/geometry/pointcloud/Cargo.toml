@@ -1,0 +1,27 @@
+[package]
+name = "axioval-pointcloud"
+description = "Point clouds (LAS, LAZ, E57) as geometry evidence for Axioval"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+# No IFC crate and no geometry kernel: a host hands the adapter the surfaces
+# of its bodies, and says where the clouds stand.
+[dependencies]
+axioval-engine.workspace = true
+e57.workspace = true
+foldhash.workspace = true
+laz.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+# The tests write their files with `e57` and `laz` themselves, LAS by hand.
+[dev-dependencies]
+axioval-ir.workspace = true
+
+[lints]
+workspace = true

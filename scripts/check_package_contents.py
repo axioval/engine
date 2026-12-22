@@ -32,6 +32,7 @@ EXPECTED = {
     "axioval-ifc",
     "axioval-ir",
     "axioval-mcs",
+    "axioval-pointcloud",
     "axioval-rules",
     "axioval-xlsx",
 }

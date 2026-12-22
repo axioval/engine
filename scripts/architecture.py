@@ -23,6 +23,7 @@ ADAPTER_CRATES = frozenset(
         "axioval-city",
         "axioval-citygml",
         "axioval-cityjson",
+        "axioval-pointcloud",
         "axioval-axiolid",
         "axioval-icdd",
         "axioval-bcf",
@@ -55,7 +56,9 @@ ADAPTER_SIDES: dict[str, tuple[str, ...]] = {
 # Source adapters that read a format of their own and need neither side: they
 # may depend on no IFC library and on no kernel, whatever a feature is called.
 # A host crate meets them with the others.
-SIDELESS_ADAPTERS = frozenset({"axioval-city", "axioval-citygml", "axioval-cityjson"})
+SIDELESS_ADAPTERS = frozenset(
+    {"axioval-city", "axioval-citygml", "axioval-cityjson", "axioval-pointcloud"}
+)
 
 # Narrow, per-crate allowances for a core crate that must read one external
 # format without adapting any source. Each entry names the exact dependencies

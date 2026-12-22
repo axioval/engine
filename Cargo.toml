@@ -44,6 +44,7 @@ axioval-city = { path = "crates/sources/semantic/city", version = "0.10.0" }
 axioval-citygml = { path = "crates/sources/semantic/citygml", version = "0.10.0" }
 axioval-cityjson = { path = "crates/sources/semantic/cityjson", version = "0.10.0" }
 axioval-axiolid = { path = "crates/sources/geometry/axiolid", version = "0.10.0" }
+axioval-pointcloud = { path = "crates/sources/geometry/pointcloud", version = "0.10.0" }
 axioval-icdd = { path = "crates/sources/assembly/icdd", version = "0.10.0" }
 axioval-bcf = { path = "crates/sinks/bcf", version = "0.10.0" }
 axioval-bcf-api = { path = "crates/sinks/bcf-api", version = "0.10.0" }
@@ -331,6 +332,10 @@ ifc-style = "0.7.0"
 ifc-systems = "0.6.2"
 regex = "1.11.2"
 sha2 = "0.11.0"
+# Point clouds: `laz` decompresses LAZ points (their LAS header and records
+# are read by the adapter), `e57` reads E57 files without unsafe code.
+laz = "0.14.0"
+e57 = "0.11.15"
 # ifcZIP archives and ICDD containers; deflate is the only compression method
 # they use. The ICDD reader holds an archive's entries to their local headers
 # and refuses duplicate names (`ZipArchive::validate_header_consistency`).
@@ -377,6 +382,10 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+opt-level = 2
+
+# Tests run every point and cell of generated clouds through it.
+[profile.dev.package.axioval-pointcloud]
 opt-level = 2
 
 [profile.release]

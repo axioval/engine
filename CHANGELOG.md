@@ -11,6 +11,22 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Added
 
+- Point clouds (LAS, LAZ, E57) as evidence of what was built, in the new
+  crate `axioval-pointcloud` (facade feature `pointcloud`) and never as
+  objects: `check --point-cloud ACCURACY=FILE --point-cloud-in model|map`.
+  Three measured values compare a modelled object with the scan:
+  `scan_deviation`, how far a side of it lies at the most from the scanned
+  surface; `scan_coverage`, how much of the side was scanned; and
+  `scan_distance`, the least distance to anything scanned. Each is an
+  interval from the stated accuracy and the density of the points around the
+  place measured; a place without points is not evaluated. A cloud stands in
+  the model's own coordinates on the caller's word, or is placed on the map as
+  a city model is. Its points near the model count against the memory budget.
+  The result's additive `geometry.point_clouds` records each file. New:
+  `PointCloudService` and its requests, `reads_point_clouds`,
+  `Runtime::memory_budget`, `Options::with_point_clouds`,
+  `GeometryReport::point_clouds` and `InputRole::PointCloud`
+  ([#191](https://github.com/axioval/engine/issues/191)).
 - `check --icdd FILE` and `compare --icdd FILE` write the result as one ICDD
   container (ISO 21597-1): the JSON result, the BCF issues, the models and
   the rule packages, with every finding linked to its IFC objects by

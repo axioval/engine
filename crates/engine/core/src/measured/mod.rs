@@ -38,6 +38,7 @@ mod levels;
 mod own_axes;
 mod profile;
 pub(crate) mod provider;
+mod scan;
 mod section;
 mod sight_distance;
 mod space;
@@ -109,6 +110,8 @@ pub(crate) enum MeasuredName {
     SightDistance(MeasuredCall),
     /// A height above the terrain, or the mean terrain height.
     Terrain(MeasuredCall),
+    /// How the body lies to the scanned surface of a point cloud.
+    Scan(MeasuredCall),
     /// A value a registered provider measures.
     Provided(MeasuredCall),
 }
@@ -162,6 +165,7 @@ pub(crate) fn measured_by_core(name: &str) -> bool {
         || profile::NAMES.contains(&name)
         || sight_distance::NAMES.contains(&name)
         || terrain::NAMES.contains(&name)
+        || scan::NAMES.contains(&name)
 }
 
 /// Parses a name in the measured set through the registry
@@ -223,6 +227,10 @@ fn of_call(call: MeasuredCall) -> Result<MeasuredName, String> {
         name if terrain::NAMES.contains(&name) => {
             terrain::validate(&call)?;
             MeasuredName::Terrain(call)
+        }
+        name if scan::NAMES.contains(&name) => {
+            scan::validate(&call)?;
+            MeasuredName::Scan(call)
         }
         ANGLE_TO | BEARING | SKEW => {
             let steps = match call.argument("path") {
@@ -624,6 +632,7 @@ pub(crate) struct Measures {
     coordinates: Option<CoordinateSystemServiceHandle>,
     alignments: Option<crate::alignment::AlignmentServiceHandle>,
     terrain: Option<crate::terrain::TerrainServiceHandle>,
+    clouds: Option<crate::point_cloud::PointCloudServiceHandle>,
     /// The local frames sources are measured in (#372).
     origins: crate::LocalOrigins,
     host: Option<PropertyResolutionServiceHandle>,
@@ -662,6 +671,9 @@ impl Measures {
                 .cloned(),
             terrain: services
                 .peek::<crate::terrain::TerrainServiceHandle>()
+                .cloned(),
+            clouds: services
+                .peek::<crate::point_cloud::PointCloudServiceHandle>()
                 .cloned(),
             origins: services
                 .peek::<crate::LocalOrigins>()
@@ -1066,6 +1078,7 @@ impl Measures {
             MeasuredName::Profile(call) => self.along_profile(call, object),
             MeasuredName::SightDistance(call) => self.sight_distance(call, object),
             MeasuredName::Terrain(call) => self.terrain_measure(call, object),
+            MeasuredName::Scan(call) => self.scan_measure(call, object),
             MeasuredName::Provided(call) => self.provided(call, object),
         }
     }

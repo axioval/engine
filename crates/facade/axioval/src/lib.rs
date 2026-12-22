@@ -12,7 +12,8 @@
 //! of several adapters come from the host layer: `ifc_geometry` (feature
 //! `ifc-geometry`) meshes IFC bodies and registers them as the Axiolid
 //! geometry services of an IFC session, with city models
-//! (features `citygml` and `cityjson`) placed beside them.
+//! (features `citygml` and `cityjson`) placed beside them and its bodies
+//! compared with point clouds (feature `pointcloud`).
 #![forbid(unsafe_code)]
 
 pub use axioval_engine as engine;
@@ -45,6 +46,8 @@ pub use axioval_icdd as icdd;
 pub use axioval_ifc as ifc;
 #[cfg(feature = "mcs")]
 pub use axioval_mcs as mcs;
+#[cfg(feature = "pointcloud")]
+pub use axioval_pointcloud as pointcloud;
 #[cfg(feature = "xlsx")]
 pub use axioval_xlsx as xlsx;
 

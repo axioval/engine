@@ -21,6 +21,8 @@ axioval-ifc.workspace = true
 axioval-city.workspace = true
 axioval-citygml.workspace = true
 axioval-cityjson.workspace = true
+# Point clouds the bodies are compared with (#191).
+axioval-pointcloud.workspace = true
 axioval-axiolid.workspace = true
 axiolid-contracts.workspace = true
 # The rings a profile flattens to and their certified deviation, which

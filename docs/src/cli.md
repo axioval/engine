@@ -93,6 +93,7 @@ axioval check --model building.ifc[:DISCIPLINE] [--model other.ifc[:DISCIPLINE] 
   [--zones [ACCURACY=]FILE ...] \
   [--terrain KIND@ACCURACY=FILE[#SURFACE] ... --terrain-in model|map] \
   [--geometry [--no-exact-boundaries] [--mesh-all]] [--locate storeys|containers|geometry] \
+  [--point-cloud ACCURACY=FILE ... --point-cloud-in model|map [--point-cloud-reach METRES]] \
   [--rule-status] [--rule-timings] [--timings] [--stats] [--threads N] [--serial-rules] \
   [--memory-budget SIZE] \
   [--report result.json] \
@@ -356,6 +357,37 @@ The result's additive `terrain_files` records each surface supplied:
   { "terrain": "original", "file": "dgm.xml", "surface": "Existing",
     "sha256": "4be1…", "accuracy_metres": 0.05, "frame": "map",
     "crs": "EPSG:25832", "points": 1250, "triangles": 2396 }
+]
+```
+
+### Point clouds beside the model
+
+`--point-cloud 0.006=scan.e57 --point-cloud-in model` supplies a scan (LAS,
+LAZ or E57) the model's bodies are compared with, with `--geometry`; see
+[Point clouds beside a model](./point-clouds.md). The argument states the
+farthest, in metres, any point may lie from the surface it was scanned on,
+which no file states. Repeat it for several files of one scan.
+`--point-cloud-in` is required with it: the first model's own coordinates
+(`model`), or the map the first model and each file name (`map`).
+`--point-cloud-reach` is how far from a body points are kept, 0.5 m unless
+given.
+
+A file that cannot be read stops the check with status 1, writing nothing; an
+argument without a positive accuracy, or without `--point-cloud-in`, is a
+usage error (status 2). A cloud that cannot be placed, or whose points near
+the model pass the memory budget, leaves every value read against the scan
+not evaluated and is listed in `integrity` as `point-cloud-not-compared`.
+Rules reading a scan where none is supplied give the warning
+`point-cloud-not-supplied`, and a cloud no rule reads is not read either
+(`point-cloud-not-read`).
+
+The result's additive `geometry.point_clouds` records each file:
+
+```json
+"point_clouds": [
+  { "file": "scan.e57", "format": "E57", "sha256": "9c0f…",
+    "accuracy_metres": 0.006, "points": 48210377, "skipped": 120411,
+    "kept": 30118902, "plan_system": 25832, "height_system": 7837 }
 ]
 ```
 

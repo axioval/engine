@@ -507,6 +507,11 @@ pub struct GeometryRecord {
     /// when there is none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub placed_sources: Vec<PlacedSourceRecord>,
+    /// Point clouds the bodies were compared with (`--point-cloud`, #191).
+    /// Additive: absent in results saved before it existed, and when there
+    /// is none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub point_clouds: Vec<PointCloudRecord>,
     /// Every object of a `--derived-from` model superseded by its original
     /// (#390), with how it was matched (`by-id`, `by-geometry`); the
     /// report's `superseded` gives the reason. Additive: absent in results
@@ -543,6 +548,39 @@ pub struct PlacedSourceRecord {
     /// Why the heights are not compared, or were only as declared.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heights: Option<String>,
+}
+
+/// One point cloud supplied to compare bodies with.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct PointCloudRecord {
+    /// Its file name.
+    pub file: String,
+    /// `LAS`, `LAZ` or `E57`.
+    pub format: String,
+    /// The SHA-256 of its bytes.
+    pub sha256: String,
+    /// The accuracy stated, in metres.
+    pub accuracy_metres: f64,
+    /// How many points the file says it holds.
+    pub points: u64,
+    /// Points left out as the file marks them: noise, withheld, synthetic or
+    /// invalid.
+    pub skipped: u64,
+    /// Points near a body, which were kept.
+    pub kept: u64,
+    /// The EPSG code of the plan system it was placed by; absent for one in
+    /// the model's own coordinates.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan_system: Option<u32>,
+    /// The EPSG code of the height system both name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height_system: Option<u32>,
+    /// Why its heights were comparable only as declared.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heights: Option<String>,
+    /// Why nothing was compared with it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refused: Option<String>,
 }
 
 /// An object of a derived model superseded by its original.

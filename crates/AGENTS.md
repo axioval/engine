@@ -39,6 +39,9 @@ new sibling directory — nothing outside it changes.
 - `semantic/citygml` (`axioval-citygml`) and `semantic/cityjson`
   (`axioval-cityjson`) — CityGML and CityJSON city models read into it.
 - `geometry/axiolid` (`axioval-axiolid`) — Axiolid geometry adapter.
+- `geometry/pointcloud` (`axioval-pointcloud`) — LAS, LAZ and E57 point
+  clouds, and bodies measured against them; evidence without objects, no IFC
+  crate and no kernel (`SIDELESS_ADAPTERS`).
 - `assembly/icdd` (`axioval-icdd`) — ISO 21597-1 containers, read and
   written: a report's container and its links, the project assembly in one
   and the `icdd` export profile. Reader and writer are one crate, because
@@ -116,12 +119,14 @@ for a combined adapter.
 - `ifc-axiolid` (`axioval-host-ifc-axiolid`) — the IFC→Axiolid geometry
   bridge (`attach`): IFC bodies meshed and registered as the Axiolid
   geometry services of an IFC session, and CityJSON models placed beside
-  them through the map (`src/city.rs`).
+  them through the map (`src/city.rs`), and point clouds compared with the
+  bodies (`src/cloud.rs`).
 
 ## facade/ and apps/
 
 - `axioval` — feature-gated facade. One feature per source adapter or sink,
-  named for the format or library it adapts (`ifc`, `citygml`, `cityjson`, `axiolid`, `icdd`, `bcf`,
+  named for the format or library it adapts (`ifc`, `citygml`, `cityjson`,
+  `axiolid`, `pointcloud`, `icdd`, `bcf`,
   `bcf-api`, `bcf-snapshot`, `xlsx`, `html`), and one per host crate, named
   for what it gives a host (`ifc-geometry`).
 - `cli` (`axioval-cli`) — command-line frontend; takes the geometry bridge

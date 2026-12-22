@@ -24,6 +24,7 @@
 - [Context zones](./context-zones.md)
 - [Terrain as context](./terrain.md)
 - [City models beside a model](./city-models.md)
+- [Point clouds beside a model](./point-clouds.md)
 - [Setback areas](./setbacks.md)
 - [Expressions](./expressions.md)
 - [Capability templates](./templates.md)

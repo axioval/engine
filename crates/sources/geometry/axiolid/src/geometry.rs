@@ -86,6 +86,9 @@ struct GeometryData {
     /// The voids of bodiless objects ([`Self::with_void`]): each mesh and
     /// its chord deviation (`None` when exact), or why it is unmeasured.
     voids: BTreeMap<ObjectId, Result<(TriMesh, Option<f64>), String>>,
+    /// The bodies whose heights are not comparable with the others'
+    /// ([`Self::with_plan_bodies`]), a set of their own.
+    plan_bodies: Option<AxiolidGeometry>,
     /// The objects the host left out ([`Self::with_left_out`]), shared by
     /// every copy.
     left_out: Option<Arc<LeftOut>>,
@@ -277,6 +280,40 @@ impl AxiolidGeometry {
     #[must_use]
     pub fn left_out(&self) -> Option<LeftOutWatch> {
         self.data.left_out.clone().map(LeftOutWatch)
+    }
+
+    /// Registers the bodies of objects the host placed in plan but not in
+    /// height, because their source's height reference is another one or
+    /// unknown (#192), as a set of their own: its meshes' plan coordinates
+    /// are this set's, their elevations are in the other reference.
+    ///
+    /// Each of these objects must be declared unmeasured here
+    /// ([`Self::with_unmeasured`], [`Self::with_unmeasured_void`]) with that
+    /// reason, so every measurement that could need a height refuses it.
+    /// Only the proximity service's plan distances read this set: how far
+    /// two bodies stand apart in plan depends on no elevation.
+    #[must_use]
+    pub fn with_plan_bodies(mut self, bodies: AxiolidGeometry) -> Self {
+        self.data_mut().plan_bodies = Some(bodies);
+        self
+    }
+
+    /// The set placed in plan alone ([`Self::with_plan_bodies`]).
+    pub(crate) fn plan_bodies(&self) -> Option<&AxiolidGeometry> {
+        self.data.plan_bodies.as_ref()
+    }
+
+    /// Whether this set describes `object`'s body or void at all.
+    fn describes(&self, object: &ObjectId) -> bool {
+        self.data.meshes.contains_key(object) || self.data.voids.contains_key(object)
+    }
+
+    /// The set a plan distance reads `object` from: the one placed in plan
+    /// alone where it holds the object, this one otherwise.
+    pub(crate) fn in_plan(&self, object: &ObjectId) -> &Self {
+        self.plan_bodies()
+            .filter(|bodies| bodies.describes(object))
+            .unwrap_or(self)
     }
 
     /// Notes a question about `object` on the left-out watch.
@@ -1380,8 +1417,9 @@ impl AxiolidGeometry {
         if first == second {
             return false;
         }
-        let first_pieces = self.pieces(first);
-        let second_pieces: BTreeSet<&ObjectId> = self.pieces(second).into_iter().collect();
+        let first_pieces = self.in_plan(first).pieces(first);
+        let second_pieces: BTreeSet<&ObjectId> =
+            self.in_plan(second).pieces(second).into_iter().collect();
         // A part is its own only piece and an inner whole's pieces are among
         // the outer whole's, so one common piece decides every case.
         first_pieces

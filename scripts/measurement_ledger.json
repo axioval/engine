@@ -246,7 +246,7 @@
         "distance_items"
       ]
     },
-    "distance::read::bounds": {
+    "distance::read::bounds_in_plan": {
       "count": 1,
       "searchOnly": "candidate-filter",
       "reason": "the bounding boxes only propose the objects near enough to measure"
@@ -589,6 +589,11 @@
       "count": 1,
       "searchOnly": "candidate-filter",
       "reason": "the bounding boxes only propose the objects near enough to measure"
+    },
+    "pairs::prepare_among::bounds_in_plan": {
+      "count": 1,
+      "searchOnly": "candidate-filter",
+      "reason": "the plan boxes only propose the objects near enough to measure in plan"
     },
     "parking_bay::centre_angle::asin": {
       "count": 1,

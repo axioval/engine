@@ -2263,6 +2263,17 @@ pub trait ProximityService: Send + Sync + 'static {
     /// The extent of one object's measured geometry.
     // gate: measures length
     fn bounds(&self, object: &ObjectId) -> Result<ObjectBounds, ProximityError>;
+    /// The extent of one object's measured geometry in plan alone, for a
+    /// broad phase of plan distances: its heights mean nothing.
+    ///
+    /// The default is [`Self::bounds`]. A service that knows where a body
+    /// stands in plan but not how high (one from a source with another
+    /// height reference) refuses [`Self::bounds`] and answers here, and
+    /// measures only plan distances of it.
+    // gate: measures length
+    fn bounds_in_plan(&self, object: &ObjectId) -> Result<ObjectBounds, ProximityError> {
+        self.bounds(object)
+    }
     /// Boxes whose union surely holds `object`'s true body, never empty: a
     /// measured body's enclosing box, or, for a body that could not be
     /// measured, the bound the host certified for it.
@@ -2478,6 +2489,11 @@ impl ProximityServiceHandle {
     }
     pub fn bounds(&self, object: &ObjectId) -> Result<ObjectBounds, ProximityError> {
         crate::timing::host("proximity", || self.service.bounds(object))
+    }
+    /// The object's extent in plan, its heights without meaning
+    /// ([`ProximityService::bounds_in_plan`]).
+    pub fn bounds_in_plan(&self, object: &ObjectId) -> Result<ObjectBounds, ProximityError> {
+        crate::timing::host("proximity", || self.service.bounds_in_plan(object))
     }
     /// Boxes whose union surely holds the object's true body, measured or
     /// not ([`ProximityService::enclosing_boxes`]). None at all holds

@@ -22,6 +22,10 @@ All notable changes are documented here. This project follows Semantic Versionin
   `UnavailableIcddContainerReader` and
   `ICDDAssemblyError::IntegrationUnavailable` are gone
   ([#200](https://github.com/axioval/engine/issues/200)).
+- A map conversion whose scale only converts units, such as 0.001 from a
+  model in millimetres to a map in metres, places context zones, the terrain
+  and city models; it was refused before
+  ([#192](https://github.com/axioval/engine/issues/192)).
 - `axioval:capability.reach-overlap`: objects whose reaches overlap in plan
   keep a least difference in elevation, such as tower cranes whose jibs
   cross. A reach is the disc of a stated radius about the placement point,

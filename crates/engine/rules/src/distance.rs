@@ -1202,8 +1202,9 @@ impl Extent {
                 "proximity service is not registered".into(),
             )));
         };
+        // Swings and discs are measured in plan alone.
         let bounds = service
-            .bounds(object)
+            .bounds_in_plan(object)
             .map_err(|error| (reason(error), error.to_string()))?;
         if bounds.object() != object {
             return Err(Unread::Unavailable((

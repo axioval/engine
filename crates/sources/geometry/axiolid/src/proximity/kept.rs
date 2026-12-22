@@ -111,6 +111,7 @@ impl VolumeKey {
         let view = AxiolidProximityService {
             geometry: self.geometry.0.clone(),
             voids: self.voids,
+            plan: false,
         };
         view.pieces_volume(&self.geometry.0.pieces(&self.object))
     }

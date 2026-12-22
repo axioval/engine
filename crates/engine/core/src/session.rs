@@ -245,6 +245,12 @@ pub enum EvidenceSessionError {
     /// and cycles are refused, never resolved.
     #[error("superseding object is superseded itself: {0}")]
     SupersessionChain(ObjectId),
+    /// A source is placed in one that is placed itself, or in itself.
+    #[error("source `{0}` is placed in another one and cannot hold a placed source")]
+    PlacementChain(SourceId),
+    /// A source is placed in a session without a coordinate-system service.
+    #[error("the session has no coordinate-system service to place a source through")]
+    NoCoordinateSystems,
     /// A supersession states no reason.
     #[error("supersession of {0} states no reason")]
     BlankSupersessionReason(ObjectId),
@@ -756,6 +762,47 @@ impl EvidenceSession {
                 .replace(frames.in_local_frames(origins.clone()));
         }
         self.services.register(origins)?;
+        Ok(self)
+    }
+
+    /// Declares that the host placed the geometry of each source `placed`
+    /// names in the model coordinates of another source of the session,
+    /// through both sources' stated references to one map (#192).
+    ///
+    /// The host's geometry services must already state those sources'
+    /// bodies there. From then on the session answers such a source's
+    /// coordinate system with the other's, so what compares its measured
+    /// positions with a map (context zones, the terrain) reads them where
+    /// they are. Without any nothing changes.
+    ///
+    /// # Errors
+    ///
+    /// A source the session does not hold, one placed in itself or in a
+    /// placed one, or a session without a coordinate-system service.
+    pub fn with_placed_sources(
+        mut self,
+        placed: BTreeMap<SourceId, SourceId>,
+    ) -> Result<Self, EvidenceSessionError> {
+        if placed.is_empty() {
+            return Ok(self);
+        }
+        for (source, host) in &placed {
+            if let Some(unknown) = [source, host]
+                .into_iter()
+                .find(|source| !self.snapshots.contains_key(*source))
+            {
+                return Err(EvidenceSessionError::UnknownSource(unknown.clone()));
+            }
+            if placed.contains_key(host) {
+                return Err(EvidenceSessionError::PlacementChain(host.clone()));
+            }
+        }
+        let service = self
+            .services
+            .get::<crate::CoordinateSystemServiceHandle>()
+            .cloned()
+            .ok_or(EvidenceSessionError::NoCoordinateSystems)?;
+        self.services.replace(service.placed_in(placed));
         Ok(self)
     }
 

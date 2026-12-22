@@ -1180,6 +1180,7 @@ mod plan_region;
 mod plan_span;
 mod properties;
 mod proximity;
+pub mod reference_system;
 mod refinement;
 mod relations;
 mod relationships;
@@ -1245,8 +1246,8 @@ pub use context_zones::{
 };
 pub use coordinate_system::{
     CoordinateFrame, CoordinateSystemError, CoordinateSystemService, CoordinateSystemServiceHandle,
-    MAP_SCALE_TOLERANCE, MapConversion, MapPlacement, MapPlacementRefusal, SitePlacement,
-    SourceCoordinateSystem, same_reference_system,
+    HeightsUnknown, MAP_SCALE_TOLERANCE, MapConversion, MapPlacement, MapPlacementRefusal,
+    SitePlacement, SourceCoordinateSystem, same_reference_system,
 };
 pub use corridor_end::{CorridorEnd, CorridorEndRequest, CorridorEnds, EndWall, WallContact};
 pub use coverage::{CoverageEvidence, CoverageRequest, EffectMeets, EffectReach, Participant};
@@ -1370,6 +1371,7 @@ pub use proximity::{
     SurfaceDistanceEvidence, SurfaceDistanceRequest, VerticalDirection, VerticalSurfaces,
     VolumeInterval, WITNESS_ROUNDING_METRES,
 };
+pub use reference_system::ReferenceSystem;
 pub use refinement::{
     Deviation, LocationMethod, LocationPolicy, OutcomeRefiner, Refining, RuleRefinement,
     report_severity,

@@ -334,8 +334,9 @@ the transform is established:
   name (EPSG codes compared by their number);
 - the map unit is known exactly;
 - the source's world frame is stated as the identity;
-- the conversion's scale is within 0.001 of one, so it cannot hold a unit
-  conversion.
+- the conversion's scale is within 0.001 of one, as stated or with the
+  conversion between the model's and the map's units taken out (0.001 from
+  millimetres to metres).
 
 Otherwise the value reading the zone is not evaluated, naming what is
 missing; a zone is never placed by a guess. A placed zone's accuracy grows

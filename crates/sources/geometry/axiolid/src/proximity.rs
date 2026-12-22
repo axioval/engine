@@ -201,6 +201,9 @@ pub struct AxiolidProximityService {
     /// Whether a bodiless object's registered void is measured as the
     /// solid of that void ([`Self::measuring_voids`]).
     voids: bool,
+    /// Whether the bodies placed in plan alone are measured
+    /// ([`AxiolidGeometry::with_plan_bodies`]): only for a plan distance.
+    plan: bool,
 }
 
 // What the service measures of one body for every pair it is in (its
@@ -215,6 +218,7 @@ impl AxiolidProximityService {
         Self {
             geometry,
             voids: false,
+            plan: false,
         }
     }
 
@@ -225,6 +229,7 @@ impl AxiolidProximityService {
         Self {
             geometry,
             voids: false,
+            plan: false,
         }
     }
 
@@ -242,16 +247,38 @@ impl AxiolidProximityService {
         Self {
             geometry: self.geometry.clone(),
             voids: true,
+            plan: self.plan,
+        }
+    }
+
+    /// The view a plan distance is measured through, reading the bodies
+    /// placed in plan alone too; `None` where there are none, or in that
+    /// view itself.
+    fn in_plan(&self) -> Option<Self> {
+        (!self.plan && self.geometry.plan_bodies().is_some()).then(|| Self {
+            geometry: self.geometry.clone(),
+            voids: self.voids,
+            plan: true,
+        })
+    }
+
+    /// The set `object`'s body is read from.
+    fn set(&self, object: &ObjectId) -> &AxiolidGeometry {
+        if self.plan {
+            self.geometry.in_plan(object)
+        } else {
+            &self.geometry
         }
     }
 
     /// How faithfully an object's measured mesh represents it: its void's
     /// in the view measuring voids, its body's otherwise.
     pub(crate) fn fidelity(&self, object: &ObjectId) -> Result<GeometryFidelity, ProximityError> {
-        if self.voids && self.geometry.void(object).is_some() {
-            return self.geometry.void_fidelity(object);
+        let geometry = self.set(object);
+        if self.voids && geometry.void(object).is_some() {
+            return geometry.void_fidelity(object);
         }
-        self.geometry.fidelity(object)
+        geometry.fidelity(object)
     }
 
     /// One closed body's enclosed volume, widened by its tessellation band,
@@ -507,8 +534,9 @@ impl AxiolidProximityService {
     /// measuring voids, with the index the check builds of it once
     /// ([`bodies::IndexedBodies`], #408).
     pub(crate) fn body(&self, object: &ObjectId) -> Result<Body<'_>, ProximityError> {
-        let key = bodies::BodyKey::new(&self.geometry, object, self.voids);
-        let mesh = key.mesh(&self.geometry)?;
+        let geometry = self.set(object);
+        let key = bodies::BodyKey::new(geometry, object, self.voids);
+        let mesh = key.mesh(geometry)?;
         Ok(Body {
             mesh,
             indexed: bodies::indexed(&key)?,
@@ -2622,6 +2650,14 @@ impl ProximityService for AxiolidProximityService {
         ObjectBounds::try_new(object.clone(), body.soup.bounds, self.fidelity(object)?)
     }
 
+    /// The mesh's box, of a body placed in plan alone too.
+    fn bounds_in_plan(&self, object: &ObjectId) -> Result<ObjectBounds, ProximityError> {
+        match self.in_plan() {
+            Some(plan) => plan.bounds(object),
+            None => self.bounds(object),
+        }
+    }
+
     /// An unmeasured body's certified boxes; any other's enclosing box.
     fn enclosing_boxes(&self, object: &ObjectId) -> Result<Vec<Bounds3>, ProximityError> {
         match self.geometry.certified_boxes(object) {
@@ -2917,6 +2953,9 @@ impl ProximityService for AxiolidProximityService {
         &self,
         request: &RegionDistanceRequest,
     ) -> Result<RegionDistanceEvidence, ProximityError> {
+        if let Some(plan) = self.in_plan() {
+            return plan.measure_region_distance(request);
+        }
         let counterpart = request.counterpart();
         let body = self.body(counterpart)?;
         let fidelity = self.fidelity(counterpart)?;
@@ -3029,6 +3068,11 @@ impl ProximityService for AxiolidProximityService {
         &self,
         request: &ProximityRequest,
     ) -> Result<ProjectedDistanceEvidence, ProximityError> {
+        if request.projection() == ProximityProjection::Horizontal
+            && let Some(plan) = self.in_plan()
+        {
+            return plan.measure_distance(request);
+        }
         let subject = self.body(request.subject())?;
         let counterpart = self.body(request.counterpart())?;
         let fidelity = self

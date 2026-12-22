@@ -372,7 +372,9 @@ impl IfcCoordinateSystem {
             [resolved.x_axis_direction.0, resolved.x_axis_direction.1],
             scale,
             Some(resolved.map_unit.metres_per_unit),
-        )?;
+        )?
+        .with_height_reference(resolved.target_crs.vertical_datum.clone())
+        .with_source_unit(resolved.project_unit.metres_per_unit);
         Ok((
             id,
             if resolved.declared_map_unit().is_none() {

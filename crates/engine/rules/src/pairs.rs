@@ -216,7 +216,14 @@ pub(crate) fn prepare_among<'a>(
         if bounds.contains_key(&object.id) || unmeasurable.contains(&object.id) {
             continue;
         }
-        match service.bounds(&object.id) {
+        // A plan distance needs no height, which a body from a source with
+        // another height reference lacks (#192).
+        let extent = if projection == ProximityProjection::Horizontal {
+            service.bounds_in_plan(&object.id)
+        } else {
+            service.bounds(&object.id)
+        };
+        match extent {
             Ok(extent) if extent.object() == &object.id => {
                 bounds.insert(&object.id, extent);
             }

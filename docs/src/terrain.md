@@ -117,7 +117,7 @@ bounding box. A model point is placed on a map surface through its
 source's stated map conversion (`MapPlacement`, which context zones
 share), and every refusal to place it (no conversion, an inexact map unit,
 a world frame not stated as the identity, a scale more than 0.1 % from
-one, another named reference system) leaves the value not evaluated.
+one that is no conversion between the units, another named reference system) leaves the value not evaluated.
 
 The [setback values](./setbacks.md) read a wall's height above the terrain
 through `above_terrain`, so the terrain's accuracy widens their depth and

@@ -1370,3 +1370,9 @@ every object and makes the host check again with every body (#448). Add
 the note to every new reader; a service keeping its own copy of objects
 (voids, spaces, portals) is watched by the host through the registry
 instead. `tests/left_out.rs` pins it.
+- `AxiolidGeometry::with_plan_bodies` (#192) holds bodies whose heights are
+  not comparable with the others' as a set of their own; each is also declared
+  unmeasured in the main set. Only the proximity service's horizontal and
+  region distances and `bounds_in_plan` read it (`in_plan`); a new
+  measurement may only where no elevation can change its answer
+  (`tests/plan_bodies.rs`).

@@ -717,17 +717,19 @@ fn a_wall_with_cut_ends_is_read_along_each_faces_own_length() {
     for plan in [&stepped[..], &recess, &thinner, &tapered, &wedge] {
         let refused = read(plan, whole).unwrap_err();
         assert!(
-            refused.contains("model/w is not a straight wall of one thickness"),
+            refused.contains("model/w is not a straight wall of one thickness")
+                || refused.contains("model/w is neither a flat slab nor a wall")
+                    && refused.contains("its long sides are not parallel"),
             "{plan:?}: {refused}"
         );
     }
 }
 
 /// How far the sweep's coordinates are moved, in metres.
-const NOISES: [f64; 1] = [0.0];
+const NOISES: [f64; 3] = [0.0, 5e-9, 5e-8];
 
 /// Where the sweep's models lie.
-const PLACES: [[f64; 3]; 2] = [[0.0; 3], [37.0, -12.0, 3.1]];
+const PLACES: [[f64; 3]; 3] = [[0.0; 3], [37.0, -12.0, 3.1], FAR];
 
 /// Walls of invented sizes and end cuts, with a room on each side, turned,
 /// moved far out and rounded, against what their construction says: every
@@ -735,6 +737,19 @@ const PLACES: [[f64; 3]; 2] = [[0.0; 3], [37.0, -12.0, 3.1]];
 /// given.
 #[test]
 fn a_sweep_of_cut_turned_and_far_walls_agrees_with_their_construction() {
+    let cases = 1200_u64;
+    let threads = 8;
+    let beside: u64 = std::thread::scope(|scope| {
+        let parts: Vec<_> = (0..threads)
+            .map(|part| scope.spawn(move || (part..cases).step_by(8).map(swept_wall).sum::<u64>()))
+            .collect();
+        parts.into_iter().map(|part| part.join().unwrap()).sum()
+    });
+    assert!((cases / 2..cases).contains(&beside), "{beside}");
+}
+
+/// Case `case` of the sweep: 1 where a room lies beside the wall, else 0.
+fn swept_wall(case: u64) -> u64 {
     let (tolerance, overlap) = (0.05, 0.3);
     let half = std::f64::consts::FRAC_1_SQRT_2;
     let turns = [
@@ -745,84 +760,158 @@ fn a_sweep_of_cut_turned_and_far_walls_agrees_with_their_construction() {
         (half, -half),
         (28.0_f64.to_radians().cos(), 28.0_f64.to_radians().sin()),
     ];
-    let mut state = 20_261_222;
-    let mut beside = [0_usize; 2];
-    for case in 0..1800_usize {
-        let mut within =
-            |low: f64, high: f64| low + (high - low) * 0.5 * (1.0 + random(&mut state));
-        let (length, thickness) = (within(1.5, 9.0), within(0.05, 0.5));
-        // Each face's own ends: the `+` face's cut back or run on by up to
-        // two thicknesses.
-        let mut cut = || {
-            if within(0.0, 1.0) < 0.4 {
-                0.0
-            } else {
-                within(-2.0, 2.0) * thickness
-            }
-        };
-        let (minus, plus) = ([0.0, length], [cut(), length + cut()]);
-        let wall = vec![
-            [minus[0], 0.0],
-            [minus[1], 0.0],
-            [plus[1], thickness],
-            [plus[0], thickness],
-        ];
-        let height = within(2.0, 4.0);
-        let mut room = || {
-            let from = within(-3.0, length);
-            let gap = [0.0, 0.0, 0.02, within(0.0, 0.1)][case % 4];
-            ([from, from + within(0.5, 6.0)], gap)
-        };
-        let rooms = [room(), room()];
-        let placed = Placed {
-            turn: turns[case % turns.len()],
-            at: PLACES[case / 6 % PLACES.len()],
-            noise: NOISES[case / 18 % NOISES.len()],
-            seed: case as u64,
-        };
-        let geometry = AxiolidGeometry::new()
-            .with_mesh(
-                id("w"),
-                placed.place(prism(wall.clone(), [0.0, height], case % 5 == 0)),
-            )
-            .with_mesh(
-                id("a"),
-                placed.place(prism(
-                    rectangle(rooms[0].0, [-rooms[0].1 - 3.0, -rooms[0].1]),
-                    [0.0, 2.5],
-                    false,
-                )),
-            )
-            .with_mesh(
-                id("b"),
-                placed.place(prism(
-                    rectangle(
-                        rooms[1].0,
-                        [thickness + rooms[1].1, thickness + rooms[1].1 + 3.0],
-                    ),
-                    [0.5, 2.5],
-                    false,
-                )),
-            );
-        let answer = reached(&service(geometry, &["a", "b"]), "w");
-        let mut expected = String::new();
-        // A face shorter than the wall is thick is no long face.
-        let mut clear = plus[1] - plus[0] > thickness;
-        for (name, face, (along, gap)) in [("a", minus, rooms[0]), ("b", plus, rooms[1])] {
-            let shared = along[1].min(face[1]) - along[0].max(face[0]);
-            clear &= (shared - overlap).abs() > 2e-4 && (gap - tolerance).abs() > 1e-4;
-            if shared >= overlap && gap <= tolerance {
-                expected.push_str(name);
-            }
+    let pick = |of: usize, every: u64| usize::try_from(case / every).unwrap() % of;
+    let mut state = case.wrapping_mul(0x2545_f491_4f6c_dd1d);
+    let mut within = |low: f64, high: f64| low + (high - low) * 0.5 * (1.0 + random(&mut state));
+    let (length, thickness) = (within(1.5, 9.0), within(0.05, 0.5));
+    // Each face's own ends: the `+` face's cut back or run on by up to two
+    // thicknesses.
+    let mut cut = || {
+        if within(0.0, 1.0) < 0.4 {
+            0.0
+        } else {
+            within(-2.0, 2.0) * thickness
         }
-        if clear {
-            assert_eq!(
-                answer.as_deref(),
-                Ok(expected.as_str()),
-                "{case} {placed:?} {wall:?}"
-            );
+    };
+    let (minus, plus) = ([0.0, length], [cut(), length + cut()]);
+    let wall = vec![
+        [minus[0], 0.0],
+        [minus[1], 0.0],
+        [plus[1], thickness],
+        [plus[0], thickness],
+    ];
+    let height = within(2.0, 4.0);
+    let mut room = || {
+        let from = within(-3.0, length);
+        let gap = [0.0, 0.0, 0.02, within(0.0, 0.1)][pick(4, 1)];
+        ([from, from + within(0.5, 6.0)], gap)
+    };
+    let rooms = [room(), room()];
+    let placed = Placed {
+        turn: turns[pick(turns.len(), 1)],
+        at: PLACES[pick(PLACES.len(), 6)],
+        noise: NOISES[pick(NOISES.len(), 18)],
+        seed: case,
+    };
+    let geometry = AxiolidGeometry::new()
+        .with_mesh(
+            id("w"),
+            placed.place(prism(wall.clone(), [0.0, height], case.is_multiple_of(5))),
+        )
+        .with_mesh(
+            id("a"),
+            placed.place(prism(
+                rectangle(rooms[0].0, [-rooms[0].1 - 3.0, -rooms[0].1]),
+                [0.0, 2.5],
+                false,
+            )),
+        )
+        .with_mesh(
+            id("b"),
+            placed.place(prism(
+                rectangle(
+                    rooms[1].0,
+                    [thickness + rooms[1].1, thickness + rooms[1].1 + 3.0],
+                ),
+                [0.5, 2.5],
+                false,
+            )),
+        );
+    let answer = reached(&service(geometry, &["a", "b"]), "w");
+    let mut expected = String::new();
+    // A face shorter than the wall is thick is no long face.
+    let mut clear = plus[1] - plus[0] > thickness;
+    for (name, face, (along, gap)) in [("a", minus, rooms[0]), ("b", plus, rooms[1])] {
+        let shared = along[1].min(face[1]) - along[0].max(face[0]);
+        clear &= (shared - overlap).abs() > 2e-4 && (gap - tolerance).abs() > 1e-4;
+        if shared >= overlap && gap <= tolerance {
+            expected.push_str(name);
         }
-        beside[usize::from(expected.is_empty())] += 1;
     }
-    assert!(beside.iter().all(|count| *count > 100), "{beside:?}");
+    if clear {
+        assert_eq!(
+            answer.as_deref(),
+            Ok(expected.as_str()),
+            "{case} {placed:?} {wall:?}"
+        );
+    }
+    u64::from(!expected.is_empty())
+}
+
+/// Turned bodies written with a few nanometres of rounding, or as many as
+/// single precision leaves, relate as the exact ones do (#524).
+#[test]
+fn a_turned_storey_with_rounded_coordinates_relates_as_the_exact_one() {
+    let (sin, cos) = 28.0_f64.to_radians().sin_cos();
+    for seed in 0..6 {
+        for turn in [(1.0, 0.0), (cos, sin), (0.6, 0.8)] {
+            for at in PLACES {
+                for noise in [0.0, 5e-9, 5e-8] {
+                    let placed = Placed {
+                        turn,
+                        at,
+                        noise,
+                        seed,
+                    };
+                    let slab = [plain_slab, pierced_slab, rebated_slab, chamfered_slab]
+                        [usize::try_from(seed).unwrap() % 4];
+                    let handle = Storey {
+                        slab,
+                        pierced: seed.is_multiple_of(2),
+                        ..Storey::default()
+                    }
+                    .service(placed);
+                    for element in ELEMENTS {
+                        assert_eq!(
+                            reached(&handle, element).as_deref(),
+                            Ok("ab"),
+                            "{element} {placed:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Only what single precision explains is rounding: a wall 5 nm thicker at
+/// one end is read, one 20 um or 0.3 mm thicker is refused.
+#[test]
+fn a_skewed_wall_is_refused_beyond_the_rounding_of_its_coordinates() {
+    let read = |skew: f64, turn: (f64, f64)| {
+        let wall = vec![[0.0, 0.0], [4.0, 0.0], [4.0, 0.2 + skew], [0.0, 0.2]];
+        let placed = Placed { turn, ..AS_WRITTEN };
+        let room = rectangle([0.0, 4.0], [-3.0, 0.0]);
+        let geometry = AxiolidGeometry::new()
+            .with_mesh(id("w"), placed.place(prism(wall, [0.0, 2.5], false)))
+            .with_mesh(id("a"), placed.place(prism(room, [0.0, 2.5], false)));
+        reached(&service(geometry, &["a"]), "w")
+    };
+    for turn in [(1.0, 0.0), (0.6, 0.8)] {
+        for skew in [0.0, 5e-9, 5e-8] {
+            assert_eq!(read(skew, turn).as_deref(), Ok("a"), "{skew} {turn:?}");
+        }
+        for skew in [2e-5, 3e-4] {
+            let refused = read(skew, turn).unwrap_err();
+            assert!(
+                refused.contains("not parallel") || refused.contains("one thickness"),
+                "{refused}"
+            );
+        }
+    }
+}
+
+/// A gently curved wall is no straight one, however slight each bend of
+/// its faces: 4 m long, 0.4 mm out of line, a corner every 2 cm.
+#[test]
+fn a_slightly_curved_wall_is_not_read_as_a_straight_one() {
+    let bow = |u: f64| 4e-4 * (1.0 - ((u - 2.0) / 2.0).powi(2));
+    let line = (0..=200).map(|step| f64::from(step) * 0.02);
+    let mut wall: Vec<[f64; 2]> = line.clone().map(|u| [u, bow(u)]).collect();
+    wall.extend(line.rev().map(|u| [u, 0.2 + bow(u)]));
+    let geometry = AxiolidGeometry::new()
+        .with_mesh(id("w"), AS_WRITTEN.place(prism(wall, [0.0, 2.5], false)))
+        .with_mesh(id("a"), cuboid([0.0, -3.0, 0.0], [4.0, 0.0, 2.5]));
+    let refused = reached(&service(geometry, &["a"]), "w").unwrap_err();
+    assert!(refused.contains("model/w"), "{refused}");
 }

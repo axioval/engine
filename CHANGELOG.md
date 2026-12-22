@@ -136,6 +136,13 @@ All notable changes are documented here. This project follows Semantic Versionin
   length. Only an exact rectangle was read, so one mitre left every space
   beside the wall not evaluated. A recess, a gap or a taper stays refused,
   now saying which ([#521](https://github.com/axioval/engine/issues/521)).
+- `axioval:derived.adjacent-across` reads a turned wall or slab whose
+  coordinates carry a few nanometres of rounding. A body refused as written
+  is read as one whose corners were rounded to single precision about
+  itself (up to `D / 2²³` for the diagonal `D` of its box, at most 1 µm),
+  and the brackets widen by that rounding and the tilt it leaves the faces.
+  Noise beyond it, such as a micrometre on a 4 m wall, stays not evaluated
+  ([#524](https://github.com/axioval/engine/issues/524)).
 - `area`, `perimeter`, `uncovered_area` and `plan_overlap` of an object
   without a footprint, such as an opening, are not evaluated, as its
   `plan_area` is. They read as 0, so an upper limit passed every such object

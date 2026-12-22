@@ -7479,6 +7479,224 @@ fn with_geometry_a_wall_without_stated_boundaries_relates_to_the_spaces_beside_i
     );
 }
 
+/// Two rooms (#130, #230) either side of wall #330, between slabs #430 and
+/// #530, every body a closed `IfcPolygonalFaceSet` in metres.
+#[derive(Clone, Copy)]
+struct FaceSetStorey {
+    /// The unit direction every coordinate is turned by.
+    turn: (f64, f64),
+    /// How far each coordinate is moved at most, in metres.
+    noise: f64,
+    /// What is added to every coordinate.
+    offset: [f64; 3],
+    /// The storey's placement, below the site's at the origin.
+    storey: [f64; 3],
+    /// A point at mid height on every vertical edge.
+    pierced: bool,
+    /// One end of the wall cut at 45 degrees.
+    mitred: bool,
+}
+
+const FACE_SETS: FaceSetStorey = FaceSetStorey {
+    turn: (1.0, 0.0),
+    noise: 0.0,
+    offset: [0.0; 3],
+    storey: [0.0; 3],
+    pierced: false,
+    mitred: false,
+};
+
+/// 28 degrees, as a unit direction.
+fn turned_28() -> (f64, f64) {
+    let (sin, cos) = 28.0_f64.to_radians().sin_cos();
+    (cos, sin)
+}
+
+impl FaceSetStorey {
+    fn model(&self) -> String {
+        let far = if self.mitred { 3.8 } else { 4.0 };
+        let plate = [[0.0, 0.0], [4.0, 0.0], [4.0, 6.2], [0.0, 6.2]];
+        let room = |y0: f64, y1: f64| [[0.0, y0], [4.0, y0], [4.0, y1], [0.0, y1]];
+        let wall = [[0.0, 3.0], [4.0, 3.0], [far, 3.2], [0.0, 3.2]];
+        let space = "IFCSPACE('GID',$,$,$,$,#8,REP,$,.ELEMENT.,$,$)";
+        let slab = "IFCSLAB('GID',$,$,$,$,#8,REP,$,$)";
+        let bodies: String = [
+            (100, room(0.0, 3.0), [0.0, 2.5], space),
+            (200, room(3.2, 6.2), [0.0, 2.5], space),
+            (300, wall, [0.0, 2.5], "IFCWALL('GID',$,$,$,$,#8,REP,$,$)"),
+            (400, plate, [-0.2, 0.0], slab),
+            (500, plate, [2.5, 2.7], slab),
+        ]
+        .into_iter()
+        .map(|(first, plan, heights, entity)| self.body(first, plan, heights, entity))
+        .collect();
+        let [x, y, z] = self.storey;
+        format!(
+            "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('n','t',(''),(''),'p','o','a');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n\
+             #1=IFCCARTESIANPOINT((0.,0.,0.));\n\
+             #2=IFCAXIS2PLACEMENT3D(#1,$,$);\n\
+             #3=IFCLOCALPLACEMENT($,#2);\n\
+             #5=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#2,$);\n\
+             #6=IFCCARTESIANPOINT(({x:?},{y:?},{z:?}));\n\
+             #7=IFCAXIS2PLACEMENT3D(#6,$,$);\n\
+             #9=IFCLOCALPLACEMENT(#3,#7);\n\
+             #8=IFCLOCALPLACEMENT(#9,#2);\n\
+             #9001=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n\
+             #9002=IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.);\n\
+             #9003=IFCUNITASSIGNMENT((#9001,#9002));\n\
+             #9004=IFCPROJECT('0000000000000000009004',$,'P',$,$,$,$,(#5),#9003);\n\
+             {bodies}ENDSEC;\nEND-ISO-10303-21;\n"
+        )
+    }
+
+    /// The prism over `plan` as instances `first..=first + 30`, the product
+    /// last.
+    fn body(&self, first: u32, plan: [[f64; 2]; 4], [z0, z1]: [f64; 2], entity: &str) -> String {
+        use std::fmt::Write as _;
+        let levels = if self.pierced {
+            vec![z0, f64::midpoint(z0, z1), z1]
+        } else {
+            vec![z0, z1]
+        };
+        let (c, s) = self.turn;
+        let mut state = u64::from(first);
+        let mut place = |value: f64| {
+            // A linear congruential generator is noise enough here.
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1);
+            #[allow(clippy::cast_precision_loss)]
+            let unit = (state >> 40) as f64 / (1_u64 << 24) as f64;
+            format!("{:.12}", value + self.noise * (2.0 * unit - 1.0))
+        };
+        let mut points = Vec::new();
+        for z in &levels {
+            for [x, y] in plan {
+                points.push(format!(
+                    "({},{},{})",
+                    place(self.offset[0] + c * x - s * y),
+                    place(self.offset[1] + s * x + c * y),
+                    place(self.offset[2] + z)
+                ));
+            }
+        }
+        let top = 4 * (levels.len() - 1);
+        let mut faces = vec![
+            vec![4, 3, 2, 1],
+            (1..=4).map(|corner| top + corner).collect(),
+        ];
+        for side in 0..4 {
+            let next = (side + 1) % 4;
+            let mut face = vec![side + 1];
+            face.extend((0..levels.len()).map(|level| 4 * level + next + 1));
+            face.extend((1..levels.len()).rev().map(|level| 4 * level + side + 1));
+            faces.push(face);
+        }
+        let mut lines = format!(
+            "#{first}=IFCCARTESIANPOINTLIST3D(({}),$);\n",
+            points.join(",")
+        );
+        let mut references = Vec::new();
+        for (line, face) in (first + 1..).zip(&faces) {
+            let ring: Vec<String> = face.iter().map(ToString::to_string).collect();
+            let _ = writeln!(
+                lines,
+                "#{line}=IFCINDEXEDPOLYGONALFACE(({}));",
+                ring.join(",")
+            );
+            references.push(format!("#{line}"));
+        }
+        let (set, shape, definition, product) = (first + 20, first + 21, first + 22, first + 30);
+        let entity = entity
+            .replace("GID", &format!("0000000000000000000{product}"))
+            .replace("REP", &format!("#{definition}"));
+        let _ = write!(
+            lines,
+            "#{set}=IFCPOLYGONALFACESET(#{first},.T.,({}),$);\n\
+             #{shape}=IFCSHAPEREPRESENTATION(#5,'Body','Tessellation',(#{set}));\n\
+             #{definition}=IFCPRODUCTDEFINITIONSHAPE($,$,(#{shape}));\n\
+             #{product}={entity};\n",
+            references.join(",")
+        );
+        lines
+    }
+
+    /// Whether every `anchor` reaches at least `minimum` `related` objects
+    /// across, all of them evaluated.
+    fn reaches(&self, name: &str, anchor: &str, related: &str, minimum: i64) -> Result<(), String> {
+        let direction = if anchor == "IfcSpace" {
+            "backward"
+        } else {
+            "forward"
+        };
+        let (output, result) = derived_count_in(
+            &self.model(),
+            name,
+            ("anchor", anchor),
+            ("related", related),
+            ("axioval:derived.adjacent-across", direction),
+            minimum,
+        );
+        if output.status.code() == Some(0) {
+            Ok(())
+        } else {
+            Err(format!("{}\n{:#}", stderr(&output), result["report"]))
+        }
+    }
+}
+
+/// engine#527: a slab whose side faces carry one more point is the slab it
+/// is. Each room reaches the wall and both slabs, never the wall alone.
+#[test]
+fn with_geometry_a_slab_with_points_on_its_sides_is_beside_the_rooms_it_bounds() {
+    for pierced in [false, true] {
+        FaceSetStorey {
+            pierced,
+            ..FACE_SETS
+        }
+        .reaches(
+            "geometry-across-slab-faces",
+            "IfcSpace",
+            "IfcBuildingElement",
+            3,
+        )
+        .unwrap_or_else(|error| panic!("pierced {pierced}: {error}"));
+    }
+}
+
+/// engine#521: a wall with one end cut at 45 degrees reaches both rooms.
+#[test]
+fn with_geometry_a_mitred_wall_is_beside_the_rooms_it_parts() {
+    FaceSetStorey {
+        mitred: true,
+        ..FACE_SETS
+    }
+    .reaches("geometry-across-mitred", "IfcWall", "IfcSpace", 2)
+    .unwrap_or_else(|error| panic!("{error}"));
+}
+
+/// engine#524: neither a turn, nor coordinates rounded by nanometres, nor
+/// both together hide what lies beside a wall.
+#[test]
+fn with_geometry_a_turned_wall_with_rounded_coordinates_is_beside_its_rooms() {
+    for turn in [(1.0, 0.0), turned_28()] {
+        for noise in [0.0, 5e-9, 5e-8] {
+            FaceSetStorey {
+                turn,
+                noise,
+                ..FACE_SETS
+            }
+            .reaches(
+                "geometry-across-rounded",
+                "IfcSpace",
+                "IfcBuildingElement",
+                3,
+            )
+            .unwrap_or_else(|error| panic!("{turn:?} {noise}: {error}"));
+        }
+    }
+}
+
 /// [`rooms_between_walls`] with wall #56 far off (x 30..30.2), room #26
 /// stating a `FireRating`, and `boundaries` between them.
 fn rooms_with_boundaries(boundaries: &str) -> String {

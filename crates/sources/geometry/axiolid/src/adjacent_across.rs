@@ -21,6 +21,16 @@
 //! above the slab's underside (below its top) may be beside the surface
 //! there, so it counts towards the outer bracket and never the inner one.
 //!
+//! A body is read strictly first: its corners are where the mesh puts them.
+//! Where that refuses it, it is read again as a body whose corners were
+//! rounded to single precision before they were written (#524), each up to
+//! [`coordinate_rounding`] off, a bound taken from the body itself: the two
+//! long faces of a turned wall are then parallel, a slab's top level, only
+//! within it. The planes standing for the faces may lie off the ones meant
+//! by that bound and by the tilt it leaves open over the wall's length, and
+//! a corner off the plane it was read on by its distance, so the margin
+//! below grows by all of them.
+//!
 //! Every measurement is bracketed: an inner band, shrunk by the margin,
 //! shows a space surely beside a face; an outer band, grown by it, shows it
 //! surely not. The margin is the overlay's rounding plus the chord
@@ -28,19 +38,26 @@
 //! than its deviation. A space between the two brackets is undecided, and
 //! so is an element that is neither a straight wall nor a flat slab.
 
-use axiolid_core::{Point2, Vec2};
+use std::borrow::Cow;
+
+use axiolid_core::{Point2, Tolerance, Vec2};
 use axiolid_mesh::{TriMesh, TriangleMeshView};
 
 use axioval_ir::ObjectId;
 
-use crate::derived_relationships::{convex_hull, span, thin_axis};
+use crate::derived_relationships::{convex_hull, span};
 use crate::geometry::mesh_extent;
-use crate::planar::{ring_area, ring_perimeter};
+use crate::planar::{plan_frame, plan_overlay, ring_area, ring_perimeter};
 use crate::walkable::{Plan, band_footprint, intersect, polygon, subtract};
+use crate::walking_surface::coordinate_rounding;
+use axiolid_overlay::{FillRule, OverlayInput, OverlayOperation, Polygon, Ring};
 
 /// The overlay's rounding and the snapping of its output, in metres: no
 /// band edge is trusted closer than this.
 const ROUNDING: f64 = 1e-6;
+
+/// Hull edges no longer than this have no direction, in metres.
+const ON_SURFACE: f64 = 1e-9;
 
 /// A straight wall: its plan lies between two parallel long faces, one
 /// thickness apart, and is closed at both ends by whatever cut.
@@ -54,6 +71,8 @@ pub(crate) struct Wall {
     faces: [WallFace; 2],
     bottom: f64,
     top: f64,
+    /// What the corners' departure from the faces adds to the margin.
+    departure: f64,
 }
 
 /// One long face of a wall.
@@ -88,6 +107,8 @@ pub(crate) struct Slab {
     footprint: Plan,
     /// The top and the bottom face.
     faces: [SlabFace; 2],
+    /// What the corners' departure from the faces adds to the margin.
+    departure: f64,
 }
 
 /// One horizontal face of a slab.
@@ -103,21 +124,48 @@ struct SlabFace {
 
 /// A separating element ready to be measured against spaces.
 #[derive(Clone, Debug)]
-pub(crate) enum Separator {
+pub(crate) struct Separator {
+    shape: Shape,
+    /// The plan point the shape is stated about ([`local`]).
+    origin: [f64; 2],
+}
+
+#[derive(Clone, Debug)]
+enum Shape {
     Wall(Wall),
     Slab(Slab),
+}
+
+/// Coordinates from which bodies are measured about a plan point of their
+/// own: a hundred kilometres out, where a coordinate's last place exceeds
+/// 1e-11 m and the overlay fails to link corners a few of them apart, as in
+/// [`band_footprint`].
+const LOCAL_FROM: f64 = 1.0e5;
+
+/// `mesh` moved by `-origin` in plan: exact for every point within a factor
+/// of two of it (Sterbenz), rounded in its last place otherwise.
+fn local(mesh: &TriMesh, origin: [f64; 2]) -> Cow<'_, TriMesh> {
+    if origin == [0.0, 0.0] {
+        return Cow::Borrowed(mesh);
+    }
+    let mut moved = mesh.clone();
+    for point in &mut moved.positions {
+        point.x -= origin[0];
+        point.y -= origin[1];
+    }
+    Cow::Owned(moved)
 }
 
 impl Separator {
     /// How the evidence writes the `+` face's direction.
     pub(crate) fn normal_text(&self) -> String {
-        match self {
-            Self::Wall(wall) => format!(
+        match &self.shape {
+            Shape::Wall(wall) => format!(
                 "({:.6},{:.6},0.000000)",
                 wall.normal.x + 0.0,
                 wall.normal.y + 0.0
             ),
-            Self::Slab(_) => "(0.000000,0.000000,1.000000)".into(),
+            Shape::Slab(_) => "(0.000000,0.000000,1.000000)".into(),
         }
     }
 }
@@ -132,8 +180,8 @@ pub(crate) struct Beside {
     pub(crate) overlap: f64,
 }
 
-/// The separating element `element` with body `mesh`, whose surface lies
-/// within `deviation` metres of the mesh.
+/// The separating element `element` with body `mesh`, read strictly, else as
+/// a body of rounded corners (see the module's documentation).
 ///
 /// # Errors
 ///
@@ -145,6 +193,31 @@ pub(crate) fn separator(element: &ObjectId, mesh: &TriMesh) -> Result<Separator,
     let (min, max) =
         mesh_extent(mesh).ok_or_else(|| format!("element {element} has an empty mesh"))?;
     let (bottom, top) = (min[2], max[2]);
+    let origin = if min[0].abs().max(min[1].abs()) >= LOCAL_FROM {
+        [min[0].floor(), min[1].floor()]
+    } else {
+        [0.0, 0.0]
+    };
+    let mesh = local(mesh, origin);
+    let read = |rounding: f64| shape(element, &mesh, (bottom, top), rounding);
+    // A body refused either way is refused for what the strict reading saw.
+    let shape = read(0.0)
+        .or_else(|refused| read(coordinate_rounding(mesh.positions.iter())).map_err(|_| refused))?;
+    Ok(Separator { shape, origin })
+}
+
+/// [`separator`] in the element's own frame, for corners each within
+/// `rounding` of where they were meant; zero reads strictly.
+fn shape(
+    element: &ObjectId,
+    mesh: &TriMesh,
+    (bottom, top): (f64, f64),
+    rounding: f64,
+) -> Result<Shape, String> {
+    // Two corners of one face fix its plane within twice their rounding
+    // over half the wall's length, so its other corners lie within four
+    // times it of the plane.
+    let close = ROUNDING.max(4.0 * rounding);
     let positions: Vec<_> = (0..mesh.position_count())
         .map(|index| mesh.position(index))
         .collect();
@@ -154,33 +227,105 @@ pub(crate) fn separator(element: &ObjectId, mesh: &TriMesh) -> Result<Separator,
         return Err(format!("element {element} has no plan area"));
     }
     let (height, width) = (top - bottom, least_width(&hull));
-    if (height - width).abs() <= ROUNDING {
+    if (height - width).abs() <= close {
         return Err(format!(
             "element {element} is neither a flat slab nor a wall: it is as high as it is wide"
         ));
     }
     if height < width {
-        return slab(element, mesh, (bottom, top)).map(Separator::Slab);
+        return slab(element, mesh, (bottom, top), rounding).map(Shape::Slab);
     }
-    let axis = thin_axis(&plan).ok_or_else(|| {
-        format!("element {element} is neither a flat slab nor a wall with one direction across it")
+    let normal = across(&hull, rounding).map_err(|why| {
+        format!(
+            "element {element} is neither a flat slab nor a wall with one direction across it{why}"
+        )
     })?;
-    let along = axis.normal.perp();
+    let along = normal.perp();
+    let sides = span(&hull, normal);
     let footprint = band_footprint(element, mesh, bottom, top)?;
-    let faces = long_faces(
-        &footprint,
-        (axis.normal, along),
-        span(&hull, axis.normal),
-        ROUNDING,
-    )
-    .map_err(|why| format!("wall {element} is not a straight wall of one thickness: {why}"))?;
-    Ok(Separator::Wall(Wall {
-        normal: axis.normal,
+    let faces = long_faces(&footprint, (normal, along), sides, close)
+        .map_err(|why| format!("wall {element} is not a straight wall of one thickness: {why}"))?;
+    Ok(Shape::Wall(Wall {
+        normal,
         along,
         faces,
         bottom,
         top,
+        departure: departure(plan.iter().map(|point| point.dot(normal)), sides, close)
+            + 5.0 * rounding,
     }))
+}
+
+/// How far any corner on one of two faces lies off its plane: the farthest
+/// of `positions` along their normal from the nearer of `low` and `high`,
+/// of those within `close` of one.
+fn departure(positions: impl Iterator<Item = f64>, (low, high): (f64, f64), close: f64) -> f64 {
+    positions
+        .map(|position| (high - position).min(position - low))
+        .filter(|off| *off <= close)
+        .fold(0.0, f64::max)
+}
+
+/// The unit normal across a wall: the direction in which its plan hull is
+/// narrowest, by rotating calipers over the hull's edges, or why there is no
+/// one such direction.
+///
+/// Corners up to `rounding` off the wall's faces give the two faces' edges
+/// slightly different directions of slightly different widths. So every
+/// edge direction as narrow as the narrowest within twice that counts, and
+/// they are one direction where none turns the wall's length away by more
+/// than eight times it: two edges over at least half the length each turn
+/// it by at most four. A plan as deep as it is wide has two directions a
+/// quarter turn apart and none across it, and faces running apart further
+/// than rounding explains have none either.
+///
+/// Of one direction's edges the longest is taken. For a rounded body it must
+/// run over half the wall's length, so that its two ends, each `rounding`
+/// off, leave its direction open by no more than `4 * rounding / length`:
+/// over the length, that is the tilt the margin holds. A strict reading
+/// allows the rounding of the projections only ([`ON_SURFACE`]).
+///
+/// The normal points along `x`, or along `y` where it stands square to `x`.
+fn across(hull: &[Point2], rounding: f64) -> Result<Vec2, &'static str> {
+    let close = rounding.max(ON_SURFACE);
+    let mut edges: Vec<(f64, f64, Vec2)> = Vec::new();
+    for index in 0..hull.len() {
+        let edge = hull[(index + 1) % hull.len()] - hull[index];
+        let length = edge.length();
+        if length > ON_SURFACE {
+            let normal = Vec2::new(-edge.y, edge.x) / length;
+            let (low, high) = span(hull, normal);
+            edges.push((high - low, length, normal));
+        }
+    }
+    let least = edges
+        .iter()
+        .map(|edge| edge.0)
+        .min_by(f64::total_cmp)
+        .ok_or("")?;
+    edges.retain(|(width, _, _)| *width - least <= 2.0 * close);
+    let &(_, longest, normal) = edges.iter().max_by(|a, b| a.1.total_cmp(&b.1)).ok_or("")?;
+    let (start, end) = span(hull, normal.perp());
+    let length = end - start;
+    if least <= close || (rounding > 0.0 && 2.0 * longest < length) {
+        return Err("");
+    }
+    let turn = edges
+        .iter()
+        .map(|(_, _, other)| normal.perp_dot(*other).abs())
+        .fold(0.0, f64::max);
+    if turn * length > 8.0 * close {
+        // Up to a quarter turn apart they are other sides of the plan.
+        return Err(if turn < 0.1 {
+            ": its long sides are not parallel"
+        } else {
+            ""
+        });
+    }
+    let turned = normal.x < -ON_SURFACE || (normal.x.abs() <= ON_SURFACE && normal.y < 0.0);
+    let normal = if turned { -normal } else { normal };
+    // Adding zero turns a negative zero positive.
+    Ok(Vec2::new(normal.x + 0.0, normal.y + 0.0))
 }
 
 /// An end cut may run along the wall at most this many times as far as it
@@ -201,7 +346,7 @@ const FLATTEST_CUT: f64 = 4.0;
 /// refuse, saying which.
 ///
 /// Slivers of the overlay's rounding, smaller than `close` along the
-/// outline, are left out.
+/// outline, are left out, spikes of the outline among them.
 fn long_faces(
     footprint: &Plan,
     (normal, along): (Vec2, Vec2),
@@ -234,8 +379,7 @@ fn long_faces(
         return Err("its plan is in several parts or has holes".into());
     }
     // Which line each corner lies on: 1 the `+` face's, -1 the `-` face's.
-    let corners: Vec<(f64, f64, i8)> = ring
-        .points
+    let corners: Vec<(f64, f64, i8)> = without_spikes(&ring.points, close)
         .iter()
         .map(|point| {
             let (u, v) = (point.dot(along), point.dot(normal));
@@ -304,12 +448,50 @@ fn long_faces(
     Ok([(low, minus), (high, plus)].map(|(at, ends)| WallFace { at, ends, drift }))
 }
 
+/// The corners of a ring without its spikes: a corner where the outline
+/// turns back along itself, one neighbour within `close` of the edge to the
+/// other, only bounds a sliver that thin, as the union of faces a few
+/// nanometres apart leaves along their common side. A corner the outline
+/// runs on through is never left out, however slight its bend, or a curve
+/// of many of them would come out straight.
+fn without_spikes(ring: &[Point2], close: f64) -> Vec<Point2> {
+    let mut kept: Vec<Point2> = ring.to_vec();
+    let mut index = 0;
+    let mut settled = 0;
+    while kept.len() > 3 && settled < kept.len() {
+        let count = kept.len();
+        let (before, after) = (kept[(index + count - 1) % count], kept[(index + 1) % count]);
+        let tip = kept[index];
+        if (tip - before).dot(after - tip) < 0.0
+            && off_segment(before, tip, after).min(off_segment(after, tip, before)) <= close
+        {
+            kept.remove(index);
+            // Its neighbours may now be a spike's.
+            index = (index + count - 1) % count % (count - 1);
+            settled = 0;
+        } else {
+            index = (index + 1) % count;
+            settled += 1;
+        }
+    }
+    kept
+}
+
 /// The flat slab `mesh` is, between its lowest and highest elevation.
 ///
 /// Each face is the plan of the body's part within [`ROUNDING`] of its
-/// plane: there the surface lies on the plane but for that much, which the
-/// margin of every bracket covers.
-fn slab(element: &ObjectId, mesh: &TriMesh, (bottom, top): (f64, f64)) -> Result<Slab, String> {
+/// plane (within what a rounded body's corners may depart from it): there
+/// the surface lies on the plane but for that much, which the margin of
+/// every bracket covers.
+fn slab(
+    element: &ObjectId,
+    mesh: &TriMesh,
+    (bottom, top): (f64, f64),
+    rounding: f64,
+) -> Result<Slab, String> {
+    let sharp = ROUNDING.max(4.0 * rounding);
+    let heights = (0..mesh.position_count()).map(|index| mesh.position(index).z);
+    let departure = departure(heights, (bottom, top), sharp) + rounding;
     let footprint = band_footprint(element, mesh, bottom, top)?;
     if footprint.is_empty() {
         return Err(format!("slab {element} has no footprint"));
@@ -325,14 +507,14 @@ fn slab(element: &ObjectId, mesh: &TriMesh, (bottom, top): (f64, f64)) -> Result
                 100.0 * covered.area() / area
             ));
         }
-        if left <= ROUNDING * perimeter {
+        if left <= sharp * perimeter {
             return Ok(SlabFace {
                 covered: footprint.clone(),
                 uncovered: Plan::empty(),
                 unnamed: left,
             });
         }
-        let uncovered = subtract(&footprint, &covered)?;
+        let (uncovered, _) = overlay(&footprint, &covered, OverlayOperation::Difference)?;
         Ok(SlabFace {
             unnamed: (left - uncovered.area()).max(0.0),
             covered,
@@ -340,14 +522,15 @@ fn slab(element: &ObjectId, mesh: &TriMesh, (bottom, top): (f64, f64)) -> Result
         })
     };
     let faces = [
-        face("top", (top - ROUNDING, top))?,
-        face("bottom", (bottom, bottom + ROUNDING))?,
+        face("top", (top - sharp, top))?,
+        face("bottom", (bottom, bottom + sharp))?,
     ];
     Ok(Slab {
         bottom,
         top,
         footprint,
         faces,
+        departure,
     })
 }
 
@@ -370,8 +553,9 @@ pub(crate) fn beside(
 ) -> Result<Vec<Beside>, String> {
     let deviation = (element_deviation, space_deviation);
     let mut found = Vec::new();
-    match separator {
-        Separator::Wall(wall) => {
+    let mesh = &*local(mesh, separator.origin);
+    match &separator.shape {
+        Shape::Wall(wall) => {
             beside_wall(
                 element,
                 wall,
@@ -382,7 +566,7 @@ pub(crate) fn beside(
                 &mut found,
             )?;
         }
-        Separator::Slab(slab) => {
+        Shape::Slab(slab) => {
             beside_slab(
                 element,
                 slab,
@@ -408,14 +592,16 @@ fn beside_wall(
     found: &mut Vec<Beside>,
 ) -> Result<(), String> {
     let deviation = element_deviation + space_deviation;
-    let margin = ROUNDING + deviation;
+    let margin = ROUNDING + deviation + wall.departure;
     let (min, max) = mesh_extent(mesh).ok_or_else(|| format!("space {space} has an empty mesh"))?;
     let (low, high) = (wall.bottom.max(min[2]), wall.top.min(max[2]));
     let shared = high - low;
     if shared + deviation <= ROUNDING {
         return Ok(());
     }
-    if shared - deviation <= ROUNDING {
+    // A height that thin may be the rounding of coordinates that meant to
+    // touch.
+    if shared - deviation <= ROUNDING + 2.0 * coordinate_rounding(mesh.positions.iter()) {
         return Err(format!(
             "whether space {space} shares any height with wall {element} is undecided: \
              they share {shared:.6} m within a deviation of {deviation:.6} m"
@@ -431,9 +617,9 @@ fn beside_wall(
             long.stretch(margin),
         );
         let upper = outer
-            .map(|band| intersect(&region, &band))
+            .map(|band| overlay(&region, &band, OverlayOperation::Intersection))
             .transpose()?
-            .and_then(|hit| extent_along(&hit, wall.along))
+            .and_then(|(hit, _)| extent_along(&hit, wall.along))
             .map(|length| length + 2.0 * space_deviation);
         // An empty stretch or strip makes no band.
         let inner = (tolerance > 2.0 * margin)
@@ -446,9 +632,9 @@ fn beside_wall(
             })
             .flatten();
         let lower = inner
-            .map(|band| intersect(&region, &band))
+            .map(|band| overlay(&region, &band, OverlayOperation::Intersection))
             .transpose()?
-            .and_then(|hit| extent_along(&hit, wall.along))
+            .and_then(|(hit, _)| extent_along(&hit, wall.along))
             .map(|length| length - 2.0 * space_deviation);
         decide(sign, lower, upper, overlap, found).map_err(|(lower, upper)| {
             format!(
@@ -473,7 +659,7 @@ fn beside_slab(
     found: &mut Vec<Beside>,
 ) -> Result<(), String> {
     let deviation = element_deviation + space_deviation;
-    let margin = ROUNDING + deviation;
+    let margin = ROUNDING + deviation + slab.departure;
     let need = overlap * overlap;
     for sign in [1.0, -1.0] {
         // Where the face leaves footprint uncovered, the surface lies
@@ -493,32 +679,36 @@ fn beside_slab(
                 (slab.bottom - tolerance - margin, slab.top - margin),
             )
         };
-        let grown = |plan: &Plan| {
+        let grown = |plan: &Plan, snapped: f64| {
+            let deviation = deviation + snapped;
             let (area, perimeter, vertices) = measure(plan);
             area + deviation * perimeter + std::f64::consts::PI * deviation * deviation * vertices
         };
-        let hit = intersect(
+        let (hit, snapped) = overlay(
             &band_footprint(space, mesh, outer.0, outer.1)?,
             &slab.footprint,
+            OverlayOperation::Intersection,
         )?;
-        let mut upper = (!hit.is_empty()).then(|| grown(&hit) + face.unnamed);
+        let mut upper = (!hit.is_empty()).then(|| grown(&hit, snapped) + face.unnamed);
         if !face.uncovered.is_empty() {
-            let hit = intersect(
+            let (hit, snapped) = overlay(
                 &band_footprint(space, mesh, deep.0, deep.1)?,
                 &face.uncovered,
+                OverlayOperation::Intersection,
             )?;
             if !hit.is_empty() {
-                upper = Some(upper.unwrap_or(face.unnamed) + grown(&hit));
+                upper = Some(upper.unwrap_or(face.unnamed) + grown(&hit, snapped));
             }
         }
         let lower = if inner.1 - inner.0 > 0.0 {
-            let hit = intersect(
+            let (hit, snapped) = overlay(
                 &band_footprint(space, mesh, inner.0, inner.1)?,
                 &face.covered,
+                OverlayOperation::Intersection,
             )?;
             (!hit.is_empty()).then(|| {
                 let (area, perimeter, _) = measure(&hit);
-                area - deviation * perimeter
+                area - (deviation + snapped) * perimeter
             })
         } else {
             None
@@ -571,6 +761,108 @@ fn wall_band(wall: &Wall, across: (f64, f64), along: (f64, f64)) -> Option<Plan>
         Point2::new(point.x, point.y)
     };
     polygon(vec![at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)]).map(Plan::piece)
+}
+
+/// The snapping an overlay is asked again with where it refuses corners
+/// nanometres apart, in metres, finest first: each a tenth of [`ROUNDING`]
+/// at most, which every band's margin holds.
+const SNAPS: [f64; 3] = [1e-9, 1e-8, 1e-7];
+
+/// The intersection or the difference of two regions, and how far their
+/// outlines may have been moved for it: zero but where the overlay refuses
+/// them as they are.
+///
+/// The union of faces that nearly coincide, as a body with rounded
+/// coordinates has, leaves outlines with corners, spikes and holes
+/// nanometres wide, which the overlay may refuse as an operand. It is then
+/// asked again over the outlines [`tidied`] of them, as long as that moves
+/// none by more than [`ROUNDING`].
+fn overlay(a: &Plan, b: &Plan, operation: OverlayOperation) -> Result<(Plan, f64), String> {
+    let refused = match operation {
+        OverlayOperation::Difference => subtract(a, b),
+        _ => intersect(a, b),
+    };
+    let refused = match refused {
+        Ok(plan) => return Ok((plan, 0.0)),
+        Err(refused) => refused,
+    };
+    for snap in SNAPS {
+        let ((first, moved), (second, other)) = (tidied(a, snap), tidied(b, snap));
+        let moved = moved.max(other) + snap;
+        if moved > ROUNDING {
+            continue;
+        }
+        let tolerance = Tolerance::new(snap, snap).map_err(|_| "invalid tolerance".to_owned())?;
+        match plan_overlay(&first, &second, operation, FillRule::NonZero, tolerance) {
+            Ok(result) => return Ok((Plan::of(&result.polygons), moved)),
+            // A coarser snapping hands the overlay the same edges.
+            Err(refusal) if refusal.is_budget() => break,
+            Err(_) => {}
+        }
+    }
+    Err(refused)
+}
+
+/// `plan` without the corners within `snap` of the line between their
+/// neighbours, without the spikes and holes that thin, and how far the
+/// outline may have moved, slivers that thin aside: `snap` for every corner
+/// left out of one ring, since each is judged against the ring as it is by
+/// then.
+fn tidied(plan: &Plan, snap: f64) -> (OverlayInput, f64) {
+    let mut most = 0_usize;
+    let mut ring = |ring: &Ring| {
+        let mut kept = ring.points.clone();
+        let (mut index, mut settled) = (0, 0);
+        while kept.len() > 3 && settled < kept.len() {
+            let count = kept.len();
+            let (before, after) = (kept[(index + count - 1) % count], kept[(index + 1) % count]);
+            if off_segment(kept[index], before, after) <= snap || (after - before).length() <= snap
+            {
+                kept.remove(index);
+                index = (index + count - 1) % count % (count - 1);
+                settled = 0;
+            } else {
+                index = (index + 1) % count;
+                settled += 1;
+            }
+        }
+        most = most.max(ring.points.len() - kept.len());
+        Ring { points: kept }
+    };
+    let polygons = plan
+        .polygons()
+        .iter()
+        .map(|polygon| Polygon {
+            outer: ring(&polygon.outer),
+            holes: polygon
+                .holes
+                .iter()
+                .filter(|hole| ring_area(hole).abs() > snap * ring_perimeter(hole))
+                .map(&mut ring)
+                .collect(),
+        })
+        .collect();
+    #[allow(clippy::cast_precision_loss)]
+    let moved = most as f64 * snap;
+    (
+        OverlayInput {
+            frame: plan_frame(),
+            polygons,
+        },
+        moved,
+    )
+}
+
+/// How far `point` lies from the segment from `start` to `end`.
+fn off_segment(point: Point2, start: Point2, end: Point2) -> f64 {
+    let along = end - start;
+    let length = along.length_squared();
+    let at = if length > 0.0 {
+        ((point - start).dot(along) / length).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    (point - (start + along * at)).length()
 }
 
 /// How far a plan region reaches along `direction`, `None` when it is empty.

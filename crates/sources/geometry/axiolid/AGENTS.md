@@ -585,8 +585,15 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   or a straight wall (higher than wide, `long_faces`: its outline runs once
   along each of two parallel lines, end cuts of any shape between them,
   #521) or refuses, and a wall face counts along its own ends, never the
-  hull's, their margin grown by the cut's slope (`WallFace::drift`):
-  never let a body that fails one test fall through to the other; spaces are measured
+  hull's, their margin grown by the cut's slope (`WallFace::drift`).
+  A body is read strictly first and only where that refuses it as one of
+  corners rounded within `walking_surface::coordinate_rounding` (#524), the
+  crate's one bound for coordinate noise: never add another, never take a
+  model's stated precision for it, and keep the margin's five times. Bodies
+  100 km out are measured about a point of their own (`local`), and an
+  overlay refusing corners nanometres apart is asked again over tidied
+  outlines (`overlay`), what that moved counted.
+  Never let a body that fails one test fall through to the other; spaces are measured
   through `walkable::band_footprint` against a strip along each wall face
   (overlap along the wall) or a band above or below a slab (overlap area
   with its footprint), each twice, shrunk and grown by rounding plus both

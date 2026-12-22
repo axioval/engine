@@ -1390,7 +1390,12 @@ has no extent, so it refuses every read that probes spaces.
   parallel lines one thickness apart, closed at both ends by a cut of any
   shape (square, mitred, pointed) that runs along the wall at most four times
   as far as across it (#521); a thinner stretch, a gap or a taper refuses,
-  naming it. Against a wall, a space is measured in
+  naming it. Each is read strictly first; a body the strict reading refuses
+  is read again as one whose corners were rounded to single precision, each
+  up to `D / 2²³` off for the diagonal `D` of its box and never more than
+  1 µm (the bound flights are read with), and every margin below grows by
+  five times that, for the corners and for the tilt they leave the faces
+  (#524). Against a wall, a space is measured in
   the height the two share (none, beyond the deviations, is not beside it):
   the plan footprint of its body within that band (the walkable band
   footprint) is intersected with a strip along each face, `tolerance` deep

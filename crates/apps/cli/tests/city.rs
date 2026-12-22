@@ -314,6 +314,39 @@ fn a_distance_to_a_neighbour_of_the_city_model_is_measured_on_the_map() {
     }
 }
 
+/// A distance to a tessellated building of the city model, which has no exact
+/// boundary, is measured in one run though a beam no rule asks about was left
+/// unmeshed, with the report a run meshing everything gives (#545).
+#[test]
+fn a_distance_to_a_city_building_runs_the_check_once() {
+    let case = Case::new("city-distance-once");
+    let beam = "#17=IFCBEAM('0000000000000000000A17',$,$,$,$,#3,#15,$,$);\n";
+    let model = wall(DHHN2016).replace("#90=", &format!("{beam}#90="));
+    assert!(model.contains(beam));
+    case.write("model.ifc", &model);
+    case.write("city.city.json", &neighbour(Some(COMPOUND)));
+    for projection in ["horizontal", "minimum_3d"] {
+        let runs = |extra: &[&str]| {
+            let mut extra = extra.to_vec();
+            extra.push("--timings");
+            let (output, result) = case.boundary_distance(6.0, projection, &extra);
+            assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
+            let runs: Vec<String> = stderr(&output)
+                .lines()
+                .filter(|line| line.starts_with("runs:") || line.contains("checking again"))
+                .map(str::to_owned)
+                .collect();
+            (runs, result)
+        };
+        let (once, left_out) = runs(&[]);
+        assert_eq!(once, ["runs: 1"], "{projection}");
+        assert_eq!(left_out["geometry"]["not_meshed"], 1, "{left_out:#}");
+        let (once, every) = runs(&["--mesh-all"]);
+        assert_eq!(once, ["runs: 1"], "{projection}");
+        assert_eq!(left_out["report"], every["report"], "{projection}");
+    }
+}
+
 /// #192, done when: a model without a georeference does not federate
 /// geometrically. Neither does one in another system, or in one that cannot
 /// be read, or one whose map conversion names none.

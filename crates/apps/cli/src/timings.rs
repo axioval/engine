@@ -22,6 +22,8 @@ pub struct Stopwatch {
     /// When the stopwatch and the current phase began; `None` when timings
     /// are off.
     times: Option<(Instant, Instant)>,
+    /// How often the rules were run.
+    runs: u32,
 }
 
 impl Stopwatch {
@@ -29,6 +31,7 @@ impl Stopwatch {
     pub fn new(on: bool) -> Self {
         Self {
             times: on.then(|| (Instant::now(), Instant::now())),
+            runs: 0,
         }
     }
 
@@ -45,11 +48,20 @@ impl Stopwatch {
         }
     }
 
-    /// Ends the last phase, `name`, and prints the time since the start.
+    /// Ends the phase of a run of all rules, counting it.
+    pub fn ran(&mut self) {
+        self.runs += 1;
+        self.lap("run (all rules)");
+    }
+
+    /// Ends the last phase, `name`, and prints the time since the start and
+    /// how often the rules were run: a second run reads and meshes every
+    /// model again.
     pub fn finish(&mut self, name: &str) {
         self.lap(name);
         if let Some((start, _)) = self.times {
             print_phase("total", start.elapsed().as_secs_f64());
+            eprintln!("runs: {}", self.runs);
         }
     }
 

@@ -3725,6 +3725,10 @@ fn with_boundaries(
         .into_iter()
         .filter(|(id, boundary, _)| geometry.check_exact_boundary(id, boundary).is_ok())
         .collect();
+    // Each body is built as among every object, so one without a boundary
+    // here has none however many are meshed (#545).
+    let candidates = agreeing.iter().map(|(id, _, _)| id.clone()).collect();
+    geometry = geometry.with_exact_bodies_settled(&candidates);
     if !agreeing.iter().any(|(_, _, tessellated)| *tessellated) {
         return geometry;
     }

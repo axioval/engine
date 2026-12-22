@@ -1628,7 +1628,7 @@ fn run_check(
 ) -> Result<Checked, Box<dyn Error>> {
     if !args.geometry {
         let report = runtime.run_session(&session, plan.clone())?;
-        clock.lap("run (all rules)");
+        clock.ran();
         return Ok(Checked::Kept(Box::new((session, None, report))));
     }
     let every = geometry::service_types();
@@ -1674,7 +1674,7 @@ fn run_check(
         None => (session, None),
     };
     let result = runtime.run_session(&session, plan.clone())?;
-    clock.lap("run (all rules)");
+    clock.ran();
     let asked = watch.map(|watch| watch.asked()).unwrap_or_default();
     if !asked.is_empty() {
         return Ok(Checked::Reached(asked.join(", ")));

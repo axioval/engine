@@ -72,6 +72,9 @@ struct GeometryData {
     extent_bounds: BTreeMap<ObjectId, VerticalExtentBounds>,
     groups: BTreeMap<ObjectId, Result<Vec<ObjectId>, String>>,
     boundaries: BTreeMap<ObjectId, Arc<ExactBody>>,
+    /// The objects without an exact body whatever else is measured
+    /// ([`Self::with_exact_bodies_settled`]).
+    boundless: BTreeSet<ObjectId>,
     /// Wholes measured through their parts ([`Self::with_composed_body`]).
     compositions: BTreeMap<ObjectId, Arc<Composition>>,
     /// Hosts whose registered body already carries some openings' voids
@@ -1013,6 +1016,46 @@ impl AxiolidGeometry {
         self
     }
 
+    /// Declares that of the objects with a mesh here only `candidates` could
+    /// have an exact body among every object of the model: the host tried to
+    /// build one of each other and could not, or its source states none (a
+    /// city model). A question whether such an object has one is then a
+    /// question about it alone, though the host registered none at all
+    /// ([`Self::with_left_out`], #545).
+    #[must_use]
+    pub fn with_exact_bodies_settled(mut self, candidates: &BTreeSet<ObjectId>) -> Self {
+        let meshed = |data: &GeometryData| -> Vec<ObjectId> {
+            data.meshes
+                .keys()
+                .filter(|id| !candidates.contains(*id))
+                .cloned()
+                .collect()
+        };
+        let mut boundless = meshed(&self.data);
+        if let Some(plan) = self.plan_bodies() {
+            boundless.extend(meshed(&plan.data));
+        }
+        self.data_mut().boundless.extend(boundless);
+        self
+    }
+
+    /// The exact bodies of a pair of objects, when both have one: a pair of
+    /// which either surely has none is asked nothing more.
+    pub(crate) fn exact_boundary_pair(
+        &self,
+        first: &ObjectId,
+        second: &ObjectId,
+    ) -> Option<(&ExactBody, &ExactBody)> {
+        if self.is_boundless(first) || self.is_boundless(second) {
+            return None;
+        }
+        self.exact_boundary(first).zip(self.exact_boundary(second))
+    }
+
+    fn is_boundless(&self, object: &ObjectId) -> bool {
+        self.data.boundless.contains(object) && !self.data.boundaries.contains_key(object)
+    }
+
     /// The exact body registered for an object.
     #[must_use]
     pub fn exact_boundary(&self, object: &ObjectId) -> Option<&ExactBody> {
@@ -1025,9 +1068,10 @@ impl AxiolidGeometry {
     /// has one: once it registered any, each object's answer is its own,
     /// as among every object; while it registered none, the bodies left
     /// out might have made it register some, so the answer depends on
-    /// every object.
+    /// every object, except of one that surely has none
+    /// ([`Self::with_exact_bodies_settled`]).
     fn ask_boundary(&self, object: &ObjectId) {
-        if self.data.boundaries.is_empty() {
+        if self.data.boundaries.is_empty() && !self.is_boundless(object) {
             self.ask_all();
         } else {
             self.ask(object);

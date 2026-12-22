@@ -643,8 +643,7 @@ impl AxiolidProximityService {
         }
         Ok(self
             .geometry
-            .exact_boundary(subject)
-            .zip(self.geometry.exact_boundary(counterpart))
+            .exact_boundary_pair(subject, counterpart)
             .map(|(subject, counterpart)| Boundaries {
                 subject,
                 counterpart,

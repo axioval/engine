@@ -849,6 +849,11 @@ timing:     20.001 s rule exit-distance still running, on ifc-step:m.ifc/#1204 f
 timing:     14.206 s rule exit-distance on ifc-step:m.ifc/#1204
 ```
 
+The last line, `runs: 1`, counts how often the rules were run. A check meshes
+only what its rules can ask about; when one asks for more after all it says
+so on stderr, reads every model again, meshes every object and runs the rules
+a second time (`runs: 2`), with the same result.
+
 `--stats` prints on stderr, at the end of the check, how it reused what
 it built ([ADR 0006](./adr-0006.md#the-reuse-report)): a header, then one
 tab-separated line per derivation kind of the check's store (and per table

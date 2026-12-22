@@ -267,6 +267,12 @@ All notable changes are documented here. This project follows Semantic Versionin
   Moves to axiolid-mesh-compile 0.3.53, axiolid-construct 0.4.1 and
   axiolid-overlay 0.4.3
   ([#413](https://github.com/axioval/engine/issues/413)).
+- `check --geometry` no longer runs every rule twice for a distance to a
+  tessellated body without an exact boundary (a body of a city model, a door
+  with a swept handle): that it has none is known without the bodies the
+  check left out. `--timings` ends with how often the rules were run. New:
+  `AxiolidGeometry::with_exact_bodies_settled`
+  ([#545](https://github.com/axioval/engine/issues/545)).
 - `component-visibility` no longer takes a target as hidden by a convex
   blocker standing behind it: the kernel's `line_of_sight` counts a target
   past the plane of any one visible face of a box as behind the box, which

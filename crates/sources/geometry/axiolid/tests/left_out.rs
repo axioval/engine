@@ -116,3 +116,41 @@ fn a_question_about_one_object_reaches_only_that_object() {
     assert!(geometry.exact_boundary(&id("column")).is_none());
     assert!(watch.reached());
 }
+
+/// A distance to a tessellated body that surely has no exact body asks
+/// nothing of the objects left out, though the host registered none (#545);
+/// one to a body that may have had one, had another been measured, does.
+#[test]
+fn a_distance_to_a_body_without_an_exact_one_reaches_only_the_pair() {
+    use axioval_axiolid::AxiolidProximityService;
+    use axioval_engine::{ProximityProjection, ProximityRequest, ProximityService};
+
+    let geometry = |candidates: &[&str]| {
+        AxiolidGeometry::new()
+            .with_mesh(id("wall"), body(0.0, 1.0, 0.0, 1.0, 0.0, 3.0))
+            .with_tessellated_mesh(id("house"), body(4.0, 5.0, 0.0, 1.0, 0.0, 3.0), 1e-3)
+            .with_exact_bodies_settled(&candidates.iter().map(|local| id(local)).collect())
+            .with_left_out(BTreeSet::from([id("pipe")]))
+    };
+    for projection in [
+        ProximityProjection::Minimum3d,
+        ProximityProjection::Horizontal,
+    ] {
+        let mut answers = Vec::new();
+        for (candidates, reached) in [
+            (&["wall"][..], false),
+            (&[][..], false),
+            (&["wall", "house"][..], true),
+        ] {
+            let geometry = geometry(candidates);
+            let watch = geometry.left_out().expect("a watch over the pipe");
+            let service = AxiolidProximityService::new(geometry);
+            watch.arm();
+            let request =
+                ProximityRequest::projected(id("wall"), id("house"), projection).expect("a pair");
+            answers.push(service.measure_distance(&request).expect("measurable"));
+            assert_eq!(watch.reached(), reached, "{candidates:?} {projection:?}");
+        }
+        assert!(answers.windows(2).all(|pair| pair[0] == pair[1]));
+    }
+}

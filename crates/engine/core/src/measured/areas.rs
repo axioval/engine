@@ -168,6 +168,9 @@ impl Measures {
             let area = plan
                 .measure_uncovered_area(object, &cover, length(call, "growth"))
                 .map_err(|error| unavailable(error.to_string()))?;
+            if area.upper_square_metres() <= 0.0 {
+                self.has_footprint(name, object)?;
+            }
             return Ok(Answer::Value(
                 area.lower_square_metres(),
                 area.upper_square_metres(),
@@ -194,6 +197,9 @@ impl Measures {
             } else {
                 measured.max(each)
             };
+        }
+        if measured.upper <= 0.0 {
+            self.has_footprint(name, object)?;
         }
         Ok(Answer::Value(
             measured.lower,

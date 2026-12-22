@@ -899,6 +899,10 @@ is stated.
 `perimeter` is the length of the footprint's boundary in plan, holes
 included.
 
+An object whose footprint is empty, such as an opening, has no body in plan:
+its `area`, `perimeter`, `uncovered_area` and `plan_overlap` are not
+evaluated, as its `plan_area` is, never 0.
+
 ### Clearances
 
 `headroom`, `clearance_below` and `clear_width` ask the walking-surface

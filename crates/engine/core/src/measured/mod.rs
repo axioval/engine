@@ -109,6 +109,11 @@ pub(crate) enum MeasuredName {
     Provided(MeasuredCall),
 }
 
+/// Why a plan value of an object whose footprint is empty, such as an
+/// opening's, is not evaluated: it has no body in plan, which is not an
+/// area of nothing (#502).
+const NO_FOOTPRINT: &str = "has no plan footprint (no body)";
+
 /// The names without parameters the engine measures itself.
 const CORE: &[&str] = &[
     MEASURED_AREA,
@@ -979,6 +984,30 @@ impl Measures {
         ))
     }
 
+    /// Refuses `object` where its footprint is empty: a plan value of
+    /// nothing would say "none of it", where nothing was measured (#502).
+    fn has_footprint(&self, name: &str, object: &ObjectId) -> Result<(), PropertyResolutionError> {
+        let area = self
+            .plan
+            .as_ref()
+            .ok_or_else(|| Self::missing(name, "plan-area"))?
+            .measure_footprint(object)
+            .map_err(|error| Self::unavailable(name, object, &error.to_string()))?;
+        if area.upper_square_metres() <= 0.0 {
+            return Err(Self::without_footprint(name, object));
+        }
+        Ok(())
+    }
+
+    /// The refusal of a plan value of an object without a footprint:
+    /// evidence the model does not hold, as `plan_area` says it, not a
+    /// service that failed.
+    fn without_footprint(name: &str, object: &ObjectId) -> PropertyResolutionError {
+        PropertyResolutionError::Incomplete(format!(
+            "`{MEASURED_SET}` value `{name}` of {object}: it {NO_FOOTPRINT}"
+        ))
+    }
+
     fn unavailable(name: &str, object: &ObjectId, error: &str) -> PropertyResolutionError {
         PropertyResolutionError::Unavailable(format!(
             "`{MEASURED_SET}` value `{name}` of {object}: {error}"
@@ -1074,6 +1103,9 @@ impl Measures {
                     .ok_or_else(|| Self::missing(name, "plan-area"))?
                     .measure_footprint(object)
                     .map_err(|error| unavailable(error.to_string()))?;
+                if area.upper_square_metres() <= 0.0 {
+                    return Err(Self::without_footprint(name, object));
+                }
                 Ok(Answer::Value(
                     area.lower_square_metres(),
                     area.upper_square_metres(),
@@ -1208,6 +1240,9 @@ impl Measures {
                 .ok_or_else(|| Self::missing(name, "plan-area"))?
                 .measure_footprint_perimeter(object)
                 .map_err(|error| unavailable(error.to_string()))?;
+            if perimeter.upper_metres() <= 0.0 {
+                return Err(Self::without_footprint(name, object));
+            }
             return Ok(Answer::Value(
                 perimeter.lower_metres(),
                 perimeter.upper_metres(),

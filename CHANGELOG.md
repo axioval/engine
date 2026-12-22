@@ -11,6 +11,10 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- `area`, `perimeter`, `uncovered_area` and `plan_overlap` of an object
+  without a footprint, such as an opening, are not evaluated, as its
+  `plan_area` is. They read as 0, so an upper limit passed every such object
+  ([#502](https://github.com/axioval/engine/issues/502)).
 - `levels_above`, `levels_below` and `storey_end` (and `slab-contact`'s
   storey skipping) read the storeys' `Elevation` attribute through the
   property concept whose external name is `Elevation`, as rule properties

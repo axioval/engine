@@ -3045,6 +3045,40 @@ fn with_geometry_an_openings_extent_is_its_voids() {
     assert!(findings[0].1.contains("2.1"), "{findings:?}");
 }
 
+/// An opening has no footprint, so no plan value of it is measured (#502):
+/// an upper limit never passes it and a lower one never reports it on an
+/// area of nothing, and the reason is the one `plan_area` gives.
+#[test]
+fn with_geometry_a_plan_value_of_an_opening_is_not_evaluated() {
+    let case = Case::new("geometry-opening-no-footprint");
+    for (name, unit) in [
+        ("area", "m²"),
+        ("perimeter", "m"),
+        ("uncovered_area;by=IfcWall", "m²"),
+        ("plan_overlap;with=IfcWall", "m²"),
+    ] {
+        for operator in ["lessThanOrEquals", "greaterThan"] {
+            let (output, result) = case.geometry_rule(
+                &provision_for_a_void(),
+                PROVISION_TYPES,
+                "axioval:capability.expression",
+                &registry_signature("axioval:capability.expression"),
+                entity("opening"),
+                json!({"requirement": {"type": "expression", "value": measured_against(
+                    name, operator, &json!({"type": "quantity", "value": 0.5, "unit": unit}),
+                )}}),
+            );
+            assert_eq!(output.status.code(), Some(4), "{name}: {result:#}");
+            assert!(finding_messages(&result).is_empty(), "{name}: {result:#}");
+            let open = result["report"]["not_evaluated"].to_string();
+            assert!(
+                open.contains("has no plan footprint (no body)"),
+                "{name}: {open}"
+            );
+        }
+    }
+}
+
 /// An opening stays no material (#383): a clash rule over every element
 /// pairs the duct beside the opening with the wall, never the duct passing
 /// through the opening with its void, and the opening is not evaluated as

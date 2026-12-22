@@ -10,13 +10,15 @@
 //!
 //! Every derivation compares exact planar bodies. An opening's probes are
 //! decided against tessellated ones too, within both deviations
-//! (`derived_relationships/probe.rs`). For the rest a tessellated subject, or a
-//! tessellated space close enough to change the answer, refuses; so does an
+//! (`derived_relationships/probe.rs`), and so are the points and footprints of
+//! the rest (`derived_relationships/within.rs`): what the deviations leave
+//! open refuses, naming both. So does an
 //! unmeasured or bodiless space, since it could be the answer, and a point
 //! lying on a space's boundary, where inside and outside are undecided.
 
 mod kept;
 mod probe;
+mod within;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -34,9 +36,10 @@ use axioval_engine::{
 use axioval_ir::{Evidence, ObjectId};
 
 use self::probe::{Passage, Probe};
+use self::within::Near;
 use crate::adjacent_across;
 use crate::geometry::{AxiolidGeometry, Extent, Triangle, extent_gap, mesh_extent, triangles};
-use crate::planar::{footprint_measure, plan_overlap_area};
+use crate::plan_area::{self, LOCAL_FROM};
 use crate::proximity::AxiolidProximityService;
 use crate::walking_surface::coordinate_rounding;
 
@@ -122,6 +125,53 @@ pub(crate) struct UnknownSpace {
 pub(crate) struct KeptSpaces {
     usable: Vec<KeptSpace>,
     unknown: Vec<UnknownSpace>,
+}
+
+/// The space nearest to the reference point of `subject`, at `point_text`, of
+/// those `near` it: the only one that may be the nearest, and surely near.
+fn nearest_of(
+    subject: &ObjectId,
+    mut near: Vec<(Near, &ObjectId)>,
+    point_text: &str,
+) -> Result<Derived, String> {
+    near.sort_by(|(a, one), (b, other)| {
+        a.distance
+            .total_cmp(&b.distance)
+            .then_with(|| one.cmp(other))
+    });
+    // The nearest is no farther than any surely near one may be.
+    let farthest = near
+        .iter()
+        .filter(|(space, _)| space.sure)
+        .map(|(space, _)| space.distance + space.within)
+        .fold(f64::INFINITY, f64::min);
+    near.retain(|(space, _)| space.distance - space.within <= farthest + ON_SURFACE);
+    if let Some((space, id)) = near.iter().find(|(space, _)| !space.sure) {
+        return Err(format!(
+            "whether space {id} lies within the tolerances of {subject} is undecided: its \
+                 surface is {:.6} m off in plan and {:.6} m in height, known within {:.6} m",
+            space.plan, space.rise, space.within
+        ));
+    }
+    match near.as_slice() {
+        [] => Ok(Derived {
+            edges: Vec::new(),
+            notes: vec![format!("{subject}:in-no-space{point_text}")],
+        }),
+        [(_, first), (_, second), ..] => Err(format!(
+            "spaces {first} and {second} are equally near {subject}"
+        )),
+        [(found, space)] => Ok(Derived {
+            edges: vec![Edge {
+                target: (*space).clone(),
+                note: format!(
+                    "nearest{point_text}:distance={:.6}:horizontal={:.6}:vertical={:.6}",
+                    found.distance, found.plan, found.rise
+                ),
+            }],
+            notes: Vec::new(),
+        }),
+    }
 }
 
 /// How each of an opening's two probes passes every space it may meet.
@@ -710,11 +760,8 @@ impl Declared {
             // Declared bodiless: it occupies no place, so it is in no space.
             return Ok(Derived::default());
         };
-        if shape.tessellated {
-            return Err(format!(
-                "{subject} is a tessellation, so its reference point is approximate"
-            ));
-        }
+        // How far the true reference point may lie from the measured one.
+        let off = 3.0_f64.sqrt() * shape.deviation;
         let (min, max) =
             mesh_extent(shape.mesh).ok_or_else(|| format!("{subject} has an empty mesh"))?;
         let point = (Point3::from_array(min) + Point3::from_array(max)) * 0.5;
@@ -723,38 +770,42 @@ impl Declared {
         // A space that cannot be probed may hold the point or lie within
         // the tolerances of it.
         unknown_meets(unknown, |extent| {
-            extent_gap(&probe, extent, false) <= reach + ON_SURFACE
+            extent_gap(&probe, extent, false) <= reach + off + ON_SURFACE
         })?;
         let mut containing = Vec::new();
-        let mut near: Vec<(f64, f64, f64, &ObjectId)> = Vec::new();
+        let mut near = Vec::new();
         for space in spaces {
-            let gap = extent_gap(&probe, &space.extent, false);
-            if space.tessellated && gap <= reach + ON_SURFACE {
-                return Err(format!(
-                    "space {} is a tessellation near {subject}, so whether it holds it is \
-                     approximate",
-                    space.id
-                ));
-            }
-            if gap > reach {
+            let within = off + space.deviation;
+            if extent_gap(&probe, &space.extent, false) > reach + within {
                 continue;
             }
             let nearest = nearest_point(point, space.triangles)?;
             let distance = (nearest - point).length();
-            if distance <= ON_SURFACE {
-                return Err(format!(
-                    "the reference point of {subject} lies on the boundary of space {}",
-                    space.id
-                ));
+            if distance <= within + ON_SURFACE {
+                return Err(if within > 0.0 {
+                    format!(
+                        "whether space {} holds the reference point of {subject} is undecided: \
+                         it lies {distance:.6} m from the space's surface, known within \
+                         {within:.6} m",
+                        space.id
+                    )
+                } else {
+                    format!(
+                        "the reference point of {subject} lies on the boundary of space {}",
+                        space.id
+                    )
+                });
             }
             if inside(space.mesh, point)? {
                 containing.push(space.id);
-            } else {
-                let offset = nearest - point;
-                let plan = offset.x.hypot(offset.y);
-                if plan <= horizontal + ON_SURFACE && offset.z.abs() <= vertical + ON_SURFACE {
-                    near.push((distance, plan, offset.z.abs(), space.id));
-                }
+            } else if let Some(found) = within::near(
+                point,
+                space.triangles,
+                nearest,
+                within,
+                (horizontal, vertical),
+            )? {
+                near.push((found, space.id));
             }
         }
         // Reported in model coordinates (#372).
@@ -775,27 +826,7 @@ impl Declared {
                 notes: Vec::new(),
             });
         }
-        near.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.3.cmp(b.3)));
-        match near.as_slice() {
-            [] => Ok(Derived {
-                edges: Vec::new(),
-                notes: vec![format!("{subject}:in-no-space{point_text}")],
-            }),
-            [first, second, ..] if second.0 - first.0 <= ON_SURFACE => Err(format!(
-                "spaces {} and {} are equally near {subject}",
-                first.3, second.3
-            )),
-            [(distance, plan, rise, space), ..] => Ok(Derived {
-                edges: vec![Edge {
-                    target: (*space).clone(),
-                    note: format!(
-                        "nearest{point_text}:distance={distance:.6}:horizontal={plan:.6}:\
-                         vertical={rise:.6}"
-                    ),
-                }],
-                notes: Vec::new(),
-            }),
-        }
+        nearest_of(subject, near, &point_text)
     }
 
     /// The spaces a probe first enters on each side of an opening.
@@ -1316,51 +1347,64 @@ impl Declared {
             let rise = (extent.0[2] - own.extent.1[2])
                 .max(own.extent.0[2] - extent.1[2])
                 .max(0.0);
-            extent_gap(&own.extent, extent, true) <= ON_SURFACE && rise <= vertical
+            extent_gap(&own.extent, extent, true) <= own.deviation + ON_SURFACE
+                && rise <= vertical + own.deviation
         })?;
-        if own.tessellated {
-            return Err(format!(
-                "space {subject} is a tessellation, so its footprint is approximate"
-            ));
-        }
         let tolerance = tolerance()?;
-        let (area, _) = footprint_measure(own.triangles, tolerance)
-            .ok_or_else(|| format!("the footprint of {subject} cannot be computed"))?;
-        if area <= ON_SURFACE {
+        // Far out both are measured about a point of the space's own.
+        let origin = if own.extent.0[0].abs().max(own.extent.0[1].abs()) >= LOCAL_FROM {
+            [own.extent.0[0].floor(), own.extent.0[1].floor()]
+        } else {
+            [0.0, 0.0]
+        };
+        let footprint = |space: &SpaceBody<'_>| {
+            plan_area::about(space.id, space.triangles.to_vec(), space.deviation, origin)
+                .map_err(|error| error.to_string())
+        };
+        let known = footprint(own)?;
+        if within::area(&known).0 <= ON_SURFACE {
             return Err(format!("space {subject} has no footprint"));
         }
         let mut derived = Derived::default();
         for other in spaces.iter().filter(|space| space.id != subject) {
-            let plan_gap = extent_gap(&own.extent, &other.extent, true);
-            if other.tessellated && plan_gap <= ON_SURFACE {
-                return Err(format!(
-                    "space {} is a tessellation overlapping {subject}, so their overlap is \
-                     approximate",
-                    other.id
-                ));
-            }
+            let off = own.deviation + other.deviation;
             let rise = (other.extent.0[2] - own.extent.1[2])
                 .max(own.extent.0[2] - other.extent.1[2])
                 .max(0.0);
-            if plan_gap > 0.0 || rise > vertical {
+            if extent_gap(&own.extent, &other.extent, true) > off || rise > vertical + off {
                 continue;
             }
-            let (other_area, _) = footprint_measure(other.triangles, tolerance)
-                .ok_or_else(|| format!("the footprint of {} cannot be computed", other.id))?;
-            let overlap =
-                plan_overlap_area(own.triangles, other.triangles, tolerance).ok_or_else(|| {
-                    format!(
-                        "the overlap of {subject} and {} cannot be computed",
-                        other.id
-                    )
-                })?;
-            let covered = overlap.min(area) / area;
-            if other_area > area && covered >= ratio {
-                derived.edges.push(Edge {
-                    target: other.id.clone(),
-                    note: format!("covers={covered:.6}:vertical-gap={rise:.6}"),
-                });
+            let theirs = footprint(other)?;
+            let covering = within::covering(&known, &theirs, tolerance).ok_or_else(|| {
+                format!(
+                    "the overlap of {subject} and {} cannot be computed",
+                    other.id
+                )
+            })?;
+            let (least, most) = covering.share;
+            if covering.larger == Some(false) || most < ratio {
+                continue;
             }
+            // Ends apart by no more than their rounding are as near as asked.
+            let near = rise <= vertical || (known.is_rounded() && theirs.is_rounded());
+            if covering.larger.is_none() || least < ratio || !near {
+                return Err(format!(
+                    "whether space {} is larger than {subject} and covers it is undecided: \
+                     it covers between {least:.6} and {most:.6} of it, {rise:.6} m apart in \
+                     height, {} known within {:.6} m and {subject} within {:.6} m",
+                    other.id, other.id, theirs.deviation, known.deviation
+                ));
+            }
+            #[allow(clippy::float_cmp)]
+            let covers = if least == most {
+                format!("{least:.6}")
+            } else {
+                format!("{least:.6}..{most:.6}")
+            };
+            derived.edges.push(Edge {
+                target: other.id.clone(),
+                note: format!("covers={covers}:vertical-gap={rise:.6}"),
+            });
         }
         Ok(derived)
     }

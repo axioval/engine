@@ -611,9 +611,12 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   levels it spans. Spaces, openings and levels (with their height bands) are
   host-declared `ObjectId`s; bodiless openings are probed through a
   host-supplied void. Undecided cases (unmeasured or bodiless spaces, points
-  on a boundary, ties, tessellations near a point or a footprint, an extent
+  on a boundary, ties, whatever a deviation leaves open, an extent
   straddling a level's needed reach, an unmeasured level) refuse the whole
-  answer. Openings and spaces known within a deviation are probed by
+  answer. Points and footprints known within a deviation are compared by
+  `derived_relationships/within.rs` (#541), whose module comment proves the
+  bounds: never read the nearest mesh point's offsets as the true ones.
+  Openings and spaces known within a deviation are probed by
   `derived_relationships/probe.rs` (#506), whose module comment proves the
   radius the true probe lies in: a side is decided only by stretches of the
   probe farther from the mesh than radius and deviation together, never by

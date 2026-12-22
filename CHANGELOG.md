@@ -183,6 +183,13 @@ All notable changes are documented here. This project follows Semantic Versionin
   hung on another crate turning on `serde_json`'s `float_roundtrip`: a host
   using `axioval-ir` without the geometry kernel read some values one step
   off ([#201](https://github.com/axioval/engine/issues/201)).
+- `axioval:derived.contained-in-space` and
+  `axioval:derived.overlapping-group-space` decide elements and spaces that are
+  tessellations, or whose corners rounded, within what they are known by. Only
+  a point that near a space's surface, an offset or a covered share that near
+  its limit, or two spaces that may be equally near or large refuse, naming
+  the space and the bound
+  ([#541](https://github.com/axioval/engine/issues/541)).
 - `effective-coverage` and the `effect_*` values measure rooms, blockers,
   connections and sources whose corners rounded, that lie far from the origin
   or are tessellations, within bounds, instead of refusing the room or leaving

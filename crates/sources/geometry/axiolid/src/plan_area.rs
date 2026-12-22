@@ -77,7 +77,7 @@ const LINEAR_TOLERANCE: f64 = 1e-9;
 /// Coordinates from which a footprint is measured about a point of its own:
 /// the overlay's grid is as fine as the coordinates it is handed are small
 /// ([`OVERLAY_SNAP`]).
-const LOCAL_FROM: f64 = 1.0e5;
+pub(crate) const LOCAL_FROM: f64 = 1.0e5;
 const ANGULAR_TOLERANCE: f64 = 1e-9;
 
 /// A measured footprint and the triangles it was measured from.
@@ -364,7 +364,7 @@ impl AxiolidPlanAreaService {
 
 /// The footprint about `origin` of `soup`, `object`'s triangles known within
 /// `deviation`, as [`own`] measures it.
-fn about(
+pub(crate) fn about(
     object: &ObjectId,
     mut soup: Vec<Triangle>,
     deviation: f64,

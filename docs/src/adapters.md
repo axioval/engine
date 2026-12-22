@@ -1403,7 +1403,14 @@ has no extent, so it refuses every read that probes spaces.
   half. Otherwise the nearest space counts when the offset to its nearest
   surface point is within both tolerances; two spaces equally near (within
   1e-9 m) refuse. A reference point within 1e-9 m of a space's surface
-  refuses. A bodiless element occupies no place and lies in no space.
+  refuses. A bodiless element occupies no place and lies in no space. A
+  tessellated element's reference point lies within `√3` times its deviation of
+  the measured one, and a tessellated space's surface within its own of its
+  mesh (#541): farther than both together from the surface the point is surely
+  inside or outside, and the offsets to the nearest point are intervals. A
+  point nearer to the surface, an offset that may or may not be within a
+  tolerance and two spaces that may be equally near refuse, naming the space
+  and what it is known within.
 - **adjacent-space.** The direction through the opening is the narrowest
   width of its plan footprint's convex hull (rotating calipers); a footprint
   as wide one way as the other refuses. From each face, at mid-height, a probe
@@ -1426,7 +1433,10 @@ has no extent, so it refuses every read that probes spaces.
 - **overlapping-group-space.** A space belongs to every declared space with a
   strictly larger footprint that covers at least the ratio of its own and is
   vertically within the tolerance. Footprints and overlaps come from the plan
-  overlay the plan-area service uses.
+  overlay the plan-area service uses, each within the band of what its
+  footprint is known within (#541). A share or an area that leaves open
+  refuses, naming both; two footprints as large as one another but for the
+  rounding of their corners are equally large.
 - **spans-level.** The host declares each level and its height band
   (`with_level`: its elevation and the next level's, open above for the
   highest), or a level it cannot place (`with_unmeasured_level`), which
@@ -1495,9 +1505,8 @@ has no extent, so it refuses every read that probes spaces.
   answer. Each edge records `side=±(nx,ny,nz):overlap=<lower bound>`, and a
   face beside no space records `none`.
 
-`contained-in-space` and `overlapping-group-space` compare exact planar
-bodies: a tessellated subject refuses, as does a tessellated space whose enclosing extent comes within the
-derivation's reach of the question. A curved space elsewhere blocks nothing.
+A tessellation refuses only where its deviation leaves the answer open; one
+elsewhere blocks nothing.
 Answers are cached per derivation and subject, so counting per space measures
 each component once.
 

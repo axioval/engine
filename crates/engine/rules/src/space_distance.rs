@@ -22,10 +22,10 @@ use std::sync::{LazyLock, Mutex, PoisonError};
 use axioval_engine::template::Template;
 use axioval_engine::{
     CapabilityEvaluation, CentrePlacement, ColumnKind, CompiledRule, ConnectorRouting, MetricPoint,
-    MetricRoutingServiceHandle, MobilityProfile, NearestTargetOutcome, NearestTargetRequest,
-    NotEvaluatedReason, ParameterDescriptor, ParameterType, PlanSpan, PlanSpanServiceHandle,
-    ProximityProjection, ProximityRequest, ProximityServiceHandle, RuleCapability, RuleContext,
-    TableColumn, VerticalExtentServiceHandle,
+    MetricRoutingError, MetricRoutingServiceHandle, MobilityProfile, NearestTargetOutcome,
+    NearestTargetRequest, NotEvaluatedReason, ParameterDescriptor, ParameterType, PlanSpan,
+    PlanSpanServiceHandle, ProximityProjection, ProximityRequest, ProximityServiceHandle,
+    RuleCapability, RuleContext, TableColumn, VerticalExtentServiceHandle,
 };
 use axioval_ir::contract::{ParameterValue, Selector};
 use axioval_ir::{Evidence, Object, ObjectId};
@@ -361,6 +361,15 @@ pub(crate) fn incomplete(message: String) -> Unavailable {
     (NotEvaluatedReason::IncompleteEvidence, message)
 }
 
+/// A walk not measured, for `message`: past its budget as a resource limit,
+/// else as evidence missing.
+pub(crate) fn unwalked(error: &MetricRoutingError, message: String) -> Unavailable {
+    match error {
+        MetricRoutingError::OverBudget { .. } => (NotEvaluatedReason::ResourceLimit, message),
+        _ => incomplete(message),
+    }
+}
+
 /// Measures one pair of spaces between centres or between the closest
 /// points of their bodies.
 pub(crate) fn measure_pair(
@@ -519,7 +528,10 @@ impl Nearest {
     }
 
     fn doubt(&mut self, (why, message): Unavailable) {
-        if why == NotEvaluatedReason::MissingService {
+        if why == NotEvaluatedReason::MissingService
+            || (why == NotEvaluatedReason::ResourceLimit
+                && self.reason != NotEvaluatedReason::MissingService)
+        {
             self.reason = why;
         }
         self.doubts.push(message);
@@ -939,11 +951,10 @@ impl Judge<'_, '_> {
                 Ok(NearestTargetOutcome::Unreachable(unreachable)) => Ok(Walked::Unreachable(
                     unreachable.completeness().evidence().clone(),
                 )),
-                Err(error) => Err(incomplete(message!(
-                    "walking from {space}: {error}",
-                    space,
-                    error
-                ))),
+                Err(error) => Err(unwalked(
+                    &error,
+                    message!("walking from {space}: {error}", space, error),
+                )),
             }
         };
         let upper = if sure.is_empty() {

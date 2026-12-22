@@ -59,15 +59,16 @@ use axioval_engine::{
 };
 use axioval_ir::ObjectId;
 
+use super::kept::{Against, Free};
 use super::weighted::{Costed, Map, climb_factor, costs_text, describe};
 use super::{
-    LENGTH_ROUNDING, Level, Narrow, Prepared, Routing, holder, inner_point, length, plan,
+    LENGTH_ROUNDING, Level, Narrow, Prepared, Routing, Walks, holder, inner_point, length, plan,
     rounded_up,
 };
 use crate::connector::{self, Climb, Passable};
 use crate::walkable::{
     ON_SURFACE, Obstacle, Plan, REACH, contains, crosses_mid_line, intersect, plan_gap, polygon,
-    separated, witness,
+    separated,
 };
 
 /// A source of walks on the farthest point's level: its points, and the
@@ -90,7 +91,7 @@ struct Link {
 /// weighing its walks.
 struct Stage {
     level: Level,
-    domain: Plan,
+    domain: Free,
     narrow: Narrow,
     regions: Vec<CostRegion>,
 }
@@ -214,7 +215,7 @@ impl Routing {
     /// `seeds` through them.
     #[allow(clippy::too_many_lines, clippy::too_many_arguments)]
     fn tour(
-        &self,
+        self: &Arc<Self>,
         prepared: &Prepared,
         routing: &ConnectorRouting,
         avoided: &[ObjectId],
@@ -301,7 +302,11 @@ impl Routing {
                     ));
                 }
             }
-            let domain = Self::domain(prepared, &level, obstacles, profile, true)?;
+            let against = Against {
+                avoided,
+                ..Against::default()
+            };
+            let domain = self.domain(&level, against, profile, true)?;
             let narrow = Self::narrow(prepared, &level, &domain, radius);
             let regions = Self::cost_regions(costed, &level, &domain)?;
             let index = stages.len();
@@ -449,7 +454,7 @@ impl Routing {
     /// stage, into the sink through each stage's targets, and climbs.
     #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
     fn edges(
-        prepared: &Prepared,
+        (prepared, walks): (&Prepared, &Walks),
         tour: &Tour,
         nodes: &[(Node, usize, Point2)],
         targets: &[MetricPoint],
@@ -465,6 +470,9 @@ impl Routing {
             // Between nodes: one map per node, queried from the others.
             for (i, &a) in here.iter().enumerate() {
                 let map = Self::stage_map(stage, &[(nodes[a].2, 0.0)], 0.0)?;
+                if let Some(map) = &map {
+                    walks.graphs(map)?;
+                }
                 for &b in here.iter().skip(i + 1) {
                     let (from, to) = (nodes[b].2, nodes[a].2);
                     let (lower, mut upper, mut path, _) =
@@ -473,7 +481,8 @@ impl Routing {
                         upper = f64::INFINITY;
                         path = None;
                         if lower.is_finite()
-                            && let Some(proven) = witness(&stage.domain, from, to, radius)?
+                            && let Some(proven) =
+                                Self::walked(walks, &stage.domain, from, to, radius)?
                             && Self::admitted(prepared, &proven, 2.0 * radius).is_ok()
                         {
                             upper = rounded_up(length(&proven));
@@ -513,6 +522,7 @@ impl Routing {
                 ),
                 other => describe(other),
             })?;
+            walks.graphs(&map)?;
             for &a in &here {
                 let from = nodes[a].2;
                 let (lower, mut upper, mut path, reached) =
@@ -524,7 +534,8 @@ impl Routing {
                     target = None;
                     if lower.is_finite() {
                         for (k, point) in points.iter().enumerate() {
-                            if let Some(proven) = witness(&stage.domain, from, *point, radius)?
+                            if let Some(proven) =
+                                Self::walked(walks, &stage.domain, from, *point, radius)?
                                 && Self::admitted(prepared, &proven, 2.0 * radius).is_ok()
                             {
                                 let walked = rounded_up(length(&proven));
@@ -597,7 +608,7 @@ impl Routing {
 
     /// The walk from `origin` to the nearest of `targets` through the
     /// request's connectors.
-    #[allow(clippy::too_many_lines)]
+    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
     pub(super) fn walk_across(
         self: &Arc<Self>,
         origin: &MetricPoint,
@@ -606,6 +617,7 @@ impl Routing {
         avoided: &[ObjectId],
         routing: &ConnectorRouting,
         costs: &[TravelCost],
+        walks: &Walks,
     ) -> Result<Walked, String> {
         let (radius, step, height) = (
             profile.radius_metres(),
@@ -623,7 +635,7 @@ impl Routing {
             );
         }
         let prepared = &self.prepared();
-        let mut obstacles = self.obstacles()?;
+        let mut obstacles = self.obstacles(prepared)?;
         obstacles.extend(crate::walkable::obstacles(&self.geometry, avoided)?);
         let start = Self::place(prepared, origin, step)?;
         let costed = self.costed(prepared, costs)?;
@@ -639,7 +651,7 @@ impl Routing {
         let placed = Self::place_all(prepared, &tour, targets, step);
         let from = plan(origin);
         let nodes = Self::nodes(&tour, Some((0, from)));
-        let edges = Self::edges(prepared, &tour, &nodes, targets, &placed, radius)?;
+        let edges = Self::edges((prepared, walks), &tour, &nodes, targets, &placed, radius)?;
         let sink = nodes.len();
         let (lowest, _) = shortest(nodes.len() + 1, &edges, 0, |edge| edge.lower);
         let (highest, via) = shortest(nodes.len() + 1, &edges, 0, |edge| edge.upper);
@@ -791,6 +803,7 @@ impl Routing {
         self: &Arc<Self>,
         request: &NearestTargetRequest,
         routing: &ConnectorRouting,
+        walks: &Walks,
     ) -> Result<NearestTargetOutcome, String> {
         match self.walk_across(
             request.origin(),
@@ -799,6 +812,7 @@ impl Routing {
             request.avoided(),
             routing,
             request.costs(),
+            walks,
         )? {
             Walked::Reached {
                 target,
@@ -834,6 +848,7 @@ impl Routing {
         self: &Arc<Self>,
         request: &MetricRouteRequest,
         routing: &ConnectorRouting,
+        walks: &Walks,
     ) -> Result<MetricRouteOutcome, String> {
         match self.walk_across(
             request.origin(),
@@ -842,6 +857,7 @@ impl Routing {
             &[],
             routing,
             &[],
+            walks,
         )? {
             Walked::Reached {
                 distance,
@@ -878,6 +894,7 @@ impl Routing {
         self: &Arc<Self>,
         request: &FarthestPointRequest,
         routing: &ConnectorRouting,
+        walks: &Walks,
     ) -> Result<FarthestPointOutcome, String> {
         let profile = request.profile();
         let (radius, step, height) = (
@@ -896,7 +913,7 @@ impl Routing {
             return Err("the clear height does not exceed the maximum step".into());
         }
         let prepared = &self.prepared();
-        let obstacles = self.obstacles()?;
+        let obstacles = self.obstacles(prepared)?;
         let region_id = request.region();
         let region = prepared
             .floors
@@ -928,7 +945,7 @@ impl Routing {
         let targets = request.targets();
         let placed = Self::place_all(prepared, &tour, targets, step);
         let nodes = Self::nodes(&tour, None);
-        let edges = Self::edges(prepared, &tour, &nodes, targets, &placed, radius)?;
+        let edges = Self::edges((prepared, walks), &tour, &nodes, targets, &placed, radius)?;
         let sink = nodes.len();
         // Each landing's walk beyond it, from the sink back.
         let (beyond_lower, _) = shortest(nodes.len() + 1, &edges, sink, |edge| edge.lower);

@@ -60,6 +60,13 @@ pub enum MetricRoutingError {
     /// A travel cost factor was below one or non-finite.
     #[error("a travel cost factor must be finite and at least one")]
     InvalidCostFactor,
+    /// The query takes more work than one is allowed, counted in steps of
+    /// the search and never in time, so it runs out alike on every machine.
+    #[error("{}", message!("the walks were not all tried: they take more than the walking budget of {budget} steps", budget))]
+    OverBudget {
+        /// The budget, in steps.
+        budget: u64,
+    },
 }
 
 /// Three-valued result for comparing bounded evidence with a policy threshold.

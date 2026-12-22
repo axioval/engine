@@ -173,7 +173,7 @@ use crate::exit_separation::Candidates;
 use crate::keyed_limit::door_clear_height;
 use crate::plan_area::{footprint, shown};
 use crate::selection::{Selection, selector_matches};
-use crate::space_distance::representative_point;
+use crate::space_distance::{representative_point, unwalked};
 use crate::support::table::{Matched, RowSelection, RowTest, match_rows};
 use crate::support::{
     Parameters, PropertyRef, Traversal, Unavailable, display, finding, invalid, resolve,
@@ -4342,11 +4342,14 @@ impl Judge<'_, '_> {
                     evidence: vec![cut_off.completeness().evidence().clone()],
                 })
             }
-            Err(error) => Err(incomplete(message!(
-                "the farthest point of {space} from an exit: {error}",
-                space,
-                error
-            ))),
+            Err(error) => Err(unwalked(
+                &error,
+                message!(
+                    "the farthest point of {space} from an exit: {error}",
+                    space,
+                    error
+                ),
+            )),
         }
     }
 
@@ -4463,17 +4466,20 @@ impl Judge<'_, '_> {
                     evidence,
                 })
             }
-            Err(error) => Err(incomplete(if avoided.is_empty() {
-                message!("walking from {from} to an exit: {error}", from, error)
-            } else {
-                let names: Vec<String> = avoided.iter().map(ToString::to_string).collect();
-                message!(
-                    "walking from {from} to an exit around {names}: {error}",
-                    from,
-                    names = names.listed(", "),
-                    error
-                )
-            })),
+            Err(error) => Err(unwalked(
+                &error,
+                if avoided.is_empty() {
+                    message!("walking from {from} to an exit: {error}", from, error)
+                } else {
+                    let names: Vec<String> = avoided.iter().map(ToString::to_string).collect();
+                    message!(
+                        "walking from {from} to an exit around {names}: {error}",
+                        from,
+                        names = names.listed(", "),
+                        error
+                    )
+                },
+            )),
         }
     }
 

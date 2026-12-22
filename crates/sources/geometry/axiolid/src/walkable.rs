@@ -37,6 +37,7 @@ use axiolid_mesh::{TriMesh, TriangleMeshView, audit_mesh};
 use axiolid_overlay::{FillRule, OverlayInput, OverlayOperation, Polygon, Ring};
 use axioval_ir::ObjectId;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use crate::derived_relationships::{convex_hull, span, thin_axis};
 use crate::geometry::{AxiolidGeometry, Extent, Triangle, mesh_extent, triangles};
@@ -118,6 +119,11 @@ impl Plan {
 
     pub(crate) fn is_empty(&self) -> bool {
         self.polygons.is_empty()
+    }
+
+    /// The edges of its boundary, holes included.
+    pub(crate) fn edges(&self) -> usize {
+        rings(self).map(|ring| ring.points.len()).sum()
     }
 
     pub(crate) fn area(&self) -> f64 {
@@ -873,13 +879,23 @@ pub(crate) fn obstacles<'g>(
     geometry: &'g AxiolidGeometry,
     ids: impl IntoIterator<Item = &'g ObjectId>,
 ) -> Result<Vec<Obstacle<'g>>, String> {
+    obstacles_of(geometry, ids, |id| geometry.enclosing_extent(id))
+}
+
+/// [`obstacles`], each one's extent as `extent` gives it: a caller asking
+/// for the same bodies again and again reads every mesh once.
+pub(crate) fn obstacles_of<'g>(
+    geometry: &'g AxiolidGeometry,
+    ids: impl IntoIterator<Item = &'g ObjectId>,
+    extent: impl Fn(&ObjectId) -> Option<Extent>,
+) -> Result<Vec<Obstacle<'g>>, String> {
     let mut found = Vec::new();
     for id in ids {
         if geometry.mesh(id).is_none() && geometry.has_no_body(id) {
             continue;
         }
         let mesh = body(geometry, id, "obstacle")?;
-        let extent = geometry.enclosing_extent(id).ok_or_else(|| {
+        let extent = extent(id).ok_or_else(|| {
             message!(
                 "obstacle {id} has an empty mesh or an invalid chord deviation",
                 id
@@ -985,6 +1001,16 @@ pub(crate) fn bounded_obstacles<'g>(
     geometry: &'g AxiolidGeometry,
     ids: impl IntoIterator<Item = &'g ObjectId>,
 ) -> Result<(Vec<Obstacle<'g>>, Vec<BoundedObstacle<'g>>), String> {
+    bounded_obstacles_of(geometry, ids, |id| geometry.enclosing_extent(id))
+}
+
+/// [`bounded_obstacles`], each measured one's extent as `extent` gives it
+/// ([`obstacles_of`]).
+pub(crate) fn bounded_obstacles_of<'g>(
+    geometry: &'g AxiolidGeometry,
+    ids: impl IntoIterator<Item = &'g ObjectId>,
+    extent: impl Fn(&ObjectId) -> Option<Extent>,
+) -> Result<(Vec<Obstacle<'g>>, Vec<BoundedObstacle<'g>>), String> {
     let mut measured = Vec::new();
     let mut bounded = Vec::new();
     for id in ids {
@@ -1017,7 +1043,7 @@ pub(crate) fn bounded_obstacles<'g>(
         }
         measured.push(id);
     }
-    Ok((obstacles(geometry, measured)?, bounded))
+    Ok((obstacles_of(geometry, measured, extent)?, bounded))
 }
 
 /// What each bounded obstacle may occupy inside the band `lo < z < hi`
@@ -1368,10 +1394,24 @@ pub(crate) fn witness(
     to: Point2,
     radius: f64,
 ) -> Result<Option<Vec<Point2>>, String> {
+    witness_through(domain, (from, to), radius, || {
+        witness_erosion(domain, radius).map(Arc::new)
+    })
+}
+
+/// [`witness`], the domain eroded as `eroded` gives it
+/// ([`witness_erosion`]), asked only where the straight segment is not
+/// proven: a caller trying many walks through one domain erodes it once.
+pub(crate) fn witness_through(
+    domain: &Plan,
+    (from, to): (Point2, Point2),
+    radius: f64,
+    eroded: impl FnOnce() -> Result<Arc<Plan>, String>,
+) -> Result<Option<Vec<Point2>>, String> {
     if sweep_inside(domain, &[from, to], radius)? {
         return Ok(Some(vec![from, to]));
     }
-    let eroded = erode(domain, radius + witness_slack(radius))?;
+    let eroded = eroded()?;
     if eroded.is_empty() {
         return Ok(None);
     }
@@ -1379,6 +1419,11 @@ pub(crate) fn witness(
         Ok(Ok(route)) if sweep_inside(domain, &route.polyline, radius)? => Ok(Some(route.polyline)),
         _ => Ok(None),
     }
+}
+
+/// What [`witness`] proposes walks of a body of `radius` through.
+pub(crate) fn witness_erosion(domain: &Plan, radius: f64) -> Result<Plan, String> {
+    erode(domain, radius + witness_slack(radius))
 }
 
 /// How much more than a body's radius [`witness`] erodes the domain by to

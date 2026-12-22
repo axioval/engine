@@ -1141,6 +1141,7 @@
   "the-unit-of-the-models-map-is-not": "die Einheit der Karte des Modells ist nicht exakt bekannt",
   "the-value-key-is-not-lowercase-letters-digits": "der Schlüssel `{key}` besteht nicht nur aus Kleinbuchstaben, Ziffern und `_`",
   "the-values-read-one-another": "die Werte lesen sich gegenseitig: {cycle}",
+  "the-walks-were-not-all-tried-they-take": "es wurden nicht alle Wege versucht: sie überschreiten das Wegebudget von {budget} Schritten",
   "the-whole-area-may-be-zero": "die Gesamtfläche kann null sein",
   "the-witness-is-not-a-finite-point": "der Belegpunkt ist kein endlicher Punkt",
   "the-workbook-cannot-be-read": "die Arbeitsmappe kann nicht gelesen werden: {error}",

@@ -1399,3 +1399,46 @@ named, and every other subject is still judged. Steps are counted, never
 timed, and a pair or blocker kept from an earlier subject counts as if it
 were measured, so reports do not depend on the machine, the threads or the
 order of rules.
+
+### Walking distances and escape routes
+
+`space-distance` with `measure: walking` took 6, 89 and more than 600 s for
+6, 12 and 24 spaces of the same invented buildings, near the cube of their
+number, and `escape-route` some 110 s a rule for 120
+([#546](https://github.com/axioval/engine/issues/546)). A rule asked for the
+walks from every space, and each query measured the whole level again, built
+a map from its own destinations (a space is not its own, so no two queries
+shared one) and eroded the level by the body for every pair it proved a walk
+for, which was 78 % of the instructions.
+
+- A level's free floor depends on its floors, doors, the walking band and
+  what is avoided or left out; its erosion on that and the body's radius.
+  Both are derivations of the check (`routing level`, `eroded level`).
+- Where every start has all destinations but itself, `2 log2 n` maps serve
+  them all: one per bit of a destination's number and value of that bit, from
+  the destinations with it. Two different numbers differ in a bit, so the
+  nearest over a start's own bits, each asked of the map with the other
+  value, is the nearest of all others. The maps are derivations too (`walking
+  map`), and ties are settled in the order a map of all would.
+- A distance between two finely faceted bodies starts from two triangles near
+  each other, as the plan distance of #515 does, and skips triangles surely
+  farther apart along the direction between those two. It gives the same
+  distance and pair to the bit.
+
+Release, one thread, the machine loaded by other builds; reports are
+identical on 27 invented buildings and the public models:
+
+| Rule and model | Before | After |
+|---|---:|---:|
+| walking distances, 6 spaces | 6 s | 0.8 s |
+| the same, 12 spaces | 89 s | 3.3 s |
+| the same, 24 spaces | none after 10 min | 14 s |
+| the same, 120 spaces on five storeys | not run | 56 s |
+| escape routes, travel, 120 spaces | 108 s | 17 s |
+| the same, sections | 111 s | 23 s |
+
+A storey of the invented buildings past `axiolid-route`'s 512 vertices is
+still refused by name, as before.
+One walking query may take 4 billion steps,
+one obstacle's edge or map vertex read each, counted like the views' above,
+whatever was kept; a space past it is not evaluated, with the budget named.

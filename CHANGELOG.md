@@ -242,6 +242,16 @@ All notable changes are documented here. This project follows Semantic Versionin
   for a minimum distance, a clearance or a contact. A zero counts now only
   where the triangles meet by exact orientation signs, until
   [axiolid/kernel#517](https://github.com/axiolid/kernel/issues/517) ships.
+- `space-distance` with `measure: walking` and `escape-route` no longer
+  measure a level's free floor, its erosion for the body and a map of the
+  destinations again for every space, with the same outcomes: 24 spaces walk
+  in 14 s, where 10 minutes did not do, and the escape routes of 120 spaces
+  take 17 s in place of 108 s. The least distance between finely faceted
+  bodies starts from triangles near each other. One walking query takes at
+  most 4 billion steps, counted and never timed; a space past them is not
+  evaluated as `resource_limit`, with the budget named. New:
+  `MetricRoutingError::OverBudget`, **breaking** for code matching the error
+  exhaustively ([#546](https://github.com/axioval/engine/issues/546)).
 - A mesh is measured only where the compiler certifies its deviation both
   ways, not just that the body lies near the mesh. A disk swept along an
   ellipse, a B-spline or an elevated or banked curve, and one mitred beside

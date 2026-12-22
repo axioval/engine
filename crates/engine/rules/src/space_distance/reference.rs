@@ -314,7 +314,10 @@ impl Nearest {
     }
 
     fn doubt(&mut self, (why, message): Unavailable) {
-        if why == NotEvaluatedReason::MissingService {
+        if why == NotEvaluatedReason::MissingService
+            || (why == NotEvaluatedReason::ResourceLimit
+                && self.reason != NotEvaluatedReason::MissingService)
+        {
             self.reason = why;
         }
         self.doubts.push(message);
@@ -610,7 +613,10 @@ impl Judge<'_, '_> {
                 Ok(NearestTargetOutcome::Unreachable(unreachable)) => Ok(Walked::Unreachable(
                     unreachable.completeness().evidence().clone(),
                 )),
-                Err(error) => Err(incomplete(format!("walking from {space}: {error}"))),
+                Err(error) => Err(super::unwalked(
+                    &error,
+                    format!("walking from {space}: {error}"),
+                )),
             }
         };
         let upper = if sure.is_empty() {

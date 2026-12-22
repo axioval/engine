@@ -30,15 +30,20 @@ use std::sync::Arc;
 
 use axiolid_core::Point2;
 use axiolid_overlay::Polygon;
-use axiolid_route::{CostRegion, DistanceMap, Farthest, FarthestError, MapError, WeightedMap};
+use axiolid_route::{
+    CostRegion, DistanceMap, Farthest, FarthestError, MapError, Reach, RouteError, Unreachable,
+    WeightedMap,
+};
 use axioval_engine::{
     ForcedWalkEvidence, ForcedWalkOutcome, ForcedWalkRequest, NeverEnteredEvidence, TravelCost,
 };
 use axioval_ir::ObjectId;
 
+use super::kept::{Against, Free};
+use super::maps::{self, Shared};
 use super::{LENGTH_ROUNDING, Level, Prepared, Routing, plan, rounded_up};
 use crate::geometry::Extent;
-use crate::walkable::{Bounds2, ON_SURFACE, Plan, REACH, ROUTE_BUDGET, intersect, plan_gap};
+use crate::walkable::{Bounds2, ON_SURFACE, Plan, REACH, intersect, plan_gap};
 
 /// The finest spacing of points along cost edges, in metres.
 const FINEST_SPACING: f64 = 0.005;
@@ -51,7 +56,9 @@ const COST_POINTS: f64 = 1024.0;
 // One map lives per query, never in a collection: its size is no cost.
 #[allow(clippy::large_enum_variant)]
 pub(super) enum Map {
-    Plain(DistanceMap),
+    Plain(Arc<DistanceMap>),
+    /// Plain maps whose targets together are the query's.
+    Shared(Shared),
     Weighted(WeightedMap, f64),
 }
 
@@ -66,30 +73,10 @@ pub(super) struct Reached {
 
 impl Map {
     /// The nearest target from `from`, or why none is reached.
-    pub(super) fn nearest(
-        &self,
-        from: Point2,
-    ) -> Result<Result<Reached, axiolid_route::Unreachable>, String> {
+    pub(super) fn nearest(&self, from: Point2) -> Result<Result<Reached, Unreachable>, String> {
         match self {
-            Self::Plain(map) => map
-                .nearest(from)
-                .map(|reach| {
-                    reach.map(|reach| {
-                        let length = super::length(&reach.route.polyline);
-                        Reached {
-                            target: reach.target,
-                            path: reach.route.polyline,
-                            lower: reach.route.length,
-                            upper: length,
-                        }
-                    })
-                })
-                .map_err(|error| {
-                    message!(
-                        "the nearest target was not found: {error}",
-                        error = format!("{:?}", error)
-                    )
-                }),
+            Self::Plain(map) => reached(map.nearest(from)),
+            Self::Shared(maps) => reached(maps.nearest(from)),
             Self::Weighted(map, _) => map
                 .nearest(from)
                 .map(|reach| {
@@ -117,17 +104,48 @@ impl Map {
     ) -> Result<Farthest, FarthestError> {
         match self {
             Self::Plain(map) => axiolid_route::farthest_point(map, piece, tolerance),
+            // Only a nearest-target query is answered by several maps.
+            Self::Shared(_) => Err(FarthestError::Empty),
             Self::Weighted(map, _) => axiolid_route::weighted_farthest_point(map, piece, tolerance),
+        }
+    }
+
+    /// The vertices of each graph the map reads.
+    pub(super) fn vertices(&self) -> Vec<usize> {
+        match self {
+            Self::Plain(map) => vec![map.graph_vertices()],
+            Self::Shared(maps) => maps.vertices(),
+            Self::Weighted(map, _) => vec![map.graph_vertices()],
         }
     }
 
     /// The spacing along cost edges, for evidence; `None` for a plain map.
     pub(super) fn spacing(&self) -> Option<f64> {
         match self {
-            Self::Plain(_) => None,
+            Self::Plain(_) | Self::Shared(_) => None,
             Self::Weighted(_, spacing) => Some(*spacing),
         }
     }
+}
+
+fn reached(
+    found: Result<Result<Reach, Unreachable>, RouteError>,
+) -> Result<Result<Reached, Unreachable>, String> {
+    found
+        .map(|reach| {
+            reach.map(|reach| Reached {
+                target: reach.target,
+                upper: super::length(&reach.route.polyline),
+                path: reach.route.polyline,
+                lower: reach.route.length,
+            })
+        })
+        .map_err(|error| {
+            message!(
+                "the nearest target was not found: {error}",
+                error = format!("{:?}", error)
+            )
+        })
 }
 
 /// Names the costs for evidence: `object*factor`, comma-separated.
@@ -321,7 +339,7 @@ impl Routing {
     /// free region, with points along cost edges `wanted` apart or as
     /// close as the node budget allows.
     pub(super) fn weighed_map(
-        domain: &Plan,
+        domain: &Free,
         barriers: &[Vec<Point2>],
         points: &[Point2],
         regions: &[CostRegion],
@@ -334,31 +352,14 @@ impl Routing {
     /// [`Self::weighed_map`] from points each starting at its own weight
     /// (axiolid/kernel#197, #198), with the kernel's own error.
     pub(super) fn seeded_map(
-        domain: &Plan,
+        domain: &Free,
         barriers: &[Vec<Point2>],
         seeded: &[(Point2, f64)],
         regions: &[CostRegion],
         wanted: f64,
     ) -> Result<Map, MapError> {
         if regions.is_empty() {
-            #[allow(clippy::float_cmp)]
-            let map = if seeded.iter().all(|(_, weight)| *weight == 0.0) {
-                let points: Vec<Point2> = seeded.iter().map(|(point, _)| *point).collect();
-                axiolid_route::distance_map_within(
-                    domain.polygons(),
-                    barriers,
-                    &points,
-                    ROUTE_BUDGET,
-                )
-            } else {
-                axiolid_route::distance_map_within_weighted(
-                    domain.polygons(),
-                    barriers,
-                    seeded,
-                    ROUTE_BUDGET,
-                )
-            };
-            return map.map(Map::Plain);
+            return maps::map(domain, barriers, seeded).map(Map::Plain);
         }
         let boundary: f64 = regions
             .iter()
@@ -395,14 +396,18 @@ impl Routing {
             return Err("the clear height does not exceed the maximum step".into());
         }
         let prepared = &self.prepared();
-        let mut obstacles = self.obstacles()?;
+        let mut obstacles = self.obstacles(prepared)?;
         obstacles.extend(crate::walkable::obstacles(
             &self.geometry,
             request.avoided(),
         )?);
         let start = Self::place(prepared, request.origin(), step)?;
         let level = Self::level(prepared, Self::seeds(prepared, start, step), step)?;
-        let domain = Self::domain(prepared, &level, &obstacles, profile, true)?;
+        let against = Against {
+            avoided: request.avoided(),
+            ..Against::default()
+        };
+        let domain = self.domain(&level, against, profile, true)?;
         let narrow = Self::narrow(prepared, &level, &domain, radius);
         let targets = request.targets();
         let sorted = Self::targets(prepared, &level, targets, step);

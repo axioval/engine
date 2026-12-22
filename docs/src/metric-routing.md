@@ -292,6 +292,12 @@ closed, counts only by its straight-line distance, which no route beats.
   lies inside or within the margin of the boundary, in the lower bound when
   it lies inside and farther than the margin from it.
 
+A level's free floor, its erosion for a body and the maps over it are kept for
+the check (`DerivationKind`s, [ADR 0006](./adr-0006.md)), and each query has a
+budget of 4 billion counted steps (`MetricRoutingError::OverBudget`), which
+does not depend on what was kept
+([#546](https://github.com/axioval/engine/issues/546)).
+
 These need `axiolid-route` 0.3.2 or later (`distance_map`, `farthest_point`);
 the workspace requires 0.3.5, whose weighted maps keep their lower bound
 below the distance on cost edges at an angle (0.3.4's could exceed it).

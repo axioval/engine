@@ -52,6 +52,8 @@ enum Route {
     Reachable(f64, f64),
     Blocked,
     Refused,
+    /// The walks from this origin take more than one query's budget.
+    Exhausting,
 }
 
 /// Plan spans, centres, floors and routes a test declares.
@@ -278,6 +280,9 @@ impl MetricRoutingService for Geometry {
                 }
                 Route::Blocked => {}
                 Route::Refused => refused = true,
+                Route::Exhausting => {
+                    return Err(MetricRoutingError::OverBudget { budget: 9 });
+                }
             }
         }
         match best {
@@ -483,6 +488,35 @@ fn a_walking_distance_too_long_is_found() {
             "o1".into(),
             "reaches none of its 1 destination(s) walking; row 0 requires one within 25 m".into()
         )]
+    );
+}
+
+/// An office whose walks take more than the walking budget is not evaluated,
+/// as a resource limit naming it, and the other office is.
+#[test]
+fn an_office_whose_walks_run_out_of_budget_is_not_evaluated_and_others_are() {
+    let evaluation = run(
+        Model::default()
+            .object("o1", "office")
+            .object("o2", "office")
+            .object("t1", "toilet"),
+        Geometry::default()
+            .route("o1", "t1", Route::Exhausting)
+            .route("o2", "t1", Route::Reachable(21.0, 22.5)),
+        vec![toilets("walking", &[("maximum", 20.0)])],
+        walking(),
+    );
+    let found = findings(&evaluation);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].0, "o2");
+    assert_eq!(
+        unevaluated(&evaluation),
+        [("o1".to_owned(), NotEvaluatedReason::ResourceLimit)]
+    );
+    let message = evaluation.not_evaluated_outcomes()[0].message();
+    assert!(
+        message.contains("more than the walking budget of 9 steps"),
+        "{message}"
     );
 }
 

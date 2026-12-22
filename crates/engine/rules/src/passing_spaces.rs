@@ -214,7 +214,12 @@ fn walk(
                 "the metric route is blocked where the walkability snapshot proves one".into(),
             ));
         }
-        Err(error) => return Err(incomplete(message!("no route is measured: {error}", error))),
+        Err(error) => {
+            return Err(crate::space_distance::unwalked(
+                &error,
+                message!("no route is measured: {error}", error),
+            ));
+        }
     };
     evidence.push(route.evidence().clone());
     let mut scopes: Vec<ObjectId> = Vec::new();

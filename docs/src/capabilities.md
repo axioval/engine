@@ -1153,7 +1153,9 @@ unknown cannot change it. The travel is bounded from above through the exits
 that surely are exits and from below through every one that might be; with
 `door`, a finding needs one sure door too far, a pass every possible door
 near enough. An exit without a representative point leaves the lower bound
-at zero. A load between two rows of `widths` requires either row's widths.
+at zero. A space whose walks take more work than the walking budget is not
+evaluated (`resource_limit`), with the budget named (see
+[Walking distances and escape routes](./performance.md#walking-distances-and-escape-routes)). A load between two rows of `widths` requires either row's widths.
 
 With `exit_door_direction`, every exit door must open in the direction of
 escape, out of the checked space. Its leaves come from the object-frame
@@ -1320,7 +1322,9 @@ already decides it.
   its boundary, is not evaluated rather than walked from a point chosen for
   it. It is one nearest-target query over all destinations at once
   (`nearest_target`); destinations proven unreachable (with complete
-  evidence) are none, and a refused query is unknown. See
+  evidence) are none, and a refused query is unknown. A space whose query
+  takes more work than the walking budget (4 billion steps, counted and never
+  timed) is not evaluated (`resource_limit`), with the budget named. See
   [Metric routing](./metric-routing.md#many-targets).
 
 The nearest distance is bounded from above by the destinations that surely

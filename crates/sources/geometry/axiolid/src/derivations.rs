@@ -38,6 +38,10 @@ pub(crate) const AXIOLID_RAY_MESH: Kernel = Kernel {
     name: "axiolid-ray-mesh",
     version: "0.4.2",
 };
+pub(crate) const AXIOLID_ROUTE: Kernel = Kernel {
+    name: "axiolid-route",
+    version: "0.4.0",
+};
 pub(crate) const AXIOLID_SPATIAL: Kernel = Kernel {
     name: "axiolid-spatial",
     version: "0.3.7",

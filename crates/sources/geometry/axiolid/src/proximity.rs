@@ -1258,46 +1258,60 @@ pub(crate) fn triangle_box(triangle: &Triangle) -> Bounds3 {
         .unwrap_or_else(|_| unreachable!("audited mesh has finite coordinates"))
 }
 
-/// Shortest distance between two indexed item sets under `distance`.
+/// The least distance between two triangle sets, with the indices of the
+/// first pair of triangles found at it (within [`LINEAR_TOLERANCE`] of it
+/// when the sets meet).
 ///
-/// Each item of `first` is measured only against the items of `second`
-/// inside its box grown by the best distance so far. Anything outside that box
-/// is farther than the best already found, so the skip loses nothing.
-pub(crate) fn nearest<T>(
-    first: &Indexed<T>,
-    second: &Indexed<T>,
-    distance: impl Fn(&T, &T) -> Result<f64, ProximityError>,
-) -> Result<f64, ProximityError> {
-    nearest_pair(first, second, distance).map(|(best, _)| best)
-}
-
-/// [`nearest`], with the indices of the first pair of items found at that
-/// distance (within [`LINEAR_TOLERANCE`] of it when the sets meet).
-pub(crate) fn nearest_pair<T>(
-    first: &Indexed<T>,
-    second: &Indexed<T>,
-    distance: impl Fn(&T, &T) -> Result<f64, ProximityError>,
+/// Each triangle of `first` is measured only against those of `second`
+/// inside its box grown by the best distance so far. Anything outside that
+/// box is farther than the best already found, so the skip loses nothing.
+///
+/// Two finely faceted sets are first bounded by the distance of two triangles
+/// near each other ([`Start`], #546): a pair surely farther apart than that
+/// is not at the least distance, nor the first within the tolerance of it, so
+/// leaving it out changes neither the distance nor the pair.
+pub(crate) fn nearest_pair(
+    first: &Indexed<Triangle>,
+    second: &Indexed<Triangle>,
 ) -> Result<(f64, (usize, usize)), ProximityError> {
+    let measure = |a: usize, b: usize| {
+        let measured = triangle_pair_distance(first.items[a], second.items[b])?;
+        if measured.is_finite() {
+            Ok(measured)
+        } else {
+            Err(ProximityError::InvalidMeasurement)
+        }
+    };
+    let start = if first.items.len().saturating_mul(second.items.len()) < WORTH_STARTING_NEAR {
+        None
+    } else {
+        Some(Start::new(first, second, measure)?)
+    };
+    let reach = start.as_ref().map_or(f64::INFINITY, |start| start.reach);
     let mut best = f64::INFINITY;
     let mut pair = (0, 0);
-    for (a_index, (a, a_box)) in first.items.iter().zip(&first.boxes).enumerate() {
-        if a_box.gap(&second.bounds) >= best {
+    for (a_index, a_box) in first.boxes.iter().enumerate() {
+        let apart = a_box.gap(&second.bounds);
+        if apart >= best || apart > reach {
             continue;
         }
-        let probe = if best.is_finite() {
-            a_box.expanded(best)
+        let within = best.min(reach);
+        let probe = if within.is_finite() {
+            a_box.expanded(within)
         } else {
             second.bounds
         };
         for index in second.near(&probe) {
-            let b_box = &second.boxes[index];
-            if a_box.gap(b_box) >= best {
+            let gap = a_box.gap(&second.boxes[index]);
+            if gap >= best
+                || gap > reach
+                || start
+                    .as_ref()
+                    .is_some_and(|start| start.apart(a_index, index))
+            {
                 continue;
             }
-            let measured = distance(a, &second.items[index])?;
-            if !measured.is_finite() {
-                return Err(ProximityError::InvalidMeasurement);
-            }
+            let measured = measure(a_index, index)?;
             if measured < best {
                 best = measured;
                 pair = (a_index, index);
@@ -1314,12 +1328,78 @@ pub(crate) fn nearest_pair<T>(
     }
 }
 
+/// How many pairs of triangles make a start near each other worth its
+/// reading every box a few times.
+const WORTH_STARTING_NEAR: usize = 2_000;
+
+/// What the distance of two triangles near each other says of all the
+/// others.
+///
+/// The boxes of large triangles reach far past the triangles, so many pairs
+/// of boxes lie nearer than any pair of triangles does. Along the direction
+/// from the one near triangle to the other a triangle's positions are its
+/// corners' own, and two points are at least as far apart as their positions
+/// differ.
+struct Start {
+    /// The distance found, with room for the rounding of a box's gap against
+    /// a distance.
+    reach: f64,
+    /// How far each triangle of the first set reaches along the direction,
+    /// and where each of the second begins, with the rounding of both;
+    /// `None` for triangles that touch or have no area.
+    along: Option<(Vec<f64>, Vec<f64>, f64)>,
+}
+
+impl Start {
+    fn new(
+        first: &Indexed<Triangle>,
+        second: &Indexed<Triangle>,
+        measure: impl Fn(usize, usize) -> Result<f64, ProximityError>,
+    ) -> Result<Self, ProximityError> {
+        let (found, (a, b)) = plan::start(first, second, measure, &plan::Meter::unlimited())?;
+        let reach = found.max(LINEAR_TOLERANCE) * (1.0 + 1e-9) + 1e-12;
+        let direction = closest_points_on_triangles(first.items[a], second.items[b])
+            .ok()
+            .map(|closest| closest.point_b - closest.point_a)
+            .filter(|gap| found > LINEAR_TOLERANCE && gap.is_finite() && gap.length() > 0.0)
+            .map(axiolid_core::Vec3::normalize);
+        let along = direction.map(|direction| {
+            let position = |point: &Point3| {
+                point.x * direction.x + point.y * direction.y + point.z * direction.z
+            };
+            let ends = first
+                .items
+                .iter()
+                .map(|corners| corners.iter().map(position).fold(f64::MIN, f64::max))
+                .collect();
+            let begins = second
+                .items
+                .iter()
+                .map(|corners| corners.iter().map(position).fold(f64::MAX, f64::min))
+                .collect();
+            let scale = [first.bounds, second.bounds]
+                .iter()
+                .flat_map(|bounds| bounds.min().into_iter().chain(bounds.max()))
+                .fold(1.0_f64, |most, value| most.max(value.abs()));
+            (ends, begins, 1e-12 * scale)
+        });
+        Ok(Self { reach, along })
+    }
+
+    /// Whether two triangles are surely farther apart than the start.
+    fn apart(&self, a: usize, b: usize) -> bool {
+        self.along
+            .as_ref()
+            .is_some_and(|(ends, begins, slack)| begins[b] - ends[a] > self.reach + slack)
+    }
+}
+
 /// Shortest distance between two triangle sets.
 pub(crate) fn separation(
     first: &Indexed<Triangle>,
     second: &Indexed<Triangle>,
 ) -> Result<f64, ProximityError> {
-    nearest(first, second, |a, b| triangle_pair_distance(*a, *b))
+    nearest_pair(first, second).map(|(distance, _)| distance)
 }
 
 /// [`separation`], with the closest pair of points realizing it: a point
@@ -1330,7 +1410,7 @@ pub(crate) fn separation_with_witness(
     first: &Indexed<Triangle>,
     second: &Indexed<Triangle>,
 ) -> Result<(f64, Option<(Point3, Point3)>), ProximityError> {
-    let (distance, (a, b)) = nearest_pair(first, second, |a, b| triangle_pair_distance(*a, *b))?;
+    let (distance, (a, b)) = nearest_pair(first, second)?;
     let pair = closest_points_on_triangles(first.items[a], second.items[b])
         .ok()
         .map(|closest| (closest.point_a, closest.point_b))
@@ -3209,9 +3289,7 @@ impl ProximityService for AxiolidProximityService {
         } else {
             let line = [from, to, to];
             let boxes = vec![triangle_box(&line)];
-            let measured = nearest(&Indexed::build(vec![line], boxes)?, &body.soup, |a, b| {
-                triangle_pair_distance(*a, *b)
-            })?;
+            let measured = separation(&Indexed::build(vec![line], boxes)?, &body.soup)?;
             // A line crossing no face lies wholly inside or outside.
             if measured > 0.0 && body.solid && body.winding()?.decide(from, || Ok(measured))? {
                 0.0
@@ -3399,5 +3477,62 @@ mod tests {
                 "{point}: {indexed} vs {exhaustive}"
             );
         }
+    }
+
+    /// The search in the order of the items, starting from no distance.
+    fn scanned(first: &Body<'_>, second: &Body<'_>) -> (f64, (usize, usize)) {
+        let (mut best, mut pair) = (f64::INFINITY, (0, 0));
+        for (a, one) in first.soup.items.iter().enumerate() {
+            for (b, other) in second.soup.items.iter().enumerate() {
+                let measured = triangle_pair_distance(*one, *other).unwrap();
+                if measured < best {
+                    (best, pair) = (measured, (a, b));
+                }
+            }
+            if best <= LINEAR_TOLERANCE {
+                return (0.0, pair);
+            }
+        }
+        (best, pair)
+    }
+
+    /// Bodies fine enough to start near each other give the distance, to the
+    /// bit, and the pair the plain scan gives: apart, touching and crossing,
+    /// with many pairs as near where they are regular.
+    #[test]
+    fn starting_near_finds_the_first_nearest_pair_of_the_plain_scan() {
+        let (mut apart, mut met) = (0, 0);
+        for step in 0..48_u32 {
+            let at = f64::from(step);
+            let centre = match step % 4 {
+                0 => [2.0 + 0.1 * at, 0.0, 0.0],
+                1 => [
+                    (at * 0.77).sin() * 3.0,
+                    (at * 1.31).cos() * 3.0,
+                    (at * 0.4).sin(),
+                ],
+                2 => [1.0, 0.0, 0.05 * at],
+                _ => [0.03 * at, 0.02 * at, 1.5],
+            };
+            let geometry = AxiolidGeometry::new()
+                .with_mesh(id("a"), column([0.0; 3], 0.5, 1.5, 16, 4))
+                .with_mesh(id("b"), column(centre, 0.5, 1.0, 12, 5));
+            let service = AxiolidProximityService::new(geometry);
+            let (a, b) = (
+                service.body(&id("a")).unwrap(),
+                service.body(&id("b")).unwrap(),
+            );
+            assert!(a.soup.items.len() * b.soup.items.len() >= WORTH_STARTING_NEAR);
+            let found = nearest_pair(&a.soup, &b.soup).unwrap();
+            let plain = scanned(&a, &b);
+            assert_eq!(found.0.to_bits(), plain.0.to_bits(), "{step}");
+            assert_eq!(found.1, plain.1, "{step}");
+            if found.0 > 0.0 {
+                apart += 1;
+            } else {
+                met += 1;
+            }
+        }
+        assert!(apart > 15 && met > 5, "{apart} {met}");
     }
 }

@@ -63,11 +63,14 @@
 //!   reported, with a point of it, only on a closed level.
 
 mod climb;
+mod kept;
+mod maps;
 mod weighted;
 
 use axioval_ir::wording::Listed as _;
 use std::any::TypeId;
-use std::collections::BTreeSet;
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use axiolid_core::Point2;
@@ -88,11 +91,14 @@ use crate::geometry::{AxiolidGeometry, triangles};
 use crate::planar::projected_polygons;
 use crate::walkable::{
     BoundedObstacle, Clearance, Floor, MARGIN, ON_SURFACE, Obstacle, Plan, PortalFacts,
-    PortalFrame, REACH, ROUTE_BUDGET, Side, body, bounded_obstacles, bounded_obstructions,
+    PortalFrame, REACH, ROUTE_BUDGET, Side, body, bounded_obstacles_of, bounded_obstructions,
     contains, corridor, crosses_mid_line, floor, intersect, join, meets_barrier, mid_line,
-    mid_line_barriers, obstacles, obstruction, plan_gap, polygon, segment_cover, separated, sides,
-    standing_points, subtract, touching, trapezoids, union, witness,
+    mid_line_barriers, obstacles_of, obstruction, plan_gap, polygon, segment_cover, separated,
+    sides, standing_points, subtract, touching, trapezoids, union, witness_through,
 };
+
+use self::kept::{Against, Free};
+use self::maps::Shared;
 
 /// Relative allowance for the rounding of a summed polyline length.
 const LENGTH_ROUNDING: f64 = 1e-12;
@@ -105,6 +111,79 @@ const APPROACH_WITNESSES: usize = 4;
 
 /// Relative allowance for the rounding of a reach's covered length.
 const APPROACH_ROUNDING: f64 = 1e-9;
+
+/// The steps one query's walks may take together: one step is one edge of
+/// the free region compared with a body's sweep, or one pair of vertices
+/// compared with one edge in a visibility graph, the maps and erosions a
+/// check keeps counted as if built (#546). A query is refused past it by
+/// name. Every room of a level of 24 took under 1 % of it.
+const WALK_STEPS: u64 = 4_000_000_000;
+
+/// What proving one sweep takes per edge of the region it stays in, in
+/// steps.
+const SWEEP_STEPS: u64 = 40;
+
+/// What eroding a region takes per edge, in steps: each is grown to a
+/// rectangle and a 64-gon, all united.
+const EROSION_STEPS: u64 = 20_000;
+
+/// The work of one query, counted against [`WALK_STEPS`].
+pub(crate) struct Walks {
+    taken: Cell<u64>,
+    budget: u64,
+    /// The regions charged for their erosion, by address.
+    eroded: RefCell<Vec<*const Plan>>,
+}
+
+impl Walks {
+    fn new(budget: u64) -> Self {
+        Self {
+            taken: Cell::new(0),
+            budget,
+            eroded: RefCell::default(),
+        }
+    }
+
+    /// Counts `steps` about to be taken, refusing them past the budget. The
+    /// words never show: [`Self::outcome`] names the budget.
+    fn take(&self, steps: u64) -> Result<(), String> {
+        self.taken.set(self.taken.get().saturating_add(steps));
+        if self.taken.get() > self.budget {
+            return Err("the walking budget ran out".into());
+        }
+        Ok(())
+    }
+
+    /// Counts the visibility graphs a map reads.
+    fn graphs(&self, map: &weighted::Map) -> Result<(), String> {
+        for vertices in map.vertices() {
+            self.take((vertices as u64).saturating_pow(3))?;
+        }
+        Ok(())
+    }
+
+    /// Counts a walk tried through `domain`: two sweeps held to it, and once
+    /// a query its erosion.
+    fn walk(&self, domain: &Free) -> Result<(), String> {
+        let edges = domain.edges() as u64;
+        let region = Arc::as_ptr(domain);
+        if !self.eroded.borrow().contains(&region) {
+            self.eroded.borrow_mut().push(region);
+            self.take(edges.saturating_mul(EROSION_STEPS))?;
+        }
+        self.take(edges.saturating_mul(2 * SWEEP_STEPS))
+    }
+
+    /// What the query answers, or the budget it ran past.
+    fn outcome<T>(&self, found: Result<T, String>) -> Result<T, MetricRoutingError> {
+        if self.taken.get() > self.budget {
+            return Err(MetricRoutingError::OverBudget {
+                budget: self.budget,
+            });
+        }
+        found.map_err(MetricRoutingError::Unavailable)
+    }
+}
 
 /// Metric routes over host-declared walkable surfaces and portals.
 pub struct AxiolidMetricRoutingService {
@@ -134,6 +213,9 @@ pub(crate) struct Prepared {
     touching: Vec<(usize, usize)>,
     /// Connector extents, for detours off the level.
     connectors: Vec<(ObjectId, crate::geometry::Extent)>,
+    /// The extent enclosing each measured body, which every request reads
+    /// of every obstacle.
+    extents: HashMap<ObjectId, crate::geometry::Extent>,
 }
 
 /// Where a point stands: on a surface, or inside a portal's thickness.
@@ -376,6 +458,11 @@ impl Routing {
             portals,
             touching: pairs,
             connectors,
+            extents: self
+                .geometry
+                .objects()
+                .filter_map(|(id, _)| Some((id.clone(), self.geometry.enclosing_extent(id)?)))
+                .collect(),
         }
     }
 
@@ -418,7 +505,7 @@ impl Routing {
     /// Every body that obstructs: all but the surfaces and portals and the
     /// products that state no shape. An unmeasured one leaves free space
     /// unknown.
-    fn obstacles(&self) -> Result<Vec<Obstacle<'_>>, String> {
+    fn obstacles(&self, prepared: &Prepared) -> Result<Vec<Obstacle<'_>>, String> {
         if let Some((id, reason)) = self.geometry.unmeasured().find(|(id, _)| {
             !self.surfaces.contains(*id)
                 && !self.portals.contains(*id)
@@ -430,13 +517,14 @@ impl Routing {
                 reason
             ));
         }
-        obstacles(
+        obstacles_of(
             &self.geometry,
             self.geometry.objects().map(|(id, _)| id).filter(|id| {
                 !self.surfaces.contains(*id)
                     && !self.portals.contains(*id)
                     && !self.geometry.is_shapeless(id)
             }),
+            |id| prepared.extents.get(id).copied(),
         )
     }
 
@@ -444,7 +532,10 @@ impl Routing {
     /// bounds (an enclosure or authored boxes, #430) is returned apart, as
     /// a possible obstacle. One without a bound still refuses; a product
     /// that states no shape obstructs nothing (#458).
-    fn bounded_obstacles(&self) -> Result<(Vec<Obstacle<'_>>, Vec<BoundedObstacle<'_>>), String> {
+    fn bounded_obstacles(
+        &self,
+        prepared: &Prepared,
+    ) -> Result<(Vec<Obstacle<'_>>, Vec<BoundedObstacle<'_>>), String> {
         let others = |id: &&ObjectId| {
             !self.surfaces.contains(*id)
                 && !self.portals.contains(*id)
@@ -464,13 +555,14 @@ impl Routing {
                 reason
             ));
         }
-        bounded_obstacles(
+        bounded_obstacles_of(
             &self.geometry,
             self.geometry
                 .objects()
                 .map(|(id, _)| id)
                 .chain(self.geometry.unmeasured().map(|(id, _)| id))
                 .filter(|id| others(id)),
+            |id| prepared.extents.get(id).copied(),
         )
     }
 
@@ -706,34 +798,42 @@ impl Routing {
 
     /// The level's free region: its floors less what obstructs the band
     /// above each, joined by its crossings' corridors and, with `ends`, the
-    /// corridors of portals opening from it onto nothing else of it.
+    /// corridors of portals opening from it onto nothing else of it. Kept
+    /// for every request over the level ([`kept::FreeLevels`]).
     fn domain(
-        prepared: &Prepared,
+        self: &Arc<Self>,
         level: &Level,
-        obstacles: &[Obstacle<'_>],
+        against: Against<'_>,
         profile: MobilityProfile,
         ends: bool,
-    ) -> Result<Plan, String> {
-        let (step, height) = (profile.maximum_step_metres(), profile.height_metres());
+    ) -> Result<Free, String> {
+        let band = (profile.maximum_step_metres(), profile.height_metres());
+        kept::free(self, level, against, band, ends)
+    }
+
+    /// Measures a level's free region ([`Self::domain`]).
+    fn free(&self, prepared: &Prepared, key: &kept::FreeKey) -> Result<Plan, String> {
+        let (step, height) = key.band();
+        let against = key.against();
+        let mut obstacles = self.bounded_obstacles(prepared)?.0;
+        obstacles.retain(|obstacle| Some(obstacle.id) != against.without);
+        obstacles.extend(crate::walkable::obstacles(&self.geometry, against.avoided)?);
+        let obstacles = &obstacles;
+        let on = |floor: usize| key.floors().contains(&floor);
         let floors = &prepared.floors;
         let mut domain = Plan::empty();
-        for index in &level.floors {
+        for index in key.floors() {
             let floor = &floors[*index];
             let blocked =
                 obstruction(obstacles, &floor.bounds, floor.z0 + step, floor.z0 + height)?;
             domain = join(&domain, &subtract(&floor.footprint, &blocked)?)?;
         }
-        let opened = level
-            .crossings
-            .iter()
-            .chain(if ends { level.ends.iter() } else { [].iter() });
-        for index in opened {
+        for index in key.opened() {
             let (frame, sides, _) = &prepared.portals[*index];
             // An end walks into its corridor only from its own level.
             let sides = sides.clone().map(|side| {
                 side.filter(|side| {
-                    level.floors.contains(&side.floor)
-                        && (frame.z0 - floors[side.floor].z0).abs() <= step + ON_SURFACE
+                    on(side.floor) && (frame.z0 - floors[side.floor].z0).abs() <= step + ON_SURFACE
                 })
             });
             let reach = frame.half + REACH;
@@ -862,7 +962,8 @@ impl Routing {
     /// in `open` bounds from below. The path ends at `to`; the reach is its
     /// last segment's length. `None` when no standing place is proven.
     fn approached(
-        domain: &Plan,
+        walks: &Walks,
+        domain: &Free,
         open: &Plan,
         narrow: &Narrow,
         (from, to): (Point2, Point2),
@@ -891,7 +992,7 @@ impl Routing {
                 break;
             }
             tried += 1;
-            if let Some(mut path) = witness(domain, from, stand, radius)? {
+            if let Some(mut path) = Self::walked(walks, domain, from, stand, radius)? {
                 if reach > 0.0 {
                     path.push(to);
                 }
@@ -899,6 +1000,19 @@ impl Routing {
             }
         }
         Ok(None)
+    }
+
+    /// [`witness`](crate::walkable::witness) in `domain`, eroded once for
+    /// every walk of the body through it ([`kept::ErodedLevels`]).
+    fn walked(
+        walks: &Walks,
+        domain: &Free,
+        from: Point2,
+        to: Point2,
+        radius: f64,
+    ) -> Result<Option<Vec<Point2>>, String> {
+        walks.walk(domain)?;
+        witness_through(domain, (from, to), radius, || kept::eroded(domain, radius))
     }
 
     /// Refuses a route that crosses a door whose leaf and lining may not
@@ -922,6 +1036,7 @@ impl Routing {
     fn measure(
         self: &Arc<Self>,
         request: &MetricRouteRequest,
+        walks: &Walks,
     ) -> Result<MetricRouteOutcome, String> {
         let approach = request.approaches_destination();
         if let Some(routing) = request.connectors() {
@@ -931,7 +1046,7 @@ impl Routing {
                         .into(),
                 );
             }
-            return self.route_across(request, routing);
+            return self.route_across(request, routing, walks);
         }
         let profile = request.profile();
         let radius = profile.radius_metres();
@@ -945,7 +1060,7 @@ impl Routing {
         // the region its lower bound and separation are measured in: the
         // reach from where the body stands may cross it.
         let target = approach.then(|| request.destination().subject());
-        let (measured, bounded) = self.bounded_obstacles()?;
+        let (measured, bounded) = self.bounded_obstacles(prepared)?;
         let (obstacles, own): (Vec<Obstacle<'_>>, Vec<Obstacle<'_>>) = measured
             .into_iter()
             .partition(|obstacle| Some(obstacle.id) != target);
@@ -984,12 +1099,16 @@ impl Routing {
         // of the obstacles; `domain`, where the body walks, is it less what
         // that object occupies in any band of the level. Without an
         // approach both are the free region.
-        let open = Self::domain(prepared, &level, &obstacles, profile, false)?;
+        let against = Against {
+            without: target,
+            ..Against::default()
+        };
+        let open = self.domain(&level, against, profile, false)?;
         let occupied = Self::occupied(prepared, &level, &own, profile)?;
         let domain = if occupied.is_empty() {
             open.clone()
         } else {
-            subtract(&open, &occupied)?
+            Arc::new(subtract(&open, &occupied)?)
         };
         let narrow = Self::narrow(prepared, &level, &domain, radius);
         // A bounded obstacle (#430) is avoided by the walk alone: `open`,
@@ -999,7 +1118,7 @@ impl Routing {
         let walk = if possible.is_empty() {
             domain.clone()
         } else {
-            subtract(&domain, &possible)?
+            Arc::new(subtract(&domain, &possible)?)
         };
 
         let [ox, oy, _] = request.origin().coordinates_metres();
@@ -1039,9 +1158,9 @@ impl Routing {
         // An object out of the walking band is walked onto as any point is;
         // only one standing in its own way is walked up to.
         let (path, reach) = if occupied.is_empty() {
-            (witness(&walk, from, to, radius)?, None)
+            (Self::walked(walks, &walk, from, to, radius)?, None)
         } else {
-            match Self::approached(&walk, &open, &narrow, (from, to), radius)? {
+            match Self::approached(walks, &walk, &open, &narrow, (from, to), radius)? {
                 Some((path, reach)) => (Some(path), Some(reach)),
                 None => (None, None),
             }
@@ -1133,31 +1252,80 @@ impl Routing {
         sorted
     }
 
-    /// A distance map from the placed targets over the domain.
+    /// A distance map from the placed targets over the domain, kept for
+    /// every query with the same ones ([`maps::WalkingMaps`]).
     fn map(
-        domain: &Plan,
+        domain: &Free,
         barriers: &[Vec<Point2>],
         targets: &[MetricPoint],
         placed: &[usize],
-    ) -> Result<axiolid_route::DistanceMap, String> {
-        let points: Vec<Point2> = placed.iter().map(|index| plan(&targets[*index])).collect();
-        axiolid_route::distance_map_within(domain.polygons(), barriers, &points, ROUTE_BUDGET)
-            .map_err(|error| match error {
-                MapError::TargetOutside { index } => message!(
-                    "{subject} is not in free walkable space",
-                    subject = targets[placed[index]].subject()
-                ),
-                other => message!(
-                    "the distance map could not be built: {other}",
-                    other = format!("{:?}", other)
-                ),
-            })
+    ) -> Result<Arc<axiolid_route::DistanceMap>, String> {
+        let seeds: Vec<(Point2, f64)> = placed
+            .iter()
+            .map(|index| (plan(&targets[*index]), 0.0))
+            .collect();
+        maps::map(domain, barriers, &seeds).map_err(|error| Self::unmapped(error, targets, placed))
+    }
+
+    /// Why no map was built from the placed targets.
+    fn unmapped(error: MapError, targets: &[MetricPoint], placed: &[usize]) -> String {
+        match error {
+            MapError::TargetOutside { index } => message!(
+                "{subject} is not in free walkable space",
+                subject = targets[placed[index]].subject()
+            ),
+            other => message!(
+                "the distance map could not be built: {other}",
+                other = format!("{:?}", other)
+            ),
+        }
+    }
+
+    /// The map the nearest of the placed targets is read from: where they
+    /// and the origin stand on floors of their own, a few maps every such
+    /// origin shares ([`Shared`]), else one of them all.
+    fn nearest_map(
+        prepared: &Prepared,
+        level: &Level,
+        (domain, narrow): (&Free, &Narrow),
+        start: Place,
+        (targets, placed): (&[MetricPoint], &[usize]),
+        step: f64,
+    ) -> Result<weighted::Map, String> {
+        // A floor's number on the level.
+        let number = |floor: usize| level.floors.iter().position(|on| *on == floor);
+        if let Place::Floor(origin) = start
+            && let Some(origin) = number(origin)
+        {
+            let on_floors: Option<Vec<(Point2, usize)>> = placed
+                .iter()
+                .map(
+                    |index| match Self::place(prepared, &targets[*index], step) {
+                        Ok(Place::Floor(floor)) => Some((plan(&targets[*index]), number(floor)?)),
+                        _ => None,
+                    },
+                )
+                .collect();
+            if let Some(on_floors) = on_floors
+                && let Some(shared) = Shared::try_new(
+                    domain,
+                    &narrow.barriers,
+                    &on_floors,
+                    (origin, level.floors.len()),
+                )
+                .map_err(|error| Self::unmapped(error, targets, placed))?
+            {
+                return Ok(weighted::Map::Shared(shared));
+            }
+        }
+        Self::map(domain, &narrow.barriers, targets, placed).map(weighted::Map::Plain)
     }
 
     #[allow(clippy::too_many_lines)]
     fn nearest(
         self: &Arc<Self>,
         request: &NearestTargetRequest,
+        walks: &Walks,
     ) -> Result<NearestTargetOutcome, String> {
         let profile = request.profile();
         let (radius, step, height) = (
@@ -1173,13 +1341,13 @@ impl Routing {
             );
         }
         if let Some(routing) = request.connectors() {
-            return self.nearest_across(request, routing);
+            return self.nearest_across(request, routing, walks);
         }
         if height <= step {
             return Err("the clear height does not exceed the maximum step".into());
         }
         let prepared = &self.prepared();
-        let mut obstacles = self.obstacles()?;
+        let mut obstacles = self.obstacles(prepared)?;
         // An avoided object obstructs like any other body, even a surface
         // or portal.
         obstacles.extend(crate::walkable::obstacles(
@@ -1188,7 +1356,11 @@ impl Routing {
         )?);
         let start = Self::place(prepared, request.origin(), step)?;
         let level = Self::level(prepared, Self::seeds(prepared, start, step), step)?;
-        let domain = Self::domain(prepared, &level, &obstacles, profile, true)?;
+        let avoiding = Against {
+            avoided: request.avoided(),
+            ..Against::default()
+        };
+        let domain = self.domain(&level, avoiding, profile, true)?;
         let narrow = Self::narrow(prepared, &level, &domain, radius);
         let targets = request.targets();
         let sorted = Self::targets(prepared, &level, targets, step);
@@ -1247,15 +1419,18 @@ impl Routing {
             .map(|index| plan(&targets[*index]))
             .collect();
         let map = if regions.is_empty() {
-            weighted::Map::Plain(Self::map(
-                &domain,
-                &narrow.barriers,
-                targets,
-                &sorted.placed,
-            )?)
+            Self::nearest_map(
+                prepared,
+                &level,
+                (&domain, &narrow),
+                start,
+                (targets, &sorted.placed),
+                step,
+            )?
         } else {
             Self::weighed_map(&domain, &narrow.barriers, &points, &regions, 0.0)?
         };
+        walks.graphs(&map)?;
         let reach = match map.nearest(from) {
             Ok(Ok(reach)) => reach,
             Ok(Err(Unreachable::StartOutside)) => {
@@ -1317,7 +1492,8 @@ impl Routing {
             let mut found = None;
             for k in order {
                 let index = sorted.placed[k];
-                if let Some(path) = witness(&domain, from, plan(&targets[index]), radius)?
+                if let Some(path) =
+                    Self::walked(walks, &domain, from, plan(&targets[index]), radius)?
                     && Self::admitted(prepared, &path, 2.0 * radius).is_ok()
                 {
                     found = Some((index, path));
@@ -1377,9 +1553,10 @@ impl Routing {
     fn farthest(
         self: &Arc<Self>,
         request: &FarthestPointRequest,
+        walks: &Walks,
     ) -> Result<FarthestPointOutcome, String> {
         if let Some(routing) = request.connectors() {
-            return self.farthest_across(request, routing);
+            return self.farthest_across(request, routing, walks);
         }
         let profile = request.profile();
         let (radius, step, height) = (
@@ -1398,7 +1575,7 @@ impl Routing {
             return Err("the clear height does not exceed the maximum step".into());
         }
         let prepared = &self.prepared();
-        let obstacles = self.obstacles()?;
+        let obstacles = self.obstacles(prepared)?;
         let region_id = request.region();
         let region = prepared
             .floors
@@ -1417,7 +1594,7 @@ impl Routing {
             })?;
         let floor = &prepared.floors[region];
         let level = Self::level(prepared, BTreeSet::from([region]), step)?;
-        let domain = Self::domain(prepared, &level, &obstacles, profile, true)?;
+        let domain = self.domain(&level, Against::default(), profile, true)?;
         let targets = request.targets();
         let sorted = Self::targets(prepared, &level, targets, step);
         let closed = level.complete() && sorted.straight.is_empty();
@@ -1745,18 +1922,16 @@ impl MetricRoutingService for AxiolidMetricRoutingService {
         &self,
         request: &MetricRouteRequest,
     ) -> Result<MetricRouteOutcome, MetricRoutingError> {
-        self.routing
-            .measure(request)
-            .map_err(MetricRoutingError::Unavailable)
+        let walks = Walks::new(WALK_STEPS);
+        walks.outcome(self.routing.measure(request, &walks))
     }
 
     fn nearest_target(
         &self,
         request: &NearestTargetRequest,
     ) -> Result<NearestTargetOutcome, MetricRoutingError> {
-        self.routing
-            .nearest(request)
-            .map_err(MetricRoutingError::Unavailable)
+        let walks = Walks::new(WALK_STEPS);
+        walks.outcome(self.routing.nearest(request, &walks))
     }
 
     fn avoids_objects(&self) -> bool {
@@ -1794,9 +1969,8 @@ impl MetricRoutingService for AxiolidMetricRoutingService {
         &self,
         request: &FarthestPointRequest,
     ) -> Result<FarthestPointOutcome, MetricRoutingError> {
-        self.routing
-            .farthest(request)
-            .map_err(MetricRoutingError::Unavailable)
+        let walks = Walks::new(WALK_STEPS);
+        walks.outcome(self.routing.farthest(request, &walks))
     }
 }
 
@@ -1865,6 +2039,7 @@ impl DerivationKind for PreparedRoutes {
                 .sum::<usize>()
                 + value.portals.len()
                     * std::mem::size_of::<(PortalFrame, [Option<Side>; 2], Clearance)>()
+                + value.extents.len() * std::mem::size_of::<(ObjectId, crate::geometry::Extent)>()
                 + value.gaps.iter().map(String::len).sum::<usize>(),
         )
     }
@@ -1961,5 +2136,109 @@ mod tests {
                 },
             )
             .check();
+    }
+
+    /// Four rooms in a row, 4 m by 4 m, open to one another, with a wall
+    /// standing out into the third from either side, and their middles.
+    fn row() -> (AxiolidMetricRoutingService, Vec<MetricPoint>) {
+        let mut geometry = AxiolidGeometry::new()
+            .with_mesh(id("north"), cuboid([9.0, 1.5, 0.0], [9.2, 4.0, 3.0]))
+            .with_mesh(id("south"), cuboid([10.5, 0.0, 0.0], [10.7, 2.5, 3.0]));
+        let mut middles = Vec::new();
+        for room in 0..4_u32 {
+            let x = 4.0 * f64::from(room);
+            let name = id(&format!("room{room}"));
+            geometry = geometry.with_mesh(name.clone(), cuboid([x, 0.0, 0.0], [x + 4.0, 4.0, 3.0]));
+            middles.push(MetricPoint::try_new(name, [x + 2.0, 2.0, 0.0]).unwrap());
+        }
+        let service = (0..4).fold(
+            AxiolidMetricRoutingService::new(geometry, source()),
+            |service, room| service.with_surface(id(&format!("room{room}"))),
+        );
+        (service, middles)
+    }
+
+    fn body() -> MobilityProfile {
+        MobilityProfile::try_new(0.3, 2.0, 0.05, 0.0).unwrap()
+    }
+
+    /// A query past its budget is refused with the budget named, and one
+    /// within it answers as with any, whether what it reads was kept or not:
+    /// kept regions and maps count as if built.
+    #[test]
+    fn a_walk_past_its_budget_is_refused_by_name_and_counts_alike_when_kept() {
+        let (service, middles) = row();
+        let nearest = NearestTargetRequest::try_new(
+            middles[3].clone(),
+            vec![middles[0].clone(), middles[1].clone()],
+            body(),
+        )
+        .unwrap();
+        let route = MetricRouteRequest::new(middles[0].clone(), middles[3].clone(), body());
+        let steps = |budget: u64| {
+            let (near, far) = (Walks::new(budget), Walks::new(budget));
+            let answers = (
+                near.outcome(service.routing.nearest(&nearest, &near)),
+                far.outcome(service.routing.measure(&route, &far)),
+            );
+            (answers, near.taken.get(), far.taken.get())
+        };
+        let (answers, near, far) = steps(u64::MAX);
+        assert!(matches!(answers.0, Ok(NearestTargetOutcome::Reached(_))));
+        assert!(matches!(answers.1, Ok(MetricRouteOutcome::Reachable(_))));
+        assert_eq!(answers.0, service.nearest_target(&nearest));
+        assert_eq!(answers.1, service.route(&route));
+        let store = DerivationStore::new();
+        let _entered = store.enter();
+        for _ in 0..2 {
+            assert_eq!(steps(u64::MAX), (answers.clone(), near, far));
+        }
+        for budget in [near.min(far) - 1, 0] {
+            let (refused, _, _) = steps(budget);
+            assert_eq!(refused.0, Err(MetricRoutingError::OverBudget { budget }));
+            assert_eq!(refused.1, Err(MetricRoutingError::OverBudget { budget }));
+        }
+        assert_eq!(
+            MetricRoutingError::OverBudget { budget: 7 }.to_string(),
+            "the walks were not all tried: they take more than the walking budget of 7 steps"
+        );
+    }
+
+    /// Every query over a level measures and erodes it once, and answers as
+    /// it does alone.
+    #[test]
+    fn queries_over_one_level_measure_and_erode_it_once() {
+        let (service, middles) = row();
+        let ask = || -> Vec<_> {
+            (0..middles.len())
+                .map(|from| {
+                    let others = middles
+                        .iter()
+                        .enumerate()
+                        .filter(|(to, _)| *to != from)
+                        .map(|(_, at)| at.clone())
+                        .collect();
+                    let request =
+                        NearestTargetRequest::try_new(middles[from].clone(), others, body())
+                            .unwrap();
+                    service.nearest_target(&request)
+                })
+                .collect()
+        };
+        let alone = ask();
+        assert!(alone.iter().all(Result::is_ok), "{alone:?}");
+        let store = DerivationStore::new();
+        let _entered = store.enter();
+        assert_eq!(ask(), alone);
+        assert_eq!(ask(), alone);
+        let builds = |name: &str| {
+            store
+                .statistics()
+                .into_iter()
+                .find(|kind| kind.kind == name)
+                .map(|kind| kind.builds)
+        };
+        assert_eq!(builds(kept::FreeLevels::NAME), Some(1));
+        assert!(builds(kept::ErodedLevels::NAME).is_none_or(|built| built == 1));
     }
 }

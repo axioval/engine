@@ -59,11 +59,11 @@ impl Meter {
 /// The least distance between two footprints, zero within
 /// [`LINEAR_TOLERANCE`].
 ///
-/// `super::nearest` takes the items in the mesh's order, so on two finely
-/// faceted bodies it first measures an arbitrary item against every other
-/// and closes in slowly. Here the search starts from the distance `best` of
-/// two items near each other ([`start`]) and leaves out what cannot be
-/// nearer ([`facing`]); the items left are measured as there.
+/// Taken in the mesh's order, an arbitrary item of a finely faceted body
+/// would first be measured against every item of the other, closing in
+/// slowly. The search starts from the distance `best` of two items near each
+/// other ([`start`]) and leaves out what cannot be nearer ([`facing`]); each
+/// item left is measured against those within `best` of it.
 pub(crate) fn nearest(
     first: &Indexed<Flat>,
     second: &Indexed<Flat>,
@@ -223,13 +223,13 @@ const ROUNDS: usize = 8;
 /// The distance of two items near each other, and which: from the item of `first`
 /// nearest `second`'s box, in turn the other side's item nearest the
 /// present one, while that brings them closer.
-fn start(
-    first: &Indexed<Flat>,
-    second: &Indexed<Flat>,
+pub(super) fn start<T>(
+    first: &Indexed<T>,
+    second: &Indexed<T>,
     measure: impl Fn(usize, usize) -> Result<f64, ProximityError>,
     meter: &Meter,
 ) -> Result<(f64, (usize, usize)), ProximityError> {
-    let nearest_to = |set: &Indexed<Flat>, to: &Bounds3| {
+    let nearest_to = |set: &Indexed<T>, to: &Bounds3| {
         meter.take(set.boxes.len() as u64)?;
         set.boxes
             .iter()
@@ -378,8 +378,8 @@ mod tests {
         if best <= LINEAR_TOLERANCE { 0.0 } else { best }
     }
 
-    /// Every pair measured alike, by the search, by the scan in mesh order
-    /// it replaced and exhaustively, to the bit.
+    /// Every pair measured alike, by the search and exhaustively, to the
+    /// bit.
     #[test]
     fn the_nearest_search_finds_the_exhaustive_distance() {
         let mut measured = 0;
@@ -395,9 +395,7 @@ mod tests {
                 let second = index_of(&ball(centre, 0.4 + 0.02 * at, bands + 2));
                 let expected = exhaustive(&first, &second);
                 let found = nearest(&first, &second, &Meter::unlimited()).unwrap();
-                let scanned = super::super::nearest(&first, &second, flat_distance).unwrap();
                 assert_eq!(found.to_bits(), expected.to_bits(), "{bands} {step}");
-                assert_eq!(found.to_bits(), scanned.to_bits(), "{bands} {step}");
                 measured += usize::from(found > 0.0);
             }
         }

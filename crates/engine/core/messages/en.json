@@ -1141,6 +1141,7 @@
   "the-unit-of-the-models-map-is-not": "the unit of the model's map is not known exactly",
   "the-value-key-is-not-lowercase-letters-digits": "the value key `{key}` is not lowercase letters, digits and `_`",
   "the-values-read-one-another": "the values read one another: {cycle}",
+  "the-walks-were-not-all-tried-they-take": "the walks were not all tried: they take more than the walking budget of {budget} steps",
   "the-whole-area-may-be-zero": "the whole area may be zero",
   "the-witness-is-not-a-finite-point": "the witness is not a finite point",
   "the-workbook-cannot-be-read": "the workbook cannot be read: {error}",

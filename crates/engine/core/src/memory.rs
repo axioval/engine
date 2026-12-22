@@ -318,6 +318,8 @@ impl MemoryBudget {
             if nested || fits || state.admitted == 0 {
                 break;
             }
+            // Counted before it waits, so that a test can tell it does.
+            state.waited += u64::from(!waited);
             waited = true;
             state = self
                 .freed
@@ -333,7 +335,6 @@ impl MemoryBudget {
             Some((_, count)) => *count += 1,
             None => state.running.push((thread, 1)),
         }
-        state.waited += u64::from(waited);
         state.largest = state.largest.max(estimate);
         state.most = state.most.max(state.admitted.saturating_add(state.held));
         Ok(Admission {
@@ -511,9 +512,21 @@ mod tests {
         assert!(budget.check(1000).is_ok());
     }
 
+    /// Returns once a step waits for room in `budget`, however late the
+    /// machine runs its thread.
+    fn until_waiting(budget: &MemoryBudget) {
+        let start = std::time::Instant::now();
+        while budget.usage().waited == 0 {
+            assert!(start.elapsed().as_secs() < 60, "no step waits");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
     #[test]
     fn steps_wait_for_room_and_never_run_past_the_budget_together() {
         let budget = Arc::new(MemoryBudget::new(100));
+        // Nothing fits beside it until some step was seen waiting.
+        let full = [budget.admit(40).unwrap(), budget.admit(40).unwrap()];
         let admitted = AtomicU64::new(0);
         let most = AtomicU64::new(0);
         std::thread::scope(|scope| {
@@ -528,6 +541,8 @@ mod tests {
                     }
                 });
             }
+            until_waiting(&budget);
+            drop(full);
         });
         // Two steps of 40 fit in 100, a third does not.
         assert!(most.load(Ordering::SeqCst) <= 80);
@@ -572,7 +587,7 @@ mod tests {
                 let _second = budget.admit(60).unwrap();
                 budget.in_use()
             });
-            std::thread::sleep(Duration::from_millis(20));
+            until_waiting(&budget);
             assert_eq!(budget.in_use(), 60, "the second step waits");
             drop(first);
             assert_eq!(waiter.join().unwrap(), 60);

@@ -1306,7 +1306,10 @@ registry source, not the kernel checkout, before relying on an API.
 - Warped authored faces (axiolid/kernel#254, #257, #261, engine#213):
   since mesh-compile 0.3.14 the compiler reports polygon mesh faces and
   B-rep faces without a surface by the slab width of their corners about
-  the fit plane, which hosts declare as returned. A boolean with such an
+  the fit plane, which hosts declare as returned; a polygon mesh face only
+  beyond its tolerance, so the host measures those (#537, `polygon_warp` in
+  its `src/warped.rs`, exact within `walking_surface::coordinate_rounding`).
+  A boolean with such an
   operand is measured against the exact boolean of its faces as
   triangulated, which says nothing of another reading of them; the host
   bounds that part (#526, its `src/warped.rs`).

@@ -252,6 +252,15 @@ All notable changes are documented here. This project follows Semantic Versionin
   measured between its two long faces: a mitred end no longer makes it reach
   down to zero, while a niche, a step or a taper still counts
   ([#540](https://github.com/axioval/engine/issues/540)).
+- A wall, slab or any other body stated as an `IfcPolygonalFaceSet` with a
+  face warped off its plane by less than 1 mm was measured as exact although
+  another reading of that face differs by up to the warp. It is declared
+  within the width its corners span, with openings too, so its values are
+  intervals holding every reading, and a limit inside one is not evaluated.
+  A warp that rounding the corners to single precision explains, at most a
+  micrometre, leaves the body exact. New: `coordinate_rounding` and
+  `MOST_ROUNDING` in `axioval_axiolid::walking_surface`
+  ([#537](https://github.com/axioval/engine/issues/537)).
 - `on_envelope` and `external-wall-validation` no longer call outer walls off
   the envelope around spaces that stop at the walls' inner faces. Beside such
   a space an object is not evaluated, naming the space, whether it covers

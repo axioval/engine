@@ -60,9 +60,11 @@
 
 use std::cell::Cell;
 
-use axiolid_core::{BooleanOperator, Point3, Transform3};
+use axiolid_core::{BooleanOperator, Point3, Transform3, Vec3};
+use axiolid_mesh::PolygonMesh;
 use axiolid_mesh_compile_contract::MeshCompiler;
 use axiolid_model::{GeometryGraph, GeometryNode, NodeId, SolidOperation};
+use axioval_axiolid::walking_surface::coordinate_rounding;
 
 use super::{
     Compiler, EXACT_REACH, ExecutionOptions, ON_SURFACE, Polytope, compilation_refused, cross, dot,
@@ -273,6 +275,80 @@ fn prism(triangle: &Triangle, normal: Point, low: f64, high: f64) -> Option<Poly
         ));
     }
     Some(Polytope { faces })
+}
+
+/// The largest warp of a polygon mesh's faces, placed by `transform`, in
+/// metres: the width of the slab a face's corners, holes included, span
+/// along the normal of its outer ring (#537). The compiler triangulates the
+/// face from its corners and reports the same width, but only beyond its
+/// linear tolerance (axiolid/kernel#254). Every reading of the face lies in
+/// the slab with the mesh, so the two are at most the width apart, both
+/// ways.
+///
+/// Zero where it is rounding: no more than [`ON_SURFACE`], or than
+/// `coordinate_rounding` of the mesh, what is left of a plane face whose
+/// corners were rounded to single precision about the body (#516). The
+/// corners of a triangulated face set written the same way are as far from
+/// the shape they stand for, with nothing to show it: such a mesh is read
+/// as its stated corners, and so is this one. A warp the source's own
+/// coordinates cannot explain is declared, however small.
+///
+/// Corners are taken from the face's first, before they are placed: neither
+/// coordinates far from the origin nor a placement there add their rounding
+/// to it. The time is linear in the corners.
+pub(super) fn polygon_warp(mesh: &PolygonMesh, transform: &Transform3) -> f64 {
+    let mut widest = 0.0_f64;
+    for face in &mesh.faces {
+        if face.outer.len() <= 3 && face.holes.is_empty() {
+            continue;
+        }
+        // A corner that does not exist or a face without area is left to
+        // the compiler, which refuses it.
+        let at = |index: &u32| mesh.positions.get(*index as usize).copied();
+        let Some(first) = face.outer.first().and_then(at) else {
+            continue;
+        };
+        let corner = |index: &u32| {
+            at(index).map_or([0.0; 3], |point| {
+                transform.transform_vector3(point - first).to_array()
+            })
+        };
+        let mut area = [0.0; 3];
+        let mut last = [0.0; 3];
+        for next in face.outer[1..].iter().map(corner) {
+            area = add(area, cross(last, next), 0.5);
+            last = next;
+        }
+        let Some(normal) = unit(area) else {
+            continue;
+        };
+        let (low, high, size) = face
+            .outer
+            .iter()
+            .chain(face.holes.iter().flatten())
+            .map(corner)
+            .fold((0.0_f64, 0.0_f64, 0.0_f64), |(low, high, size), corner| {
+                let level = dot(corner, normal);
+                let longest = corner.iter().fold(size, |size, v| size.max(v.abs()));
+                (low.min(level), high.max(level), longest)
+            });
+        // The rounding of these few operations.
+        widest = widest.max(high - low + 16.0 * f64::EPSILON * size);
+    }
+    if widest <= ON_SURFACE {
+        return 0.0;
+    }
+    // The body's own box, sized by the placement but not turned by it.
+    let scale = [Vec3::X, Vec3::Y, Vec3::Z]
+        .map(|axis| transform.transform_vector3(axis).length())
+        .into_iter()
+        .fold(0.0, f64::max);
+    let sized: Vec<Point3> = mesh.positions.iter().map(|point| *point * scale).collect();
+    if widest <= coordinate_rounding(sized.iter()) {
+        0.0
+    } else {
+        widest
+    }
 }
 
 /// The rings a face is given by, its outer one first.
@@ -994,6 +1070,43 @@ mod tests {
         data
     }
 
+    /// The same body as an `IfcPolygonalFaceSet`, under the same number.
+    fn face_set(first: u32, corners: &[[f64; 3]; 8]) -> String {
+        let points: Vec<String> = corners
+            .iter()
+            .map(|[x, y, z]| format!("({x:?},{y:?},{z:?})"))
+            .collect();
+        let mut data = format!(
+            "#{first}=IFCCARTESIANPOINTLIST3D(({}),$);\n",
+            points.join(",")
+        );
+        for (index, face) in QUADS.iter().enumerate() {
+            let [a, b, c, d] = face.map(|corner| corner + 1);
+            writeln!(
+                data,
+                "#{}=IFCINDEXEDPOLYGONALFACE(({a},{b},{c},{d}));",
+                first as usize + 1 + index
+            )
+            .unwrap();
+        }
+        let ids: Vec<String> = (first + 1..first + 7).map(|id| format!("#{id}")).collect();
+        writeln!(
+            data,
+            "#{}=IFCPOLYGONALFACESET(#{first},.T.,({}),$);",
+            first + 27,
+            ids.join(",")
+        )
+        .unwrap();
+        data
+    }
+
+    /// Whether bodies are written as faceted B-reps or as face sets.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Written {
+        Breps,
+        FaceSets,
+    }
+
     fn boxed(lo: [f64; 3], hi: [f64; 3]) -> [[f64; 3]; 8] {
         [
             [lo[0], lo[1], lo[2]],
@@ -1007,11 +1120,15 @@ mod tests {
         ]
     }
 
-    fn model(wall: &[[f64; 3]; 8], openings: &[[[f64; 3]; 8]]) -> String {
-        let mut data = faceted(100, wall);
+    fn model(written: Written, wall: &[[f64; 3]; 8], openings: &[[[f64; 3]; 8]]) -> String {
+        let body = match written {
+            Written::Breps => faceted,
+            Written::FaceSets => face_set,
+        };
+        let mut data = body(100, wall);
         for (index, opening) in openings.iter().enumerate() {
             let at = 1000 + 100 * u32::try_from(index).unwrap();
-            data += &faceted(at, opening);
+            data += &body(at, opening);
             writeln!(data, "#{}=IFCSHAPEREPRESENTATION(#5,'Body','Brep',(#{}));\n#{}=IFCPRODUCTDEFINITIONSHAPE($,$,(#{}));\n\
                #{}=IFCOPENINGELEMENT('000000000000000000{}',$,$,$,$,#3,#{},$,$);\n#{}=IFCRELVOIDSELEMENT('000000000000000000{}',$,$,$,#90,#{});",
                at+30, at+27, at+31, at+30, at+32, at+32, at+31, at+33, at+33, at+32).unwrap();
@@ -1035,8 +1152,12 @@ mod tests {
         [3, 0, 4, 7],
     ];
 
-    fn meshed(wall: &[Point; 8], openings: &[[Point; 8]]) -> Result<(TriMesh, Fit), String> {
-        let model = axioval_ifc::read_ifc_step(model(wall, openings).as_bytes()).unwrap();
+    fn meshed(
+        written: Written,
+        wall: &[Point; 8],
+        openings: &[[Point; 8]],
+    ) -> Result<(TriMesh, Fit), String> {
+        let model = axioval_ifc::read_ifc_step(model(written, wall, openings).as_bytes()).unwrap();
         let units = ifc_geometry::units::resolve(&model).unwrap();
         let backend = ifc_geometry::compile::default_backend();
         crate::mesh(
@@ -1168,7 +1289,7 @@ mod tests {
     /// One wall of the sweep, held against every reading it is tried with:
     /// whether it was measured.
     #[allow(clippy::too_many_lines)] // One configuration, tried every way.
-    fn holds(round: usize, random: &mut Random) -> bool {
+    fn holds(written: Written, round: usize, random: &mut Random) -> bool {
         let size = [
             random.between(1.5, 6.0),
             random.between(0.1, 0.5),
@@ -1212,7 +1333,7 @@ mod tests {
             ];
         }
         let started = std::time::Instant::now();
-        let r = meshed(&wall, &openings);
+        let r = meshed(written, &wall, &openings);
         println!("T {round} {:?}", started.elapsed());
         if std::env::var("FAST").is_ok() && r.is_ok() {
             return true;
@@ -1222,7 +1343,11 @@ mod tests {
             // A warp the rounding of the placement hides.
             Ok((_, Fit::Exact)) => return true,
             Err(why) => {
-                assert!(why.contains("operand of a boolean"), "{round}: {why}");
+                // A face set within rounding is cut as a plane one, which the
+                // compiler may refuse.
+                let refused = why.contains("operand of a boolean")
+                    || written == Written::FaceSets && why.contains("mesh compilation refused");
+                assert!(refused, "{round}: {why}");
                 return false;
             }
         };
@@ -1252,14 +1377,20 @@ mod tests {
             // then the reading's surface passes that near.
             let meets = |point: Point, about: f64| {
                 // Towards the corners of a box along the wall, off its
-                // faces' planes, and nearer by halves: a skin between two
-                // of the farthest may be thin.
+                // faces' planes, and nearly straight across each pair of
+                // them, the warps' directions, and nearer by halves: a skin between
+                // two of the farthest may be thin.
                 let held: Vec<bool> = std::iter::successors(Some(about), |about| Some(about / 2.0))
                     .take_while(|about| *about >= 1e-9)
-                    .flat_map(|about| (0..8).map(move |step| (about, step)))
+                    .flat_map(|about| (0..32).map(move |step| (about, step)))
                     .map(|(about, step)| {
-                        let toward = [step & 1, step >> 1 & 1, step >> 2]
-                            .map(|side| (f64::from(side) - 0.5) * (4.0_f64 / 3.0).sqrt());
+                        let sides = [step & 1, step >> 1 & 1, step >> 2 & 1]
+                            .map(|side| f64::from(side) - 0.5);
+                        let toward: Point = std::array::from_fn(|axis| {
+                            let across = step < 8 || usize::try_from(step / 8) == Ok(axis + 1);
+                            sides[axis] * if across { 1.0 } else { 0.1 }
+                        });
+                        let toward = unit(toward).unwrap();
                         let toward = [
                             toward[0] * cos - toward[1] * sin,
                             toward[0] * sin + toward[1] * cos,
@@ -1305,7 +1436,12 @@ mod tests {
             .copied()
             .filter(|round| {
                 let seed = 0x9e37_79b9_7f4a_7c15 ^ (*round as u64 + 1) << 20;
-                holds(*round, &mut Random(seed))
+                let breps = holds(Written::Breps, *round, &mut Random(seed));
+                // A face set is measured where a B-rep is, and where its
+                // warp is its coordinates' rounding (#537).
+                let sets = holds(Written::FaceSets, *round, &mut Random(seed));
+                assert!(sets || !breps, "{round}");
+                breps
             })
             .collect();
         println!("{} of {} measured", measured.len(), rounds.len());
@@ -1326,11 +1462,11 @@ mod tests {
     fn an_opening_across_a_warped_face_is_cut_and_one_along_it_is_refused() {
         let across = boxed([0.8, -0.1, 0.0], [1.6, 0.3, 2.0]);
         assert_eq!(
-            meshed(&moved(0.0), &[across]).map(|(_, fit)| fit),
+            meshed(Written::Breps, &moved(0.0), &[across]).map(|(_, fit)| fit),
             Ok(Fit::Exact)
         );
         for moving in [1e-8, 1e-6, 1e-5, 1e-4] {
-            let (_, fit) = meshed(&moved(moving), &[across]).unwrap();
+            let (_, fit) = meshed(Written::Breps, &moved(moving), &[across]).unwrap();
             let Fit::Within(bound) = fit else {
                 panic!("{moving}: {fit:?}");
             };
@@ -1343,7 +1479,7 @@ mod tests {
             // all of it in one reading and none in another. The compiler
             // measures its mesh of either within a millimetre.
             let along = boxed([0.8, -0.1, 1.0], [1.6, 0.2, 2.0]);
-            let refused = meshed(&moved(moving), &[along]).unwrap_err();
+            let refused = meshed(Written::Breps, &moved(moving), &[along]).unwrap_err();
             assert!(
                 refused.contains("another operand's face lies along the warped one"),
                 "{refused}"
@@ -1352,8 +1488,139 @@ mod tests {
         // Ended past the warp, a skin stands in every reading.
         let short = boxed([0.8, -0.1, 1.0], [1.6, 0.199, 2.0]);
         assert!(matches!(
-            meshed(&moved(1e-5), &[short]),
+            meshed(Written::Breps, &moved(1e-5), &[short]),
             Ok((_, Fit::Within(bound))) if bound < 5e-5
         ));
+    }
+
+    /// Uncut face sets with warped faces, turned and moved: each is declared
+    /// within a bound that holds the surface and the volume of every reading
+    /// of its faces, and is exact only where they are its coordinates'
+    /// rounding apart (#537). `AXIOVAL_SWEEP` names more rounds.
+    #[test]
+    fn an_uncut_face_set_with_warped_faces_holds_every_reading_of_them() {
+        let rounds = std::env::var("AXIOVAL_SWEEP")
+            .ok()
+            .and_then(|rounds| rounds.parse().ok())
+            .unwrap_or(48);
+        let (mut exact, mut within) = (0, 0);
+        for round in 0..rounds {
+            let mut random = Random(0x9e37_79b9_7f4a_7c15 ^ (round as u64 + 1) << 20);
+            let size = [
+                random.between(0.5, 9.0),
+                random.between(0.1, 0.5),
+                random.between(0.3, 3.2),
+            ];
+            let warp = [0.0, 1e-9, 1e-8, 1e-7, 1e-6, 1e-5, 1e-4, 6e-4][round % 8];
+            let (sin, cos) = [(0.0, 1.0), (0.5, 0.75_f64.sqrt()), (0.8, 0.6)][round / 8 % 3];
+            let away = [[0.0; 3], [2911.0, -1873.0, 7.0]][round / 24 % 2];
+            let mut wall = boxed([0.0; 3], size);
+            for corner in &mut wall {
+                let [x, y, z] = corner.map(|value| value + random.between(-warp, warp));
+                *corner = [
+                    x * cos - y * sin + away[0],
+                    x * sin + y * cos + away[1],
+                    z + away[2],
+                ];
+            }
+            // The least distance between the two diagonals of a face, which
+            // its two triangulations lie apart where they cross.
+            let apart = QUADS
+                .iter()
+                .map(|quad| {
+                    let [a, b, c, d] = quad.map(|index| wall[index]);
+                    unit(cross(sub(c, a), sub(d, b))).map_or(0.0, |n| dot(sub(b, a), n).abs())
+                })
+                .fold(0.0, f64::max);
+            let (mesh, fit) = meshed(Written::FaceSets, &wall, &[]).unwrap();
+            let diagonal = dot(size, size).sqrt();
+            let bound = match fit {
+                Fit::Exact => {
+                    assert!(
+                        apart <= 1.5 * diagonal / 8_388_608.0 + 1e-9,
+                        "{round}: {apart}"
+                    );
+                    exact += 1;
+                    continue;
+                }
+                Fit::Within(bound) => bound,
+            };
+            within += 1;
+            assert!(
+                warp > 0.0 && apart <= bound && bound <= 4.0 * warp,
+                "{round}: {bound}"
+            );
+            let geometry =
+                AxiolidGeometry::new().with_tessellated_mesh(id("set"), mesh.clone(), bound);
+            let measured = AxiolidProximityService::new(geometry)
+                .measure_body_volume(&id("set"))
+                .unwrap()
+                .volume();
+            let own = triangles(&mesh);
+            for diagonals in [0, 63, usize::try_from(random.below(64)).unwrap()] {
+                let other = reading(&wall, diagonals);
+                let (lower, upper) = cut_volume(&other, &[]);
+                assert!(
+                    measured.lower_cubic_metres() <= upper
+                        && lower <= measured.upper_cubic_metres(),
+                    "{round}, {diagonals}: [{lower}, {upper}] outside {measured:?}"
+                );
+                for (one, two) in [(&own, &other), (&other, &own)] {
+                    for point in one.iter().flat_map(spread) {
+                        let off = near(point, two);
+                        assert!(
+                            off <= bound + 1e-12,
+                            "{round}, {diagonals}: {off} of {bound}"
+                        );
+                    }
+                }
+            }
+        }
+        println!("{exact} exact, {within} within");
+        assert!(exact > 0 && within > rounds / 3);
+    }
+
+    /// The warp is the width of the slab a face's corners span, holes and
+    /// placement included, wherever the mesh lies.
+    #[test]
+    fn a_polygons_warp_is_the_width_its_placed_corners_span() {
+        use axiolid_mesh::PolygonFace;
+        let lifted = |lift: f64, away: f64, hole: f64| {
+            let positions = [
+                [0.0, 0.0, 0.0],
+                [2.0, 0.0, 0.0],
+                [2.0, 2.0, lift],
+                [0.0, 2.0, 0.0],
+                [0.5, 0.5, 0.0],
+                [0.5, 1.0, hole],
+                [1.0, 0.5, 0.0],
+            ]
+            .map(|[x, y, z]| Point3::new(x + away, y - away, z));
+            PolygonMesh {
+                positions: positions.to_vec(),
+                faces: vec![PolygonFace {
+                    outer: vec![0, 1, 2, 3],
+                    holes: vec![vec![4, 5, 6]],
+                }],
+            }
+        };
+        let flat = Transform3::IDENTITY;
+        let turned = Transform3::from_rotation_z(0.5)
+            * Transform3::from_rotation_x(1.1)
+            * Transform3::from_translation(Vec3::new(5.6e6, -4e5, 12.0));
+        for transform in [flat, turned] {
+            for away in [0.0, 1024.0] {
+                assert!(polygon_warp(&lifted(0.0, away, 0.0), &transform).abs() <= 0.0);
+                // 0.2 µm is less than the 0.34 µm a body 2.8 m across rounds.
+                assert!(polygon_warp(&lifted(4e-7, away, 0.0), &transform).abs() <= 0.0);
+                let half = polygon_warp(&lifted(1e-3, away, 0.0), &transform);
+                assert!((half - 5e-4).abs() < 1e-9, "{half}");
+                let hole = polygon_warp(&lifted(0.0, away, 1e-3), &transform);
+                assert!((hole - 1e-3).abs() < 1e-9, "{hole}");
+            }
+        }
+        let doubled = Transform3::from_scale(Vec3::splat(2.0));
+        let warp = polygon_warp(&lifted(1e-3, 0.0, 0.0), &doubled);
+        assert!((warp - 1e-3).abs() < 1e-9, "{warp}");
     }
 }

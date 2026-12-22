@@ -1496,8 +1496,8 @@ states:
 
 | State | Meaning | Effect on geometric rules |
 |---|---|---|
-| exact | every face is planar (polygonal extrusions, including steel sections without fillets or rounded edges, faceted B-reps and polygon meshes whose faces keep within 1 mm of their planes, booleans of these and clips by half-spaces, bounded by a polygon or not), so the mesh is the shape; a whole measured through its parts when every part is exact | measured as exact |
-| tessellated | some face is curved, or an authored polygon face is warped more than 1 mm off its plane; the mesh is within the deviation the mesh compiler certifies for it (the 1 mm chord budget, or the bound it computed), and within the reported slab width of a warped face; a whole measured through its parts when some part is tessellated, within the largest deviation of its parts | measured as approximate, never exact |
+| exact | every face is planar (polygonal extrusions, including steel sections without fillets or rounded edges, faceted B-reps and polygon meshes whose faces are planar but for the rounding of their coordinates, booleans of these and clips by half-spaces, bounded by a polygon or not), so the mesh is the shape; a whole measured through its parts when every part is exact | measured as exact |
+| tessellated | some face is curved, or an authored face is warped off its plane by more than its coordinates' rounding; the mesh is within the deviation the mesh compiler certifies for it (the 1 mm chord budget, or the bound it computed), and within the reported slab width of a warped face; a whole measured through its parts when some part is tessellated, within the largest deviation of its parts | measured as approximate, never exact |
 | no body | the object occupies no material: spatial structure, openings, annotations, grids, ports, structural analysis items, non-products | ignored as an obstacle; an opening is measured as the solid of its void where a rule names it (distance, containment, extents; see [Openings as voids](./clash.md#openings-as-voids)) |
 | unmeasured | a physical product that could not be meshed: one with no representation at all and without parts (`no shape representation`, model data; see below), one whose representations include no body and without parts (`no body representation; it has Axis, FootPrint`, naming their identifiers), a whole one of whose parts is unmeasured, or a curved one whose mesh the compiler certifies no deviation for | measurements it could affect are not evaluated; with a bound (below), space measurements it cannot reach are evaluated; a product with no representation and no parts obstructs nothing in free-space obstacle loops, which name it as skipped, while every measurement of the product itself stays not evaluated |
 
@@ -1857,14 +1857,17 @@ composite or trimmed curve (segments used against their sense included)
 is meshed since the same release (axiolid/kernel#255) and measured.
 
 **Warped authored faces.** A face of an `IfcFacetedBrep` or an
-`IfcPolygonalFaceSet` whose corners leave its plane by more than the
-1 mm tolerance has no single true surface: the two triangulations of a
+`IfcPolygonalFaceSet` whose corners leave its plane has no single true
+surface: the two triangulations of a
 warped quad, a bilinear patch and the face flattened onto its plane are
 all readings of it. The mesh compiler triangulates such a face in its fit
-plane (the outer ring's centroid and Newell normal) and reports, for
-polygon mesh faces and faceted B-rep faces alike, the width of the slab
-its corners (holes included) span about that plane (axiolid/kernel#254,
-#257, #261), scaled by each placement's stretch. Every reading lies in
+plane (the outer ring's centroid and Newell normal), and the width of the
+slab its corners (holes included) span about that plane bounds it. The
+compiler reports that width for faceted B-rep faces (axiolid/kernel#254,
+#257, #261), and for polygon mesh faces only beyond its 1 mm tolerance, so
+the bridge measures those itself from the placed corners (#537), in time
+linear in the corners: about 10 ms for 100,000 four-cornered faces, which
+take 0.7 s to mesh. Every reading lies in
 that slab, so the body is declared tessellated within the reported
 width: a quad with one corner lifted 5 cm within about 2.5 cm, the gap
 between its two triangulations at its centre, a saddle with corners at
@@ -1884,8 +1887,16 @@ an opening ending in the warped face leaves a skin across its whole width
 in one reading and nothing in another. Such a body still has its extents
 along directions in which corners of the uncut body that no opening comes
 near reach as far as the uncut body does. A curved body is refused, its
-boolean being bounded one way only. Polygon mesh faces within 1 mm of their plane count as planar, as the compiler
-counts them.
+boolean being bounded one way only.
+
+A width of at most 1e-9 m is rounding and leaves the body exact. So does, in
+a face set, one that rounding its corners to single precision about the body
+explains: the diagonal of the body's box over 2^23, 0.6 µm for a wall 5 m
+long, never more than a micrometre. Authoring tools write such corners, and
+a triangulated face set written the same way, whose faces cannot show it, is
+read as its stated corners too. Values of such a body are those of its
+corners as stated and triangulated. In a face of a B-rep the corners'
+rounding is declared like any other warp.
 
 **Face triangulation.** Planar faces, faceted B-rep faces and curved
 faces' parameter domains are triangulated by the kernel's certified ear

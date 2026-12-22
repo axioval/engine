@@ -19813,6 +19813,93 @@ fn warped_wall(degrees: f64, moved: f64, opening: Option<(f64, f64)>) -> String 
     turned_wall(degrees, &lines)
 }
 
+/// The body of `corners` as [`faceted_shape`] numbers it, a face set.
+fn face_set_shape(first: u32, corners: &[[f64; 3]; 8]) -> String {
+    let points: Vec<String> = corners
+        .iter()
+        .map(|[x, y, z]| format!("({x:?},{y:?},{z:?})"))
+        .collect();
+    let faces = [
+        "1,4,3,2", "5,6,7,8", "1,2,6,5", "2,3,7,6", "3,4,8,7", "4,1,5,8",
+    ];
+    let listed = (first + 1..)
+        .zip(faces)
+        .map(|(id, face)| format!("#{id}=IFCINDEXEDPOLYGONALFACE(({face}));\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let ids: Vec<String> = (first + 1..first + 7).map(|id| format!("#{id}")).collect();
+    format!(
+        "#{first}=IFCCARTESIANPOINTLIST3D(({}),$);\n{listed}\
+         #{set}=IFCPOLYGONALFACESET(#{first},.T.,({}),$);\n\
+         #{shape}=IFCSHAPEREPRESENTATION(#5,'Body','Tessellation',(#{set}));\n\
+         #{product}=IFCPRODUCTDEFINITIONSHAPE($,$,(#{shape}));\n",
+        points.join(","),
+        ids.join(","),
+        set = first + 27,
+        shape = first + 28,
+        product = first + 29,
+    )
+}
+
+/// engine#537: a wall as a face set with one corner 0.5 mm off its face's
+/// plane is measured within an interval holding every reading of that face,
+/// with an opening and without. Its readings with either diagonal differ by
+/// 0.2 to 0.6 dm3 and none is decided against; clear of them all, a limit
+/// is decided. Corners rounded to single precision keep it exact.
+#[test]
+fn with_geometry_a_face_set_with_a_warped_face_holds_every_reading_of_it() {
+    let wall = |moved: f64, opening: bool| {
+        let mut corners = box_corners([0.0; 3], [2.0, 0.2, 2.5]);
+        corners[6][1] += moved;
+        let mut lines = face_set_shape(100, &corners);
+        lines += "#30=IFCWALL('0000000000000000000030',$,$,$,$,#3,#129,$,$);\n";
+        if opening {
+            lines += &face_set_shape(200, &box_corners([0.8, -0.1, 0.0], [1.6, 0.3, 2.0]));
+            lines += "#31=IFCOPENINGELEMENT('0000000000000000000031',$,$,$,$,#3,#229,$,$);\n\
+                      #32=IFCRELVOIDSELEMENT('0000000000000000000032',$,$,$,#30,#31);\n";
+        }
+        lines
+    };
+    // Findings and objects not evaluated of `volume at most limit`.
+    let judged = |degrees: f64, lines: &str, limit: f64| {
+        let (_, result) = Case::new(&format!("geometry-warped-set-{degrees}-{limit}"))
+            .geometry_rule(
+                &turned_wall(degrees, lines),
+                &[("wall", "IfcWall")],
+                "axioval:capability.expression",
+                &registry_signature("axioval:capability.expression"),
+                entity("wall"),
+                json!({"requirement": {"type": "expression", "value": {
+                "kind": "compare", "operator": "lessThanOrEquals", "label": "volume",
+                "left": {"kind": "property", "propertySet": "axioval:measured",
+                         "property": "volume"},
+                "right": {"kind": "literal",
+                          "value": {"type": "quantity", "value": limit, "unit": "m3"}}}}}),
+            );
+        ["findings", "not_evaluated"].map(|key| result["report"][key].as_array().unwrap().len())
+    };
+    // The moved corner's face is y = 0.2 less the corner's lift. Cut along
+    // the diagonal through it, the lift's volume over the 5 m2 face is
+    // d * 5 / 3, along the other d * 5 / 6; the opening takes less than all.
+    let moved = 5e-4;
+    for degrees in [0.0, 30.0] {
+        for (opening, net) in [(false, 1.0), (true, 0.68)] {
+            let lines = wall(moved, opening);
+            let label = format!("{degrees}, {opening}");
+            // Both readings lie between the plane wall and the lift's whole.
+            for limit in [net + 1e-4, net + moved * 5.0 / 6.0, net + moved * 5.0 / 3.0] {
+                assert_eq!(judged(degrees, &lines, limit), [0, 1], "{label}: {limit}");
+            }
+            assert_eq!(judged(degrees, &lines, net + 0.03), [0, 0], "{label}");
+            assert_eq!(judged(degrees, &lines, net - 0.03), [1, 0], "{label}");
+            // Rounding is no warp: 5 nm leaves the limit decided there.
+            let rounded = wall(5e-9, opening);
+            assert_eq!(judged(degrees, &rounded, net + 1e-6), [0, 0], "{label}");
+            assert_eq!(judged(degrees, &rounded, net - 1e-6), [1, 0], "{label}");
+        }
+    }
+}
+
 /// engine#526: a wall whose face is warped by a small width and has an
 /// opening is measured, within a width to match. Its volume lies within
 /// what the warp may hold of the plane wall's; one whose opening ends in

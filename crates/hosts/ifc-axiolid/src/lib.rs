@@ -146,7 +146,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 
 use axiolid_contracts::{ExecutionOptions, GeomError};
-use axiolid_core::{BooleanOperator, Tolerance};
+use axiolid_core::{BooleanOperator, Tolerance, Transform3};
 use axiolid_curve::{Curve2, Curve3};
 use axiolid_evaluate::ReferenceCurveEvaluator;
 use axiolid_mesh_boolean_boolmesh::BoolmeshBoolean;
@@ -4311,11 +4311,13 @@ enum Fit {
 /// refused with the paths that have no bound, so the object is unmeasured
 /// rather than declared within a tolerance nothing proves.
 ///
-/// Authored faces warped off their plane by more than the tolerance
-/// (polygon mesh faces, and B-rep faces given only by their loops) make
-/// either kind tessellated, declared within the slab width the compiler
-/// reports for them ([`warped_width`]), and leave a body that cuts or is
-/// cut by one unmeasured ([`authored_leaves`]).
+/// Authored faces warped off their plane by more than rounding (polygon
+/// mesh faces, and B-rep faces given only by their loops) make either kind
+/// tessellated, declared within the width of the slab their corners span:
+/// as the compiler reports it for a B-rep ([`warped_width`]), measured here
+/// for a polygon mesh ([`warped::polygon_warp`], #537), whose warp the
+/// compiler reports only beyond its tolerance. A body that cuts or is cut
+/// by one is measured by [`warped_boolean`], or left unmeasured.
 ///
 /// Either fit then counts the rounding of the mesh's coordinates
 /// ([`placed`]): a mesh placed far from the origin is no longer exact. `reach`
@@ -4399,11 +4401,18 @@ fn compile_unplaced(
     let leaves = authored_leaves(graph, root)?;
     let mut warped = Vec::new();
     let mut widest = 0.0_f64;
-    for &leaf in &leaves.under_boolean {
-        let (_, report) = backend
-            .compile_mesh_with_deviation(graph, leaf, &options)
-            .map_err(|error| compilation_refused(&error))?;
-        if let Some(width) = warped_width(&report) {
+    for &(leaf, stated) in &leaves.under_boolean {
+        // A polygon mesh is measured where it is read; a B-rep's faces the
+        // compiler reports, however little warped.
+        let width = if let Some(width) = stated {
+            (width > 0.0).then_some(width)
+        } else {
+            let (_, report) = backend
+                .compile_mesh_with_deviation(graph, leaf, &options)
+                .map_err(|error| compilation_refused(&error))?;
+            warped_width(&report)
+        };
+        if let Some(width) = width {
             warped.push(leaf);
             widest = widest.max(width);
         }
@@ -4451,10 +4460,13 @@ fn compile_unplaced(
         if outcome.mesh.triangle_count() == 0 {
             return Err(NO_TRIANGLES.into());
         }
-        return Ok((
-            outcome.mesh,
-            planar_width(&report).map_or(Fit::Exact, Fit::Within),
-        ));
+        let width = planar_width(&report).unwrap_or(0.0).max(leaves.warp);
+        let fit = if width > 0.0 {
+            Fit::Within(width)
+        } else {
+            Fit::Exact
+        };
+        return Ok((outcome.mesh, fit));
     }
     let (outcome, report) = backend
         .compile_mesh_with_deviation(graph, root, &options)
@@ -4464,7 +4476,10 @@ fn compile_unplaced(
         return Err(NO_TRIANGLES.into());
     }
     match report.bound {
-        Some(bound) if bound.is_finite() && bound >= 0.0 => Ok((mesh, Fit::Within(bound))),
+        // Beside curved parts too, a polygon mesh counts by its own warp.
+        Some(bound) if bound.is_finite() && bound >= 0.0 => {
+            Ok((mesh, Fit::Within(bound.max(leaves.warp))))
+        }
         _ => Err(uncertified(&report)),
     }
 }
@@ -4662,8 +4677,13 @@ fn planar_width(report: &DeviationReport) -> Option<f64> {
 struct AuthoredLeaves {
     /// Whether one enters other than as a boolean operand.
     outside_boolean: bool,
-    /// The nodes entering a boolean as (part of) an operand.
-    under_boolean: Vec<NodeId>,
+    /// The largest warp of a polygon mesh's face outside the booleans
+    /// ([`warped::polygon_warp`]), zero for none. The compiler reports only
+    /// one beyond its tolerance (#537).
+    warp: f64,
+    /// The nodes entering a boolean as (part of) an operand, a polygon mesh
+    /// with its warp as placed.
+    under_boolean: Vec<(NodeId, Option<f64>)>,
 }
 
 /// The faces under `root` that can be warped, walked through instances,
@@ -4673,12 +4693,13 @@ struct AuthoredLeaves {
 /// than any bound on its operands covers (#235), and the compiler reports
 /// no bound for it: the exact compiler, which the report measures a
 /// boolean against, refuses polygon meshes and B-reps. So each such node
-/// under a boolean is compiled alone and the body refused when it is
-/// warped. A graph too large to walk is refused too.
+/// under a boolean is measured alone ([`warped_boolean`]). A graph too
+/// large to walk is refused.
 fn authored_leaves(graph: &GeometryGraph, root: NodeId) -> Result<AuthoredLeaves, String> {
     fn visit(
         graph: &GeometryGraph,
         id: NodeId,
+        transform: &Transform3,
         boolean: bool,
         budget: &mut usize,
         leaves: &mut AuthoredLeaves,
@@ -4690,39 +4711,53 @@ fn authored_leaves(graph: &GeometryGraph, root: NodeId) -> Result<AuthoredLeaves
             );
         }
         *budget -= 1;
-        let authored = match graph.get(id) {
+        let warp = match graph.get(id) {
             Some(GeometryNode::Instance(instance)) => {
-                return visit(graph, instance.source, boolean, budget, leaves);
+                let placed = *transform * instance.transform;
+                return visit(graph, instance.source, &placed, boolean, budget, leaves);
             }
             Some(GeometryNode::Collection(children)) => {
                 for child in children {
-                    visit(graph, *child, boolean, budget, leaves)?;
+                    visit(graph, *child, transform, boolean, budget, leaves)?;
                 }
                 return Ok(());
             }
             Some(GeometryNode::SolidOperation(SolidOperation::Boolean { left, right, .. })) => {
-                visit(graph, *left, true, budget, leaves)?;
-                return visit(graph, *right, true, budget, leaves);
+                visit(graph, *left, transform, true, budget, leaves)?;
+                return visit(graph, *right, transform, true, budget, leaves);
             }
-            Some(GeometryNode::PolygonMesh(_)) => true,
-            Some(GeometryNode::BRep(brep)) => {
-                brep.faces().iter().any(|face| face.surface.is_none())
+            Some(GeometryNode::PolygonMesh(mesh)) => Some(warped::polygon_warp(mesh, transform)),
+            Some(GeometryNode::BRep(brep))
+                if brep.faces().iter().any(|face| face.surface.is_none()) =>
+            {
+                None
             }
-            _ => false,
+            _ => return Ok(()),
         };
-        if authored {
-            if boolean {
-                if !leaves.under_boolean.contains(&id) {
-                    leaves.under_boolean.push(id);
-                }
-            } else {
-                leaves.outside_boolean = true;
+        if boolean {
+            match leaves
+                .under_boolean
+                .iter_mut()
+                .find(|(leaf, _)| *leaf == id)
+            {
+                Some((_, known)) => *known = known.zip(warp).map(|(known, warp)| known.max(warp)),
+                None => leaves.under_boolean.push((id, warp)),
             }
+        } else {
+            leaves.outside_boolean = true;
+            leaves.warp = leaves.warp.max(warp.unwrap_or(0.0));
         }
         Ok(())
     }
     let mut leaves = AuthoredLeaves::default();
-    visit(graph, root, false, &mut NODE_BUDGET.clone(), &mut leaves)?;
+    visit(
+        graph,
+        root,
+        &Transform3::IDENTITY,
+        false,
+        &mut NODE_BUDGET.clone(),
+        &mut leaves,
+    )?;
     Ok(leaves)
 }
 
@@ -6417,27 +6452,33 @@ mod tests {
                 );
             }
         }
-        // Only a face whose corners are exactly coplanar is planar. Since
-        // axiolid-mesh-compile 0.3.31 (axiolid/kernel#343) a faceted face
-        // warped within the tolerance reports its width too, and the body
-        // is declared within it; the polygon mesh stays as before.
+        // A face warped within the compiler's tolerance is declared too: a
+        // faceted one as the compiler reports it (axiolid/kernel#343), a
+        // polygon mesh's as measured here (#537). Corners a single-precision
+        // export rounded leave it planar in a polygon mesh.
         for faceted in [true, false] {
             assert_eq!(
                 top_fit(lifted(0.0), faceted),
                 Ok(super::Fit::Exact),
                 "{faceted}"
             );
+            for lift in [5e-4_f64, 1e-5, 5e-7] {
+                let apart = (lift / 2.0) / (1.0 + 2.0 * lift * lift).sqrt();
+                let Ok(super::Fit::Within(bound)) = top_fit(lifted(lift), faceted) else {
+                    panic!("{faceted}: {:?}", top_fit(lifted(lift), faceted));
+                };
+                assert!(
+                    apart <= bound && bound <= lift / 2.0 + 1e-12,
+                    "{faceted}: {apart} <= {bound}"
+                );
+            }
         }
-        let lift = 5e-4_f64;
-        let apart = (lift / 2.0) / (1.0 + 2.0 * lift * lift).sqrt();
-        let Ok(super::Fit::Within(bound)) = top_fit(lifted(lift), true) else {
-            panic!("{:?}", top_fit(lifted(lift), true));
-        };
-        assert!(
-            apart <= bound && bound <= lift / 2.0 + 1e-12,
-            "{apart} <= {bound}"
-        );
-        assert_eq!(top_fit(lifted(lift), false), Ok(super::Fit::Exact));
+        // The unit cube's diagonal over 2^23 is 2.1e-7 m.
+        assert_eq!(top_fit(lifted(4e-7), false), Ok(super::Fit::Exact));
+        assert!(matches!(
+            top_fit(lifted(4e-7), true),
+            Ok(super::Fit::Within(_))
+        ));
     }
 
     #[test]

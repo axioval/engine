@@ -106,7 +106,7 @@ const SINGLE_ROUNDING: f64 = 1.0 / 16_777_216.0;
 
 /// The most, in metres, a corner may be taken as rounded off whatever the
 /// size of its body, so that no skew anyone could see is ever rounding.
-const MOST_ROUNDING: f64 = STRAIGHT_TOLERANCE;
+pub const MOST_ROUNDING: f64 = STRAIGHT_TOLERANCE;
 
 /// How far a corner of a body may lie, in any direction, from where it was
 /// before its coordinates were rounded to single precision about the body
@@ -120,7 +120,8 @@ const MOST_ROUNDING: f64 = STRAIGHT_TOLERANCE;
 /// `D / 2²³`, 0.2 µm for a flight 1.5 m across. Rounding about an origin
 /// far from the body moves corners farther and is not covered: such a body
 /// stays as unmeasured as it was. Never more than [`MOST_ROUNDING`].
-pub(crate) fn coordinate_rounding<'p>(points: impl Iterator<Item = &'p Point3>) -> f64 {
+#[must_use]
+pub fn coordinate_rounding<'p>(points: impl Iterator<Item = &'p Point3>) -> f64 {
     let (min, max) = points.fold(
         ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]),
         |(mut min, mut max), point| {

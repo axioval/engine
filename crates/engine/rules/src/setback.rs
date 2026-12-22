@@ -285,18 +285,7 @@ fn directions(
             })?
             .measure_facade_faces(wall)
             .map_err(|error| facade_unavailable(&error))?;
-        let parts: Vec<Part> = faces
-            .faces()
-            .iter()
-            .filter_map(|face| {
-                Part::of(
-                    face.normal(),
-                    face.area_square_metres(),
-                    face.centroid(),
-                    face.side(),
-                )
-            })
-            .collect();
+        let parts: Vec<Part> = faces.faces().iter().filter_map(Part::of_face).collect();
         // Steep: the normal leans nearer the horizontal than the vertical.
         let steep: Vec<(&Part, [f64; 2])> = parts
             .iter()

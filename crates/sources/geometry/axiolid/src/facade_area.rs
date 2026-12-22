@@ -44,9 +44,24 @@
 //! undecided.
 //! The outward faces (`measure_facade_faces`, `measure_enclosed_volume`)
 //! close an envelope across their neighbours, which an undecided face
-//! leaves unbounded, so they still refuse a tessellation within reach. An
-//! unmeasured body anywhere or an unmeasured or bodiless space could
-//! change which faces count, so every measurement refuses.
+//! leaves unbounded, so they still refuse a tessellation within reach.
+//!
+//! An unmeasured body the host bounds (boxes it lies within, or a solid
+//! enclosing it) is somewhere within that bound (#507). A sample reads
+//! nothing but the bodies containing its probe's start and those its ray
+//! meets, up to the first one and within [`REACH`]: no other body, inside
+//! the building or outside it, takes part in telling the outside, so a body
+//! hides, covers or uncovers a face only by reaching its probes. A sample
+//! whose probe stays clear of the bound therefore reads the same whatever
+//! the body is, and so does one whose reading the body could not change by
+//! being met. Every other sample is undecided (`Bounded::changes`): its
+//! face widens the facade area as above, and among the outward faces it is
+//! listed as partly outside, naming the body ([`FacadeFace::undecided_by`]).
+//! The enclosed volume also cuts faces along the bodies flush with them, so
+//! it refuses, naming the body, wherever the bound comes as near the object
+//! as a measured body it would read. An unmeasured body without a bound may
+//! be anywhere, and a declared space without a body, or unmeasured without a
+//! bound, looks like the outside: every measurement refuses.
 //!
 //! Outward faces (of any slope, probed along their normal) meet the object
 //! itself at any distance, so a reveal is never one, however wide its
@@ -68,6 +83,7 @@ use axioval_engine::{
 };
 use axioval_ir::{Evidence, ObjectId};
 
+use crate::free_space::within_bounds;
 use crate::geometry::{AxiolidGeometry, Extent, Triangle, extent_gap, mesh_extent, triangles};
 
 /// How far a face looks for a space or a body in front of it, in metres.
@@ -97,6 +113,91 @@ enum Met {
     Space,
     /// The object itself: the face looks into its own body.
     Itself,
+}
+
+/// How far a certified bound is taken to reach beyond its own coordinates,
+/// for the rounding of placing it, in metres. Well within
+/// [`PROBE_OFFSET`], so a bound flush with a face leaves the probe in front
+/// of it clear.
+const BOUND_ROUNDING: f64 = 1e-7;
+
+/// An unmeasured body near the subject, which lies somewhere within its
+/// certified bound.
+struct Bounded<'a> {
+    id: &'a ObjectId,
+    met: Met,
+    /// The body lies within the union of these, grown by [`BOUND_ROUNDING`].
+    boxes: Vec<Extent>,
+    /// The closed solid it also lies within, where the host stated one:
+    /// its triangles, winding numbers and chord deviation.
+    solid: Option<(Vec<Triangle>, WindingMesh<'a, TriMesh>, f64)>,
+}
+
+impl Bounded<'_> {
+    /// Whether the body may meet the segment `[from, to]` (a point, where
+    /// the ends coincide): `false` only where the segment is surely clear of
+    /// it.
+    ///
+    /// The segment is clear where it misses every box. It is also clear
+    /// where it lies farther than the solid's deviation from the solid's
+    /// mesh and starts outside it: it then crosses neither the mesh nor the
+    /// solid's true surface, so all of it lies outside the solid. A distance
+    /// or winding number the kernel cannot measure proves nothing.
+    fn may_meet(&self, from: Point3, to: Point3) -> bool {
+        if !self.boxes.iter().any(|boxed| crosses(from, to, boxed)) {
+            return false;
+        }
+        let Some((triangles, winding, deviation)) = &self.solid else {
+            return true;
+        };
+        let margin = deviation + BOUND_ROUNDING;
+        triangles
+            .iter()
+            .any(|triangle| segment_gap(from, to, *triangle).is_none_or(|gap| gap <= margin))
+            || winding
+                .winding_number(from)
+                .map_or(true, |number| number.value.abs() >= INSIDE_WINDING)
+    }
+
+    /// Whether the body could change what the probe from `start` along
+    /// `outward` reads, where the measured bodies leave `start` uncovered
+    /// and `first` is the first of them the ray meets.
+    ///
+    /// The body changes the reading by containing the start (covered,
+    /// whatever lies ahead), or by being met before, or together with,
+    /// `first`, and then only where the reading differs: another body reads
+    /// as the outside, as does meeting nothing; a space does not, nor does a
+    /// space or the object itself met by the ray.
+    fn changes(&self, start: Point3, outward: Vec3, first: Option<(f64, Met)>) -> bool {
+        if self.may_meet(start, start) {
+            return true;
+        }
+        let outside = first.is_none_or(|(_, met)| met == Met::Other);
+        let reach = first.map_or(REACH, |(t, _)| (t + ON_SURFACE).min(REACH));
+        (self.met == Met::Other) != outside && self.may_meet(start, start + outward * reach)
+    }
+}
+
+/// Whether the segment `[from, to]` meets the closed box.
+fn crosses(from: Point3, to: Point3, (min, max): &Extent) -> bool {
+    let (from, to) = (from.to_array(), to.to_array());
+    let (mut enter, mut leave) = (0.0_f64, 1.0_f64);
+    for axis in 0..3 {
+        let step = to[axis] - from[axis];
+        if step == 0.0 {
+            if from[axis] < min[axis] || from[axis] > max[axis] {
+                return false;
+            }
+            continue;
+        }
+        let (a, b) = (
+            (min[axis] - from[axis]) / step,
+            (max[axis] - from[axis]) / step,
+        );
+        enter = enter.max(a.min(b));
+        leave = leave.min(a.max(b));
+    }
+    enter <= leave
 }
 
 /// A body near the subject, ready to be probed.
@@ -136,26 +237,75 @@ impl AxiolidFacadeAreaService {
         self
     }
 
-    /// Refuses when an unmeasured body, or a space without a body, could
-    /// hide what a face looks at. Neither has a known place, so any face
-    /// could be affected.
+    /// Refuses when an unmeasured body without a certified bound, or a
+    /// space without a body, could hide what a face looks at. Neither has a
+    /// known place, so any face could be affected.
     fn refuse_unknown(&self) -> Result<(), FacadeAreaError> {
-        if let Some((object, reason)) = self.geometry.unmeasured().next() {
+        if let Some((object, reason)) = self
+            .geometry
+            .unmeasured()
+            .find(|(object, _)| self.geometry.certified_boxes(object).is_none())
+        {
             return Err(FacadeAreaError::Unavailable(format!(
                 "{object} has a body that was not measured ({reason}), so what the faces look \
                  at is unknown"
             )));
         }
-        if let Some(space) = self
-            .spaces
-            .iter()
-            .find(|space| self.geometry.mesh(space).is_none())
-        {
+        if let Some(space) = self.spaces.iter().find(|space| {
+            self.geometry.mesh(space).is_none() && !self.geometry.is_unmeasured(space)
+        }) {
             return Err(FacadeAreaError::Unavailable(format!(
                 "space {space} has no measured body, so which faces look into it is unknown"
             )));
         }
         Ok(())
+    }
+
+    /// The unmeasured bodies whose bound comes within reach of `extent`: as
+    /// near as a measured body [`Self::near`] would keep, so any other is
+    /// never read, wherever in its bound it lies.
+    fn bounded(&self, extent: &Extent) -> Vec<Bounded<'_>> {
+        let mut bounded = Vec::new();
+        for (id, _) in self.geometry.unmeasured() {
+            let boxes: Vec<Extent> = self
+                .geometry
+                .certified_boxes(id)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(min, max)| {
+                    (
+                        min.map(|value| value - BOUND_ROUNDING),
+                        max.map(|value| value + BOUND_ROUNDING),
+                    )
+                })
+                .filter(|boxed| {
+                    extent_gap(extent, boxed, false) <= REACH + PROBE_OFFSET + ON_SURFACE
+                })
+                .collect();
+            if boxes.is_empty() {
+                continue;
+            }
+            // Only a closed solid has an inside to be clear of.
+            let solid = self.geometry.enclosure(id).and_then(|enclosure| {
+                let tolerance = tolerance().ok()?;
+                audit_mesh(&enclosure.mesh, tolerance)
+                    .is_closed_two_manifold()
+                    .then(|| WindingMesh::prepare(&enclosure.mesh, tolerance).ok())
+                    .flatten()
+                    .map(|winding| (triangles(&enclosure.mesh), winding, enclosure.deviation))
+            });
+            bounded.push(Bounded {
+                id,
+                met: if self.spaces.contains(id) {
+                    Met::Space
+                } else {
+                    Met::Other
+                },
+                boxes,
+                solid,
+            });
+        }
+        bounded
     }
 
     /// The bodies within reach of `extent`, with the subject among them.
@@ -233,12 +383,36 @@ enum Faces {
     All,
 }
 
-/// How a subject's faces look: its triangles, the index and outside count
-/// of each face probed, and its chord deviation when it is a tessellation.
+/// How a subject's faces look: its triangles, each face that looks or may
+/// look outside, and its chord deviation when it is a tessellation.
 struct Classified {
     soup: Vec<Triangle>,
-    looked: Vec<(usize, usize)>,
+    looked: Vec<Looked>,
     deviation: Option<f64>,
+}
+
+/// One face that looks or may look outside.
+struct Looked {
+    /// Its place among the subject's triangles.
+    index: usize,
+    /// How many of its samples surely look outside.
+    outside: usize,
+    /// The unmeasured bodies that leave open whether it looks outside
+    /// wholly, partly or not at all; none where that is known.
+    undecided_by: BTreeSet<ObjectId>,
+}
+
+/// Every unmeasured body named by `looked`, in identity order.
+fn undecided_by(looked: &[Looked]) -> Vec<ObjectId> {
+    let named: BTreeSet<&ObjectId> = looked.iter().flat_map(|face| &face.undecided_by).collect();
+    named.into_iter().cloned().collect()
+}
+
+/// What the samples of one face see, and the unmeasured bodies that leave
+/// samples undecided.
+struct Looks {
+    looks: [Look; SAMPLES],
+    undecided_by: BTreeSet<ObjectId>,
 }
 
 /// What one sample of a face sees in front of it.
@@ -257,6 +431,9 @@ enum Look {
     /// its mesh does not, or miss them where its mesh meets them. Either
     /// reading may be the true one, so the sample counts as possibly
     /// outside, never surely ([`Faces::Steep`] only).
+    ///
+    /// So could an unmeasured body whose bound the probe reaches
+    /// ([`Bounded::changes`]), for either kind of face.
     Undecided,
 }
 
@@ -268,6 +445,8 @@ struct Scene<'s> {
     orientation: f64,
     near: Vec<Near<'s>>,
     windings: Vec<WindingMesh<'s, TriMesh>>,
+    /// The unmeasured bodies whose bound comes within reach.
+    bounded: Vec<Bounded<'s>>,
     deviation: Option<f64>,
     faces: Faces,
 }
@@ -279,15 +458,34 @@ impl AxiolidFacadeAreaService {
         let scene = self.scene(object, faces)?;
         let mut looked = Vec::new();
         for (index, triangle) in scene.soup.iter().enumerate() {
-            let Some(looks) = scene.looks(*triangle)? else {
+            let Some(Looks {
+                looks,
+                undecided_by,
+            }) = scene.looks(*triangle)?
+            else {
                 continue;
             };
             // A face with an undecided sample is possibly facade, never
             // surely: it counts with fewer than every sample outside.
             let outside = looks.iter().filter(|look| **look == Look::Outside).count();
-            let undecided = looks.contains(&Look::Undecided);
-            if outside > 0 || undecided {
-                looked.push((index, outside));
+            let undecided = looks
+                .iter()
+                .filter(|look| **look == Look::Undecided)
+                .count();
+            if outside > 0 || undecided > 0 {
+                // A face one sample of which surely looks outside while
+                // another surely does not is partly outside, whatever the
+                // undecided ones read.
+                let partly = outside > 0 && outside + undecided < SAMPLES;
+                looked.push(Looked {
+                    index,
+                    outside,
+                    undecided_by: if partly {
+                        BTreeSet::new()
+                    } else {
+                        undecided_by
+                    },
+                });
             }
         }
         Ok(Classified {
@@ -311,6 +509,18 @@ impl AxiolidFacadeAreaService {
     /// are covered refuses, as an unsplit face did.
     fn envelope_part(&self, object: &ObjectId) -> Result<EnvelopePart, FacadeAreaError> {
         let scene = self.scene(object, Faces::All)?;
+        // Its faces could be cut along the body's, and its probes meet it.
+        if let Some(body) = scene.bounded.first() {
+            let reason = self
+                .geometry
+                .unmeasured_of(body.id)
+                .map_or("", |(_, reason)| reason);
+            return Err(FacadeAreaError::Unavailable(format!(
+                "{} has a body that was not measured ({reason}) and may lie within reach of \
+                 {object}, so where the envelope runs is undecided",
+                body.id
+            )));
+        }
         let mut part = EnvelopePart {
             deviation: scene.deviation,
             ..EnvelopePart::default()
@@ -324,7 +534,7 @@ impl AxiolidFacadeAreaService {
             face.map(|point| point.to_array())
         };
         for triangle in &scene.soup {
-            let Some(looks) = scene.looks(*triangle)? else {
+            let Some(Looks { looks, .. }) = scene.looks(*triangle)? else {
                 continue;
             };
             if looks.iter().all(|look| *look == Look::Outside) {
@@ -340,7 +550,7 @@ impl AxiolidFacadeAreaService {
             };
             for cell in cells {
                 let cell = cell.map(|[x, y, z]| Point3::new(x, y, z));
-                let Some(looks) = scene.looks(cell)? else {
+                let Some(Looks { looks, .. }) = scene.looks(cell)? else {
                     continue;
                 };
                 let outside = looks.contains(&Look::Outside);
@@ -374,6 +584,11 @@ impl AxiolidFacadeAreaService {
         if self.geometry.has_no_body(object) {
             return Err(FacadeAreaError::Unavailable(format!(
                 "{object} is declared to have no body"
+            )));
+        }
+        if let Some((_, reason)) = self.geometry.unmeasured_of(object) {
+            return Err(FacadeAreaError::Unavailable(format!(
+                "{object} has a body that was not measured ({reason})"
             )));
         }
         self.refuse_unknown()?;
@@ -425,11 +640,13 @@ impl AxiolidFacadeAreaService {
             }) => Some(chord_deviation_metres),
             Err(_) => return Err(FacadeAreaError::InvalidMeasurement),
         };
+        let bounded = self.bounded(&extent);
         Ok(Scene {
             soup,
             orientation,
             near,
             windings,
+            bounded,
             deviation,
             faces,
         })
@@ -440,7 +657,7 @@ impl Scene<'_> {
     /// What each sample of `triangle`, wound as the subject's mesh is, sees
     /// in front of it; `None` for a face without area, or a face the
     /// classification does not probe.
-    fn looks(&self, triangle: Triangle) -> Result<Option<[Look; SAMPLES]>, FacadeAreaError> {
+    fn looks(&self, triangle: Triangle) -> Result<Option<Looks>, FacadeAreaError> {
         let [a, b, c] = triangle;
         let normal = (b - a).cross(c - a) * self.orientation;
         let doubled = normal.length();
@@ -455,6 +672,7 @@ impl Scene<'_> {
             Faces::All => normal / doubled,
         };
         let mut looks = [Look::Outside; SAMPLES];
+        let mut undecided_by = BTreeSet::new();
         for (look, sample) in looks.iter_mut().zip(samples(triangle)) {
             let start = sample + outward * PROBE_OFFSET;
             *look = if self.faces == Faces::Steep {
@@ -462,8 +680,30 @@ impl Scene<'_> {
             } else {
                 look_from(&self.near, &self.windings, start, outward, self.faces)?
             };
+            // Covered by a measured body, it is covered whatever else is.
+            if self.bounded.is_empty() || *look == Look::Covered {
+                continue;
+            }
+            // Where a tessellation leaves the sample undecided, it stays so.
+            // Otherwise the tessellations change nothing, met or not, so
+            // only an exact body is known to be met before the bound.
+            let exact = |body: &Near<'_>| body.deviation.is_none();
+            let first = first_met_at(&self.near, start, outward, self.faces, exact)?;
+            let mut changed = false;
+            for body in &self.bounded {
+                if body.changes(start, outward, first) {
+                    changed = true;
+                    undecided_by.insert(body.id.clone());
+                }
+            }
+            if changed {
+                *look = Look::Undecided;
+            }
         }
-        Ok(Some(looks))
+        Ok(Some(Looks {
+            looks,
+            undecided_by,
+        }))
     }
 
     /// What the probe from `start` along `outward` sees, or
@@ -597,7 +837,8 @@ impl FacadeAreaService for AxiolidFacadeAreaService {
         // their triangles, and how many faces each counted.
         let (mut certain, mut possible, mut perimeter) = (0.0, 0.0, 0.0);
         let (mut faces, mut partial) = (0usize, 0usize);
-        for (index, outside) in looked {
+        let bounded = undecided_by(&looked);
+        for Looked { index, outside, .. } in looked {
             let [a, b, c] = soup[index];
             let doubled = (b - a).cross(c - a).length();
             if outside == SAMPLES {
@@ -616,7 +857,10 @@ impl FacadeAreaService for AxiolidFacadeAreaService {
         });
         let evidence = Evidence {
             source: object.source.clone(),
-            locator: format!("facade-area:{object}:faces={faces}:partial={partial}"),
+            locator: format!(
+                "facade-area:{object}:faces={faces}:partial={partial}{}",
+                within_bounds(&bounded)
+            ),
             exact: deviation.is_none() && partial == 0,
             witness: None,
         };
@@ -635,7 +879,13 @@ impl FacadeAreaService for AxiolidFacadeAreaService {
             .map_err(|error| FacadeAreaError::Unavailable(error.to_string()))?;
         let mut faces = Vec::new();
         let mut partial = 0usize;
-        for (index, outside) in looked {
+        let bounded = undecided_by(&looked);
+        for Looked {
+            index,
+            outside,
+            undecided_by,
+        } in looked
+        {
             let Ok(at) = boundary.binary_search_by_key(&index, |(index, ..)| *index) else {
                 // Degenerate in the certified normals: it covers nothing.
                 continue;
@@ -649,18 +899,17 @@ impl FacadeAreaService for AxiolidFacadeAreaService {
                 partial += 1;
                 FacadeFaceSide::Partly
             };
-            faces.push(FacadeFace::try_new(
-                normal,
-                area,
-                centroid.to_array(),
-                side,
-            )?);
+            faces.push(
+                FacadeFace::try_new(normal, area, centroid.to_array(), side)?
+                    .with_undecided_by(undecided_by),
+            );
         }
         let evidence = Evidence {
             source: object.source.clone(),
             locator: format!(
-                "facade-faces:{object}:faces={}:partial={partial}",
-                faces.len()
+                "facade-faces:{object}:faces={}:partial={partial}{}",
+                faces.len(),
+                within_bounds(&bounded)
             ),
             exact: deviation.is_none(),
             witness: None,

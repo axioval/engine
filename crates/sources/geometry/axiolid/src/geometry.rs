@@ -495,11 +495,13 @@ impl AxiolidGeometry {
     /// ([`fn@crate::difference_subjects`]): a curved wall less openings
     /// the exact boolean cannot cut lies within the uncut wall.
     ///
-    /// The body stays unmeasured. Only a free-floor search and a
-    /// clearance assessment read the enclosure (a clearance only to leave
+    /// The body stays unmeasured. A free-floor search and a clearance
+    /// assessment read the enclosure (a clearance only to leave
     /// the body out where its solid, grown by the deviation, is apart from
     /// the volume), as a possible obstacle: witnesses avoid the enclosure,
-    /// absence is proven without it. An empty mesh, a deviation that bounds
+    /// absence is proven without it. A facade measurement reads it to tell
+    /// which faces the body cannot reach (#507), and every reader of the
+    /// certified boxes its box. An empty mesh, a deviation that bounds
     /// nothing, or a call for an object not declared unmeasured declares
     /// nothing; a `height` that is not finite, is reversed or contradicts
     /// the mesh by more than its deviation is ignored.
@@ -551,6 +553,41 @@ impl AxiolidGeometry {
             return None;
         }
         self.data.enclosures.get(object).map(AsRef::as_ref)
+    }
+
+    /// The boxes an unmeasured object's body surely lies within the union
+    /// of, from everything the host certified about it: its declared boxes,
+    /// each cut to the box of its enclosing solid grown by the solid's
+    /// deviation, or that box alone. `None` for a measured object and for
+    /// one that may be anywhere.
+    ///
+    /// The body lies in the union and in the solid, so it lies in the union
+    /// of the boxes each cut to the solid's box. Where that leaves nothing
+    /// (the two apart, by rounding or a contradiction) the declared boxes
+    /// stand as they are.
+    pub(crate) fn certified_boxes(&self, object: &ObjectId) -> Option<Vec<Extent>> {
+        let solid = self.enclosure(object).and_then(|enclosure| {
+            let (min, max) = mesh_extent(&enclosure.mesh)?;
+            let d = enclosure.deviation;
+            Some((min.map(|v| v - d), max.map(|v| v + d)))
+        });
+        let Some(boxes) = self.unmeasured_bound(object) else {
+            return solid.map(|solid| vec![solid]);
+        };
+        let Some((low, high)) = solid else {
+            return Some(boxes.to_vec());
+        };
+        let cut: Vec<Extent> = boxes
+            .iter()
+            .map(|(min, max)| -> Extent {
+                (
+                    std::array::from_fn(|axis| min[axis].max(low[axis])),
+                    std::array::from_fn(|axis| max[axis].min(high[axis])),
+                )
+            })
+            .filter(|(min, max)| min.iter().zip(max).all(|(low, high)| low <= high))
+            .collect();
+        Some(if cut.is_empty() { boxes.to_vec() } else { cut })
     }
 
     /// Certifies bounds on the extent of a tessellated object's true body,

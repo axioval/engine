@@ -129,6 +129,7 @@ pub struct FacadeFace {
     area: (f64, f64),
     centroid: [f64; 3],
     side: FacadeFaceSide,
+    undecided_by: Vec<ObjectId>,
 }
 
 impl FacadeFace {
@@ -158,7 +159,24 @@ impl FacadeFace {
             area: (lower, upper),
             centroid,
             side,
+            undecided_by: Vec::new(),
         })
+    }
+
+    /// The face with the unmeasured `objects` that leave open whether it
+    /// looks outside wholly, partly or not at all, sorted and deduplicated.
+    ///
+    /// Such a face is [`FacadeFaceSide::Partly`] outside whatever side it
+    /// was given, so it never counts surely; none leaves it unchanged.
+    #[must_use]
+    pub fn with_undecided_by(mut self, objects: impl IntoIterator<Item = ObjectId>) -> Self {
+        self.undecided_by.extend(objects);
+        self.undecided_by.sort();
+        self.undecided_by.dedup();
+        if !self.undecided_by.is_empty() {
+            self.side = FacadeFaceSide::Partly;
+        }
+        self
     }
 
     /// The outward normal.
@@ -183,6 +201,14 @@ impl FacadeFace {
     #[must_use]
     pub fn side(&self) -> FacadeFaceSide {
         self.side
+    }
+
+    /// The unmeasured objects that may cover the face, or hide what it
+    /// looks at, so how it looks is open: the object may look outside over
+    /// all of it or not at all. Empty where the service knows its side.
+    #[must_use]
+    pub fn undecided_by(&self) -> &[ObjectId] {
+        &self.undecided_by
     }
 }
 

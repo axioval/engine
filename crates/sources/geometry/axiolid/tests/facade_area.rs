@@ -604,3 +604,352 @@ fn an_envelope_open_at_a_wall_or_a_hole_still_refuses() {
         .unwrap_err();
     assert!(why.to_string().contains("do not close"), "{why}");
 }
+
+/// A wall south of a room, with `body` unmeasured within `bounds`.
+fn wall_beside_an_unmeasured(bounds: Vec<([f64; 3], [f64; 3])>) -> AxiolidFacadeAreaService {
+    let geometry = AxiolidGeometry::new()
+        .with_mesh(id("wall"), wall())
+        .with_mesh(id("room"), room())
+        .with_unmeasured(id("body"), "curved")
+        .with_unmeasured_bounds(id("body"), bounds);
+    AxiolidFacadeAreaService::new(geometry).with_space(id("room"))
+}
+
+/// engine#507: a body unmeasured within a certified bound changes nothing
+/// about the faces whose probes stay clear of the bound.
+#[test]
+fn an_unmeasured_body_leaves_open_only_the_faces_its_bound_could_change() {
+    let measured = AxiolidFacadeAreaService::new(
+        AxiolidGeometry::new()
+            .with_mesh(id("wall"), wall())
+            .with_mesh(id("room"), room()),
+    )
+    .with_space(id("room"));
+    let area = measured.measure_facade_area(&id("wall")).unwrap();
+    let faces = measured.measure_facade_faces(&id("wall")).unwrap();
+    for bounds in [
+        // Far away, within the room behind the wall, or in two parts apart
+        // on either side, though one box around both would hold the wall.
+        vec![([50.0; 3], [51.0; 3])],
+        vec![([4.0, 0.5, 0.0], [6.0, 2.0, 1.0])],
+        vec![
+            ([0.0, -20.0, 0.0], [10.0, -10.0, 3.0]),
+            ([0.0, 10.0, 0.0], [10.0, 20.0, 3.0]),
+        ],
+    ] {
+        let service = wall_beside_an_unmeasured(bounds.clone());
+        assert_eq!(
+            service.measure_facade_area(&id("wall")).as_ref(),
+            Ok(&area),
+            "{bounds:?}"
+        );
+        assert_eq!(
+            service.measure_facade_faces(&id("wall")).as_ref(),
+            Ok(&faces),
+            "{bounds:?}"
+        );
+    }
+    // Ahead of the outer face but clear of it: another body met first reads
+    // as the outside too.
+    let ahead = wall_beside_an_unmeasured(vec![([0.0, -0.9, 0.0], [10.0, -0.5, 3.0])]);
+    assert_eq!(ahead.measure_facade_area(&id("wall")).as_ref(), Ok(&area));
+
+    // Flush with the outer face it may cover it.
+    let flush = wall_beside_an_unmeasured(vec![([0.0, -0.9, 0.0], [10.0, -0.3, 3.0])]);
+    let open = flush.measure_facade_area(&id("wall")).unwrap();
+    assert!(!open.is_exact());
+    assert!(close(
+        open.lower_square_metres(),
+        area.lower_square_metres() - 30.0
+    ));
+    assert!(close(
+        open.upper_square_metres(),
+        area.upper_square_metres()
+    ));
+    let named = |locator: &str| locator.ends_with(&format!(":bounded-not-measured={}", id("body")));
+    assert!(named(&open.evidence().locator), "{open:?}");
+    let listed = flush.measure_facade_faces(&id("wall")).unwrap();
+    assert!(named(&listed.evidence().locator), "{listed:?}");
+    for face in listed.faces() {
+        let south = face.normal().upper()[1] < -0.5;
+        assert_eq!(face.side() == FacadeFaceSide::Partly, south, "{face:?}");
+        assert_eq!(face.undecided_by() == [id("body")], south, "{face:?}");
+    }
+    // The envelope closes across it, so its volume names it.
+    let Err(FacadeAreaError::Unavailable(why)) = flush.measure_enclosed_volume(&[id("wall")])
+    else {
+        panic!("an envelope beside an unmeasured body was measured");
+    };
+    assert!(why.contains(&id("body").to_string()), "{why}");
+}
+
+/// An unmeasured space hides the outside only from faces its bound comes
+/// before; the unmeasured object itself is refused by name, and one without
+/// a bound still leaves every face open.
+#[test]
+fn unmeasured_spaces_and_bodies_without_a_bound_keep_their_reach() {
+    let base = || {
+        AxiolidGeometry::new()
+            .with_mesh(id("wall"), wall())
+            .with_unmeasured(id("room"), "curved")
+    };
+    let bounded = |min, max| {
+        AxiolidFacadeAreaService::new(base().with_unmeasured_bound(id("room"), min, max))
+            .with_space(id("room"))
+    };
+    // The room behind the wall may or may not begin within a metre of it.
+    let near = bounded([0.0, 0.2, 0.0], [10.0, 4.0, 3.0]);
+    let area = near.measure_facade_area(&id("wall")).unwrap();
+    assert!(close(area.lower_square_metres(), 31.8), "{area:?}");
+    assert!(close(area.upper_square_metres(), 61.8), "{area:?}");
+    let far = bounded([0.0, 1.5, 0.0], [10.0, 4.0, 3.0]);
+    let area = far.measure_facade_area(&id("wall")).unwrap();
+    assert!(area.is_exact() && close(area.lower_square_metres(), 61.8));
+    let Err(FacadeAreaError::Unavailable(why)) = far.measure_facade_area(&id("room")) else {
+        panic!("an unmeasured subject was measured");
+    };
+    assert!(why.contains("curved"), "{why}");
+
+    let unbounded = AxiolidFacadeAreaService::new(base()).with_space(id("room"));
+    let Err(FacadeAreaError::Unavailable(why)) = unbounded.measure_facade_faces(&id("wall")) else {
+        panic!("a body anywhere left a face known");
+    };
+    assert!(why.contains(&id("room").to_string()), "{why}");
+}
+
+/// A turned body lies within its enclosing solid, not only within the box
+/// around it, so a face in the box's corner is clear of it.
+#[test]
+fn an_enclosing_solid_clears_faces_the_box_around_it_reaches() {
+    let turned = |min: [f64; 3], max: [f64; 3]| {
+        let mut mesh = cuboid(min, max);
+        for point in &mut mesh.positions {
+            *point = Point3::new(point.x - point.y, point.x + point.y, point.z)
+                * std::f64::consts::FRAC_1_SQRT_2;
+        }
+        mesh
+    };
+    // A long diagonal wall; the block stands in its box, 4 m off its side.
+    let base = AxiolidGeometry::new()
+        .with_mesh(id("block"), cuboid([8.0, 2.0, 0.0], [9.0, 3.0, 3.0]))
+        .with_unmeasured(id("diagonal"), "curved")
+        .with_unmeasured_bound(id("diagonal"), [-1.0, -1.0, 0.0], [15.0, 15.0, 3.0]);
+    let boxed = AxiolidFacadeAreaService::new(base.clone());
+    let area = boxed.measure_facade_area(&id("block")).unwrap();
+    assert!(close(area.lower_square_metres(), 0.0), "{area:?}");
+    for deviation in [None, Some(0.05)] {
+        let solid = AxiolidFacadeAreaService::new(base.clone().with_unmeasured_enclosure(
+            id("diagonal"),
+            turned([0.0, -0.2, 0.0], [20.0, 0.2, 3.0]),
+            deviation,
+            None,
+        ));
+        let area = solid.measure_facade_area(&id("block")).unwrap();
+        assert!(area.is_exact() && close(area.lower_square_metres(), 12.0));
+    }
+    // A deviation reaching the block leaves it open again.
+    let loose = AxiolidFacadeAreaService::new(base.with_unmeasured_enclosure(
+        id("diagonal"),
+        turned([0.0, -0.2, 0.0], [20.0, 0.2, 3.0]),
+        Some(5.0),
+        None,
+    ));
+    let area = loose.measure_facade_area(&id("block")).unwrap();
+    assert!(close(area.lower_square_metres(), 0.0), "{area:?}");
+}
+
+/// A deterministic stream of values in `[0, 1)`.
+struct Draw(u64);
+
+impl Draw {
+    fn next(&mut self) -> f64 {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        f64::from(u32::try_from(self.0 >> 33).unwrap()) / f64::from(1_u32 << 31)
+    }
+
+    fn between(&mut self, low: f64, high: f64) -> f64 {
+        low + (high - low) * self.next()
+    }
+}
+
+/// The box around a mesh.
+fn around(mesh: &TriMesh) -> ([f64; 3], [f64; 3]) {
+    let points: Vec<[f64; 3]> = mesh.positions.iter().map(Point3::to_array).collect();
+    (
+        std::array::from_fn(|axis| points.iter().map(|p| p[axis]).fold(f64::MAX, f64::min)),
+        std::array::from_fn(|axis| points.iter().map(|p| p[axis]).fold(f64::MIN, f64::max)),
+    )
+}
+
+/// engine#507: over many buildings, turns and placements, whatever is
+/// decided beside a body unmeasured within its bound is what is measured
+/// when the body is: every area interval holds the measured one, and every
+/// face the body is not named for looks as it does measured.
+#[test]
+#[allow(
+    clippy::too_many_lines,
+    clippy::many_single_char_names,
+    clippy::float_cmp
+)]
+fn decided_faces_agree_with_the_fully_measured_scene() {
+    let mut draw = Draw(507);
+    let (mut decided, mut open, mut volumes) = (0, 0, 0);
+    let half = 0.75_f64.sqrt();
+    for round in 0..300 {
+        let (cos, sin) = [(1.0, 0.0), (half, 0.5), (0.6, 0.8), (0.0, 1.0)][round % 4];
+        let origin = [[0.0, 0.0], [600_000.0, 5_600_000.0], [-300.0, 47.0]][round % 3];
+        let place = |mut mesh: TriMesh| {
+            for point in &mut mesh.positions {
+                *point = Point3::new(
+                    point.x * cos - point.y * sin + origin[0],
+                    point.x * sin + point.y * cos + origin[1],
+                    point.z,
+                );
+            }
+            mesh
+        };
+        // A room between four walls and two slabs.
+        let (w, d, h) = (
+            draw.between(2.0, 6.0),
+            draw.between(2.0, 6.0),
+            draw.between(2.2, 3.5),
+        );
+        let t = draw.between(0.1, 0.5);
+        let parts = [
+            ("south", cuboid([-t, -t, 0.0], [w + t, 0.0, h])),
+            ("north", cuboid([-t, d, 0.0], [w + t, d + t, h])),
+            ("west", cuboid([-t, 0.0, 0.0], [0.0, d, h])),
+            ("east", cuboid([w, 0.0, 0.0], [w + t, d, h])),
+            ("roof", cuboid([-t, -t, h], [w + t, d + t, h + 0.2])),
+            ("floor", cuboid([-t, -t, -0.2], [w + t, d + t, 0.0])),
+        ];
+        let space = cuboid([0.0; 3], [w, d, h]);
+        // The body: one or two boxes, turned on their own, flush with a
+        // face, apart from it, crossing it or inside the room.
+        let single = |draw: &mut Draw| {
+            let size = [
+                draw.between(0.1, 3.0),
+                draw.between(0.1, 3.0),
+                draw.between(0.1, 3.0),
+            ];
+            let mut min = [
+                draw.between(-3.0, w + 1.0),
+                draw.between(-3.0, d + 1.0),
+                draw.between(-1.0, h),
+            ];
+            match draw.next() {
+                pick if pick < 0.3 => min[1] = -t - size[1],
+                pick if pick < 0.4 => min[0] = w + t,
+                pick if pick < 0.5 => min[2] = h + 0.2,
+                _ => {}
+            }
+            let own = if draw.next() < 0.5 { 0.0 } else { 0.4_f64 };
+            let mut mesh = cuboid(min, std::array::from_fn(|axis| min[axis] + size[axis]));
+            for point in &mut mesh.positions {
+                let (x, y) = (point.x - min[0], point.y - min[1]);
+                point.x = min[0] + x * own.cos() - y * own.sin();
+                point.y = min[1] + x * own.sin() + y * own.cos();
+            }
+            place(mesh)
+        };
+        let first = single(&mut draw);
+        let mut bounds = vec![around(&first)];
+        let (mut points, mut indices) = (first.positions, first.indices);
+        if round % 5 == 0 {
+            // Far enough away that the two never overlap.
+            let mut second = single(&mut draw);
+            for point in &mut second.positions {
+                point.z += 7.0;
+            }
+            bounds.push(around(&second));
+            let base = u32::try_from(points.len()).unwrap();
+            points.extend(second.positions);
+            indices.extend(second.indices.iter().map(|index| index + base));
+        }
+        let body = TriMesh::new(points, indices);
+        // Bounds are often loose.
+        if round % 2 == 0 {
+            let loose = draw.between(0.0, 0.4);
+            for (min, max) in &mut bounds {
+                *min = min.map(|value| value - loose);
+                *max = max.map(|value| value + loose);
+            }
+        }
+        let mut base = AxiolidGeometry::new().with_mesh(id("space"), place(space));
+        for (name, mesh) in &parts {
+            base = base.with_mesh(id(name), place(mesh.clone()));
+        }
+        let is_space = round % 7 == 0;
+        let service = |geometry| {
+            let service = AxiolidFacadeAreaService::new(geometry).with_space(id("space"));
+            if is_space {
+                service.with_space(id("body"))
+            } else {
+                service
+            }
+        };
+        let mut unmeasured = base
+            .clone()
+            .with_unmeasured(id("body"), "refused")
+            .with_unmeasured_bounds(id("body"), bounds);
+        if round % 3 == 0 {
+            unmeasured = unmeasured.with_unmeasured_enclosure(id("body"), body.clone(), None, None);
+        }
+        let truth = service(base.with_mesh(id("body"), body));
+        let bounded = service(unmeasured);
+        for (name, _) in &parts {
+            let (known, found) = (
+                truth.measure_facade_area(&id(name)).unwrap(),
+                bounded.measure_facade_area(&id(name)).unwrap(),
+            );
+            assert!(
+                found.lower_square_metres() <= known.lower_square_metres() + 1e-9
+                    && known.upper_square_metres() <= found.upper_square_metres() + 1e-9,
+                "round {round}, {name}: {found:?} against {known:?}"
+            );
+            if !found.evidence().locator.contains("bounded-not-measured") {
+                assert_eq!(found, known, "round {round}, {name}");
+            }
+            let (known, found) = (
+                truth.measure_facade_faces(&id(name)).unwrap(),
+                bounded.measure_facade_faces(&id(name)).unwrap(),
+            );
+            let same = |face: &axioval_engine::FacadeFace, other: &axioval_engine::FacadeFace| {
+                face.centroid() == other.centroid() && face.normal() == other.normal()
+            };
+            for face in found.faces() {
+                if !face.undecided_by().is_empty() {
+                    open += 1;
+                    continue;
+                }
+                decided += 1;
+                assert!(
+                    known
+                        .faces()
+                        .iter()
+                        .any(|other| same(face, other) && face.side() == other.side()),
+                    "round {round}, {name}: {face:?}"
+                );
+            }
+            for face in known.faces() {
+                assert!(
+                    found.faces().iter().any(|other| same(face, other)),
+                    "round {round}, {name}: {face:?} is missing"
+                );
+            }
+        }
+        let walls: Vec<ObjectId> = parts.iter().map(|(name, _)| id(name)).collect();
+        if let Ok(volume) = bounded.measure_enclosed_volume(&walls) {
+            volumes += 1;
+            assert_eq!(truth.measure_enclosed_volume(&walls), Ok(volume));
+        }
+    }
+    // The sweep reaches both sides.
+    assert!(
+        decided > 8_000 && open > 300 && volumes > 5,
+        "{decided} {open} {volumes}"
+    );
+}

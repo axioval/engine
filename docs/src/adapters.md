@@ -1177,8 +1177,22 @@ meeting the tessellation there would read otherwise, a declared space
 being met or another body hiding a space or the object behind it. Every
 other sample reads the true body as its mesh, so a facade beside a
 chimney warped 0.34 µm stays exact where no probe passes within that of
-it. An unmeasured body anywhere, or a declared space without a body,
-refuses. Walls from IFC are meshed net of
+it.
+
+An unmeasured body the host bounds (`with_unmeasured_bounds`,
+`with_unmeasured_enclosure`) leaves open only the faces it could change
+(#507). A sample reads the bodies containing its probe's start and the
+first one its ray meets within 1 m, and nothing else, so a body inside the
+building or outside it matters only where it may reach a probe. Where the
+probe misses the bound (every box, or the enclosing solid grown by its
+deviation), or meets it only behind the first exact body, or where another
+body met there reads as the outside anyway, the sample reads as it would
+with the body measured. Any other is undecided, and its triangle counts as
+possibly facade: in the upper bound only, the locator naming the body
+(`:bounded-not-measured=`). A bound counts 0.1 µm beyond its coordinates
+for the rounding of placing it. An unmeasured declared space is treated
+alike, as a space. An unmeasured body without a bound, or a declared space
+without a body, refuses, and so does an unmeasured subject. Walls from IFC are meshed net of
 their openings, so a wall's facade excludes its windows, and a window's
 facade is its own outer face.
 
@@ -1203,7 +1217,11 @@ into its own wall however wide the opening is, so it is never listed. An
 open surface has no outside and refuses, and so does a tessellated body
 within reach of the object: the envelope closes across its neighbours,
 and a face its deviation leaves undecided would leave that closure
-unbounded.
+unbounded. A face an unmeasured body's bound leaves undecided is listed as
+`Partly` outside and names the body (`FacadeFace::undecided_by`), unless
+its other samples already show it partly outside. The enclosed volume
+refuses, naming the body, where a bound comes within reach of an object
+asked about, since a body flush with a face would cut it.
 `measure_enclosed_volume` gathers the faces looking outside of every object
 asked about, wound outward, and refuses where the faces do not close: every
 edge is matched against the edges on its line (within 1 nm), and each

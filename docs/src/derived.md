@@ -836,6 +836,14 @@ faces are of the object's exact shape; the obstruction angle of a
 tessellation is not evaluated, since the direction it looks along is
 approximate.
 
+An unmeasured body with a certified bound leaves open only the faces it may
+cover or stand before ([the adapter](./adapters.md) says which). Such a
+face counts only towards the most its direction may hold, so `azimuth` and
+`tilt` are decided wherever one direction holds the most area either way.
+`obstruction_angle` also needs every face of that direction decided, since
+the centroid it looks from would move. Otherwise the value is not evaluated
+and names the unmeasured objects.
+
 ### The envelope as a whole
 
 Three values of the project measure the building envelope its elements

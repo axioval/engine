@@ -20,12 +20,19 @@
 //! plan direction, within the sector, as the line-of-sight service
 //! measures it. Obstacles the selection leaves undecided may obstruct:
 //! they raise only the upper bound.
+//!
+//! A face an unmeasured body may cover or hide the view of (#507) may look
+//! outside or not. It counts towards the most a direction may hold, so the
+//! direction faced and its angles hold either way; the obstruction angle is
+//! refused where such a face lies in that direction, since the centroid
+//! looked from would move. Every refusal names the unmeasured bodies.
 
+use std::collections::BTreeSet;
 use std::f64::consts::{PI, TAU};
 
 use axioval_engine::expression::Interval;
 use axioval_engine::{
-    Citation, CoordinateSystemServiceHandle, FacadeAreaError, FacadeAreaServiceHandle,
+    Citation, CoordinateSystemServiceHandle, FacadeAreaError, FacadeAreaServiceHandle, FacadeFace,
     FacadeFaceSide, FaceNormal, MeasuredMemo, MeasuredProvider, Measurement, NotEvaluatedReason,
     PropertyResolutionError, RuleContext, SightError, SightServiceHandle, SkyObstruction,
     SkyObstructionRequest,
@@ -61,6 +68,10 @@ pub(crate) struct Facing {
     eye: [f64; 3],
     /// The area-weighted mean of the faces' unit normals.
     toward: [f64; 3],
+    /// The unmeasured objects that leave open whether some of the faces look
+    /// outside. The normals hold those faces', so the direction holds
+    /// whichever of them do; the point looked from does not.
+    undecided_by: Vec<ObjectId>,
     /// Whether the faces are of the object's exact shape.
     exact: bool,
     /// Where the faces came from.
@@ -83,18 +94,7 @@ impl Facing {
             let faces = service
                 .measure_facade_faces(object)
                 .map_err(|error| facade_unavailable(&error))?;
-            let parts: Vec<Part> = faces
-                .faces()
-                .iter()
-                .filter_map(|face| {
-                    Part::of(
-                        face.normal(),
-                        face.area_square_metres(),
-                        face.centroid(),
-                        face.side(),
-                    )
-                })
-                .collect();
+            let parts: Vec<Part> = faces.faces().iter().filter_map(Part::of_face).collect();
             dominant(&parts).map(|members| {
                 let mut facing = Facing::over(&members);
                 facing.exact = faces.evidence().exact;
@@ -138,6 +138,7 @@ impl Facing {
             normals: members.iter().map(|part| part.normal).collect(),
             eye,
             toward,
+            undecided_by: named(members),
             exact: true,
             locator: String::new(),
         }
@@ -271,10 +272,39 @@ pub(crate) struct Part {
     pub(crate) area: (f64, f64),
     centroid: [f64; 3],
     pub(crate) side: FacadeFaceSide,
+    /// The unmeasured objects that leave its side open.
+    undecided_by: Vec<ObjectId>,
+}
+
+/// Every unmeasured object leaving a face of `parts` open, in identity
+/// order.
+fn named(parts: &[&Part]) -> Vec<ObjectId> {
+    let named: BTreeSet<&ObjectId> = parts.iter().flat_map(|part| &part.undecided_by).collect();
+    named.into_iter().cloned().collect()
+}
+
+/// `objects` in a sentence, comma separated.
+fn listed(objects: &[ObjectId]) -> String {
+    let named: Vec<String> = objects.iter().map(ToString::to_string).collect();
+    named.join(", ")
 }
 
 impl Part {
-    pub(crate) fn of(
+    /// One face the facade-area service lists.
+    pub(crate) fn of_face(face: &FacadeFace) -> Option<Self> {
+        let part = Self::of(
+            face.normal(),
+            face.area_square_metres(),
+            face.centroid(),
+            face.side(),
+        )?;
+        Some(Self {
+            undecided_by: face.undecided_by().to_vec(),
+            ..part
+        })
+    }
+
+    fn of(
         normal: &FaceNormal,
         area: (f64, f64),
         centroid: [f64; 3],
@@ -300,6 +330,7 @@ impl Part {
             area,
             centroid,
             side,
+            undecided_by: Vec::new(),
         })
     }
 }
@@ -318,6 +349,12 @@ fn between(a: [f64; 3], b: [f64; 3]) -> f64 {
 
 /// The faces of the one direction surely holding the most area, or why
 /// there is none.
+///
+/// A face an unmeasured object leaves open counts as a partly covered one:
+/// towards the most its direction may hold, never the least. The direction
+/// found therefore holds the most whichever of those faces look outside.
+/// Where none surely does, the refusal names the unmeasured objects behind
+/// the open faces of the directions that may.
 pub(crate) fn dominant(parts: &[Part]) -> Result<Vec<&Part>, Unavailable> {
     let undecided = |why: &str| (NotEvaluatedReason::IncompleteEvidence, why.to_owned());
     // Directions: each the faces whose normals may be parallel to its
@@ -362,11 +399,27 @@ pub(crate) fn dominant(parts: &[Part]) -> Result<Vec<&Part>, Unavailable> {
         between(directions[largest][0].unit, directions[other][0].unit)
             >= PI - directions[largest][0].spread - directions[other][0].spread - PARALLEL
     });
-    Err(undecided(if opposite {
+    let why = if opposite {
         "both sides of the body look outside, so which side faces out is undecided"
     } else {
         "the body looks outside in several directions and none surely holds the most area"
-    }))
+    };
+    let open: Vec<&Part> = std::iter::once(largest)
+        .chain(rivals)
+        .flat_map(|index| directions[index].iter().copied())
+        .collect();
+    let unmeasured = named(&open);
+    if unmeasured.is_empty() {
+        return Err(undecided(why));
+    }
+    Err((
+        NotEvaluatedReason::IncompleteEvidence,
+        format!(
+            "which faces look outside is undecided: the bodies of {} were not measured and may \
+             cover or face them",
+            listed(&unmeasured)
+        ),
+    ))
 }
 
 pub(crate) fn facade_unavailable(error: &FacadeAreaError) -> Unavailable {
@@ -465,6 +518,18 @@ fn obstruction(
     if !facing.exact {
         return Err(undecided(
             "the object is a tessellation, so the direction it faces is approximate",
+        ));
+    }
+    // The eye is the centroid of the faces wholly outside: another one
+    // looking outside would move it.
+    if !facing.undecided_by.is_empty() {
+        return Err((
+            NotEvaluatedReason::IncompleteEvidence,
+            format!(
+                "which of the faces it looks out of look outside is undecided, so the point it \
+                 looks from is: the bodies of {} were not measured and may cover or face them",
+                listed(&facing.undecided_by)
+            ),
         ));
     }
     let [east, north, _] = facing.toward;

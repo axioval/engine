@@ -107,19 +107,31 @@ fn face(normal: [f64; 3], area: f64, centroid: [f64; 3], side: FacadeFaceSide) -
     .unwrap()
 }
 
+/// `faces` and one `more` that the unmeasured `cover` leaves open.
+fn opened(faces: &[FacadeFace], more: FacadeFace) -> Vec<FacadeFace> {
+    let more = more.with_undecided_by([id("cover"), id("cover")]);
+    assert_eq!(more.side(), FacadeFaceSide::Partly);
+    assert_eq!(more.undecided_by(), [id("cover")]);
+    faces.iter().cloned().chain([more]).collect()
+}
+
 /// A window `south` whose 3 m² outer face looks south at (5, -0.3, 1.75)
 /// over its top and bottom edges; `both` looks out both ways; `roof` up a
-/// south pitch of 30°; `level` straight up; `curved` is a tessellation.
+/// south pitch of 30°; `level` straight up; `curved` is a tessellation. The
+/// unmeasured `cover` leaves open whether the bottom edge of `sill`, half
+/// the outer face of `pane` and the north face of `rival` look outside.
 fn session(north: [f64; 2]) -> (Project, ServiceRegistry) {
     use FacadeFaceSide::{Outside, Partly};
-    let model = ["south", "both", "roof", "level", "curved"]
-        .iter()
-        .fold(Model::default(), |model, local| {
-            model.object(local, "window")
-        })
-        .object("block", "building")
-        .object("tower", "building")
-        .object("kiosk", "kiosk");
+    let model = [
+        "south", "both", "roof", "level", "curved", "sill", "pane", "rival",
+    ]
+    .iter()
+    .fold(Model::default(), |model, local| {
+        model.object(local, "window")
+    })
+    .object("block", "building")
+    .object("tower", "building")
+    .object("kiosk", "kiosk");
     let window = vec![
         face([0.0, -1.5, 0.0], 1.5, [4.5, -0.3, 1.5], Outside),
         face([0.0, -1.5, 0.0], 1.5, [5.5, -0.3, 2.0], Outside),
@@ -150,7 +162,37 @@ fn session(north: [f64; 2]) -> (Project, ServiceRegistry) {
             id("level"),
             (vec![face([0.0, 0.0, 1.0], 20.0, [0.0; 3], Outside)], true),
         ),
-        (id("curved"), (window, false)),
+        (id("curved"), (window.clone(), false)),
+        (
+            id("sill"),
+            (
+                opened(
+                    &window,
+                    face([0.0, 0.0, -0.6], 0.6, [5.0, -0.15, 1.0], Partly),
+                ),
+                true,
+            ),
+        ),
+        (
+            id("pane"),
+            (
+                opened(
+                    &window,
+                    face([0.0, -1.2, 0.0], 1.2, [6.5, -0.3, 1.75], Outside),
+                ),
+                true,
+            ),
+        ),
+        (
+            id("rival"),
+            (
+                opened(
+                    &window,
+                    face([0.0, 1.0, 0.0], 3.0, [5.0, 0.0, 1.75], Partly),
+                ),
+                true,
+            ),
+        ),
     ]));
     let elevations = Elevations(BTreeMap::from([
         (id("block"), 0.5_f64.atan()),
@@ -275,4 +317,32 @@ fn an_orientation_measured_on_a_tessellation_is_inexact() {
     }
     let why = value(&north, "curved", "obstruction_angle;obstacles=building").unwrap_err();
     assert!(why.contains("tessellation"), "{why}");
+}
+
+/// engine#507: a face an unmeasured body leaves open keeps the direction
+/// undecided only where it could change it, and the point looked from only
+/// where it lies in that direction; each refusal names the body.
+#[test]
+fn a_face_an_unmeasured_body_leaves_open_refuses_only_what_it_could_change() {
+    let north = session([0.0, 1.0]);
+    let sky = "obstruction_angle;obstacles=building";
+    for name in ["azimuth", "tilt", sky] {
+        assert_eq!(
+            value(&north, "sill", name),
+            value(&north, "south", name),
+            "{name}"
+        );
+    }
+    for name in ["azimuth", "tilt"] {
+        assert_eq!(value(&north, "pane", name), value(&north, "south", name));
+    }
+    for (object, names) in [("pane", vec![sky]), ("rival", vec!["azimuth", "tilt", sky])] {
+        for name in names {
+            let why = value(&north, object, name).unwrap_err();
+            assert!(
+                why.contains(&id("cover").to_string()) && why.contains("not measured"),
+                "{object}, {name}: {why}"
+            );
+        }
+    }
 }

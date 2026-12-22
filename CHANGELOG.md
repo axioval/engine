@@ -9,6 +9,12 @@ All notable changes are documented here. This project follows Semantic Versionin
 - The lock moves `serde_json` to 1.0.157, past RUSTSEC-2026-0649, -0650
   (parsing a `Value` from untrusted input can overflow the stack) and -0659.
 
+### Added
+
+- `FacadeFace::with_undecided_by` and `undecided_by` name the unmeasured
+  objects that leave open whether a face looks outside
+  ([#507](https://github.com/axioval/engine/issues/507)).
+
 ### Fixed
 
 - `area`, `perimeter`, `uncovered_area` and `plan_overlap` of an object
@@ -56,6 +62,13 @@ All notable changes are documented here. This project follows Semantic Versionin
   contract the new `TypeHierarchyError::OtherReleaseAncestor` carries the
   difference (breaking for a match over the enum)
   ([#512](https://github.com/axioval/engine/issues/512)).
+- One unmeasured body no longer leaves `facade_area`, `azimuth` and `tilt`
+  unreadable for every element. Where the host certifies a bound of the
+  body, only the faces it could cover or hide the view of stay open: they
+  widen the facade area, and the direction faced is not evaluated, naming
+  the body, only where they could change it. An unmeasured body without a
+  bound still refuses every facade
+  ([#507](https://github.com/axioval/engine/issues/507)).
 - `levels_above`, `levels_below` and `storey_end` (and `slab-contact`'s
   storey skipping) read the storeys' `Elevation` attribute through the
   property concept whose external name is `Elevation`, as rule properties

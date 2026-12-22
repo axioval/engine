@@ -1386,12 +1386,16 @@ has no extent, so it refuses every read that probes spaces.
   its plan hull is a flat slab when its top and its bottom face each cover
   more than half of its footprint, wherever other vertices lie, and refuses
   otherwise; one higher than that width is a straight wall when its plan has one narrowest
-  direction (rotating calipers) and its hull and footprint are that one
-  rectangle; anything else refuses. Against a wall, a space is measured in
+  direction (rotating calipers) and its outline runs once along each of two
+  parallel lines one thickness apart, closed at both ends by a cut of any
+  shape (square, mitred, pointed) that runs along the wall at most four times
+  as far as across it (#521); a thinner stretch, a gap or a taper refuses,
+  naming it. Against a wall, a space is measured in
   the height the two share (none, beyond the deviations, is not beside it):
   the plan footprint of its body within that band (the walkable band
   footprint) is intersected with a strip along each face, `tolerance` deep
-  and as long as the wall, and how far the hit reaches along the wall is the
+  and as long as that face itself (a mitre leaves the two faces of
+  different lengths), and how far the hit reaches along the wall is the
   overlap. Against a slab, the footprint of the space's body within
   `tolerance` above the top (below the bottom) is intersected with the
   slab's footprint, and the overlap is its area; over a part one of the

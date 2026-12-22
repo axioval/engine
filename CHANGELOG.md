@@ -130,6 +130,12 @@ All notable changes are documented here. This project follows Semantic Versionin
   without a word. A body lower than it is wide is now a slab or not
   evaluated, never a wall
   ([#527](https://github.com/axioval/engine/issues/527)).
+- `axioval:derived.adjacent-across` reads a straight wall with mitred or
+  otherwise cut ends: its two long faces are found as parallel lines one
+  thickness apart, and a space's overlap is counted along each face's own
+  length. Only an exact rectangle was read, so one mitre left every space
+  beside the wall not evaluated. A recess, a gap or a taper stays refused,
+  now saying which ([#521](https://github.com/axioval/engine/issues/521)).
 - `area`, `perimeter`, `uncovered_area` and `plan_overlap` of an object
   without a footprint, such as an opening, are not evaluated, as its
   `plan_area` is. They read as 0, so an upper limit passed every such object

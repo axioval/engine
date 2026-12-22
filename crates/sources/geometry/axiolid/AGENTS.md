@@ -582,7 +582,10 @@ Geometry evidence for any source, measured with the Axiolid kernel.
 - `src/adjacent_across.rs` (internal) measures `adjacent-across` for
   `derived_relationships.rs`: a declared separating element is a flat slab
   (lower than wide, its top and bottom faces covering its footprint, #527)
-  or a straight wall (higher than wide, one plan rectangle) or refuses:
+  or a straight wall (higher than wide, `long_faces`: its outline runs once
+  along each of two parallel lines, end cuts of any shape between them,
+  #521) or refuses, and a wall face counts along its own ends, never the
+  hull's, their margin grown by the cut's slope (`WallFace::drift`):
   never let a body that fails one test fall through to the other; spaces are measured
   through `walkable::band_footprint` against a strip along each wall face
   (overlap along the wall) or a band above or below a slab (overlap area

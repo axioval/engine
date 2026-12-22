@@ -656,3 +656,173 @@ fn a_low_body_without_flat_faces_is_refused_by_name() {
         Ok("a")
     );
 }
+
+/// A wall is read by its two parallel long faces whatever the cut of its
+/// ends, and a space counts along each face's own length (#521).
+#[test]
+fn a_wall_with_cut_ends_is_read_along_each_faces_own_length() {
+    let read = |wall: &[[f64; 2]], rooms: [[f64; 2]; 2]| {
+        let handle = Storey {
+            wall: wall.to_vec(),
+            rooms,
+            ..Storey::default()
+        }
+        .service(AS_WRITTEN);
+        reached(&handle, "w")
+    };
+    let whole = [[0.0, 4.0]; 2];
+    let mitred = [[0.0, 3.0], [4.0, 3.0], [3.8, 3.2], [0.0, 3.2]];
+    let both = [[0.2, 3.0], [3.8, 3.0], [4.0, 3.2], [0.0, 3.2]];
+    let stepped = [
+        [0.0, 3.0],
+        [4.0, 3.0],
+        [4.0, 3.1],
+        [3.9, 3.1],
+        [3.9, 3.2],
+        [0.0, 3.2],
+    ];
+    let pointed = [[0.0, 3.0], [3.9, 3.0], [4.0, 3.1], [3.9, 3.2], [0.0, 3.2]];
+    assert_eq!(read(&mitred, whole).as_deref(), Ok("ab"));
+    assert_eq!(read(&both, whole).as_deref(), Ok("ab"));
+    assert_eq!(read(&pointed, whole).as_deref(), Ok("ab"));
+    // Room `b` meets the wall's hull along 0.4 m, but its own face, which
+    // ends at 3.8, along 0.2 m only; room `a` meets the longer face.
+    let ends = [[3.6, 8.0], [3.6, 8.0]];
+    assert_eq!(read(&mitred, ends).as_deref(), Ok("a"));
+    // With 0.3 m on the shorter face, exactly the overlap: undecided.
+    let refused = read(&mitred, [[0.0, 4.0], [3.5, 8.0]]).unwrap_err();
+    assert!(refused.contains("undecided"), "{refused}");
+    // Not one thickness: a rebate along the end, a recess along a part, a
+    // taper, a slot from face to face.
+    let recess = [
+        [0.0, 3.0],
+        [4.0, 3.0],
+        [4.0, 3.2],
+        [3.0, 3.2],
+        [3.0, 3.1],
+        [1.0, 3.1],
+        [1.0, 3.2],
+        [0.0, 3.2],
+    ];
+    let thinner = [
+        [0.0, 3.0],
+        [4.0, 3.0],
+        [4.0, 3.1],
+        [3.0, 3.1],
+        [3.0, 3.2],
+        [0.0, 3.2],
+    ];
+    let tapered = [[0.0, 3.0], [4.0, 3.0], [4.0, 3.19], [0.0, 3.2]];
+    let wedge = [[0.0, 3.0], [4.0, 3.0], [2.0, 3.2], [0.0, 3.2]];
+    for plan in [&stepped[..], &recess, &thinner, &tapered, &wedge] {
+        let refused = read(plan, whole).unwrap_err();
+        assert!(
+            refused.contains("model/w is not a straight wall of one thickness"),
+            "{plan:?}: {refused}"
+        );
+    }
+}
+
+/// How far the sweep's coordinates are moved, in metres.
+const NOISES: [f64; 1] = [0.0];
+
+/// Where the sweep's models lie.
+const PLACES: [[f64; 3]; 2] = [[0.0; 3], [37.0, -12.0, 3.1]];
+
+/// Walls of invented sizes and end cuts, with a room on each side, turned,
+/// moved far out and rounded, against what their construction says: every
+/// answer is the construction's, and every one clear of the thresholds is
+/// given.
+#[test]
+fn a_sweep_of_cut_turned_and_far_walls_agrees_with_their_construction() {
+    let (tolerance, overlap) = (0.05, 0.3);
+    let half = std::f64::consts::FRAC_1_SQRT_2;
+    let turns = [
+        (1.0, 0.0),
+        (0.0, 1.0),
+        (0.6, 0.8),
+        (3.0_f64.sqrt() / 2.0, 0.5),
+        (half, -half),
+        (28.0_f64.to_radians().cos(), 28.0_f64.to_radians().sin()),
+    ];
+    let mut state = 20_261_222;
+    let mut beside = [0_usize; 2];
+    for case in 0..1800_usize {
+        let mut within =
+            |low: f64, high: f64| low + (high - low) * 0.5 * (1.0 + random(&mut state));
+        let (length, thickness) = (within(1.5, 9.0), within(0.05, 0.5));
+        // Each face's own ends: the `+` face's cut back or run on by up to
+        // two thicknesses.
+        let mut cut = || {
+            if within(0.0, 1.0) < 0.4 {
+                0.0
+            } else {
+                within(-2.0, 2.0) * thickness
+            }
+        };
+        let (minus, plus) = ([0.0, length], [cut(), length + cut()]);
+        let wall = vec![
+            [minus[0], 0.0],
+            [minus[1], 0.0],
+            [plus[1], thickness],
+            [plus[0], thickness],
+        ];
+        let height = within(2.0, 4.0);
+        let mut room = || {
+            let from = within(-3.0, length);
+            let gap = [0.0, 0.0, 0.02, within(0.0, 0.1)][case % 4];
+            ([from, from + within(0.5, 6.0)], gap)
+        };
+        let rooms = [room(), room()];
+        let placed = Placed {
+            turn: turns[case % turns.len()],
+            at: PLACES[case / 6 % PLACES.len()],
+            noise: NOISES[case / 18 % NOISES.len()],
+            seed: case as u64,
+        };
+        let geometry = AxiolidGeometry::new()
+            .with_mesh(
+                id("w"),
+                placed.place(prism(wall.clone(), [0.0, height], case % 5 == 0)),
+            )
+            .with_mesh(
+                id("a"),
+                placed.place(prism(
+                    rectangle(rooms[0].0, [-rooms[0].1 - 3.0, -rooms[0].1]),
+                    [0.0, 2.5],
+                    false,
+                )),
+            )
+            .with_mesh(
+                id("b"),
+                placed.place(prism(
+                    rectangle(
+                        rooms[1].0,
+                        [thickness + rooms[1].1, thickness + rooms[1].1 + 3.0],
+                    ),
+                    [0.5, 2.5],
+                    false,
+                )),
+            );
+        let answer = reached(&service(geometry, &["a", "b"]), "w");
+        let mut expected = String::new();
+        // A face shorter than the wall is thick is no long face.
+        let mut clear = plus[1] - plus[0] > thickness;
+        for (name, face, (along, gap)) in [("a", minus, rooms[0]), ("b", plus, rooms[1])] {
+            let shared = along[1].min(face[1]) - along[0].max(face[0]);
+            clear &= (shared - overlap).abs() > 2e-4 && (gap - tolerance).abs() > 1e-4;
+            if shared >= overlap && gap <= tolerance {
+                expected.push_str(name);
+            }
+        }
+        if clear {
+            assert_eq!(
+                answer.as_deref(),
+                Ok(expected.as_str()),
+                "{case} {placed:?} {wall:?}"
+            );
+        }
+        beside[usize::from(expected.is_empty())] += 1;
+    }
+    assert!(beside.iter().all(|count| *count > 100), "{beside:?}");
+}

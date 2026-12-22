@@ -29,6 +29,7 @@ use axioval_ir::{Evidence, ObjectId};
 use crate::LengthInterval;
 use crate::door_leaves::{SweptDoor, tidy_swept};
 use crate::free_space::{ElevationBand, FreeSpaceError};
+use crate::revision::Listing;
 use crate::services::reviewable_exact_evidence;
 
 /// A circulation map request for one space.
@@ -391,7 +392,25 @@ pub struct CirculationMap {
     evidence: Evidence,
 }
 
+impl Listing for CirculationRequest {
+    fn list(&self) -> &[ObjectId] {
+        &self.obstacles
+    }
+    fn unlisted(&self) -> Self {
+        let mut unlisted = self.clone();
+        unlisted.obstacles.clear();
+        unlisted
+    }
+}
+
 impl CirculationMap {
+    /// The map as `request`'s: the one it answered with obstacles that take
+    /// no part added or left out.
+    pub(crate) fn answering(mut self, request: &CirculationRequest) -> Self {
+        self.request = request.clone();
+        self
+    }
+
     /// Validates a map for `request`: every node in a piece, every edge
     /// within one piece, kinds matching the number of neighbours, one
     /// contact per subject in order, and exact evidence. `spacing_metres`

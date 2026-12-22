@@ -256,6 +256,94 @@ fn an_object_read_as_apart_may_change_until_it_is_not() {
     assert_eq!((answer.len(), taken), (2, true));
 }
 
+/// A search of `[0, 10]` for the objects a request names.
+#[derive(Clone, Debug, PartialEq)]
+struct Search(Vec<ObjectId>);
+
+impl Listing for Search {
+    fn list(&self) -> &[ObjectId] {
+        &self.0
+    }
+    fn unlisted(&self) -> Self {
+        Self(Vec::new())
+    }
+}
+
+/// What `heights` holds within the region of the objects `named`, stated
+/// with the request it answers, and whether it was measured. `whole` reads
+/// the list without saying it was read by the region alone.
+fn searched(
+    store: &KeptMeasurements,
+    heights: &Heights,
+    named: &[&str],
+    whole: bool,
+) -> (Vec<String>, bool) {
+    let mut named: Vec<ObjectId> = named.iter().map(|name| id(name)).collect();
+    named.sort();
+    let request = Search(named);
+    let _store = store.enter();
+    let mut taken = false;
+    let (answered, found) = kept_listed(
+        ("test", "search"),
+        Some(heights),
+        &request,
+        || {
+            taken = true;
+            if !whole {
+                note_listed(([0.0; 3], [10.0, 0.0, 0.0]), false);
+            }
+            (request.clone(), heights.within(request.list(), 0.0, 10.0))
+        },
+        |(_, found), request| (request.clone(), found),
+    );
+    assert_eq!(answered, request, "the answer is another request's");
+    (found, taken)
+}
+
+#[test]
+fn an_object_apart_may_join_or_leave_the_list_searched() {
+    let _alone = alone();
+    let heights = Heights::of(&[("a", 1.0, 1.0), ("b", 2.0, 1.0), ("x", 50.0, 1.0)]);
+    let shown =
+        |names: &[&str]| -> Vec<String> { names.iter().map(|name| id(name).to_string()).collect() };
+    let store = KeptMeasurements::new();
+    let ask = |heights: &Heights, named: &[&str]| searched(&store, heights, named, false);
+    assert_eq!(ask(&heights, &["a", "x"]), (shown(&["a"]), true));
+    // Left out, or another named, where both lie apart.
+    let grown = Heights::of(&[
+        ("a", 1.0, 1.0),
+        ("b", 2.0, 1.0),
+        ("x", 50.0, 1.0),
+        ("y", 60.0, 1.0),
+    ]);
+    assert_eq!(ask(&heights, &["a"]), (shown(&["a"]), false));
+    assert_eq!(ask(&grown, &["a", "x", "y"]), (shown(&["a"]), false));
+    // One that takes part, joining or leaving.
+    assert_eq!(ask(&grown, &["a", "b", "x"]), (shown(&["a", "b"]), true));
+    assert_eq!(ask(&grown, &["b", "x"]), (shown(&["b"]), true));
+    assert_eq!(ask(&grown, &[]), (shown(&[]), true));
+    // An object apart is gone from the geometry with the list, or stays
+    // named without being known.
+    let gone = Heights::of(&[("a", 1.0, 1.0), ("b", 2.0, 1.0)]);
+    assert_eq!(ask(&gone, &["a"]), (shown(&["a"]), false));
+    assert_eq!(ask(&gone, &["a", "x"]), (shown(&["a"]), true));
+    // One that joined and then came near.
+    let near = Heights::of(&[("a", 1.0, 1.0), ("b", 2.0, 1.0), ("y", 6.0, 1.0)]);
+    assert_eq!(ask(&near, &["a", "y"]), (shown(&["a", "y"]), true));
+}
+
+#[test]
+fn a_list_read_in_another_way_answers_that_list_alone() {
+    let _alone = alone();
+    let heights = Heights::of(&[("a", 1.0, 1.0), ("x", 50.0, 1.0)]);
+    let store = KeptMeasurements::new();
+    let ask = |named: &[&str]| searched(&store, &heights, named, true).1;
+    assert!(ask(&["a"]));
+    assert!(!ask(&["a"]));
+    assert!(ask(&["a", "x"]));
+    assert!(!ask(&["a"]));
+}
+
 #[test]
 fn what_nobody_recorded_is_measured_again() {
     let _alone = alone();

@@ -830,10 +830,7 @@ impl Measuring {
         // An obstacle whose measured body lies apart from the room in plan
         // occupies nothing there (below), and nothing else of it is read, so
         // a floor measured here holds while it stays apart (#409).
-        let obstacles: Vec<&ObjectId> = obstacles
-            .iter()
-            .filter(|obstacle| !self.geometry.lies_apart(obstacle, &room_box, true))
-            .collect();
+        let obstacles: Vec<&ObjectId> = self.geometry.near(obstacles, &room_box, true);
         // A body the host declared unmeasured, with no bound to place it
         // apart and no enclosure to take its place, could stand anywhere: the
         // scene is undecided. They are classified first, before any band
@@ -1433,11 +1430,10 @@ impl FreeSpaceService for AxiolidFreeSpaceService {
         // An obstacle whose measured body lies apart from that box can
         // neither be such a tessellation nor reach the volume within it, so
         // nothing else of it is read (#409).
-        let obstacles: Vec<&ObjectId> = request
-            .obstacles()
-            .iter()
-            .filter(|obstacle| !self.over.geometry.lies_apart(obstacle, &volume_box, false))
-            .collect();
+        let obstacles: Vec<&ObjectId> =
+            self.over
+                .geometry
+                .near(request.obstacles(), &volume_box, false);
         if self
             .over
             .geometry

@@ -70,6 +70,9 @@ All notable changes are documented here. This project follows Semantic Versionin
   rule is told from a stuck one. New for hosts:
   `Runtime::with_subject_observer` and `progress::subject`
   ([#515](https://github.com/axioval/engine/issues/515)).
+- An object added to a revision or deleted from it no longer has every
+  placement, clearance and circulation search measured again, only
+  those it is near ([#549](https://github.com/axioval/engine/issues/549)).
 - `check --icdd FILE` and `compare --icdd FILE` write the result as one ICDD
   container (ISO 21597-1): the JSON result, the BCF issues, the models and
   the rule packages, with every finding linked to its IFC objects by

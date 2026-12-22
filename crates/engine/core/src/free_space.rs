@@ -5,6 +5,7 @@
 
 use crate::circulation::{CirculationMap, CirculationRequest};
 use crate::door_leaves::{SweptDoor, tidy_swept};
+use crate::revision::Listing;
 use crate::services::reviewable_exact_evidence;
 use crate::{MetricPoint, MobilityProfile, ThresholdVerdict};
 use axioval_ir::{Evidence, ObjectId};
@@ -903,6 +904,28 @@ pub enum ClearanceOutcome {
     Obstructed(ObstructionEvidence),
 }
 
+impl Listing for ClearanceRequest {
+    fn list(&self) -> &[ObjectId] {
+        &self.obstacles
+    }
+    fn unlisted(&self) -> Self {
+        Self::new(self.frame.clone(), self.shape, Vec::new())
+    }
+}
+
+impl ClearanceOutcome {
+    /// The outcome as `request`'s: the one it answered with obstacles that
+    /// take no part added or left out.
+    fn answering(mut self, request: &ClearanceRequest) -> Self {
+        let answered = match &mut self {
+            Self::Clear(clear) => &mut clear.request,
+            Self::Obstructed(obstructed) => &mut obstructed.request,
+        };
+        *answered = request.clone();
+        self
+    }
+}
+
 /// Asks whether a clearance volume's plan footprint lies inside the union of
 /// the plan footprints of `scopes`, such as the spaces a component stands in.
 ///
@@ -1182,6 +1205,36 @@ pub enum PlacementOutcome {
     NoPlacement(CompletePlacementEvidence),
 }
 
+impl Listing for PlacementRequest {
+    fn list(&self) -> &[ObjectId] {
+        &self.obstacles
+    }
+    fn unlisted(&self) -> Self {
+        Self {
+            scope: self.scope.clone(),
+            shape: self.shape.clone(),
+            obstacles: Vec::new(),
+            domain: self.domain.clone(),
+            band: self.band,
+            merged: self.merged.clone(),
+            swept: self.swept.clone(),
+            reach: self.reach.clone(),
+        }
+    }
+}
+
+impl PlacementOutcome {
+    /// The outcome as `request`'s, as [`ClearanceOutcome::answering`].
+    fn answering(mut self, request: &PlacementRequest) -> Self {
+        let answered = match &mut self {
+            Self::Found(found) => &mut found.request,
+            Self::NoPlacement(none) => &mut none.request,
+        };
+        *answered = request.clone();
+        self
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct FreeAreaEvidence {
     request: FreeAreaRequest,
@@ -1437,11 +1490,12 @@ impl FreeSpaceServiceHandle {
         &self,
         request: &ClearanceRequest,
     ) -> Result<ClearanceOutcome, FreeSpaceError> {
-        let outcome = crate::revision::kept(
+        let outcome = crate::revision::kept_listed(
             ("free-space", "clearance"),
             self.0.content(),
             request,
             || self.0.assess_clearance(request),
+            |outcome, request| outcome.map(|outcome| outcome.answering(request)),
         )?;
         let actual = match &outcome {
             ClearanceOutcome::Clear(value) => value.request(),
@@ -1456,11 +1510,12 @@ impl FreeSpaceServiceHandle {
         &self,
         request: &PlacementRequest,
     ) -> Result<PlacementOutcome, FreeSpaceError> {
-        let outcome = crate::revision::kept(
+        let outcome = crate::revision::kept_listed(
             ("free-space", "placement"),
             self.0.content(),
             request,
             || self.0.find_placement(request),
+            |outcome, request| outcome.map(|outcome| outcome.answering(request)),
         )?;
         let actual = match &outcome {
             PlacementOutcome::Found(value) => value.request(),
@@ -1546,11 +1601,17 @@ impl FreeSpaceServiceHandle {
         &self,
         request: &PlacementRequest,
     ) -> Result<FreeFloorEvidence, FreeSpaceError> {
-        let evidence = crate::revision::kept(
+        let evidence = crate::revision::kept_listed(
             ("free-space", "free-floor"),
             self.0.content(),
             request,
             || self.0.measure_free_floor(request),
+            |floor, request| {
+                floor.map(|floor| FreeFloorEvidence {
+                    request: request.clone(),
+                    ..floor
+                })
+            },
         )?;
         if evidence.request() != request {
             return Err(FreeSpaceError::ResponseRequestMismatch);
@@ -1568,11 +1629,12 @@ impl FreeSpaceServiceHandle {
         &self,
         request: &PlacementRequest,
     ) -> Result<LargestDiscEstimate, FreeSpaceError> {
-        crate::revision::kept(
+        crate::revision::kept_listed(
             ("free-space", "largest-disc"),
             self.0.content(),
             request,
             || self.0.estimate_largest_disc(request),
+            |estimate, _| estimate,
         )
     }
 
@@ -1586,11 +1648,12 @@ impl FreeSpaceServiceHandle {
         &self,
         request: &CirculationRequest,
     ) -> Result<CirculationMap, FreeSpaceError> {
-        let map = crate::revision::kept(
+        let map = crate::revision::kept_listed(
             ("free-space", "circulation"),
             self.0.content(),
             request,
             || self.0.map_circulation(request),
+            |map, request| map.map(|map| map.answering(request)),
         )?;
         if map.request() != request {
             return Err(FreeSpaceError::ResponseRequestMismatch);

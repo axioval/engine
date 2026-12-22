@@ -1408,7 +1408,8 @@ instead. `tests/left_out.rs` pins it.
   `AxiolidGeometry` reading a fact asks first (`ask`, `ask_all`), which also
   records it; `content::tests` `every_accessor_notes_what_it_reads` holds
   them to it. An obstacle a search skips for its box alone is skipped by
-  `AxiolidGeometry::lies_apart`, before anything else of it is read, so the
+  `AxiolidGeometry::near` (`lies_apart`), before anything else of it is
+  read, and the list may be read in no other way (#549), so the
   answer survives an edit to it elsewhere; use it only where being apart
   alone, by exactly that condition, leaves the answer as it is. Services
   without a `content` (walkability, routing, walking surfaces, facades,

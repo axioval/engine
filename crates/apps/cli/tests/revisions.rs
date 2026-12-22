@@ -204,6 +204,31 @@ impl Model {
         self.records.iter().map(|(id, _, _)| *id).max().unwrap() + 1
     }
 
+    /// Adds a copy of the product `of` where it stands, in the same
+    /// relationships; the copy's number.
+    fn copy(&mut self, of: u32) -> u32 {
+        let found = self.records.iter().find(|(id, _, _)| *id == of);
+        let mut copy = found.expect("a product to copy").clone();
+        let added = self.fresh();
+        copy.0 = added;
+        copy.2[0] = format!("'2{added:021}'");
+        for (_, class, arguments) in &mut self.records {
+            let related = match class.as_str() {
+                "IFCRELCONTAINEDINSPATIALSTRUCTURE" | "IFCRELDEFINESBYPROPERTIES" => 4,
+                "IFCRELAGGREGATES" => 5,
+                _ => continue,
+            };
+            if let Some(mut members) = list(&arguments[related])
+                && members.contains(&of)
+            {
+                members.push(added);
+                arguments[related] = listed(&members);
+            }
+        }
+        self.records.push(copy);
+        added
+    }
+
     /// Removes `gone` and every mention of it: from a list, or with the
     /// relationship naming it alone.
     fn delete(&mut self, gone: u32) {
@@ -235,13 +260,26 @@ impl Model {
     /// Moves `product` along `axis`, by a point and a frame of its own:
     /// whatever shares its old ones stays.
     fn shift(&mut self, product: u32, axis: usize, by: f64) -> Option<()> {
-        let record = |id: u32| self.records.iter().find(|(held, _, _)| *held == id);
         let reference = |argument: &str| argument.strip_prefix('#')?.parse::<u32>().ok();
-        let placement = reference(&record(product)?.2[5])?;
-        let (_, class, placed) = record(placement)?;
-        if class != "IFCLOCALPLACEMENT" {
+        let at = |model: &Self, id: u32| model.records.iter().position(|(held, _, _)| *held == id);
+        let moving = at(self, product)?;
+        let mut placement = reference(&self.records[moving].2[5])?;
+        let mut placed = self.records[at(self, placement)?].clone();
+        if placed.1 != "IFCLOCALPLACEMENT" {
             return None;
         }
+        // A copy's placement is its original's until it moves by itself.
+        let sharing = |(id, _, arguments): &(u32, String, Vec<String>)| {
+            *id != product && arguments.get(5) == Some(&format!("#{placement}"))
+        };
+        if self.records.iter().any(sharing) {
+            placement = self.fresh();
+            placed.0 = placement;
+            self.records[moving].2[5] = format!("#{placement}");
+            self.records.push(placed.clone());
+        }
+        let placed = placed.2;
+        let record = |id: u32| self.records.iter().find(|(held, _, _)| *held == id);
         let mut frame = record(reference(&placed[1])?)?.clone();
         let origin = record(reference(&frame.2[0])?)?;
         let mut coordinates = split(origin.2[0].trim_matches(['(', ')']));
@@ -364,26 +402,8 @@ impl Model {
                 ))
             }
             "add" => {
-                let at = *random.pick(&self.products())?;
-                let mut copy = self.records[at].clone();
-                let of = copy.0;
-                copy.0 = self.fresh();
-                copy.2[0] = format!("'2{:021}'", copy.0);
-                let added = copy.0;
-                for (_, class, arguments) in &mut self.records {
-                    let related = match class.as_str() {
-                        "IFCRELCONTAINEDINSPATIALSTRUCTURE" | "IFCRELDEFINESBYPROPERTIES" => 4,
-                        "IFCRELAGGREGATES" => 5,
-                        _ => continue,
-                    };
-                    if let Some(mut members) = list(&arguments[related])
-                        && members.contains(&of)
-                    {
-                        members.push(added);
-                        arguments[related] = listed(&members);
-                    }
-                }
-                self.records.push(copy);
+                let of = self.records[*random.pick(&self.products())?].0;
+                let added = self.copy(of);
                 // A copy where its original stands, then somewhere else.
                 Some(format!("#{added} added, a copy of #{of}"))
             }
@@ -920,6 +940,45 @@ fn public_models() -> Vec<(String, String)> {
         .collect()
 }
 
+/// #549: adding or deleting a wall measures again only what involves it,
+/// though every room's search names every wall.
+#[test]
+fn a_wall_added_or_deleted_measures_only_what_involves_it() {
+    let _alone = alone();
+    let cases = ["clashes", "floors", "proximity"].map(str::to_owned);
+    let plans = plans(&cases, LEFT_OUT);
+    let given = Model::read(&building(2));
+    let mut added = given.clone();
+    let copy = added.copy(WALL);
+    added.shift(copy, 1, -0.3).unwrap();
+    let mut deleted = given.clone();
+    deleted.delete(WALL);
+    let of =
+        |counts: &BTreeMap<String, u64>, question: &str| counts.get(question).copied().unwrap_or(0);
+    for (what, revised) in [("added", added), ("deleted", deleted)] {
+        let kept = KeptMeasurements::new();
+        let (first, _) = measured(&given, &plans, &kept);
+        let (again, reports) = measured(&revised, &plans, &kept);
+        let (in_full, full_reports) = measured(&revised, &plans, &KeptMeasurements::new());
+        assert_eq!(reports, full_reports, "{what}");
+        println!("{what}: in full {in_full:?}\nagain {again:?}");
+        for pairs in ["proximity/proximity", "proximity/distance"] {
+            // As many pairs as there are more of, none where there are fewer.
+            let more = of(&in_full, pairs).saturating_sub(of(&first, pairs));
+            assert_eq!(of(&again, pairs), more, "{what}: {pairs}");
+        }
+        for floors in ["free-space/placement", "free-space/circulation"] {
+            let (again, in_full) = (of(&again, floors), of(&in_full, floors));
+            assert!(
+                2 * again <= in_full,
+                "{what}, {floors}: {again} of {in_full}"
+            );
+        }
+        let total = |counts: &BTreeMap<String, u64>| counts.values().sum::<u64>();
+        assert!(3 * total(&again) < total(&in_full), "{what}");
+    }
+}
+
 #[test]
 #[ignore = "long; the public models where AXIOVAL_PARITY_MODELS names them"]
 fn public_models_are_checked_again_as_in_full() {
@@ -967,6 +1026,8 @@ fn what_moving_one_object_saves() {
     let plans = plans(&cases(), &[]);
     let mut models = vec![("generated".to_owned(), building(2))];
     models.extend(public_models());
+    let only = std::env::var("AXIOVAL_REVISION_ONLY").unwrap_or_default();
+    models.retain(|(name, _)| name.contains(&only));
     for (name, model) in models {
         let given = Model::read(&model);
         let product = [
@@ -1027,9 +1088,31 @@ fn what_moving_one_object_saves() {
         }
         let [in_full, again, given_in_full, first] = least;
         let (reused, taken, _) = counts;
+        // Where the time of checking again goes, by the service asked.
+        let kept = KeptMeasurements::new();
+        run(&sessions[0], &|| Some(kept.clone()));
+        let mut spent: BTreeMap<String, f64> = BTreeMap::new();
+        for (_, plan) in &plans {
+            let timed = runtime(1)
+                .with_rule_timings()
+                .with_kept_measurements(kept.clone())
+                .run_session(&sessions[1], plan.clone())
+                .unwrap();
+            for timing in timed.rules().iter().filter_map(|rule| rule.timing.as_ref()) {
+                *spent.entry("judging".into()).or_default() +=
+                    timing.wall_seconds - timing.host_seconds;
+                for service in &timing.services {
+                    *spent.entry(service.service.clone()).or_default() += service.seconds;
+                }
+            }
+        }
+        let mut spent: Vec<(String, f64)> = spent.into_iter().collect();
+        spent.sort_by(|a, b| b.1.total_cmp(&a.1));
+        spent.truncate(5);
         println!(
             "{name} ({class}): in full {in_full:.2?}, again {again:.2?} ({:.0} %), measured \
-             {taken} of {}; a first run {first:.2?} against {given_in_full:.2?} ({:+.1} %)",
+             {taken} of {}; a first run {first:.2?} against {given_in_full:.2?} ({:+.1} %); \
+             again went to {spent:.3?}",
             100.0 * again.as_secs_f64() / in_full.as_secs_f64(),
             reused + taken,
             100.0 * (first.as_secs_f64() / given_in_full.as_secs_f64() - 1.0),

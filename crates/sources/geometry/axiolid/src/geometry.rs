@@ -1252,6 +1252,25 @@ impl AxiolidGeometry {
         Some((min.map(|v| v - deviation), max.map(|v| v + deviation)))
     }
 
+    /// Those of the objects `listed` a request names to be searched that do
+    /// not lie apart from the `region` searched ([`Self::lies_apart`]).
+    ///
+    /// For a list read through this alone: a measurement kept for a later
+    /// revision (#549) then answers the same request naming further objects
+    /// apart from the region, or without some that were.
+    pub(crate) fn near<'a>(
+        &self,
+        listed: &'a [ObjectId],
+        region: &Extent,
+        plan: bool,
+    ) -> Vec<&'a ObjectId> {
+        revision::note_listed(*region, plan);
+        listed
+            .iter()
+            .filter(|object| !self.lies_apart(object, region, plan))
+            .collect()
+    }
+
     /// Whether `object`'s measured body, grown by its deviation, lies
     /// strictly apart from `region`, in plan when `plan` is set: an obstacle
     /// that takes no part in a search of the region, whatever else it is.

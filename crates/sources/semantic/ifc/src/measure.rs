@@ -35,8 +35,9 @@ pub(crate) fn si_value(
         }
     };
     // The double nearest the decimal stated: `950` millimetres is `0.95`
-    // metres, as a rule writes it.
-    let si = axioval_engine::decimal::coherent(value, resolved.scale) + resolved.offset;
+    // metres and `20` degrees Celsius are `293.15` kelvin, as a rule writes
+    // them.
+    let si = axioval_engine::decimal::coherent_from(value, resolved.scale, resolved.offset);
     if !si.is_finite() {
         return Err(PropertyResolutionError::InvalidValue);
     }

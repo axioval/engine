@@ -82,6 +82,32 @@ pub fn coherent(value: f64, scale: f64) -> f64 {
         .unwrap_or(value * scale)
 }
 
+/// `value` stated in a unit `scale` coherent units large whose zero lies at
+/// `offset`, in coherent units: [`coherent`], the offset added as the
+/// decimal it is. `20 °C` is the double nearest `293.15`, as a rule writes
+/// it in kelvin; a value that states no short decimal is added, rounding
+/// once more.
+#[must_use]
+#[allow(clippy::cast_precision_loss)]
+pub fn coherent_from(value: f64, scale: f64, offset: f64) -> f64 {
+    let scaled = coherent(value, scale);
+    if offset == 0.0 {
+        return scaled;
+    }
+    let sum = || {
+        let (left, right) = (stated(scaled)?, stated(offset)?);
+        let places = left.1.max(right.1);
+        let digits =
+            |(digits, own): (i64, u32)| digits.checked_mul(10_i64.checked_pow(places - own)?);
+        let digits = digits(left)?.checked_add(digits(right)?)?;
+        // Fewer than sixteen digits, so exact in a double.
+        ((digits.unsigned_abs() as f64) < DECIMAL_LIMIT)
+            .then(|| nearest(digits, -places.cast_signed()))
+            .flatten()
+    };
+    sum().unwrap_or(scaled + offset)
+}
+
 /// `value` in coherent units as written in a unit `scale` coherent units
 /// large, the inverse of [`coherent`]: `0.95` metres is `950` millimetres
 /// exactly. Any other value or scale is divided, rounding once.
@@ -101,7 +127,7 @@ fn shifted(value: f64, exponent: i32) -> Option<f64> {
 #[cfg(test)]
 #[allow(clippy::float_cmp)]
 mod tests {
-    use super::{coherent, in_unit, stated};
+    use super::{coherent, coherent_from, in_unit, stated};
 
     #[test]
     fn a_stated_decimal_reads_back_from_its_double() {
@@ -112,6 +138,22 @@ mod tests {
         assert_eq!(stated(1.0 / 3.0), None);
         assert_eq!(stated(f64::NAN), None);
         assert_eq!(stated(f64::INFINITY), None);
+    }
+
+    /// Every temperature a rule or a model may state in hundredths of a
+    /// degree Celsius reads as the double its kelvins parse to.
+    #[test]
+    fn an_offset_is_added_to_the_stated_decimal() {
+        for hundredths in -27_315..=100_000_i32 {
+            let written = f64::from(hundredths) / 100.0;
+            let kelvin = f64::from(hundredths + 27_315) / 100.0;
+            assert_eq!(coherent_from(written, 1.0, 273.15), kelvin, "{written}");
+        }
+        assert_eq!(coherent_from(950.0, 0.001, 0.0), 0.95);
+        // No short decimal: added as doubles.
+        let third = 1.0 / 3.0;
+        assert_eq!(coherent_from(third, 1.0, 273.15), third + 273.15);
+        assert!(coherent_from(f64::INFINITY, 1.0, 273.15).is_infinite());
     }
 
     #[test]

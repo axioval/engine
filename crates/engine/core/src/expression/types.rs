@@ -14,7 +14,7 @@ use axioval_ir::contract::{
     AggregateSource, Expression, ExpressionComparison, ScalarValue, SlopeForm,
 };
 
-use super::unit::{Unit, parse_unit};
+use super::unit::{Unit, parse_unit, parse_whole_unit};
 
 /// The type of an expression's value.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -114,6 +114,10 @@ pub enum TypeErrorKind {
         /// The other's.
         right: Type,
     },
+    /// An operation its operands' unit does not define, though both are of
+    /// it: a temperature stated in `°C` added, scaled or compared with a
+    /// difference.
+    Undefined(String),
     /// A unit has no square root (`m³`).
     NoSquareRoot(Unit),
     /// A literal unit does not parse.
@@ -148,7 +152,9 @@ impl fmt::Display for TypeErrorKind {
                 write!(f, "it combines {left} and {right}, which differ")
             }
             Self::NoSquareRoot(unit) => write!(f, "{unit} has no square root"),
-            Self::InvalidUnit(why) | Self::InvalidPattern(why) => f.write_str(why),
+            Self::Undefined(why) | Self::InvalidUnit(why) | Self::InvalidPattern(why) => {
+                f.write_str(why)
+            }
             Self::Expected { expected, found } => write!(f, "{expected} is needed, not {found}"),
         }
     }
@@ -511,7 +517,9 @@ fn join(left: &Type, right: &Type) -> Option<Type> {
         (T::Integer, T::Number(unit)) | (T::Number(unit), T::Integer) if unit.is_plain() => {
             T::NUMBER
         }
-        (T::Number(left), T::Number(right)) if left == right => T::Number(left.clone()),
+        (T::Number(left), T::Number(right)) if left == right => {
+            T::Number(left.compared(right).ok()?)
+        }
         (T::Enum(left), T::Enum(right)) => T::Enum(match (left, right) {
             (Some(left), Some(right)) => {
                 let mut values: Vec<String> = left.iter().chain(right).cloned().collect();
@@ -593,10 +601,19 @@ impl<'e> Checker<'e> {
                 self.boolean(value, value_path)?;
                 Type::Boolean
             }
-            (F::Sum | F::Min | F::Max, Some(value)) => match self.numeric(value, value_path)? {
-                Type::Null => Type::Any,
-                found => found,
-            },
+            (F::Sum | F::Min | F::Max, Some(value)) => {
+                let found = self.numeric(value, value_path)?;
+                if function == F::Sum {
+                    scaled(&found).map_err(|kind| TypeError {
+                        path: value_path.to_owned(),
+                        kind,
+                    })?;
+                }
+                match found {
+                    Type::Null => Type::Any,
+                    found => found,
+                }
+            }
             (F::Average, Some(value)) => match self.numeric(value, value_path)? {
                 Type::Integer => Type::NUMBER,
                 Type::Null => Type::Any,
@@ -621,9 +638,10 @@ impl<'e> Checker<'e> {
                 ScalarValue::Integer { .. } => Type::Integer,
                 ScalarValue::Number { .. } => Type::NUMBER,
                 ScalarValue::Quantity { unit, .. } => Type::Number(
-                    parse_unit(unit)
+                    parse_whole_unit(unit)
                         .map_err(|why| here(TypeErrorKind::InvalidUnit(why)))?
-                        .1,
+                        .unit()
+                        .clone(),
                 ),
                 ScalarValue::String { .. } => Type::Text,
                 ScalarValue::Enum { value } => Type::Enum(Some(vec![value.clone()])),
@@ -795,18 +813,12 @@ impl<'e> Checker<'e> {
                                 kind: TypeErrorKind::NotNumeric(found),
                             });
                         }
-                        if let (Some(left), Some(right)) = (found.unit(), position.unit())
-                            && left != right
-                        {
-                            return Err(TypeError {
+                        comparable(ExpressionComparison::LessThan, &found, &position).map_err(
+                            |kind| TypeError {
                                 path: at_path,
-                                kind: TypeErrorKind::UnitMismatch {
-                                    operation: "compares",
-                                    left,
-                                    right,
-                                },
-                            });
-                        }
+                                kind,
+                            },
+                        )?;
                     }
                     (Some(_), None) => {
                         return Err(here(TypeErrorKind::Unknown(format!(
@@ -944,18 +956,17 @@ impl<'e> Checker<'e> {
                 if left == Type::Integer && right == Type::Integer {
                     Type::Integer
                 } else {
-                    let operation = if matches!(expression, Expression::Add { .. }) {
-                        "adds"
-                    } else {
-                        "subtracts"
-                    };
-                    same_unit(operation, &left, &right).map_err(here)?
+                    summed(matches!(expression, Expression::Add { .. }), &left, &right)
+                        .map_err(here)?
                 }
             }
             Expression::Multiply { left, right, .. } | Expression::Divide { left, right, .. } => {
                 let left = self.numeric(left, &child("left"))?;
                 let right = self.numeric(right, &child("right"))?;
                 let dividing = matches!(expression, Expression::Divide { .. });
+                for operand in [&left, &right] {
+                    scaled(operand).map_err(here)?;
+                }
                 match (left.unit(), right.unit()) {
                     _ if !dividing && left == Type::Integer && right == Type::Integer => {
                         Type::Integer
@@ -967,11 +978,15 @@ impl<'e> Checker<'e> {
                     _ => Type::Any,
                 }
             }
-            Expression::Negate { operand, .. } | Expression::Abs { operand, .. } => {
-                self.numeric(operand, &child("operand"))?
+            Expression::Negate { operand, .. } => {
+                let value = self.numeric(operand, &child("operand"))?;
+                scaled(&value).map_err(here)?;
+                value
             }
+            Expression::Abs { operand, .. } => self.numeric(operand, &child("operand"))?,
             Expression::Floor { operand, step, .. } | Expression::Ceil { operand, step, .. } => {
                 let value = self.numeric(operand, &child("operand"))?;
+                scaled(&value).map_err(here)?;
                 match step {
                     None => match value {
                         Type::Number(unit) if unit.is_plain() => Type::Integer,
@@ -980,6 +995,7 @@ impl<'e> Checker<'e> {
                     // A whole step's multiples are whole.
                     Some(step) => {
                         let step = self.numeric(step, &child("step"))?;
+                        scaled(&step).map_err(here)?;
                         match same_unit("rounds", &value, &step).map_err(here)? {
                             Type::Number(unit) if unit.is_plain() && step == Type::Integer => {
                                 Type::Integer
@@ -1003,6 +1019,9 @@ impl<'e> Checker<'e> {
             Expression::Round { operand, step, .. } => {
                 let value = self.numeric(operand, &child("operand"))?;
                 let step = self.numeric(step, &child("step"))?;
+                for operand in [&value, &step] {
+                    scaled(operand).map_err(here)?;
+                }
                 same_unit("rounds", &value, &step).map_err(here)?
             }
             Expression::Sqrt { operand, .. } => match self.numeric(operand, &child("operand"))? {
@@ -1171,6 +1190,11 @@ fn joined(left: &Type, right: Type, path: &str) -> Result<Type, TypeError> {
     join(left, &right).ok_or_else(|| TypeError {
         path: path.to_owned(),
         kind: match (left.unit(), right.unit()) {
+            (Some(left), Some(right)) if left == right => TypeErrorKind::Undefined(
+                left.compared(&right)
+                    .err()
+                    .unwrap_or_else(|| format!("it combines {left} and {right}, which differ")),
+            ),
             (Some(left), Some(right)) => TypeErrorKind::UnitMismatch {
                 operation: "combines",
                 left,
@@ -1212,6 +1236,39 @@ fn interpolated(declared: Type) -> Result<Type, TypeErrorKind> {
     }
 }
 
+/// The type of a sum (`adding`) or difference of two numeric types.
+fn summed(adding: bool, left: &Type, right: &Type) -> Result<Type, TypeErrorKind> {
+    let found = same_unit(if adding { "adds" } else { "subtracts" }, left, right)?;
+    // An operand known only when read is of the other's unit.
+    let known = |own: &Type, other: &Type| {
+        own.unit()
+            .or_else(|| other.unit().map(Unit::dimensional))
+            .filter(|_| found.unit().is_some())
+    };
+    let (Some(left), Some(right)) = (known(left, right), known(right, left)) else {
+        return Ok(found);
+    };
+    let unit = if adding {
+        left.added(&right)
+    } else {
+        left.subtracted(&right)
+    }
+    .map_err(TypeErrorKind::Undefined)?;
+    Ok(match found {
+        Type::Number(_) => Type::Number(unit),
+        other => other,
+    })
+}
+
+/// Refuses a value no product, sum over members or rounding takes
+/// ([`Unit::scaled`]).
+fn scaled(value: &Type) -> Result<(), TypeErrorKind> {
+    match value.unit() {
+        Some(unit) => unit.scaled().map_err(TypeErrorKind::Undefined),
+        None => Ok(()),
+    }
+}
+
 fn same_unit(operation: &'static str, left: &Type, right: &Type) -> Result<Type, TypeErrorKind> {
     match (left.unit(), right.unit()) {
         (Some(left_unit), Some(right_unit)) if left_unit != right_unit => {
@@ -1219,6 +1276,17 @@ fn same_unit(operation: &'static str, left: &Type, right: &Type) -> Result<Type,
                 operation,
                 left: left_unit,
                 right: right_unit,
+            })
+        }
+        // Added and subtracted units are combined by `summed`.
+        (Some(left_unit), Some(right_unit)) if !matches!(operation, "adds" | "subtracts") => {
+            let unit = left_unit
+                .compared(&right_unit)
+                .map_err(TypeErrorKind::Undefined)?;
+            Ok(match join(left, right) {
+                Some(Type::Number(_)) => Type::Number(unit),
+                Some(joined) => joined,
+                None => Type::Any,
             })
         }
         _ => Ok(match (left, right) {
@@ -1260,7 +1328,10 @@ fn comparable(
                 left,
                 right,
             }),
-            (Some(_), Some(_)) => Ok(()),
+            (Some(left), Some(right)) => left
+                .compared(&right)
+                .map(drop)
+                .map_err(TypeErrorKind::Undefined),
             _ => match (left, right) {
                 (T::Boolean, T::Boolean) if matches!(ordered, C::Equals | C::NotEquals) => Ok(()),
                 (T::Date, T::Date)

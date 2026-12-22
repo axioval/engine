@@ -1663,3 +1663,48 @@ fn argmax_is_typed_by_its_value_and_ranks_by_a_number() {
     let error = check(&expression(filtered), "v", &Environment).unwrap_err();
     assert_eq!(error.path, "v.argmin.where");
 }
+
+/// What the type checker cannot see, a temperature known only when read,
+/// is refused when evaluated: a limit in degrees Celsius is never compared
+/// with a difference, nor added or scaled.
+#[test]
+fn a_celsius_literal_is_never_taken_for_a_difference() {
+    let kelvin = |value: f64| Value::Number {
+        value: Interval::point(value),
+        unit: axioval_engine::expression::parse_unit("K").unwrap().1,
+    };
+    let mut context = Context::default();
+    context.parameters.insert("inner".into(), kelvin(293.15));
+    context.parameters.insert("outer".into(), kelvin(263.15));
+    let literal = |value: f64, unit: &str| json!({"kind": "literal", "value": {"type": "quantity", "value": value, "unit": unit}});
+    let compared = |left: &serde_json::Value, right: &serde_json::Value| json!({"kind": "compare", "operator": "lessThanOrEquals", "left": left, "right": right});
+    let (inner, outer) = (parameter("inner"), parameter("outer"));
+    let spread = json!({"kind": "subtract", "left": inner, "right": outer});
+    let mut outcome = |node: serde_json::Value| {
+        evaluate(&expression(node), "v", &mut context)
+            .outcome
+            .map_err(|why| why.reason)
+    };
+    let yes = Ok(Value::Boolean(true));
+    assert_eq!(outcome(compared(&inner, &literal(20.0, "°C"))), yes);
+    assert_eq!(outcome(compared(&spread, &literal(30.0, "K"))), yes);
+    // 20 °C and the 30 K between the rooms.
+    let raised = json!({"kind": "add", "left": literal(-10.0, "°C"), "right": spread});
+    assert_eq!(outcome(compared(&inner, &raised)), yes);
+    // 30 °C would be 303.15 K, and the comparison hold for every room.
+    for refused in [
+        compared(&spread, &literal(30.0, "°C")),
+        json!({"kind": "max", "operands": [spread, literal(5.0, "°C")]}),
+        json!({"kind": "add", "left": inner, "right": literal(5.0, "°C")}),
+        json!({"kind": "divide", "left": literal(20.0, "°C"), "right": inner}),
+        json!({"kind": "negate", "operand": literal(20.0, "°C")}),
+        json!({"kind": "floor", "operand": literal(20.5, "°C")}),
+        json!({"kind": "inUnit", "operand": inner, "unit": "°C"}),
+    ] {
+        let why = outcome(refused.clone()).unwrap_err();
+        assert!(
+            matches!(&why, Reason::Mismatch(why) if why.contains("`K`")),
+            "{refused}: {why:?}"
+        );
+    }
+}

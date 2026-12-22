@@ -169,14 +169,17 @@ fn numbers(members: &[Member]) -> Result<Numbers, Failure> {
             Err(why) => return Err(Failure::Member(why.clone())),
             Ok(Value::Null) => continue,
             Ok(Value::Number { value, unit: own }) => {
-                match &unit {
+                unit = Some(match &unit {
                     Some(unit) if unit != own => {
                         return Err(Failure::Here(Reason::Mismatch(format!(
                             "the members' values are in {unit} and {own}, which differ"
                         ))));
                     }
-                    _ => unit = Some(own.clone()),
-                }
+                    Some(unit) => unit
+                        .compared(own)
+                        .map_err(|why| Failure::Here(Reason::Mismatch(why)))?,
+                    None => own.clone(),
+                });
                 *value
             }
             Ok(other) => {
@@ -224,6 +227,10 @@ fn numeric(
             Ok(Value::Null)
         };
     };
+    if function == F::Sum {
+        unit.scaled()
+            .map_err(|why| Failure::Here(Reason::Mismatch(why)))?;
+    }
     let overflow = |_| Failure::Here(Reason::Overflow);
     let value = match function {
         F::Sum => {

@@ -541,6 +541,34 @@
         ]
       },
       {
+        "symbol": "°C",
+        "aliases": [
+          "degC"
+        ],
+        "scale": 1.0,
+        "offset": 273.15,
+        "exponents": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        "label": [
+          {
+            "language": "en",
+            "text": "degree Celsius"
+          },
+          {
+            "language": "de",
+            "text": "Grad Celsius"
+          }
+        ]
+      },
+      {
         "symbol": "mol",
         "scale": 1.0,
         "exponents": [

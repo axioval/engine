@@ -14,7 +14,7 @@ use crate::EngineError;
 use crate::concepts::ConceptCatalog;
 use crate::expression::{
     CatalogueTypes, Type, TypeEnvironment, Unit, catalogue_column, check, check_as, measured_type,
-    parse_unit,
+    parse_unit, parse_whole_unit,
 };
 
 /// The types an expression of one rule may read: the vocabulary's
@@ -129,9 +129,10 @@ pub(crate) fn catalogue_types(
                 .filter_map(|column| {
                     let found = match column.kind {
                         ColumnKind::Quantity => Type::Number(
-                            parse_unit(column.unit.as_deref().unwrap_or_default())
+                            parse_whole_unit(column.unit.as_deref().unwrap_or_default())
                                 .ok()?
-                                .1,
+                                .unit()
+                                .clone(),
                         ),
                         kind => column_kind_type(kind)?,
                     };
@@ -244,7 +245,11 @@ fn dimension_unit(dimension: Option<&str>) -> Option<Unit> {
         _ => None,
     };
     named.map_or_else(
-        || parse_unit(dimension).ok().map(|(_, unit)| unit),
+        || {
+            parse_whole_unit(dimension)
+                .ok()
+                .map(|written| written.unit().clone().dimensional())
+        },
         |named| Some(Unit::of(Some(named))),
     )
 }
@@ -290,9 +295,9 @@ pub(crate) fn value_type(value: &ParameterValue) -> Option<Type> {
         ParameterValue::Boolean { .. } => Type::Boolean,
         ParameterValue::Integer { .. } => Type::Integer,
         ParameterValue::Number { .. } => Type::NUMBER,
-        ParameterValue::Quantity { unit, .. } => {
-            Type::Number(parse_unit(unit).map_or(Unit::NONE, |(_, unit)| unit))
-        }
+        ParameterValue::Quantity { unit, .. } => Type::Number(
+            parse_whole_unit(unit).map_or(Unit::NONE, |written| written.unit().clone()),
+        ),
         ParameterValue::String { .. } => Type::Text,
         ParameterValue::Enum { value } => Type::Enum(Some(vec![value.clone()])),
         ParameterValue::Date { .. } => Type::Date,

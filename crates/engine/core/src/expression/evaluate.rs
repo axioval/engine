@@ -28,7 +28,7 @@ use axioval_ir::{
 };
 
 use super::interval::{Interval, IntervalFailure};
-use super::unit::{Unit, parse_unit};
+use super::unit::{Unit, parse_unit, parse_whole_unit};
 
 /// One value of an expression.
 #[derive(Clone, Debug, PartialEq)]
@@ -84,14 +84,14 @@ impl Value {
             ScalarValue::Integer { value } => Self::integer(*value),
             ScalarValue::Number { value } => Self::number(*value),
             ScalarValue::Quantity { value, unit } => {
-                let (scale, unit) = parse_unit(unit)?;
-                let coherent = coherent(*value, scale);
+                let written = parse_whole_unit(unit)?;
+                let coherent = written.coherent(*value);
                 if !coherent.is_finite() {
                     return Err(format!("`{value}` overflows in coherent units"));
                 }
                 Self::Number {
                     value: Interval::point(coherent),
-                    unit,
+                    unit: written.unit().clone(),
                 }
             }
             ScalarValue::String { value } => Self::Text(value.clone()),
@@ -172,13 +172,6 @@ impl Value {
             Self::DateTime(_) => "a date-time",
         }
     }
-}
-
-/// A stated quantity in coherent units: the double nearest the decimal it
-/// states, as a source states its values ([`crate::decimal::coherent`]), so
-/// `30 mm` is the same double as `0.030 m`.
-fn coherent(value: f64, scale: f64) -> f64 {
-    crate::decimal::coherent(value, scale)
 }
 
 impl fmt::Display for Value {
@@ -1259,6 +1252,7 @@ impl Evaluator<'_> {
                 if values.iter().any(|value| value == &Ok(Value::Null)) {
                     return Ok(Value::Null);
                 }
+                let mismatched = |why| here(Reason::Mismatch(why));
                 let mut result: Option<(Interval, Unit)> = None;
                 for value in values {
                     let (value, unit) = number(&value?).map_err(here)?;
@@ -1275,7 +1269,7 @@ impl Evaluator<'_> {
                             } else {
                                 current.max(value)
                             };
-                            (next, own)
+                            (next, own.compared(&unit).map_err(mismatched)?)
                         }
                     });
                 }
@@ -1296,6 +1290,7 @@ impl Evaluator<'_> {
                         "it rounds {unit} to a step of {step_unit}, which differ"
                     ))));
                 }
+                rounded(&unit, &step_unit).map_err(here)?;
                 let value = value
                     .round_to(step)
                     .map_err(|failure| here(interval_reason(failure)))?;
@@ -1310,6 +1305,7 @@ impl Evaluator<'_> {
                         return Ok(Value::Null);
                     }
                     let (value, unit) = number(&value).map_err(here)?;
+                    rounded(&unit, &unit).map_err(here)?;
                     let value = if upward { value.ceil() } else { value.floor() };
                     return Ok(Value::Number { value, unit });
                 };
@@ -1326,6 +1322,7 @@ impl Evaluator<'_> {
                         "it rounds {unit} {direction} to a step of {step_unit}, which differ"
                     ))));
                 }
+                rounded(&unit, &step_unit).map_err(here)?;
                 let value = if upward {
                     value.ceil_to(step)
                 } else {
@@ -1823,6 +1820,14 @@ fn number(value: &Value) -> Result<(Interval, Unit), Reason> {
     }
 }
 
+/// Refuses rounding a value of `unit` to a step of `step` where either is
+/// no number of steps ([`Unit::scaled`]).
+fn rounded(unit: &Unit, step: &Unit) -> Result<(), Reason> {
+    unit.scaled()
+        .and_then(|()| step.scaled())
+        .map_err(Reason::Mismatch)
+}
+
 fn arithmetic(expression: &Expression, left: &Value, right: &Value) -> Result<Value, Reason> {
     let (left, left_unit) = number(left)?;
     let (right, right_unit) = number(right)?;
@@ -1837,8 +1842,14 @@ fn arithmetic(expression: &Expression, left: &Value, right: &Value) -> Result<Va
         }
     };
     let (value, unit) = match expression {
-        Expression::Add { .. } => (left.plus(right), same()?),
-        Expression::Subtract { .. } => (left.minus(right), same()?),
+        Expression::Add { .. } => (
+            left.plus(right),
+            same()?.added(&right_unit).map_err(Reason::Mismatch)?,
+        ),
+        Expression::Subtract { .. } => (
+            left.minus(right),
+            same()?.subtracted(&right_unit).map_err(Reason::Mismatch)?,
+        ),
         Expression::Multiply { .. } => (
             left.times(right),
             left_unit.times(&right_unit, 1).map_err(Reason::Mismatch)?,
@@ -1874,7 +1885,10 @@ fn unary(expression: &Expression, value: Interval, unit: &Unit) -> Result<Value,
         unit: unit.clone(),
     };
     Ok(match expression {
-        Expression::Negate { .. } => same(value.negate()),
+        Expression::Negate { .. } => {
+            unit.scaled().map_err(Reason::Mismatch)?;
+            same(value.negate())
+        }
         Expression::Abs { .. } => same(value.abs()),
         Expression::Sqrt { .. } => Value::Number {
             value: value.sqrt().map_err(interval_reason)?,
@@ -2031,6 +2045,7 @@ fn decided(
                     operator_name(operator)
                 )));
             }
+            left_unit.compared(right_unit).map_err(Reason::Mismatch)?;
             shared::numbers(
                 order,
                 (left_value.lower, left_value.upper),

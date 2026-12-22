@@ -736,6 +736,7 @@ A type error names its kind and path:
 | `UnitMismatch` | a length compared with a plain number |
 | `Mismatch` | a truth compared with a date |
 | `NoSquareRoot` | `sqrt` of a volume |
+| `Undefined` | a temperature in `°C` compared with a difference ([Temperatures](#temperatures)) |
 | `InvalidUnit`, `InvalidPattern` | a literal `parsec`, a `matches` pattern that does not compile |
 | `Expected` | a requirement that is a quantity |
 
@@ -782,6 +783,29 @@ symbol and an exponent of zero are refused too, as are two different
 currencies in one unit. The [text form](#text-form) reads no parenthesis
 in a number's unit, since `(` there groups an expression: write a unit
 there without one (`0.04 W/m·K`).
+
+### Temperatures
+
+A value may be stated in degrees Celsius, `°C` or `degC` in ASCII, wherever
+a unit is a value's whole unit: a quantity literal (a parameter's too), a
+table cell, a catalogue column, a zone's value (`expression::parse_whole_unit`).
+It is read in kelvin with the offset, as the IFC adapter reads a model's:
+`20 °C` is `293.15 K`, to the double.
+
+`°C` is no scale, so it is refused, naming `K`, in a compound unit
+(`W/(m²·°C)`), in a power, in `inUnit` and as a takeoff column's unit. And
+since `5 °C` is `278.15 K`, never five degrees more or less, a temperature
+stated in `°C` is refused where a difference may be meant:
+
+| Operation | With a temperature in `°C` |
+| --- | --- |
+| `compare`, `between`, `oneOf`, `min`, `max`, `if`, `coalesce`, table and catalogue keys | with a temperature; refused with what a subtraction leaves |
+| `subtract` | a difference in kelvin; refused from a difference |
+| `add` | only to what a subtraction leaves |
+| `multiply`, `divide`, `negate`, `round`, `floor`, `ceil`, a `sum` over members | refused |
+
+The type checker refuses what it can type, the evaluator the rest. State a
+difference in `K`: `|T₁ − T₂| ≤ 5 K`, and a limit on `T − 5 K` in kelvin.
 
 ### Light
 

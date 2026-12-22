@@ -428,3 +428,136 @@ fn an_illuminance_limit_is_written_in_lux() {
         open(&output)
     );
 }
+
+/// A room stating a temperature of `value` in the project's unit, degrees
+/// Celsius.
+fn warm_room(value: &str) -> String {
+    room(
+        "Temperature",
+        &format!("IFCTHERMODYNAMICTEMPERATUREMEASURE({value})"),
+        &["IFCSIUNIT(*,.THERMODYNAMICTEMPERATUREUNIT.,$,.DEGREE_CELSIUS.)"],
+    )
+}
+
+fn temperature_definitions() -> Value {
+    definitions(
+        "IfcSpace",
+        &[("ex:temperature", "Temperature", "quantity")],
+        &requirement(),
+    )
+}
+
+#[test]
+fn a_temperature_limit_is_written_in_degrees_celsius() {
+    let case = Case::new("celsius");
+    let definitions = temperature_definitions();
+    let rules: Vec<Value> = [
+        ("in-celsius", "greaterThanOrEquals", 18.0, "°C"),
+        ("in-ascii", "greaterThanOrEquals", 18.0, "degC"),
+        ("in-kelvin", "greaterThanOrEquals", 291.15, "K"),
+        ("equal", "equals", 20.0, "°C"),
+        ("too-warm", "lessThanOrEquals", 19.9, "°C"),
+    ]
+    .into_iter()
+    .map(|(id, operator, limit, unit)| {
+        expression_rule(
+            id,
+            &compared(operator, "ex:temperature", &quantity(limit, unit)),
+        )
+    })
+    .collect();
+    let output = case.check(&warm_room("20."), &definitions, &rules);
+    assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
+    // By rule id: equal, in-ascii, in-celsius, in-kelvin, too-warm.
+    assert_eq!(
+        statuses(&output),
+        ["passed", "passed", "passed", "passed", "failed"]
+    );
+    assert!(first_finding(&output).contains("293.15 K"));
+    // On the limit it holds, a hundredth of a degree below it does not.
+    for (stated, status) in [("18.", "passed"), ("17.99", "failed")] {
+        let output = case.check(&warm_room(stated), &definitions, &rules[..1]);
+        assert_eq!(statuses(&output), [status]);
+    }
+}
+
+#[test]
+fn degrees_celsius_are_refused_wherever_the_offset_would_be_lost() {
+    let case = Case::new("celsius-refused");
+    let definitions = temperature_definitions();
+    let temperature = json!({
+        "kind": "property", "propertySet": "ex:room-data", "property": "ex:temperature",
+    });
+    let literal =
+        |value: f64, unit: &str| json!({"kind": "literal", "value": quantity(value, unit)});
+    let less = |left: &Value, right: &Value| {
+        json!({
+            "kind": "compare", "operator": "lessThanOrEquals", "left": left, "right": right,
+        })
+    };
+    let spread = json!({
+        "kind": "abs",
+        "operand": {"kind": "subtract", "left": temperature, "right": literal(20.0, "°C")},
+    });
+    let kelvin = literal(5.0, "K");
+    for (requirement, expected) in [
+        (
+            less(&temperature, &literal(5.0, "W/(m²·°C)")),
+            "`°C` has an offset",
+        ),
+        (
+            less(&temperature, &literal(5.0, "degC²")),
+            "`degC` has an offset",
+        ),
+        (
+            less(
+                &json!({"kind": "inUnit", "unit": "°C", "operand": temperature}),
+                &literal(20.0, "°C"),
+            ),
+            "`°C` has an offset",
+        ),
+        (
+            less(&spread, &literal(5.0, "°C")),
+            "is compared with what a subtraction leaves",
+        ),
+        (
+            less(
+                &json!({"kind": "add", "left": temperature, "right": literal(5.0, "°C")}),
+                &literal(300.0, "K"),
+            ),
+            "is no amount to add",
+        ),
+        (
+            less(
+                &json!({
+                    "kind": "multiply", "left": literal(20.0, "°C"),
+                    "right": {"kind": "literal", "value": {"type": "number", "value": 2}},
+                }),
+                &kelvin,
+            ),
+            "is not scaled",
+        ),
+        (
+            less(
+                &json!({"kind": "round", "operand": temperature, "step": literal(1.0, "°C")}),
+                &kelvin,
+            ),
+            "is not scaled, summed or rounded",
+        ),
+    ] {
+        let output = case.validate(&definitions, &[expression_rule("refused", &requirement)]);
+        assert_eq!(output.status.code(), Some(1), "{requirement}");
+        let refused = stderr(&output);
+        assert!(
+            refused.contains(expected) && refused.contains("`K`"),
+            "{refused}"
+        );
+    }
+    // The difference itself is right, stated in kelvin.
+    let output = case.check(
+        &warm_room("23.5"),
+        &definitions,
+        &[expression_rule("spread", &less(&spread, &kelvin))],
+    );
+    assert_eq!(statuses(&output), ["passed"], "{}", stderr(&output));
+}

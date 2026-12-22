@@ -58,6 +58,13 @@ pub(crate) fn read(
                 ))
             })?);
         }
+        for (axis, cell) in axes.iter().zip(&row_keys) {
+            if let (Value::Number { unit, .. }, Value::Number { unit: own, .. }) = (axis.key, cell)
+                && unit == own
+            {
+                unit.compared(own).map_err(Reason::Mismatch)?;
+            }
+        }
         keys.push(row_keys);
     }
     let mut grid = Grid {
@@ -258,6 +265,7 @@ impl Grid<'_> {
                 self.column, self.table
             )));
         }
+        let unit = start_unit.compared(&end_unit).map_err(Reason::Mismatch)?;
         // start + (point − low) ÷ (high − low) × (end − start)
         let (point, low, high) = (
             Interval::point(point),
@@ -270,10 +278,7 @@ impl Grid<'_> {
             .and_then(|share| share.times(end.minus(start)?))
             .and_then(|rise| start.plus(rise))
             .map_err(interval_reason)?;
-        Ok(Value::Number {
-            value,
-            unit: start_unit,
-        })
+        Ok(Value::Number { value, unit })
     }
 
     /// The `column` cell of the one row left at a grid point.

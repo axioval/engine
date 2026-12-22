@@ -17,6 +17,15 @@ All notable changes are documented here. This project follows Semantic Versionin
 - `FacadeFace::with_undecided_by` and `undecided_by` name the unmeasured
   objects that leave open whether a face looks outside
   ([#507](https://github.com/axioval/engine/issues/507)).
+- A quantity literal, a table cell and a catalogue column may be stated in
+  `°C` (`degC` in ASCII), read in kelvin with the offset, so `18 °C`
+  compares with a temperature however a model states it. In a compound
+  unit, a power or `inUnit`, and where a difference may be meant (`5 °C`
+  beside `T₁ − T₂`, added or scaled), it is refused naming `K`. A model's
+  degrees Celsius read as the double their kelvins are written as.
+  **Breaking** for code matching `TypeErrorKind` exhaustively (new variant
+  `Undefined`) or building a `UnitSymbol` (new field `offset`)
+  ([#499](https://github.com/axioval/engine/issues/499)).
 - `lx` and `lm` are unit symbols, so a rule states an illuminance limit as
   `300 lx` or `300 lm/m²`, and `inUnit` restates one in `lx`. The steradian
   counts as 1, so an illuminance and a luminance stay one dimension

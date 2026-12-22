@@ -551,3 +551,51 @@ fn two_key_lookups_are_typed_by_their_columns_and_keys() {
     assert_eq!(error.path, "v.lookup2.rowKey");
     assert!(matches!(error.kind, TypeErrorKind::Expected { .. }));
 }
+
+fn degrees(value: f64, unit: &str) -> ParameterValue {
+    ParameterValue::Quantity {
+        value,
+        unit: unit.into(),
+    }
+}
+
+fn kelvin(value: f64) -> Value {
+    Value::from_literal(&axioval_ir::contract::ScalarValue::Quantity {
+        value,
+        unit: "K".into(),
+    })
+    .unwrap()
+}
+
+/// Cells in degrees Celsius are kelvins, as keys and as values, beside
+/// cells in kelvin; a key that is a difference matches none of them.
+#[test]
+fn table_cells_in_degrees_celsius_read_with_their_offset() {
+    let rows = vec![
+        row(&[
+            ("key", degrees(-10.0, "°C")),
+            ("value", degrees(60.0, "degC")),
+        ]),
+        row(&[
+            ("key", degrees(283.15, "K")),
+            ("value", degrees(40.0, "°C")),
+        ]),
+    ];
+    assert_eq!(at(rows.clone(), kelvin(263.15), false), Ok(kelvin(333.15)));
+    assert_eq!(at(rows.clone(), kelvin(283.15), false), Ok(kelvin(313.15)));
+    let half = at(rows.clone(), kelvin(273.15), false).unwrap();
+    assert!((interval(&half).lower - 323.15).abs() < 1e-9, "{half}");
+    // The key is a difference: 283.15 K less 10 K is one to the engine.
+    let mut context = Context::default();
+    context.tables.insert("t".into(), rows);
+    context.parameters.insert("k".into(), kelvin(283.15));
+    let less = json!({"kind": "subtract", "left": key(), "right":
+        {"kind": "literal", "value": {"type": "quantity", "value": 10.0, "unit": "K"}}});
+    let refused = evaluate(&interpolate(&less, false), "v", &mut context)
+        .outcome
+        .unwrap_err();
+    assert!(
+        matches!(&refused.reason, Reason::Mismatch(why) if why.contains("state the limit in `K`")),
+        "{refused}"
+    );
+}

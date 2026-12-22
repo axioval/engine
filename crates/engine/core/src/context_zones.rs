@@ -944,8 +944,8 @@ fn stated_quantity(
     use axioval_ir::measured::{ZONE_ANGLES, ZONE_LENGTHS, ZONE_NUMBERS};
     let refuse = |why: &str| format!("its value `{key}` {why}");
     let dimension = |unit: &str| {
-        crate::expression::parse_unit(unit)
-            .map(|(_, unit)| unit)
+        crate::expression::parse_whole_unit(unit)
+            .map(|written| written.unit().clone())
             .map_err(|why| refuse(&format!("states the unit `{unit}`: {why}")))
     };
     let (Some(number), Some(Value::String(unit)), 2) = (

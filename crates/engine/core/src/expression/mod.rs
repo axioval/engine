@@ -27,4 +27,4 @@ pub use types::{
     CatalogueTypes, DeclaredTypes, Type, TypeEnvironment, TypeError, TypeErrorKind,
     catalogue_column, check, check_as, measured_type,
 };
-pub use unit::{UNIT_SYMBOLS, Unit, UnitSymbol, parse_unit};
+pub use unit::{UNIT_SYMBOLS, Unit, UnitSymbol, WrittenUnit, parse_unit, parse_whole_unit};

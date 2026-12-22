@@ -131,7 +131,9 @@ fn agreed(members: &[Ranked], chosen: &[usize]) -> Result<Value, Failure> {
                 }
                 Value::Number {
                     value: held.hull(*value),
-                    unit,
+                    unit: unit
+                        .compared(own)
+                        .map_err(|why| Failure::Here(Reason::Mismatch(why)))?,
                 }
             }
             (Some(held), value) if held == *value => held,

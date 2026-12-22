@@ -30,7 +30,7 @@ use axioval_ir::contract::{
 };
 use axioval_ir::{Evidence, SourceId};
 
-use crate::expression::{Leaf, Value, parse_unit};
+use crate::expression::{Leaf, Value, parse_whole_unit};
 
 /// The locator prefix of a catalogue value's evidence:
 /// `axioval:catalogue;id=<id>;version=<version>;sha256=<digest>#entry=<key>`
@@ -162,7 +162,7 @@ pub(crate) fn check_definition(id: &str, definition: &CatalogueDefinition) -> Re
             ));
         }
         if let Some(unit) = &column.unit {
-            parse_unit(unit).map_err(|why| format!("its column `{}`: {why}", column.id))?;
+            parse_whole_unit(unit).map_err(|why| format!("its column `{}`: {why}", column.id))?;
         }
     }
     if let Some(results) = &definition.results {
@@ -204,10 +204,10 @@ fn check_ranges(definition: &CatalogueDefinition, ranges: &CatalogueRanges) -> R
             from.id
         ));
     }
-    let unit = |column: &TableFileColumn| column.unit.as_deref().map(parse_unit);
+    let unit = |column: &TableFileColumn| column.unit.as_deref().map(parse_whole_unit);
     let same = match (unit(from), unit(to)) {
         (None, None) => from.kind == to.kind,
-        (Some(Ok((_, from_unit))), Some(Ok((_, to_unit)))) => from_unit == to_unit,
+        (Some(Ok(from_unit)), Some(Ok(to_unit))) => from_unit.unit() == to_unit.unit(),
         _ => false,
     };
     if !same {
@@ -260,8 +260,23 @@ fn range_unit(definition: &CatalogueDefinition) -> Result<crate::expression::Uni
         })
         .and_then(|column| column.unit.as_deref())
         .map_or(Ok(crate::expression::Unit::NONE), |unit| {
-            parse_unit(unit).map(|(_, unit)| unit)
+            parse_whole_unit(unit).map(|written| written.unit().clone())
         })
+}
+
+/// Whether a position of `unit` may be looked up in the catalogue's
+/// ranges, or why not, worded before the position.
+fn positioned(
+    definition: &CatalogueDefinition,
+    unit: &crate::expression::Unit,
+) -> Result<(), String> {
+    match range_unit(definition) {
+        Ok(own) if own == *unit => own
+            .compared(unit)
+            .map(drop)
+            .map_err(|why| format!("states its ranges in `°C` ({why}), so it is not read at")),
+        _ => Err("states its ranges in another unit than".into()),
+    }
 }
 
 /// The `column` value of an entry's `row` of `catalogue`: `null` for an
@@ -562,9 +577,9 @@ fn cell_fits(column: &TableFileColumn, cell: &ParameterValue) -> Result<(), Stri
         | (ColumnKind::Date, ParameterValue::Date { .. })
         | (ColumnKind::DateTime, ParameterValue::DateTime { .. }) => true,
         (ColumnKind::Quantity, ParameterValue::Quantity { unit, .. }) => {
-            let declared = column.unit.as_deref().map(parse_unit);
-            match (declared, parse_unit(unit)) {
-                (Some(Ok((_, declared))), Ok((_, stated))) => declared == stated,
+            let declared = column.unit.as_deref().map(parse_whole_unit);
+            match (declared, parse_whole_unit(unit)) {
+                (Some(Ok(declared)), Ok(stated)) => declared.unit() == stated.unit(),
                 _ => false,
             }
         }
@@ -859,10 +874,8 @@ impl Catalogues {
                 at.kind()
             ));
         };
-        if range_unit(definition).as_ref() != Ok(unit) {
-            return Leaf::unreadable(format!(
-                "catalogue `{catalogue}` states its ranges in another unit than {at}"
-            ));
+        if let Err(why) = positioned(definition, unit) {
+            return Leaf::unreadable(format!("catalogue `{catalogue}` {why} {at}"));
         }
         let reached: Vec<&Range> = stated
             .iter()
@@ -1039,6 +1052,30 @@ mod tests {
         catalogues
     }
 
+    /// A column in degrees Celsius reads in kelvin, and its cells may be
+    /// stated in either.
+    #[test]
+    fn a_column_in_degrees_celsius_reads_with_its_offset() {
+        let mut definition = definition();
+        definition.columns[1].unit = Some("°C".into());
+        check_definition("materials", &definition).unwrap();
+        let supplied = SuppliedCatalogue::read(
+            &definition,
+            "name,λ,density\nex-clay-brick,90,1800\n".as_bytes(),
+            "m.csv",
+            None,
+            None,
+        )
+        .unwrap();
+        let mut catalogues = Catalogues::declared(std::slice::from_ref(&definition));
+        catalogues.supply("materials", supplied).unwrap();
+        let leaf = catalogues.read("materials", "ex-clay-brick", "lambda", &source());
+        assert_eq!(leaf.value.unwrap().to_string(), "363.15 K");
+        definition.columns[1].unit = Some("W/°C".into());
+        let refused = check_definition("materials", &definition).unwrap_err();
+        assert!(refused.contains("write `K`"), "{refused}");
+    }
+
     #[test]
     fn an_entry_is_read_by_its_key_with_its_provenance() {
         let catalogues = catalogue(
@@ -1049,7 +1086,13 @@ mod tests {
             panic!("{leaf:?}");
         };
         assert!((value.lower - 0.035).abs() < 1e-12 && value.is_point());
-        assert_eq!(unit.to_string(), parse_unit("W/m·K").unwrap().1.to_string());
+        assert_eq!(
+            unit.to_string(),
+            crate::expression::parse_unit("W/m·K")
+                .unwrap()
+                .1
+                .to_string()
+        );
         let digest = crate::table_files::sha256_hex(
             b"name,\xce\xbb,density\nex-clay-brick,0.81,1800\nex-foam-board,0.035,\nex-wood-fibre,,160\n",
         );
@@ -1373,7 +1416,7 @@ mod tests {
     fn metres(lower: f64, upper: f64) -> Value {
         Value::Number {
             value: crate::expression::Interval { lower, upper },
-            unit: parse_unit("m").unwrap().1,
+            unit: crate::expression::parse_unit("m").unwrap().1,
         }
     }
 

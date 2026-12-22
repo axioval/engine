@@ -27,7 +27,7 @@ use axioval_ir::contract::{
     Branch, Expression, ExpressionComparison, MAX_EXPRESSION_DEPTH, ScalarValue,
 };
 
-use super::unit::parse_unit;
+use super::unit::parse_whole_unit;
 
 /// The longest text accepted, in characters.
 pub const MAX_TEXT_LENGTH: usize = 1000;
@@ -140,7 +140,7 @@ fn tokens(text: &str) -> Result<Vec<Token>, String> {
                 None
             } else {
                 let unit: String = characters[unit_start..at].iter().collect();
-                if parse_unit(&unit).is_ok() {
+                if parse_whole_unit(&unit).is_ok() {
                     Some(unit)
                 } else {
                     // Not a unit (a keyword such as `or`, or a misspelt

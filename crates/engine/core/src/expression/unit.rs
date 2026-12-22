@@ -13,25 +13,83 @@ const BASES: [&str; 8] = ["m", "kg", "s", "A", "K", "mol", "cd", "rad"];
 /// The radian's place in [`BASES`].
 const RADIAN: usize = 7;
 
+/// The kelvin's place in [`BASES`].
+const KELVIN: usize = 4;
+
 /// A unit: exponents of the SI base units and the radian, and of at most
 /// one currency.
-#[derive(Clone, Debug, PartialEq, Eq)]
+///
+/// A value in kelvin also carries how it was come by: a temperature stated
+/// in a unit with an offset (`20 °C`) is a point on the scale, and what a
+/// subtraction leaves is a difference of two. Both are of the unit `K`, and
+/// equal units compare equal whichever they carry, but the operations that
+/// would take one for the other (comparing, adding, subtracting, scaling)
+/// refuse, naming `K`: `5 °C` read
+/// as a difference would be 273.15 K wrong.
+#[derive(Clone, Debug)]
 pub struct Unit {
     exponents: [i8; 8],
-    currency: Option<(String, i8)>,
+    currency: Option<(Code, i8)>,
+    reading: Reading,
 }
+
+/// A currency's three capital letters.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Code([u8; 3]);
+
+impl Code {
+    /// The code `text` writes, if it is three capital letters.
+    fn parse(text: &str) -> Option<Self> {
+        let letters: [u8; 3] = text.as_bytes().try_into().ok()?;
+        letters
+            .iter()
+            .all(u8::is_ascii_uppercase)
+            .then_some(Self(letters))
+    }
+}
+
+impl std::fmt::Display for Code {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0
+            .iter()
+            .try_for_each(|letter| write!(f, "{}", char::from(*letter)))
+    }
+}
+
+/// How a value in kelvin was come by; [`Reading::Stated`] in any other unit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Reading {
+    /// As stated, in kelvin or by a source: a temperature or a difference.
+    Stated,
+    /// Stated in a unit with an offset: a temperature.
+    Point,
+    /// Left by a subtraction: a difference of temperatures, or a
+    /// temperature less a difference; no one can tell.
+    Difference,
+}
+
+impl PartialEq for Unit {
+    /// The same base units and currency, however the values were come by.
+    fn eq(&self, other: &Self) -> bool {
+        self.exponents == other.exponents && self.currency == other.currency
+    }
+}
+
+impl Eq for Unit {}
 
 impl Unit {
     /// A plain number.
     pub const NONE: Self = Self {
         exponents: [0; 8],
         currency: None,
+        reading: Reading::Stated,
     };
 
     /// The radian, the unit of a plane angle.
     pub const RADIAN: Self = Self {
         exponents: [0, 0, 0, 0, 0, 0, 0, 1],
         currency: None,
+        reading: Reading::Stated,
     };
 
     /// Whether it is a plain number's: no base unit and no currency.
@@ -52,12 +110,13 @@ impl Unit {
         }
         let currency = match &self.currency {
             None => None,
-            Some((code, exponent)) if exponent % 2 == 0 => Some((code.clone(), exponent / 2)),
+            Some((code, exponent)) if exponent % 2 == 0 => Some((*code, exponent / 2)),
             Some(_) => return None,
         };
         Some(Self {
             exponents,
             currency,
+            reading: Reading::Stated,
         })
     }
 
@@ -77,6 +136,7 @@ impl Unit {
         Self {
             exponents,
             currency: None,
+            reading: Reading::Stated,
         }
     }
 
@@ -113,12 +173,115 @@ impl Unit {
         self.currency.is_some()
     }
 
+    /// The unit however its value was come by: what a declaration of a
+    /// dimension, not a value, states.
+    #[must_use]
+    pub(crate) fn dimensional(self) -> Self {
+        Self {
+            reading: Reading::Stated,
+            ..self
+        }
+    }
+
+    fn reading(&self, reading: Reading) -> Self {
+        Self {
+            reading,
+            ..self.clone()
+        }
+    }
+
+    /// This unit where values of it and of the equal unit `other` are
+    /// compared, or one of them is taken.
+    ///
+    /// # Errors
+    ///
+    /// A temperature stated with an offset beside a difference.
+    pub(crate) fn compared(&self, other: &Self) -> Result<Self, String> {
+        match (self.reading, other.reading) {
+            (Reading::Point, Reading::Difference) | (Reading::Difference, Reading::Point) => {
+                Err(format!(
+                    "a temperature stated in {OFFSET} is compared with what a subtraction \
+                     leaves, which may be a difference of temperatures; state the limit in `K`"
+                ))
+            }
+            (Reading::Stated, reading) | (reading, _) => Ok(self.reading(reading)),
+        }
+    }
+
+    /// This unit where a value of the equal unit `other` is added.
+    ///
+    /// # Errors
+    ///
+    /// A temperature stated with an offset added to anything but a
+    /// difference: the amount added is a difference, stated in `K`.
+    pub(crate) fn added(&self, other: &Self) -> Result<Self, String> {
+        use Reading::{Difference, Point, Stated};
+        let reading = match (self.reading, other.reading) {
+            (Point, Difference) | (Difference, Point) => Point,
+            (Point, _) | (_, Point) => {
+                return Err(format!(
+                    "a temperature stated in {OFFSET} is no amount to add; state both in `K`"
+                ));
+            }
+            (Difference, Difference) => Difference,
+            _ => Stated,
+        };
+        Ok(self.reading(reading))
+    }
+
+    /// This unit where a value of the equal unit `other` is subtracted.
+    ///
+    /// # Errors
+    ///
+    /// A temperature stated with an offset subtracted from a difference.
+    pub(crate) fn subtracted(&self, other: &Self) -> Result<Self, String> {
+        use Reading::{Difference, Point, Stated};
+        let reading = match (self.reading, other.reading) {
+            (Difference, Point) => {
+                return Err(format!(
+                    "a temperature stated in {OFFSET} is subtracted from a difference of \
+                     temperatures; state the amount in `K`"
+                ));
+            }
+            (reading @ (Point | Stated), Difference) => reading,
+            _ if self.is_kelvin() => Difference,
+            _ => Stated,
+        };
+        Ok(self.reading(reading))
+    }
+
+    /// Refuses a value of this unit in a product, a quotient, a sum over
+    /// members, a negation or a rounding, whose outcome depends on where
+    /// the scale has its zero.
+    ///
+    /// # Errors
+    ///
+    /// A temperature stated with an offset.
+    pub(crate) fn scaled(&self) -> Result<(), String> {
+        if self.reading == Reading::Point {
+            return Err(format!(
+                "a temperature stated in {OFFSET} is not scaled, summed or rounded, since its \
+                 zero is not the kelvin's; state it in `K`"
+            ));
+        }
+        Ok(())
+    }
+
+    fn is_kelvin(&self) -> bool {
+        let mut kelvin = Self::NONE;
+        kelvin.exponents[KELVIN] = 1;
+        *self == kelvin
+    }
+
     /// This unit times `other` raised to `sign` (1 multiplies, -1 divides).
     ///
     /// # Errors
     ///
-    /// An exponent overflowing, or two different currencies.
+    /// An exponent overflowing, two different currencies, or a value no
+    /// product takes, such as a temperature stated in `°C`.
     pub fn times(&self, other: &Self, sign: i8) -> Result<Self, String> {
+        self.scaled()?;
+        other.scaled()?;
         let mut exponents = self.exponents;
         for (exponent, added) in exponents.iter_mut().zip(other.exponents) {
             *exponent = added
@@ -128,10 +291,10 @@ impl Unit {
         }
         let currency = match (&self.currency, &other.currency) {
             (None, None) => None,
-            (Some(own), None) => Some(own.clone()),
-            (None, Some((code, exponent))) => Some((code.clone(), exponent * sign)),
+            (Some(own), None) => Some(*own),
+            (None, Some((code, exponent))) => Some((*code, exponent * sign)),
             (Some((code, own)), Some((other_code, exponent))) if code == other_code => {
-                Some((code.clone(), own + exponent * sign))
+                Some((*code, own + exponent * sign))
             }
             (Some((code, _)), Some((other_code, _))) => {
                 return Err(format!("it mixes the currencies {code} and {other_code}"));
@@ -140,6 +303,12 @@ impl Unit {
         Ok(Self {
             exponents,
             currency: currency.filter(|(_, exponent)| *exponent != 0),
+            // A share of a difference is one.
+            reading: match (self.is_plain(), other.is_plain()) {
+                (false, true) => self.reading,
+                (true, false) if sign == 1 => other.reading,
+                _ => Reading::Stated,
+            },
         })
     }
 }
@@ -149,7 +318,7 @@ impl std::fmt::Display for Unit {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut parts = Vec::new();
         if let Some((code, exponent)) = &self.currency {
-            parts.push(power(code, *exponent));
+            parts.push(power(&code.to_string(), *exponent));
         }
         for (base, exponent) in BASES.iter().zip(self.exponents) {
             if exponent != 0 {
@@ -199,10 +368,23 @@ pub struct UnitSymbol {
     pub aliases: &'static [&'static str],
     /// The factor to the coherent unit (`mm` is `0.001` m).
     pub scale: f64,
+    /// What is added after scaling (`°C` is 273.15 K more). A unit with an
+    /// offset is only the whole unit of a literal, a table cell or a
+    /// catalogue column ([`parse_whole_unit`]), never part of one.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub offset: f64,
     /// Exponents of `m`, `kg`, `s`, `A`, `K`, `mol`, `cd` and `rad`.
     pub exponents: [i8; 8],
     pub label: &'static [axioval_ir::measured::LocalizedText],
 }
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // As serde calls it.
+fn is_zero(offset: &f64) -> bool {
+    *offset == 0.0
+}
+
+/// The units with an offset, for refusals.
+const OFFSET: &str = "`°C`";
 
 const fn e(m: i8, kg: i8, s: i8, a: i8, k: i8, rad: i8) -> [i8; 8] {
     [m, kg, s, a, k, 0, 0, rad]
@@ -216,6 +398,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "m",
         aliases: &[],
         scale: 1.0,
+        offset: 0.0,
         exponents: e(1, 0, 0, 0, 0, 0),
         label: &axioval_ir::measured::en_de("metre", "Meter"),
     },
@@ -223,6 +406,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "cm",
         aliases: &[],
         scale: 1e-2,
+        offset: 0.0,
         exponents: e(1, 0, 0, 0, 0, 0),
         label: &axioval_ir::measured::en_de("centimetre", "Zentimeter"),
     },
@@ -230,6 +414,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "mm",
         aliases: &[],
         scale: 1e-3,
+        offset: 0.0,
         exponents: e(1, 0, 0, 0, 0, 0),
         label: &axioval_ir::measured::en_de("millimetre", "Millimeter"),
     },
@@ -237,6 +422,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "km",
         aliases: &[],
         scale: 1e3,
+        offset: 0.0,
         exponents: e(1, 0, 0, 0, 0, 0),
         label: &axioval_ir::measured::en_de("kilometre", "Kilometer"),
     },
@@ -244,6 +430,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "l",
         aliases: &["L"],
         scale: 1e-3,
+        offset: 0.0,
         exponents: e(3, 0, 0, 0, 0, 0),
         label: &axioval_ir::measured::en_de("litre", "Liter"),
     },
@@ -251,6 +438,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "g",
         aliases: &[],
         scale: 1e-3,
+        offset: 0.0,
         exponents: e(0, 1, 0, 0, 0, 0),
         label: &axioval_ir::measured::en_de("gram", "Gramm"),
     },
@@ -258,6 +446,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "kg",
         aliases: &[],
         scale: 1.0,
+        offset: 0.0,
         exponents: e(0, 1, 0, 0, 0, 0),
         label: &axioval_ir::measured::en_de("kilogram", "Kilogramm"),
     },
@@ -265,6 +454,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "t",
         aliases: &[],
         scale: 1e3,
+        offset: 0.0,
         exponents: e(0, 1, 0, 0, 0, 0),
         label: &axioval_ir::measured::en_de("tonne", "Tonne"),
     },
@@ -272,6 +462,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "s",
         aliases: &[],
         scale: 1.0,
+        offset: 0.0,
         exponents: e(0, 0, 1, 0, 0, 0),
         label: &axioval_ir::measured::en_de("second", "Sekunde"),
     },
@@ -279,6 +470,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "min",
         aliases: &[],
         scale: 60.0,
+        offset: 0.0,
         exponents: e(0, 0, 1, 0, 0, 0),
         label: &axioval_ir::measured::en_de("minute", "Minute"),
     },
@@ -286,6 +478,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "h",
         aliases: &[],
         scale: 3600.0,
+        offset: 0.0,
         exponents: e(0, 0, 1, 0, 0, 0),
         label: &axioval_ir::measured::en_de("hour", "Stunde"),
     },
@@ -293,6 +486,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "A",
         aliases: &[],
         scale: 1.0,
+        offset: 0.0,
         exponents: e(0, 0, 0, 1, 0, 0),
         label: &axioval_ir::measured::en_de("ampere", "Ampere"),
     },
@@ -300,13 +494,23 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "K",
         aliases: &[],
         scale: 1.0,
+        offset: 0.0,
         exponents: e(0, 0, 0, 0, 1, 0),
         label: &axioval_ir::measured::en_de("kelvin", "Kelvin"),
+    },
+    UnitSymbol {
+        symbol: "°C",
+        aliases: &["degC"],
+        scale: 1.0,
+        offset: 273.15,
+        exponents: e(0, 0, 0, 0, 1, 0),
+        label: &axioval_ir::measured::en_de("degree Celsius", "Grad Celsius"),
     },
     UnitSymbol {
         symbol: "mol",
         aliases: &[],
         scale: 1.0,
+        offset: 0.0,
         exponents: [0, 0, 0, 0, 0, 1, 0, 0],
         label: &axioval_ir::measured::en_de("mole", "Mol"),
     },
@@ -314,6 +518,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "cd",
         aliases: &[],
         scale: 1.0,
+        offset: 0.0,
         exponents: [0, 0, 0, 0, 0, 0, 1, 0],
         label: &axioval_ir::measured::en_de("candela", "Candela"),
     },
@@ -323,6 +528,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "lm",
         aliases: &[],
         scale: 1.0,
+        offset: 0.0,
         exponents: [0, 0, 0, 0, 0, 0, 1, 0],
         label: &axioval_ir::measured::en_de("lumen", "Lumen"),
     },
@@ -330,6 +536,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "lx",
         aliases: &[],
         scale: 1.0,
+        offset: 0.0,
         exponents: [-2, 0, 0, 0, 0, 0, 1, 0],
         label: &axioval_ir::measured::en_de("lux", "Lux"),
     },
@@ -337,6 +544,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "rad",
         aliases: &[],
         scale: 1.0,
+        offset: 0.0,
         exponents: e(0, 0, 0, 0, 0, 1),
         label: &axioval_ir::measured::en_de("radian", "Radiant"),
     },
@@ -344,6 +552,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "deg",
         aliases: &["°"],
         scale: std::f64::consts::PI / 180.0,
+        offset: 0.0,
         exponents: e(0, 0, 0, 0, 0, 1),
         label: &axioval_ir::measured::en_de("degree", "Grad"),
     },
@@ -351,6 +560,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "N",
         aliases: &[],
         scale: 1.0,
+        offset: 0.0,
         exponents: e(1, 1, -2, 0, 0, 0),
         label: &axioval_ir::measured::en_de("newton", "Newton"),
     },
@@ -358,6 +568,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "kN",
         aliases: &[],
         scale: 1e3,
+        offset: 0.0,
         exponents: e(1, 1, -2, 0, 0, 0),
         label: &axioval_ir::measured::en_de("kilonewton", "Kilonewton"),
     },
@@ -365,6 +576,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "Pa",
         aliases: &[],
         scale: 1.0,
+        offset: 0.0,
         exponents: e(-1, 1, -2, 0, 0, 0),
         label: &axioval_ir::measured::en_de("pascal", "Pascal"),
     },
@@ -372,6 +584,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "kPa",
         aliases: &[],
         scale: 1e3,
+        offset: 0.0,
         exponents: e(-1, 1, -2, 0, 0, 0),
         label: &axioval_ir::measured::en_de("kilopascal", "Kilopascal"),
     },
@@ -379,6 +592,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "MPa",
         aliases: &[],
         scale: 1e6,
+        offset: 0.0,
         exponents: e(-1, 1, -2, 0, 0, 0),
         label: &axioval_ir::measured::en_de("megapascal", "Megapascal"),
     },
@@ -386,6 +600,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "J",
         aliases: &[],
         scale: 1.0,
+        offset: 0.0,
         exponents: e(2, 1, -2, 0, 0, 0),
         label: &axioval_ir::measured::en_de("joule", "Joule"),
     },
@@ -393,6 +608,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "kWh",
         aliases: &[],
         scale: 3.6e6,
+        offset: 0.0,
         exponents: e(2, 1, -2, 0, 0, 0),
         label: &axioval_ir::measured::en_de("kilowatt-hour", "Kilowattstunde"),
     },
@@ -400,6 +616,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "W",
         aliases: &[],
         scale: 1.0,
+        offset: 0.0,
         exponents: e(2, 1, -3, 0, 0, 0),
         label: &axioval_ir::measured::en_de("watt", "Watt"),
     },
@@ -407,6 +624,7 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "kW",
         aliases: &[],
         scale: 1e3,
+        offset: 0.0,
         exponents: e(2, 1, -3, 0, 0, 0),
         label: &axioval_ir::measured::en_de("kilowatt", "Kilowatt"),
     },
@@ -414,17 +632,70 @@ pub const UNIT_SYMBOLS: &[UnitSymbol] = &[
         symbol: "%",
         aliases: &[],
         scale: 1e-2,
+        offset: 0.0,
         exponents: e(0, 0, 0, 0, 0, 0),
         label: &axioval_ir::measured::en_de("percent", "Prozent"),
     },
 ];
 
-/// A unit symbol's scale to the coherent unit and its exponents.
-fn symbol(name: &str) -> Option<(f64, [i8; 8])> {
+/// The unit symbol written `name`.
+fn symbol(name: &str) -> Option<&'static UnitSymbol> {
     UNIT_SYMBOLS
         .iter()
         .find(|unit| unit.symbol == name || unit.aliases.contains(&name))
-        .map(|unit| (unit.scale, unit.exponents))
+}
+
+/// The whole unit a value is stated in: its unit, and how a value written
+/// in it reads in the coherent unit.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WrittenUnit {
+    scale: f64,
+    offset: f64,
+    unit: Unit,
+}
+
+impl WrittenUnit {
+    /// The coherent unit values are read in.
+    #[must_use]
+    pub fn unit(&self) -> &Unit {
+        &self.unit
+    }
+
+    /// `value`, stated in this unit, in the coherent unit: the double
+    /// nearest the decimal stated, the offset added
+    /// ([`coherent_from`](crate::decimal::coherent_from)), so `20 °C` is
+    /// the same double as `293.15 K`.
+    #[must_use]
+    pub fn coherent(&self, value: f64) -> f64 {
+        crate::decimal::coherent_from(value, self.scale, self.offset)
+    }
+}
+
+/// The whole unit of a quantity literal, a table cell or a catalogue
+/// column: any [`parse_unit`] reads, or a symbol with an offset (`°C`,
+/// written `degC` in ASCII) alone.
+///
+/// # Errors
+///
+/// As [`parse_unit`].
+pub fn parse_whole_unit(text: &str) -> Result<WrittenUnit, String> {
+    if let Some(symbol) = symbol(text.trim()).filter(|symbol| symbol.offset != 0.0) {
+        return Ok(WrittenUnit {
+            scale: symbol.scale,
+            offset: symbol.offset,
+            unit: Unit {
+                exponents: symbol.exponents,
+                currency: None,
+                reading: Reading::Point,
+            },
+        });
+    }
+    let (scale, unit) = parse_unit(text)?;
+    Ok(WrittenUnit {
+        scale,
+        offset: 0.0,
+        unit,
+    })
 }
 
 /// A unit as written, such as `m2`, `m²`, `EUR/m²`, `W/(m·K)` or
@@ -441,6 +712,10 @@ fn symbol(name: &str) -> Option<(f64, [i8; 8])> {
 /// product     := factor ( ( "·" | "*" ) factor )*
 /// factor      := symbol [ exponent ]
 /// ```
+///
+/// A unit with an offset is no scale and is refused, alone, in a compound
+/// unit and in a power, naming the unit to write instead;
+/// [`parse_whole_unit`] reads it where a value is stated.
 ///
 /// A second `/`, a parenthesis anywhere but around the whole denominator,
 /// a nested, unclosed or empty group, and anything after the closing
@@ -556,19 +831,28 @@ fn factor_unit(factor: &str) -> Result<(f64, Unit), String> {
     }
     let exponent = exponent_of(exponent).ok_or_else(|| format!("`{factor}` has no exponent"))?;
     let (scale, exponents) = match symbol(name) {
-        Some(found) => found,
-        None if name.len() == 3 && name.bytes().all(|byte| byte.is_ascii_uppercase()) => {
+        Some(found) if found.offset != 0.0 => {
+            return Err(format!(
+                "`{name}` has an offset, so it is only the whole unit of a literal, a table cell \
+                 or a catalogue column; write `K` in a compound unit, a power, a conversion or \
+                 for a difference"
+            ));
+        }
+        Some(found) => (found.scale, found.exponents),
+        None => {
+            let code = Code::parse(name)
+                .ok_or_else(|| format!("`{name}` is no unit symbol or currency code"))?;
             let unit = Unit {
-                exponents: [0; 8],
-                currency: Some((name.to_owned(), 1)),
+                currency: Some((code, 1)),
+                ..Unit::NONE
             };
             return Ok((1.0, unit.pow(exponent)?));
         }
-        None => return Err(format!("`{name}` is no unit symbol or currency code")),
     };
     let unit = Unit {
         exponents,
         currency: None,
+        reading: Reading::Stated,
     }
     .pow(exponent)?;
     Ok((scale.powi(i32::from(exponent)), unit))
@@ -587,15 +871,13 @@ impl Unit {
             *value = value.checked_mul(exponent).ok_or_else(overflow)?;
         }
         let currency = match &self.currency {
-            Some((code, own)) => Some((
-                code.clone(),
-                own.checked_mul(exponent).ok_or_else(overflow)?,
-            )),
+            Some((code, own)) => Some((*code, own.checked_mul(exponent).ok_or_else(overflow)?)),
             None => None,
         };
         Ok(Self {
             exponents,
             currency,
+            reading: Reading::Stated,
         })
     }
 }
@@ -630,7 +912,7 @@ fn exponent_of(text: &str) -> Option<i8> {
 #[cfg(test)]
 #[allow(clippy::float_cmp)]
 mod tests {
-    use super::parse_unit;
+    use super::{parse_unit, parse_whole_unit};
     use axioval_ir::QuantityDimension;
 
     #[test]
@@ -650,6 +932,89 @@ mod tests {
         assert!(parse_unit("m/s/s").is_err());
         assert!(parse_unit("EUR·USD").is_err());
         assert!(parse_unit("rad·m").unwrap().1.dimension().is_err());
+    }
+
+    #[test]
+    fn a_celsius_temperature_is_a_whole_unit_with_an_offset() {
+        for text in ["°C", "degC", " °C "] {
+            let celsius = parse_whole_unit(text).unwrap();
+            assert_eq!(celsius.unit(), &parse_unit("K").unwrap().1);
+            for (written, kelvin) in [
+                (20.0, 293.15),
+                (18.0, 291.15),
+                (-273.15, 0.0),
+                (0.0, 273.15),
+                (-10.5, 262.65),
+                (36.6, 309.75),
+            ] {
+                assert_eq!(celsius.coherent(written), kelvin, "{written}");
+            }
+            assert!(!celsius.coherent(f64::MAX * 2.0).is_finite());
+        }
+        for text in [
+            "°C",
+            "degC",
+            "°C²",
+            "degC2",
+            "°C^-1",
+            "W/(m²·°C)",
+            "W/m²·degC",
+            "1/°C",
+            "°C·m",
+        ] {
+            let why = parse_unit(text).unwrap_err();
+            assert!(why.contains("write `K`"), "{text}: {why}");
+            if !["°C", "degC"].contains(&text) {
+                assert_eq!(parse_whole_unit(text).unwrap_err(), why);
+            }
+        }
+        // The degree of an angle stays one.
+        assert_eq!(parse_unit("°").unwrap(), parse_unit("deg").unwrap());
+        assert!(parse_unit("C").is_err());
+        // Any other whole unit reads as before.
+        assert_eq!(parse_whole_unit("mm").unwrap().coherent(950.0), 0.95);
+    }
+
+    /// A temperature stated in degrees Celsius is never taken for a
+    /// difference, whichever way the two meet.
+    #[test]
+    fn a_celsius_temperature_meets_no_difference() {
+        let kelvin = parse_unit("K").unwrap().1;
+        let point = parse_whole_unit("°C").unwrap().unit().clone();
+        let difference = kelvin.subtracted(&kelvin).unwrap();
+        // All are kelvin.
+        assert_eq!(point, kelvin);
+        assert_eq!(point, difference);
+        for (left, right, compared, added, subtracted) in [
+            (&point, &kelvin, true, false, true),
+            (&point, &point, true, false, true),
+            (&point, &difference, false, true, true),
+            (&kelvin, &point, true, false, true),
+            (&kelvin, &difference, true, true, true),
+            (&difference, &point, false, true, false),
+            (&difference, &difference, true, true, true),
+        ] {
+            let case = format!("{left:?} {right:?}");
+            assert_eq!(left.compared(right).is_ok(), compared, "compare {case}");
+            assert_eq!(left.added(right).is_ok(), added, "add {case}");
+            assert_eq!(
+                left.subtracted(right).is_ok(),
+                subtracted,
+                "subtract {case}"
+            );
+        }
+        // 25 °C less 20 °C is 5 K, compared with kelvin alone.
+        let five = point.subtracted(&point).unwrap();
+        assert!(five.compared(&kelvin).is_ok() && five.compared(&point).is_err());
+        // Twice a difference is one; twice 20 °C is refused.
+        let plain = super::Unit::NONE;
+        assert!(five.times(&plain, 1).unwrap().compared(&point).is_err());
+        assert!(point.times(&plain, 1).is_err() && plain.times(&point, -1).is_err());
+        assert!(point.scaled().is_err());
+        // Other units carry no reading.
+        let metre = parse_unit("m").unwrap().1;
+        let left = metre.subtracted(&metre).unwrap();
+        assert!(left.compared(&metre).is_ok() && left.scaled().is_ok());
     }
 
     #[test]

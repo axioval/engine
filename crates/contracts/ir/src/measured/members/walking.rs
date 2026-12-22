@@ -1074,6 +1074,28 @@ const STAIR_UNMEASURED: &[&str] = &[
     "a selector parameter it names picks objects it cannot list",
 ];
 
+/// Whether nothing may follow a flight's last tread, and why something may.
+const ENDED: MemberField = field(
+    "ended",
+    TRUTH,
+    &en_de("Ended", "Abgeschlossen"),
+    &en_de(
+        "Whether it is known that no further riser follows a last tread.",
+        "Ob feststeht, dass keiner letzten Trittstufe eine weitere Steigung folgt.",
+    ),
+);
+
+const OPEN_END: MemberField = field(
+    "open_end",
+    TEXT,
+    &en_de("Open end", "Offenes Ende"),
+    &en_de(
+        "Why a further riser may follow a last tread; empty where none may.",
+        "Warum einer letzten Trittstufe eine weitere Steigung folgen kann; leer, wo keine \
+         folgen kann.",
+    ),
+);
+
 /// `flights`.
 pub(super) const FLIGHTS_ITEM: MemberDescriptor = MemberDescriptor {
     list: list(
@@ -1093,8 +1115,15 @@ pub(super) const FLIGHTS_ITEM: MemberDescriptor = MemberDescriptor {
             "rise",
             LENGTH,
             &en_de("Rise", "Höhe"),
-            &en_de("How far the flight rises.", "Wie hoch der Lauf steigt."),
+            &en_de(
+                "How far the flight rises; up to a step more than measured where a further \
+                 riser may follow its last tread.",
+                "Wie hoch der Lauf steigt; bis zu einer Stufe mehr als gemessen, wo seiner \
+                 letzten Trittstufe eine weitere Steigung folgen kann.",
+            ),
         ),
+        ENDED,
+        OPEN_END,
         field(
             "width",
             LENGTH,
@@ -1207,6 +1236,8 @@ pub(super) const STAIRS: MemberDescriptor = MemberDescriptor {
             ),
         ),
         SCALE,
+        ENDED,
+        OPEN_END,
         field(
             "missing",
             TEXT,

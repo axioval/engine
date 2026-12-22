@@ -55,6 +55,7 @@
 
 use std::collections::BTreeMap;
 
+mod arrival;
 mod clear_width;
 mod handrail;
 pub(crate) mod separate;
@@ -62,9 +63,9 @@ pub(crate) mod separate;
 use axiolid_core::{Point3, Tolerance};
 use axiolid_mesh::{TriMesh, TriangleMeshView, audit_mesh, component_count};
 use axioval_engine::{
-    ClearWidthEvidence, ClearWidthRequest, ClearanceBelow, ClearanceBelowRequest,
-    ElevationInterval, HandrailEvidence, HandrailRequest, Headroom, HeadroomRequest, Landing,
-    LandingClearWidthEvidence, LandingClearWidthRequest, LandingEvidence, LandingExtent,
+    Arrival, ClearWidthEvidence, ClearWidthRequest, ClearanceBelow, ClearanceBelowRequest,
+    ElevationInterval, HIGHEST_RISER, HandrailEvidence, HandrailRequest, Headroom, HeadroomRequest,
+    Landing, LandingClearWidthEvidence, LandingClearWidthRequest, LandingEvidence, LandingExtent,
     LandingRequest, MeasuredInterval, MetricDirection, SlopedRun, SlopedSurface, TreadFlight,
     TreadFlightRequest, WalkingEnd, WalkingLine, WalkingSurfaceError, WalkingSurfaceService,
 };
@@ -191,6 +192,25 @@ impl AxiolidWalkingSurfaceService {
     #[must_use]
     pub fn with_space(mut self, space: ObjectId) -> Self {
         self.floors.spaces.insert(space);
+        self
+    }
+
+    /// Declares an object a stair or a flight of one, which another flight
+    /// may lead to.
+    #[must_use]
+    pub fn with_stair(mut self, stair: ObjectId) -> Self {
+        self.floors.stairs.insert(stair);
+        self
+    }
+
+    /// States a storey's elevation, in metres in the frame the meshes are
+    /// in: the floor a flight of its source leads to where no slab or space
+    /// floor lies at its top. One that is not finite states nothing.
+    #[must_use]
+    pub fn with_storey(mut self, storey: ObjectId, elevation: f64) -> Self {
+        if elevation.is_finite() {
+            self.floors.levels.insert(storey, elevation);
+        }
         self
     }
 
@@ -656,18 +676,27 @@ pub(crate) fn plan_direction(
 }
 
 impl AxiolidWalkingSurfaceService {
+    /// The flight a request asks for, up to the floor it leads to, and
+    /// each tread's rectangle along its walking direction where it fills
+    /// one.
+    fn led_flight(
+        &self,
+        request: &TreadFlightRequest,
+    ) -> Result<(TreadFlight, Vec<Option<TreadFrame>>), WalkingSurfaceError> {
+        let solid = self.body(request.object(), true)?;
+        let (flight, frames) =
+            crate::flight::measure_framed(request, &solid, self.separate(&solid).as_ref())?;
+        let flight = arrival::arrive(&self.geometry, &self.floors, flight, &solid)?;
+        Ok((flight, frames))
+    }
+
     /// The flight of `object` walked along its centre line, and each
     /// tread's rectangle along its walking direction where it fills one.
     pub(crate) fn framed_flight(
         &self,
         object: &ObjectId,
     ) -> Result<(TreadFlight, Vec<Option<TreadFrame>>), WalkingSurfaceError> {
-        let solid = self.body(object, true)?;
-        crate::flight::measure_framed(
-            &TreadFlightRequest::new(object.clone()),
-            &solid,
-            self.separate(&solid).as_ref(),
-        )
+        self.led_flight(&TreadFlightRequest::new(object.clone()))
     }
 }
 
@@ -676,10 +705,7 @@ impl WalkingSurfaceService for AxiolidWalkingSurfaceService {
         &self,
         request: &TreadFlightRequest,
     ) -> Result<TreadFlight, WalkingSurfaceError> {
-        let object = request.object();
-        let solid = self.body(object, true)?;
-        crate::flight::measure_framed(request, &solid, self.separate(&solid).as_ref())
-            .map(|(flight, _)| flight)
+        self.led_flight(request).map(|(flight, _)| flight)
     }
 
     fn measure_sloped_runs(&self, object: &ObjectId) -> Result<SlopedSurface, WalkingSurfaceError> {
@@ -747,14 +773,25 @@ impl WalkingSurfaceService for AxiolidWalkingSurfaceService {
                 });
             Landing::new(carrier, extent)
         });
-        // A stair in several pieces carries neither the floor it reaches
-        // nor, where only its storey's elevation is known, the one it
-        // starts from: a landing not found there is not shown missing.
-        if landing.is_none() && end.open {
+        // Where the floor at an end is stated by a storey only, or not
+        // known, a landing not found is not shown missing.
+        // One that no candidate may be, a step around the end, is missing at
+        // whatever elevation; a request naming none asks where the end lies,
+        // which a further riser would move.
+        let maybe = if request.candidates().is_empty() {
+            end.moves
+        } else {
+            end.open
+                && request
+                    .candidates()
+                    .iter()
+                    .any(|candidate| self.may_land(candidate, subject, &end, &frame))
+        };
+        if landing.is_none() && maybe {
             return Err(WalkingSurfaceError::Unsupported(format!(
-                "{subject} is in several pieces, and no candidate landing meets it at the \
-                 elevation of its last tread or stated floor; the step to a floor beyond it is \
-                 not carried by it"
+                "no candidate landing meets {subject} at the elevation its own treads or a \
+                 stated storey give; the floor beyond it is not known{}",
+                end.why
             )));
         }
         let exact = end.edge.is_exact()
@@ -1108,6 +1145,14 @@ impl PlanFrame {
         }
     }
 
+    /// The plan point at a position along and across the direction.
+    fn unmap(&self, along: f64, across: f64) -> [f64; 2] {
+        [
+            along * self.along[0] + across * self.across[0],
+            along * self.along[1] + across * self.across[1],
+        ]
+    }
+
     /// A point's positions along and across the direction. Along a
     /// coordinate axis each reads one coordinate exactly.
     fn map(&self, x: f64, y: f64) -> [f64; 2] {
@@ -1273,6 +1318,10 @@ struct EndGeometry {
     /// Whether the floor at this end is not the subject's own to state, so a
     /// landing not found there may stand at another elevation.
     open: bool,
+    /// Whether a further riser may move the end's arrival line.
+    moves: bool,
+    /// Why, as a clause after `not known`, where the flight says it.
+    why: String,
 }
 
 /// The positions across a leaving direction of sides measured across the
@@ -1368,8 +1417,18 @@ impl AxiolidWalkingSurfaceService {
                         across: sides_across(sides, true, subject)?,
                         tilt,
                         open: separate::starts_at_storey(&flight),
+                        moves: false,
+                        why: String::new(),
                     })
                 } else {
+                    // A floor found beyond the last tread may stand off its
+                    // back edge as far as it was looked for.
+                    let body_end = match flight.arrival() {
+                        Arrival::Floor(_) | Arrival::Storey(_) => {
+                            body_end.max(back.upper_metres() + separate::EDGE)
+                        }
+                        _ => body_end,
+                    };
                     let (edge, elevation) = if flight.ends_in_riser() {
                         (back, flight.top())
                     } else {
@@ -1383,7 +1442,17 @@ impl AxiolidWalkingSurfaceService {
                         reach: (back.lower_metres(), body_end),
                         across: sides_across(sides, false, subject)?,
                         tilt,
-                        open: walked.is_some(),
+                        // Of a stair in pieces, or one whose last riser is
+                        // open, the floor beyond is not known.
+                        open: match flight.arrival() {
+                            Arrival::Open(_) | Arrival::Storey(_) | Arrival::Finish { .. } => true,
+                            Arrival::Unmodelled => walked.is_some(),
+                            Arrival::Shown | Arrival::Floor(_) => false,
+                        },
+                        moves: flight.open_end().is_some(),
+                        why: flight
+                            .open_end()
+                            .map_or_else(String::new, |why| format!(": {why}")),
                     })
                 }
             }
@@ -1415,9 +1484,46 @@ impl AxiolidWalkingSurfaceService {
                     across: sides_across(run.sides(), bottom, subject)?,
                     tilt: 0.0,
                     open: false,
+                    moves: false,
+                    why: String::new(),
                 })
             }
         }
+    }
+
+    /// Whether a candidate's box reaches the end within a step of its
+    /// elevation: whether it may be the landing of an end whose floor is not
+    /// known.
+    fn may_land(
+        &self,
+        carrier: &ObjectId,
+        subject: &ObjectId,
+        end: &EndGeometry,
+        frame: &PlanFrame,
+    ) -> bool {
+        if carrier == subject || self.geometry.shares_body(subject, carrier) {
+            return false;
+        }
+        let Some((min, max)) = self.geometry.enclosing_extent(carrier) else {
+            return !self.geometry.has_no_body(carrier);
+        };
+        let corners = [
+            [min[0], min[1]],
+            [max[0], min[1]],
+            [max[0], max[1]],
+            [min[0], max[1]],
+        ]
+        .map(|[x, y]| frame.map(x, y));
+        let strip = [
+            (end.reach.0 - separate::EDGE, end.reach.1 + separate::EDGE),
+            end.across,
+        ];
+        max[2] > end.elevation.lower_metres() - HIGHEST_RISER
+            && min[2] < end.elevation.upper_metres() + HIGHEST_RISER
+            && (0..2).all(|axis| {
+                corners.iter().any(|corner| corner[axis] <= strip[axis].1)
+                    && corners.iter().any(|corner| corner[axis] >= strip[axis].0)
+            })
     }
 
     /// The connected level surfaces of `carrier` at the end's elevation that

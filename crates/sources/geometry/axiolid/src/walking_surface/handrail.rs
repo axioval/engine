@@ -322,6 +322,18 @@ fn widened(
     interval((value.lower_metres() - margin, value.upper_metres() + margin))
 }
 
+/// The position a flight ends at: its last nosing, or anywhere up to the back
+/// edge of its last tread where a further riser may stand there.
+fn up_to(
+    nosing: ElevationInterval,
+    back: Option<ElevationInterval>,
+) -> Result<ElevationInterval, WalkingSurfaceError> {
+    match back {
+        None => Ok(nosing),
+        Some(back) => interval((nosing.lower_metres(), back.upper_metres())),
+    }
+}
+
 /// The positions of the walking surface's outermost sides over `sides`.
 fn outermost(
     sides: &[(ElevationInterval, ElevationInterval)],
@@ -457,11 +469,15 @@ impl AxiolidWalkingSurfaceService {
         request: &HandrailRequest,
     ) -> Result<HandrailEvidence, WalkingSurfaceError> {
         let subject = request.subject();
+        let mut open_end = None;
         let pitch = match request.stretch() {
             WalkingStretch::Flight => {
                 let (flight, frames) = self.framed_flight(subject)?;
                 if flight.walking_line().is_turning() {
                     return self.turning_handrails(request, &flight, &frames);
+                }
+                if flight.open_end().is_some() {
+                    open_end = flight.treads().last().map(Tread::back);
                 }
                 flight_pitch(subject, &flight, &frames)?
             }
@@ -470,7 +486,7 @@ impl AxiolidWalkingSurfaceService {
         let (Some(first), Some(last)) = (pitch.points.first(), pitch.points.last()) else {
             return Err(WalkingSurfaceError::InvalidMeasurement);
         };
-        let ends = (first.0, last.0);
+        let ends = (first.0, up_to(last.0, open_end)?);
         let stretch = Stretch::new(request, &pitch, None);
         let mut rails = Vec::new();
         for rail in request.rails() {
@@ -511,7 +527,10 @@ impl AxiolidWalkingSurfaceService {
             if flight.ends_in_riser() {
                 last.along.1
             } else {
-                last.along.0
+                up_to(
+                    last.along.0,
+                    flight.open_end().is_some().then_some(last.along.1),
+                )?
             },
         );
         let body = self.body(subject, true)?;

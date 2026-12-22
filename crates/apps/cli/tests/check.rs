@@ -18188,7 +18188,9 @@ fn with_geometry_a_stairs_rail_stopping_at_its_landing_is_found() {
         }),
     );
     assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
-    // The stair rises 1.36 m; its left handrail breaks off at the landing.
+    // The stair rises 1.36 m, and by a step more should its upper flight lead
+    // to a floor, which the model does not show; its left handrail breaks off
+    // at the landing.
     let findings = finding_messages(&result);
     assert_eq!(findings.len(), 2, "{result:#}");
     assert!(
@@ -18197,8 +18199,8 @@ fn with_geometry_a_stairs_rail_stopping_at_its_landing_is_found() {
     );
     assert!(
         findings.iter().any(|(_, message)| message
-            == "the stair rises 1.36 m from its lowest flight's base to its highest flight's top; \
-                at most 1.2 m allowed"),
+            == "the stair rises between 1.36 m and 1.86 m from its lowest flight's base to its \
+                highest flight's top; at most 1.2 m allowed"),
         "{result:#}"
     );
     assert!(
@@ -29448,7 +29450,7 @@ fn with_geometry_a_flight_exported_with_nanometre_rounding_keeps_its_width() {
 }
 
 /// Stair #900 "Stair-02" without a body of its own, on storey #911 (its
-/// floor at 0.03 m), made of building element parts: ten separate treads
+/// floor at 0.03 m, the next storey #918 at its last tread, 1.7 m), made of building element parts: ten separate treads
 /// 0.17 m apart from 0 m, with 0.28 m goings, 1.2 m wide and 0.02 m over
 /// each other, #2009, #2019, ..., and the stringers #308 and #408 beside
 /// them. The second tread is `second` high. With `slab`, floor #509 has its
@@ -29501,7 +29503,11 @@ fn a_stair_of_parts(second: f64, slab: bool) -> String {
          #910=IFCBUILDING('0000000000000000000910',$,$,$,$,#3,$,$,.ELEMENT.,$,$,$);\n\
          #911=IFCBUILDINGSTOREY('0000000000000000000911',$,'0',$,$,#909,$,$,.ELEMENT.,0.03);\n\
          #912=IFCRELAGGREGATES('0000000000000000000912',$,$,$,#8,(#910));\n\
-         #913=IFCRELAGGREGATES('0000000000000000000913',$,$,$,#910,(#911));\n\
+         #915=IFCCARTESIANPOINT((0.,0.,1.7));\n\
+         #916=IFCAXIS2PLACEMENT3D(#915,$,$);\n\
+         #917=IFCLOCALPLACEMENT($,#916);\n\
+         #918=IFCBUILDINGSTOREY('0000000000000000000918',$,'1',$,$,#917,$,$,.ELEMENT.,1.7);\n\
+         #913=IFCRELAGGREGATES('0000000000000000000913',$,$,$,#910,(#911,#918));\n\
          #914=IFCRELCONTAINEDINSPATIALSTRUCTURE('0000000000000000000914',$,$,$,(#900),#911);\n\
          ENDSEC;\nEND-ISO-10303-21;\n",
         parts.join(",")
@@ -29569,4 +29575,93 @@ fn with_geometry_a_stair_made_of_parts_is_measured_from_its_floor() {
             .contains(":first-riser-from=storey-elevation:ifc-step:model.ifc/#911"),
         "{result:#}"
     );
+}
+
+/// A stair of ten 0.17 m risers with 0.28 m goings, 1.2 m wide, ending on
+/// its last tread, as one body (flight #108) or of parts (stair #900,
+/// [`a_stair_of_parts`]), from slab #509 to upper floor #609, whose top lies
+/// `last` above that tread.
+fn a_stair_to_an_upper_floor(whole: bool, last: f64) -> String {
+    // The parts' last tread reaches 0.02 m farther.
+    let back = if whole { 2.8 } else { 2.82 };
+    let upper = placed_box(
+        600,
+        [back + 2.0, 0.0, 1.5 + last],
+        [4.0, 4.0, 0.2],
+        "IFCSLAB('GID',$,$,$,$,PL,REP,$,.FLOOR.)",
+    );
+    let parts = a_stair_of_parts(0.34, true);
+    let (head, tail) = parts.split_once("#900=IFCSTAIR(").unwrap();
+    if !whole {
+        return format!("{head}{upper}#900=IFCSTAIR({tail}");
+    }
+    let flight = profiled(
+        100,
+        [0.0, 0.0, 0.0],
+        &stair_profile(&[0.17; 10]),
+        "IFCSTAIRFLIGHT('GID',$,$,$,$,PL,REP,$,$,$,$,$,$)",
+    );
+    let slab = placed_box(
+        500,
+        [1.0, 0.5, -0.2],
+        [8.0, 6.0, 0.2],
+        "IFCSLAB('GID',$,$,$,$,PL,REP,$,.FLOOR.)",
+    );
+    let (header, _) = head.split_once("#2000=").unwrap_or((head, ""));
+    format!("{header}{flight}{slab}{upper}ENDSEC;\nEND-ISO-10303-21;\n")
+}
+
+#[test]
+fn with_geometry_the_last_riser_to_the_upper_floor_is_judged_with_the_others() {
+    let case = Case::new("geometry-last-riser");
+    let steps = |whole: bool, last: f64, risers: i64| {
+        let (output, result) = case.geometry_rule(
+            &a_stair_to_an_upper_floor(whole, last),
+            &[("stair", if whole { "IfcStairFlight" } else { "IfcStair" })],
+            "axioval:capability.stair-geometry",
+            &registry_signature("axioval:capability.stair-geometry"),
+            entity("stair"),
+            json!({
+                "riser_maximum": {"type": "quantity", "value": 0.19, "unit": "m"},
+                "riser_tolerance": {"type": "quantity", "value": 0.005, "unit": "m"},
+                "maximum_rise": {"type": "quantity", "value": 1.9, "unit": "m"},
+                "minimum_risers": {"type": "integer", "value": risers},
+                "maximum_risers": {"type": "integer", "value": risers},
+            }),
+        );
+        assert_eq!(
+            result["report"]["not_evaluated"],
+            json!([]),
+            "{}{result:#}",
+            stderr(&output)
+        );
+        let messages: Vec<String> = finding_messages(&result)
+            .into_iter()
+            .map(|(_, message)| message)
+            .collect();
+        (messages, result.to_string())
+    };
+    for whole in [true, false] {
+        // Eleven even risers.
+        assert_eq!(steps(whole, 0.17, 11).0, Vec::<String>::new(), "{whole}");
+        // The last one 0.1 m higher than the others.
+        let (messages, cited) = steps(whole, 0.27, 11);
+        assert_eq!(messages.len(), 3, "{messages:?}");
+        for expected in [
+            "riser 11 of 11 is 0.27 m; at most 0.19 m required",
+            "the flight rises 1.97 m; at most 1.9 m allowed",
+            "risers differ by 0.1 m (",
+        ] {
+            assert!(
+                messages.iter().any(|message| message.starts_with(expected)),
+                "{messages:?}"
+            );
+        }
+        assert!(
+            cited.contains(":last-riser-to=floor:ifc-step:model.ifc/#609"),
+            "{cited}"
+        );
+        // A last tread at the floor's level is the top step.
+        assert_eq!(steps(whole, 0.0, 10).0, Vec::<String>::new(), "{whole}");
+    }
 }

@@ -29,7 +29,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use axiolid_inspect::{PlaneTolerance, detect_planes};
-use axioval_engine::{ElevationInterval, RiserClosure, TreadFlight, WalkingSurfaceError};
+use axioval_engine::{
+    ElevationInterval, HIGHEST_RISER, RiserClosure, TreadFlight, WalkingSurfaceError,
+};
 use axioval_ir::ObjectId;
 
 use super::{
@@ -44,15 +46,15 @@ const WALKABLE: f64 = 0.15;
 
 /// The widest the edge of a stringer, riser board or rail may be, in metres,
 /// and the widest gap in plan between one tread and the next.
-const EDGE: f64 = 0.10;
+pub(super) const EDGE: f64 = 0.10;
 
-/// The highest step anyone takes, in metres: a surface farther above another
-/// is not the next one, whatever lies between them.
-const STEP: f64 = 0.5;
+/// The highest step anyone takes: a surface farther above another is not the
+/// next one, whatever lies between them.
+const STEP: f64 = HIGHEST_RISER;
 
 /// The least width, in metres, of an opening in a riser: a narrower one is a
 /// joint between pieces, and leaves whether the riser is open unmeasured.
-const OPENING: f64 = 0.01;
+pub(super) const OPENING: f64 = 0.01;
 
 /// The widest angle, in radians, between a triangle and the plane it joins.
 const PLANE_ANGLE: f64 = 0.05;
@@ -84,6 +86,10 @@ fn unsupported(message: String) -> WalkingSurfaceError {
 pub(crate) struct Floors {
     pub(crate) slabs: BTreeSet<ObjectId>,
     pub(crate) spaces: BTreeSet<ObjectId>,
+    /// The stairs and flights another one may lead to.
+    pub(crate) stairs: BTreeSet<ObjectId>,
+    /// Every storey's known elevation.
+    pub(crate) levels: BTreeMap<ObjectId, f64>,
     /// Each stair's storey and that storey's elevation, or why it has none.
     pub(crate) storeys: BTreeMap<ObjectId, (ObjectId, Result<f64, String>)>,
 }
@@ -301,7 +307,7 @@ impl<'a> Separate<'a> {
         for slab in &self.floors.slabs {
             self.surfaces(object, slab, true, &tread, &mut surfaces)?;
         }
-        let mut found = uppermost(surfaces, &tread);
+        let mut found = uppermost(surfaces, &tread.plan);
         let slab = found.iter().map(|surface| surface.high).reduce(f64::max);
         let mut floors = Vec::new();
         for space in &self.floors.spaces {
@@ -417,56 +423,15 @@ impl<'a> Separate<'a> {
             return Ok(());
         }
         let solid = solid_body(self.geometry, floor, true)?;
-        let rounding = coordinate_rounding(solid.mesh.positions.iter());
-        let least = 1e-6 * tread.plan.iter().map(|plan| area(plan)).sum::<f64>();
-        for triangle in &solid.soup {
-            let (cross, bound) = plan_cross(triangle);
-            let faces = if slab { cross > bound } else { cross < -bound };
-            if !faces {
-                continue;
+        for surface in self::surfaces(floor, slab, &solid, &extent, &tread.plan) {
+            if slab && extent.0[2] < tread.low && surface.high + surface.slack >= tread.low {
+                return Err(unsupported(format!(
+                    "{object} is in several pieces, and its lowest tread lies in slab {floor}, \
+                     not on a floor below it"
+                )));
             }
-            let plan = plan(triangle);
-            let (bottom, top) = elevations(triangle);
-            let scale = triangle.iter().fold(1.0_f64, |scale, p| {
-                scale.max(p.x.abs()).max(p.y.abs()).max(p.z.abs())
-            });
-            let slack =
-                LEVEL_TOLERANCE.mul_add(scale, 2.0f64.mul_add(solid.deviation, 2.0 * rounding));
-            let level = top - bottom <= slack;
-            for under in &tread.plan {
-                let shared = clip_convex(under.clone(), &plan);
-                if shared.len() < 3 || area(&shared) <= least {
-                    continue;
-                }
-                let (low, high) = if level {
-                    (bottom, top)
-                } else {
-                    shared
-                        .iter()
-                        .map(|[x, y]| height(triangle, *x, *y))
-                        .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), z| {
-                            (l.min(z), h.max(z))
-                        })
-                };
-                let (low, high) = (low - solid.deviation, high + solid.deviation);
-                if slab && extent.0[2] < tread.low && high + slack >= tread.low {
-                    return Err(unsupported(format!(
-                        "{object} is in several pieces, and its lowest tread lies in slab \
-                         {floor}, not on a floor below it"
-                    )));
-                }
-                if high >= tread.low || low < tread.high - STEP {
-                    continue;
-                }
-                found.push(Surface {
-                    object: floor.clone(),
-                    low,
-                    high,
-                    slack,
-                    level,
-                    ceiling: extent.1[2],
-                    plan: shared,
-                });
+            if surface.high < tread.low && surface.low >= tread.high - STEP {
+                found.push(surface);
             }
         }
         Ok(())
@@ -658,7 +623,7 @@ fn upward(
 
 /// Whether the clipped faces lying in the vertical plane `at` behind the
 /// nosing cover the strip under it between two elevations.
-fn covers(
+pub(super) fn covers(
     near: &[(usize, Vec<[f64; 3]>)],
     at: f64,
     length: f64,
@@ -739,7 +704,7 @@ fn opening(
 }
 
 /// A convex polygon in space clipped to a box; `±∞` leaves a side open.
-fn clip_box(mut polygon: Vec<[f64; 3]>, min: [f64; 3], max: [f64; 3]) -> Vec<[f64; 3]> {
+pub(super) fn clip_box(mut polygon: Vec<[f64; 3]>, min: [f64; 3], max: [f64; 3]) -> Vec<[f64; 3]> {
     for axis in 0..3 {
         for (bound, sign) in [(min[axis], 1.0), (max[axis], -1.0)] {
             if bound.is_infinite() {
@@ -792,29 +757,84 @@ impl Tread {
     }
 }
 
-/// A piece of a floor under the lowest tread.
-struct Surface {
-    object: ObjectId,
-    low: f64,
-    high: f64,
+/// A piece of a floor under the lowest tread or beyond the last.
+pub(super) struct Surface {
+    pub(super) object: ObjectId,
+    pub(super) low: f64,
+    pub(super) high: f64,
     /// How far apart two surfaces at one elevation may be measured.
-    slack: f64,
-    level: bool,
+    pub(super) slack: f64,
+    pub(super) level: bool,
     /// The highest point of the object carrying it.
     ceiling: f64,
     plan: Vec<Plan>,
 }
 
-/// The surfaces seen looking down from the tread: from the highest, each
-/// that covers part of what those above it leave open.
-fn uppermost(mut surfaces: Vec<Surface>, tread: &Tread) -> Vec<Surface> {
+/// The faces of `floor` that people stand on (a slab's upward faces, a
+/// space's floor) over the convex plan pieces `region`, `solid` its body
+/// within `extent`.
+pub(super) fn surfaces(
+    floor: &ObjectId,
+    slab: bool,
+    solid: &Solid<'_>,
+    extent: &Extent,
+    region: &[Vec<Plan>],
+) -> Vec<Surface> {
+    let rounding = coordinate_rounding(solid.mesh.positions.iter());
+    let least = 1e-6 * region.iter().map(|plan| area(plan)).sum::<f64>();
+    let mut found = Vec::new();
+    for triangle in &solid.soup {
+        let (cross, bound) = plan_cross(triangle);
+        let faces = if slab { cross > bound } else { cross < -bound };
+        if !faces {
+            continue;
+        }
+        let plan = plan(triangle);
+        let (bottom, top) = elevations(triangle);
+        let scale = triangle.iter().fold(1.0_f64, |scale, p| {
+            scale.max(p.x.abs()).max(p.y.abs()).max(p.z.abs())
+        });
+        let slack = LEVEL_TOLERANCE.mul_add(scale, 2.0f64.mul_add(solid.deviation, 2.0 * rounding));
+        let level = top - bottom <= slack;
+        for under in region {
+            let shared = clip_convex(under.clone(), &plan);
+            if shared.len() < 3 || area(&shared) <= least {
+                continue;
+            }
+            let (low, high) = if level {
+                (bottom, top)
+            } else {
+                shared
+                    .iter()
+                    .map(|[x, y]| height(triangle, *x, *y))
+                    .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), z| {
+                        (l.min(z), h.max(z))
+                    })
+            };
+            found.push(Surface {
+                object: floor.clone(),
+                low: low - solid.deviation,
+                high: high + solid.deviation,
+                slack,
+                level,
+                ceiling: extent.1[2],
+                plan: shared,
+            });
+        }
+    }
+    found
+}
+
+/// The surfaces seen looking down on the convex plan pieces `region`: from
+/// the highest, each that covers part of what those above it leave open.
+pub(super) fn uppermost(mut surfaces: Vec<Surface>, region: &[Vec<Plan>]) -> Vec<Surface> {
     surfaces.sort_by(|a, b| {
         b.high
             .total_cmp(&a.high)
             .then_with(|| a.object.cmp(&b.object))
     });
-    let least = 1e-6 * tread.plan.iter().map(|plan| area(plan)).sum::<f64>();
-    let mut open = tread.plan.clone();
+    let least = 1e-6 * region.iter().map(|plan| area(plan)).sum::<f64>();
+    let mut open = region.to_vec();
     surfaces.retain(|surface| {
         let seen: f64 = open
             .iter()
@@ -879,7 +899,7 @@ fn less(polygon: Vec<Plan>, hole: &[Plan]) -> Vec<Vec<Plan>> {
 }
 
 /// A triangle's plan, counter-clockwise.
-fn plan(triangle: &Triangle) -> Vec<Plan> {
+pub(super) fn plan(triangle: &Triangle) -> Vec<Plan> {
     counter_clockwise(triangle.iter().map(|p| [p.x, p.y]).collect())
 }
 
@@ -900,7 +920,7 @@ fn span(solid: &Solid<'_>, members: &[usize]) -> (f64, f64) {
 }
 
 /// The least distance in plan between two sets of triangles sharing no area.
-fn apart(first: &[Vec<Plan>], second: &[Vec<Plan>]) -> f64 {
+pub(super) fn apart(first: &[Vec<Plan>], second: &[Vec<Plan>]) -> f64 {
     let to_edges = |points: &[Vec<Plan>], pieces: &[Vec<Plan>]| {
         points
             .iter()

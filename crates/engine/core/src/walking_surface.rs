@@ -522,6 +522,40 @@ impl WalkingLine {
     }
 }
 
+/// The highest step anyone takes, in metres: the floor a flight leads to
+/// lies at most this far above its last tread ([`Arrival::Open`]).
+pub const HIGHEST_RISER: f64 = 0.5;
+
+/// What is known of the floor a flight leads to, beyond what its body shows.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Arrival {
+    /// The body shows it: it ends in a riser, or on a last tread at the
+    /// floor's own level.
+    Shown,
+    /// The last riser climbs from the last tread to this floor, a step
+    /// above it and no part of the body.
+    Floor(ObjectId),
+    /// The last riser climbs to this storey's stated elevation, no floor
+    /// being found there.
+    Storey(ObjectId),
+    /// The last tread is the top step, and the floor or storey it meets lies
+    /// up to `above` metres higher: a finish one of them carries, no riser.
+    /// The rise is known only to that.
+    Finish {
+        /// The floor or storey.
+        floor: ObjectId,
+        /// How far above the last tread it lies at most, in metres.
+        above: f64,
+    },
+    /// No floor is modelled at all: the last tread is taken as the top
+    /// step, and the evidence says so.
+    Unmodelled,
+    /// A further riser may follow the last tread, and why that is not
+    /// known. The flight's rise is then its measured one or up to
+    /// [`HIGHEST_RISER`] more, and its risers those measured or one more.
+    Open(String),
+}
+
 /// A stair flight measured from its body.
 ///
 /// The flight rises from `base`, its body's lowest point or, for a stair in
@@ -542,6 +576,7 @@ pub struct TreadFlight {
     treads: Vec<Tread>,
     ends_in_riser: bool,
     final_riser: RiserClosure,
+    arrival: Arrival,
     evidence: Evidence,
 }
 
@@ -600,6 +635,7 @@ impl TreadFlight {
             treads,
             ends_in_riser,
             final_riser: RiserClosure::NotMeasured,
+            arrival: Arrival::Shown,
             evidence,
         })
     }
@@ -611,6 +647,54 @@ impl TreadFlight {
     pub fn with_final_riser(mut self, riser: RiserClosure) -> Self {
         self.final_riser = riser;
         self
+    }
+
+    /// The flight with what is known of the floor it leads to. A riser up to
+    /// a floor or storey is part of the flight's positions: its `top` lies
+    /// there and it ends in a riser. What contradicts that is refused.
+    pub fn with_arrival(mut self, arrival: Arrival) -> Result<Self, WalkingSurfaceError> {
+        let consistent = match arrival {
+            Arrival::Shown => true,
+            Arrival::Floor(_) | Arrival::Storey(_) => self.ends_in_riser,
+            Arrival::Finish { above, .. } => {
+                !self.ends_in_riser && (0.0..=HIGHEST_RISER).contains(&above)
+            }
+            Arrival::Unmodelled | Arrival::Open(_) => !self.ends_in_riser,
+        };
+        if !consistent {
+            return Err(WalkingSurfaceError::InvalidMeasurement);
+        }
+        self.arrival = arrival;
+        Ok(self)
+    }
+
+    /// What is known of the floor the flight leads to.
+    #[must_use]
+    pub fn arrival(&self) -> &Arrival {
+        &self.arrival
+    }
+
+    /// Why a further riser may follow the last tread, where one may.
+    #[must_use]
+    pub fn open_end(&self) -> Option<&str> {
+        match &self.arrival {
+            Arrival::Open(why) => Some(why),
+            _ => None,
+        }
+    }
+
+    /// The elevation the flight arrives at: its top, or anything up to
+    /// [`HIGHEST_RISER`] above it where a further riser may follow, and up to
+    /// the floor it meets where a finish lies between.
+    #[must_use]
+    pub fn arrives_at(&self) -> ElevationInterval {
+        let above = match self.arrival {
+            Arrival::Open(_) => HIGHEST_RISER,
+            Arrival::Finish { above, .. } => above,
+            _ => return self.top,
+        };
+        ElevationInterval::try_new(self.top.lower_metres(), self.top.upper_metres() + above)
+            .unwrap_or(self.top)
     }
 
     /// The request this answers.
@@ -639,7 +723,8 @@ impl TreadFlight {
         self.base
     }
 
-    /// Elevation of the body's highest point.
+    /// Elevation of the body's highest point, or of the floor above it that
+    /// its last riser climbs to ([`Arrival`]).
     #[must_use]
     pub fn top(&self) -> ElevationInterval {
         self.top
@@ -655,6 +740,13 @@ impl TreadFlight {
     #[must_use]
     pub fn ends_in_riser(&self) -> bool {
         self.ends_in_riser
+    }
+
+    /// Whether every position is known exactly and nothing may lie above the
+    /// last one: whether the rise is a measured point.
+    #[must_use]
+    pub fn rise_is_exact(&self) -> bool {
+        self.is_exact() && !matches!(self.arrival, Arrival::Open(_) | Arrival::Finish { .. })
     }
 
     /// Riser heights, bottom to top: from the base to the first tread,
@@ -724,10 +816,15 @@ impl TreadFlight {
             .collect()
     }
 
-    /// The flight's rise: from the base to the top of its last riser.
+    /// The flight's rise: from the base to the top of its last riser, which
+    /// may lie up to [`HIGHEST_RISER`] higher where a further riser may
+    /// follow the last tread ([`Arrival::Open`]), or a finish higher
+    /// ([`Arrival::Finish`]).
     #[must_use]
     pub fn rise(&self) -> MeasuredInterval {
-        let summit = if self.ends_in_riser {
+        let summit = if matches!(self.arrival, Arrival::Open(_) | Arrival::Finish { .. }) {
+            self.arrives_at()
+        } else if self.ends_in_riser {
             self.top
         } else {
             self.treads.last().map_or(self.top, |tread| tread.elevation)

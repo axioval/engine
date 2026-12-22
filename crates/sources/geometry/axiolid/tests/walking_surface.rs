@@ -6,7 +6,7 @@ use axiolid_core::{Point3, Tolerance};
 use axiolid_mesh::{TriMesh, audit_mesh, compose};
 use axioval_axiolid::{AxiolidGeometry, AxiolidWalkingSurfaceService};
 use axioval_engine::{
-    ClearWidthEvidence, ClearWidthRequest, ClearanceBelowRequest, HandrailEvidence,
+    Arrival, ClearWidthEvidence, ClearWidthRequest, ClearanceBelowRequest, HandrailEvidence,
     HandrailRequest, HeadroomRequest, LandingClearWidthRequest, LandingEvidence, LandingRequest,
     MeasuredInterval, MetricDirection, RailMeasurement, RailSide, RiserClosure, Tread, TreadFlight,
     TreadFlightRequest, WalkingEnd, WalkingLine, WalkingStretch, WalkingSurfaceError,
@@ -175,8 +175,12 @@ fn a_straight_flight_measures_its_risers_and_goings_exactly() {
     }
     assert_eq!(
         measured.evidence().locator,
-        format!("tread-flight:{}", id("flight"))
+        format!(
+            "tread-flight:{}:last-riser-to=no-floor-modelled",
+            id("flight")
+        )
     );
+    assert_eq!(*measured.arrival(), Arrival::Unmodelled);
 }
 
 #[test]
@@ -2543,7 +2547,11 @@ fn first(stairs: &AxiolidWalkingSurfaceService) -> Result<(MeasuredInterval, Str
     walk(stairs, "stair")
         .map(|flight| {
             let from = flight.evidence().locator.clone();
-            let from = from.split_once(":first-riser-from=").unwrap().1.to_owned();
+            let from = from.split_once(":first-riser-from=").unwrap().1;
+            let from = from
+                .split_once(":last-riser-to=")
+                .map_or(from, |(from, _)| from);
+            let from = from.to_owned();
             (flight.risers()[0], from)
         })
         .map_err(|error| error.to_string())
@@ -2746,25 +2754,34 @@ fn a_landing_a_separate_stair_does_not_meet_is_not_called_missing() {
     let candidates = |stairs: &AxiolidWalkingSurfaceService, end: WalkingEnd, local: &str| {
         stairs.measure_landing(&LandingRequest::new(id("stair"), end, [id(local)]))
     };
-    let stairs = over(
-        &[
-            ("ground", layer(-0.2, 0.0)),
-            ("flush", ([0.86, 0.0, 0.3], [2.0, 1.0, 0.51])),
-            ("step", ([0.86, 0.0, 0.5], [2.0, 1.0, 0.68])),
-        ],
-        &[],
-        None,
-    );
+    let ground = ("ground", layer(-0.2, 0.0));
+    let flush = ("flush", ([0.86, 0.0, 0.3], [2.0, 1.0, 0.51]));
+    let step = ("step", ([0.86, 0.0, 0.5], [2.0, 1.0, 0.68]));
+    let stairs = over(&[ground, flush], &[], None);
     let bottom = candidates(&stairs, WalkingEnd::FlightBottom, "ground").unwrap();
     assert_eq!(bottom.landing().unwrap().carrier(), &id("ground"));
     let top = candidates(&stairs, WalkingEnd::FlightTop, "flush").unwrap();
     assert!(holds(top.width().unwrap(), 1.0), "{top:?}");
-    // The floor a riser above the last tread is not the stair's to show.
-    let beyond = candidates(&stairs, WalkingEnd::FlightTop, "step");
+    // The floor a riser above the last tread is its landing.
+    let stairs = over(&[ground, step], &[], None);
+    let beyond = candidates(&stairs, WalkingEnd::FlightTop, "step").unwrap();
+    assert!(holds(beyond.width().unwrap(), 1.0), "{beyond:?}");
+    assert!(holds(beyond.depth().unwrap(), 2.0 - 0.86), "{beyond:?}");
+    // Where the floor there cannot be told, a candidate that may be it is
+    // not called missing, and one nowhere near is.
+    let room = ("room", ([0.86, 0.0, 0.78], [2.0, 1.0, 2.6]));
+    let stairs = over(&[ground, step], &[room], None);
+    let maybe = candidates(&stairs, WalkingEnd::FlightTop, "step");
     assert!(
-        matches!(&beyond, Err(WalkingSurfaceError::Unsupported(m)) if m.contains("several pieces")),
-        "{beyond:?}"
+        matches!(&maybe, Err(WalkingSurfaceError::Unsupported(m)) if m.contains("not known")),
+        "{maybe:?}"
     );
+    let none = candidates(&stairs, WalkingEnd::FlightTop, "ground").unwrap();
+    assert!(none.landing().is_none());
+    // Where the end lies is not known either, for what is placed beyond it.
+    let placed =
+        stairs.measure_landing(&LandingRequest::new(id("stair"), WalkingEnd::FlightTop, []));
+    assert!(placed.is_err(), "{placed:?}");
 }
 
 #[test]
@@ -2791,5 +2808,317 @@ fn a_winder_split_along_its_own_chord_is_walked_midway_across() {
         for (going, expected) in walked(mesh).into_iter().zip(&expected) {
             assert!(agree(going, *expected), "{degrees}: {going:?} {expected:?}");
         }
+    }
+}
+
+/// A stair of `count` treads, 0.17 m risers from a ground slab at zero and
+/// 0.28 m goings, 1.2 m wide, in one body or in separate plates, among the
+/// slabs and spaces given, all placed alike.
+fn led(
+    whole: bool,
+    count: u32,
+    slabs: &[(&str, Block)],
+    spaces: &[(&str, Block)],
+    (turn, offset): ([f64; 2], [f64; 3]),
+) -> AxiolidWalkingSurfaceService {
+    let stair = if whole {
+        prism(
+            &flight_profile(&vec![0.17; count as usize], 0.28),
+            1.2,
+            0.0,
+            [0.0; 3],
+        )
+    } else {
+        compose(
+            &(0..count)
+                .map(|k| {
+                    let (front, top) = (0.28 * f64::from(k), 0.17 * f64::from(k + 1));
+                    cuboid([front, 0.0, top - 0.04], [front + 0.28, 1.2, top])
+                })
+                .collect::<Vec<_>>(),
+        )
+    };
+    let ground = ("ground", ([-3.0, -2.0, -0.2], [9.0, 4.0, 0.0]));
+    let mut geometry = AxiolidGeometry::new().with_mesh(id("stair"), placed(stair, turn, offset));
+    for (local, (min, max)) in slabs.iter().chain(spaces).chain([&ground]) {
+        geometry = geometry.with_mesh(id(local), placed(cuboid(*min, *max), turn, offset));
+    }
+    let mut stairs = service(geometry).with_stair(id("stair"));
+    for (local, _) in slabs.iter().chain([&ground]) {
+        stairs = stairs.with_slab(id(local));
+    }
+    for (local, _) in spaces {
+        stairs = stairs.with_space(id(local));
+    }
+    stairs
+}
+
+/// An upper floor around a stair of five treads (its last at 0.85 m, its
+/// back edge at x 1.4), `rise` above that tread and `gap` off its edge.
+fn upper(rise: f64, gap: f64) -> Block {
+    ([1.4 + gap, -1.0, 0.55 + rise], [4.0, 2.2, 0.85 + rise])
+}
+
+#[test]
+fn the_last_riser_climbs_to_the_floor_beyond_the_last_tread() {
+    for at in PLACEMENTS {
+        for whole in [true, false] {
+            for rise in [0.07, 0.17, 0.27] {
+                for gap in [0.0, 0.03, -0.05] {
+                    let case = format!("{at:?} {whole} {rise} {gap}");
+                    // The slab, a room on it, or both.
+                    let slab = ("upper", upper(rise, gap));
+                    let room = ("room", ([1.4 + gap, -1.0, 0.85 + rise], [4.0, 2.2, 3.5]));
+                    for (slabs, spaces, named) in [
+                        (&[slab][..], &[][..], "upper"),
+                        (&[], &[room], "room"),
+                        (&[slab], &[room], "upper"),
+                    ] {
+                        let flight = walk(&led(whole, 5, slabs, spaces, at), "stair").unwrap();
+                        assert_eq!(*flight.arrival(), Arrival::Floor(id(named)), "{case}");
+                        let risers = flight.risers();
+                        assert_eq!(risers.len(), 6, "{case}");
+                        for (riser, expected) in
+                            risers.iter().zip([0.17, 0.17, 0.17, 0.17, 0.17, rise])
+                        {
+                            assert!(agree(*riser, value(expected)), "{case}: {risers:?}");
+                        }
+                        assert!(agree(flight.rise(), value(0.85 + rise)), "{case}");
+                        assert_eq!(flight.goings().len(), 4, "{case}");
+                        assert!(flight.width().is_some(), "{case}");
+                        assert!(
+                            flight
+                                .evidence()
+                                .locator
+                                .ends_with(&format!(":last-riser-to=floor:{}", id(named))),
+                            "{case}"
+                        );
+                        // The slab's edge closes it where it meets the tread.
+                        let closed = *flight.riser_closures().last().unwrap();
+                        #[allow(clippy::float_cmp)]
+                        let meets = named == "upper" && gap == 0.0;
+                        assert_eq!(closed == RiserClosure::Closed, meets, "{case}: {closed:?}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn value(at: f64) -> MeasuredInterval {
+    MeasuredInterval::try_new(at, at).unwrap()
+}
+
+/// What is known of the end of `led`'s stair at the origin.
+fn arrival(stairs: &AxiolidWalkingSurfaceService) -> TreadFlight {
+    walk(stairs, "stair").unwrap()
+}
+
+const HERE: ([f64; 2], [f64; 3]) = ([1.0, 0.0], [0.0; 3]);
+
+#[test]
+fn a_last_tread_at_the_floors_level_is_the_top_step() {
+    let settled = |stairs: AxiolidWalkingSurfaceService| {
+        let flight = arrival(&stairs);
+        assert_eq!(*flight.arrival(), Arrival::Shown);
+        assert_eq!(flight.risers().len(), 5);
+        assert!(!flight.evidence().locator.contains("last-riser"));
+    };
+    for whole in [true, false] {
+        // The floor beyond it, one a finish lower, or a landing beside it.
+        settled(led(whole, 5, &[("upper", upper(0.0, 0.0))], &[], HERE));
+        settled(led(whole, 5, &[("upper", upper(-0.03, 0.02))], &[], HERE));
+        let beside = ("landing", ([0.9, 1.2, 0.65], [2.4, 2.4, 0.85]));
+        settled(led(whole, 5, &[beside], &[], HERE));
+        // The storey's elevation, where no floor lies there.
+        settled(led(whole, 5, &[], &[], HERE).with_storey(id("storey"), 0.85));
+    }
+    // The next flight starting from its last tread, a landing of its own.
+    let next = prism(
+        &flight_profile(&[0.17; 4], 0.28),
+        1.0,
+        0.0,
+        [1.4, 0.0, 0.85],
+    );
+    let geometry = AxiolidGeometry::new()
+        .with_mesh(
+            id("stair"),
+            prism(&flight_profile(&[0.17; 5], 0.28), 1.2, 0.0, [0.0; 3]),
+        )
+        .with_mesh(id("next"), next)
+        .with_mesh(id("ground"), cuboid([-3.0, -2.0, -0.2], [9.0, 4.0, 0.0]));
+    let stairs = service(geometry).with_slab(id("ground"));
+    assert!(arrival(&stairs).open_end().is_some());
+    settled(stairs.with_stair(id("next")));
+}
+
+#[test]
+fn a_last_riser_to_a_stated_storey_says_so() {
+    let stairs = led(false, 5, &[], &[], HERE)
+        .with_storey(id("ground-floor"), 0.0)
+        .with_storey(id("first-floor"), 1.02);
+    let flight = arrival(&stairs);
+    assert_eq!(*flight.arrival(), Arrival::Storey(id("first-floor")));
+    assert!(holds(*flight.risers().last().unwrap(), 0.17));
+    assert!(
+        flight
+            .evidence()
+            .locator
+            .ends_with(&format!("storey-elevation:{}", id("first-floor")))
+    );
+    // A measured floor goes before it.
+    let stairs = led(false, 5, &[("upper", upper(0.2, 0.0))], &[], HERE)
+        .with_storey(id("first-floor"), 1.02);
+    assert_eq!(*arrival(&stairs).arrival(), Arrival::Floor(id("upper")));
+}
+
+#[test]
+fn a_floor_that_cannot_be_told_opens_the_last_riser_alone() {
+    let open = |stairs: AxiolidWalkingSurfaceService, why: &str| {
+        let flight = arrival(&stairs);
+        let said = flight
+            .open_end()
+            .unwrap_or_else(|| panic!("{why}: {flight:?}"));
+        assert!(said.contains(why), "{said}\n{why}");
+        assert_eq!(flight.risers().len(), 5);
+        assert_eq!(flight.goings().len(), 4);
+        assert!(holds(flight.width().unwrap(), 1.2));
+        let rise = flight.rise();
+        assert!(holds(rise, 0.85) && holds(rise, 1.35), "{rise:?}");
+        assert!(!flight.rise_is_exact());
+        assert!(
+            flight
+                .evidence()
+                .locator
+                .ends_with(":last-riser-to=unknown")
+        );
+    };
+    for whole in [true, false] {
+        // Only the ground is modelled; two floors; a slab and a room apart.
+        open(led(whole, 5, &[], &[], HERE), "no slab or space floor");
+        let halves = [
+            ("low", ([1.4, -1.0, 0.8], [4.0, 0.6, 1.02])),
+            ("high", ([1.4, 0.6, 0.8], [4.0, 2.2, 1.12])),
+        ];
+        open(led(whole, 5, &halves, &[], HERE), "more than one floor");
+        let room = ("room", ([1.4, -1.0, 1.07], [4.0, 2.2, 3.5]));
+        open(
+            led(whole, 5, &[("upper", upper(0.17, 0.0))], &[room], HERE),
+            "more than one floor",
+        );
+        // Neither level but for a finish nor a step; higher than a step; too far off; beside.
+        open(
+            led(whole, 5, &[("upper", upper(0.035, 0.0))], &[], HERE),
+            "nor a step",
+        );
+        open(
+            led(whole, 5, &[("upper", upper(0.6, 0.0))], &[], HERE),
+            "no slab or space floor",
+        );
+        open(
+            led(whole, 5, &[("upper", upper(0.17, 0.3))], &[], HERE),
+            "no slab or space floor",
+        );
+        let beside = ("beside", ([0.0, 1.2, 0.8], [1.4, 3.0, 1.02]));
+        open(led(whole, 5, &[beside], &[], HERE), "beside it");
+        // Two storeys a step above.
+        open(
+            led(whole, 5, &[], &[], HERE)
+                .with_storey(id("a"), 1.02)
+                .with_storey(id("b"), 1.12),
+            "both lie above",
+        );
+    }
+    // A slab that may lie there was not measured; one known to lie below is
+    // no matter.
+    let unmeasured = |bound: Option<Block>| {
+        let mut geometry = AxiolidGeometry::new()
+            .with_mesh(
+                id("stair"),
+                prism(&flight_profile(&[0.17; 5], 0.28), 1.2, 0.0, [0.0; 3]),
+            )
+            .with_mesh(id("upper"), cuboid(upper(0.17, 0.0).0, upper(0.17, 0.0).1))
+            .with_unmeasured(id("broken"), "an open face set");
+        if let Some((min, max)) = bound {
+            geometry = geometry.with_unmeasured_bound(id("broken"), min, max);
+        }
+        service(geometry)
+            .with_slab(id("upper"))
+            .with_slab(id("broken"))
+    };
+    open(unmeasured(None), "an open face set");
+    let below = ([-1.0, -1.0, -3.0], [4.0, 2.0, -2.8]);
+    assert_eq!(
+        *arrival(&unmeasured(Some(below))).arrival(),
+        Arrival::Floor(id("upper"))
+    );
+}
+
+#[test]
+fn a_rail_beyond_an_open_end_extends_from_the_last_nosing_or_the_edge_beyond() {
+    // The rail reaches 0.3 m past the last nosing, 0.28 m of it over the
+    // last tread: 0.02 m past its back edge, where a riser may stand.
+    let geometry = |ground: bool| {
+        let stairs = service(
+            AxiolidGeometry::new()
+                .with_mesh(
+                    id("flight"),
+                    prism(&flight_profile(&[0.18; 4], 0.28), 1.2, 0.0, [0.0; 3]),
+                )
+                .with_mesh(
+                    id("rail"),
+                    rail(&along_flight(0.9, 0.3, 0.3), 0.05, 1.25, 0.05),
+                )
+                .with_mesh(id("ground"), cuboid([-3.0, -3.0, -0.2], [9.0, 4.0, 0.0])),
+        );
+        if ground {
+            stairs.with_slab(id("ground"))
+        } else {
+            stairs
+        }
+    };
+    let extension = |stairs: &AxiolidWalkingSurfaceService| {
+        let rails = handrails(stairs, WalkingStretch::Flight, "flight", &["rail"]).unwrap();
+        rails.top_extension(rail_of(&rails, "rail")).unwrap()
+    };
+    let known = extension(&geometry(false));
+    assert!(holds(known, 0.3) && known.lower() > 0.29);
+    let open = extension(&geometry(true));
+    assert!(holds(open, 0.3) && holds(open, 0.02), "{open:?}");
+}
+
+#[test]
+fn a_floor_a_finish_above_the_last_tread_is_no_riser() {
+    let finished = |stairs: AxiolidWalkingSurfaceService, floor: &str, above: f64| {
+        let flight = arrival(&stairs);
+        let Arrival::Finish {
+            floor: met,
+            above: at,
+        } = flight.arrival()
+        else {
+            panic!("{floor}: {:?}", flight.arrival());
+        };
+        assert_eq!(*met, id(floor));
+        assert!((at - above).abs() < 1e-9, "{at}");
+        assert_eq!(flight.risers().len(), 5);
+        assert!(holds(flight.rise(), 0.85) && holds(flight.rise(), 0.85 + above));
+        assert!(flight.rise().upper() < 0.85 + above + 1e-9 && !flight.rise_is_exact());
+    };
+    for whole in [true, false] {
+        finished(
+            led(whole, 5, &[("upper", upper(0.01, 0.0))], &[], HERE),
+            "upper",
+            0.01,
+        );
+        let stairs = led(whole, 5, &[], &[], HERE).with_storey(id("storey"), 0.87);
+        finished(stairs, "storey", 0.02);
+        // A slab a step above and a room on its finish: one floor, known to
+        // the finish.
+        let room = ("room", ([1.4, -1.0, 1.03], [4.0, 2.2, 3.5]));
+        let stairs = led(whole, 5, &[("upper", upper(0.17, 0.0))], &[room], HERE);
+        let flight = arrival(&stairs);
+        assert_eq!(*flight.arrival(), Arrival::Floor(id("upper")));
+        let last = *flight.risers().last().unwrap();
+        assert!(holds(last, 0.17) && holds(last, 0.18), "{last:?}");
     }
 }

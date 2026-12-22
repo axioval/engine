@@ -1200,6 +1200,14 @@ fn flights(
         flight.evidence().exact,
         BTreeMap::from([
             ("rise", number(Some(flight.rise()), locator("rise"))),
+            (
+                "open_end",
+                text(flight.open_end().unwrap_or_default().to_owned()),
+            ),
+            (
+                "ended",
+                truth(flight.open_end().is_none(), locator("ended")),
+            ),
             ("width", number(flight.width(), locator("width"))),
             (
                 "scale",
@@ -1368,7 +1376,19 @@ fn stairs_item(
     let missing = stair.missing.join("; ");
     let locator = |field: &str| format!("stairs:{object}:{field}");
     let exact = stair.cited.iter().all(|evidence| evidence.exact)
-        && stair.flights.iter().all(|flight| flight.evidence().exact);
+        && stair.flights.iter().all(TreadFlight::rise_is_exact);
+    let open_end = stair
+        .flights
+        .iter()
+        .filter_map(|flight| {
+            let why = flight.open_end()?;
+            Some(format!(
+                "whether a further riser follows {} is not known: {why}",
+                flight.object()
+            ))
+        })
+        .collect::<Vec<_>>()
+        .join("; ");
     let (rise, scale) = match super::whole::rise(stair.flights.iter()) {
         Some(rise) => (
             MemberValue::Measured(Measurement::Value {
@@ -1393,6 +1413,8 @@ fn stairs_item(
             ("rise", rise),
             ("scale", plain(scale, locator("scale"))),
             ("missing", text(missing.clone())),
+            ("ended", truth(open_end.is_empty(), locator("ended"))),
+            ("open_end", text(open_end)),
             (
                 "complete",
                 truth(stair.missing.is_empty(), locator("complete")),

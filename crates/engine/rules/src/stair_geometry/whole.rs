@@ -279,7 +279,8 @@ fn middle(value: ElevationInterval) -> f64 {
 
 /// A whole stair's rise from its lowest flight's base to its highest
 /// flight's top, `[lower, upper]` sure to hold it, with those two
-/// elevations.
+/// elevations: where a further riser may follow a flight's last tread, its
+/// top lies anywhere up to a step higher ([`TreadFlight::arrives_at`]).
 pub(super) struct Rise {
     pub(super) lower: f64,
     pub(super) upper: f64,
@@ -293,7 +294,7 @@ pub(super) struct Rise {
 pub(super) fn rise<'f>(flights: impl Iterator<Item = &'f TreadFlight> + Clone) -> Option<Rise> {
     let lowest = flights.clone().map(TreadFlight::base).reduce(lower_of)?;
     let highest = flights
-        .map(TreadFlight::top)
+        .map(TreadFlight::arrives_at)
         .reduce(higher_of)
         .unwrap_or(lowest);
     Some(Rise {

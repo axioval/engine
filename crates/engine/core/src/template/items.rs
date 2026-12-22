@@ -408,6 +408,8 @@ pub enum On {
     FailBelow,
     /// A `null` value judged a pass or skipped.
     Null,
+    /// A number straddling its bound: worded by the effect instead.
+    Straddle,
 }
 
 /// Rows of a table parameter bounding item numbers from above: an item
@@ -524,6 +526,9 @@ pub struct Count {
     pub at_most: Vec<Requirement>,
     /// The finding: `{count}` the items, `{bound}` the bounds as counts.
     pub fail: &'static str,
+    /// Where items that may not be there decide it: `{count}` those surely
+    /// there, `{most}` every one, `{why}` why the others are not surely.
+    pub undecided: &'static str,
 }
 
 /// [`TogetherJudge::Least`]. Messages read `{least}` (the least as an

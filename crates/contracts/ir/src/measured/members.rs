@@ -5858,11 +5858,13 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             help: &en_de(
                 "A flight's steps, bottom to top: one per riser, from the flight's base \
                  to its first tread, between consecutive treads, and from its last tread \
-                 to its top when it ends in a riser.",
+                 to its top when it ends in a riser. Where a further riser may follow the \
+                 last tread, one step more, not surely a step, with its riser undecided.",
                 "Die Stufen eines Laufs von unten nach oben: eine je Steigung, vom Fuß \
                  des Laufs zur ersten Trittstufe, zwischen aufeinanderfolgenden \
                  Trittstufen und von der letzten zum Kopf, wenn er in einer Steigung \
-                 endet.",
+                 endet. Wo der letzten Trittstufe eine weitere Steigung folgen kann, eine \
+                 Stufe mehr, die nicht sicher eine ist, mit unentschiedener Steigung.",
             ),
         },
         fields: &[

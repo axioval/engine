@@ -174,9 +174,7 @@ All notable changes are documented here. This project follows Semantic Versionin
   tread, else at the storey's elevation, and the evidence says which
   (`:first-riser-from=floor:…`, `:first-riser-from=storey-elevation:…`); floors
   that disagree, or none, refuse. Such a stair's headroom counts from its
-  treads, no longer from its rails, and a landing its parts do not reach
-  refuses instead of being called missing. A step from the last tread up to a
-  floor beyond is not carried by the parts and not counted.
+  treads, no longer from its rails.
   `AxiolidWalkingSurfaceService` gains `with_slab`, `with_space` and
   `with_storey_elevation`, which the IFC host fills; a check of such stairs
   meshes the model's slabs and spaces
@@ -268,6 +266,26 @@ All notable changes are documented here. This project follows Semantic Versionin
   witness points, so the adapter's margin of 16 ulps of their coordinates,
   about 2e-8 m at georeferenced coordinates, is gone
   ([#479](https://github.com/axioval/engine/issues/479)).
+- **`stair-geometry` and the flight measured values count the last riser up to
+  the floor a flight leads to**, where its body ends on its last tread. The
+  slab surface or space floor beyond that tread's back edge, else the storey's
+  elevation, is read as the floor a stair in parts starts from: a step above,
+  it is one more riser in the riser bounds, their tolerance, the count,
+  `maximum_rise`, `flight_rise` and `stair_rise`, and the landing and handrail
+  extension at the top are placed at it. So a rule may now find a last step
+  higher than the others, one riser more, or a higher rise, where it passed
+  before. Where the floor cannot be told (several disagree, one was not
+  measured, or none lies there in a model with slabs or spaces), what that
+  riser decides is not evaluated and says why; measured misses stay findings.
+  In a model without any slab or space the last tread stays the top step, and
+  the evidence says `last-riser-to=no-floor-modelled`. No outcome of the public
+  parity cases changes. A tolerance over measured numbers (`Spread`) now finds
+  what the known ones already miss when another is not known.
+  `TreadFlight` gains `arrival`, `open_end`, `arrives_at` and `rise_is_exact`,
+  `AxiolidWalkingSurfaceService` `with_stair` and `with_storey`, and the lists
+  `flights` and `stairs` the fields `ended` and `open_end`. A check of any
+  stair now meshes the model's slabs, spaces and stairs
+  ([#533](https://github.com/axioval/engine/issues/533)).
 - **Raised `openbim-ifc` to 0.42, `ifc-geometry` to 0.34.1 and the
   `ifc-*` crates they require** (`ifc-model` 0.4.8, `ifc-step` 0.6.5,
   `ifc-schema` 0.3.7, `ifc-properties` 0.10.7, `ifc-georef` 0.8.3,

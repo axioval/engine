@@ -1169,7 +1169,8 @@ fn test_item(
         instead(scope, test.then.as_deref()).unwrap_or(Outcome::Passed)
     };
     let straddles = |scope: &Scope<'_, '_, '_>| {
-        instead(scope, test.straddled.as_deref())
+        effect(scope, &test.effects, &[On::Straddle])
+            .or_else(|| instead(scope, test.straddled.as_deref()))
             .unwrap_or_else(|| open(scope.render(test.undecided)))
     };
     match &test.judge {
@@ -1395,7 +1396,7 @@ fn judge_every(
     let range = &every.range;
     let mut scope = scope.with(None);
     scope.unit = range.unit;
-    let count = present.len();
+    let count = surely(present);
     let allowance = allowance(scope.plan, present, range.allowance);
     let (minimum, _) = bound(&scope, &range.at_least, true);
     let (maximum, _) = bound(&scope, &range.at_most, false);
@@ -1415,7 +1416,7 @@ fn judge_every(
         let mut item = scope.with(Some(member));
         item.place = Some((index + 1, count));
         item.unit = range.unit;
-        let named = item.render(name);
+        let named = named(&item, member, name);
         item.named("name", named.clone());
         let span = match field(member, range.value) {
             Field::Number(span) => span,
@@ -1502,6 +1503,31 @@ fn judge_every(
     }
 }
 
+/// How many items are surely there: what a message counts them out of.
+fn surely(present: &[&MeasuredMember]) -> usize {
+    present.iter().filter(|member| member.certain).count()
+}
+
+/// Why an item is not surely there: the first of its undecided fields.
+fn unsure(member: &MeasuredMember) -> Option<&str> {
+    if member.certain {
+        return None;
+    }
+    member.fields.values().find_map(|value| match value {
+        MemberValue::Undecided { why } => Some(why.as_str()),
+        _ => None,
+    })
+}
+
+/// An item's name; one not surely there is counted out of nothing, and says
+/// why.
+fn named(item: &Scope<'_, '_, '_>, member: &MeasuredMember, name: &str) -> String {
+    match unsure(member) {
+        None => item.render(name),
+        Some(why) => format!("{} ({why})", item.render(&name.replace(" of {count}", ""))),
+    }
+}
+
 /// Every item's truth, in one outcome.
 fn judge_truths(
     scope: &Scope<'_, '_, '_>,
@@ -1512,13 +1538,13 @@ fn judge_truths(
     object: &Object,
 ) -> Outcome {
     let mut scope = scope.with(None);
-    let count = present.len();
+    let count = surely(present);
     let mut failing = Vec::new();
     let mut unknown = Vec::new();
     for (index, member) in present.iter().enumerate() {
         let mut item = scope.with(Some(member));
         item.place = Some((index + 1, count));
-        let named = item.render(name);
+        let named = named(&item, member, name);
         item.named("name", named.clone());
         match field(member, truths.value) {
             Field::Truth(held) if held == truths.finding => failing.push(item.render(truths.item)),
@@ -1610,10 +1636,11 @@ fn judge_spread(
     let mut scope = scope.with(None);
     scope.unit = spread.unit;
     let mut values = Vec::new();
+    let mut unknown = None;
     for member in present {
         match field(member, spread.value) {
             Field::Number(span) => values.push(span),
-            Field::Undecided(why) => return open(why.to_owned()),
+            Field::Undecided(why) => unknown = unknown.or(Some(why)),
             _ => {}
         }
     }
@@ -1646,9 +1673,15 @@ fn judge_spread(
     scope.named("spread", show((lower, upper), unit));
     scope.named("tolerance", point(tolerance, unit));
     let allowance = allowance(scope.plan, present, spread.allowance);
-    match judge(lower, upper, None, Some(tolerance + allowance)) {
-        Verdict::Pass => Outcome::Passed,
-        Verdict::Fail(_) => Outcome::Finding {
+    match (
+        judge(lower, upper, None, Some(tolerance + allowance)),
+        unknown,
+    ) {
+        // A number not known only widens the spread: what the others differ
+        // by already stands, and nothing else does.
+        (Verdict::Pass | Verdict::Undecided(_), Some(why)) => open(why.to_owned()),
+        (Verdict::Pass, None) => Outcome::Passed,
+        (Verdict::Fail(_), _) => Outcome::Finding {
             severity: None,
             message: scope.render(spread.fail),
             evidence: cited(&scope, listed, object),
@@ -1659,11 +1692,12 @@ fn judge_spread(
                 .grades
                 .then(|| Deviation::above(tolerance, lower, upper)),
         },
-        Verdict::Undecided(_) => open(scope.render(spread.undecided)),
+        (Verdict::Undecided(_), None) => open(scope.render(spread.undecided)),
     }
 }
 
-/// How many items there are, within bounds; never open.
+/// How many items there are, within bounds: open where items that may not be
+/// there decide it.
 fn judge_count(
     scope: &Scope<'_, '_, '_>,
     count: &Count,
@@ -1673,20 +1707,28 @@ fn judge_count(
 ) -> Outcome {
     let mut scope = scope.with(None);
     scope.unit = ItemUnit::Count;
+    let certain = surely(present);
     #[allow(clippy::cast_precision_loss)]
-    let number = present.len() as f64;
+    let (number, most) = (certain as f64, present.len() as f64);
     let (minimum, _) = bound(&scope, &count.at_least, true);
     let (maximum, _) = bound(&scope, &count.at_most, false);
     let (minimum, maximum) = (minimum.map(|span| span.0), maximum.map(|span| span.0));
-    let deviation = if minimum.is_some_and(|minimum| number < minimum) {
-        minimum.map(|minimum| Deviation::below(minimum, number, number))
+    scope.named("count", certain.to_string());
+    scope.named("bound", bound_words(minimum, maximum, ItemUnit::Count));
+    let deviation = if minimum.is_some_and(|minimum| most < minimum) {
+        minimum.map(|minimum| Deviation::below(minimum, number, most))
     } else if maximum.is_some_and(|maximum| number > maximum) {
-        maximum.map(|maximum| Deviation::above(maximum, number, number))
+        maximum.map(|maximum| Deviation::above(maximum, number, most))
+    } else if minimum.is_some_and(|minimum| number < minimum)
+        || maximum.is_some_and(|maximum| most > maximum)
+    {
+        scope.named("most", present.len().to_string());
+        let why = present.iter().find_map(|member| unsure(member));
+        scope.named("why", why.unwrap_or_default().to_owned());
+        return open(scope.render(count.undecided));
     } else {
         return Outcome::Passed;
     };
-    scope.named("count", present.len().to_string());
-    scope.named("bound", bound_words(minimum, maximum, ItemUnit::Count));
     Outcome::Finding {
         severity: None,
         message: scope.render(count.fail),

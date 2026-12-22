@@ -1361,7 +1361,8 @@ pub fn attach(
     // Every object some rule may ask about, with what measuring it as
     // among all the others needs (#410); `None` for every object.
     let wanted = only.map(|mut only| {
-        only.extend(floors_under(&only, parts.as_ref().ok(), &kinds, &is_a));
+        let floors = floors_at(&only, &kinds, &is_a);
+        only.extend(floors);
         wanted(
             &only,
             parts.as_ref().ok(),
@@ -1969,29 +1970,21 @@ fn is_stair(id: &ObjectId, is_a: &impl Fn(&ObjectId, &str) -> bool) -> bool {
     is_a(id, "IfcStair") || is_a(id, "IfcStairFlight")
 }
 
-/// The slabs and spaces whose floors a stair of `only` made of parts may
-/// start its first riser from (#517): every one where there is such a
-/// stair, since which lies under it is known only once they are meshed. A
-/// stair whose own body comes in several pieces asks for them too; the
-/// watch over the objects left out then has the host measure again.
-fn floors_under(
+/// The slabs and spaces whose floors a stair of `only` may start its first
+/// riser from (#517) or lead to (#533), and the stairs one of its flights
+/// may lead to: every one where `only` holds a stair, since which lies at
+/// its ends is known only once they are meshed.
+fn floors_at(
     only: &BTreeSet<ObjectId>,
-    parts: Option<&BTreeMap<ObjectId, Vec<ObjectId>>>,
     kinds: &BTreeMap<ObjectId, String>,
     is_a: &impl Fn(&ObjectId, &str) -> bool,
 ) -> BTreeSet<ObjectId> {
-    let decomposed = only.iter().any(|id| {
-        is_stair(id, is_a)
-            && parts
-                .and_then(|parts| parts.get(id))
-                .is_some_and(|parts| parts.iter().any(|part| bodied(part, is_a)))
-    });
-    if !decomposed {
+    if !only.iter().any(|id| is_stair(id, is_a)) {
         return BTreeSet::new();
     }
     kinds
         .keys()
-        .filter(|id| is_a(id, "IfcSlab") || is_a(id, "IfcSpace"))
+        .filter(|id| is_a(id, "IfcSlab") || is_a(id, "IfcSpace") || is_stair(id, is_a))
         .cloned()
         .collect()
 }
@@ -5299,10 +5292,10 @@ impl<'p> Trees<'p> {
     }
 }
 
-/// Walking surfaces over `geometry`, with the floors a stair in several
-/// pieces may start its first riser from (#517): every slab and space, and
-/// each stair's and flight's storey with its elevation as `spans-level`
-/// reads it. A flight is on the storey of the stair it is a part of; one of
+/// Walking surfaces over `geometry`, with the floors a stair may start from
+/// (#517) and lead to (#533): every slab and space, every stair and flight,
+/// every storey's elevation as `spans-level` reads it, and each stair's and
+/// flight's own storey. A flight is on the storey of the stair it is a part of; one of
 /// several wholes is on none.
 fn walking_service(
     parsed: &BTreeMap<SourceId, Parsed>,
@@ -5320,7 +5313,14 @@ fn walking_service(
             service = service.with_slab(id.clone());
         } else if is_a(id, "IfcSpace") {
             service = service.with_space(id.clone());
+        } else if is_a(id, "IfcBuildingStorey") {
+            if let Some((entity, source)) = entity_id(id).zip(parsed.get(&id.source))
+                && let Ok(height) = storey_height(source, entity)
+            {
+                service = service.with_storey(id.clone(), height);
+            }
         } else if is_stair(id, is_a) {
+            service = service.with_stair(id.clone());
             let mut at = id;
             let mut storey = trees.storey_of(at);
             for _ in 0..MOST_WHOLES {

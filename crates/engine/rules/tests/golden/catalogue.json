@@ -59551,7 +59551,8 @@
                             "words": ""
                           }
                         ],
-                        "fail": "the flight has {count} risers; {bound} allowed"
+                        "fail": "the flight has {count} risers; {bound} allowed",
+                        "undecided": "the flight has {count} or {most} risers ({why}); {bound} allowed"
                       }
                     }
                   },
@@ -59614,7 +59615,20 @@
                           }
                         },
                         "fail": "the flight rises {rise:length}; at most {maximum_rise:length} allowed",
-                        "undecided": "the flight rises {rise:length}, which straddles at most {maximum_rise:length}"
+                        "undecided": "the flight rises {rise:length}, which straddles at most {maximum_rise:length}",
+                        "effects": [
+                          {
+                            "when": [
+                              {
+                                "kind": "field",
+                                "field": "ended",
+                                "value": false
+                              }
+                            ],
+                            "on": "straddle",
+                            "message": "the flight rises {rise:length}, which straddles at most {maximum_rise:length}: whether a further riser follows the last tread is not known: {open_end}"
+                          }
+                        ]
                       }
                     ]
                   },
@@ -61467,6 +61481,17 @@
                           ],
                           "on": "pass",
                           "message": "the stair rises {rise:length} from its lowest flight's base to its highest flight's top, but {missing}"
+                        },
+                        {
+                          "when": [
+                            {
+                              "kind": "field",
+                              "field": "ended",
+                              "value": false
+                            }
+                          ],
+                          "on": "straddle",
+                          "message": "the stair rises {rise:length} from its lowest flight's base to its highest flight's top, which straddles at most {maximum_total_rise:length} allowed: {open_end}"
                         }
                       ]
                     }
@@ -61960,7 +61985,8 @@
                           "words": ""
                         }
                       ],
-                      "fail": "the flight has {count} risers; {bound} allowed"
+                      "fail": "the flight has {count} risers; {bound} allowed",
+                      "undecided": "the flight has {count} or {most} risers ({why}); {bound} allowed"
                     }
                   }
                 },
@@ -62023,7 +62049,20 @@
                         }
                       },
                       "fail": "the flight rises {rise:length}; at most {maximum_rise:length} allowed",
-                      "undecided": "the flight rises {rise:length}, which straddles at most {maximum_rise:length}"
+                      "undecided": "the flight rises {rise:length}, which straddles at most {maximum_rise:length}",
+                      "effects": [
+                        {
+                          "when": [
+                            {
+                              "kind": "field",
+                              "field": "ended",
+                              "value": false
+                            }
+                          ],
+                          "on": "straddle",
+                          "message": "the flight rises {rise:length}, which straddles at most {maximum_rise:length}: whether a further riser follows the last tread is not known: {open_end}"
+                        }
+                      ]
                     }
                   ]
                 },
@@ -104392,11 +104431,63 @@
           "help": [
             {
               "language": "en",
-              "text": "How far the flight rises."
+              "text": "How far the flight rises; up to a step more than measured where a further riser may follow its last tread."
             },
             {
               "language": "de",
-              "text": "Wie hoch der Lauf steigt."
+              "text": "Wie hoch der Lauf steigt; bis zu einer Stufe mehr als gemessen, wo seiner letzten Trittstufe eine weitere Steigung folgen kann."
+            }
+          ]
+        },
+        {
+          "name": "ended",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Ended"
+            },
+            {
+              "language": "de",
+              "text": "Abgeschlossen"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether it is known that no further riser follows a last tread."
+            },
+            {
+              "language": "de",
+              "text": "Ob feststeht, dass keiner letzten Trittstufe eine weitere Steigung folgt."
+            }
+          ]
+        },
+        {
+          "name": "open_end",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Open end"
+            },
+            {
+              "language": "de",
+              "text": "Offenes Ende"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Why a further riser may follow a last tread; empty where none may."
+            },
+            {
+              "language": "de",
+              "text": "Warum einer letzten Trittstufe eine weitere Steigung folgen kann; leer, wo keine folgen kann."
             }
           ]
         },
@@ -117351,6 +117442,58 @@
           ]
         },
         {
+          "name": "ended",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Ended"
+            },
+            {
+              "language": "de",
+              "text": "Abgeschlossen"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether it is known that no further riser follows a last tread."
+            },
+            {
+              "language": "de",
+              "text": "Ob feststeht, dass keiner letzten Trittstufe eine weitere Steigung folgt."
+            }
+          ]
+        },
+        {
+          "name": "open_end",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Open end"
+            },
+            {
+              "language": "de",
+              "text": "Offenes Ende"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Why a further riser may follow a last tread; empty where none may."
+            },
+            {
+              "language": "de",
+              "text": "Warum einer letzten Trittstufe eine weitere Steigung folgen kann; leer, wo keine folgen kann."
+            }
+          ]
+        },
+        {
           "name": "missing",
           "kind": {
             "type": "text"
@@ -117448,11 +117591,11 @@
       "help": [
         {
           "language": "en",
-          "text": "A flight's steps, bottom to top: one per riser, from the flight's base to its first tread, between consecutive treads, and from its last tread to its top when it ends in a riser."
+          "text": "A flight's steps, bottom to top: one per riser, from the flight's base to its first tread, between consecutive treads, and from its last tread to its top when it ends in a riser. Where a further riser may follow the last tread, one step more, not surely a step, with its riser undecided."
         },
         {
           "language": "de",
-          "text": "Die Stufen eines Laufs von unten nach oben: eine je Steigung, vom Fuß des Laufs zur ersten Trittstufe, zwischen aufeinanderfolgenden Trittstufen und von der letzten zum Kopf, wenn er in einer Steigung endet."
+          "text": "Die Stufen eines Laufs von unten nach oben: eine je Steigung, vom Fuß des Laufs zur ersten Trittstufe, zwischen aufeinanderfolgenden Trittstufen und von der letzten zum Kopf, wenn er in einer Steigung endet. Wo der letzten Trittstufe eine weitere Steigung folgen kann, eine Stufe mehr, die nicht sicher eine ist, mit unentschiedener Steigung."
         }
       ],
       "fields": [

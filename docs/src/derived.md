@@ -1548,7 +1548,9 @@ test comparing it with a capability's judgement.
 `flight_rise` and `flight_width` are a stair flight's rise and width,
 `walking_line_turns` whether it turns (1) or is straight (0), and
 `stair_rise` a whole stair's rise from its lowest flight's base to its
-highest flight's top. `landing_depth`, `landing_width` and
+highest flight's top. The rise reaches the floor the flight leads to; where
+that cannot be told, both are intervals from the measured rise up to 0.5 m
+more, and the locator ends in `last-riser-to=unknown`. `landing_depth`, `landing_width` and
 `landing_clear_width` (between two heights above it, among the `obstacles`)
 are the landing at an `end` (`bottom` or `top`, a ramp's with `of=ramp`)
 among the objects of the `landing` kinds, none when none carries one;

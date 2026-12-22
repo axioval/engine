@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axioval_engine::{
-    CapabilityEvaluation, ClearanceBelow, ClearanceBelowRequest, ClearanceOutcome,
+    Arrival, CapabilityEvaluation, ClearanceBelow, ClearanceBelowRequest, ClearanceOutcome,
     ClearanceRequest, ClearanceShape, CompleteClearanceEvidence, ElevationInterval,
     FreeAreaEvidence, FreeAreaRequest, FreeSpaceError, FreeSpaceService, FreeSpaceServiceHandle,
     GeometryFidelity, HandrailEvidence, HandrailRequest, Headroom, HeadroomRequest, Landing,
@@ -63,6 +63,7 @@ struct Parts {
     /// The treads measured along a line from the inner side, if different.
     inner: Option<Vec<Tread>>,
     evidence: Evidence,
+    arrival: Arrival,
 }
 
 impl Parts {
@@ -78,7 +79,8 @@ impl Parts {
             self.top,
             treads,
             self.evidence.clone(),
-        )
+        )?
+        .with_arrival(self.arrival.clone())
     }
 }
 
@@ -91,6 +93,7 @@ impl From<TreadFlight> for Parts {
             treads: flight.treads().to_vec(),
             inner: None,
             evidence: flight.evidence().clone(),
+            arrival: flight.arrival().clone(),
         }
     }
 }
@@ -690,6 +693,106 @@ fn a_riser_straddling_its_bound_is_not_evaluated() {
     assert!(
         unevaluated(&evaluation)
             .contains(&("regular".into(), NotEvaluatedReason::IncompleteEvidence))
+    );
+}
+
+/// The flight `regular` whose last tread may be followed by a further riser.
+fn open_ended(risers: &[f64]) -> Stairs {
+    let flight = flight("regular", risers, 0.0)
+        .with_arrival(Arrival::Open("two floors lie there".into()))
+        .unwrap();
+    Stairs::default().flight(flight)
+}
+
+/// What `regular` misses and leaves open, by message.
+fn regular(evaluation: &CapabilityEvaluation) -> (Vec<String>, Vec<String>) {
+    (
+        findings(evaluation)
+            .into_iter()
+            .map(|(_, message)| message)
+            .collect(),
+        evaluation
+            .not_evaluated_outcomes()
+            .iter()
+            .filter(|outcome| {
+                outcome
+                    .object_id()
+                    .is_some_and(|object| object.local_id == "regular")
+            })
+            .map(|outcome| outcome.message().to_owned())
+            .collect(),
+    )
+}
+
+#[test]
+fn a_last_riser_not_known_opens_only_what_it_decides() {
+    let integer = |value| ParameterValue::Integer { value };
+    let ask = |risers: &[f64], parameters| {
+        regular(&check_stairs(model(), open_ended(risers), parameters))
+    };
+    // Even risers of 0.17 m: every check a further one could fail is open.
+    let (found, open) = ask(
+        &[0.17; 4],
+        vec![
+            ("riser_maximum", metres(0.19)),
+            ("riser_tolerance", metres(0.005)),
+            ("maximum_risers", integer(4)),
+            ("maximum_rise", metres(0.9)),
+            ("forbid_open_risers", boolean(true)),
+        ],
+    );
+    assert_eq!(found, Vec::<String>::new());
+    let why = "whether a further riser follows the last tread is not known: two floors lie there";
+    assert_eq!(
+        open,
+        [
+            format!("riser 5 ({why}) not measured"),
+            format!("the flight has 4 or 5 risers ({why}); at most 4 allowed"),
+            format!(
+                "the flight rises between 0.68 m and 1.18 m, which straddles at most 0.9 m: {why}"
+            ),
+            why.to_owned(),
+            format!(
+                "whether riser 1 of 4 or riser 2 of 4 or riser 3 of 4 or riser 4 of 4 or riser 5 \
+                 ({why}) is closed is not measured"
+            ),
+        ]
+    );
+    // What the measured steps decide stays decided: goings and widths, a
+    // rise that holds whatever follows, a count it cannot break.
+    let (found, open) = ask(
+        &[0.17; 4],
+        vec![
+            ("going_minimum", metres(0.28)),
+            ("going_tolerance", metres(0.005)),
+            ("step_length_maximum", metres(0.65)),
+            ("nosing_maximum", metres(0.05)),
+            ("width_minimum", metres(1.2)),
+            ("maximum_rise", metres(1.2)),
+            ("minimum_risers", integer(4)),
+            ("maximum_risers", integer(5)),
+        ],
+    );
+    assert_eq!((found, open), (vec![], vec![]));
+    // And so does every measured miss.
+    let (found, open) = ask(
+        &[0.17, 0.27, 0.17],
+        vec![
+            ("riser_maximum", metres(0.19)),
+            ("riser_tolerance", metres(0.005)),
+            ("maximum_risers", integer(2)),
+            ("maximum_rise", metres(0.5)),
+        ],
+    );
+    assert_eq!(open, Vec::<String>::new());
+    assert_eq!(
+        found,
+        [
+            "riser 2 of 3 is 0.27 m; at most 0.19 m required",
+            "the flight has 3 risers; at most 2 allowed",
+            "the flight rises between 0.61 m and 1.11 m; at most 0.5 m allowed",
+            "risers differ by 0.1 m (0.17 m, 0.27 m, 0.17 m); at most 0.005 m allowed",
+        ]
     );
 }
 
@@ -1829,6 +1932,7 @@ fn winder() -> Parts {
         inner: Some(build([0.0, 0.28, 0.5, 0.72, 1.0])),
         treads,
         evidence: Evidence::exact(source(), "tread-flight:winder"),
+        arrival: Arrival::Shown,
     }
 }
 
@@ -2762,6 +2866,37 @@ fn a_stairs_inner_rail_must_continue_across_its_landing() {
     let floor = Floor::default().blocker("exit", [5.0, 5.0], [6.0, 6.0]);
     let evaluation = check_whole(two_flight_stairs(), floor, rails(), parameters(true));
     assert_eq!(findings(&evaluation).len(), 2);
+}
+
+#[test]
+fn a_stair_whose_top_flight_may_go_on_leaves_its_total_rise_open_near_the_limit() {
+    let judged = |maximum: f64| {
+        let upper = raised_flight("upper", 0.68)
+            .with_arrival(Arrival::Open("no floor lies there".into()))
+            .unwrap();
+        let evaluation = check_whole(
+            two_flight_stairs().flight(upper),
+            Floor::default(),
+            Rails::default(),
+            whole_parameters(vec![("maximum_total_rise", metres(maximum))]),
+        );
+        let open: Vec<String> = evaluation
+            .not_evaluated_outcomes()
+            .iter()
+            .map(|outcome| outcome.message().to_owned())
+            .collect();
+        (findings(&evaluation).len(), open)
+    };
+    // 1.36 m measured, and up to 0.5 m more.
+    assert_eq!(judged(1.9), (0, vec![]));
+    assert_eq!(judged(1.2), (1, vec![]));
+    let (found, open) = judged(1.5);
+    assert_eq!((found, open.len()), (0, 1), "{open:?}");
+    assert!(
+        open[0].contains("straddles at most 1.5 m allowed: whether a further riser follows ")
+            && open[0].ends_with("is not known: no floor lies there"),
+        "{open:?}"
+    );
 }
 
 #[test]

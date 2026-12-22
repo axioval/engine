@@ -109,7 +109,9 @@ fn flight(
 }
 
 /// One member per riser: step `j` climbs riser `j` onto tread `j`, whose
-/// going, nosing and winder angle are measured from tread `j - 1`.
+/// going, nosing and winder angle are measured from tread `j - 1`. A riser
+/// that may follow the last tread ([`TreadFlight::open_end`]) is one more
+/// member, not surely one, whose riser is undecided.
 fn steps(flight: &TreadFlight, object: &ObjectId) -> Vec<MeasuredMember> {
     let risers = flight.risers();
     let goings = flight.goings();
@@ -118,6 +120,7 @@ fn steps(flight: &TreadFlight, object: &ObjectId) -> Vec<MeasuredMember> {
     let closures = flight.riser_closures();
     let total = risers.len();
     let scale = super::flight_scale(flight);
+    let further = super::further_riser(flight).map(|why| further_step(flight, object, &why));
     (0..total)
         .map(|index| {
             let at = |field: &str| format!("steps:{object}#{}/{total}:{field}", index + 1);
@@ -198,7 +201,48 @@ fn steps(flight: &TreadFlight, object: &ObjectId) -> Vec<MeasuredMember> {
                 evidence: Vec::new(),
             }
         })
+        .chain(further)
         .collect()
+}
+
+/// The step from the last tread to a floor the model does not show: whether
+/// there is one, and how high, is undecided, and nothing leaves it.
+fn further_step(flight: &TreadFlight, object: &ObjectId, why: &str) -> MeasuredMember {
+    let at = |field: &str| format!("steps:{object}#further:{field}");
+    let scale = super::flight_scale(flight);
+    let undecided = || MemberValue::Undecided {
+        why: why.to_owned(),
+    };
+    let mut fields = BTreeMap::from([
+        (
+            "turning",
+            MemberValue::Truth {
+                value: flight.walking_line().is_turning(),
+                locator: at("turning"),
+            },
+        ),
+        ("riser", undecided()),
+        ("open_riser", undecided()),
+        (
+            "scale",
+            MemberValue::Measured(Measurement::Value {
+                lower: scale,
+                upper: scale,
+                dimension: None,
+                locator: at("scale"),
+            }),
+        ),
+    ]);
+    for field in ["going", "step_length", "nosing", "winder_angle"] {
+        fields.insert(field, number(None, None, at(field)));
+    }
+    MeasuredMember {
+        certain: false,
+        // The other steps are as exact as the flight whether it is there.
+        exact: flight.evidence().exact,
+        fields,
+        evidence: Vec::new(),
+    }
 }
 
 fn length(call: &MeasuredCall, key: &str) -> f64 {
@@ -521,7 +565,7 @@ fn stair_rise(
     };
     let rise = MeasuredInterval::try_new(rise.lower, rise.upper)
         .map_err(|_| PropertyResolutionError::InvalidValue)?;
-    let exact = flights.iter().all(|flight| flight.evidence().exact);
+    let exact = flights.iter().all(TreadFlight::rise_is_exact);
     Ok(measured(rise, exact, format!("{name}:{object}")))
 }
 
@@ -674,7 +718,7 @@ impl MeasuredProvider for StairMeasures {
             // Cited as the service measured the flight.
             return Ok(measured(
                 flight.rise(),
-                flight.evidence().exact,
+                flight.rise_is_exact(),
                 flight.evidence().locator.clone(),
             ));
         }

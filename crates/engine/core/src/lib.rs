@@ -1447,13 +1447,13 @@ pub use walkability::{
     WalkabilitySnapshot, WalkableStretch,
 };
 pub use walking_surface::{
-    ClearWidthEvidence, ClearWidthRequest, ClearanceBelow, ClearanceBelowRequest, HandrailEvidence,
-    HandrailRequest, Headroom, HeadroomRequest, Landing, LandingClearWidth,
-    LandingClearWidthEvidence, LandingClearWidthRequest, LandingEvidence, LandingExtent,
-    LandingRequest, MeasuredInterval, PlanSegment, RailMeasurement, RailSide, RiserClosure,
-    SlopedRun, SlopedSurface, StretchPart, Tread, TreadFlight, TreadFlightRequest, WalkingEnd,
-    WalkingLine, WalkingLinePlacement, WalkingStretch, WalkingSurfaceError, WalkingSurfaceService,
-    WalkingSurfaceServiceHandle, across,
+    Arrival, ClearWidthEvidence, ClearWidthRequest, ClearanceBelow, ClearanceBelowRequest,
+    HIGHEST_RISER, HandrailEvidence, HandrailRequest, Headroom, HeadroomRequest, Landing,
+    LandingClearWidth, LandingClearWidthEvidence, LandingClearWidthRequest, LandingEvidence,
+    LandingExtent, LandingRequest, MeasuredInterval, PlanSegment, RailMeasurement, RailSide,
+    RiserClosure, SlopedRun, SlopedSurface, StretchPart, Tread, TreadFlight, TreadFlightRequest,
+    WalkingEnd, WalkingLine, WalkingLinePlacement, WalkingStretch, WalkingSurfaceError,
+    WalkingSurfaceService, WalkingSurfaceServiceHandle, across,
 };
 pub use zone_area::{PlanPolygon, ZoneArea, ZoneAreaRequest};
 

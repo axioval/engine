@@ -356,6 +356,19 @@ fn every_measured(
     }
 }
 
+/// `check` of a flight's measured risers, where a further one may follow the
+/// last tread: what the measured ones miss stands, a pass does not, and an
+/// open check gains `more`.
+fn with_further(check: Check, more: Option<String>, joiner: &str) -> Check {
+    match (check, more) {
+        (Check::Undecided(message), Some(more)) if !joiner.is_empty() => {
+            Check::Undecided(format!("{message}{joiner}{more}"))
+        }
+        (Check::Pass | Check::Undecided(_), Some(more)) => Check::Undecided(more),
+        (check, _) => check,
+    }
+}
+
 /// Every riser's closure: an open one fails, one not measured is
 /// undecided.
 fn closed(closures: &[RiserClosure]) -> Check {
@@ -1160,7 +1173,10 @@ impl Flights<'_, '_> {
         let checks = checks
             .into_iter()
             .map(|(check, mut evidence, related)| {
-                evidence.insert(0, flight.evidence().clone());
+                // Cited as the flight's rise, which an open end leaves open.
+                let mut cited = flight.evidence().clone();
+                cited.exact = flight.rise_is_exact();
+                evidence.insert(0, cited);
                 (check, evidence, related)
             })
             .collect();
@@ -1256,6 +1272,7 @@ fn flight_landings(
     checks
 }
 
+#[allow(clippy::too_many_lines)]
 fn stair_checks(
     config: &StairConfig<'_>,
     flight: &TreadFlight,
@@ -1267,7 +1284,13 @@ fn stair_checks(
     let mut push = |check: Check| checks.push((check, Vec::new(), Vec::new()));
     let declared = |range: Range| range != (None, None);
     if declared(config.riser) {
-        push(every("riser", &risers, config.riser, slack));
+        let further = super::further_riser(flight)
+            .map(|why| format!("riser {} ({why}) not measured", risers.len() + 1));
+        push(with_further(
+            every("riser", &risers, config.riser, slack),
+            further,
+            "; ",
+        ));
     }
     if declared(config.going) {
         push(every("going", &goings, config.going, slack));
@@ -1292,29 +1315,41 @@ fn stair_checks(
     let (minimum, maximum) = config.risers;
     if minimum.is_some() || maximum.is_some() {
         let number = risers.len();
-        let too_few = minimum.is_some_and(|minimum| number < minimum);
+        let most = number + usize::from(flight.open_end().is_some());
+        let too_few = minimum.is_some_and(|minimum| most < minimum);
         let too_many = maximum.is_some_and(|maximum| number > maximum);
-        if too_few || too_many {
+        let may_miss = !too_few
+            && !too_many
+            && (minimum.is_some_and(|minimum| number < minimum)
+                || maximum.is_some_and(|maximum| most > maximum));
+        if too_few || too_many || may_miss {
             let words = match (minimum, maximum) {
                 (Some(minimum), Some(maximum)) => format!("{minimum} to {maximum}"),
                 (Some(minimum), None) => format!("at least {minimum}"),
                 (_, Some(maximum)) => format!("at most {maximum}"),
                 (None, None) => String::new(),
             };
+            if let Some(why) = super::further_riser(flight).filter(|_| may_miss) {
+                push(Check::Undecided(format!(
+                    "the flight has {number} or {most} risers ({why}); {words} allowed"
+                )));
+            }
             let count = |value: usize| real(i64::try_from(value).unwrap_or(i64::MAX));
             let missed = match (minimum.filter(|_| too_few), maximum.filter(|_| too_many)) {
                 (Some(minimum), _) => {
-                    Deviation::below(count(minimum), count(number), count(number))
+                    Some(Deviation::below(count(minimum), count(number), count(most)))
                 }
                 (None, Some(maximum)) => {
-                    Deviation::above(count(maximum), count(number), count(number))
+                    Some(Deviation::above(count(maximum), count(number), count(most)))
                 }
-                (None, None) => unreachable!("a bound was missed"),
+                (None, None) => None,
             };
-            push(Check::Graded(
-                format!("the flight has {number} risers; {words} allowed"),
-                missed,
-            ));
+            if let Some(missed) = missed {
+                push(Check::Graded(
+                    format!("the flight has {number} risers; {words} allowed"),
+                    missed,
+                ));
+            }
         }
     }
     if let Some(maximum) = config.maximum_rise {
@@ -1328,14 +1363,19 @@ fn stair_checks(
                     Deviation::above(maximum, rise.lower(), rise.upper()),
                 ),
                 Verdict::Undecided(_) => Check::Undecided(format!(
-                    "{measured}, which straddles at most {}",
-                    metres(maximum)
+                    "{measured}, which straddles at most {}{}",
+                    metres(maximum),
+                    super::further_riser(flight).map_or_else(String::new, |why| format!(": {why}"))
                 )),
             },
         );
     }
     if let Some(tolerance) = config.riser_tolerance {
-        push(uniform("riser", &risers, tolerance, 2.0 * slack, metres));
+        push(with_further(
+            uniform("riser", &risers, tolerance, 2.0 * slack, metres),
+            super::further_riser(flight),
+            "",
+        ));
     }
     if let Some(tolerance) = config.going_tolerance {
         push(uniform("going", &goings, tolerance, 2.0 * slack, metres));
@@ -1368,7 +1408,27 @@ fn turning_checks(config: &StairConfig<'_>, flight: &TreadFlight) -> Vec<Check> 
         checks.push(winders_at_least(&flight.winder_angles(), minimum));
     }
     if config.forbid_open_risers {
-        checks.push(closed(&flight.riser_closures()));
+        let closures = flight.riser_closures();
+        let check = closed(&closures);
+        checks.push(match (check, super::further_riser(flight)) {
+            (Check::Undecided(message), Some(why)) => Check::Undecided(message.replace(
+                " is closed is not measured",
+                &format!(
+                    " or riser {} ({why}) is closed is not measured",
+                    closures.len() + 1
+                ),
+            )),
+            (check, why) => with_further(
+                check,
+                why.map(|why| {
+                    format!(
+                        "whether riser {} ({why}) is closed is not measured",
+                        closures.len() + 1
+                    )
+                }),
+                "",
+            ),
+        });
     }
     checks
 }
@@ -1967,6 +2027,7 @@ pub(super) fn parse<'a>(
 }
 
 /// Checks every selected stair and, once each, the flights it reaches.
+#[allow(clippy::too_many_lines)]
 pub(super) fn evaluate(
     context: &RuleContext<'_>,
     rule: &CompiledRule,
@@ -2069,6 +2130,15 @@ pub(super) fn evaluate(
             evidence.extend(cited.iter().cloned());
             evidence.extend(ok.iter().map(|flight| flight.evidence().clone()));
         }
+        // The total rise is as exact as each flight's.
+        if mode.maximum_total_rise.is_some()
+            && ok.iter().any(|flight| !flight.rise_is_exact())
+            && let Some((_, evidence, _)) = checks.first_mut()
+        {
+            for cited in evidence {
+                cited.exact = false;
+            }
+        }
         report(evaluation, rule, &stair.id, checks);
     }
 }
@@ -2152,7 +2222,23 @@ impl Whole<'_, '_, '_> {
                 Check::Undecided(format!("{measured}, but {}", self.missing.join("; ")))
             }
             Verdict::Undecided(_) => {
-                Check::Undecided(format!("{measured}, which straddles {allowed}"))
+                let open: Vec<String> = self
+                    .ok
+                    .iter()
+                    .filter_map(|flight| {
+                        let why = flight.open_end()?;
+                        Some(format!(
+                            "whether a further riser follows {} is not known: {why}",
+                            flight.object()
+                        ))
+                    })
+                    .collect();
+                let more = if open.is_empty() {
+                    String::new()
+                } else {
+                    format!(": {}", open.join("; "))
+                };
+                Check::Undecided(format!("{measured}, which straddles {allowed}{more}"))
             }
         }
     }

@@ -304,7 +304,11 @@ impl RiserOffsets {
             },
         };
         let closures = flight.riser_closures();
-        let top = if flight.ends_in_riser() {
+        let top = if let Some(why) = flight.open_end() {
+            Err(format!(
+                "where the flight's last riser lies is not known: {why}"
+            ))
+        } else if flight.ends_in_riser() {
             match closures.last() {
                 Some(RiserClosure::Closed) => Ok((0.0, 0.0)),
                 Some(RiserClosure::Open) => Err("the flight's last riser is open".into()),

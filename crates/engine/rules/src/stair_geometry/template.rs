@@ -1511,6 +1511,7 @@ fn flight_checks(whole: bool) -> Vec<FormCheck> {
                     at_least: vec![parameter("minimum_risers")],
                     at_most: vec![parameter("maximum_risers")],
                     fail: "the flight has {count} risers; {bound} allowed",
+                    undecided: "the flight has {count} or {most} risers ({why}); {bound} allowed",
                 })),
             }),
             refused: None,
@@ -1530,6 +1531,15 @@ fn flight_checks(whole: bool) -> Vec<FormCheck> {
         "the flight rises {rise:length}, which straddles at most {maximum_rise:length}",
     );
     rise.applies = applies(&["maximum_rise"], &[]);
+    rise.effects = vec![pending(
+        vec![When::Field {
+            field: "ended",
+            value: false,
+        }],
+        On::Straddle,
+        "the flight rises {rise:length}, which straddles at most {maximum_rise:length}: whether \
+         a further riser follows the last tread is not known: {open_end}",
+    )];
     checks.push(check(Items {
         checks: vec![ItemCheck::Test(Box::new(rise))],
         refused: None,
@@ -2044,15 +2054,27 @@ pub(crate) fn stair(parameters: Vec<ParameterDescriptor>) -> Template {
         "the stair rises {rise:length} from its lowest flight's base to its highest flight's \
          top, which straddles at most {maximum_total_rise:length} allowed",
     );
-    rise.effects = vec![pending(
-        vec![When::Field {
-            field: "complete",
-            value: false,
-        }],
-        On::Pass,
-        "the stair rises {rise:length} from its lowest flight's base to its highest flight's \
-         top, but {missing}",
-    )];
+    rise.effects = vec![
+        pending(
+            vec![When::Field {
+                field: "complete",
+                value: false,
+            }],
+            On::Pass,
+            "the stair rises {rise:length} from its lowest flight's base to its highest \
+             flight's top, but {missing}",
+        ),
+        pending(
+            vec![When::Field {
+                field: "ended",
+                value: false,
+            }],
+            On::Straddle,
+            "the stair rises {rise:length} from its lowest flight's base to its highest \
+             flight's top, which straddles at most {maximum_total_rise:length} allowed: \
+             {open_end}",
+        ),
+    ];
     let stair_checks = vec![
         check(Items {
             checks: vec![ItemCheck::Test(Box::new(rise))],

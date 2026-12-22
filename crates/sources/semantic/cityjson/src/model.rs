@@ -1,15 +1,17 @@
-//! A `CityJSON` file read and checked: its objects, how they belong
-//! together, and their geometry as polygons of vertex indices.
+//! A `CityJSON` file read and checked into a [`CityModel`].
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt;
 
-use serde_json::{Map, Value};
+use axioval_city::{
+    ATTRIBUTES, Attribute, CityModel, CityObject, CityParts, Format, Lod, Note, Polygon, Stated,
+    StatedKind, Vertices,
+};
+use axioval_ir::PropertyValue;
+use serde_json::Value;
 use thiserror::Error;
 
-use crate::decimal::Axis;
-use crate::geometry::{Lod, Polygon, Source, Stated, StatedKind};
-use crate::json;
+use crate::{CITYJSON_SOURCE, json};
 
 /// The most bytes a file may hold: 256 MiB, as a terrain surface's.
 pub const MAX_BYTES: usize = 256 << 20;
@@ -26,9 +28,6 @@ pub enum CityJsonError {
     /// The JSON is no `CityJSON` object of a version read.
     #[error("{0}")]
     Unsupported(String),
-    /// The source identity is blank.
-    #[error("invalid CityJSON source identity: {0}")]
-    Identity(String),
     /// The evidence session could not be constructed.
     #[error("failed to construct the evidence session: {0}")]
     Session(String),
@@ -37,38 +36,6 @@ pub enum CityJsonError {
 /// The versions read, which name the same city objects and geometry (2.0
 /// adds `GenericCityObject`).
 const VERSIONS: [&str; 2] = ["1.1", "2.0"];
-
-/// One city object as the file states it.
-#[derive(Clone, Debug)]
-pub(crate) struct Object {
-    pub(crate) kind: String,
-    pub(crate) attributes: Map<String, Value>,
-    pub(crate) geometry: Vec<Stated>,
-}
-
-/// A `CityJSON` file read and checked ([`read_city_json`]).
-///
-/// Every vertex index names a vertex, every parent and child names an
-/// object, and no object is its own ancestor.
-#[derive(Debug)]
-pub struct CityJson {
-    pub(crate) version: &'static str,
-    pub(crate) axes: [Axis; 3],
-    pub(crate) reference_system: Option<String>,
-    pub(crate) objects: BTreeMap<String, Object>,
-    /// Each object's children, from its own list and its children's
-    /// `parents`.
-    pub(crate) children: BTreeMap<String, BTreeSet<String>>,
-    pub(crate) parents: BTreeMap<String, BTreeSet<String>>,
-    /// Parent and child of every relation only one of the two states.
-    pub(crate) one_sided: Vec<(String, String)>,
-    pub(crate) vertices: Vec<[i64; 3]>,
-    pub(crate) templates: Vec<Stated>,
-    pub(crate) template_vertices: Vec<[f64; 3]>,
-    /// Whether some geometry states a texture or a material, which are not
-    /// read.
-    pub(crate) appearance: bool,
-}
 
 /// Whether `bytes` are JSON, as a `CityJSON` file is and no serialization
 /// of IFC read here: the first character that is no space is a `{`.
@@ -91,22 +58,22 @@ fn malformed(what: impl fmt::Display) -> CityJsonError {
 /// id; a parent or child that names no object, or one that is its own
 /// ancestor; a vertex index past the vertices; a ring of fewer than three
 /// vertices; a scale that is not positive.
-pub fn read_city_json(bytes: &[u8]) -> Result<CityJson, CityJsonError> {
+pub fn read_city_json(bytes: &[u8]) -> Result<CityModel, CityJsonError> {
     if bytes.len() > MAX_BYTES {
         return Err(CityJsonError::TooLarge(bytes.len()));
     }
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
     let version = version(bytes)?;
     let file: json::File = serde_json::from_slice(bytes).map_err(malformed)?;
-    let transform = |axis: usize| {
-        Axis::new(file.transform.scale[axis], file.transform.translate[axis]).ok_or_else(|| {
-            malformed(format!(
-                "`transform` scales axis {axis} by {}; a scale must be positive",
-                file.transform.scale[axis]
-            ))
-        })
-    };
-    let axes = [transform(0)?, transform(1)?, transform(2)?];
+    if let Some(axis) = (0..3).find(|axis| {
+        let scale = file.transform.scale[*axis];
+        !(scale.is_finite() && scale > 0.0 && file.transform.translate[*axis].is_finite())
+    }) {
+        return Err(malformed(format!(
+            "`transform` scales axis {axis} by {}; a scale must be positive",
+            file.transform.scale[axis]
+        )));
+    }
     let templates = file.templates.unwrap_or_default();
     let mut appearance = false;
     let mut read_all = |of: &str,
@@ -129,46 +96,97 @@ pub fn read_city_json(bytes: &[u8]) -> Result<CityJson, CityJsonError> {
         (templates.vertices.len(), None),
     )?;
     let mut objects = BTreeMap::new();
-    let mut declared = (BTreeMap::new(), BTreeMap::new());
     for (id, object) in file.objects.0 {
-        if id.trim().is_empty() || object.kind.trim().is_empty() {
-            return Err(malformed(format!(
-                "the city object `{id}` has a blank id or type"
-            )));
-        }
         let geometry = read_all(
             &format!("`{id}`"),
             object.geometry,
             (file.vertices.len(), Some(read_templates.len())),
         )?;
-        declared.0.insert(id.clone(), object.children);
-        declared.1.insert(id.clone(), object.parents);
+        let attributes = object
+            .attributes
+            .0
+            .iter()
+            .map(|(name, value)| ((ATTRIBUTES.to_owned(), name.clone()), attribute(value)))
+            .collect();
         objects.insert(
             id,
-            Object {
+            CityObject {
                 kind: object.kind,
-                attributes: object.attributes.0,
+                attributes,
                 geometry,
+                children: object.children,
+                parents: object.parents,
             },
         );
     }
-    let family = Family::of(&objects, &declared.0, &declared.1)?;
-    Ok(CityJson {
-        version,
-        axes,
-        reference_system: file
-            .metadata
-            .and_then(|metadata| metadata.reference_system)
-            .filter(|name| !name.trim().is_empty()),
+    let mut notes = Vec::new();
+    if appearance {
+        notes.push(Note {
+            code: "appearance-not-read".into(),
+            message: "the file's textures and materials are not read".into(),
+            locator: "appearance".into(),
+        });
+    }
+    CityModel::new(CityParts {
+        format: Format {
+            name: "CityJSON",
+            key: CITYJSON_SOURCE,
+            version,
+        },
+        reference_system: file.metadata.and_then(|metadata| metadata.reference_system),
         objects,
-        children: family.children,
-        parents: family.parents,
-        one_sided: family.one_sided,
-        vertices: file.vertices,
+        vertices: Vertices::Grid {
+            scale: file.transform.scale,
+            translate: file.transform.translate,
+            steps: file.vertices,
+        },
         templates: read_templates,
         template_vertices: templates.vertices,
-        appearance,
+        notes,
     })
+    .map_err(malformed)
+}
+
+/// An attribute as a property: a scalar with its JSON type, a list of
+/// scalars, an object as [`PropertyValue::Complex`] (it groups members and is
+/// no value of its own). A list holding anything else cannot be carried.
+fn attribute(value: &Value) -> Attribute {
+    let read = match value {
+        Value::Null => Ok(PropertyValue::Null),
+        Value::Object(_) => Ok(PropertyValue::Complex),
+        Value::Array(items) if items.is_empty() => Ok(PropertyValue::Null),
+        Value::Array(items) => items
+            .iter()
+            .map(|item| scalar(item).map(|(value, _)| value))
+            .collect::<Option<_>>()
+            .map(PropertyValue::List)
+            .ok_or_else(|| "is a list of other than plain values".to_owned()),
+        value => scalar(value)
+            .map(|(value, _)| value)
+            .ok_or_else(|| "is no value".to_owned()),
+    };
+    Attribute {
+        value: read,
+        data_type: scalar(value).map(|(_, kind)| kind.to_owned()),
+    }
+}
+
+/// A plain value and the type JSON gives it.
+fn scalar(value: &Value) -> Option<(PropertyValue, &'static str)> {
+    match value {
+        Value::Bool(value) => Some((PropertyValue::Boolean(*value), "boolean")),
+        Value::Number(number) => number
+            .as_i64()
+            .map(|value| (PropertyValue::Integer(value), "integer"))
+            .or_else(|| {
+                let kind = if number.is_f64() { "number" } else { "integer" };
+                number
+                    .as_f64()
+                    .map(|value| (PropertyValue::Decimal(value), kind))
+            }),
+        Value::String(text) => Some((PropertyValue::String(text.clone()), "string")),
+        Value::Null | Value::Array(_) | Value::Object(_) => None,
+    }
 }
 
 /// The file's version, one of [`VERSIONS`].
@@ -201,99 +219,6 @@ fn version(bytes: &[u8]) -> Result<&'static str, CityJsonError> {
                 VERSIONS.join(" and ")
             ))
         })
-}
-
-/// Who belongs to whom.
-struct Family {
-    children: BTreeMap<String, BTreeSet<String>>,
-    parents: BTreeMap<String, BTreeSet<String>>,
-    one_sided: Vec<(String, String)>,
-}
-
-impl Family {
-    /// The relations of either side's list, each naming an object, none
-    /// leading back to its start.
-    fn of(
-        objects: &BTreeMap<String, Object>,
-        children: &BTreeMap<String, Vec<String>>,
-        parents: &BTreeMap<String, Vec<String>>,
-    ) -> Result<Self, CityJsonError> {
-        let known = |id: &str, role: &str, of: &str| {
-            objects
-                .contains_key(id)
-                .then_some(())
-                .ok_or_else(|| malformed(format!("`{of}` names the {role} `{id}`, no city object")))
-        };
-        // By (parent, child): whether the parent and the child state it.
-        let mut edges: BTreeMap<(String, String), (bool, bool)> = BTreeMap::new();
-        for (parent, list) in children {
-            for child in list {
-                known(child, "child", parent)?;
-                edges.entry((parent.clone(), child.clone())).or_default().0 = true;
-            }
-        }
-        for (child, list) in parents {
-            for parent in list {
-                known(parent, "parent", child)?;
-                edges.entry((parent.clone(), child.clone())).or_default().1 = true;
-            }
-        }
-        let mut family = Self {
-            children: BTreeMap::new(),
-            parents: BTreeMap::new(),
-            one_sided: Vec::new(),
-        };
-        for ((parent, child), sides) in edges {
-            if sides != (true, true) {
-                family.one_sided.push((parent.clone(), child.clone()));
-            }
-            family
-                .children
-                .entry(parent.clone())
-                .or_default()
-                .insert(child.clone());
-            family.parents.entry(child).or_default().insert(parent);
-        }
-        family.acyclic(objects)?;
-        Ok(family)
-    }
-
-    /// Takes away objects without parents, then those left without any,
-    /// until none is left: whatever stays lies on or below a cycle.
-    fn acyclic(&self, objects: &BTreeMap<String, Object>) -> Result<(), CityJsonError> {
-        let mut open: BTreeMap<&str, usize> = objects
-            .keys()
-            .map(|id| (id.as_str(), self.parents.get(id).map_or(0, BTreeSet::len)))
-            .collect();
-        let mut ready: Vec<&str> = open
-            .iter()
-            .filter(|(_, parents)| **parents == 0)
-            .map(|(id, _)| *id)
-            .collect();
-        while let Some(id) = ready.pop() {
-            open.remove(id);
-            for child in self.children.get(id).into_iter().flatten() {
-                if let Some(parents) = open.get_mut(child.as_str()) {
-                    *parents -= 1;
-                    if *parents == 0 {
-                        ready.push(child);
-                    }
-                }
-            }
-        }
-        // Climbing from any object left stays among them until one repeats.
-        let Some(mut at) = open.keys().next().copied() else {
-            return Ok(());
-        };
-        let mut seen = BTreeSet::new();
-        while seen.insert(at) {
-            at = self.parents[at]
-                .iter()
-                .find(|parent| open.contains_key(parent.as_str()))
-                .map_or(at, String::as_str);
-        }
-        Err(malformed(format!("`{at}` is its own ancestor")))
-    }
 }
 
 /// A geometry with its boundaries read to the depth its type has, every
@@ -442,50 +367,4 @@ fn solid(boundary: json::Boundary, vertices: usize) -> Result<Vec<Polygon>, Stri
         all.extend(surfaces(shell, vertices)?);
     }
     Ok(all)
-}
-
-impl CityJson {
-    /// The version the file states, `1.1` or `2.0`.
-    #[must_use]
-    pub fn version(&self) -> &str {
-        self.version
-    }
-
-    /// The coordinate reference system the file names
-    /// (`metadata.referenceSystem`), as written.
-    #[must_use]
-    pub fn reference_system(&self) -> Option<&str> {
-        self.reference_system.as_deref()
-    }
-
-    /// The objects' ids with their types, in id order.
-    pub fn objects(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.objects
-            .iter()
-            .map(|(id, object)| (id.as_str(), object.kind.as_str()))
-    }
-
-    /// The type of the object `id`, `None` for no object.
-    #[must_use]
-    pub fn kind(&self, id: &str) -> Option<&str> {
-        self.objects.get(id).map(|object| object.kind.as_str())
-    }
-
-    /// The children of the object `id`, in id order.
-    pub fn children(&self, id: &str) -> impl Iterator<Item = &str> {
-        self.children
-            .get(id)
-            .into_iter()
-            .flatten()
-            .map(String::as_str)
-    }
-
-    pub(crate) fn source(&self) -> Source<'_> {
-        Source {
-            axes: &self.axes,
-            vertices: &self.vertices,
-            templates: &self.templates,
-            template_vertices: &self.template_vertices,
-        }
-    }
 }

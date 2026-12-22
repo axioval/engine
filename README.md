@@ -22,6 +22,7 @@ There is deliberately no combined OpenBIM–Axiolid adapter. `axioval-ifc` maps 
 | `axioval-ir` | Stable project/object IDs, semantic values, selectors, provenance, evidence and findings |
 | `axioval-rules` | Reusable built-in capability implementations |
 | `axioval-ifc` | Independent IFC semantic source adapter |
+| `axioval-city` | City models as evidence: what the city-model adapters share |
 | `axioval-cityjson` | Independent CityJSON city-model source adapter |
 | `axioval-axiolid` | Independent Axiolid geometry evidence adapter |
 | `axioval-icdd` | ISO 21597-1 (ICDD) containers: a result with its models, rules and issues, linked, written and read |

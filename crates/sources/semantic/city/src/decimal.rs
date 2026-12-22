@@ -36,6 +36,11 @@ impl Decimal {
         Some(Self { mantissa, exponent })
     }
 
+    /// This less `base`, rounded once; `None` when it does not fit 128 bits.
+    pub(crate) fn less(self, base: Self) -> Option<f64> {
+        difference([self, NOTHING], base)
+    }
+
     /// The mantissa at the finer `exponent`; `None` past 128 bits.
     fn at(self, exponent: i32) -> Option<i128> {
         if self.mantissa == 0 {
@@ -82,20 +87,30 @@ impl Axis {
             mantissa: i128::from(vertex).checked_mul(self.scale.mantissa)?,
             exponent: self.scale.exponent,
         };
-        let terms = [scaled, self.translate, base];
-        let exponent = terms
-            .iter()
-            .filter(|term| term.mantissa != 0)
-            .map(|term| term.exponent)
-            .min()
-            .unwrap_or(0);
-        let sum = scaled
-            .at(exponent)?
-            .checked_add(self.translate.at(exponent)?)?
-            .checked_sub(base.at(exponent)?)?;
-        let value = rounded(sum, exponent);
-        value.is_finite().then_some(value)
+        difference([scaled, self.translate], base)
     }
+}
+
+const NOTHING: Decimal = Decimal {
+    mantissa: 0,
+    exponent: 0,
+};
+
+/// The sum of `terms` less `base`, rounded once.
+fn difference(terms: [Decimal; 2], base: Decimal) -> Option<f64> {
+    let [first, second] = terms;
+    let exponent = [first, second, base]
+        .iter()
+        .filter(|term| term.mantissa != 0)
+        .map(|term| term.exponent)
+        .min()
+        .unwrap_or(0);
+    let sum = first
+        .at(exponent)?
+        .checked_add(second.at(exponent)?)?
+        .checked_sub(base.at(exponent)?)?;
+    let value = rounded(sum, exponent);
+    value.is_finite().then_some(value)
 }
 
 #[cfg(test)]
@@ -115,6 +130,14 @@ mod tests {
         assert_eq!(axis.coordinate(9, base), Some(14.601));
         assert_ne!(5_482_614.692 + 9.0 * 0.001 - 5_482_600.1, 14.601);
         assert_eq!(axis.coordinate(-592, base), Some(14.0));
+    }
+
+    #[test]
+    fn a_written_coordinate_less_a_base_is_the_decimal_difference() {
+        let less = |a: f64, b: f64| Decimal::of(a).unwrap().less(Decimal::of(b).unwrap());
+        assert_eq!(less(5_482_614.701, 5_482_600.1), Some(14.601));
+        assert_eq!(less(7.0, 7.0), Some(0.0));
+        assert_eq!(less(1e300, 1e-300), None);
     }
 
     #[test]

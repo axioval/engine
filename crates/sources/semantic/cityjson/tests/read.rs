@@ -4,10 +4,10 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
-use axioval_cityjson::{
-    ATTRIBUTES, CHILDREN, CITYJSON_TYPE_SYSTEM, CityJson, CityJsonError, CityRole, LodChoice,
-    Unshaped, import_city_json_session, is_city_json, read_city_json,
+use axioval_city::{
+    ATTRIBUTES, CHILDREN, CITY_TYPE_SYSTEM, CityModel, CityRole, LodChoice, Unshaped,
 };
+use axioval_cityjson::{CityJsonError, import_city_json_session, is_city_json, read_city_json};
 use axioval_engine::{
     CoordinateSystemServiceHandle, EvidenceSession, NameMatch, PropertyEnumerationRequest,
     PropertyRequest, PropertyResolution, PropertyResolutionServiceHandle, RelationshipKind,
@@ -76,7 +76,7 @@ fn solid(lod: &str) -> Value {
     json!({"type": "Solid", "lod": lod, "boundaries": [cube()]})
 }
 
-fn read(value: &Value) -> Result<CityJson, CityJsonError> {
+fn read(value: &Value) -> Result<CityModel, CityJsonError> {
     read_city_json(value.to_string().as_bytes())
 }
 
@@ -88,7 +88,7 @@ fn refused(value: &Value) -> String {
 fn the_specifications_complete_objects_are_read() {
     for text in [MINIMAL, EMPTY] {
         let city = read_city_json(text.as_bytes()).unwrap();
-        assert_eq!((city.version(), city.objects().count()), ("2.0", 0));
+        assert_eq!((city.format().version, city.objects().count()), ("2.0", 0));
         assert_eq!(city.reference_system(), None);
         import_city_json_session("empty.city.json", text.as_bytes()).unwrap();
         // Version 1.1 writes both alike.
@@ -519,7 +519,7 @@ fn types_the_reference_system_and_what_is_not_read_are_stated() {
     let session = session();
     let snapshot = session.snapshots().next().unwrap();
     assert_eq!(snapshot.schema(), Some("CityJSON 2.0"));
-    assert_eq!(&*snapshot.type_systems()[0], CITYJSON_TYPE_SYSTEM);
+    assert_eq!(&*snapshot.type_systems()[0], CITY_TYPE_SYSTEM);
     let types = session.service::<TypeHierarchyServiceHandle>().unwrap();
     assert_eq!(
         types.is_a(&source(), "BuildingPart", "AbstractBuilding"),

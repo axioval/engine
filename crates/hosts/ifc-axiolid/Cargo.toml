@@ -18,6 +18,7 @@ axioval-ir.workspace = true
 axioval-rules.workspace = true
 axioval-ifc.workspace = true
 # City models placed beside the IFC models through their map (#192).
+axioval-city.workspace = true
 axioval-cityjson.workspace = true
 axioval-axiolid.workspace = true
 axiolid-contracts.workspace = true

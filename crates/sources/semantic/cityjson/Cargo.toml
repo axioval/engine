@@ -12,11 +12,11 @@ repository.workspace = true
 # No IFC crate and no geometry kernel: the adapter hands a host the polygons
 # the file states, and a host crate meshes and places them.
 [dependencies]
+axioval-city.workspace = true
 axioval-engine.workspace = true
 axioval-ir.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-sha2.workspace = true
 thiserror.workspace = true
 
 [lints]

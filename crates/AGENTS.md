@@ -32,16 +32,20 @@ One subdirectory per **kind of port** the engine exposes. A new backend is a
 new sibling directory — nothing outside it changes.
 
 - `semantic/ifc` (`axioval-ifc`) — IFC semantic source adapter.
-- `semantic/cityjson` (`axioval-cityjson`) — CityJSON city models: objects,
-  attributes, parents and children, and their surfaces as polygons for a
-  host to mesh; no IFC crate and no kernel (`SIDELESS_ADAPTERS`).
+- `semantic/city` (`axioval-city`) — what the city model adapters share, no
+  adapter itself: objects, attributes, parents and children, and their
+  surfaces as polygons for a host to mesh; no IFC crate and no kernel
+  (`SIDELESS_ADAPTERS`).
+- `semantic/cityjson` (`axioval-cityjson`) — CityJSON city models read into
+  it.
 - `geometry/axiolid` (`axioval-axiolid`) — Axiolid geometry adapter.
 - `assembly/icdd` (`axioval-icdd`) — ISO 21597-1 containers, read and
   written: a report's container and its links, the project assembly in one
   and the `icdd` export profile. Reader and writer are one crate, because
   what it writes must read back equal.
 
-Adapters are peers. They must not depend on each other: a combined
+Adapters are peers. Formats of one model share a library beside them, as the
+city models do `axioval-city`. They must not depend on each other: a combined
 `ifc`-plus-`axiolid` adapter would re-couple the two halves this layout
 separates. The host composes them.
 

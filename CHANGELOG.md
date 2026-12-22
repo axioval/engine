@@ -23,7 +23,8 @@ All notable changes are documented here. This project follows Semantic Versionin
   `ICDDAssemblyError::IntegrationUnavailable` are gone
   ([#200](https://github.com/axioval/engine/issues/200)).
 - CityJSON 1.1 and 2.0 city models as sources of a check, in the new crate
-  `axioval-cityjson` (facade feature `cityjson`): city objects with their
+  `axioval-cityjson` (facade feature `cityjson`), over `axioval-city`, which
+  every city model format shares: city objects with their
   attributes, parents and children, given to `check --model` like an IFC file.
   With `--geometry` a city model is placed beside the IFC model where both
   name one plan system by its EPSG code, applying the map conversion's offset,

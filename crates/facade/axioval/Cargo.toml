@@ -15,6 +15,7 @@ axioval-ir.workspace = true
 axioval-rules.workspace = true
 axioval-ifc = { workspace = true, optional = true }
 axioval-axiolid = { workspace = true, optional = true }
+axioval-city = { workspace = true, optional = true }
 axioval-cityjson = { workspace = true, optional = true }
 axioval-icdd = { workspace = true, optional = true }
 axioval-bcf = { workspace = true, optional = true }
@@ -43,7 +44,9 @@ axiolid-overlay.workspace = true
 default = []
 ifc = ["dep:axioval-ifc"]
 axiolid = ["dep:axioval-axiolid"]
-cityjson = ["dep:axioval-cityjson"]
+# What every city model format shares; each format's feature brings it.
+city = ["dep:axioval-city"]
+cityjson = ["city", "dep:axioval-cityjson"]
 icdd = ["dep:axioval-icdd"]
 # Output sinks follow the same rule: one feature per exchange format.
 bcf = ["dep:axioval-bcf"]

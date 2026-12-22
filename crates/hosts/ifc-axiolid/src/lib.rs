@@ -197,7 +197,7 @@ use ifc_spatial::relation::boundary::{ConnectionGeometryAnomaly, SpaceBoundary};
 use ifc_spatial::{SpatialAnomaly, SpatialKind, SpatialTree};
 use std::sync::{Arc, OnceLock};
 
-pub use axioval_cityjson::LodChoice;
+pub use axioval_city::LodChoice;
 pub use city::PlacedSource;
 pub use derived::{DEFAULT_TOLERANCE_METRES, DerivedMatch, MatchedBy, Matching, Unmatched};
 

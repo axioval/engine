@@ -1,0 +1,20 @@
+[package]
+name = "axioval-city"
+description = "City models as evidence sources: what the CityJSON and CityGML adapters of Axioval share"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+# No format, no IFC crate and no geometry kernel: it hands a host the polygons
+# a file states, and a host crate meshes and places them.
+[dependencies]
+axioval-engine.workspace = true
+axioval-ir.workspace = true
+sha2.workspace = true
+
+[lints]
+workspace = true

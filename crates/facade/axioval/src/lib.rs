@@ -29,6 +29,8 @@ pub use axioval_bcf_api as bcf_api;
 pub use axioval_bcf_snapshot as bcf_snapshot;
 #[cfg(feature = "binary")]
 pub use axioval_binary as binary;
+#[cfg(feature = "city")]
+pub use axioval_city as city;
 #[cfg(feature = "cityjson")]
 pub use axioval_cityjson as cityjson;
 #[cfg(feature = "ifc-geometry")]

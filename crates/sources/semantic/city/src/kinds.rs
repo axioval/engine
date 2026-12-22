@@ -1,5 +1,6 @@
 //! What the city objects' types are: the vocabulary of `CityJSON` 1.1 and
-//! 2.0, its abstract classes, and what objects of a type mean to a check.
+//! 2.0, which flattens `CityGML`'s, its abstract classes, and what objects of
+//! a type mean to a check.
 
 use axioval_engine::ObjectNature;
 use axioval_ir::measured::ObjectKind;

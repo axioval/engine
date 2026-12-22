@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use axioval::cityjson::CITYJSON_TYPE_SYSTEM;
+use axioval::city::CITY_TYPE_SYSTEM;
 use axioval::ifc::IFC4_TYPE_SYSTEM;
 use serde_json::{Value, json};
 
@@ -71,7 +71,7 @@ impl Case {
                 "id": format!("axioval:example.city.{id}"),
                 "name": {"default": id, "translations": {}},
                 "externalNames": [{"typeSystem": IFC4_TYPE_SYSTEM, "name": ifc},
-                                  {"typeSystem": CITYJSON_TYPE_SYSTEM, "name": city}],
+                                  {"typeSystem": CITY_TYPE_SYSTEM, "name": city}],
                 "citations": [],
             });
         }

@@ -1,9 +1,9 @@
 //! The surfaces a city object states, at one level of detail, as polygons a
 //! host can mesh.
 //!
-//! The adapter meshes nothing and knows no kernel: it picks the level of
-//! detail, applies the vertex transform exactly ([`crate::decimal`]) and
-//! hands over each solid, and the loose surfaces together, as polygons with
+//! Nothing here meshes or knows a kernel: a shape is picked at a level of
+//! detail, its vertices taken less a base exactly ([`crate::decimal`]), and
+//! each solid, and the loose surfaces together, handed over as polygons with
 //! holes over positions of their own.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -12,7 +12,7 @@ use std::fmt;
 use crate::CityRole;
 use crate::decimal::{Axis, Decimal};
 use crate::kinds;
-use crate::model::CityJson;
+use crate::model::CityModel;
 
 /// A level of detail, `X` or `X.Y`; `2` and `2.0` are one.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -141,33 +141,144 @@ impl fmt::Display for Unshaped {
     }
 }
 
-/// A geometry as read.
+/// A geometry as a file states it, its polygons over the model's vertices.
 #[derive(Clone, Debug)]
-pub(crate) struct Stated {
-    pub(crate) lod: Option<Lod>,
-    pub(crate) kind: StatedKind,
+pub struct Stated {
+    /// Its level of detail; an instance may leave it to its template.
+    pub lod: Option<Lod>,
+    /// What it states.
+    pub kind: StatedKind,
 }
 
+/// What a [`Stated`] geometry is.
 #[derive(Clone, Debug)]
-pub(crate) enum StatedKind {
+pub enum StatedKind {
     /// Points or lines, which bound nothing.
     Pointwise,
+    /// Surfaces of no solid.
     Surfaces(Vec<Polygon>),
-    /// Each solid's shells, joined.
+    /// Solids, each the faces of its outer shell, then of its inner ones.
     Solids(Vec<Vec<Polygon>>),
+    /// A template placed at a vertex.
     Instance {
+        /// The template's index.
         template: usize,
+        /// The model's vertex it is placed at.
         at: u32,
+        /// An affine matrix, row by row, applied to the template first.
         matrix: [f64; 16],
     },
 }
 
+/// The vertices the geometries of a model index.
+#[derive(Clone, Debug)]
+pub enum Vertices {
+    /// Whole steps of a grid: `translate + v * scale` along each axis.
+    Grid {
+        /// The step along each axis, positive.
+        scale: [f64; 3],
+        /// Where the steps start.
+        translate: [f64; 3],
+        /// The vertices, in steps.
+        steps: Vec<[i64; 3]>,
+    },
+    /// Coordinates as written.
+    Written(Vec<[f64; 3]>),
+}
+
+/// [`Vertices`] with the grid's steps read once.
+#[derive(Debug)]
+pub(crate) enum Coordinates {
+    Grid([Axis; 3], Vec<[i64; 3]>),
+    Written(Vec<[f64; 3]>),
+}
+
+impl Coordinates {
+    pub(crate) fn of(vertices: Vertices) -> Result<Self, String> {
+        match vertices {
+            Vertices::Grid {
+                scale,
+                translate,
+                steps,
+            } => {
+                let axis = |axis: usize| {
+                    Axis::new(scale[axis], translate[axis]).ok_or_else(|| {
+                        format!(
+                            "axis {axis} is scaled by {}; a scale must be positive",
+                            scale[axis]
+                        )
+                    })
+                };
+                Ok(Self::Grid([axis(0)?, axis(1)?, axis(2)?], steps))
+            }
+            Vertices::Written(vertices) => Ok(Self::Written(vertices)),
+        }
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        match self {
+            Self::Grid(_, steps) => steps.len(),
+            Self::Written(vertices) => vertices.len(),
+        }
+    }
+
+    /// The vertex `index` less `base`, each coordinate rounded once; `None`
+    /// out of the range computed in.
+    fn less(&self, index: usize, base: [Decimal; 3]) -> Option<[f64; 3]> {
+        let mut point = [0.0; 3];
+        for axis in 0..3 {
+            point[axis] = match self {
+                Self::Grid(axes, steps) => axes[axis].coordinate(steps[index][axis], base[axis])?,
+                Self::Written(vertices) => Decimal::of(vertices[index][axis])?.less(base[axis])?,
+            };
+        }
+        Some(point)
+    }
+
+    /// What tells the vertex `index` from one at another place.
+    fn key(&self, index: usize) -> [i64; 3] {
+        match self {
+            Self::Grid(_, steps) => steps[index],
+            // Equal numbers have equal bits, but for zero's sign.
+            #[allow(clippy::cast_possible_wrap)]
+            Self::Written(vertices) => vertices[index].map(|v| (v + 0.0).to_bits() as i64),
+        }
+    }
+
+    /// The largest magnitude of any coordinate, zero without vertices.
+    fn reach(&self) -> Option<f64> {
+        let zero = Decimal::of(0.0)?;
+        match self {
+            Self::Grid(axes, steps) => {
+                let mut reach = 0.0_f64;
+                for (axis, step) in axes.iter().enumerate() {
+                    let values = steps.iter().map(|vertex| vertex[axis]);
+                    let (Some(low), Some(high)) = (values.clone().min(), values.max()) else {
+                        return Some(0.0);
+                    };
+                    for vertex in [low, high] {
+                        reach = reach.max(step.coordinate(vertex, zero)?.abs());
+                    }
+                }
+                Some(reach)
+            }
+            Self::Written(vertices) => {
+                let reach = vertices
+                    .iter()
+                    .flatten()
+                    .fold(0.0_f64, |most, value| most.max(value.abs()));
+                reach.is_finite().then_some(reach)
+            }
+        }
+    }
+}
+
 /// What a geometry's indices stand for.
-pub(crate) struct Source<'a> {
-    pub(crate) axes: &'a [Axis; 3],
-    pub(crate) vertices: &'a [[i64; 3]],
-    pub(crate) templates: &'a [Stated],
-    pub(crate) template_vertices: &'a [[f64; 3]],
+#[derive(Clone, Copy)]
+struct Source<'a> {
+    vertices: &'a Coordinates,
+    templates: &'a [Stated],
+    template_vertices: &'a [[f64; 3]],
 }
 
 /// Where a geometry's vertices are read from.
@@ -188,14 +299,9 @@ const OUT_OF_RANGE: &str = "a vertex lies out of the range coordinates are compu
 
 impl Source<'_> {
     fn file_point(&self, index: u32, base: [Decimal; 3]) -> Result<[f64; 3], String> {
-        let vertex = self.vertices[index as usize];
-        let mut point = [0.0; 3];
-        for axis in 0..3 {
-            point[axis] = self.axes[axis]
-                .coordinate(vertex[axis], base[axis])
-                .ok_or(OUT_OF_RANGE)?;
-        }
-        Ok(point)
+        self.vertices
+            .less(index as usize, base)
+            .ok_or_else(|| OUT_OF_RANGE.into())
     }
 
     /// `geometry` resolved to the one it instances, if it is an instance.
@@ -269,7 +375,7 @@ impl<'a> Gather<'a> {
 
     fn vertex(&mut self, index: u32, points: Points<'_>) -> Result<u32, String> {
         let same = match points {
-            Points::File => Same::File(self.source.vertices[index as usize]),
+            Points::File => Same::File(self.source.vertices.key(index as usize)),
             // Each instance has its reference point, so equal bits there
             // are equal places.
             Points::Template { at, matrix } => {
@@ -370,7 +476,7 @@ fn collapsed(ring: &[u32]) -> bool {
     ring.iter().collect::<BTreeSet<_>>().len() < 3
 }
 
-impl CityJson {
+impl CityModel {
     /// How the object `id` stands in space, `None` for no object.
     #[must_use]
     pub fn role(&self, id: &str) -> Option<CityRole> {
@@ -391,12 +497,12 @@ impl CityJson {
             .collect()
     }
 
-    /// The first vertex of the first geometry, a place near the whole city
+    /// The first vertex, a place near the whole city
     /// to measure about; `None` for a file without vertices.
     #[must_use]
     pub fn anchor(&self) -> Option<[f64; 3]> {
         let zero = [Decimal::of(0.0)?; 3];
-        (!self.vertices.is_empty())
+        (self.vertices.len() > 0)
             .then(|| self.source().file_point(0, zero).ok())
             .flatten()
     }
@@ -405,18 +511,7 @@ impl CityJson {
     /// unit; `None` when one is out of range.
     #[must_use]
     pub fn reach(&self) -> Option<f64> {
-        let zero = Decimal::of(0.0)?;
-        let mut reach = 0.0_f64;
-        for axis in 0..3 {
-            let values = self.vertices.iter().map(|vertex| vertex[axis]);
-            let (Some(low), Some(high)) = (values.clone().min(), values.max()) else {
-                return Some(0.0);
-            };
-            for vertex in [low, high] {
-                reach = reach.max(self.axes[axis].coordinate(vertex, zero)?.abs());
-            }
-        }
-        Some(reach)
+        self.vertices.reach()
     }
 
     /// The surfaces the object `id` states at the level of detail `choice`
@@ -485,6 +580,14 @@ impl CityJson {
         self.pieces(geometries, [x, y, z])
             .map(|pieces| CityShape { lod, pieces })
             .map_err(Unshaped::Unreadable)
+    }
+
+    fn source(&self) -> Source<'_> {
+        Source {
+            vertices: &self.vertices,
+            templates: &self.templates,
+            template_vertices: &self.template_vertices,
+        }
     }
 
     fn pieces(&self, geometries: &[&Stated], base: [Decimal; 3]) -> Result<Vec<CityPiece>, String> {

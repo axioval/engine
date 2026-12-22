@@ -12,7 +12,7 @@
 //! it), so a vertex is turned and scaled back into the model's coordinates,
 //! about the local origin the bodies are measured in. The difference between
 //! vertex and origin is taken on decimals and rounded once
-//! ([`CityJson::shape`]), and every body is then declared within
+//! ([`CityModel::shape`]), and every body is then declared within
 //! [`super::placement_rounding`] of the map coordinate's magnitude: the
 //! origin on the map, and the offsets the file states, are doubles of that
 //! magnitude. Whether a conversion's scale applies to heights is read both
@@ -41,7 +41,7 @@ use axiolid_core::Vec3;
 use axiolid_mesh::{PolygonFace, PolygonMesh, TriMesh, audit_mesh};
 use axiolid_model::{GeometryGraphBuilder, GeometryNode};
 use axioval_axiolid::AxiolidGeometry;
-use axioval_cityjson::{CityJson, CityPiece, CityRole, LodChoice, Unshaped};
+use axioval_city::{CityModel, CityPiece, CityRole, LodChoice, Unshaped};
 use axioval_engine::{
     CoordinateSystemServiceHandle, EvidenceSession, HeightsUnknown, LocalOrigin, MapPlacement,
     ReferenceSystem,
@@ -77,7 +77,7 @@ pub struct PlacedSource {
 const ANY_HEIGHT: f64 = 1e5;
 
 /// Every city model among `models`, read once.
-pub(super) fn read(models: &ModelBytes) -> Result<BTreeMap<SourceId, CityJson>, String> {
+pub(super) fn read(models: &ModelBytes) -> Result<BTreeMap<SourceId, CityModel>, String> {
     models
         .iter()
         .filter(|(_, bytes)| axioval_cityjson::is_city_json(bytes))
@@ -91,7 +91,7 @@ pub(super) fn read(models: &ModelBytes) -> Result<BTreeMap<SourceId, CityJson>, 
 
 /// The local origin a city model placed far out is measured about when it
 /// is the reference itself: whole metres beside its first vertex.
-pub(super) fn origin(city: &CityJson) -> Option<LocalOrigin> {
+pub(super) fn origin(city: &CityModel) -> Option<LocalOrigin> {
     let [x, y, _] = city
         .anchor()
         .filter(|_| city.reach().is_none_or(|reach| reach > EXACT_REACH))?;
@@ -135,11 +135,10 @@ impl Placement {
 }
 
 /// The plan system a city model names, in easting and northing metres.
-fn plan_system(city: &CityJson) -> Result<ReferenceSystem, String> {
-    let name = city.reference_system().ok_or(
-        "it states no coordinate reference system (`referenceSystem`), so where it stands is \
-         unknown",
-    )?;
+fn plan_system(city: &CityModel) -> Result<ReferenceSystem, String> {
+    let name = city
+        .reference_system()
+        .ok_or("it states no coordinate reference system, so where it stands is unknown")?;
     let system = ReferenceSystem::parse(name).ok_or_else(|| {
         format!("its coordinate reference system `{name}` names no EPSG code that can be read")
     })?;
@@ -179,7 +178,7 @@ fn one_height(
 /// Places `source` in the coordinates of `reference`, less `origin`.
 fn place(
     session: &EvidenceSession,
-    cities: &BTreeMap<SourceId, CityJson>,
+    cities: &BTreeMap<SourceId, CityModel>,
     (source, reference): (&SourceId, &SourceId),
     origin: LocalOrigin,
     declared: bool,
@@ -281,7 +280,7 @@ fn place(
 
 /// The city models of a session, placed.
 pub(super) struct Cities {
-    models: BTreeMap<SourceId, CityJson>,
+    models: BTreeMap<SourceId, CityModel>,
     placements: BTreeMap<SourceId, Result<Placement, String>>,
     lod: LodChoice,
 }
@@ -309,7 +308,7 @@ impl Cities {
     /// less `origin`; notes each on `report`.
     pub(super) fn place(
         session: &EvidenceSession,
-        models: BTreeMap<SourceId, CityJson>,
+        models: BTreeMap<SourceId, CityModel>,
         (reference, origin): (&SourceId, LocalOrigin),
         (lod, declared): (LodChoice, bool),
         report: &mut GeometryReport,
@@ -604,7 +603,8 @@ impl Cities {
                 id.local_id, body.open
             ),
             locator: format!(
-                "cityjson:{}:open-surface:{}",
+                "{}:{}:open-surface:{}",
+                self.models[&id.source].format().key,
                 fingerprint(&id.source),
                 id.local_id
             ),
@@ -861,11 +861,7 @@ fn widest_slab(piece: &CityPiece, points: &[Vec3]) -> f64 {
 /// does not close, and a distance is one between surfaces.
 fn open_reach(piece: &CityPiece, points: &[Vec3]) -> (usize, f64) {
     let mut uses: BTreeMap<(u32, u32), usize> = BTreeMap::new();
-    for ring in piece
-        .polygons
-        .iter()
-        .flat_map(axioval_cityjson::Polygon::rings)
-    {
+    for ring in piece.polygons.iter().flat_map(axioval_city::Polygon::rings) {
         for (index, &from) in ring.iter().enumerate() {
             let to = ring[(index + 1) % ring.len()];
             *uses.entry((from.min(to), from.max(to))).or_default() += 1;

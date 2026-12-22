@@ -1,27 +1,31 @@
-//! The evidence services a `CityJSON` source answers from what it states.
+//! The evidence services a city model answers from what it states.
 
 use std::collections::BTreeSet;
+use std::fmt::Write as _;
 use std::sync::Arc;
 
 use axioval_engine::{
     CompletePropertyAbsenceEvidence, CompleteRelationshipEdges, CompleteRelationshipSelection,
-    CoordinateFrame, CoordinateSystemError, CoordinateSystemService, IntegrityError,
-    IntegrityIssue, IntegritySeverity, MapConversion, MetricDirection, ObjectNature,
-    PropertyEnumeration, PropertyEnumerationRequest, PropertyRequest, PropertyResolution,
-    PropertyResolutionError, PropertyResolutionService, RelationshipEdge, RelationshipEdgesRequest,
-    RelationshipKind, RelationshipQuery, RelationshipSelectionError, RelationshipSelectionRequest,
-    RelationshipSelectionService, ResolvedProperty, ResourceError, ResourceRequest,
-    ResourceService, SemanticRelationship, SitePlacement, SourceCoordinateSystem,
-    SourceIntegrityService, SourceSnapshot, TraversalDirection, TypeHierarchyError,
-    TypeHierarchyService,
+    CoordinateFrame, CoordinateSystemError, CoordinateSystemService, CoordinateSystemServiceHandle,
+    EvidenceSession, IntegrityError, IntegrityIssue, IntegritySeverity, MapConversion,
+    MetricDirection, ObjectNature, PropertyEnumeration, PropertyEnumerationRequest,
+    PropertyRequest, PropertyResolution, PropertyResolutionError, PropertyResolutionService,
+    PropertyResolutionServiceHandle, RelationshipEdge, RelationshipEdgesRequest, RelationshipKind,
+    RelationshipQuery, RelationshipSelectionError, RelationshipSelectionRequest,
+    RelationshipSelectionService, RelationshipSelectionServiceHandle, ResolvedProperty,
+    ResourceError, ResourceRequest, ResourceService, ResourceServiceHandle, SemanticRelationship,
+    SitePlacement, SourceCoordinateSystem, SourceIntegrityService, SourceIntegrityServiceHandle,
+    SourceMetadata, SourceSnapshot, TraversalDirection, TypeHierarchyError, TypeHierarchyService,
+    TypeHierarchyServiceHandle,
 };
+use axioval_ir::contract::SourceField;
 use axioval_ir::measured::ObjectKind;
-use axioval_ir::{Evidence, Object, ObjectId, Property, PropertyValue, SourceId, is_reserved_set};
-use serde_json::Value;
+use axioval_ir::{Evidence, Object, ObjectId, Project, Property, SourceId, is_reserved_set};
+use sha2::{Digest, Sha256};
 
 use crate::geometry::StatedKind;
 use crate::kinds;
-use crate::model::CityJson;
+use crate::model::{Attribute, CityModel};
 
 /// The property set a city object's `attributes` are read under.
 pub const ATTRIBUTES: &str = "attributes";
@@ -31,20 +35,18 @@ pub const ATTRIBUTES: &str = "attributes";
 pub const CHILDREN: &str = "children";
 
 /// The integrity code of a parent and child only one of which names the
-/// other.
-pub const ONE_SIDED_RELATION: &str = "cityjson.one-sided-relation";
-/// The integrity code of textures and materials, which are not read.
-pub const APPEARANCE_NOT_READ: &str = "cityjson.appearance-not-read";
+/// other, after the format's key (`cityjson.one-sided-relation`).
+const ONE_SIDED_RELATION: &str = "one-sided-relation";
 /// The integrity code of points and lines, which are not read: no surface,
 /// so no body (terrain intersections among them).
-pub const POINTS_NOT_READ: &str = "cityjson.points-and-lines-not-read";
+const POINTS_NOT_READ: &str = "points-and-lines-not-read";
 /// The integrity code of objects of an extension's type.
-pub const EXTENSION_TYPE: &str = "cityjson.extension-type";
+const EXTENSION_TYPE: &str = "extension-type";
 
 /// The one file every service of a session reads.
 #[derive(Clone)]
 pub(crate) struct City {
-    pub(crate) model: Arc<CityJson>,
+    pub(crate) model: Arc<CityModel>,
     pub(crate) snapshots: Arc<[SourceSnapshot]>,
 }
 
@@ -56,7 +58,11 @@ impl City {
     fn evidence(&self, detail: impl std::fmt::Display) -> Evidence {
         Evidence::exact(
             self.source().clone(),
-            format!("cityjson:{}:{detail}", self.snapshots[0].fingerprint()),
+            format!(
+                "{}:{}:{detail}",
+                self.model.format.key,
+                self.snapshots[0].fingerprint()
+            ),
         )
     }
 
@@ -65,74 +71,44 @@ impl City {
     }
 }
 
-/// The type a JSON value is of, as the file's vocabulary has it.
-fn json_type(value: &Value) -> Option<&'static str> {
-    match value {
-        Value::Bool(_) => Some("boolean"),
-        Value::Number(number) if number.is_f64() => Some("number"),
-        Value::Number(_) => Some("integer"),
-        Value::String(_) => Some("string"),
-        Value::Null | Value::Array(_) | Value::Object(_) => None,
-    }
-}
-
-fn scalar(value: &Value) -> Option<PropertyValue> {
-    match value {
-        Value::Bool(value) => Some(PropertyValue::Boolean(*value)),
-        Value::Number(number) => number
-            .as_i64()
-            .map(PropertyValue::Integer)
-            .or_else(|| number.as_f64().map(PropertyValue::Decimal)),
-        Value::String(text) => Some(PropertyValue::String(text.clone())),
-        Value::Null | Value::Array(_) | Value::Object(_) => None,
-    }
-}
-
 impl City {
-    /// The attribute `name` as a property: a scalar with its JSON type, a
-    /// list of scalars, an object as [`PropertyValue::Complex`] (it groups
-    /// members and is no value of its own). A list holding anything else
-    /// cannot be carried and is refused.
+    /// The attribute `name` of `set` as a property, or why its value cannot
+    /// be carried.
     fn property(
         &self,
         id: &str,
-        name: &str,
-        value: &Value,
+        (set, name): (&str, &str),
+        attribute: &Attribute,
     ) -> Result<Property, PropertyResolutionError> {
-        let read = match value {
-            Value::Null => PropertyValue::Null,
-            Value::Object(_) => PropertyValue::Complex,
-            Value::Array(items) if items.is_empty() => PropertyValue::Null,
-            Value::Array(items) => {
-                PropertyValue::List(items.iter().map(scalar).collect::<Option<_>>().ok_or_else(
-                    || {
-                        PropertyResolutionError::Incomplete(format!(
-                            "the attribute `{name}` is a list of other than plain values"
-                        ))
-                    },
-                )?)
-            }
-            value => scalar(value).ok_or(PropertyResolutionError::InvalidValue)?,
-        };
-        let property = Property::new(ATTRIBUTES, name, read)
-            .map_err(|_| PropertyResolutionError::InvalidRequest)?;
-        let property = match json_type(value) {
-            Some(json) => property
-                .with_data_type(json)
+        let value = attribute.value.clone().map_err(|why| {
+            PropertyResolutionError::Incomplete(format!("the attribute `{name}` {why}"))
+        })?;
+        let property =
+            Property::new(set, name, value).map_err(|_| PropertyResolutionError::InvalidRequest)?;
+        let property = match &attribute.data_type {
+            Some(kind) => property
+                .with_data_type(kind)
                 .map_err(|_| PropertyResolutionError::InexactEvidence)?,
             None => property,
         };
-        Ok(property.with_evidence(self.evidence(format_args!("{id}:attributes/{name}"))))
+        Ok(property.with_evidence(self.evidence(format_args!("{id}:{set}/{name}"))))
     }
 
-    fn attributes(
-        &self,
+    /// Every attribute of `object` with its set and name.
+    fn attributes<'a>(
+        &'a self,
         object: &ObjectId,
-    ) -> Result<&serde_json::Map<String, Value>, PropertyResolutionError> {
+    ) -> Result<
+        impl Iterator<Item = ((&'a str, &'a str), &'a Attribute)> + use<'a>,
+        PropertyResolutionError,
+    > {
         if !self.holds(object) {
             return Err(PropertyResolutionError::InvalidRequest);
         }
-        Ok(&self.model.objects[&object.local_id].attributes)
+        Ok(self.model.objects[&object.local_id]
+            .attributes
+            .iter()
+            .map(|((set, name), attribute)| ((set.as_str(), name.as_str()), attribute)))
     }
 }
 
@@ -149,16 +125,24 @@ impl PropertyResolutionService for City {
         let id = &request.object_id().local_id;
         if let Some(set) = request.property_set().filter(|set| is_reserved_set(set)) {
             return Err(PropertyResolutionError::Unavailable(format!(
-                "a CityJSON file states nothing the set `{set}` reads"
+                "a {} file states nothing the set `{set}` reads",
+                self.model.format.name
             )));
         }
-        let stated = attributes
-            .get(request.property())
-            .filter(|_| request.property_set().is_none_or(|set| set == ATTRIBUTES));
-        match stated {
-            Some(value) => Ok(PropertyResolution::Present(ResolvedProperty::try_new(
+        let mut stated = attributes.filter(|((set, name), _)| {
+            *name == request.property() && request.property_set().is_none_or(|asked| asked == *set)
+        });
+        let found = stated.next();
+        if let (Some((first, _)), Some((second, _))) = (found, stated.next()) {
+            return Err(PropertyResolutionError::Conflicting(format!(
+                "`{}` and `{}` both state an attribute `{}`",
+                first.0, second.0, first.1
+            )));
+        }
+        match found {
+            Some((key, attribute)) => Ok(PropertyResolution::Present(ResolvedProperty::try_new(
                 request.clone(),
-                self.property(id, request.property(), value)?,
+                self.property(id, key, attribute)?,
             )?)),
             None => Ok(PropertyResolution::Absent(
                 CompletePropertyAbsenceEvidence::try_new(
@@ -180,11 +164,10 @@ impl PropertyResolutionService for City {
         let attributes = self.attributes(request.object_id())?;
         let id = &request.object_id().local_id;
         let properties = attributes
-            .iter()
-            .filter(|(name, _)| {
-                request.property_set().matches(ATTRIBUTES) && request.property().matches(name)
+            .filter(|((set, name), _)| {
+                request.property_set().matches(set) && request.property().matches(name)
             })
-            .map(|(name, value)| self.property(id, name, value))
+            .map(|(key, attribute)| self.property(id, key, attribute))
             .collect::<Result<Vec<_>, _>>()?;
         PropertyEnumeration::try_new(
             request.clone(),
@@ -209,14 +192,18 @@ enum Edges {
 impl City {
     /// The edges `relationship` names. Any other relationship is refused,
     /// never answered empty: the file's vocabulary has no other.
-    fn edges_of(relationship: &SemanticRelationship) -> Result<Edges, RelationshipSelectionError> {
+    fn edges_of(
+        &self,
+        relationship: &SemanticRelationship,
+    ) -> Result<Edges, RelationshipSelectionError> {
         let name = relationship.as_str();
         match RelationshipKind::of(name) {
             Some(RelationshipKind::Aggregation) => Ok(Edges::Aggregation),
             Some(RelationshipKind::GroupMembership) => Ok(Edges::Members),
             None if name == CHILDREN => Ok(Edges::All),
             _ => Err(RelationshipSelectionError::Unavailable(format!(
-                "a CityJSON file states no relationship `{name}`"
+                "a {} file states no relationship `{name}`",
+                self.model.format.name
             ))),
         }
     }
@@ -257,7 +244,7 @@ impl City {
         anchor: &str,
         query: &RelationshipQuery,
     ) -> Result<BTreeSet<&str>, RelationshipSelectionError> {
-        let edges = Self::edges_of(query.relationship())?;
+        let edges = self.edges_of(query.relationship())?;
         let mut found = BTreeSet::new();
         match query {
             RelationshipQuery::SharedGroup { .. } => {
@@ -319,7 +306,7 @@ impl RelationshipSelectionService for City {
         &self,
         request: &RelationshipEdgesRequest,
     ) -> Result<CompleteRelationshipEdges, RelationshipSelectionError> {
-        let edges = Self::edges_of(request.relationship())?;
+        let edges = self.edges_of(request.relationship())?;
         if !request.universe().iter().all(|id| self.holds(id)) {
             return Err(RelationshipSelectionError::InvalidRequest);
         }
@@ -366,12 +353,12 @@ impl TypeHierarchyService for City {
         }
         if !kinds::is_known(kind) {
             return Err(TypeHierarchyError::UnknownType(format!(
-                "`{kind}` is no CityJSON type; an extension's may be of any class"
+                "`{kind}` is no city object type; an extension's may be of any class"
             )));
         }
         if !kinds::is_class(ancestor) {
             return Err(TypeHierarchyError::UnknownAncestor(format!(
-                "`{ancestor}` is no CityJSON type or class"
+                "`{ancestor}` is no city object type or class"
             )));
         }
         Ok(kinds::is_a(kind, ancestor))
@@ -386,8 +373,8 @@ impl TypeHierarchyService for City {
     }
 }
 
-/// A `CityJSON` file's coordinates are map coordinates: its frame is the
-/// identity, and it maps onto the system `referenceSystem` names as it is.
+/// A city model's coordinates are map coordinates: its frame is the identity,
+/// and it maps onto the system it names as it is.
 impl CoordinateSystemService for City {
     fn source_snapshots(&self) -> &[SourceSnapshot] {
         &self.snapshots
@@ -424,9 +411,9 @@ impl CoordinateSystemService for City {
             })
             .transpose()?;
         let locator = if map.is_some() {
-            "metadata/referenceSystem"
+            "reference-system"
         } else {
-            "metadata/no-reference-system"
+            "no-reference-system"
         };
         Ok(SourceCoordinateSystem::try_new(
             source.clone(),
@@ -461,7 +448,7 @@ impl SourceIntegrityService for City {
             return Err(IntegrityError::UncoveredSource(source.clone()));
         }
         let issue = |code: &str, message: String, locator: String| IntegrityIssue {
-            code: code.to_owned(),
+            code: format!("{}.{code}", self.model.format.key),
             severity: IntegritySeverity::Warning,
             message,
             evidence: self.evidence(locator),
@@ -481,11 +468,11 @@ impl SourceIntegrityService for City {
                 format!("one-sided:{parent}/{child}"),
             ));
         }
-        if self.model.appearance {
+        for note in &self.model.notes {
             issues.push(issue(
-                APPEARANCE_NOT_READ,
-                "the file's textures and materials are not read".into(),
-                "appearance".into(),
+                &note.code,
+                note.message.clone(),
+                note.locator.clone(),
             ));
         }
         let mut pointwise = 0_usize;
@@ -521,4 +508,54 @@ impl SourceIntegrityService for City {
         }
         Ok(issues)
     }
+}
+
+/// Binds `model`, read from `bytes`, into an evidence session over one source
+/// named `document`.
+///
+/// # Errors
+///
+/// A blank `document`, or a session that cannot be constructed.
+pub fn session(
+    model: CityModel,
+    document: impl Into<String>,
+    bytes: &[u8],
+) -> Result<EvidenceSession, String> {
+    let words = |error: &dyn std::fmt::Display| error.to_string();
+    let source = SourceId::new(model.format.key, document.into()).map_err(|error| words(&error))?;
+    let mut fingerprint = String::from("sha256:");
+    for byte in Sha256::digest(bytes) {
+        let _ = write!(fingerprint, "{byte:02x}");
+    }
+    let objects = model
+        .objects()
+        .map(|(id, kind)| Ok(Object::new(ObjectId::new(source.clone(), id)?, kind)))
+        .collect::<Result<Vec<_>, axioval_ir::IrError>>()
+        .map_err(|error| words(&error))?;
+    let project = Project::new(objects).map_err(|error| words(&error))?;
+    let schema = format!("{} {}", model.format.name, model.format.version);
+    let snapshot = SourceSnapshot::try_new(source.clone(), fingerprint.clone(), fingerprint)
+        .and_then(|snapshot| snapshot.with_schema(schema))
+        .and_then(|snapshot| snapshot.with_type_system(crate::CITY_TYPE_SYSTEM))
+        .map_err(|error| words(&error))?;
+    let city = Arc::new(City {
+        model: Arc::new(model),
+        snapshots: Arc::from([snapshot.clone()]),
+    });
+    EvidenceSession::try_new(project, [snapshot])
+        .map_err(|error| words(&error))?
+        .with_service(PropertyResolutionServiceHandle::new(city.clone()))
+        .and_then(|s| s.with_service(RelationshipSelectionServiceHandle::new(city.clone())))
+        .and_then(|s| s.with_service(TypeHierarchyServiceHandle::new(city.clone())))
+        .and_then(|s| s.with_service(CoordinateSystemServiceHandle::new(city.clone())))
+        .and_then(|s| s.with_service(ResourceServiceHandle::new(city.clone())))
+        .and_then(|s| s.with_service(SourceIntegrityServiceHandle::new(city)))
+        .and_then(|s| {
+            // No application is read from a city model: the field is empty.
+            s.with_source_metadata(
+                &source,
+                SourceMetadata::new().with(SourceField::Application, Vec::<String>::new()),
+            )
+        })
+        .map_err(|error| words(&error))
 }

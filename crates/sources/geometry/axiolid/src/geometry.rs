@@ -91,6 +91,15 @@ struct GeometryData {
     left_out: Option<Arc<LeftOut>>,
 }
 
+/// The greatest deviation, in metres, a mesh is still measured within as a
+/// shape whose coordinates rounded, not refused as a chord approximation
+/// (#523): a micrometre, the overlay's own rounding. A host declares a
+/// planar body placed in map coordinates within the rounding its placement
+/// leaves, 2e-8 m at 5,600 km. The bounds taken from it hold for any
+/// deviation; the limit keeps them too narrow to matter, and curved bodies
+/// refused as they were.
+pub(crate) const ROUNDED_WITHIN: f64 = 1e-6;
+
 /// Objects a host left out of a geometry set because no rule of its check
 /// could ask about them (#410), and whether a service asked after all.
 #[derive(Debug)]
@@ -1005,6 +1014,13 @@ impl AxiolidGeometry {
         let (min, max) = mesh_extent(self.data.meshes.get(object)?)?;
         let deviation = self.fidelity(object).ok()?.deviation_metres();
         Some((min.map(|v| v - deviation), max.map(|v| v + deviation)))
+    }
+
+    /// Whether `object`'s declared deviation is no more than the rounding of
+    /// coordinates ([`ROUNDED_WITHIN`]): the mesh is the shape but for it.
+    pub(crate) fn is_rounded(&self, object: &ObjectId) -> bool {
+        self.fidelity(object)
+            .is_ok_and(|fidelity| fidelity.deviation_metres() <= ROUNDED_WITHIN)
     }
 
     /// A tessellated object that could change a measurement taken around

@@ -331,8 +331,9 @@ const COVERED: &[(&str, &str, &str)] = &[
         "tests/material_layers.rs",
         "layers_cited_approximate_are_refused",
     ),
-    // A contact service's evidence must be exact and reviewable: one
-    // cited approximate is refused before it reaches a value.
+    // A contact stated as points must be exact and reviewable: one cited
+    // approximate is refused before it reaches a value, and one stated
+    // within bounds (#523) is cited as approximate as its evidence.
     (
         "contact_share",
         "tests/slab_contact.rs",

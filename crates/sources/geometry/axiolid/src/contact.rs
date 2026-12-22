@@ -7,13 +7,25 @@
 //! assume IFC: subjects arrive as `ObjectId`s and their geometry is supplied
 //! by the host as triangle meshes. That is what lets a proprietary CAD source
 //! use this adapter without an IFC dependency.
+//!
+//! A body placed far out is its shape but for the rounding of its
+//! coordinates (`geometry::ROUNDED_WITHIN`), so its contact is measured within
+//! bounds (#523), in a frame about the subject. Every point of it may lie its deviation
+//! off, so a distance to it widens by both bodies' deviations, an area by
+//! the band that wide along the boundaries it is cut from, and a counterpart
+//! whose side or gap that leaves open counts for the bounds that include it
+//! alone. A maximum gap finer than those deviations is read as twice them,
+//! 0.1 um at 5,600 km: such coordinates cannot state that two faces touch
+//! any closer, and the evidence names the bound. A chord approximation of a curved face is refused as before.
 
 use axiolid_measure::{closest_points_on_triangles, surface_properties};
+use axiolid_mesh::TriMesh;
 use axioval_engine::{ContactError, ContactEvidence, ContactRequest, ContactService, ContactSide};
 use axioval_ir::Evidence;
 
 use crate::geometry::{AxiolidGeometry, Triangle, triangles};
-use crate::planar::plan_overlap_area;
+use crate::plan_area::band;
+use crate::planar::{measured_footprint, plan_overlap_area};
 
 /// Tolerance used for mesh-health auditing when measuring areas.
 ///
@@ -37,29 +49,48 @@ impl AxiolidContactService {
     }
 }
 
-/// Whether `candidate` lies on the requested side of `subject`.
+/// How far `candidate` reaches beyond `subject` on the requested side.
 ///
 /// Compares the extreme coordinates rather than centroids: a large slab
 /// centred below a small subject can still rest on top of it, and a centroid
 /// test would wrongly reject that.
-fn on_requested_side(subject: &[Triangle], candidate: &[Triangle], side: ContactSide) -> bool {
-    let subject_extreme = match side {
-        ContactSide::Above => extreme(subject, f64::max),
-        ContactSide::Below => extreme(subject, f64::min),
-    };
-    let candidate_extreme = match side {
-        ContactSide::Above => extreme(candidate, f64::max),
-        ContactSide::Below => extreme(candidate, f64::min),
-    };
-    match (subject_extreme, candidate_extreme) {
-        // Ties count as on-side: a slab resting exactly on a wall top shares
-        // the boundary height, which is precisely the contact case.
-        (Some(subject_z), Some(candidate_z)) => match side {
-            ContactSide::Above => candidate_z >= subject_z,
-            ContactSide::Below => candidate_z <= subject_z,
-        },
-        _ => false,
+fn ahead(subject: &[Triangle], candidate: &[Triangle], side: ContactSide) -> Option<f64> {
+    match side {
+        ContactSide::Above => Some(extreme(candidate, f64::max)? - extreme(subject, f64::max)?),
+        ContactSide::Below => Some(extreme(subject, f64::min)? - extreme(candidate, f64::min)?),
     }
+}
+
+/// Whether `candidate` lies on the requested side of `subject`.
+///
+/// Ties count as on-side: a slab resting exactly on a wall top shares the
+/// boundary height, which is precisely the contact case.
+fn on_requested_side(subject: &[Triangle], candidate: &[Triangle], side: ContactSide) -> bool {
+    ahead(subject, candidate, side).is_some_and(|ahead| ahead >= 0.0)
+}
+
+/// The triangles of `soup` moved by `-origin` in plan: exact for a body
+/// within a factor of two of it.
+fn local(soup: Vec<Triangle>, origin: [f64; 2]) -> Vec<Triangle> {
+    soup.into_iter()
+        .map(|triangle| {
+            triangle.map(|p| axiolid_core::Point3::new(p.x - origin[0], p.y - origin[1], p.z))
+        })
+        .collect()
+}
+
+/// The length of every edge of every triangle: at least that of any
+/// boundary cut from them.
+fn edges(soup: &[Triangle]) -> f64 {
+    soup.iter()
+        .map(|[a, b, c]| (*b - *a).length() + (*c - *b).length() + (*a - *c).length())
+        .sum()
+}
+
+/// The length of the boundary of a body's plan footprint, or that of every
+/// edge, which holds it, where the overlay cannot unite the footprint.
+fn outline(soup: &[Triangle], tolerance: axiolid_core::Tolerance) -> f64 {
+    measured_footprint(soup, tolerance).map_or_else(|_| edges(soup), |(_, perimeter)| perimeter)
 }
 
 /// The extreme z coordinate of a triangle set under `pick`.
@@ -108,6 +139,160 @@ fn planar_contact_area(
     plan_overlap_area(subject, counterpart, tolerance).ok_or(ContactError::Unavailable)
 }
 
+impl AxiolidContactService {
+    /// The deviation of a body that is its shape but for the rounding of its
+    /// coordinates; zero for an exact one, and for a chord approximation,
+    /// which is refused where it lies near enough to matter.
+    fn rounded(&self, object: &axioval_ir::ObjectId) -> f64 {
+        if self.geometry.is_tessellated(object) && self.geometry.is_rounded(object) {
+            self.geometry
+                .fidelity(object)
+                .map_or(0.0, |fidelity| fidelity.deviation_metres())
+        } else {
+            0.0
+        }
+    }
+
+    /// The contact of bodies whose coordinates rounded, within bounds (see
+    /// the module's documentation).
+    fn bounded_contact(
+        &self,
+        request: &ContactRequest,
+        subject_mesh: &TriMesh,
+        counterparts: &[(&axioval_ir::ObjectId, &TriMesh)],
+    ) -> Result<ContactEvidence, ContactError> {
+        let tolerance =
+            axiolid_core::Tolerance::new(AUDIT_LINEAR_TOLERANCE, AUDIT_ANGULAR_TOLERANCE)
+                .map_err(|_| ContactError::Unavailable)?;
+        let subject = triangles(subject_mesh);
+        let first = subject
+            .first()
+            .ok_or(ContactError::UncheckableOrientation)?[0];
+        let origin = [first.x.floor(), first.y.floor()];
+        let subject = local(subject, origin);
+        let mut near = subject_mesh.clone();
+        for point in &mut near.positions {
+            point.x -= origin[0];
+            point.y -= origin[1];
+        }
+        let own = self.rounded(request.subject());
+        let area = surface_properties(&near, tolerance)
+            .map_err(|_| ContactError::Unavailable)?
+            .area;
+        let widened = |area: f64, along: f64, deviation: f64| {
+            let slack = band(along, deviation);
+            ((area - slack).max(0.0), area + slack)
+        };
+        let whole = widened(area, edges(&subject), own);
+        let subject_outline = outline(&subject, tolerance);
+
+        let gap = request.tolerance().maximum_gap_metres();
+        let least_polygon = request.tolerance().minimum_polygon_area_square_metres();
+        // The nearest distance over the candidates that may lie on the side,
+        // and over those that surely do.
+        let (mut closest, mut surely) = (f64::INFINITY, f64::INFINITY);
+        let mut contact = (0.0, 0.0);
+        let mut touching = Vec::new();
+        for (id, mesh) in counterparts {
+            let candidate = local(triangles(mesh), origin);
+            let deviation = own + self.rounded(id);
+            let Some(ahead) = ahead(&subject, &candidate, request.side()) else {
+                continue;
+            };
+            if ahead < -deviation {
+                continue;
+            }
+            let Some(distance) = nearest_separation(&subject, &candidate)? else {
+                continue;
+            };
+            let sided = ahead >= deviation;
+            closest = closest.min((distance - deviation).max(0.0));
+            if sided {
+                surely = surely.min(distance + deviation);
+            }
+            if distance - deviation > gap {
+                continue;
+            }
+            // Whatever they share is bounded by parts of their outlines.
+            let along = subject_outline + outline(&candidate, tolerance);
+            let area = widened(
+                planar_contact_area(&subject, &candidate, tolerance)?,
+                along,
+                deviation,
+            );
+            if area.1 >= least_polygon {
+                contact.1 += area.1;
+            }
+            // Coordinates that rounded cannot state a gap finer than their
+            // rounding, so none finer is asked of them: two faces meant to
+            // touch are measured within it of each other, never at zero.
+            let touches = distance + deviation <= gap.max(2.0 * deviation);
+            if sided && touches && area.0 >= least_polygon {
+                contact.0 += area.0;
+                touching.push((*id).clone());
+            }
+        }
+        if closest.is_finite() && !surely.is_finite() {
+            // Whether any candidate lies on the side at all is open.
+            return Err(ContactError::InexactEvidence);
+        }
+        let nearest = closest.is_finite().then_some((closest, surely));
+        self.refuse_curved_near(request, surely)?;
+        ContactEvidence::try_bounded(
+            request.clone(),
+            whole,
+            (contact.0.min(whole.0), contact.1.min(whole.1)),
+            nearest,
+            touching,
+            Evidence {
+                source: request.subject().source.clone(),
+                locator: format!(
+                    "axiolid:contact:{}:coordinates-rounded-within={:.1e}m",
+                    request.subject().local_id,
+                    counterparts
+                        .iter()
+                        .fold(own, |most, (id, _)| most.max(self.rounded(id)))
+                ),
+                exact: false,
+                witness: None,
+            },
+        )
+    }
+
+    /// Refuses where a chord approximation among the candidates may touch
+    /// the subject or be the nearest, `nearest` metres off as measured: its
+    /// enclosing box is grown by its chord deviation and never farther than
+    /// its body. Only candidates can touch; a curved object outside them is
+    /// not measured and so cannot make the answer an estimate, and one that
+    /// only rounded is measured within bounds.
+    fn refuse_curved_near(
+        &self,
+        request: &ContactRequest,
+        nearest: f64,
+    ) -> Result<(), ContactError> {
+        let gap = request.tolerance().maximum_gap_metres();
+        let reach = if nearest.is_finite() {
+            nearest.max(gap)
+        } else {
+            gap
+        };
+        let subject_extent = self
+            .geometry
+            .enclosing_extent(request.subject())
+            .ok_or(ContactError::Unavailable)?;
+        if self
+            .geometry
+            .tessellated_near(&subject_extent, reach, false, |object| {
+                !request.is_candidate(object) || self.geometry.is_rounded(object)
+            })
+            .is_some()
+        {
+            return Err(ContactError::InexactEvidence);
+        }
+        Ok(())
+    }
+}
+
 impl ContactService for AxiolidContactService {
     fn measure_contact(&self, request: &ContactRequest) -> Result<ContactEvidence, ContactError> {
         let subject_mesh = self
@@ -115,7 +300,9 @@ impl ContactService for AxiolidContactService {
             .mesh(request.subject())
             .ok_or(ContactError::Unavailable)?;
         // Contact evidence is exact; a chord approximation of the face is not.
-        if self.geometry.is_tessellated(request.subject()) {
+        if self.geometry.is_tessellated(request.subject())
+            && !self.geometry.is_rounded(request.subject())
+        {
             return Err(ContactError::InexactEvidence);
         }
         // Counterparts are exactly the requested candidates. A candidate whose
@@ -133,6 +320,13 @@ impl ContactService for AxiolidContactService {
             } else if !self.geometry.has_no_body(candidate) {
                 return Err(ContactError::Unavailable);
             }
+        }
+        if self.rounded(request.subject()) > 0.0
+            || counterparts
+                .iter()
+                .any(|(candidate, _)| self.rounded(candidate) > 0.0)
+        {
+            return self.bounded_contact(request, subject_mesh, &counterparts);
         }
         let tolerance =
             axiolid_core::Tolerance::new(AUDIT_LINEAR_TOLERANCE, AUDIT_ANGULAR_TOLERANCE)
@@ -176,27 +370,7 @@ impl ContactService for AxiolidContactService {
             }
         }
 
-        // A tessellated counterpart close enough to touch, or to be the nearest
-        // candidate, makes the area or the distance an estimate. Its enclosing
-        // box is grown by its chord deviation and never farther than its body.
-        // Only candidates can touch; a curved object outside them is not
-        // measured and so cannot make the answer an estimate.
-        let reach = nearest.map_or(request.tolerance().maximum_gap_metres(), |distance| {
-            distance.max(request.tolerance().maximum_gap_metres())
-        });
-        let subject_extent = self
-            .geometry
-            .enclosing_extent(request.subject())
-            .ok_or(ContactError::Unavailable)?;
-        if self
-            .geometry
-            .tessellated_near(&subject_extent, reach, false, |object| {
-                !request.is_candidate(object)
-            })
-            .is_some()
-        {
-            return Err(ContactError::InexactEvidence);
-        }
+        self.refuse_curved_near(request, nearest.unwrap_or(f64::INFINITY))?;
 
         // Independent counterparts may each touch overlapping triangles, so the
         // summed area can exceed the face. Clamp rather than reject: the face's

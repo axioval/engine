@@ -13,6 +13,10 @@
 //!   before the rule compared it, so a value could round *up* across the
 //!   declared minimum and pass. Rounding is a presentation choice and cannot
 //!   be allowed to change a verdict, so the measurement stays exact.
+//!
+//! A body whose coordinates themselves rounded, one placed far out, has no
+//! exact contact. Its evidence is bounded instead (#523): every number an
+//! interval sure to hold the true one, never a point presented as fact.
 
 use std::sync::Arc;
 
@@ -149,9 +153,9 @@ impl ContactRequest {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContactEvidence {
     request: ContactRequest,
-    whole_area_square_metres: f64,
-    contact_area_square_metres: f64,
-    nearest_distance_metres: Option<f64>,
+    whole: (f64, f64),
+    contact: (f64, f64),
+    nearest: Option<(f64, f64)>,
     touching: Vec<ObjectId>,
     evidence: Evidence,
 }
@@ -164,23 +168,75 @@ impl ContactEvidence {
         whole_area_square_metres: f64,
         contact_area_square_metres: f64,
         nearest_distance_metres: Option<f64>,
+        touching: Vec<ObjectId>,
+        evidence: Evidence,
+    ) -> Result<Self, ContactError> {
+        let point = |value: f64| (value, value);
+        let measured = Self::try_bounded(
+            request,
+            point(whole_area_square_metres),
+            point(contact_area_square_metres),
+            nearest_distance_metres.map(point),
+            touching,
+            evidence,
+        )?;
+        if !measured.evidence.exact {
+            return Err(ContactError::InexactEvidence);
+        }
+        Ok(measured)
+    }
+
+    /// As [`Self::try_new`], every number a `(lower, upper)` interval sure
+    /// to hold the true one, for bodies whose own coordinates rounded.
+    ///
+    /// `touching` names the objects surely in contact; one that only may be
+    /// adds to the upper contact area alone. Evidence stating itself exact
+    /// must be reviewable and every interval a point.
+    ///
+    /// # Errors
+    ///
+    /// [`ContactError::InvalidAreas`] for an interval not finite, negative
+    /// or reversed, a face without area, or more contact than face;
+    /// [`ContactError::InexactEvidence`] for evidence that cites nothing or
+    /// claims an interval exact; [`ContactError::UnrequestedCandidate`] for
+    /// a touching object the request did not offer.
+    pub fn try_bounded(
+        request: ContactRequest,
+        whole_area_square_metres: (f64, f64),
+        contact_area_square_metres: (f64, f64),
+        nearest_distance_metres: Option<(f64, f64)>,
         mut touching: Vec<ObjectId>,
         evidence: Evidence,
     ) -> Result<Self, ContactError> {
-        let finite_non_negative = |v: f64| v.is_finite() && v >= 0.0;
-        if !finite_non_negative(whole_area_square_metres)
-            || !finite_non_negative(contact_area_square_metres)
-            || whole_area_square_metres <= 0.0
+        let (whole, contact, nearest) = (
+            whole_area_square_metres,
+            contact_area_square_metres,
+            nearest_distance_metres,
+        );
+        let valid = |(lower, upper): (f64, f64)| {
+            lower.is_finite() && upper.is_finite() && 0.0 <= lower && lower <= upper
+        };
+        if !valid(whole)
+            || !valid(contact)
+            || whole.0 <= 0.0
             // A face cannot touch over more than its own area; if it appears
             // to, the measurement is wrong and must not reach a rule.
-            || contact_area_square_metres > whole_area_square_metres
+            || contact.1 > whole.1
+            || nearest.is_some_and(|nearest| !valid(nearest))
         {
             return Err(ContactError::InvalidAreas);
         }
-        if nearest_distance_metres.is_some_and(|d| !finite_non_negative(d)) {
-            return Err(ContactError::InvalidAreas);
-        }
-        if !reviewable_exact_evidence(&evidence) {
+        #[allow(clippy::float_cmp)]
+        let points = [Some(whole), Some(contact), nearest]
+            .into_iter()
+            .flatten()
+            .all(|(lower, upper)| lower == upper);
+        let reviewable = if evidence.exact {
+            points && reviewable_exact_evidence(&evidence)
+        } else {
+            !evidence.locator.trim().is_empty()
+        };
+        if !reviewable {
             return Err(ContactError::InexactEvidence);
         }
         touching.sort();
@@ -192,9 +248,9 @@ impl ContactEvidence {
         }
         Ok(Self {
             request,
-            whole_area_square_metres,
-            contact_area_square_metres,
-            nearest_distance_metres,
+            whole,
+            contact,
+            nearest,
             touching,
             evidence,
         })
@@ -203,17 +259,32 @@ impl ContactEvidence {
     pub fn request(&self) -> &ContactRequest {
         &self.request
     }
+    /// The face's area; of bounded evidence the most it may be.
     pub fn whole_area_square_metres(&self) -> f64 {
-        self.whole_area_square_metres
+        self.whole.1
     }
+    /// The area in contact; of bounded evidence the least it surely is.
     pub fn contact_area_square_metres(&self) -> f64 {
-        self.contact_area_square_metres
+        self.contact.0
     }
-    /// Distance to the nearest candidate when nothing is touching.
+    /// Distance to the nearest candidate when nothing is touching; of
+    /// bounded evidence the most it may be.
     pub fn nearest_distance_metres(&self) -> Option<f64> {
-        self.nearest_distance_metres
+        self.nearest.map(|(_, upper)| upper)
     }
-    /// The objects found in contact, sorted and deduplicated.
+    /// The face's area as `(lower, upper)`, a point for exact evidence.
+    pub fn whole_area_bounds(&self) -> (f64, f64) {
+        self.whole
+    }
+    /// The area in contact as `(lower, upper)`.
+    pub fn contact_area_bounds(&self) -> (f64, f64) {
+        self.contact
+    }
+    /// The distance to the nearest candidate as `(lower, upper)`.
+    pub fn nearest_distance_bounds(&self) -> Option<(f64, f64)> {
+        self.nearest
+    }
+    /// The objects surely found in contact, sorted and deduplicated.
     pub fn touching(&self) -> &[ObjectId] {
         &self.touching
     }
@@ -226,12 +297,13 @@ impl ContactEvidence {
         (self.touching, self.evidence)
     }
 
-    /// Fraction of the face in contact, computed exactly.
+    /// Fraction of the face in contact, computed exactly; of bounded
+    /// evidence the least it surely is.
     ///
     /// The divisor is validated positive in [`Self::try_new`], so this cannot
     /// divide by zero.
     pub fn contact_ratio(&self) -> f64 {
-        self.contact_area_square_metres / self.whole_area_square_metres
+        self.contact.0 / self.whole.1
     }
 }
 
@@ -306,6 +378,47 @@ mod tests {
         let measured =
             ContactEvidence::try_new(request(), 3.0, 1.0, None, Vec::new(), evidence()).unwrap();
         assert!((measured.contact_ratio() - 1.0 / 3.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn bounded_contact_is_never_claimed_exact() {
+        let stated = |exact: bool| Evidence {
+            exact,
+            ..evidence()
+        };
+        let bounded = |whole, contact, exact| {
+            ContactEvidence::try_bounded(
+                request(),
+                whole,
+                contact,
+                Some((0.0, 0.1)),
+                Vec::new(),
+                stated(exact),
+            )
+        };
+        let measured = bounded((3.9, 4.0), (1.0, 1.1), false).unwrap();
+        assert_eq!(measured.contact_area_bounds(), (1.0, 1.1));
+        assert_eq!(measured.nearest_distance_bounds(), Some((0.0, 0.1)));
+        assert!((measured.contact_ratio() - 0.25).abs() < f64::EPSILON);
+        assert_eq!(
+            bounded((3.9, 4.0), (1.0, 1.1), true),
+            Err(ContactError::InexactEvidence)
+        );
+        for (whole, contact) in [
+            ((4.0, 3.9), (1.0, 1.1)),
+            ((3.9, 4.0), (1.0, 4.1)),
+            ((3.9, 4.0), (-0.1, 1.0)),
+        ] {
+            assert_eq!(
+                bounded(whole, contact, false),
+                Err(ContactError::InvalidAreas)
+            );
+        }
+        // A point is exact or refused through the exact constructor.
+        assert_eq!(
+            ContactEvidence::try_new(request(), 4.0, 1.0, None, Vec::new(), stated(false)),
+            Err(ContactError::InexactEvidence)
+        );
     }
 
     #[test]

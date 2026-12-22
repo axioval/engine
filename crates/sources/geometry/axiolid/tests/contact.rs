@@ -3,6 +3,8 @@
 //! These run the published kernel, not a double: the point is to prove the
 //! adapter measures actual meshes rather than that a stub returns a constant.
 
+mod invented;
+
 use axiolid_core::Point3;
 use axiolid_mesh::TriMesh;
 use axioval_axiolid::{AxiolidContactService, AxiolidGeometry};
@@ -330,4 +332,141 @@ fn only_requested_candidates_count_as_contact() {
         .expect("measurable");
     assert!(nothing.contact_area_square_metres() < 1e-12);
     assert_eq!(nothing.nearest_distance_metres(), None);
+}
+
+/// Walls on slabs, turned, far out and rounded, against the contact their
+/// construction states: 5,650 km out it is held in bounds a micrometre
+/// wide, and a turn or the offset changes nothing (#523).
+#[test]
+fn contact_far_out_holds_that_of_the_construction() {
+    use invented::{FAR, Placed, prism, random, rectangle};
+    let rounding = 16.0 * f64::EPSILON * 5_653_010.0;
+    let half = std::f64::consts::FRAC_1_SQRT_2;
+    for case in 0..400_u64 {
+        let mut state = case.wrapping_mul(0x2545_f491_4f6c_dd1d);
+        let mut within =
+            |low: f64, high: f64| low + (high - low) * 0.5 * (1.0 + random(&mut state));
+        let (length, thickness) = (within(1.5, 9.0), within(0.05, 0.5));
+        // The slab ends under the wall, clear of its corners, or beyond it.
+        let end = [within(0.2, 0.8) * length, length + 1.0][usize::try_from(case % 2).unwrap()];
+        let gap = [0.0, 0.0, 0.004, 0.02][usize::try_from(case / 2 % 4).unwrap()];
+        let placed = Placed {
+            turn: [(1.0, 0.0), (0.6, 0.8), (half, -half)][usize::try_from(case % 3).unwrap()],
+            at: FAR,
+            noise: 0.0,
+            seed: case,
+        };
+        let geometry = AxiolidGeometry::new()
+            .with_tessellated_mesh(
+                id("wall"),
+                placed.place(prism(
+                    rectangle([0.0, length], [0.0, thickness]),
+                    [0.0, 2.5],
+                    false,
+                )),
+                rounding,
+            )
+            .with_tessellated_mesh(
+                id("slab"),
+                placed.place(prism(
+                    rectangle([-1.0, end], [-1.0, thickness + 1.0]),
+                    [-0.2 - gap, -gap],
+                    false,
+                )),
+                rounding,
+            );
+        let measured = AxiolidContactService::new(geometry)
+            .measure_contact(&request("wall", &["slab"], ContactSide::Below))
+            .unwrap_or_else(|error| panic!("{case}: {error}"));
+        assert!(!measured.evidence().exact);
+        let holds = |(lower, upper): (f64, f64), value: f64, wide: f64| {
+            assert!(
+                lower <= value + 1e-9 && value - 1e-9 <= upper && upper - lower <= wide,
+                "{case} {placed:?}: {value} in {lower}..{upper}"
+            );
+        };
+        holds(measured.nearest_distance_bounds().unwrap(), gap, 1e-6);
+        let touches = gap <= measured.request().tolerance().maximum_gap_metres();
+        let area = if touches {
+            end.min(length) * thickness
+        } else {
+            0.0
+        };
+        holds(measured.contact_area_bounds(), area, 2e-5);
+        assert_eq!(measured.touching().len(), usize::from(touches), "{case}");
+        let whole = 2.0 * (length * thickness + 2.5 * (length + thickness));
+        holds(measured.whole_area_bounds(), whole, 2e-5);
+    }
+}
+
+/// A counterpart whose gap the rounding leaves open counts for the upper
+/// bound alone, and a chord approximation is refused as before.
+#[test]
+fn a_contact_the_rounding_leaves_open_is_never_decided() {
+    use invented::{AS_WRITTEN, prism, rectangle};
+    let body = |z: [f64; 2]| AS_WRITTEN.place(prism(rectangle([0.0, 4.0], [0.0, 1.0]), z, false));
+    let limit = request("wall", &["slab"], ContactSide::Below)
+        .tolerance()
+        .maximum_gap_metres();
+    let geometry = |deviation: f64| {
+        AxiolidGeometry::new()
+            .with_mesh(id("wall"), body([limit, 2.0]))
+            .with_tessellated_mesh(id("slab"), body([-0.2, 0.0]), deviation)
+    };
+    let ask = |deviation: f64| {
+        AxiolidContactService::new(geometry(deviation)).measure_contact(&request(
+            "wall",
+            &["slab"],
+            ContactSide::Below,
+        ))
+    };
+    let open = ask(5e-8).unwrap();
+    let (lower, upper) = open.contact_area_bounds();
+    assert!(
+        lower == 0.0 && upper >= 4.0 && open.touching().is_empty(),
+        "{lower}..{upper}"
+    );
+    assert_eq!(ask(1e-3), Err(ContactError::InexactEvidence));
+}
+
+/// No gap at all allowed: faces meant to touch do, a micrometre apart they
+/// do not, whichever side of the coordinates' rounding decides it.
+#[test]
+fn faces_that_touch_far_out_touch_without_a_gap_allowed() {
+    use invented::{FAR, Placed, prism, rectangle};
+    for (gap, touches) in [(0.0, true), (1e-6, false), (0.004, false)] {
+        let body = |z: [f64; 2]| {
+            let placed = Placed {
+                turn: (0.6, 0.8),
+                at: FAR,
+                noise: 0.0,
+                seed: 0,
+            };
+            placed.place(prism(rectangle([0.0, 4.0], [0.0, 1.0]), z, false))
+        };
+        let geometry = AxiolidGeometry::new()
+            .with_tessellated_mesh(id("wall"), body([gap, 2.0]), 2e-8)
+            .with_tessellated_mesh(id("slab"), body([-0.2, 0.0]), 2e-8);
+        let measured = AxiolidContactService::new(geometry)
+            .measure_contact(&axioval_engine::ContactRequest::new(
+                id("wall"),
+                vec![id("slab")],
+                ContactSide::Below,
+                ContactTolerance::try_new(0.0, 0.0, 0.0).unwrap(),
+            ))
+            .unwrap();
+        let (lower, upper) = measured.contact_area_bounds();
+        let expected = if touches { 4.0 } else { 0.0 };
+        assert!(
+            (lower - expected).abs() < 1e-5 && (upper - expected).abs() < 1e-5,
+            "{gap}: {lower}..{upper}"
+        );
+        assert!(
+            measured
+                .evidence()
+                .locator
+                .contains("coordinates-rounded-within=2.0e-8m"),
+            "{measured:?}"
+        );
+    }
 }

@@ -38,7 +38,12 @@
 //! footprint lies within `d` of the true one, so the true footprint's
 //! extents along the measured axes lie within `d` of the measured ones, but
 //! which orientation encloses the true footprint with least area is not
-//! known: its orientation is unproven. Several orientations of least area
+//! known: its orientation is unproven. A footprint whose coordinates only
+//! rounded (its deviation within `geometry::ROUNDED_WITHIN`, a body placed
+//! in map coordinates) is not refused for it: `rounded_rectangle` bounds
+//! every orientation the true one may have, and it is one where they all
+//! agree (#523). Coordinates 100 km out are measured about a point of the
+//! footprint's own, exactly moved there. Several orientations of least area
 //! (up to quarter turns) are tied, unless they are one within the rounding
 //! of the footprint's coordinates (`merge_near_ties`, #519) or of corners an
 //! authoring tool rounded to single precision (`rounded_rectangle`, #522).
@@ -72,7 +77,7 @@ use axioval_engine::{
 use axioval_ir::{Evidence, ObjectId, SourceId};
 
 use crate::corridor_end::corridor_ends;
-use crate::geometry::{AxiolidGeometry, Triangle};
+use crate::geometry::{AxiolidGeometry, ROUNDED_WITHIN, Triangle};
 use crate::plan_area::{AxiolidPlanAreaService, Footprint, band, tolerance};
 use crate::planar::{
     PlanarRefusal, footprint_polygons, hull_of, plan_footprint, plan_frame, plan_overlay,
@@ -477,6 +482,13 @@ fn merge_near_ties(points: &[Point2], chosen: &Chosen, tied: bool) -> Merged {
     }
 }
 
+/// How far each corner of a footprint may lie off where it was before it was
+/// rounded to single precision ([`coordinate_rounding`]).
+fn corner_rounding(points: &[Point2]) -> f64 {
+    let corners: Vec<Point3> = points.iter().map(|p| Point3::new(p.x, p.y, 0.0)).collect();
+    coordinate_rounding(corners.iter())
+}
+
 /// The farthest, in radians, the orientations a rounded footprint may have
 /// may lie apart, or one of them from the chosen: past it they are not one.
 const ONE_ORIENTATION: f64 = 1e-3;
@@ -582,10 +594,10 @@ fn rounded_rectangle(points: &[Point2], chosen: &Chosen, deviation: f64) -> Opti
         let centre = [u.mul_add(cos, -(v * sin)), u.mul_add(sin, v * cos)];
         radius = radius.max((centre[0] - chosen.centre[0]).hypot(centre[1] - chosen.centre[1]));
         for (half, (low, high)) in halves.iter_mut().zip(sides) {
-            let side = high - low;
+            let extent = high - low;
             *half = (
-                half.0.min(0.5 * (side - slack)).max(0.0),
-                half.1.max(0.5 * (side + slack)),
+                half.0.min(0.5 * (extent - slack)).max(0.0),
+                half.1.max(f64::midpoint(extent, slack)),
             );
         }
     }
@@ -600,16 +612,52 @@ fn rounded_rectangle(points: &[Point2], chosen: &Chosen, deviation: f64) -> Opti
     })
 }
 
-/// The least-area rectangle around `points`, lying within `deviation` of
-/// the true shape's vertices: a positive deviation widens the centre and
-/// the half extents and leaves the orientation unproven, and several
-/// orientations of least area are tied, unless they are one for corners
-/// rounded to single precision ([`rounded_rectangle`], strict first as every
-/// such reading, [`coordinate_rounding`]).
+/// Coordinates from which a rectangle is taken about a point of its own
+/// footprint, as a band footprint is.
+const LOCAL_FROM: f64 = 1.0e5;
+
+/// The least-area rectangle around `points`, as [`rectangle_near`] takes it,
+/// about a plan point of their own where they lie [`LOCAL_FROM`] out: moving
+/// them there is exact (every coordinate is within a factor of two of the
+/// point's), and moving the centre back rounds by what its radius is grown.
 pub(crate) fn least_area_rectangle(
     points: &[Point2],
     deviation: f64,
 ) -> Result<Enclosing, RectangleError> {
+    let origin = |axis: fn(&Point2) -> f64| {
+        points
+            .first()
+            .map(axis)
+            .filter(|value| value.abs() >= LOCAL_FROM)
+            .map_or(0.0, f64::floor)
+    };
+    let (x, y) = (origin(|p| p.x), origin(|p| p.y));
+    if x == 0.0 && y == 0.0 {
+        return rectangle_near(points, deviation);
+    }
+    let near: Vec<Point2> = points
+        .iter()
+        .map(|p| Point2::new(p.x - x, p.y - y))
+        .collect();
+    let rectangle = rectangle_near(&near, deviation)?;
+    let ((cx, ex), (cy, ey)) = (
+        two_sum(rectangle.centre[0], x),
+        two_sum(rectangle.centre[1], y),
+    );
+    Ok(Enclosing {
+        centre: [cx, cy],
+        radius: rectangle.radius + ex.abs() + ey.abs(),
+        ..rectangle
+    })
+}
+
+/// The least-area rectangle around `points`, lying within `deviation` of
+/// the true shape's vertices: a positive deviation widens the centre and
+/// the half extents and leaves the orientation unproven unless it is no more
+/// than rounding ([`ROUNDED_WITHIN`]), and several orientations of least
+/// area are tied, unless they are one for corners rounded to single precision ([`rounded_rectangle`], strict first as every
+/// such reading, [`coordinate_rounding`]).
+fn rectangle_near(points: &[Point2], deviation: f64) -> Result<Enclosing, RectangleError> {
     let measured = minimum_area_rectangle(points)?;
     let rectangle = measured.rectangle;
     let mut orientation = if deviation > 0.0 {
@@ -654,6 +702,14 @@ pub(crate) fn least_area_rectangle(
             f64::midpoint(halves[1].0, halves[1].1),
         ],
     };
+    // Within what a mesh far out rounded by, then as corners rounded before.
+    if deviation > 0.0
+        && deviation <= ROUNDED_WITHIN
+        && let Some(rounded) = rounded_rectangle(points, &chosen, deviation)
+            .or_else(|| rounded_rectangle(points, &chosen, deviation + corner_rounding(points)))
+    {
+        return Ok(rounded);
+    }
     if deviation == 0.0 {
         let tied = orientation == RectangleOrientation::Tied;
         match merge_near_ties(points, &chosen, tied) {
@@ -676,8 +732,7 @@ pub(crate) fn least_area_rectangle(
             Merged::Differ => orientation = RectangleOrientation::Tied,
         }
         if orientation == RectangleOrientation::Tied {
-            let corners: Vec<Point3> = points.iter().map(|p| Point3::new(p.x, p.y, 0.0)).collect();
-            let rounding = coordinate_rounding(corners.iter());
+            let rounding = corner_rounding(points);
             if let Some(rounded) = rounded_rectangle(points, &chosen, rounding) {
                 return Ok(rounded);
             }

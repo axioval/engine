@@ -1125,7 +1125,9 @@ middles and by the chord deviation. Thicknesses
 (`measure_thickness`) are measured on a closed mesh between the triangles
 looking along the direction within 60° and those looking back, at every
 projected corner and every crossing of their projected edges, where the
-thickness, linear between them, takes its extremes. They are widened by a
+thickness, linear between them, takes its extremes. The body is measured
+about its own first corner, so nothing rounds with its distance from the
+origin (#523). They are widened by a
 part in a billion of the body's size and twice the chord deviation, and
 are never exact. See
 [Slopes, falls and tilts](./derived.md#slopes-falls-and-tilts).

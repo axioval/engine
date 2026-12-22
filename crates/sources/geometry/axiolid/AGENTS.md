@@ -922,6 +922,13 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   plan overlap alone would count anything passing overhead as contact.
 - The area clamp against the subject's own face area is load-bearing: independent
   counterparts are measured independently and can double-count a shared region.
+- A mesh whose deviation is only its coordinates' rounding
+  (`AxiolidGeometry::is_rounded`, within `ROUNDED_WITHIN`, what the host
+  declares far out) is measured, not refused as curved (#523): contact within
+  bounds (`bounded_contact`), a rectangle by `rounded_rectangle`. Never raise
+  the limit to take in chords, never state such a value exact, and take every
+  tolerance about the body (its first corner), never as a share of its
+  distance from the origin.
 - `src/proximity.rs` implements `ProximityService` for clash and distance
   checks. Every body a pair reads is indexed once per check
   (`proximity/bodies.rs`, `IndexedBodies`, #408: triangles, boxes and

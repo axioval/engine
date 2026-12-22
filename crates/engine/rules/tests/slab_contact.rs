@@ -772,6 +772,54 @@ fn a_contact_cited_approximate_is_refused() {
     }
 }
 
+/// A contact stated within bounds (#523) is read as them, the share from
+/// the least contact over the most face and the reverse, never exact.
+#[test]
+fn a_contact_within_bounds_is_read_within_them() {
+    struct Bounded;
+    impl ContactService for Bounded {
+        fn measure_contact(
+            &self,
+            request: &ContactRequest,
+        ) -> Result<ContactEvidence, ContactError> {
+            let mut evidence = Evidence::exact(source(), "contact:rounded");
+            evidence.exact = false;
+            ContactEvidence::try_bounded(
+                request.clone(),
+                (8.0, 10.0),
+                (2.0, 4.0),
+                Some((0.0, 0.5)),
+                Vec::new(),
+                evidence,
+            )
+        }
+    }
+    let project = Project::new(vec![object("wall"), Object::new(oid("slab"), "slab")]).unwrap();
+    let mut services = ServiceRegistry::new();
+    services
+        .register(ContactServiceHandle::new(Arc::new(Bounded)))
+        .unwrap();
+    for (name, lower, upper) in [
+        ("contact_area", 2.0, 4.0),
+        ("contact_gap", 0.0, 0.5),
+        ("contact_share", 0.2, 0.5),
+    ] {
+        let (value, exact) = common::measured_cited(
+            &services,
+            &project,
+            &oid("wall"),
+            &format!("{name};with=slab;side=above"),
+        )
+        .unwrap()
+        .unwrap();
+        assert!(!exact, "{name}");
+        assert!(
+            (value.0 - lower).abs() < 1e-12 && (value.1 - upper).abs() < 1e-12,
+            "{name}: {value:?}"
+        );
+    }
+}
+
 /// The measured contact share against the minimum ratio reaches the
 /// capability's verdict.
 #[test]

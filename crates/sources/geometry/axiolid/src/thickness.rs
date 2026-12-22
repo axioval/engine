@@ -13,9 +13,12 @@
 //! least and greatest values are found there: at every projected vertex and
 //! every crossing where a line meets as many forward as back faces.
 //!
-//! The thicknesses are widened by a part in a billion of the body's size
-//! for the rounding of the projections, and by twice a tessellation's chord
-//! deviation; the measurement is never exact.
+//! The body is measured about its own first corner, so nothing rounds with
+//! its distance from the origin: a corner less another rounds, if at all, in
+//! the difference's last place (#523). The thicknesses are widened by a part
+//! in a billion of the body's size for the rounding of the projections, and
+//! by twice the chord deviation, which holds what a coordinate far out
+//! itself rounds by; the measurement is never exact.
 
 use axioval_engine::{MetricDirection, Thickness, VerticalExtentError};
 use axioval_ir::{Evidence, ObjectId};
@@ -118,6 +121,22 @@ fn distinct(mut positions: Vec<f64>, tolerance: f64) -> Vec<f64> {
     positions
 }
 
+/// The unit normal of a triangle as it is wound, `None` for one without
+/// area.
+fn unit_normal(points: &[[f64; 3]; 3]) -> Option<[f64; 3]> {
+    let (e1, e2) = (
+        [0, 1, 2].map(|i| points[1][i] - points[0][i]),
+        [0, 1, 2].map(|i| points[2][i] - points[0][i]),
+    );
+    let normal = [
+        e1[1] * e2[2] - e1[2] * e2[1],
+        e1[2] * e2[0] - e1[0] * e2[2],
+        e1[0] * e2[1] - e1[1] * e2[0],
+    ];
+    let length = dot(normal, normal).sqrt();
+    (length > 0.0 && length.is_finite()).then(|| normal.map(|c| c / length))
+}
+
 /// The thicknesses of the closed mesh `soup` along `direction`.
 pub(crate) fn measure(
     object: &ObjectId,
@@ -138,25 +157,21 @@ pub(crate) fn measure(
     let mut forward = Vec::new();
     let mut back = Vec::new();
     let mut size = 1.0_f64;
+    let origin = soup
+        .first()
+        .map_or([0.0; 3], |corners| corners[0].to_array());
     for triangle in soup {
-        let points = triangle.map(|point| point.to_array());
+        let points = triangle.map(|point| {
+            let point = point.to_array();
+            [0, 1, 2].map(|axis| point[axis] - origin[axis])
+        });
         for point in &points {
             size = size.max(point.iter().fold(0.0_f64, |m, c| m.max(c.abs())));
         }
-        let (e1, e2) = (
-            [0, 1, 2].map(|i| points[1][i] - points[0][i]),
-            [0, 1, 2].map(|i| points[2][i] - points[0][i]),
-        );
-        let normal = [
-            e1[1] * e2[2] - e1[2] * e2[1],
-            e1[2] * e2[0] - e1[0] * e2[2],
-            e1[0] * e2[1] - e1[1] * e2[0],
-        ];
-        let length = dot(normal, normal).sqrt();
-        if length == 0.0 || !length.is_finite() {
+        let Some(normal) = unit_normal(&points) else {
             continue;
-        }
-        let facing = outward * dot(normal, d) / length;
+        };
+        let facing = outward * dot(normal, d);
         let projected = Projected {
             corners: points.map(|p| [dot(p, u), dot(p, v)]),
             along: points.map(|p| dot(p, d)),

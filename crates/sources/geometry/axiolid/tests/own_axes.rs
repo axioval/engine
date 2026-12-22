@@ -13,7 +13,7 @@ use axioval_engine::{
     ServiceRegistry, SourceSnapshot, VerticalExtentServiceHandle, measured_value,
 };
 use axioval_ir::{Evidence, ObjectId, Project, PropertyValue, SourceId};
-use invented::{AS_WRITTEN, Placed, prism, random, rectangle};
+use invented::{AS_WRITTEN, FAR, Placed, prism, random, rectangle};
 
 fn source() -> SourceId {
     SourceId::new("cad", "model").unwrap()
@@ -52,8 +52,13 @@ impl ObjectFrameService for Frames {
 /// A wall over `plan`, 2.5 m high, its coordinates `placed` and its
 /// placement turned by `frame`.
 fn wall(plan: Vec<[f64; 2]>, placed: Placed, frame: (f64, f64)) -> ServiceRegistry {
-    let geometry =
-        AxiolidGeometry::new().with_mesh(id("w"), placed.place(prism(plan, [0.0, 2.5], false)));
+    let mesh = placed.place(prism(plan, [0.0, 2.5], false));
+    // A host declares a mesh far out within the rounding of its placement.
+    let geometry = if placed.at == FAR {
+        AxiolidGeometry::new().with_tessellated_mesh(id("w"), mesh, FAR_ROUNDING)
+    } else {
+        AxiolidGeometry::new().with_mesh(id("w"), mesh)
+    };
     let snapshots = vec![SourceSnapshot::try_new(source(), "r1", "sha256:1").unwrap()];
     let mut services = ServiceRegistry::new();
     services
@@ -84,7 +89,7 @@ fn read(services: &ServiceRegistry, name: &str) -> Result<(f64, f64), String> {
             PropertyValue::Measured { lower, upper, .. } => Ok((*lower, *upper)),
             other => panic!("{other:?}"),
         },
-        other => panic!("{other:?}"),
+        other @ PropertyResolution::Absent(_) => panic!("{other:?}"),
     }
 }
 
@@ -173,7 +178,36 @@ fn a_square_pier_is_refused_across_and_read_along_its_placement() {
     holds(read(&services, "thickness;direction=own_y"), 0.4, 1e-7);
 }
 
-const PLACES: [[f64; 3]; 2] = [[0.0; 3], [37.0, -12.0, 3.1]];
+const PLACES: [[f64; 3]; 3] = [[0.0; 3], [37.0, -12.0, 3.1], FAR];
+
+/// Sixteen machine epsilons of the largest coordinate at [`FAR`].
+const FAR_ROUNDING: f64 = 16.0 * f64::EPSILON * 5_653_010.0;
+
+/// 5,650 km from the origin a wall is as thick and as long as at it, to the
+/// rounding of its coordinates (#523).
+#[test]
+fn a_wall_far_out_is_as_thick_as_at_the_origin() {
+    for turn in [(1.0, 0.0), turned(28.0)] {
+        let placed = Placed {
+            turn,
+            at: FAR,
+            ..AS_WRITTEN
+        };
+        let services = wall(rectangle([0.0, 4.0], [3.0, 3.2]), placed, turn);
+        for (name, value) in [
+            ("thickness;direction=own_y", 0.2),
+            ("thickness;direction=across", 0.2),
+            ("thickness;direction=own_z", 2.5),
+            ("length", 4.0),
+            ("length;axis=along", 4.0),
+        ] {
+            holds(read(&services, name), value, 1e-6);
+        }
+        // The rounding is declared, never presented as exact.
+        let (lower, upper) = read(&services, "thickness;direction=across").unwrap();
+        assert!(upper - lower >= 2.0 * FAR_ROUNDING);
+    }
+}
 
 /// Walls of invented sizes, end cuts, turns and rounding under placements
 /// turned by another angle: across and along are the construction's, and an
@@ -209,7 +243,13 @@ fn a_sweep_of_turned_walls_is_measured_along_its_own_axes() {
         };
         let services = wall(plan, placed, turned(turn + off));
         // Rounded corners leave the axes open, and with them each extent.
-        let near = if placed.noise > 0.0 { 5e-5 } else { 1e-7 };
+        let near = if placed.noise > 0.0 {
+            5e-5
+        } else if placed.at == FAR {
+            1e-6
+        } else {
+            1e-7
+        };
         holds_near(
             read(&services, "thickness;direction=across"),
             thickness,

@@ -7651,6 +7651,11 @@ impl FaceSetStorey {
     /// ends counted; a panic on any finding.
     fn measured(&self, case: &str, kind: &str, name: &str, within: [f64; 2]) -> Vec<String> {
         let mut open = Vec::new();
+        let unit = if name.starts_with("contact_area") {
+            "m2"
+        } else {
+            "m"
+        };
         for (operator, metres) in [
             ("greaterThanOrEquals", within[0]),
             ("lessThanOrEquals", within[1]),
@@ -7666,7 +7671,7 @@ impl FaceSetStorey {
                     "left": {"kind": "property", "propertySet": "axioval:measured",
                              "property": name},
                     "right": {"kind": "literal",
-                              "value": {"type": "quantity", "value": metres, "unit": "m"}}}}}),
+                              "value": {"type": "quantity", "value": metres, "unit": unit}}}}}),
             );
             assert_ne!(output.status.code(), Some(2), "{}", stderr(&output));
             assert_eq!(finding_messages(&result), [], "{kind} {name}");
@@ -7712,6 +7717,53 @@ fn with_geometry_a_wall_written_turned_is_measured_across_itself() {
             open.len() == 2 && open.iter().all(|why| why.contains("28.00°")),
             "{name}: {open:?}"
         );
+    }
+}
+
+/// engine#523: 5,650 km from the origin, whether the offset is written in
+/// the coordinates or in the storey's placement, a body measures as at it.
+#[test]
+fn with_geometry_a_model_far_out_measures_as_at_the_origin() {
+    let far = [412_000.0, 5_653_000.0, 240.0];
+    let near = |value: f64| [value - 1e-6, value + 1e-6];
+    for storey in [
+        FACE_SETS,
+        FaceSetStorey {
+            offset: far,
+            ..FACE_SETS
+        },
+        FaceSetStorey {
+            storey: far,
+            ..FACE_SETS
+        },
+        FaceSetStorey {
+            storey: far,
+            turn: turned_28(),
+            ..FACE_SETS
+        },
+    ] {
+        for (kind, name, value) in [
+            ("IfcWall", "thickness;direction=across", 0.2),
+            ("IfcSlab", "thickness;direction=z", 0.2),
+            ("IfcWall", "contact_gap;with=IfcSlab", 0.0),
+            ("IfcWall", "contact_gap;with=IfcSlab;side=above", 0.0),
+            ("IfcWall", "contact_area;with=IfcSlab", 0.8),
+            ("IfcSpace", "rectangle_side;side=length", 4.0),
+            ("IfcSpace", "rectangle_side;side=width", 3.0),
+        ] {
+            let within = if name.starts_with("contact_area") {
+                [value - 1e-5, value + 1e-5]
+            } else {
+                near(value)
+            };
+            let open = storey.measured("geometry-far-out", kind, name, within);
+            assert!(
+                open.is_empty(),
+                "{:?} {:?} {name}: {open:?}",
+                storey.offset,
+                storey.storey
+            );
+        }
     }
 }
 

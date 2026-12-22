@@ -211,9 +211,9 @@ enum Named {
 /// what the face rests on and the evidence, without the request.
 #[derive(Clone)]
 struct Contact {
-    area: f64,
-    whole: f64,
-    gap: Option<f64>,
+    area: (f64, f64),
+    whole: (f64, f64),
+    gap: Option<(f64, f64)>,
     touching: Vec<ObjectId>,
     evidence: axioval_ir::Evidence,
 }
@@ -221,9 +221,9 @@ struct Contact {
 impl From<ContactEvidence> for Contact {
     fn from(measured: ContactEvidence) -> Self {
         let (area, whole, gap) = (
-            measured.contact_area_square_metres(),
-            measured.whole_area_square_metres(),
-            measured.nearest_distance_metres(),
+            measured.contact_area_bounds(),
+            measured.whole_area_bounds(),
+            measured.nearest_distance_bounds(),
         );
         let (touching, evidence) = measured.into_touching_and_evidence();
         Self {
@@ -370,7 +370,7 @@ fn contact_value(
     let (area, whole) = (measured.area, measured.whole);
     let value = match call.name() {
         CONTACT_AREA => interval(
-            (area, if undecided > 0 { whole } else { area }),
+            (area.0, if undecided > 0 { whole.1 } else { area.1 }),
             Some(QuantityDimension::Area),
             exact,
             locator,
@@ -382,13 +382,15 @@ fn contact_value(
                     format!("{undecided} object(s) the selection cannot decide may lie nearer"),
                 ));
             }
-            Some(gap) => interval((gap, gap), Some(QuantityDimension::Length), exact, locator),
+            Some(gap) => interval(gap, Some(QuantityDimension::Length), exact, locator),
             None => Measurement::Absent {
                 locator: format!("{locator}: no candidate is reported near"),
             },
         },
         _ => {
-            let (lower, upper) = share(area, whole);
+            // The least contact over the most face, and the reverse.
+            let (lower, _) = share(area.0, whole.1);
+            let (_, upper) = share(area.1.min(whole.0), whole.0);
             interval(
                 (lower, if undecided > 0 { 1.0 } else { upper }),
                 None,

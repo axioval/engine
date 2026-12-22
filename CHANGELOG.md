@@ -49,6 +49,11 @@ All notable changes are documented here. This project follows Semantic Versionin
   rectangle, whatever its placement states. A rule on a wall's thickness
   should state `across`
   ([#522](https://github.com/axioval/engine/issues/522)).
+- `ContactEvidence::try_bounded`, with `whole_area_bounds`,
+  `contact_area_bounds` and `nearest_distance_bounds`: a contact known within
+  intervals. The existing accessors state its sure side: the least contact,
+  the most face, the most distance
+  ([#523](https://github.com/axioval/engine/issues/523)).
 - `FacadeFace::with_undecided_by` and `undecided_by` name the unmeasured
   objects that leave open whether a face looks outside
   ([#507](https://github.com/axioval/engine/issues/507)).
@@ -148,6 +153,16 @@ All notable changes are documented here. This project follows Semantic Versionin
   and the brackets widen by that rounding and the tilt it leaves the faces.
   Noise beyond it, such as a micrometre on a 4 m wall, stays not evaluated
   ([#524](https://github.com/axioval/engine/issues/524)).
+- `thickness`, `contact_area`, `contact_gap`, `contact_share` and
+  `rectangle_side` of a model hundreds of kilometres from the origin are
+  those of the same model at the origin, within the rounding of its
+  coordinates there (tens of nanometres), whether the offset is written in
+  the coordinates or in a storey's placement. A thickness widened by a part
+  in a billion of the distance, ±5.7 mm at 5,650 km; the others were refused,
+  a planar body whose coordinates rounded being taken for a tessellated one.
+  Contact of such bodies is stated within bounds, never as exact, and a
+  `gap` finer than twice their rounding is read as that much
+  ([#523](https://github.com/axioval/engine/issues/523)).
 - `thickness` and `length` along `own_x` or `own_y` are not evaluated where
   that axis of the placement is proven to be none of the body's own, naming
   the angle between them. A wall whose coordinates are written turned under

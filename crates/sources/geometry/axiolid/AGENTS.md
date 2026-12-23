@@ -537,8 +537,14 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   certified extent bounds), plan areas widened by `deviation_band` (per
   outline edge `2·d·ℓ + π·d²`, clipped to the other footprint's box);
   clear height and cap coverage are intervals (`try_bracketed`),
-  duplicates decided only where both ends agree, a possible overlap of a
-  tessellated pair and a boundary point within a deviation of a
+  duplicates decided only where both ends agree; an overlap of a tessellated
+  pair is stated with its height and area bounds, its depth measured at the
+  contact width less and plus `2 d` (`depth_within`) and its containment
+  within them (`holds`), and refused where it reads undecided (a thin one is
+  contact only at the space's floor or ceiling, `clearance`: never pass a
+  plate in mid-air (#564; run
+  `an_overlap_known_within_bounds_is_read_as_the_true_bodies_is` with
+  `AXIOVAL_SWEEP=60000` after a change); a boundary point within a deviation of a
   tessellated outline refused (`SpaceError::Approximate`, naming both and their deviations). `tests/space.rs`
   pins a room with a leaning face (`leaning_room`) in all three aspects.
   `projected_polygons` winds each triangle by its area about a vertex

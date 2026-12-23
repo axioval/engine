@@ -159,6 +159,7 @@ impl SpaceService for Stub {
                     .map(|deeper| PlanDepth::try_new(request.contact_width_metres(), deeper))
                     .transpose()?;
                 SpaceOverlap::try_new(oid("other"), is_space, area, height, containment, depth)
+                    .and_then(|overlap| overlap.with_clearance(0.0, 0.0))
             })
             .collect()
     }
@@ -373,20 +374,24 @@ fn only_boundary_gaps_at_least_the_declared_length_count() {
 
 #[test]
 fn containment_and_substantial_intersection_are_errors_but_contact_is_not() {
-    let contained = evaluate(
-        Stub {
-            overlaps: Some(Ok(vec![(
-                false,
-                (0.0, 0.0),
-                0.0,
-                Containment::SubjectInsideOther,
-                None,
-            )])),
-            ..Stub::default()
-        },
-        &rule(),
-    );
-    assert_eq!(contained.findings().len(), 1);
+    // Under all of the space or a part, a body reaching no higher than the
+    // tolerance touches it (#564).
+    for (height, findings) in [(1.0, 1), (0.006, 1), (0.005, 0), (1.5e-9, 0)] {
+        let contained = evaluate(
+            Stub {
+                overlaps: Some(Ok(vec![(
+                    false,
+                    (12.0, 12.0),
+                    height,
+                    Containment::SubjectInsideOther,
+                    None,
+                )])),
+                ..Stub::default()
+            },
+            &rule(),
+        );
+        assert_eq!(contained.findings().len(), findings, "{height}");
+    }
 
     let intersecting = evaluate(
         Stub {

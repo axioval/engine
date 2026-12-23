@@ -297,7 +297,8 @@ pub struct SpaceOverlap {
     other: ObjectId,
     other_is_space: bool,
     area_square_metres: (f64, f64),
-    height_metres: f64,
+    height_metres: (f64, f64),
+    clearance_metres: Option<(f64, f64)>,
     containment: Containment,
     depth: Option<PlanDepth>,
 }
@@ -327,9 +328,33 @@ impl SpaceOverlap {
             other_is_space,
             // A kernel can hand back -0.0; it renders as "-0.0".
             area_square_metres: (lower + 0.0, upper + 0.0),
-            height_metres: height_metres + 0.0,
+            height_metres: (height_metres + 0.0, height_metres + 0.0),
+            clearance_metres: None,
             containment,
             depth,
+        })
+    }
+    /// The overlap with its height known only to lie between `lower` and
+    /// `upper` metres, as a body's deviation from its mesh leaves it.
+    pub fn with_height_bounds(self, lower: f64, upper: f64) -> Result<Self, SpaceError> {
+        if !finite_non_negative(lower) || !finite_non_negative(upper) || lower > upper {
+            return Err(SpaceError::InvalidQuantity);
+        }
+        Ok(Self {
+            height_metres: (lower + 0.0, upper + 0.0),
+            ..self
+        })
+    }
+    /// The overlap with how far its shared height stays clear of the space's
+    /// floor and of its ceiling, whichever is nearer: between `lower` and
+    /// `upper` metres, zero where it reaches one.
+    pub fn with_clearance(self, lower: f64, upper: f64) -> Result<Self, SpaceError> {
+        if !finite_non_negative(lower) || !finite_non_negative(upper) || lower > upper {
+            return Err(SpaceError::InvalidQuantity);
+        }
+        Ok(Self {
+            clearance_metres: Some((lower + 0.0, upper + 0.0)),
+            ..self
         })
     }
     pub fn other(&self) -> &ObjectId {
@@ -347,7 +372,18 @@ impl SpaceOverlap {
     pub fn area_bounds(&self) -> (f64, f64) {
         self.area_square_metres
     }
+    /// The lower bound of the shared height.
     pub fn height_metres(&self) -> f64 {
+        self.height_metres.0
+    }
+    /// How far the shared height stays clear of the space's floor and
+    /// ceiling, the nearer, as a lower and an upper bound; `None` where the
+    /// service does not state it.
+    pub fn clearance_bounds(&self) -> Option<(f64, f64)> {
+        self.clearance_metres
+    }
+    /// The shared height as a lower and an upper bound.
+    pub fn height_bounds(&self) -> (f64, f64) {
         self.height_metres
     }
     pub fn containment(&self) -> Containment {
@@ -358,22 +394,41 @@ impl SpaceOverlap {
     pub fn depth(&self) -> Option<PlanDepth> {
         self.depth
     }
-    /// How the overlap reads at `tolerance_metres`: either body containing
-    /// the other is always an intersection; a partial overlap is one only
-    /// when higher than the tolerance, over a plan area of at least
-    /// `OVERLAP_AREA_EPSILON_M2` at both ends, and sharing a plan region that
-    /// holds a disc wider than the tolerance. It is contact when it is no
-    /// higher, when its area surely falls below the floor, or when its depth
-    /// surely holds no such disc, and undecided otherwise (a depth not
-    /// measured, or measured at a narrower width than the tolerance).
+    /// How the overlap reads at `tolerance_metres`.
+    ///
+    /// It is contact when it is surely no higher than that at the space's
+    /// floor or ceiling ([`Self::clearance_bounds`]), whichever body's plan
+    /// holds the other's: a slab under the whole of a space, reaching a
+    /// rounding into it, touches it as one under half of it does (#564). A body
+    /// as thin that hangs clear of both touches nothing and is read as a higher
+    /// one is; one whose clearance is not stated may be either.
+    ///
+    /// Otherwise either body containing the other is an intersection; a
+    /// partial overlap is one only over a plan area of at least
+    /// `OVERLAP_AREA_EPSILON_M2` at both ends, sharing a plan region that
+    /// holds a disc wider than the tolerance. It is contact when its area
+    /// surely falls below the floor, or when its depth surely holds no such
+    /// disc, and undecided otherwise (a height or clearance straddling the
+    /// tolerance, a depth not measured, or measured at a narrower width than
+    /// the tolerance).
     pub fn reading(&self, tolerance_metres: f64) -> OverlapReading {
+        let (low, high) = self.height_metres;
+        let (near, far) = self.clearance_metres.unwrap_or((0.0, f64::INFINITY));
+        if high <= tolerance_metres && far <= tolerance_metres {
+            return OverlapReading::Contact;
+        }
+        let reaches_in = low > tolerance_metres || near > tolerance_metres;
         match self.containment {
             Containment::SubjectInsideOther | Containment::OtherInsideSubject => {
-                OverlapReading::Intersection
+                if reaches_in {
+                    OverlapReading::Intersection
+                } else {
+                    OverlapReading::Undecided
+                }
             }
             Containment::Partial => {
                 let (lower, upper) = self.area_square_metres;
-                if self.height_metres <= tolerance_metres || upper < OVERLAP_AREA_EPSILON_M2 {
+                if upper < OVERLAP_AREA_EPSILON_M2 {
                     return OverlapReading::Contact;
                 }
                 match self.depth {
@@ -381,7 +436,7 @@ impl SpaceOverlap {
                         OverlapReading::Contact
                     }
                     Some(depth) if depth.deeper && depth.width_metres >= tolerance_metres => {
-                        if lower >= OVERLAP_AREA_EPSILON_M2 {
+                        if reaches_in && lower >= OVERLAP_AREA_EPSILON_M2 {
                             OverlapReading::Intersection
                         } else {
                             OverlapReading::Undecided
@@ -948,11 +1003,13 @@ mod tests {
         depth: Option<(f64, bool)>,
     ) -> SpaceOverlap {
         let depth = depth.map(|(width, deeper)| PlanDepth::try_new(width, deeper).unwrap());
-        SpaceOverlap::try_new(oid("other"), true, area, height, containment, depth).unwrap()
+        SpaceOverlap::try_new(oid("other"), true, area, height, containment, depth)
+            .and_then(|overlap| overlap.with_clearance(0.0, 0.0))
+            .unwrap()
     }
 
-    /// Containment always intersects; a partial overlap is contact within the
-    /// tolerance in height, area or depth.
+    /// Any overlap is contact within the tolerance in height, and a partial
+    /// one in area or depth too; a height straddling the tolerance is open.
     #[test]
     fn an_overlap_reads_contact_within_the_tolerance_in_height_area_or_depth() {
         use OverlapReading::{Contact, Intersection, Undecided};
@@ -963,11 +1020,69 @@ mod tests {
             Containment::SubjectInsideOther,
             Containment::OtherInsideSubject,
         ] {
-            assert_eq!(
-                overlap((0.0, 0.0), 0.0, containment, None).reading(t),
-                Intersection
-            );
+            let of = |height| overlap((1.0, 1.0), height, containment, None);
+            for (height, expected) in [
+                (0.0, Contact),
+                (1.5e-9, Contact),
+                (t, Contact),
+                (0.0051, Intersection),
+                (2.0, Intersection),
+            ] {
+                assert_eq!(of(height).reading(t), expected, "{height}");
+            }
+            for (bounds, expected) in [
+                ((0.0, t), Contact),
+                ((0.004, 0.006), Undecided),
+                ((0.0051, 0.006), Intersection),
+            ] {
+                let bounded = of(1.0).with_height_bounds(bounds.0, bounds.1).unwrap();
+                assert_eq!(bounded.reading(t), expected, "{bounds:?}");
+            }
         }
+        let deep = |bounds: (f64, f64)| {
+            overlap((1.0, 1.0), 1.0, Containment::Partial, Some((t, true)))
+                .with_height_bounds(bounds.0, bounds.1)
+                .unwrap()
+                .reading(t)
+        };
+        // Clear of floor and ceiling, a thin body touches nothing.
+        for (clearance, height, expected) in [
+            ((0.0, t), 0.003, Contact),
+            ((0.004, 0.006), 0.003, Undecided),
+            ((0.006, 0.007), 0.003, Intersection),
+            ((1.2, 1.2), 1e-9, Intersection),
+            ((0.004, 0.006), 0.3, Intersection),
+        ] {
+            for (containment, depth) in [
+                (Containment::OtherInsideSubject, None),
+                (Containment::Partial, Some((t, true))),
+            ] {
+                let hung = overlap((1.0, 1.0), height, containment, depth)
+                    .with_clearance(clearance.0, clearance.1)
+                    .unwrap();
+                assert_eq!(hung.reading(t), expected, "{clearance:?} {height}");
+            }
+            let shallow = overlap((1.0, 1.0), height, Containment::Partial, Some((t, false)))
+                .with_clearance(clearance.0, clearance.1)
+                .unwrap();
+            assert_eq!(shallow.reading(t), Contact, "{clearance:?} {height}");
+        }
+        let unstated = |height| {
+            let inside = Containment::OtherInsideSubject;
+            SpaceOverlap::try_new(oid("other"), true, (1.0, 1.0), height, inside, None)
+                .unwrap()
+                .reading(t)
+        };
+        assert_eq!(unstated(0.003), Undecided);
+        assert_eq!(unstated(0.3), Intersection);
+        assert_eq!(deep((0.0, t)), Contact);
+        assert_eq!(deep((0.004, 0.006)), Undecided);
+        assert_eq!(deep((0.006, 0.007)), Intersection);
+        assert!(
+            overlap((1.0, 1.0), 1.0, Containment::Partial, None)
+                .with_height_bounds(2.0, 1.0)
+                .is_err()
+        );
         assert_eq!(reading((1.0, 1.0), 0.01, Some((t, true))), Intersection);
         assert_eq!(reading((1.0, 1.0), t, Some((t, true))), Contact);
         assert_eq!(

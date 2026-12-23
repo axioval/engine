@@ -32,7 +32,8 @@ use crate::planar::{
     ring_segments, snapping_area,
 };
 use crate::walkable::in_ring;
-use axiolid_core::Point2;
+use axiolid_core::{Point2, Point3};
+use axiolid_measure::closest_points_on_segments;
 use axiolid_mesh::TriMesh;
 use axiolid_overlay::{FillRule, OverlayInput, OverlayOperation, Polygon, Region};
 
@@ -458,8 +459,14 @@ fn shared_area(
 /// a disc of radius `width / 2`: the inscribed erosion (`erode_inner`)
 /// leaving anything proves a wider disc; the circumscribed one
 /// (`erode_outer`) leaving nothing proves none; both together leave it open
-/// and it is refused. A region the slivers could still enlarge is not read
-/// as shallow.
+/// and it is refused.
+///
+/// The slivers left out of the region could still enlarge it, by an area `a`
+/// at most. A disc of radius `r` in it and them has no point farther than
+/// `t` from the region where `a < 1.2 t²` and `t <= r`: the part of the disc
+/// within `t` of the point is larger than that, so not all slivers. The region
+/// grown by `t` then holds the disc, and is not deeper where that erodes to
+/// nothing (#564).
 fn plan_depth(
     subject: &[Triangle],
     other: &[Triangle],
@@ -490,10 +497,99 @@ fn plan_depth(
     if !eroded(Morphology::ErodeOuter)?.is_empty() {
         return Err(SpaceError::Refused(DEPTH_UNDECIDED));
     }
-    if shared.upper > shared.lower {
-        return Err(SpaceError::Refused(SLIVERS_COULD_DECIDE));
+    let left_out = shared.upper - shared.lower;
+    if left_out > 0.0 {
+        let near = (left_out / 1.2).sqrt();
+        if near >= width / 2.0 {
+            return Err(SpaceError::Refused(SLIVERS_COULD_DECIDE));
+        }
+        let grown = morphology(&region, Morphology::DilateOuter, near, tolerance)
+            .map_err(|error| refused(&error))?;
+        if !morphology(&grown, Morphology::ErodeOuter, width / 2.0, tolerance)
+            .map_err(|error| refused(&error))?
+            .is_empty()
+        {
+            return Err(SpaceError::Refused(SLIVERS_COULD_DECIDE));
+        }
     }
     depth(false)
+}
+
+/// Whether the plan region two bodies share holds a disc wider than `width`,
+/// where each lies within `deviation` of its mesh (`subject`, `other`) and
+/// their meshes share `shared`, the bodies themselves up to `band` more or
+/// less; `None` where that leaves it open (#564).
+///
+/// A disc of diameter `w` in the true shared region has its centre `w / 2`
+/// inside both true outlines, each within the deviation `d` of its mesh's, so
+/// `w / 2 - d` inside both meshes': their shared region holds a disc of
+/// diameter `w - 2 d`. The same holds the other way round. So a mesh region
+/// without a disc of `width - 2 d` shows there is none of `width`, and one with
+/// a disc wider than `width + 2 d` shows one wider than `width`. An area below
+/// the disc's own holds none, whatever its shape.
+fn depth_within(
+    (subject, other): (&[Triangle], &[Triangle]),
+    (shared, band): (SharedArea, f64),
+    width: f64,
+    deviation: f64,
+    tolerance: axiolid_core::Tolerance,
+) -> Result<Option<PlanDepth>, SpaceError> {
+    let disc = 0.25 * std::f64::consts::PI * width * width;
+    if shared.upper + band < disc * (1.0 - 8.0 * f64::EPSILON) {
+        return PlanDepth::try_new(width, false).map(Some);
+    }
+    // The outlines are the overlay's, snapped within its tolerance.
+    let moved = 2.0 * (deviation + 2.0 * tolerance.linear());
+    let deeper = |width| plan_depth(subject, other, shared, width, tolerance).map(|d| d.deeper());
+    if width > moved && !deeper(width - moved)? {
+        PlanDepth::try_new(width, false).map(Some)
+    } else if deeper(width + moved)? {
+        PlanDepth::try_new(width, true).map(Some)
+    } else {
+        Ok(None)
+    }
+}
+
+/// Whether `outer` surely holds all of `inner`, their outlines nowhere nearer
+/// than `apart`: no edge of the one near an edge of the other, `inner` begun
+/// inside, and none of `outer`'s rings begun inside `inner` (a hole). What
+/// moves neither outline by more than half of that leaves it so (#564).
+fn holds(outer: &[Polygon], inner: &[Polygon], apart: f64) -> bool {
+    let rings = |polygons: &'_ [Polygon]| -> Vec<Vec<Point2>> {
+        polygons
+            .iter()
+            .flat_map(|polygon| std::iter::once(&polygon.outer).chain(&polygon.holes))
+            .map(|ring| ring.points.clone())
+            .collect()
+    };
+    let (outer_rings, inner_rings) = (rings(outer), rings(inner));
+    let begin = |rings: &[Vec<Point2>], polygons: &[Polygon], within: bool| {
+        rings
+            .iter()
+            .all(|ring| ring.first().is_some_and(|p| inside(polygons, *p) == within))
+    };
+    if inner_rings.is_empty()
+        || !begin(&inner_rings, outer, true)
+        || !begin(&outer_rings, inner, false)
+    {
+        return false;
+    }
+    let edges = |rings: &[Vec<Point2>]| -> Vec<[Point3; 2]> {
+        let lift = |p: Point2| Point3::new(p.x, p.y, 0.0);
+        rings
+            .iter()
+            .flat_map(|ring| {
+                (0..ring.len()).map(|k| [lift(ring[k]), lift(ring[(k + 1) % ring.len()])])
+            })
+            .collect()
+    };
+    let inner_edges = edges(&inner_rings);
+    edges(&outer_rings).iter().all(|a| {
+        inner_edges.iter().all(|b| {
+            closest_points_on_segments(*a, *b)
+                .is_ok_and(|pair| pair.distance_squared > apart * apart)
+        })
+    })
 }
 
 /// Whether `shared` holds at least [`CONTAINMENT_RATIO`] of a positive
@@ -641,6 +737,18 @@ fn vertical_span(triangles: &[Triangle]) -> Option<(f64, f64)> {
 /// Height of the vertical overlap between two spans, zero when disjoint.
 fn overlapping_height(first: (f64, f64), second: (f64, f64)) -> f64 {
     (first.1.min(second.1) - first.0.max(second.0)).max(0.0)
+}
+
+/// How far the height `space` and `other` share stays clear of the space's
+/// floor and of its ceiling, the nearer, as `(lower, upper)` over what their
+/// bounds allow (#564).
+fn clearance(space: &VerticalBounds, other: &VerticalBounds) -> (f64, f64) {
+    let below = (
+        other.bottom.0 - space.bottom.1,
+        other.bottom.1 - space.bottom.0,
+    );
+    let above = (space.top.0 - other.top.1, space.top.1 - other.top.0);
+    (below.0.min(above.0).max(0.0), below.1.min(above.1).max(0.0))
 }
 
 /// How `subject` sits relative to `other`, given their shared plan area.
@@ -986,14 +1094,17 @@ impl SpaceService for AxiolidSpaceService {
             let other_deviation = self.deviation(candidate)?;
             if deviation > 0.0 || other_deviation > 0.0 {
                 // A tessellated pair is apart where no reading of their
-                // bounds overlaps, in height or in plan (#305); any overlap
-                // it may have moves with the deviation, so it is refused.
+                // bounds overlaps, in height or in plan (#305).
                 let other_bounds = self.vertical(candidate)?;
-                let possible =
+                let high =
                     span.top.1.min(other_bounds.top.1) - span.bottom.0.max(other_bounds.bottom.0);
-                if possible <= 0.0 {
+                if high <= 0.0 {
                     continue;
                 }
+                let low =
+                    span.top.0.min(other_bounds.top.0) - span.bottom.1.max(other_bounds.bottom.1);
+                let clearance = clearance(&span, &other_bounds);
+                let touches = high <= width && clearance.1 <= width;
                 let shared = self.shared(space, candidate, tolerance)?;
                 let outline = match &subject_outline {
                     Some(outline) => outline,
@@ -1012,12 +1123,75 @@ impl SpaceService for AxiolidSpaceService {
                 if shared.upper + band <= AREA_EPSILON_M2 {
                     continue;
                 }
-                return Err(SpaceError::Approximate(message!(
-                    "whether {space} and {candidate} overlap or only touch is open: {known}",
-                    space,
-                    candidate,
-                    known = known_within(&[(space, deviation), (candidate, other_deviation)])
-                )));
+                // Every bound of the overlap holds whatever true bodies lie
+                // within the deviations, and so does what they decide (#564).
+                let own_area = outline.widened(deviation_band(&outline.polygons, deviation, None));
+                let other_area = other_outline.widened(deviation_band(
+                    &other_outline.polygons,
+                    other_deviation,
+                    None,
+                ));
+                let mut widened = shared.widened(band);
+                let apart = deviation + other_deviation + 4.0 * tolerance.linear();
+                let class = if holds(&other_outline.polygons, &outline.polygons, apart) {
+                    Some(Containment::SubjectInsideOther)
+                } else if holds(&outline.polygons, &other_outline.polygons, apart) {
+                    Some(Containment::OtherInsideSubject)
+                } else {
+                    containment(&own_area, &other_area, &widened)
+                };
+                let mut depth = None;
+                if class.is_none_or(|class| class == Containment::Partial)
+                    && !touches
+                    && widened.upper >= OVERLAP_AREA_EPSILON_M2
+                {
+                    depth = depth_within(
+                        (&subject, &other),
+                        (shared, band),
+                        width,
+                        deviation.max(other_deviation),
+                        tolerance,
+                    )?;
+                    // A region holding the disc is no smaller than it.
+                    if depth.is_some_and(|depth| depth.deeper()) {
+                        let disc = 0.25 * std::f64::consts::PI * width * width;
+                        widened.lower = widened.lower.max(disc * (1.0 - 8.0 * f64::EPSILON));
+                    }
+                }
+                let overlap = SpaceOverlap::try_new(
+                    candidate.clone(),
+                    self.is_space(candidate),
+                    (widened.lower, widened.upper),
+                    high,
+                    // Where a deviation leaves open whether one holds the
+                    // other, what is read holds either way.
+                    class.unwrap_or(Containment::Partial),
+                    depth,
+                )?
+                .with_height_bounds(low.max(0.0), high)?
+                .with_clearance(clearance.0, clearance.1)?;
+                let reading = match overlap.reading(width) {
+                    // Little area or depth is contact only where neither
+                    // holds the other.
+                    OverlapReading::Contact if class.is_none() && !touches => {
+                        OverlapReading::Undecided
+                    }
+                    reading => reading,
+                };
+                match reading {
+                    OverlapReading::Undecided => {
+                        return Err(SpaceError::Approximate(message!(
+                            "whether {space} and {candidate} overlap or only touch is open: {known}",
+                            space,
+                            candidate,
+                            known =
+                                known_within(&[(space, deviation), (candidate, other_deviation)])
+                        )));
+                    }
+                    OverlapReading::Contact if widened.lower <= AREA_EPSILON_M2 => {}
+                    _ => overlaps.push(overlap),
+                }
+                continue;
             }
             let height = overlapping_height(subject_span, other_span);
             if height <= 0.0 {
@@ -1037,10 +1211,16 @@ impl SpaceService for AxiolidSpaceService {
                 &shared,
             )
             .ok_or(SpaceError::Refused(SLIVERS_COULD_DECIDE))?;
-            // Only a partial overlap higher than the tolerance and over more
-            // than dust has a depth to read; the rest read by height or area.
+            // Only a partial overlap higher than the tolerance, or clear of
+            // floor and ceiling, and over more than dust has a depth to read;
+            // the rest read by height or area.
+            let exactly = |(low, high)| VerticalBounds {
+                bottom: (low, low),
+                top: (high, high),
+            };
+            let clearance = clearance(&exactly(subject_span), &exactly(other_span));
             let depth = (class == Containment::Partial
-                && height > width
+                && (height > width || clearance.1 > width)
                 && shared.upper >= OVERLAP_AREA_EPSILON_M2)
                 .then(|| plan_depth(&subject, &other, shared, width, tolerance))
                 .transpose()?;
@@ -1053,7 +1233,8 @@ impl SpaceService for AxiolidSpaceService {
                 height,
                 class,
                 depth,
-            )?;
+            )?
+            .with_clearance(clearance.0, clearance.1)?;
             match (overlap.reading(width), shared.lower <= AREA_EPSILON_M2) {
                 (OverlapReading::Undecided, _) | (OverlapReading::Intersection, true) => {
                     return Err(SpaceError::Refused(SLIVERS_COULD_DECIDE));

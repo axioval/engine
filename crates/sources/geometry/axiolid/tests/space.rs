@@ -1576,6 +1576,307 @@ fn a_round_cornered_space_within_its_deviation_is_refused() {
     );
 }
 
+/// What of box `at` and box `from` overlap along each axis, `low..high`.
+type Spans = [[f64; 2]; 3];
+
+/// A closed box, each corner moved by up to `moved` in a direction of its
+/// own, turned and placed.
+fn moved_box(
+    spans: Spans,
+    moved: f64,
+    random: &mut impl FnMut() -> f64,
+    (turn, place): (f64, [f64; 3]),
+) -> TriMesh {
+    let (sin, cos) = turn.sin_cos();
+    let positions = (0..8_usize)
+        .map(|corner| {
+            let at: [f64; 3] = std::array::from_fn(|axis| spans[axis][corner >> axis & 1]);
+            // On the sphere, so as far as allowed.
+            let direction: [f64; 3] = std::array::from_fn(|_| 2.0 * random() - 1.0);
+            let length = direction.iter().map(|v| v * v).sum::<f64>().sqrt();
+            let [x, y, z]: [f64; 3] =
+                std::array::from_fn(|axis| at[axis] + 0.999 * moved * direction[axis] / length);
+            Point3::new(
+                x * cos - y * sin + place[0],
+                x * sin + y * cos + place[1],
+                z + place[2],
+            )
+        })
+        .collect();
+    let quads: [[u32; 4]; 6] = [
+        [0, 2, 3, 1],
+        [4, 5, 7, 6],
+        [0, 1, 5, 4],
+        [2, 6, 7, 3],
+        [0, 4, 6, 2],
+        [1, 3, 7, 5],
+    ];
+    TriMesh::new(
+        positions,
+        quads
+            .iter()
+            .flat_map(|[a, b, c, d]| [*a, *b, *c, *a, *c, *d])
+            .collect(),
+    )
+}
+
+/// How many overlaps of a space and an element, each a box lying within
+/// `deviations` of its mesh, read as intersections at 5 mm.
+fn intersecting(
+    (space, element): (Spans, Spans),
+    deviations: [f64; 2],
+    random: &mut impl FnMut() -> f64,
+    frame: (f64, [f64; 3]),
+) -> Result<usize, SpaceError> {
+    let mut geometry = AxiolidGeometry::new();
+    for (name, spans, deviation) in [
+        ("space", space, deviations[0]),
+        ("element", element, deviations[1]),
+    ] {
+        let mesh = moved_box(spans, deviation, random, frame);
+        geometry = if deviation > 0.0 {
+            geometry.with_tessellated_mesh(id(name), mesh, deviation)
+        } else {
+            geometry.with_mesh(id(name), mesh)
+        };
+    }
+    AxiolidSpaceService::new(geometry, source())
+        .with_space(id("space"))
+        .measure_overlaps(
+            &id("space"),
+            &OverlapRequest::new().with_contact_width(CONTACT),
+        )
+        .and_then(|overlaps| SpaceOverlap::intersections(overlaps, CONTACT))
+        .map(|overlaps| overlaps.len())
+}
+
+/// The contact width `space-validation` takes when a rule states none.
+const CONTACT: f64 = 0.005;
+
+const ROOM: Spans = [[0.0, 4.0], [0.0, 3.0], [0.0, 2.8]];
+
+const FRAMES: [(f64, [f64; 3]); 3] = [
+    (0.0, [0.0; 3]),
+    (0.4, [31.7, -12.9, 3.3]),
+    (1.1, [2911.0, -1873.0, 207.0]),
+];
+
+/// A wall flush with a space and a slab flush with its floor, under all of it
+/// or a part, are contact although they are known only within 0.1 mm; one
+/// reaching in by clearly more than the tolerance is an intersection; one
+/// within the deviation of it stays open, naming both (#564). Turned and at
+/// a site's coordinates.
+#[test]
+fn a_neighbour_known_within_a_bound_touches_or_reaches_in() {
+    let wall = |reach: f64| [[-0.2, reach], [-1.0, 5.0], [-0.1, 3.0]];
+    let slab = |reach: f64| [[-1.0, 5.0], [-1.0, 5.0], [-0.2, reach]];
+    let under_half = |reach: f64| [[-1.0, 2.0], [-1.0, 5.0], [-0.2, reach]];
+    let post = |reach: f64| [[1.0, 1.3], [1.0, 1.3], [-0.2, reach]];
+    let d = 1e-4;
+    let mut state = 564_u64;
+    let mut random = move || unit(&mut state);
+    for frame in FRAMES {
+        for (name, element) in [
+            ("wall", &wall as &dyn Fn(f64) -> Spans),
+            ("slab", &slab),
+            ("half", &under_half),
+            ("post", &post),
+        ] {
+            for deviations in [[0.0, d], [d, d], [0.0, 1e-9]] {
+                for reach in [-1e-5, 0.0, 1e-5, 0.004] {
+                    assert_eq!(
+                        intersecting((ROOM, element(reach)), deviations, &mut random, frame),
+                        Ok(0),
+                        "{name} {reach} {deviations:?} {frame:?}"
+                    );
+                }
+                for reach in [0.006, 0.05, 0.4] {
+                    assert_eq!(
+                        intersecting((ROOM, element(reach)), deviations, &mut random, frame),
+                        Ok(1),
+                        "{name} {reach} {deviations:?} {frame:?}"
+                    );
+                }
+            }
+            let open = intersecting((ROOM, element(CONTACT)), [0.0, d], &mut random, frame);
+            assert_eq!(
+                open,
+                Err(SpaceError::Approximate(
+                    "whether cad:model/space and cad:model/element overlap or only touch is \
+                     open: cad:model/element is known within 100 µm"
+                        .into()
+                )),
+                "{name} {frame:?}"
+            );
+        }
+    }
+}
+
+/// A thin body is contact only where it lies at the space's floor or
+/// ceiling: a carpet on the floor and a plate under the ceiling are, a plate
+/// in mid-air touches nothing and lies in the space, or crosses into it
+/// (#564). Exact, and known within 0.1 mm; turned and at a site's coordinates.
+#[test]
+fn a_thin_body_is_contact_only_at_the_floor_or_the_ceiling() {
+    let whole = |low: f64, high: f64| -> Spans { [[1.0, 2.0], [1.0, 2.0], [low, high]] };
+    let shelf = |low: f64, high: f64| -> Spans { [[-0.2, 0.5], [1.0, 2.0], [low, high]] };
+    let over_all = |low: f64, high: f64| -> Spans { [[-1.0, 5.0], [-1.0, 5.0], [low, high]] };
+    let mut state = 5640_u64;
+    let mut random = move || unit(&mut state);
+    for frame in FRAMES {
+        for deviations in [[0.0, 0.0], [0.0, 1e-4], [1e-4, 1e-4]] {
+            for plan in [&whole as &dyn Fn(f64, f64) -> Spans, &shelf, &over_all] {
+                for ((low, high), expected) in [
+                    // A carpet, and one a hair above the floor.
+                    ((0.0, 0.003), 0),
+                    ((0.002, 0.004), 0),
+                    // A plate under the ceiling, one through it.
+                    ((2.797, 2.8), 0),
+                    ((2.796, 2.9), 0),
+                    // The same in mid-air, and a centimetre off either.
+                    ((1.4, 1.403), 1),
+                    ((0.01, 0.013), 1),
+                    ((2.787, 2.79), 1),
+                    // Thicker than the tolerance, wherever it lies.
+                    ((0.0, 0.02), 1),
+                    ((1.4, 1.42), 1),
+                ] {
+                    assert_eq!(
+                        intersecting((ROOM, plan(low, high)), deviations, &mut random, frame),
+                        Ok(expected),
+                        "{low}..{high} {:?} {deviations:?} {frame:?}",
+                        plan(low, high)
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// The next number of a hashed sequence (splitmix64), in `0..1`.
+#[allow(clippy::cast_precision_loss)]
+fn unit(state: &mut u64) -> f64 {
+    *state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+    let mut z = *state;
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    ((z ^ (z >> 31)) >> 11) as f64 / (1_u64 << 53) as f64
+}
+
+/// Boxes whose overlap is known in closed form, their meshes moved within the
+/// stated deviations: what is answered is what the true boxes answer, in
+/// either direction, and what is left open lies near the tolerance or a
+/// containment's share. `AXIOVAL_SWEEP` names more rounds.
+#[test]
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Small choices.
+#[allow(clippy::too_many_lines)] // One generated scene, its truth and its answer.
+fn an_overlap_known_within_bounds_is_read_as_the_true_bodies_is() {
+    let rounds = std::env::var("AXIOVAL_SWEEP")
+        .ok()
+        .and_then(|rounds| rounds.parse().ok())
+        .unwrap_or(500_u64);
+    let (mut contact, mut crossing, mut open) = (0, 0, 0);
+    for round in 0..rounds {
+        let mut state = round.wrapping_mul(0xd134_2543_de82_ef95);
+        let mut random = move || unit(&mut state);
+        let mut deviation = || 10.0_f64.powf(-9.0 + 6.0 * random());
+        let mut deviations = [deviation(), deviation()];
+        if random() < 0.6 {
+            deviations[0] = 0.0;
+        }
+        let d = deviations[0].max(deviations[1]);
+        // How far the element reaches into the room at an end: often flush,
+        // or a few deviations about the tolerance.
+        let reach = |random: &mut dyn FnMut() -> f64| match (6.0 * random()) as u32 {
+            0 => 0.0,
+            1 => 4.0 * d * (2.0 * random() - 1.0),
+            2 => CONTACT + 8.0 * d * (2.0 * random() - 1.0),
+            3 => 0.02 * random(),
+            4 => 1.5 * random(),
+            _ => -0.1 * random(),
+        };
+        // Along each axis over one end of the room, over both, or within it.
+        let element: Spans = std::array::from_fn(|axis| {
+            let [low, high] = ROOM[axis];
+            let (first, second) = (reach(&mut random), reach(&mut random));
+            let kind = (5.0 * random()) as u32;
+            match kind {
+                0 => [low - 0.3, low + first],
+                1 => [high - first, high + 0.3],
+                2 => [low - first.max(0.0), high + second.max(0.0)],
+                3 => [low + 0.8, low + 0.8 + first.abs().max(1e-3)],
+                // From a little off one end.
+                _ => [
+                    low + second.abs(),
+                    low + second.abs() + first.abs().max(1e-3),
+                ],
+            }
+        });
+        let frame = FRAMES[(3.0 * random()) as usize];
+
+        // The true answer.
+        let shared: [f64; 3] = std::array::from_fn(|axis| {
+            (ROOM[axis][1].min(element[axis][1]) - ROOM[axis][0].max(element[axis][0])).max(0.0)
+        });
+        let plan = |spans: Spans| (spans[0][1] - spans[0][0]) * (spans[1][1] - spans[1][0]);
+        let share = shared[0] * shared[1] / plan(ROOM).min(plan(element));
+        let deep = shared[0].min(shared[1]);
+        // A thin body is contact only at the floor or the ceiling.
+        let clear = (element[2][0] - ROOM[2][0])
+            .min(ROOM[2][1] - element[2][1])
+            .max(0.0);
+        let reaches_in = shared[2] > CONTACT || (shared[2] > 0.0 && clear > CONTACT);
+        let truth = reaches_in && (share >= 0.999 || deep > CONTACT);
+
+        match intersecting((ROOM, element), deviations, &mut random, frame) {
+            Ok(found) => {
+                assert_eq!(
+                    found,
+                    usize::from(truth),
+                    "round {round}: {element:?} within {deviations:?}, sharing {shared:?}"
+                );
+                if truth {
+                    crossing += 1;
+                } else {
+                    contact += 1;
+                }
+            }
+            Err(error) => {
+                assert!(
+                    matches!(error, SpaceError::Approximate(_) | SpaceError::Refused(_)),
+                    "round {round}: {error}"
+                );
+                open += 1;
+                // Slivers metres long and a nanometre wide leave it open a tenth
+                // of a millimetre farther.
+                let left_out = if matches!(error, SpaceError::Refused(_)) {
+                    2e-4
+                } else {
+                    1e-6
+                };
+                let near = |value: f64| (value - CONTACT).abs() <= 12.0 * d + left_out;
+                // Whether one holds the other is open where the deviation
+                // along the outlines could make up the share left out.
+                let outline =
+                    |spans: Spans| 2.0 * (spans[0][1] - spans[0][0] + spans[1][1] - spans[1][0]);
+                let least = plan(element).min(plan(ROOM));
+                let moved =
+                    6.0 * d * outline(element).max(outline(ROOM).min(4.0 * outline(element)));
+                let class = share + moved / least >= 0.999;
+                assert!(
+                    near(shared[2]) || near(clear) || near(deep) || class,
+                    "round {round}: open at {shared:?}, share {share}, {deviations:?}: {error}"
+                );
+            }
+        }
+    }
+    println!("{contact} contact, {crossing} intersections, {open} open");
+    assert!(
+        contact > rounds / 4 && crossing > rounds / 20 && open < rounds / 3,
+        "{contact} {crossing} {open}"
+    );
+}
+
 /// A whole whose parts stand either side of a space lies within the union
 /// of their boxes (#358), so it refuses neither that space nor one apart
 /// from both, only the space a part reaches; the box around the parts
@@ -1731,15 +2032,22 @@ fn a_contact_width_that_is_not_a_length_is_refused() {
     }
 }
 
-/// Slivers that could add to a region measured at the width, and so change
-/// whether it holds a wide disc, are refused.
+/// Slivers change whether a region holds a wide disc only by their area
+/// (#564): a strip 0.1 mm wide holds none of 5 mm with them either, one a
+/// tenth of a micrometre short of 5 mm may, and is refused.
 #[test]
 fn a_depth_the_slivers_could_change_is_refused() {
-    let Err(SpaceError::Refused(reason)) = overlaps_at(
-        leaning_room(1e-10),
-        closed_box(3.9999, 4.2, 0.0, 4.0, 0.0, 3.0),
-        0.005,
-    ) else {
+    let strip = |from: f64| {
+        overlaps_at(
+            leaning_room(1e-10),
+            closed_box(from, 4.2, 0.0, 4.0, 0.0, 3.0),
+            0.005,
+        )
+    };
+    let shallow = strip(3.9999).expect("decided by the slivers' area");
+    assert!(!shallow[0].depth().expect("measured").deeper());
+    assert_eq!(shallow[0].reading(0.005), OverlapReading::Contact);
+    let Err(SpaceError::Refused(reason)) = strip(3.995_000_1) else {
         panic!("a refusal");
     };
     assert!(

@@ -780,15 +780,18 @@ where it surely covers more than dust. A reported area must not move by
 more than the overlay's own grid snapping of the space's footprint
 (`planar::snapping_area`, axiolid/kernel#173), and a cap measured
 covered a hair past its own area within that snapping is fully covered.
-A partial overlap higher than the request's contact width whose upper
+A partial overlap that is higher than the request's contact width, or that
+wide clear of the space's floor and ceiling, and whose upper
 area reaches `OVERLAP_AREA_EPSILON_M2` also carries a `PlanDepth` (#425): whether the shared plan
 region holds a disc wider than `OverlapRequest::contact_width_metres`.
 A region whose upper area is below that of such a disc is not deeper
 without any work; otherwise the region is eroded by a disc of half the
 width (`planar::morphology`, held to the disc budget): the inscribed
 erosion leaving anything is deeper, the circumscribed one leaving
-nothing is not (unless slivers could add area, which refuses), and the
-two disagreeing is refused. The reading is taken at the requested width,
+nothing is not, and the two disagreeing is refused. Slivers left out, of an
+area `a` together, reach no point of a disc farther than `t` from the
+region, `a = 1.2 t²`, so the region grown by `t` must erode to nothing too,
+or it is refused (#564). The reading is taken at the requested width,
 never `NEG_INFINITY`, and an overlap that stays undecided is refused. A
 negative or non-finite width is `SpaceError::InvalidQuantity`.
 A refused plan area is never read as zero. Every such refusal, and every
@@ -812,14 +815,22 @@ surely at the cap's plane, their outlines moved in, at most by every
 element possibly there, moved out. `space-validation` decides a height
 or a cap grade only where both ends agree and otherwise leaves the space
 not evaluated. Duplicates are decided where containment and the 1 µm
-span match hold or fail at both ends of the bracket; overlaps where a
-tessellated pair is surely apart in height or plan, and any overlap such
-a pair may have is refused (its area and height are reported as points).
+span match hold or fail at both ends of the bracket. The overlap of a
+tessellated pair is stated within bounds (#564): its height between the
+least and the most the vertical bounds allow, its area widened by the band,
+its class by the widened areas or by one outline lying within the other
+farther than both deviations, how far it stays clear of the space's floor
+and ceiling, and its depth at the contact width `w` by the
+meshes' shared region at two others. A disc of `w` in the true region leaves
+one of `w - 2d` in the meshes', and the other way round, so no disc of
+`w - 2d` is contact and one wider than `w + 2d` an intersection. Between, as
+where the height or the clearance straddles `w`, the overlap is refused, naming both bodies
+and their deviations.
 A boundary point is covered by a tessellated element only farther than
 its deviation inside its outline, missed only farther outside; between,
 with no other element covering it, the gaps are refused, and so are a
 tessellated space's own (its boundary is chords). What a deviation could
-tip stays `SpaceError::InexactEvidence`; a deviation that bounds nothing
+tip stays refused by name (`SpaceError::Approximate`); a deviation that bounds nothing
 refuses. Unallocated regions beside any tessellated storey body, a body
 curved or with a face warped off its plane, are refused by name
 (`SpaceError::Refused`, incomplete evidence, #454): a region states its

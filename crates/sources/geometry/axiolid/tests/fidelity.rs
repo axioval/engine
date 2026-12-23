@@ -15,9 +15,9 @@ use axioval_axiolid::{
 };
 use axioval_engine::{
     BoundaryRequest, BoxClearance, ClearanceRequest, ClearanceShape, ContactError, ContactRequest,
-    ContactService, ContactSide, ContactTolerance, EnvelopeDerivation, EnvelopeMembershipError,
-    EnvelopeMembershipRequest, EnvelopeMembershipService, FreeAreaRequest, FreeSpaceError,
-    FreeSpaceService, GuardError, GuardSearch, GuardService, LinearQuantityKind,
+    ContactService, ContactSide, ContactTolerance, Containment, EnvelopeDerivation,
+    EnvelopeMembershipError, EnvelopeMembershipRequest, EnvelopeMembershipService, FreeAreaRequest,
+    FreeSpaceError, FreeSpaceService, GuardError, GuardSearch, GuardService, LinearQuantityKind,
     LinearQuantityRequest, LinearQuantityService, MetricDirection, MetricFrame, MetricPoint,
     MobilityProfile, OverlapRequest, ShelfGeometry, SpaceError, SpaceService,
 };
@@ -235,12 +235,25 @@ fn spaces(column_x: f64) -> AxiolidSpaceService {
 }
 
 #[test]
-fn space_measurements_refuse_a_curved_part_touching_the_space() {
+fn space_measurements_refuse_a_curved_part_only_where_it_may_touch() {
     let near = spaces(1.0);
+    // Standing in the room, farther from its walls than it is known by, it
+    // lies in the room whatever its true shape (#564).
+    let overlaps = near
+        .measure_overlaps(&id("space"), &OverlapRequest::new())
+        .unwrap();
+    assert_eq!(overlaps.len(), 1);
+    assert_eq!(overlaps[0].containment(), Containment::OtherInsideSubject);
+    // Reaching in by no more than it is known by, it may only touch.
     assert_eq!(
-        near.measure_overlaps(&id("space"), &OverlapRequest::new())
+        spaces(4.0 - CHORD / 2.0)
+            .measure_overlaps(&id("space"), &OverlapRequest::new())
             .unwrap_err(),
-        SpaceError::Approximate("whether cad:model/space and cad:model/column overlap or only touch is open: cad:model/column is known within 2.00 mm".into())
+        SpaceError::Approximate(
+            "whether cad:model/space and cad:model/column overlap or only touch is open: \
+             cad:model/column is known within 2.00 mm"
+                .into()
+        )
     );
     // The column stands inside, farther than its deviation from every
     // boundary point, so it surely covers none of them (#305).

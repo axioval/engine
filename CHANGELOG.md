@@ -401,6 +401,23 @@ All notable changes are documented here. This project follows Semantic Versionin
   evaluated as `resource_limit`, with the budget named. New:
   `MetricRoutingError::OverBudget`, **breaking** for code matching the error
   exhaustively ([#546](https://github.com/axioval/engine/issues/546)).
+- `space-validation` and `intersection_count` tell an overlap from contact
+  beside a body known only within a deviation: a wall flush with a space, its
+  faces warped by nanometres or its curves meshed within 1 mm, left every such
+  space not evaluated. The shared height, area and depth are bounded for every
+  true shape within the deviation, and only what lies that near the tolerance
+  stays open. New: `SpaceOverlap::with_height_bounds`, `height_bounds`,
+  `with_clearance` and `clearance_bounds`
+  ([#564](https://github.com/axioval/engine/issues/564)).
+- An overlap no higher than `tolerance_metres` at a space's floor or ceiling is
+  contact also where one body's plan holds the other's: a slab reaching a
+  rounding into the space above it was a `contained_body` finding at any
+  height. A body as thin that hangs clear of both is no contact, and one
+  crossing into the space there is now a finding. This changes findings of
+  `space-validation` and `intersection_count` on exact bodies too. A space
+  service states how far an overlap stays clear of floor and ceiling; without
+  that a thin one is undecided, **breaking** for other services
+  ([#564](https://github.com/axioval/engine/issues/564)).
 - A space or placement refused because a shape is not exact names the objects,
   what is open and how loosely they are known: `whether … and … overlap or
   only touch is open: … is known within 2.00 mm`. A footprint the overlay

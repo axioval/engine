@@ -255,7 +255,7 @@ pub fn compare(mut args: CompareArgs) -> Result<Outcome, Box<dyn Error>> {
     }
     ran.name_objects(&args.output, &[&base, &revised], &output.report);
     ran.sum_up(&args.output, &output.report, recording.as_ref())?;
-    emit(&output, &project, (bounds, bodies), ran, &args.output)?;
+    emit(&output, &project, (Ok(bounds), bodies), ran, &args.output)?;
     Ok(Outcome::of(&output.report))
 }
 

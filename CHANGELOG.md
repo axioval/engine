@@ -340,6 +340,13 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- `check` and `compare` write every output that can be written, the JSON
+  result first. A BCF archive that was refused, or a target in a missing
+  folder, lost all the others and with them the result of the whole check. Each
+  output that is not written is named on stderr with its reason, and the
+  command ends with status 1 whatever was found, as before. Every file is
+  written beside its target and put in its place, so none is left half-written
+  ([#581](https://github.com/axioval/engine/issues/581)).
 - Two findings of one report no longer share an identity where their objects
   share a `GlobalId`: a `unique-value` rule across models on the `GlobalId` of
   a building both hold gave its two findings one id, a decision on one applied

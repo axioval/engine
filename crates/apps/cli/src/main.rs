@@ -18,6 +18,7 @@ use std::{
     error::Error,
     fmt::Write as _,
     fs,
+    io::ErrorKind,
     path::{Path, PathBuf},
     process::ExitCode,
     time::{SystemTime, UNIX_EPOCH},
@@ -626,8 +627,8 @@ struct OutputArgs {
     #[arg(long, group = "issues")]
     bcf: Option<PathBuf>,
     /// BCF version. 3.0 needs a camera on every viewpoint, so it needs
-    /// `--geometry` and bounds for every selected object; otherwise nothing
-    /// is written and the run fails.
+    /// `--geometry` and bounds for every selected object; otherwise the
+    /// archive is not written and the run fails.
     #[arg(long, value_enum, default_value = "2.1", requires = "issues")]
     bcf_version: BcfVersion,
     /// BCF topic author.
@@ -1217,7 +1218,7 @@ fn run() -> Result<Outcome, Box<dyn Error>> {
             };
             json.push('\n');
             match output {
-                Some(path) => fs::write(&path, json)?,
+                Some(path) => write(&path, json.as_bytes())?,
                 None => std::io::Write::write_all(&mut std::io::stdout(), json.as_bytes())?,
             }
             Ok(Outcome::Passed)
@@ -1570,6 +1571,8 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
         output = output.with_ids(translated.record);
     }
     args.output.wording.word(&mut output, recording.as_ref())?;
+    // Only a BCF archive needs them: one that cannot be framed keeps no other
+    // output from being written.
     let bounds = args
         .geometry
         .then(|| match demand {
@@ -1579,7 +1582,7 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
             _ if !args.output.writes_issues() => Ok(BTreeMap::new()),
             _ => named_bounds(&args, &output.report),
         })
-        .transpose()?;
+        .transpose();
     ran.parts.add_models(&args.output.icdd, None, bytes);
     ran.name_objects(&args.output, &[&session], &output.report);
     ran.sum_up(&args.output, &output.report, recording.as_ref())?;
@@ -2467,141 +2470,213 @@ fn issues(
     })
 }
 
+/// The extents of the measured objects BCF cameras frame: none without
+/// `--geometry`, or why they could not be measured.
+pub(crate) type Extents = Result<Option<BTreeMap<ObjectId, bcf::Bounds>>, Box<dyn Error>>;
+
+/// The outputs of a run, each built and written on its own, so that one that
+/// is refused keeps no other from being written.
+#[derive(Default)]
+struct Outputs {
+    refused: usize,
+}
+
+impl Outputs {
+    /// What was built for `path`; names on stderr why it was refused.
+    fn built<T>(&mut self, path: &Path, output: Result<T, Box<dyn Error>>) -> Option<T> {
+        output
+            .map_err(|error| {
+                self.refused += 1;
+                wordings::tell(message!(
+                    "error: {path} is not written: {error}",
+                    path = path.display(),
+                    error
+                ));
+            })
+            .ok()
+    }
+
+    /// Whether `bytes` were written to `path`.
+    fn write(&mut self, path: &Path, bytes: &[u8]) -> bool {
+        self.built(path, replace(path, bytes)).is_some()
+    }
+
+    /// An error where any output was refused, whatever the check found.
+    fn finish(self) -> Result<(), Box<dyn Error>> {
+        match self.refused {
+            0 => Ok(()),
+            refused => Err(wordings::said(message!(
+                "{refused} output(s) of the run are not written, as named above; the others are complete",
+                refused
+            ))
+            .into()),
+        }
+    }
+}
+
 /// Writes a result as `args` asks: JSON to stdout or `--report`, a summary,
 /// a BCF archive, and diagnostics to stderr. `bounds` are the measured
 /// objects' extents with `--geometry`, which fit the BCF cameras;
 /// `ran` labels each rule's topics and names the rulesets.
 ///
-/// Everything is built before anything is written, so a run that fails
-/// leaves no partial output behind.
+/// The JSON comes first. Every output that can be written is, and each one
+/// that cannot is named on stderr; any of these fails the run.
 pub(crate) fn emit(
     output: &CheckOutput,
     project: &Project,
-    (bounds, meshes): (Option<BTreeMap<ObjectId, bcf::Bounds>>, Option<Meshes>),
+    (bounds, meshes): (Extents, Option<Meshes>),
     ran: Ran,
     args: &OutputArgs,
 ) -> Result<(), Box<dyn Error>> {
+    let mut outputs = Outputs::default();
     let json = serde_json::to_string_pretty(output)? + "\n";
-    let documents = documents(
-        output,
-        project,
-        (ran.rulesets, &ran.names, ran.causes),
-        args,
-    )?;
-    let binary = args.binary.build(output, ran.meshes)?;
-    let archive = args
-        .writes_issues()
-        .then(|| issues(output, project, (bounds, meshes), ran.labels, args))
-        .transpose()?;
-    let container = match (&args.icdd.path, &archive) {
-        (Some(path), Some(issues)) => {
-            let (bytes, unlinked) = icdd::build(
+    let saved = args
+        .report
+        .as_deref()
+        .filter(|path| outputs.write(path, json.as_bytes()));
+    if args.summary {
+        let saved = saved.map(Path::to_string_lossy);
+        let summary = digest::summarize(output, args.top, saved.as_deref());
+        print!(
+            "{}",
+            digest::render_summary(&summary, args.wording.language())
+        );
+    } else if args.report.is_none() {
+        print!("{json}");
+    }
+
+    let archive = issues_path(args).and_then(|path| {
+        let built =
+            bounds.and_then(|bounds| issues(output, project, (bounds, meshes), ran.labels, args));
+        let issues = outputs.built(path, built)?;
+        if let Some(path) = &args.bcf {
+            outputs.write(path, &issues.bytes);
+        }
+        Some(issues)
+    });
+    let documents = [
+        args.xlsx.as_deref().map(|path| {
+            (
+                path,
+                workbook(output, project, (&ran.names, &ran.causes), args),
+            )
+        }),
+        args.html.as_deref().map(|path| {
+            let page = page(
+                output,
+                project,
+                (ran.rulesets, &ran.names, ran.causes),
+                args,
+            );
+            (path, page)
+        }),
+    ];
+    let mut reports: Vec<Document> = Vec::new();
+    let mut complete = true;
+    for (path, built) in documents.into_iter().flatten() {
+        match outputs.built(path, built) {
+            Some(bytes) => {
+                outputs.write(path, &bytes);
+                reports.push((path.to_owned(), bytes));
+            }
+            None => complete = false,
+        }
+    }
+    if let Some(path) = &args.binary.binary
+        && let Some(bytes) = outputs.built(path, binary::build(output, ran.meshes))
+    {
+        outputs.write(path, &bytes);
+    }
+    // Without a BCF path, a refused archive was named as the container.
+    if let Some(path) = &args.icdd.path
+        && (archive.is_some() || args.bcf.is_some())
+    {
+        let built = match &archive {
+            Some(issues) if complete => icdd::build(
                 &args.icdd,
                 (&output.report, project),
                 ran.parts,
                 (&json, &issues.bytes, &issues.date),
-                &documents,
-            )
-            .map_err(|error| message!("{path}: {error}", path = path.display(), error))?;
-            Some((path, bytes, unlinked))
-        }
-        _ => None,
-    };
-    let summary = args.summary.then(|| {
-        let saved = args
-            .report
-            .as_deref()
-            .map(|path| path.to_string_lossy().into_owned());
-        digest::render_summary(
-            &digest::summarize(output, args.top, saved.as_deref()),
-            args.wording.language(),
-        )
-    });
-
-    if let Some(path) = &args.report {
-        write(path, json.as_bytes())?;
-    }
-    match &summary {
-        Some(text) => print!("{text}"),
-        None if args.report.is_none() => print!("{json}"),
-        None => {}
-    }
-    if let (Some(path), Some(issues)) = (&args.bcf, &archive) {
-        write(path, &issues.bytes)?;
-    }
-    if let Some((path, bytes, unlinked)) = &container {
-        write(path, bytes)?;
-        if *unlinked > 0 {
+                &reports,
+            ),
+            _ => Err(message!("it would hold an output that was refused").into()),
+        };
+        if let Some((bytes, unlinked)) = outputs.built(path, built)
+            && outputs.write(path, &bytes)
+            && unlinked > 0
+        {
             wordings::tell(message!(
                 "warning: {unlinked} object(s) have no valid unique GlobalId; the ICDD container links their findings to the model alone",
                 unlinked
             ));
         }
     }
-    for (path, bytes) in documents.iter().chain(&binary) {
-        write(path, bytes)?;
-    }
+
     let unanchored: Vec<_> = archive
         .iter()
         .flat_map(|issues| &issues.unanchored)
         .collect();
     let unframed: Vec<_> = archive.iter().flat_map(|issues| &issues.unframed).collect();
-    warn(output, summary.is_some(), &unanchored, &unframed);
-    Ok(())
+    warn(output, args.summary, &unanchored, &unframed);
+    outputs.finish()
 }
 
-/// A document to write: its path and bytes.
+/// The file the BCF archive is written to, or else the container holding it.
+fn issues_path(args: &OutputArgs) -> Option<&Path> {
+    args.bcf.as_deref().or(args.icdd.path.as_deref())
+}
+
+/// A document written: its path and bytes.
 type Document = (PathBuf, Vec<u8>);
 
-/// The `--xlsx` workbook and the `--html` report, each with its path, built
-/// but not written.
-fn documents(
+/// The `--xlsx` workbook.
+fn workbook(
+    output: &CheckOutput,
+    project: &Project,
+    (names, causes): (&Names, &[Cause]),
+    args: &OutputArgs,
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    let options = xlsx::Options {
+        external_id_scheme: Some(bcf::IFC_GLOBAL_ID_SCHEME.to_owned()),
+        names: names.clone(),
+        causes: causes.to_vec(),
+        cited: args.cited,
+        locale: args.wording.language(),
+        ..xlsx::Options::new(i64::try_from(epoch_seconds()?)?)
+    };
+    Ok(xlsx::export(&output.report, project, &options)?)
+}
+
+/// The `--html` report.
+fn page(
     output: &CheckOutput,
     project: &Project,
     (rulesets, names, causes): (Vec<html::Input>, &Names, Vec<Cause>),
     args: &OutputArgs,
-) -> Result<Vec<Document>, Box<dyn Error>> {
-    let mut documents = Vec::new();
-    if let Some(path) = &args.xlsx {
-        let options = xlsx::Options {
-            external_id_scheme: Some(bcf::IFC_GLOBAL_ID_SCHEME.to_owned()),
-            names: names.clone(),
-            causes: causes.clone(),
-            cited: args.cited,
-            locale: args.wording.language(),
-            ..xlsx::Options::new(i64::try_from(epoch_seconds()?)?)
-        };
-        let bytes = xlsx::export(&output.report, project, &options)
-            .map_err(|error| format!("{}: {error}", path.display()))?;
-        documents.push((path.clone(), bytes));
-    }
-    if let Some(path) = &args.html {
-        // Never the clock: a report nobody dated shows no date.
-        let date = match (&args.html_date, std::env::var_os("SOURCE_DATE_EPOCH")) {
-            (Some(date), _) => date.clone(),
-            (None, Some(_)) => timestamp()?,
-            (None, None) => String::new(),
-        };
-        let options = html::Options {
-            title: match (args.wording.language(), args.html_title.as_str()) {
-                (Locale::De, DEFAULT_TITLE) => "Prüfbericht".to_owned(),
-                (_, title) => title.to_owned(),
-            },
-            external_id_scheme: Some(bcf::IFC_GLOBAL_ID_SCHEME.to_owned()),
-            names: names.clone(),
-            causes,
-            cited: args.cited,
-            not_evaluated: args.html_not_evaluated.into(),
-            inputs: html_inputs(output, rulesets),
-            not_run: html_not_run(output),
-            locale: args.wording.language(),
-            ..html::Options::new(date)
-        };
-        let template = args.template.clone().unwrap_or_default();
-        let text = html::render(&output.report, project, &template, &options);
-        documents.push((path.clone(), text.into_bytes()));
-    }
-    Ok(documents)
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    // Never the clock: a report nobody dated shows no date.
+    let date = match (&args.html_date, std::env::var_os("SOURCE_DATE_EPOCH")) {
+        (Some(date), _) => date.clone(),
+        (None, Some(_)) => timestamp()?,
+        (None, None) => String::new(),
+    };
+    let options = html::Options {
+        title: match (args.wording.language(), args.html_title.as_str()) {
+            (Locale::De, DEFAULT_TITLE) => "Prüfbericht".to_owned(),
+            (_, title) => title.to_owned(),
+        },
+        external_id_scheme: Some(bcf::IFC_GLOBAL_ID_SCHEME.to_owned()),
+        names: names.clone(),
+        causes,
+        cited: args.cited,
+        not_evaluated: args.html_not_evaluated.into(),
+        inputs: html_inputs(output, rulesets),
+        not_run: html_not_run(output),
+        locale: args.wording.language(),
+        ..html::Options::new(date)
+    };
+    let template = args.template.clone().unwrap_or_default();
+    Ok(html::render(&output.report, project, &template, &options).into_bytes())
 }
 
 fn report(args: ReportArgs) -> Result<(), Box<dyn Error>> {
@@ -2983,8 +3058,45 @@ pub(crate) fn integrity(session: &EvidenceSession) -> Result<Vec<IntegrityRecord
     Ok(records)
 }
 
+/// Writes `bytes` to `path` as [`replace`] does, naming it where that fails.
 pub(crate) fn write(path: &Path, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
-    Ok(fs::write(path, bytes).map_err(|error| format!("{}: {error}", path.display()))?)
+    Ok(replace(path, bytes).map_err(|error| format!("{}: {error}", path.display()))?)
+}
+
+/// Writes `bytes` to `path` whole or not at all: beside it first, then in its
+/// place. A link is followed, a file replaced keeps its permissions, and what
+/// is no file, such as a pipe, is written to.
+fn replace(path: &Path, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
+    let held = fs::metadata(path).ok();
+    if held.as_ref().is_some_and(|held| !held.is_file()) {
+        return Ok(fs::write(path, bytes)?);
+    }
+    let target = fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+    if held.is_some() {
+        // Renaming would replace a file nobody may write.
+        fs::OpenOptions::new().write(true).open(&target)?;
+    }
+    let mut attempt = 0_u32;
+    let (beside, mut file) = loop {
+        let name = format!(".axioval-{}-{attempt}.part", std::process::id());
+        let beside = target.with_file_name(name);
+        match fs::File::create_new(&beside) {
+            Ok(file) => break (beside, file),
+            Err(error) if error.kind() == ErrorKind::AlreadyExists && attempt < 100 => attempt += 1,
+            Err(error) => return Err(error.into()),
+        }
+    };
+    let written = std::io::Write::write_all(&mut file, bytes)
+        .and_then(|()| held.map_or(Ok(()), |held| file.set_permissions(held.permissions())))
+        .and_then(|()| {
+            drop(file);
+            fs::rename(&beside, &target)
+        });
+    if written.is_err() {
+        // The error of the output is the one to name.
+        let _ = fs::remove_file(&beside);
+    }
+    Ok(written?)
 }
 
 /// UTC `xs:dateTime` of `SOURCE_DATE_EPOCH` when set, else of now.

@@ -375,7 +375,7 @@ fn container_options_need_a_container_and_topic_options_take_either_output() {
     let container = case.container("r.icdd");
     assert_eq!(container.publisher.as_deref(), Some("Büro & Söhne"));
     assert_eq!(container.created.as_deref(), Some("2026-01-02T03:04:05Z"));
-    // A date the standard cannot state writes nothing.
+    // A date the standard cannot state refuses the container alone (#581).
     let args = [
         "--model",
         "model.ifc",
@@ -387,7 +387,7 @@ fn container_options_need_a_container_and_topic_options_take_either_output() {
         "today",
     ];
     case.check(1, &args);
-    assert!(!case.has("x.icdd") && !case.has("x.json"));
+    assert!(!case.has("x.icdd") && case.has("x.json"));
 }
 
 #[test]

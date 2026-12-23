@@ -237,6 +237,34 @@ fn compare_revisions(case: &Case) -> (Value, PathBuf, PathBuf) {
     (result, saved, bcf)
 }
 
+/// #581: as `check` does, `compare` writes the others where one is refused.
+#[test]
+fn a_refused_archive_keeps_the_comparison_from_nothing_but_itself() {
+    let case = Case::new("refused-archive");
+    let before = case.write("r1/model.ifc", &base());
+    let after = case.write("r2/model.ifc", &revised());
+    let (saved, bcf) = (case.path("comparison.json"), case.path("changes.bcfzip"));
+    let output = case.compare(
+        &before,
+        &after,
+        &[
+            "--report",
+            saved.to_str().unwrap(),
+            "--bcf",
+            bcf.to_str().unwrap(),
+            "--bcf-version",
+            "3.0",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("changes.bcfzip is not written: "),
+        "{}",
+        stderr(&output)
+    );
+    assert!(saved.exists() && !bcf.exists());
+}
+
 #[test]
 fn two_revisions_report_a_moved_a_changed_an_added_and_a_removed_element() {
     let case = Case::new("revisions");

@@ -771,7 +771,7 @@ for byte the same.
 
 `--bcf-version` is `2.1` (default) or `3.0`. BCF 3.0 requires a camera on
 every viewpoint, so it needs `--geometry` and bounds for every selected
-object; otherwise the run fails with status 1 and nothing is written.
+object; otherwise the archive is refused and the run ends with status 1.
 
 `--icdd` also writes the result as one ICDD container holding it with its
 models, rule packages and BCF issues; see [ICDD containers](#icdd-containers).
@@ -1035,8 +1035,15 @@ same inputs write the same bytes. `compare --binary` does the same, with the
 meshes of both revisions. `axioval report`, `decide` and `bcf` read the
 result out of such a file.
 
-Everything is built before anything is written: a failing run leaves no
-partial report or archive behind.
+Every output that can be written is written, the JSON result first. One that
+is refused (a BCF archive its writer does not take, a missing folder) keeps no
+other from being written: stderr names each file that is not written and why,
+and the command ends with status 1, whatever the check found. A container
+(`--icdd`) that would hold a refused output is refused with it. Each file is
+written beside its target and then put in its place, so none is left
+half-written and an earlier one stays when the new one fails; its folder has to
+take a new file. A link is followed, a file replaced keeps its permissions, and
+a pipe or device is written to.
 
 ### Exit status
 
@@ -1045,10 +1052,11 @@ partial report or archive behind.
 | 0 | Every rule was evaluated and nothing was found |
 | 3 | At least one finding |
 | 4 | No finding, but part of the check was not evaluated, or an IDS specification did not run: the model has **not** passed |
-| 1 | The check could not run: unreadable input, a package that does not compile, a model that does not import, or output the BCF writer refuses |
+| 1 | The check could not run (unreadable input, a package that does not compile, a model that does not import), or an output is not written: every other output is, and stderr names each that is not |
 | 2 | Invalid command-line usage |
 
-A finding takes precedence over incompleteness: status 3 can still come with
+A missing output takes precedence over what was found: read the result that
+was written for it. A finding takes precedence over incompleteness: status 3 can still come with
 not-evaluated outcomes in the report. Automation that only needs pass or fail
 treats any non-zero status as a failure.
 
@@ -1385,8 +1393,8 @@ followed by the same groups and next steps as a check's summary.
 As for `check`: 0 when the revisions agree on everything compared, 3 when
 anything was added, removed or changed, 4 when nothing differs but something
 could not be compared (a facet not compared, an undetermined measure, an
-unmatched object), 1 when the comparison could not run, 2 for invalid usage.
-Everything is built before anything is written.
+unmatched object), 1 when the comparison could not run or an output is not
+written (the others are, as for `check`), 2 for invalid usage.
 
 ## Reading results
 

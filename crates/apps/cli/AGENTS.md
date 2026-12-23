@@ -6,7 +6,7 @@ CLI output and exit codes are public automation contracts. Parse packages fail c
 
 - `--ruleset` repeats for `check` and `validate`, compiled through `compile_rulesets`; qualified rule ids (`package-id/rule-id`) are a report contract.
 - `check` exit status: 0 complete and clean, 3 findings, 4 not evaluated without findings, 1 failure, 2 usage (clap). Status 4 exists so an incomplete check can never exit 0; never fold it into 0.
-- Build every output before writing any, so a failing run leaves no partial report or archive.
+- Every output of `check` and `compare` goes through `Outputs` in `main.rs` (`emit`): the JSON first, each built and written on its own, a refusal named on stderr with its file and the run ended with status 1, never keeping another output from being written (#581). Write files through `crate::write` or `replace`, which put a finished file in place; never `fs::write` a target.
 - The CLI is the host: it may enable several facade features and compose an adapter with a sink. Libraries never do.
 - Never read the clock for BCF output when `--bcf-date` or `SOURCE_DATE_EPOCH` is given.
 - `src/digest.rs` owns the saved result format (`CheckOutput`) and its two views. The summary must stay bounded by distinct groups, never by entry count; the listing must page. Every "next" hint must run unchanged in a POSIX shell: quote through `shell_quote`, which quotes `#` because an unquoted `#` starts a comment.

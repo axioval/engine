@@ -51,23 +51,17 @@ impl BinaryArgs {
         };
         kept.into_iter().map(mesh).collect()
     }
+}
 
-    /// The path and bytes of the file `--binary` asks for.
-    pub(crate) fn build(
-        &self,
-        output: &CheckOutput,
-        mut meshes: Vec<Mesh>,
-    ) -> Result<Option<crate::Document>, Box<dyn Error>> {
-        let Some(path) = &self.binary else {
-            return Ok(None);
-        };
-        // Two revisions' meshes come one after the other.
-        meshes.sort_by(|a, b| a.object.cmp(&b.object));
-        let bytes = Contents::of_result(output)
-            .and_then(|contents| Contents { meshes, ..contents }.to_bytes())
-            .map_err(|error| format!("{}: {error}", path.display()))?;
-        Ok(Some((path.clone(), bytes)))
-    }
+/// The bytes of the file `--binary` asks for: `output` and `meshes`.
+pub(crate) fn build(
+    output: &CheckOutput,
+    mut meshes: Vec<Mesh>,
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    // Two revisions' meshes come one after the other.
+    meshes.sort_by(|a, b| a.object.cmp(&b.object));
+    let contents = Contents::of_result(output)?;
+    Ok(Contents { meshes, ..contents }.to_bytes()?)
 }
 
 /// The bridge gives meshes in the model's own coordinates and does not say

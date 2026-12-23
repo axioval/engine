@@ -881,8 +881,12 @@ fn unusable_input_exits_1_naming_the_file() {
         "{}",
         stderr(&output)
     );
-    assert!(!bcf.exists(), "nothing is written when the writer refuses");
-    assert!(output.stdout.is_empty(), "nor is the JSON report");
+    assert!(
+        !bcf.exists(),
+        "no archive is written when the writer refuses"
+    );
+    // The result of the check is not lost with it (#581).
+    assert_eq!(finding_ids(&json(&output)), ["#2"]);
 }
 
 /// An ifcZIP archive of `members` (path, content).
@@ -22879,22 +22883,160 @@ fn bcf_section_box_cuts_framed_viewpoints_only() {
     );
 }
 
+/// The names of the files in the case's folder.
+fn files(case: &Case) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(&case.dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+/// #581: a refused BCF archive fails the run and keeps no other output from
+/// being written.
 #[test]
-fn bcf_3_without_geometry_writes_nothing_and_fails_with_status_1() {
+fn a_refused_archive_keeps_no_other_output_from_being_written() {
     let case = Case::new("bcf-3-without-bounds");
-    let bcf = case.path("issues.bcfzip");
+    let paths = ["r.json", "r.html", "r.xlsx", "r.axb", "r.bcfzip", "r.icdd"]
+        .map(|name| case.path(name).to_str().unwrap().to_owned());
+    let [report, html, xlsx, binary, bcf, icdd] = &paths;
+    let outputs = [
+        "--html",
+        html,
+        "--xlsx",
+        xlsx,
+        "--bcf",
+        bcf,
+        "--bcf-version",
+        "3.0",
+        "--icdd",
+        icdd,
+        "--binary",
+        binary,
+    ];
+    let model = ifc("0000000000000000000002", false);
+    let mut with_report = vec!["--report", report];
+    with_report.extend(outputs);
+    let output = case.check(&model, true, &with_report);
+    let told = stderr(&output);
+    assert_eq!(output.status.code(), Some(1), "{told}");
+    assert!(
+        told.contains(&format!("error: {bcf} is not written: "))
+            && told.contains("BCF 3.0 needs a camera"),
+        "{told}"
+    );
+    // The container holds the archive.
+    assert!(
+        told.contains(&format!("error: {icdd} is not written: ")),
+        "{told}"
+    );
+    assert!(
+        told.contains("2 output(s) of the run are not written"),
+        "{told}"
+    );
+    let written = files(&case);
+    for name in ["r.json", "r.html", "r.xlsx", "r.axb"] {
+        assert!(written.iter().any(|held| held == name), "{written:?}");
+    }
+    assert!(
+        !written.iter().any(|name| {
+            name == "r.bcfzip" || name == "r.icdd" || name.starts_with(".axioval-")
+        }),
+        "{written:?}"
+    );
+    let result: Value = serde_json::from_slice(&std::fs::read(report).unwrap()).unwrap();
+    assert_eq!(finding_ids(&result), ["#2"], "{result:#}");
+
+    // Without `--report` the result still comes on stdout.
+    let output = case.check(&model, true, &outputs);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert_eq!(finding_ids(&json(&output)), ["#2"]);
+}
+
+/// #581: a target that cannot be written keeps no other from being written,
+/// and a file is replaced whole or not at all.
+#[test]
+fn a_target_that_cannot_be_written_keeps_no_other_from_being_written() {
+    let case = Case::new("missing-folder");
+    let missing = case.path("missing/r.json").to_str().unwrap().to_owned();
+    let html = case.write("r.html", "earlier").to_str().unwrap().to_owned();
+    let folder = case.path("folder").to_str().unwrap().to_owned();
+    std::fs::create_dir_all(&folder).unwrap();
     let output = case.check(
         &ifc("0000000000000000000002", false),
         true,
-        &["--bcf", bcf.to_str().unwrap(), "--bcf-version", "3.0"],
+        &[
+            "--report",
+            &missing,
+            "--html",
+            &html,
+            "--xlsx",
+            &folder,
+            "--summary",
+        ],
     );
-    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    let told = stderr(&output);
+    assert_eq!(output.status.code(), Some(1), "{told}");
+    for path in [&missing, &folder] {
+        assert!(
+            told.contains(&format!("error: {path} is not written: ")),
+            "{told}"
+        );
+    }
+    assert!(std::fs::read_to_string(&html).unwrap().starts_with("<!"));
+    // The summary points to no file that is not there.
+    let summary = String::from_utf8(output.stdout).unwrap();
     assert!(
-        stderr(&output).contains("BCF 3.0 needs a camera"),
-        "{}",
-        stderr(&output)
+        !summary.is_empty() && !summary.contains(&missing),
+        "{summary}"
     );
-    assert!(!bcf.exists(), "nothing is written when 3.0 is refused");
+    assert!(
+        !files(&case)
+            .iter()
+            .any(|name| name.starts_with(".axioval-"))
+    );
+}
+
+/// A file that may not be written stays as it is, and one behind a link is
+/// written where it lies.
+#[cfg(unix)]
+#[test]
+fn an_output_keeps_permissions_and_links() {
+    use std::os::unix::fs::{PermissionsExt as _, symlink};
+    let case = Case::new("output-permissions");
+    let guarded = case.write("guarded.json", "earlier");
+    let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+    let set = |path: &Path, mode| {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    set(&guarded, 0o444);
+    let private = case.write("private.html", "earlier");
+    set(&private, 0o600);
+    let link = case.path("link.html");
+    symlink("private.html", &link).unwrap();
+    // Whoever may write any file writes this one too.
+    let anyone = std::fs::OpenOptions::new()
+        .write(true)
+        .open(&guarded)
+        .is_ok();
+    let output = case.check(
+        &ifc("0000000000000000000002", false),
+        true,
+        &[
+            "--report",
+            guarded.to_str().unwrap(),
+            "--html",
+            link.to_str().unwrap(),
+        ],
+    );
+    if !anyone {
+        assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+        assert_eq!(std::fs::read_to_string(&guarded).unwrap(), "earlier");
+    }
+    assert!(std::fs::symlink_metadata(&link).unwrap().is_symlink());
+    assert!(std::fs::read_to_string(&private).unwrap().starts_with("<!"));
+    assert_eq!(mode(&private), 0o600);
 }
 
 /// Bedroom #19 (x 0..6, y 0..3, 3 m high) entered through door #29 in its

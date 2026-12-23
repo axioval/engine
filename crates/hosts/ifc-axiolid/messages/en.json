@@ -33,6 +33,7 @@
   "and-are-both-the-models-ifc-allows-one": "{first} and {second} are both the model's {kind}; IFC allows one",
   "and-are-in-different-sources": "{object} and {alignment} are in different sources",
   "and-no-section-proves-it-inside-the-step": "{why}, and no section proves it inside; the step is too coarse to decide",
+  "and-the-wholes-opening-s-cannot-be-subtracted": "{why}, and the whole's opening(s) {names} cannot be subtracted from it: {error}",
   "and-whether-it-decomposes-into-parts-that-carry": "{bodiless}, and whether it decomposes into parts that carry its body cannot be read: {error}",
   "another-storey-shares-its-elevation": "another storey shares its elevation",
   "backend-cannot-apply-to": "backend `{backend}` cannot apply {operation} to `{input}`",

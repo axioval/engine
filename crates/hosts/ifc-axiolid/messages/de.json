@@ -33,6 +33,7 @@
   "and-are-both-the-models-ifc-allows-one": "{first} und {second} stehen beide für dasselbe im Modell ({kind}); IFC erlaubt nur eines",
   "and-are-in-different-sources": "{object} und {alignment} liegen in verschiedenen Quellen",
   "and-no-section-proves-it-inside-the-step": "{why}, und kein Querschnitt weist nach, dass es innerhalb liegt; die Schrittweite ist für eine Entscheidung zu grob",
+  "and-the-wholes-opening-s-cannot-be-subtracted": "{why}, und die Öffnung(en) {names} des Ganzen lassen sich nicht davon abziehen: {error}",
   "and-whether-it-decomposes-into-parts-that-carry": "{bodiless}, und ob es in Teile zerlegt ist, die seinen Körper tragen, ist nicht lesbar: {error}",
   "another-storey-shares-its-elevation": "ein anderes Geschoss hat dieselbe Höhenlage",
   "backend-cannot-apply-to": "Rechenkern `{backend}` kann {operation} nicht auf `{input}` anwenden",

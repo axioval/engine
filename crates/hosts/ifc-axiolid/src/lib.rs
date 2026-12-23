@@ -2397,17 +2397,22 @@ type Extent = ([f64; 3], [f64; 3]);
 /// opening's body touches them at most; where they are uncut (a design
 /// transfer export) it reaches into their material. Each opening is
 /// subtracted from each part whose material it is shown to reach into
-/// deeper than [`TOUCHING_DEPTH`] ([`cuts`]), and from no other: a part it
-/// only touches or misses keeps its body. A part
-/// for which that cannot be decided, or which lies wholly within the
-/// opening, is unmeasured naming the opening, and so is every whole it is
-/// a part of; a whole one of whose openings has no body to decide with is
+/// deeper than [`TOUCHING_DEPTH`] ([`cuts`]): a part it only touches or
+/// misses keeps its body. Where that cannot be decided the opening is
+/// subtracted too (#562): what it voids is what of the part lies in it,
+/// however little, so the part less the opening is the body either way, with
+/// the deviation the compiler certifies for it. A part it cannot be
+/// subtracted from, or which lies wholly within the opening, is unmeasured
+/// naming the opening, and so is every whole it is a part of; a whole one of whose openings has no body to decide with is
 /// unmeasured naming it. An opening the file states is already applied
 /// (`Reference` only, as for hosts) is taken as applied to the whole.
 #[derive(Debug, Default)]
 struct WholeOpenings {
     /// The wholes' openings that cut each part, with the whole each voids.
     cut: BTreeMap<ObjectId, Vec<(ObjectId, ObjectId)>>,
+    /// Why it is undecided whether openings among [`Self::cut`] cut a part,
+    /// told where they cannot be subtracted from it.
+    undecided: BTreeMap<ObjectId, Vec<String>>,
     /// Parts left unmeasured by a whole's opening, with the reason and
     /// the box their uncut body gives.
     unmeasured_parts: BTreeMap<ObjectId, (String, Option<Extent>)>,
@@ -2561,7 +2566,12 @@ impl WholeOpenings {
                         whole,
                         why
                     );
-                    self.unmeasured_parts.insert(leaf, refuse(reason));
+                    self.undecided.entry(leaf.clone()).or_default().push(reason);
+                    self.cut
+                        .entry(leaf.clone())
+                        .or_default()
+                        .push((id.clone(), whole.clone()));
+                    cut.push(leaf);
                 }
             }
         }
@@ -2624,11 +2634,19 @@ impl WholeOpenings {
                 }
                 Ok(None) => {}
                 Err(error) => {
-                    let reason = message!(
-                        "the whole's opening(s) {names} cut it but cannot be subtracted from it: {error}",
-                        names,
-                        error
-                    );
+                    let reason = match self.undecided.get(part) {
+                        Some(why) => message!(
+                            "{why}, and the whole's opening(s) {names} cannot be subtracted from it: {error}",
+                            why = why.listed("; "),
+                            names,
+                            error
+                        ),
+                        None => message!(
+                            "the whole's opening(s) {names} cut it but cannot be subtracted from it: {error}",
+                            names,
+                            error
+                        ),
+                    };
                     self.unmeasured_parts.insert(part.clone(), (reason, bound));
                 }
             }
@@ -2691,18 +2709,18 @@ enum Cut {
 /// Whether `opening`'s void cuts `part`'s material deeper than
 /// [`TOUCHING_DEPTH`].
 ///
-/// Apart beyond both deviations is [`Cut::Clear`]. Two exact bodies are
-/// decided cell by cell of the opening ([`OpeningCell`], [`cell_cut`]):
+/// Apart beyond both deviations is [`Cut::Clear`]. The bodies are decided
+/// cell by cell of the opening ([`OpeningCell`], [`cell_cut`]):
 /// each connected piece of its mesh is one convex cell when it is convex
 /// (an extruded rectangle, as exporters write most openings), one prism
 /// per cap triangle when it is an extrusion of any other profile, and
 /// otherwise the cells its own planes split its box into (a rebated
 /// window written as one Brep, #316), with the convex cell holding it to
 /// decide it clear where one of those cannot; a piece too complex to split
-/// is only bounded by that cell. What that leaves open, and every
-/// tessellated pair, is read from the certified volume the two share
-/// ([`shared_volume_cut`]). Anything still open is undecided, never a
-/// guess either way.
+/// is only bounded by that cell. What that leaves open is read from the
+/// certified volume the two share ([`shared_volume_cut`]). Anything still
+/// open is undecided, never a guess either way, and the opening is then
+/// subtracted ([`WholeOpenings::decide_opening`]).
 fn cuts(
     part: &ObjectId,
     body: &Body,
@@ -2723,28 +2741,30 @@ fn cuts(
     {
         return Cut::Clear;
     }
-    if slack == 0.0 {
-        let mut open = false;
-        for (cells, hull) in OpeningCell::pieces(void) {
-            let mut piece_open = false;
-            for cell in &cells {
-                match cell_cut(&body.mesh, cell) {
-                    Some(Cut::Clear) => {}
-                    Some(decided) => return decided,
-                    None => piece_open = true,
-                }
+    let mut open = false;
+    for (cells, hull) in OpeningCell::pieces(void) {
+        // A sheet of an opening may reach through the whole part: known only
+        // within a deviation it is left to the subtraction, not passed over.
+        let mut piece_open =
+            slack > 0.0 && cells.iter().all(|cell| cell.thinner_than(TOUCHING_DEPTH));
+        for cell in &cells {
+            match cell_cut(&body.mesh, cell, slack) {
+                Some(Cut::Clear) => {}
+                Some(decided) => return decided,
+                None => piece_open = true,
             }
-            if piece_open
-                && let Some(hull) = hull
-                && cell_cut(&body.mesh, &hull) == Some(Cut::Clear)
-            {
-                piece_open = false;
-            }
-            open |= piece_open;
         }
-        if !open {
-            return Cut::Clear;
+        if piece_open
+            && let Some(hull) = hull
+            && cell_cut(&body.mesh, &hull, slack) == Some(Cut::Clear)
+            && !(slack > 0.0 && hull.thinner_than(TOUCHING_DEPTH))
+        {
+            piece_open = false;
         }
+        open |= piece_open;
+    }
+    if !open {
+        return Cut::Clear;
     }
     shared_volume_cut(part, body, opening, void, fit)
 }
@@ -3314,8 +3334,9 @@ const MIN_FACE_AREA: f64 = 1e-12;
 /// are written apart.
 const TOUCHING_DEPTH: f64 = 1e-5;
 
-/// Whether one cell of an opening cuts an exact part deeper than
-/// [`TOUCHING_DEPTH`]; `None` where this cannot tell.
+/// Whether one cell of an opening cuts a part deeper than
+/// [`TOUCHING_DEPTH`]; `None` where this cannot tell. The part's true
+/// surface and the opening's lie within `slack` of their meshes together.
 ///
 /// The cell's core (its planes moved in by the depth) is convex. The part
 /// reaches into it with its surface, so material of the part lies in it
@@ -3327,8 +3348,17 @@ const TOUCHING_DEPTH: f64 = 1e-5;
 /// only a part clear of its core is decided. Material of the part left in
 /// the opening is then at most `2 TOUCHING_DEPTH` thick: within the depth
 /// of its faces, or of the faces between its cells.
-fn cell_cut(part: &axiolid_mesh::TriMesh, cell: &OpeningCell) -> Option<Cut> {
-    if cell.thinner_than(TOUCHING_DEPTH) {
+///
+/// With a slack the depths are the meshes' own (#562): a point of the true
+/// part deeper than `TOUCHING_DEPTH` in the true opening has one of the mesh
+/// within the slack of it, deeper than the depth less the slack in the cell,
+/// so a mesh staying out of that core shows the part clear; and a point of
+/// the mesh deeper than the depth and the slack together shows it cut.
+/// Between the two it stays open, as everything but a cut does where the
+/// slack is no less than the depth.
+fn cell_cut(part: &axiolid_mesh::TriMesh, cell: &OpeningCell, slack: f64) -> Option<Cut> {
+    let (clear, deep) = (TOUCHING_DEPTH - slack, TOUCHING_DEPTH + slack);
+    if clear > 0.0 && cell.thinner_than(clear) {
         return Some(Cut::Clear);
     }
     if cell.within
@@ -3336,7 +3366,7 @@ fn cell_cut(part: &axiolid_mesh::TriMesh, cell: &OpeningCell) -> Option<Cut> {
         && part
             .positions
             .iter()
-            .all(|p| cell.depth([p.x, p.y, p.z]) > TOUCHING_DEPTH)
+            .all(|p| cell.depth([p.x, p.y, p.z]) > deep)
     {
         return Some(Cut::Inside);
     }
@@ -3344,16 +3374,21 @@ fn cell_cut(part: &axiolid_mesh::TriMesh, cell: &OpeningCell) -> Option<Cut> {
         let p = part.positions[index as usize];
         [p.x, p.y, p.z]
     };
-    let reached = part.indices.as_chunks::<3>().0.iter().any(|corners| {
-        cell.reached(
-            [point(corners[0]), point(corners[1]), point(corners[2])],
-            TOUCHING_DEPTH,
-        )
-    });
-    if reached {
+    let reached = |depth: f64| {
+        part.indices.as_chunks::<3>().0.iter().any(|corners| {
+            cell.reached(
+                [point(corners[0]), point(corners[1]), point(corners[2])],
+                depth,
+            )
+        })
+    };
+    if reached(deep) {
         return cell.within.then_some(Cut::Cuts);
     }
-    if cell.depth(cell.centre) <= TOUCHING_DEPTH {
+    if slack > 0.0 && (clear <= 0.0 || reached(clear)) {
+        return None;
+    }
+    if cell.depth(cell.centre) <= deep {
         return None;
     }
     let winding = winding_number(part, cell.centre);
@@ -4936,7 +4971,118 @@ fn faceted_as_meshes(
     copy.replaced.then_some((graph, root))
 }
 
+/// The graph of `body`, lowered in `session`, less the bodies of `openings`,
+/// and its root.
+fn less_openings(
+    backend: &Compiler,
+    mut session: LoweringSession<'_>,
+    body: NodeId,
+    openings: &[EntityId],
+) -> Result<(GeometryGraph, NodeId), String> {
+    let mut tools = Vec::with_capacity(openings.len());
+    for &opening in openings {
+        let tool = lower_product_representation(&mut session, opening, RepresentationPurpose::Body)
+            .map_err(|error| {
+                message!(
+                    "the opening #{opening}: {error}",
+                    opening = opening.0,
+                    error = error.worded()
+                )
+            })?
+            .ok_or_else(|| {
+                message!(
+                    "the opening #{opening} has no body representation",
+                    opening = opening.0
+                )
+            })?;
+        tools.push(tool);
+    }
+    let mut refused = None;
+    let mut root = body;
+    for (&opening, &tool) in openings.iter().zip(&tools) {
+        match session.node_for(
+            opening,
+            GeometryNode::SolidOperation(SolidOperation::Boolean {
+                left: root,
+                right: tool,
+                operator: BooleanOperator::Difference,
+            }),
+        ) {
+            Ok(cut) => root = cut,
+            Err(error) => {
+                refused = Some(message!(
+                    "the opening #{opening} cannot be subtracted: {error}",
+                    opening = opening.0,
+                    error = error.worded()
+                ));
+                break;
+            }
+        }
+    }
+    match refused {
+        None => {
+            let lowered = session.finish(root).map_err(|e| e.worded())?;
+            Ok((lowered.graph, lowered.root))
+        }
+        // A body of several items is no operand: each of its solids is.
+        Some(refused) => {
+            let all = std::iter::once(body).chain(tools).collect();
+            let all = session
+                .node(GeometryNode::Collection(all))
+                .and_then(|all| session.finish(all))
+                .map_err(|e| e.worded())?;
+            solids_less(backend, &all.graph, all.root).ok_or(refused)
+        }
+    }
+}
+
+/// The first member of the collection `all` less every other, as a graph of
+/// its own and its root. A boolean's operand is one solid, and a body of
+/// several items lowers to a collection, possibly placed: so, as
+/// `(A ∪ B) \ O = (A \ O) ∪ (B \ O)`, each solid of the first is cut by each of
+/// the others'. `None` where a node is of a kind not copied here.
+fn solids_less(
+    backend: &Compiler,
+    graph: &GeometryGraph,
+    all: NodeId,
+) -> Option<(GeometryGraph, NodeId)> {
+    let options = ExecutionOptions::new(TOLERANCE);
+    let mut copy = FacetedCopy::new(backend, graph, &options);
+    copy.keep_faceted = true;
+    let GeometryNode::Collection(members) = graph.get(all)? else {
+        return None;
+    };
+    let (body, tools) = members.split_first()?;
+    let mut heads = Vec::new();
+    copy.solids(*body, None, &mut heads)?;
+    let mut cuts = Vec::new();
+    for tool in tools {
+        copy.solids(*tool, None, &mut cuts)?;
+    }
+    for head in &mut heads {
+        for tool in &cuts {
+            let boolean = SolidOperation::Boolean {
+                left: *head,
+                right: *tool,
+                operator: BooleanOperator::Difference,
+            };
+            *head = copy
+                .builder
+                .push(GeometryNode::SolidOperation(boolean))
+                .ok()?;
+        }
+    }
+    let root = match heads.as_slice() {
+        [] => return None,
+        [head] => *head,
+        _ => copy.builder.push(GeometryNode::Collection(heads)).ok()?,
+    };
+    Some((copy.builder.finish(vec![root]).ok()?, root))
+}
+
 struct FacetedCopy<'a> {
+    /// Whether planar B-reps are copied as they are.
+    keep_faceted: bool,
     backend: &'a Compiler,
     graph: &'a GeometryGraph,
     options: &'a ExecutionOptions,
@@ -4949,6 +5095,7 @@ struct FacetedCopy<'a> {
 impl<'a> FacetedCopy<'a> {
     fn new(backend: &'a Compiler, graph: &'a GeometryGraph, options: &'a ExecutionOptions) -> Self {
         Self {
+            keep_faceted: false,
             backend,
             graph,
             options,
@@ -4959,14 +5106,66 @@ impl<'a> FacetedCopy<'a> {
         }
     }
 
+    /// Copies the solids of `id`, a body of any number of items, each placed
+    /// by the instances above the collections it lies in (`outer`).
+    fn solids(
+        &mut self,
+        id: NodeId,
+        outer: Option<Transform3>,
+        found: &mut Vec<NodeId>,
+    ) -> Option<()> {
+        self.budget = self.budget.checked_sub(1)?;
+        match self.graph.get(id)? {
+            GeometryNode::Collection(members) => {
+                for member in members {
+                    self.solids(*member, outer, found)?;
+                }
+            }
+            GeometryNode::Instance(instance) if self.collects(instance.source)? => {
+                let inner = instance.transform;
+                let transform = outer.map_or(inner, |outer| outer * inner);
+                self.solids(instance.source, Some(transform), found)?;
+            }
+            _ => {
+                let source = self.node(id)?;
+                found.push(match outer {
+                    None => source,
+                    Some(transform) => self
+                        .builder
+                        .push(GeometryNode::Instance(axiolid_model::Instance {
+                            source,
+                            transform,
+                        }))
+                        .ok()?,
+                });
+            }
+        }
+        Some(())
+    }
+
+    /// Whether `id` is a collection, or an instance of one.
+    fn collects(&self, mut id: NodeId) -> Option<bool> {
+        for _ in 0..NODE_BUDGET {
+            match self.graph.get(id)? {
+                GeometryNode::Instance(instance) => id = instance.source,
+                node => return Some(matches!(node, GeometryNode::Collection(_))),
+            }
+        }
+        None
+    }
+
     fn node(&mut self, id: NodeId) -> Option<NodeId> {
         if let Some(copied) = self.copied.get(&id.index()) {
             return Some(*copied);
         }
         self.budget = self.budget.checked_sub(1)?;
         let mut node = self.graph.get(id)?.clone();
+        let alone = node.references().is_empty();
         match &mut node {
-            GeometryNode::BRep(_) if planar(self.graph, id, &mut NODE_BUDGET.clone()) => {
+            GeometryNode::BRep(_) if self.keep_faceted && alone => {}
+            GeometryNode::BRep(_)
+                if !self.keep_faceted && planar(self.graph, id, &mut NODE_BUDGET.clone()) =>
+            {
                 self.replaced = true;
                 node = GeometryNode::TriMesh(
                     self.backend
@@ -5521,45 +5720,12 @@ fn mesh_less(
             Err("it has no body to subtract the openings from".into())
         };
     };
-    let mut root = net.root;
-    for &opening in openings {
-        let tool = lower_product_representation(&mut session, opening, RepresentationPurpose::Body)
-            .map_err(|error| {
-                message!(
-                    "the opening #{opening}: {error}",
-                    opening = opening.0,
-                    error = error.worded()
-                )
-            })?
-            .ok_or_else(|| {
-                message!(
-                    "the opening #{opening} has no body representation",
-                    opening = opening.0
-                )
-            })?;
-        root = session
-            .node_for(
-                opening,
-                GeometryNode::SolidOperation(SolidOperation::Boolean {
-                    left: root,
-                    right: tool,
-                    operator: BooleanOperator::Difference,
-                }),
-            )
-            .map_err(|error| {
-                message!(
-                    "the opening #{opening} cannot be subtracted: {error}",
-                    opening = opening.0,
-                    error = error.worded()
-                )
-            })?;
-    }
-    let lowered = session.finish(root).map_err(|e| e.worded())?;
+    let (graph, root) = less_openings(backend, session, net.root, openings)?;
     let reach = std::iter::once(&product)
         .chain(openings)
         .map(|object| chain::placement_reach(model, units, *object))
         .fold(0.0_f64, f64::max);
-    let (mesh, fit) = match compile(backend, &lowered.graph, lowered.root, reach) {
+    let (mesh, fit) = match compile(backend, &graph, root, reach) {
         // Removed whole only by the openings of a whole it is part of (its
         // own net body was measured before): not its own openings' voided
         // body (#310); the caller names the whole's openings.
@@ -5581,13 +5747,13 @@ fn mesh_less(
     // same placement; anything without an exact construction keeps its
     // mesh alone.
     let boundary = boundary
-        .then(|| axioval_axiolid::exact_boundary(&lowered.graph, lowered.root).ok())
+        .then(|| axioval_axiolid::exact_boundary(&graph, root).ok())
         .flatten();
     // A tessellated body's height, where its construction states it
     // exactly whatever its plan profile (#393): a curved slab's flat top
     // then stays at the floor instead of rising its chord deviation.
     let height = matches!(fit, Fit::Within(_))
-        .then(|| certified_vertical_extent(&lowered.graph, lowered.root).ok())
+        .then(|| certified_vertical_extent(&graph, root).ok())
         .flatten();
     Ok(Some(Body {
         mesh,
@@ -8359,7 +8525,7 @@ mod tests {
         let filling = cuboid([0.0, 0.0, 0.0], [2.0, 0.1, 3.0]);
         for cell in &cells {
             assert_eq!(
-                super::cell_cut(&filling, cell),
+                super::cell_cut(&filling, cell, 0.0),
                 Some(Cut::Clear),
                 "{cell:?}"
             );
@@ -8490,6 +8656,84 @@ mod tests {
             offset,
         );
         assert_eq!(decide(uncut, Fit::Exact, &window), Cut::Cuts);
+    }
+
+    /// A part known within nanometres to micrometres, as one with faces
+    /// warped by the rounding of their corners is, is decided as an exact
+    /// one is (#562): touched along its jamb, it is clear, reached a
+    /// micrometre into too, a millimetre into cut. So are a needle and a
+    /// sheet reaching deep into the opening, however little they hold.
+    /// Turned, and at a site's coordinates.
+    #[test]
+    fn a_wholes_opening_cuts_a_part_known_within_a_deviation_only_where_it_reaches() {
+        use super::{Cut, Fit};
+        for (angle, offset) in [
+            (0.0, [0.0; 3]),
+            (0.101_06, [88.9, -16.9, -1.67]),
+            (0.7, [2911.0, -1873.0, 207.0]),
+        ] {
+            // A door from x 1.5 to 2.5, and the piece of a wall left of it.
+            let door = blocks(
+                [&[1.5, 2.5], &[-0.2, 0.2], &[0.0, 2.1]],
+                |_| true,
+                angle,
+                offset,
+            );
+            let piece = |reach: f64| {
+                blocks(
+                    [&[0.0, 1.5 + reach], &[-0.1, 0.0], &[0.0, 3.0]],
+                    |_| true,
+                    angle,
+                    offset,
+                )
+            };
+            for within in [2e-9, 1.5e-7, 4e-6, 9e-6] {
+                let fit = Fit::Within(within);
+                for (reach, expected) in [
+                    (-1e-6, Cut::Clear),
+                    (0.0, Cut::Clear),
+                    (5e-7, Cut::Clear),
+                    (1e-3, Cut::Cuts),
+                    (0.1, Cut::Cuts),
+                ] {
+                    assert_eq!(
+                        decide(piece(reach), fit, &door),
+                        expected,
+                        "{within}, {reach}, turned {angle}"
+                    );
+                }
+                // The piece with a fin 5 µm thick reaching 0.4 m into the
+                // door, and with a needle of that thickness both ways.
+                for high in [1.0, 5e-6] {
+                    let fin = joined(
+                        &piece(0.0),
+                        &blocks(
+                            [&[1.4, 1.9], &[-0.05, -0.049_995], &[1.0, 1.0 + high]],
+                            |_| true,
+                            angle,
+                            offset,
+                        ),
+                    );
+                    assert_eq!(decide(fin, fit, &door), Cut::Cuts, "{within}, {high}");
+                }
+                // An opening 5 µm thin through half the piece is not passed
+                // over: what it removes reaches deep.
+                let slit = blocks(
+                    [&[0.5, 1.5], &[-0.2, 0.2], &[1.0, 1.000_005]],
+                    |_| true,
+                    angle,
+                    offset,
+                );
+                let slitted = decide(piece(0.0), fit, &slit);
+                assert_ne!(slitted, Cut::Clear, "{within}, turned {angle}");
+            }
+            // As loosely as the depth a touch may have, or more, clear is
+            // never claimed.
+            for within in [1e-5, 2.6e-5, 1e-3] {
+                let touching = decide(piece(0.0), Fit::Within(within), &door);
+                assert!(matches!(touching, Cut::Undecided(_)), "{touching:?}");
+            }
+        }
     }
 
     /// What the cells leave to the certified shared volume cuts only

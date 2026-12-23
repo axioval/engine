@@ -388,6 +388,13 @@ All notable changes are documented here. This project follows Semantic Versionin
   evaluated as `resource_limit`, with the budget named. New:
   `MetricRoutingError::OverBudget`, **breaking** for code matching the error
   exhaustively ([#546](https://github.com/axioval/engine/issues/546)).
+- A layer part beside an opening of the wall it belongs to is measured where
+  its faces are warped by the rounding of their corners, by nanometres to
+  micrometres: whether the opening cuts it was undecided, which left the part
+  and the wall unmeasured. The part's mesh now decides it within that
+  deviation, and where it cannot, the opening is subtracted. An opening or a
+  part of several solids is subtracted solid by solid, which was refused
+  ([#562](https://github.com/axioval/engine/issues/562)).
 - `clash`, `distance` and every other rule measuring proximity name the object
   they cannot measure and why: `its openings remove its whole body: …`, `the
   model states no body for …`, the mesh compiler's refusal. They said only

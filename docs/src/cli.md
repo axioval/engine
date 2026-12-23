@@ -1782,58 +1782,60 @@ selecting both asks.
 **A whole's openings.** An opening voiding such a whole
 (`IfcRelVoidsElement` on the wall, not on its layers) voids its material,
 which is its parts'. Where the parts are already cut (a Reference View
-export) the opening's body only touches them; where they are uncut (a
-design transfer export) it reaches into their material, and the union
-alone would fill a door in a layered wall. So each opening of a whole is
-compared with each of its measured parts, at any depth, and cuts a part
-only where it reaches into the part's material deeper than 10 µm (the
-coordinate precision exporters commonly state, within which a hole a part
-already carries and the opening that made it are written apart). For two
-exact bodies this is decided cell by cell of the opening's mesh: each
-connected piece is one convex cell (an extruded rectangle, as most
-openings are written), one prism per cap triangle when it is an extrusion
-of another profile, and otherwise (a rebated window written as one
-faceted Brep) the convex cells the planes of its own faces split its box
-into, each wholly inside the piece or wholly outside it by the winding
-number of its centre; a piece of more than 64 planes or 4096 cells, or
-one that crosses itself, is only bounded by a convex cell holding it,
-which can decide it clear but never cut, and that cell may still decide
-clear a piece one of whose own cells cannot. The part cuts a cell when
-its surface reaches into the cell's core (the cell shrunk by those 10 µm)
-or the core lies inside the part (a cavity), by its winding number, and
-is clear of it otherwise. Material left in the opening is then at most
-20 µm thick, about any face of the opening or between its cells. What
-that leaves open, and any tessellated pair, is decided by the certified
-volume the two share: one beyond a layer 10 µm thick over the opening's
-faces where the two can meet (the area of the opening's faces inside the
-part's box) cuts, since material within those 10 µm of the faces fills
-no more; one within the rounding of touching bodies (1e-12 m³) does not;
-anything between is undecided. A volume never shows that nothing reaches
-deeper than 10 µm, so clear stays at rounding. The opening is subtracted from each part it cuts, and from
-no other: the part is meshed again, net of its own openings, less the
-opening's `Body` lowered by its own placement (in world coordinates), and
-the whole is composed from the parts so cut. A part whose cut cannot be
-decided (a tessellated part flush with the opening, whose shared volume
-lies between that rounding and that layer; a malformed opening piece the
-volume cannot be measured against), that lies wholly within the opening, or that the
-compiler cannot cut (a net body of several solids is refused by name) is
-unmeasured with a reason naming the opening and the whole, and the whole
-with it, naming the part. A whole one of whose
-openings has no body to compare (`no body representation`, say) is
-unmeasured as `no body representation of its own, and whether its opening
-… cuts its parts cannot be decided, so it cannot be subtracted from them:
-…`, never measured with the opening filled. In an IFC4 or IFC4X3 file an
-opening whose every representation is `Reference` is taken as already
-applied to the whole's parts, as it is for a host, and listed in
-`geometry.openings_taken_as_applied` under the whole. The result's
-additive `geometry.whole_openings` lists every opening of a whole decided
-by geometry with the parts it was `subtracted_from` (empty where it cuts
-none: they are already cut, or it misses them), the stderr line adds `N
-opening(s) of wholes subtracted from their parts`, and the evidence of every
-measurement of a cut part, and of each whole holding it, names the
-openings: its locator carries `;whole-openings:<body>=<opening>+...`. A
-cut part is measured cut on its own too: its material does not fill the
-opening either.
+export) the opening's body only touches them; where they are uncut (a design
+transfer export) it reaches into their material, and the union alone would
+fill a door in a layered wall. So each opening of a whole is compared with
+each of its measured parts, at any depth, and cuts a part only where it
+reaches into the part's material deeper than 10 µm (the coordinate precision
+exporters commonly state, within which a hole a part already carries and the
+opening that made it are written apart). This is decided cell by cell of the
+opening's mesh: each connected piece is one convex cell (an extruded
+rectangle, as most openings are written), one prism per cap triangle when it
+is an extrusion of another profile, and otherwise (a rebated window written
+as one faceted Brep) the convex cells the planes of its own faces split its
+box into, each wholly inside the piece or wholly outside it by the winding
+number of its centre; a piece of more than 64 planes or 4096 cells, or one
+that crosses itself, is only bounded by a convex cell holding it, which can
+decide it clear but never cut, and that cell may still decide clear a piece
+one of whose own cells cannot. The part cuts a cell when its surface reaches
+into the cell's core (the cell shrunk by those 10 µm) or the core lies
+inside the part (a cavity), by its winding number, and is clear of it
+otherwise. Material left in the opening is then at most 20 µm thick, about
+any face of the opening or between its cells. Where the bodies are known
+within a deviation, as a part whose faces the rounding of their corners
+warped by nanometres is, the meshes show the part clear only below 10 µm
+less that deviation, and cut only beyond 10 µm and the deviation (#562).
+What that leaves open is decided by the certified volume the two share: one
+beyond a layer 10 µm thick over the opening's faces where the two can meet
+(the area of the opening's faces inside the part's box) cuts, since material
+within those 10 µm of the faces fills no more; one within the rounding of
+touching bodies (1e-12 m³) does not; anything between is undecided. A volume
+never shows that nothing reaches deeper than 10 µm, so clear stays at
+rounding. The opening is subtracted from each part it cuts, and from each it
+is undecided for: what it voids is what of the part lies in it, however
+little, so the part less the opening is the part's body either way, with the
+deviation certified for it. The part is meshed again, net of its own
+openings, less the opening's `Body` lowered by its own placement (in world
+coordinates), each solid of the one less each solid of the other, and the
+whole is composed from the parts so cut. A part that lies wholly within the
+opening, or that the compiler cannot cut (an opening flush with a face
+warped by more than the 10 µm, say) is unmeasured with a reason naming the
+opening and the whole, and why it was undecided whether it cuts, and the
+whole with it, naming the part. A whole one of whose openings has no body to
+compare (`no body representation`, say) is unmeasured as `no body
+representation of its own, and whether its opening … cuts its parts cannot
+be decided, so it cannot be subtracted from them: …`, never measured with
+the opening filled. In an IFC4 or IFC4X3 file an opening whose every
+representation is `Reference` is taken as already applied to the whole's
+parts, as it is for a host, and listed in
+`geometry.openings_taken_as_applied` under the whole. The result's additive
+`geometry.whole_openings` lists every opening of a whole decided by geometry
+with the parts it was `subtracted_from` (empty where it cuts none: they are
+already cut, or it misses them), the stderr line adds `N opening(s) of
+wholes subtracted from their parts`, and the evidence of every measurement
+of a cut part, and of each whole holding it, names the openings: its locator
+carries `;whole-openings:<body>=<opening>+...`. A cut part is measured cut
+on its own too: its material does not fill the opening either.
 
 **Bounds of unmeasured products.** The space service is told where an
 unmeasured product's body can be, so that it refuses only the space

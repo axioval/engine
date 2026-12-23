@@ -2660,6 +2660,72 @@ fn with_geometry_a_wholes_opening_is_subtracted_from_the_parts_it_cuts() {
     }
 }
 
+/// What a whole's opening does is what it removes, whether or not it is
+/// shown to cut (#562). Layer #19 is two solids, one above the other, and
+/// so is the opening: each solid is cut by each, where a body of several was
+/// no operand. Layer #29 is a round column the opening reaches half a
+/// millimetre into, less than its mesh is known by: whether it cuts is
+/// undecided, so it is subtracted and the column measured with it gone.
+#[test]
+fn with_geometry_a_wholes_opening_is_subtracted_where_its_cut_is_undecided() {
+    let case = Case::new("geometry-whole-opening-subtracted-undecided");
+    let upper = |of: u32, at: u32| {
+        format!(
+            "#{at}=IFCCARTESIANPOINT((0.,0.,3.));\n\
+             #{}=IFCAXIS2PLACEMENT3D(#{at},$,$);\n\
+             #{}=IFCEXTRUDEDAREASOLID(#{},#{},#4,2.);\n",
+            at + 1,
+            at + 2,
+            of + 5,
+            at + 1
+        )
+    };
+    let model = voided_layered_wall(false, DOOR_OPENING);
+    let changed = [
+        (
+            "'Body','SweptSolid',(#16)",
+            "'Body','SweptSolid',(#16,#202)".to_owned(),
+        ),
+        (
+            "'Body','SweptSolid',(#36)",
+            "'Body','SweptSolid',(#36,#212)".to_owned(),
+        ),
+        (
+            "#23=IFCCARTESIANPOINT((2.00,0.05))",
+            "#23=IFCCARTESIANPOINT((1.4005,0.1))".to_owned(),
+        ),
+        (
+            "#25=IFCRECTANGLEPROFILEDEF(.AREA.,$,#24,4.00,0.10)",
+            "#25=IFCCIRCLEPROFILEDEF(.AREA.,$,#24,0.1)".to_owned(),
+        ),
+        (
+            "#100=IFCWALL",
+            format!("{}{}#100=IFCWALL", upper(10, 200), upper(30, 210)),
+        ),
+    ]
+    .iter()
+    .fold(model, |model, (written, instead)| {
+        assert_eq!(model.matches(written).count(), 1, "{written}");
+        model.replace(written, instead)
+    });
+    let (output, found, result) = element_clashes(&case, &changed);
+    assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
+    assert_eq!(
+        found,
+        pairs(&[("#100", "#59"), ("#19", "#59")]),
+        "{result:#}"
+    );
+    let geometry = &result["geometry"];
+    assert_eq!(geometry["unmeasured"], json!([]), "{geometry:#}");
+    let parts: Vec<&Value> = geometry["whole_openings"][0]["subtracted_from"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|part| &part["local_id"])
+        .collect();
+    assert_eq!(parts, [&json!("#19"), &json!("#29")], "{geometry:#}");
+}
+
 /// A Reference View wall whose layers already carry the hole is unchanged:
 /// the whole's opening, `Body` or `Reference` only, cuts none of their
 /// material, so nothing is subtracted, and the pipe through the door

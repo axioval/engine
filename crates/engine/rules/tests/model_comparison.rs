@@ -1321,6 +1321,16 @@ fn a_mesh_mode_needs_its_own_tolerance_and_nothing_contradicting_it() {
 /// findings and what is left open, as messages.
 fn compare_measured(
     name: &str,
+    values: [PropertyValue; 2],
+    bodies: impl ProximityService + 'static,
+) -> (Vec<String>, Vec<String>) {
+    compare_measured_within(None, name, values, bodies)
+}
+
+/// [`compare_measured`] with a `length_tolerance`.
+fn compare_measured_within(
+    tolerance: Option<f64>,
+    name: &str,
     [old, new]: [PropertyValue; 2],
     bodies: impl ProximityService + 'static,
 ) -> (Vec<String>, Vec<String>) {
@@ -1333,11 +1343,9 @@ fn compare_measured(
     ]
     .into_iter()
     .collect();
-    let evaluation = compare_walls_of(
-        model,
-        bodies,
-        vec![("properties", ParameterValue::Table { value: vec![row] })],
-    );
+    let mut parameters = vec![("properties", ParameterValue::Table { value: vec![row] })];
+    parameters.extend(tolerance.map(|metres| ("length_tolerance", number(metres))));
+    let evaluation = compare_walls_of(model, bodies, parameters);
     (
         found(&evaluation)
             .into_iter()
@@ -1423,5 +1431,108 @@ fn a_body_shown_to_be_the_same_has_the_same_measures() {
     ] {
         let (changed, open) = compare_measured(name, values(), bodies);
         assert_eq!((changed.len(), open.len()), (0, 1), "{name}");
+    }
+}
+
+/// #554: a body whose surface moved by no more than `length_tolerance` is
+/// the same body, so its own measures are unchanged, exact ones too. One
+/// that moved farther, or whose distance is not certified, stays as judged.
+#[test]
+fn a_body_within_the_length_tolerance_has_the_same_measures() {
+    let quantity = |value: f64, dimension| PropertyValue::Quantity { value, dimension };
+    let volumes =
+        || [1.0, 1.01].map(|value| quantity(value, axioval_ir::QuantityDimension::Volume));
+    let heights =
+        || [2.5, 2.500_9].map(|value| quantity(value, axioval_ir::QuantityDimension::Length));
+    let both = (true, true);
+    for (tolerance, distance, boundaries, changed) in [
+        (Some(0.001), (0.0008, 0.0009), both, 0),
+        (Some(0.001), (0.0008, 0.001), both, 0),
+        (Some(0.001), (0.0008, 0.0011), both, 1),
+        (Some(0.001), (0.0008, 0.0009), (true, false), 1),
+        (Some(0.0), (0.0008, 0.0009), both, 1),
+        (None, (0.0008, 0.0009), both, 1),
+    ] {
+        for (name, values) in [("extent_z", heights()), ("volume", volumes())] {
+            let judged =
+                compare_measured_within(tolerance, name, values, bounded(distance, boundaries));
+            assert_eq!(
+                (judged.0.len(), judged.1.len()),
+                (changed, 0),
+                "{name} {tolerance:?} {distance:?}"
+            );
+        }
+    }
+    // A value appearing is a change whatever the body.
+    let gone = compare_measured_within(
+        Some(0.001),
+        "extent_z",
+        [text("none"), heights()[0].clone()],
+        bounded((0.0, 0.0), both),
+    );
+    assert_eq!(gone.0.len(), 1);
+}
+
+/// #554: either end of a distance may move by the tolerance, so within twice
+/// that it is unchanged, whatever the bodies' surfaces show. Areas between
+/// bodies, and lengths that are no distance, have no such bound.
+#[test]
+fn a_distance_is_unchanged_within_twice_the_length_tolerance() {
+    let length = |value: f64| PropertyValue::Quantity {
+        value,
+        dimension: axioval_ir::QuantityDimension::Length,
+    };
+    let between = |lower: f64, upper: f64| PropertyValue::Measured {
+        lower,
+        upper,
+        dimension: Some(axioval_ir::QuantityDimension::Length),
+    };
+    let elsewhere = || bounded((0.5, 0.5), (true, true));
+    for (name, tolerance, values, changed, open) in [
+        (
+            "clear_height",
+            Some(0.001),
+            [length(2.5), length(2.502)],
+            0,
+            0,
+        ),
+        (
+            "Distance;to=wall",
+            Some(0.001),
+            [length(2.5), length(2.502)],
+            0,
+            0,
+        ),
+        (
+            "clear_height",
+            Some(0.001),
+            [length(2.5), length(2.5021)],
+            1,
+            0,
+        ),
+        ("clear_height", None, [length(2.5), length(2.502)], 1, 0),
+        ("perimeter", Some(0.001), [length(2.5), length(2.502)], 1, 0),
+        // Every value the bounds allow lies within it, or not.
+        (
+            "clear_height",
+            Some(0.001),
+            [between(2.5, 2.501), between(2.5, 2.502)],
+            0,
+            0,
+        ),
+        (
+            "clear_height",
+            Some(0.001),
+            [between(2.5, 2.501), between(2.5, 2.503)],
+            0,
+            1,
+        ),
+    ] {
+        let judged = compare_measured_within(tolerance, name, values.clone(), elsewhere());
+        assert_eq!(
+            (judged.0.len(), judged.1.len()),
+            (changed, open),
+            "{name} {values:?}"
+        );
     }
 }

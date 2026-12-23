@@ -650,6 +650,35 @@ impl AxiolidProximityService {
             }))
     }
 
+    /// The certified distance between two bodies whose meshes are exact.
+    fn mesh_surface_distance(
+        request: &SurfaceDistanceRequest,
+        subject: &Body<'_>,
+    ) -> Result<SurfaceDistanceEvidence, ProximityError> {
+        let counterpart = counterpart_mesh(request.counterpart());
+        let measured = axiolid_measure::hausdorff_distance(
+            subject.mesh,
+            &counterpart,
+            request.accuracy_metres(),
+        )
+        .map_err(|_| ProximityError::InvalidMeasurement)?;
+        SurfaceDistanceEvidence::try_new(
+            request.clone(),
+            directed(&measured.forward)?,
+            directed(&measured.backward)?,
+            Evidence {
+                source: request.subject().source.clone(),
+                locator: format!(
+                    "axiolid:hausdorff:{}:{}",
+                    request.subject(),
+                    request.counterpart().object()
+                ),
+                exact: true,
+                witness: None,
+            },
+        )
+    }
+
     /// The certified Hausdorff distance between the subject's exact boundary
     /// and the counterpart's, when both have one this kernel reads.
     ///
@@ -2979,7 +3008,10 @@ impl ProximityService for AxiolidProximityService {
     /// exact boundary, between the boundaries (`one_sided_boundary_hausdorff_with_budget` each way,
     /// [`axioval_engine::SurfaceBasis::ExactBoundary`]) whatever the meshes'
     /// fidelity; otherwise, or where the kernel refuses the boundaries, between the
-    /// meshes (`hausdorff_distance`). A tessellation bounds its true
+    /// meshes (`hausdorff_distance`). Between nearly coincident plane faces
+    /// the refinement of the boundaries may run out and leave a wide
+    /// interval; where both meshes are the exact bodies, their distance is as
+    /// sound and is taken if narrower. A tessellation bounds its true
     /// surface's distance from the mesh one way only, so a mesh distance
     /// with either side tessellated refuses rather than widen an
     /// uncertified interval.
@@ -2988,36 +3020,25 @@ impl ProximityService for AxiolidProximityService {
         request: &SurfaceDistanceRequest,
     ) -> Result<SurfaceDistanceEvidence, ProximityError> {
         let subject = self.body(request.subject())?;
-        if let Some(measured) = self.boundary_surface_distance(request)? {
-            return Ok(measured);
+        let meshes = self.fidelity(request.subject())?.is_exact()
+            && request.counterpart().fidelity().is_exact();
+        let width = |measured: &SurfaceDistanceEvidence| {
+            measured.distance().upper_metres() - measured.distance().lower_metres()
+        };
+        let Some(boundary) = self.boundary_surface_distance(request)? else {
+            return if meshes {
+                Self::mesh_surface_distance(request, &subject)
+            } else {
+                Err(ProximityError::EvidenceFidelityMismatch)
+            };
+        };
+        if !meshes || width(&boundary) <= request.accuracy_metres() {
+            return Ok(boundary);
         }
-        if !self.fidelity(request.subject())?.is_exact()
-            || !request.counterpart().fidelity().is_exact()
-        {
-            return Err(ProximityError::EvidenceFidelityMismatch);
-        }
-        let counterpart = counterpart_mesh(request.counterpart());
-        let measured = axiolid_measure::hausdorff_distance(
-            subject.mesh,
-            &counterpart,
-            request.accuracy_metres(),
-        )
-        .map_err(|_| ProximityError::InvalidMeasurement)?;
-        SurfaceDistanceEvidence::try_new(
-            request.clone(),
-            directed(&measured.forward)?,
-            directed(&measured.backward)?,
-            Evidence {
-                source: request.subject().source.clone(),
-                locator: format!(
-                    "axiolid:hausdorff:{}:{}",
-                    request.subject(),
-                    request.counterpart().object()
-                ),
-                exact: true,
-                witness: None,
-            },
-        )
+        Ok(Self::mesh_surface_distance(request, &subject)
+            .ok()
+            .filter(|meshed| width(meshed) < width(&boundary))
+            .unwrap_or(boundary))
     }
 
     fn measure_proximity(

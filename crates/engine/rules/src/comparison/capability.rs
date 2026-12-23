@@ -43,7 +43,8 @@ use crate::support::{Parameters, PropertyRef, Unavailable, invalid};
 /// `properties`, the `property_sets` (or, with `all_property_sets`, every
 /// set) listed through property enumeration, and, when asked, the related
 /// objects per relationship kind (`compare_relationships`), placement,
-/// geometry and coordinate systems within `length_tolerance` (metres) and
+/// geometry, measured values and coordinate systems within
+/// `length_tolerance` (metres) and
 /// `angle_tolerance` (degrees). Geometry compares bounds, or with
 /// `geometry: mesh` the certified distance between the two surfaces within
 /// `tolerance_metres`.
@@ -200,6 +201,7 @@ impl<'a> Declaration<'a> {
                 .to_radians(),
         )
         .map_err(|error| invalid(error.to_string()))?;
+        request = request.with_measured_tolerance(tolerance);
         if parameters.boolean("compare_placement")?.unwrap_or(false) {
             request = request.with_placement(tolerance);
         }

@@ -112,17 +112,33 @@ Values are compared exactly, except that a value equals itself (NaN included)
 and the two zeros are equal, and that a value measured from geometry
 (`axioval:measured`) equals one within the rounding of its coordinates (see
 [What exact evidence means](./derived.md#what-exact-evidence-means)), so a
-re-export differing in the last digits changes none. A re-export rounded more
-coarsely, to the micrometre say, states other coordinates, and exact measures
-of it have changed by as much.
+re-export differing in the last digits changes none.
 
 A value known only within bounds has changed only where the bounds lie apart.
 Otherwise the true value may have moved within them or not, even where both
 revisions state the same bounds, so the property is not compared, and both
-bounds are named. It is unchanged where it is a measure of the body alone
-(`extent_x`, `extent_y`, `extent_z`, `bottom`, `top`, `area`, `volume`) and
-the certified surface distance shows the two bodies to be the same, as
-between two [exact boundaries](#exact-boundaries).
+bounds are named.
+
+Values measured from geometry are compared within the length tolerance
+(`length_tolerance` of the rule, `--length-tolerance` of `axioval compare`,
+`ComparisonRequest::with_measured_tolerance`):
+
+- **Measures of the body alone** (`extent_x`, `extent_y`, `extent_z`,
+  `bottom`, `top`, `area`, `volume`) are unchanged where the certified surface
+  distance between the two bodies is within the tolerance: it is the same
+  body, whatever its area and volume come to. The least tolerance is 1 nm, so
+  two [exact boundaries](#exact-boundaries) of an unchanged body settle its
+  measures without one stated.
+- **Distances and clearances** (`distance`, `clear_height`, `clear_width`,
+  `headroom`, `cover`, `sill_height` and their like) are unchanged within
+  twice the tolerance, since the surface at either end may move by it.
+- **Anything else**, such as a perimeter or an area between bodies, and a body
+  whose surface distance is not certified, is compared as above.
+
+So a change smaller than the tolerance is not reported by its measures
+either. Without a tolerance a re-export rounded more coarsely, to the
+micrometre say, states other coordinates, and exact measures of it have
+changed by as much.
 
 ### Relationship kinds
 
@@ -267,7 +283,10 @@ boundary differs by …`, with the witness as
 `comparison:witness:boundary:…` and both boundaries cited as exact
 evidence, `comparison:exact-boundary:<object>` on each side's source. A
 service that cannot read the counterpart's boundary, or whose kernel
-refuses the pair, measures the meshes as above. So does a boundary the
+refuses the pair, measures the meshes as above. So does one whose
+boundary distance comes back wider than asked, as between nearly coincident
+plane faces, where both meshes are the exact bodies and their distance is
+known more closely. So does a boundary the
 Axiolid service built from operands its kernel moved within a tolerance
 (an opening flush with a turned wall's face): it is not exactly the
 model's surface. A wall less its openings or clipped by its roof that the
@@ -386,7 +405,7 @@ declaration.
 | `compare_placement`, `compare_geometry`, `compare_coordinate_systems` | `boolean` | The spatial facets, as above. |
 | `compare_timestamps` | `boolean` | The header timestamps, as above. |
 | `compare_relationships` | `boolean` | The related objects per [relationship kind](#relationship-kinds). |
-| `length_tolerance` | `number` | Metres; default 0. |
+| `length_tolerance` | `number` | Metres; default 0. Measured values are compared within it too ([Semantic facets](#semantic-facets)). |
 | `angle_tolerance` | `number` | Degrees; default 0. |
 | `geometry` | `string` | Compares geometry in this mode: `bounds` (as `compare_geometry`, within `length_tolerance`) or `mesh` (the certified surface distance, see [Mesh](#mesh)). Contradicting `compare_geometry: false` is an invalid declaration. |
 | `tolerance_metres` | `number` | Required with `geometry: mesh`, and only with it: the largest surface distance that counts as unchanged. |

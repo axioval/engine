@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use std::sync::Arc;
 
-use axioval_engine::comparison::SURFACE_ROUNDING;
+use axioval_engine::comparison::{Order, SURFACE_ROUNDING, Tolerance, numbers};
 use axioval_engine::expression::from_geometry;
 use axioval_engine::{
     ClassificationServiceHandle, CoordinateFrame, CoordinateSystemServiceHandle, MetricDirection,
@@ -17,7 +17,7 @@ use axioval_engine::{
 use axioval_ir::{
     DateTime, MEASURED_AREA, MEASURED_BOTTOM, MEASURED_EXTENT_X, MEASURED_EXTENT_Y,
     MEASURED_EXTENT_Z, MEASURED_TOP, MEASURED_VOLUME, Object, ObjectId, Property, PropertyValue,
-    SourceId,
+    QuantityDimension, SourceId,
 };
 
 use super::{
@@ -26,7 +26,7 @@ use super::{
 };
 use crate::body_facts::BodyFacts;
 use crate::selection::{NameSpec, enumerate};
-use crate::support::{PropertyRef, display, resolve};
+use crate::support::{PropertyRef, display, number_bounds, resolve};
 use crate::value_classes::same;
 
 /// Where a revision's classification statements come from.
@@ -319,8 +319,12 @@ impl Pair<'_, '_> {
     /// from geometry within the rounding of their coordinates (#369). One
     /// known only within bounds has changed only where the bounds lie apart
     /// (#554). Else it may have moved within them, however alike they read,
-    /// and is not compared, unless it is a value of the body alone and the
-    /// body is shown to be the same.
+    /// and is not compared.
+    ///
+    /// Within the request's tolerance for measured values
+    /// ([`ComparisonRequest::with_measured_tolerance`]) nothing has changed:
+    /// a value of the body alone where the body is shown to be the same, and
+    /// a length between two surfaces within twice the tolerance.
     fn property(
         &mut self,
         property: &ComparedProperty,
@@ -328,15 +332,22 @@ impl Pair<'_, '_> {
         (base, revised): (&Object, &Object),
     ) {
         let geometry = from_geometry(property.property_set(), property.name());
-        match same([old, new], same_optional(old, new), geometry) {
-            Some(true) => {}
-            Some(false) => self.differ(Difference::Property {
+        let same = same([old, new], same_optional(old, new), geometry);
+        if same == Some(true) {
+            return;
+        }
+        if geometry
+            && let (Some(old), Some(new)) = (old, new)
+            && self.within_tolerance(property.name(), [old, new], same, (base, revised))
+        {
+            return;
+        }
+        match same {
+            Some(_) => self.differ(Difference::Property {
                 property: property.clone(),
                 base: old.cloned(),
                 revised: new.cloned(),
             }),
-            None if geometry && of_body_alone(property.name()) && self.same_body(base, revised) => {
-            }
             None => self.unresolved(
                 Facet::Property,
                 property.to_string(),
@@ -350,13 +361,48 @@ impl Pair<'_, '_> {
         }
     }
 
+    /// Whether two values of the measure `name`, `same` by themselves or
+    /// not, are one within the request's tolerance for measured values.
+    fn within_tolerance(
+        &mut self,
+        name: &str,
+        [old, new]: [&PropertyValue; 2],
+        same: Option<bool>,
+        (base, revised): (&Object, &Object),
+    ) -> bool {
+        let tolerance = self.request.measured_length;
+        let (Some((a, b, held)), Some((c, d, dimension))) =
+            (number_bounds(old), number_bounds(new))
+        else {
+            return false;
+        };
+        if held != dimension {
+            return false;
+        }
+        if of_body_alone(name) {
+            // Without a tolerance, bounds lying apart are of two bodies.
+            return (same.is_none() || tolerance > 0.0) && self.same_body(base, revised);
+        }
+        tolerance > 0.0
+            && held == Some(QuantityDimension::Length)
+            && between_surfaces(name)
+            && numbers(
+                Order::Equal,
+                (a, b),
+                (c, d),
+                &Tolerance::new(2.0 * tolerance, 0.0, None),
+            ) == Ok(true)
+    }
+
     /// Whether the two bodies are shown to be one: their certified surface
-    /// distance is no more than the rounding of placed coordinates. Two
-    /// tessellations without exact boundaries show nothing, however alike.
+    /// distance is within the request's tolerance for measured values, at
+    /// least the rounding of placed coordinates. Two tessellations without
+    /// exact boundaries show nothing, however alike.
     fn same_body(&mut self, base: &Object, revised: &Object) -> bool {
         if let Some(known) = self.one_body {
             return known;
         }
+        let tolerance = self.request.measured_length.max(SURFACE_ROUNDING);
         let services = (
             self.base.context.services.get::<ProximityServiceHandle>(),
             self.revised
@@ -371,11 +417,11 @@ impl Pair<'_, '_> {
                     SurfaceDistanceRequest::try_new(
                         base.id.clone(),
                         Arc::new(surface),
-                        SURFACE_ROUNDING,
+                        mesh_accuracy(tolerance),
                     )
                 })
                 .and_then(|request| before.measure_surface_distance(&request))
-                .is_ok_and(|measured| measured.distance().upper_metres() <= SURFACE_ROUNDING)
+                .is_ok_and(|measured| measured.distance().upper_metres() <= tolerance)
         } else {
             false
         };
@@ -1185,6 +1231,39 @@ fn of_body_alone(name: &str) -> bool {
     .any(|known| known.eq_ignore_ascii_case(name))
 }
 
+/// Whether the measured value `name` is a length between two surfaces, or
+/// from one to a level or line: a distance, a gap, a clearance. Each surface
+/// may move by the tolerance, so the length by twice that.
+fn between_surfaces(name: &str) -> bool {
+    let name = name.split(';').next().unwrap_or(name);
+    BETWEEN_SURFACES
+        .iter()
+        .any(|known| known.eq_ignore_ascii_case(name))
+}
+
+const BETWEEN_SURFACES: [&str; 20] = [
+    "above_terrain",
+    "bottom_above_level",
+    "centre_line_distance",
+    "clear_height",
+    "clear_width",
+    "clearance_below",
+    "contact_gap",
+    "cover",
+    "distance",
+    "distance_to_feature",
+    "headroom",
+    "height_above_surface",
+    "landing_clear_width",
+    "shelf_clear_height",
+    "sill_height",
+    "space_height",
+    "stack_distance",
+    "threshold_step",
+    "well_gap",
+    "zone_distance",
+];
+
 /// Value equality in which a value equals itself, NaN included, and the two
 /// zeros are equal: a comparison must not report a property as changed
 /// against its own unchanged value.
@@ -1258,5 +1337,23 @@ pub(super) fn matched<'a>(
         differences: pair.outcome.differences,
         unresolved: pair.outcome.unresolved,
         undetermined: pair.outcome.undetermined,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use axioval_ir::QuantityDimension;
+    use axioval_ir::measured::{MEASURED_VALUES, MeasuredExactness};
+
+    use super::BETWEEN_SURFACES;
+
+    #[test]
+    fn every_length_between_surfaces_is_a_measured_length() {
+        for name in BETWEEN_SURFACES {
+            let known = MEASURED_VALUES.iter().find(|value| value.name == name);
+            let known = known.unwrap_or_else(|| panic!("`{name}` is no measured value"));
+            assert_eq!(known.dimension, Some(QuantityDimension::Length), "{name}");
+            assert_eq!(known.exactness, MeasuredExactness::Measured, "{name}");
+        }
     }
 }

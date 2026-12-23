@@ -248,13 +248,22 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- The surface distance between two exactly meshed bodies is taken between the
+  meshes where that between their exact boundaries comes back wider: a wall
+  moved by less than a micrometre was known to lie only within 0.16 m of its
+  other revision, which left `geometry: mesh` undetermined
+  ([#554](https://github.com/axioval/engine/issues/554)).
 - `model-comparison` and `compare_sessions` compare measured values by their
   bounds. A value known only within bounds has changed only where the bounds
   lie apart: overlapping ones were reported as a change, and equal ones passed
   as unchanged. Now the property is not compared, naming both, unless the
   certified surface distance shows the two bodies to be the same. Exact
   values within the rounding of their coordinates are no change, so a
-  re-export differing in the last digits reports none
+  re-export differing in the last digits reports none. The length tolerance
+  (`length_tolerance`, `--length-tolerance`, the new
+  `ComparisonRequest::with_measured_tolerance`) applies to measured values
+  too: a body whose certified surface distance is within it keeps its own
+  measures, and a distance or clearance is unchanged within twice it
   ([#554](https://github.com/axioval/engine/issues/554)).
 - `light-well` cites a gap between two spaces as exact evidence only where
   every space of the well is measured exactly: that no other space lies

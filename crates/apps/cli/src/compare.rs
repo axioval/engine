@@ -160,6 +160,7 @@ pub fn compare(mut args: CompareArgs) -> Result<Outcome, Box<dyn Error>> {
     let mut request = ComparisonRequest::new(IFC_GLOBAL_ID)?
         .with_relationships()
         .with_placement(tolerance)
+        .with_measured_tolerance(tolerance)
         .with_coordinate_systems(tolerance);
     if args.geometry {
         request = if args.geometry_mode == "mesh" {

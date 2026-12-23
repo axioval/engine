@@ -24166,7 +24166,7 @@ fn turned_wall_and_column(first: u32, decimals: usize, height: f64) -> String {
 
 /// The measured values that changed, and those left open, between
 /// [`turned_wall_and_column`] written in full and the revision `after`.
-fn measured_changes(name: &str, after: (usize, f64)) -> [Vec<String>; 2] {
+fn measured_changes(name: &str, after: (usize, f64), tolerance: Option<f64>) -> [Vec<String>; 2] {
     let case = Case::new(name);
     case.write("base.ifc", &turned_wall_and_column(100, 15, 3.0));
     case.write(
@@ -24180,18 +24180,22 @@ fn measured_changes(name: &str, after: (usize, f64)) -> [Vec<String>; 2] {
         json!({"property_set": {"type": "string", "value": "axioval:measured"},
                "property": {"type": "string", "value": name}})
     });
+    let mut parameters = json!({
+        "base": {"type": "string", "value": "base"},
+        "revised": {"type": "string", "value": "revised"},
+        "identity_scheme": {"type": "string", "value": "ifc-globalid"},
+        "properties": {"type": "table", "value": rows},
+    });
+    if let Some(tolerance) = tolerance {
+        parameters["length_tolerance"] = json!({"type": "number", "value": tolerance});
+    }
     let (output, result) = case.geometry_rule_over(
         &["base.ifc:base", "revised.ifc:revised"],
         &[("wall", "IfcWall")],
         "axioval:capability.model-comparison",
         &registry_signature("axioval:capability.model-comparison"),
         entity("wall"),
-        json!({
-            "base": {"type": "string", "value": "base"},
-            "revised": {"type": "string", "value": "revised"},
-            "identity_scheme": {"type": "string", "value": "ifc-globalid"},
-            "properties": {"type": "table", "value": rows},
-        }),
+        parameters,
     );
     assert!(result["report"].is_object(), "{}", stderr(&output));
     ["findings", "not_evaluated"].map(|list| {
@@ -24211,14 +24215,25 @@ fn measured_changes(name: &str, after: (usize, f64)) -> [Vec<String>; 2] {
 #[test]
 fn a_re_export_rounded_differently_changes_no_measured_value() {
     let none: [Vec<String>; 2] = Default::default();
-    assert_eq!(measured_changes("measured-re-export", (10, 3.0)), none);
+    assert_eq!(
+        measured_changes("measured-re-export", (10, 3.0), None),
+        none
+    );
+    // Rounded to the micrometre, the coordinates state another wall: the
+    // same within a tolerance.
+    let [changed, _] = measured_changes("measured-micrometre", (6, 3.0), None);
+    assert_eq!(changed.len(), 1, "{changed:?}");
+    assert_eq!(
+        measured_changes("measured-tolerated", (6, 3.0), Some(1e-5)),
+        none
+    );
 }
 
 /// #554: bounds that lie apart are a change; the round column's other
 /// measures, of a body that is no longer the same, are left open.
 #[test]
 fn a_measured_value_whose_bounds_lie_apart_has_changed() {
-    let [changed, open] = measured_changes("measured-taller", (10, 3.2));
+    let [changed, open] = measured_changes("measured-taller", (10, 3.2), Some(1e-5));
     assert_eq!(changed.len(), 2, "{changed:?}");
     for message in &changed {
         for name in ["extent_z", "top", "volume"] {

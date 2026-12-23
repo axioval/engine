@@ -296,6 +296,7 @@ pub struct ComparisonRequest {
     geometry: Option<ComparisonTolerance>,
     geometry_mode: GeometryMode,
     coordinate_systems: Option<ComparisonTolerance>,
+    measured_length: f64,
 }
 
 impl ComparisonRequest {
@@ -334,6 +335,7 @@ impl ComparisonRequest {
             geometry: None,
             geometry_mode: GeometryMode::Bounds,
             coordinate_systems: None,
+            measured_length: 0.0,
         })
     }
 
@@ -425,6 +427,22 @@ impl ComparisonRequest {
     pub fn with_mesh_geometry(mut self, tolerance: ComparisonTolerance) -> Self {
         self.geometry = Some(tolerance);
         self.geometry_mode = GeometryMode::Mesh;
+        self
+    }
+
+    /// Counts a change of the values measured from geometry
+    /// (`axioval:measured`) within the length tolerance as none.
+    ///
+    /// A body whose certified surface distance to its other revision is
+    /// within the tolerance is the same body, and so are the measures of it
+    /// alone: its world extents, bottom, top, area and volume. A distance or
+    /// clearance is unchanged within twice the tolerance, since the surface
+    /// at either end may have moved by it. A change smaller than the
+    /// tolerance is therefore not reported by its measures either. Without
+    /// this, only the rounding of placed coordinates is allowed.
+    #[must_use]
+    pub fn with_measured_tolerance(mut self, tolerance: ComparisonTolerance) -> Self {
+        self.measured_length = tolerance.length_metres;
         self
     }
 

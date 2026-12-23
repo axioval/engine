@@ -1287,7 +1287,9 @@ Compared facets:
   usage error (status 2).
 
 A length differs when it exceeds `--length-tolerance` (default 0.005 m) and an
-angle when it exceeds `--angle-tolerance` (default 0.01°). The length default
+angle when it exceeds `--angle-tolerance` (default 0.01°). Values
+measured from geometry and named with `--property` are compared within the
+length tolerance too ([Model comparison](./comparison.md#semantic-facets)). The length default
 is above twice the 1 mm chord deviation of a tessellated body, so an unchanged
 curved body is provably unchanged. A tessellated difference straddling the
 tolerance is undetermined, never rounded to changed or unchanged. A negative

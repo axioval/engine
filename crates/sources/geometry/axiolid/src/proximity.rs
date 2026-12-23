@@ -295,7 +295,7 @@ impl AxiolidProximityService {
             return Err(ProximityError::Refused(OPEN_SURFACE));
         }
         let deviation = self.fidelity(object)?.deviation_metres();
-        let whole = enclosed_volume(body.mesh).map(|volume| (volume.lower, volume.upper));
+        let whole = body.enclosed().map(|volume| (volume.lower, volume.upper));
         let shells = self.shells_of(object);
         let enclosed = match (whole, shells.as_deref()) {
             (Ok(_), Some(shells)) if shells.nested() => shells.enclosed().ok_or(
@@ -1211,6 +1211,15 @@ impl std::ops::Deref for Body<'_> {
 }
 
 impl Body<'_> {
+    /// The volume its mesh encloses, measured once for all its pairs, or why
+    /// the volume kernel refuses it, whole or against any other.
+    fn enclosed(&self) -> Result<axiolid_inspect::VolumeInterval, axiolid_inspect::OverlapError> {
+        *self
+            .indexed
+            .enclosed
+            .get_or_init(|| enclosed_volume(self.mesh))
+    }
+
     /// The body's winding number, taken without its zero-area triangles.
     pub(crate) fn winding(&self) -> Result<Winding<'_>, ProximityError> {
         match &self.surface {
@@ -1255,7 +1264,7 @@ fn union_of<'a>(
     if let Some(shells) = shells {
         return Some(shells.union());
     }
-    let volume = enclosed_volume(body.mesh).ok()?;
+    let volume = body.enclosed().ok()?;
     Some(shells::Union {
         solids: vec![shells::Solid {
             mesh: body.mesh,
@@ -2364,8 +2373,8 @@ fn intersection(
     if !subject.solid || !counterpart.solid {
         return None;
     }
-    let own = |body: &Body<'_>| enclosed_volume(body.mesh).ok();
-    let (subject_volume, counterpart_volume) = (own(subject)?, own(counterpart)?);
+    let (subject_volume, counterpart_volume) =
+        (subject.enclosed().ok()?, counterpart.enclosed().ok()?);
     let shared = if disjoint {
         axiolid_inspect::VolumeInterval {
             lower: 0.0,

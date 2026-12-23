@@ -9,9 +9,10 @@
 //! adapter's kinds keep ([`crate::derivations::keep_bytes`]).
 
 use std::any::TypeId;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use axiolid_core::Tolerance;
+use axiolid_inspect::{OverlapError, VolumeInterval};
 use axiolid_mesh::{TriMesh, audit_mesh};
 use axioval_engine::{
     Bounds3, ContactServiceHandle, DerivationError, DerivationKind, DerivationStore,
@@ -24,7 +25,8 @@ use super::enclosure::Pieces;
 use super::zero_area::Surface;
 use super::{ANGULAR_TOLERANCE, Indexed, LINEAR_TOLERANCE, triangle_box};
 use crate::derivations::{
-    self, AXIOLID_CORE, AXIOLID_MEASURE, AXIOLID_MESH, AXIOLID_SPATIAL, OverGeometry,
+    self, AXIOLID_CORE, AXIOLID_INSPECT, AXIOLID_MEASURE, AXIOLID_MESH, AXIOLID_SPATIAL,
+    OverGeometry,
 };
 use crate::geometry::{AxiolidGeometry, Triangle, triangles};
 
@@ -41,6 +43,9 @@ pub(crate) struct IndexedBody {
     /// The connected pieces of its surface, split when a pair asks whether
     /// one of them lies inside another body.
     pub(super) pieces: Pieces,
+    /// The certified volume its mesh encloses, or why the volume kernel
+    /// refuses it, measured when a pair first asks.
+    pub(super) enclosed: OnceLock<Result<VolumeInterval, OverlapError>>,
 }
 
 /// Everything a body's index is built from (#439): the geometry (by
@@ -136,6 +141,7 @@ impl BodyKey {
             solid,
             surface,
             pieces: Pieces::default(),
+            enclosed: OnceLock::new(),
         }))
     }
 }
@@ -153,7 +159,13 @@ impl DerivationKind for IndexedBodies {
     /// the zero-area surface or the hierarchy changing what they return.
     const VERSION: DerivationVersion = DerivationVersion::new(
         1,
-        &[AXIOLID_CORE, AXIOLID_MEASURE, AXIOLID_MESH, AXIOLID_SPATIAL],
+        &[
+            AXIOLID_CORE,
+            AXIOLID_INSPECT,
+            AXIOLID_MEASURE,
+            AXIOLID_MESH,
+            AXIOLID_SPATIAL,
+        ],
     );
     type Key = BodyKey;
     /// A body that cannot be measured is refused alike for every pair.

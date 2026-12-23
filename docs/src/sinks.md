@@ -47,7 +47,10 @@ with `categories` is labelled `Category: <outermost> / ... / <innermost>`
 next, before its location's `Storey:` and `Space:` labels.
 
 Every topic's description repeats the message, the rule, the source-qualified
-object ids and each evidence locator with its exactness.
+object ids and each evidence locator with its exactness. It lists the first 20
+related objects, pieces of evidence and witnesses (`Options::cited`, the CLI's
+`--cited`), evidence about the subject itself first, and counts the rest:
+`Evidence: and 1480 more, 2 of them not exact`.
 
 **Report tables are not exported.** A table of measured values (see
 [Tables](./ir.md#tables)) is not an issue, so it writes no topic; a report
@@ -61,7 +64,12 @@ turns them off explicitly.
 IFC adapter attaches. The subject comes first, then related objects. An
 object without the alias cannot be selected: its topic is still written, and
 it is listed in `Export::unanchored`. A viewpoint never selects related
-objects alone, because it would point the reviewer at the wrong element.
+objects alone, because it would point the reviewer at the wrong element. It
+shows the subject and at most the first 100 related objects with a GlobalId
+(`Options::viewed`, `VIEWED`; the CLI's `--bcf-viewed`): these are selected,
+coloured, isolated and framed, and the description says how many are not,
+`Viewpoint: shows 100 of the related objects, not the other 1399`. A finding
+citing no more is written as before.
 
 **Resource objects are never components.** A finding about a resource object
 (an IFC material, a relationship; see `Report::resources`) keeps its topic and
@@ -566,8 +574,8 @@ headers repeated and rows kept whole. The page is written in time and size
 linear in the outcomes: 30,000 make about 7 MB. A finding lists the first 20
 related objects and pieces of evidence it cites (`Options::cited`), those of
 the subject itself first, and counts the rest: `and 1711 more, 2 of them not
-exact`. Without that, a value shared by 1,700 objects makes 1,700 findings
-citing 1,700 objects each. The JSON result holds them all.
+exact`. The JSON result holds all a finding cites; how to find the whole of a
+[large group](./capabilities.md#large-groups) from it is the rule's contract.
 
 **Language.** The sink's own words are English, all in one module
 (`labels.rs`); a report's texts are copied as stated.

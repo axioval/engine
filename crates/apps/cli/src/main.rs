@@ -679,8 +679,8 @@ struct OutputArgs {
     #[arg(long, value_name = "TEXT", requires = "html")]
     html_date: Option<String>,
     /// How many of the objects a finding relates its subject to, and of its
-    /// pieces of evidence, `--html` and `--xlsx` list; the rest is counted.
-    /// The JSON result holds all of them.
+    /// pieces of evidence, `--html`, `--xlsx` and `--bcf` list; the rest is
+    /// counted. The JSON result holds all a finding cites.
     #[arg(long, value_name = "N", default_value_t = CITED)]
     cited: usize,
     /// How the HTML report lists the outcomes that were not evaluated. Their
@@ -767,6 +767,16 @@ struct BcfViewArgs {
     /// description. Findings without one are framed as before.
     #[arg(long = "bcf-frame-witness", requires = "issues")]
     frame_witness: bool,
+    /// How many of the objects a finding relates its subject to each BCF
+    /// viewpoint selects, colours, isolates and frames, beside the subject
+    /// itself; the description counts the rest.
+    #[arg(
+        long = "bcf-viewed",
+        value_name = "N",
+        default_value_t = bcf::VIEWED,
+        requires = "issues"
+    )]
+    viewed: usize,
     /// Add a PNG snapshot to each BCF viewpoint with a camera, rendered
     /// from the meshed bodies. Illustrative, never evidence: every topic
     /// with one says so. Needs `--geometry`.
@@ -2424,6 +2434,8 @@ fn issues(
         isolate: args.bcf_view.isolate,
         section_box: args.bcf_view.section_box,
         frame_witness: args.bcf_view.frame_witness,
+        cited: args.cited,
+        viewed: args.bcf_view.viewed,
         locale: args.wording.language(),
         bounds,
         rule_labels: labels,

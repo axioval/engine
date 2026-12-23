@@ -8,7 +8,7 @@
 //! are taken from that one reading.
 
 use axioval_ir::wording::Listed as _;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axioval_engine::{
@@ -21,7 +21,7 @@ use axioval_ir::{Evidence, Object, ObjectId};
 
 use super::{Collected, Config, Member};
 use crate::measured_kinds::{interval, refused};
-use crate::support::{Parameters, Unavailable, invalid};
+use crate::support::{CITED, Parameters, Unavailable, and_more, cites, invalid};
 
 /// Measures the numbers of a rule's selection.
 pub(crate) struct NumberingMeasures;
@@ -82,15 +82,23 @@ fn number(value: f64, locator: String) -> MemberValue {
     MemberValue::Measured(interval((value, value), None, true, locator))
 }
 
-fn objects(members: &[&Member<'_>], own: &ObjectId) -> MemberValue {
-    let objects: BTreeSet<ObjectId> = members
-        .iter()
-        .map(|member| member.object.id.clone())
-        .filter(|object| object != own)
-        .collect();
+/// The objects of `members`, in the order of their ids, the finding on `own`
+/// cites: all where it stands for the `whole` group, else the first few.
+fn objects(members: &[&Member<'_>], own: &ObjectId, whole: bool) -> MemberValue {
     MemberValue::Objects {
-        objects: objects.into_iter().collect(),
+        objects: members
+            .iter()
+            .map(|member| &member.object.id)
+            .filter(|object| *object != own)
+            .take(cites(whole))
+            .cloned()
+            .collect(),
     }
+}
+
+/// Whether everything the numbers of `members` were read from is exact.
+fn all_exact(members: &[&Member<'_>]) -> bool {
+    exact(members.iter().flat_map(|member| &member.evidence))
 }
 
 /// Every object's items: why its number cannot be read, its prefix's lead
@@ -170,12 +178,29 @@ fn measure(
                     .flatten();
                 let prefixes = by_prefix
                     .iter()
+                    .take(CITED)
                     .map(|(prefix, members)| {
                         message!("{prefix} ({members})", prefix, members = members.len())
                     })
                     .collect::<Vec<_>>()
                     .listed(", ");
-                let everyone: Vec<&Member<'_>> = by_prefix.values().flatten().copied().collect();
+                let prefixes = and_more(prefixes, by_prefix.len().saturating_sub(CITED));
+                let mut everyone: Vec<&Member<'_>> =
+                    by_prefix.values().flatten().copied().collect();
+                everyone.sort_by_key(|member| &member.object.id);
+                // Whom each finding cites, and the first object with one,
+                // whose finding cites them all.
+                let (cited, first) = match predominant {
+                    Some((held, holders)) => (
+                        holders,
+                        everyone
+                            .iter()
+                            .find(|member| !member.digits.starts_with(held)),
+                    ),
+                    None => (&everyone, everyone.first()),
+                };
+                let first = first.map(|member| &member.object.id);
+                let cited_exact = all_exact(cited);
                 for (prefix, members) in &by_prefix {
                     // How far its prefix leads every other, beyond what the
                     // objects not read could shift: at least one, it
@@ -189,44 +214,30 @@ fn measure(
                     #[allow(clippy::cast_precision_loss)]
                     let lead = members.len() as f64 - others as f64 - undecided as f64;
                     for member in members {
-                        let (departs, related): (String, &[&Member<'_>]) = match predominant {
-                            Some((held, holders)) => (
-                                message!(
-                                    "{property} {member} does not start with {held}, the prefix of {holders} other object(s)",
-                                    property,
-                                    member = member.shown,
-                                    held,
-                                    holders = holders.len()
-                                ),
-                                holders,
+                        let departs = match predominant {
+                            Some((held, holders)) => message!(
+                                "{property} {member} does not start with {held}, the prefix of {holders} other object(s)",
+                                property,
+                                member = member.shown,
+                                held,
+                                holders = holders.len()
                             ),
-                            None => (
-                                message!(
-                                    "{property} {member}: its scope mixes the prefixes {prefixes}",
-                                    property,
-                                    member = member.shown,
-                                    prefixes
-                                ),
-                                &everyone,
+                            None => message!(
+                                "{property} {member}: its scope mixes the prefixes {prefixes}",
+                                property,
+                                member = member.shown,
+                                prefixes
                             ),
                         };
-                        let exact = exact(
-                            member
-                                .evidence
-                                .iter()
-                                .chain(related.iter().flat_map(|other| other.evidence.iter())),
-                        );
+                        let own = &member.object.id;
                         push(
-                            &member.object.id,
-                            exact,
+                            own,
+                            cited_exact && exact(&member.evidence),
                             vec![
                                 ("prefixed", truth(true)),
-                                (
-                                    "lead",
-                                    number(lead, format!("{LIST}:{}:lead", member.object.id)),
-                                ),
+                                ("lead", number(lead, format!("{LIST}:{own}:lead"))),
                                 ("departs", text(departs)),
-                                ("related", objects(related, &member.object.id)),
+                                ("related", objects(cited, own, first == Some(own))),
                             ],
                         );
                     }
@@ -258,18 +269,13 @@ fn measure(
                     || strays
                         .iter()
                         .any(|number| number.is_none_or(|number| below < number && number < above));
-                for member in *over {
-                    let exact = exact(
-                        member
-                            .evidence
-                            .iter()
-                            .chain(under.iter().flat_map(|other| other.evidence.iter())),
-                    );
+                let under_exact = all_exact(under);
+                for (place, member) in over.iter().enumerate() {
                     #[allow(clippy::cast_precision_loss)]
                     let step = (above - below) as f64;
                     push(
                         &member.object.id,
-                        exact,
+                        under_exact && exact(&member.evidence),
                         vec![
                             ("stepped", truth(true)),
                             (
@@ -280,7 +286,7 @@ fn measure(
                             ("shown", text(member.shown.clone())),
                             ("below", text(below.to_string())),
                             ("missing", text(missing.clone())),
-                            ("related", objects(under, &member.object.id)),
+                            ("related", objects(under, &member.object.id, place == 0)),
                         ],
                     );
                 }

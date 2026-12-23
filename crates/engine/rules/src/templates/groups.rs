@@ -4,6 +4,7 @@
 //! values compared with those of the other objects of its group.
 
 use axioval_ir::wording::Listed as _;
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use axioval_engine::template::{Conformance, Consistent, ConsistentMessages, Unique};
@@ -17,11 +18,11 @@ use super::{Constant, Outcome, Plan, Read, read_values, render};
 use crate::expression_leaves::ObjectLeaves;
 use crate::selection::{Selection, select_shared, selector_matches};
 use crate::support::{
-    Parameters, PropertyRef, bound_label, display, finding, number_bounds, resolve, scope_key,
-    undefined, value_key,
+    Parameters, PropertyRef, bound_label, cites, display, distinct_values, finding, number_bounds,
+    resolve, scope_key, undefined, value_key,
 };
 
-use crate::value_classes::{Class, Near, classes_by, is_measured};
+use crate::value_classes::{Class, Nearest, Others, classes_by, is_measured};
 
 /// An object holding a value: the object, the value, its evidence.
 type Holder<'a> = (&'a Object, PropertyValue, Vec<Evidence>);
@@ -185,11 +186,20 @@ pub(super) fn run(
         }
     }
     let words = (plan, rule, value, unique, suffix.as_str());
-    for group in holders.into_values() {
-        let all: Vec<usize> = (0..group.len()).collect();
-        let near = |at: usize| Near {
-            surely: all.iter().copied().filter(|other| *other != at).collect(),
-            possibly: Vec::new(),
+    for mut group in holders.into_values() {
+        // All share one value: the first, which every other one cites first,
+        // cites them all.
+        group.sort_by(|one, other| one.0.id.cmp(&other.0.id));
+        let all = group.len();
+        let near = |at: usize| Nearest {
+            surely: Others {
+                count: all - 1,
+                first: (0..all)
+                    .filter(|other| *other != at)
+                    .take(cites(at == 0))
+                    .collect(),
+            },
+            possibly: Others::default(),
         };
         report(words, &group, near, &mut evaluation);
     }
@@ -198,32 +208,35 @@ pub(super) fn run(
             .into_iter()
             .map(|(holder, bounds, _)| (holder, bounds))
             .unzip();
-        let found = crate::value_classes::near(&bounds, dimension, tolerance, geometry);
+        let found = crate::value_classes::nearest(&bounds, dimension, tolerance, geometry);
         report(words, &group, |at| found[at].clone(), &mut evaluation);
     }
     evaluation
 }
 
-/// Reports each holder that is `near` another one of its group, relating
+/// Reports each holder that is `near` another one of its group, counting
 /// exactly those: every other one for an equal key, and for numbers compared
-/// pair by pair the ones equal to this holder's own value. One that only may
+/// pair by pair the ones equal to this holder's own value. It relates the
+/// ones `near` lists. One that only may
 /// be is open, naming those it may be.
 fn report(
     (plan, rule, value, unique, suffix): (&Plan<'_>, &CompiledRule, &'static str, &Unique, &str),
     group: &[Holder<'_>],
-    near: impl Fn(usize) -> Near,
+    near: impl Fn(usize) -> Nearest,
     evaluation: &mut CapabilityEvaluation,
 ) {
     for (index, (object, stated, own)) in group.iter().enumerate() {
         let near = near(index);
         let mut read = Read::default();
-        if near.surely.is_empty() {
-            if !near.possibly.is_empty() {
+        if near.surely.count == 0 {
+            if near.possibly.count > 0 {
                 read.stated.insert(value, Some(stated.clone()));
                 read.named.insert(
                     "objects",
                     crate::unique_value::objects(
+                        near.possibly.count,
                         near.possibly
+                            .first
                             .iter()
                             .map(|other| (&group[*other].0.id, &group[*other].1)),
                     ),
@@ -236,17 +249,17 @@ fn report(
             }
             continue;
         }
-        let neighbours: Vec<&Holder<'_>> = near.surely.iter().map(|other| &group[*other]).collect();
+        let cited = near.surely.first.iter().map(|other| &group[*other]);
         let evidence = own
             .iter()
-            .chain(neighbours.iter().flat_map(|(_, _, evidence)| evidence))
+            .chain(cited.clone().flat_map(|(_, _, evidence)| evidence))
             .cloned()
             .collect();
         let related = std::iter::once(object.id.clone())
-            .chain(neighbours.iter().map(|(other, _, _)| other.id.clone()))
+            .chain(cited.map(|(other, _, _)| other.id.clone()))
             .collect();
         read.stated.insert(value, Some(stated.clone()));
-        read.named.insert("others", neighbours.len().to_string());
+        read.named.insert("others", near.surely.count.to_string());
         read.named.insert("tolerance:suffix", suffix.to_owned());
         evaluation.push_finding(finding(
             rule,
@@ -570,6 +583,9 @@ pub(super) fn consistent(
             }
             continue;
         }
+        // The first member and the first one it differs from: between them
+        // they cite the whole group.
+        let mut whole: Option<(&ObjectId, &ObjectId)> = None;
         for member in &members {
             let related: Vec<(&Member<'_>, Option<bool>)> = members
                 .iter()
@@ -592,28 +608,19 @@ pub(super) fn consistent(
                 }
                 others = overlapping;
             }
-            let mut seen = BTreeSet::new();
             // Numbers of one domain are one class under a tolerance; each
             // is still shown.
-            let other_values: Vec<String> = others
-                .iter()
-                .filter(|other| {
-                    seen.insert(if other.span.is_some() {
-                        display(other.stated.as_ref())
-                    } else {
-                        other.class.clone()
-                    })
-                })
-                .map(|other| display(other.stated.as_ref()))
-                .collect();
-            let evidence = member
-                .evidence
-                .iter()
-                .chain(others.iter().flat_map(|other| &other.evidence))
-                .cloned()
-                .collect();
+            let other_values = distinct_values(others.iter().map(|other| {
+                let shown = display(other.stated.as_ref());
+                let class = if other.span.is_some() {
+                    Cow::Owned(shown.clone())
+                } else {
+                    Cow::Borrowed(other.class.as_str())
+                };
+                (class, shown)
+            }));
             let mut read = words.read(shown_key.as_ref(), member);
-            read.named.insert("others", other_values.listed(", "));
+            read.named.insert("others", other_values);
             if open {
                 evaluation.push_object_not_evaluated(
                     member.object.id.clone(),
@@ -622,6 +629,15 @@ pub(super) fn consistent(
                 );
                 continue;
             }
+            let own = &member.object.id;
+            let (first, second) = *whole.get_or_insert_with(|| (own, &others[0].object.id));
+            others.truncate(cites(own == first || own == second));
+            let evidence = member
+                .evidence
+                .iter()
+                .chain(others.iter().flat_map(|other| &other.evidence))
+                .cloned()
+                .collect();
             let message = if shown_key.is_some() {
                 messages.differs
             } else {
@@ -758,10 +774,17 @@ impl Spreading<'_, '_, '_, '_> {
         );
         for &index in &outliers {
             let member = &self.members[index];
-            let others: Vec<&Member<'_>> = self
-                .members
-                .iter()
+            // The first outlier cites the whole group, and every other one
+            // cites it.
+            let first = &self.members[outliers[0]];
+            let others: Vec<&Member<'_>> = std::iter::once(first)
+                .chain(
+                    self.members
+                        .iter()
+                        .filter(|other| other.object.id != first.object.id),
+                )
                 .filter(|other| other.object.id != member.object.id)
+                .take(cites(index == outliers[0]))
                 .collect();
             let evidence = member
                 .evidence

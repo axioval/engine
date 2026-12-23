@@ -13,8 +13,8 @@ use axioval_ir::{Evidence, Object, PropertyValue, QuantityDimension};
 
 use crate::selection::select_objects;
 use crate::support::{
-    Parameters, PropertyRef, Unavailable, display, exact_f64, finding, invalid, number_bounds,
-    resolve, scope_key, undefined, value_key,
+    Parameters, PropertyRef, Unavailable, cites, display, distinct_values, exact_f64, finding,
+    invalid, number_bounds, resolve, scope_key, undefined, value_key,
 };
 use crate::value_classes::{Class, is_measured};
 
@@ -327,6 +327,9 @@ impl RuleCapability for ConsistentValue {
                 }
                 continue;
             }
+            // The first member and the first one it differs from: between them
+            // they cite the whole group.
+            let mut whole = None;
             for member in &members {
                 let of = |verdict: Option<bool>| -> Vec<&Member<'_>> {
                     members
@@ -343,20 +346,16 @@ impl RuleCapability for ConsistentValue {
                         continue;
                     }
                 }
-                let mut seen = BTreeSet::new();
                 // Numbers of one domain are one class under a tolerance;
                 // each is still shown.
-                let other_values: Vec<&str> = others
-                    .iter()
-                    .filter(|other| {
-                        seen.insert(if other.span.is_some() {
-                            other.shown.as_str()
-                        } else {
-                            other.value.as_str()
-                        })
-                    })
-                    .map(|other| other.shown.as_str())
-                    .collect();
+                let other_values = distinct_values(others.iter().map(|other| {
+                    let class = if other.span.is_some() {
+                        other.shown.as_str()
+                    } else {
+                        other.value.as_str()
+                    };
+                    (class, other.shown.as_str())
+                }));
                 if open {
                     let objects = shown_key.as_ref().map_or_else(
                         || format!("objects without {key}"),
@@ -367,13 +366,15 @@ impl RuleCapability for ConsistentValue {
                         NotEvaluatedReason::IncompleteEvidence,
                         format!(
                             "consistent-value: {value} is {}, which may or may not be the value \
-                             of the other {objects}: {}",
-                            member.shown,
-                            other_values.join(", ")
+                             of the other {objects}: {other_values}",
+                            member.shown
                         ),
                     );
                     continue;
                 }
+                let own = &member.object.id;
+                let (first, second) = *whole.get_or_insert((own, &others[0].object.id));
+                others.truncate(cites(own == first || own == second));
                 let mut evidence = member.evidence.clone();
                 evidence.extend(
                     others
@@ -385,15 +386,13 @@ impl RuleCapability for ConsistentValue {
                     &member.object.id,
                     match &shown_key {
                         Some(shown_key) => format!(
-                            "{value} is {} where other objects with {key} {shown_key} have {}",
-                            member.shown,
-                            other_values.join(", ")
+                            "{value} is {} where other objects with {key} {shown_key} have {other_values}",
+                            member.shown
                         ),
                         None => format!(
                             "{key} has no value, and {value} is {} where other objects \
-                             without {key} have {}",
-                            member.shown,
-                            other_values.join(", ")
+                             without {key} have {other_values}",
+                            member.shown
                         ),
                     },
                     evidence,
@@ -542,10 +541,16 @@ impl SpreadGroup<'_, '_> {
         let value = self.names.value;
         for &index in outliers {
             let member = &self.members[index];
-            let others: Vec<&Member<'_>> = self
-                .members
-                .iter()
+            let first = &self.members[outliers[0]];
+            let whole = first.object.id == member.object.id;
+            let others: Vec<&Member<'_>> = std::iter::once(first)
+                .chain(
+                    self.members
+                        .iter()
+                        .filter(|other| other.object.id != first.object.id),
+                )
                 .filter(|other| other.object.id != member.object.id)
+                .take(cites(whole))
                 .collect();
             let mut evidence = member.evidence.clone();
             evidence.extend(

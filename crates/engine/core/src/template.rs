@@ -1543,7 +1543,8 @@ pub struct NestedTable {
 /// tolerance (`tolerance`, `relative_tolerance`, `decimals`), numbers and
 /// quantities of one dimension pair by pair within it, or by their
 /// rounding. Each object sharing its value gets one finding relating the
-/// others (`{others}` their count, `{value:stated}` the value,
+/// first few others, or all of them on the first object of a value
+/// (`{others}` their count, `{value:stated}` the value,
 /// `{tolerance:suffix}` the tolerance). A value the source states absent,
 /// `null` or blank is a finding worded `missing` where the boolean
 /// parameter `require` holds, and is not compared otherwise.
@@ -1570,7 +1571,7 @@ pub struct Unique {
 /// rule's traversal to the objects reaching the same related objects.
 /// An absent value is a value of its own. A group stating more than one
 /// value is a finding on each object, relating those holding another
-/// value (`differs`, or `differs_unkeyed` for the group without a key).
+/// value, or the first few of them (`differs`, or `differs_unkeyed` for the group without a key).
 ///
 /// With the number parameter `tolerance` (numbers and quantities in SI
 /// units) or the quantity parameter `tolerance_quantity` (quantities of

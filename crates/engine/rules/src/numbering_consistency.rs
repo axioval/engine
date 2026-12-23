@@ -40,6 +40,8 @@ pub(crate) const NAME: &str = "numbering-consistency";
 /// reported, and when no prefix predominates every object of the scope is.
 /// With `gap_free`, the distinct numbers, sorted, must step by one; the
 /// objects above each gap are reported. At least one check must be declared.
+/// A finding cites the first 20 of the objects it is compared with; the first
+/// reported object's cites them all.
 ///
 /// A value that is absent, blank, not text or a whole number, or does not
 /// match the pattern is not a number: its object is not evaluated, never

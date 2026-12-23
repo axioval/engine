@@ -387,8 +387,9 @@ objects at once; those after it are measured for an object that fails.
 `Decision::Unique` is the generic group decision: each selected object's
 stated value `value` compared with those of the other objects of its
 group, a finding on every object sharing its value with another, relating
-them. Groups are each source, or the project where the boolean parameter
-`Unique::across` holds, narrowed by the rule's traversal to the objects
+the first 20 of them, and all on the first object of a value
+([Large groups](./capabilities.md#large-groups)). Groups are each source,
+or the project where the boolean parameter `Unique::across` holds, narrowed by the rule's traversal to the objects
 reaching the same related objects (`support::scope_key`: the spaces of
 one storey). Text is compared trimmed (`Unique::trim`) and folded unless
 `Unique::case_sensitive` holds (`support::value_key`); where the rule
@@ -411,9 +412,10 @@ parameter `Consistent::across` holds, of one kind unless
 `Unique`'s; keys are trimmed and folded unless
 `Consistent::case_sensitive` holds, and an absent, `null` or blank key is
 a group of its own. An absent value is a value of its own. A group stating
-two values is a finding on each object, relating those holding another
-(`differs`, or `differs_unkeyed` for the group without a key;
-`{others}` lists the other values). With the number parameter
+two values is a finding on each object, relating those holding another,
+as many as `Unique` does (`differs`, or `differs_unkeyed` for the group
+without a key; `{others}` lists the first 20 of the other values and counts
+the rest). With the number parameter
 `Consistent::tolerance` (numbers and quantities in SI units) or the
 quantity parameter `Consistent::tolerance_quantity` (quantities of its
 dimension), a numeric group agrees when its range, measured intervals at

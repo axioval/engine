@@ -1452,3 +1452,125 @@ fn a_resource_object_keeps_its_topic_but_is_never_a_component() {
     let error = export(&report, &model("a.ifc", 1), &options()).unwrap_err();
     assert!(matches!(error, ExportError::UnknownObject(object) if object == id("a.ifc", 9)));
 }
+
+/// `walls` walls with GlobalIds sharing a value: each finding cites about
+/// 20 others, the first one all of them (#579).
+fn sharing(walls: u64) -> (Project, Report) {
+    let alias = |at: u64| ExternalId::new(IFC_GLOBAL_ID_SCHEME, &*format!("{at:022}")).unwrap();
+    let project = Project::new(
+        (1..=walls)
+            .map(|at| Object::new(id("a.ifc", at), "IFCWALL").with_external_id(alias(at)))
+            .collect(),
+    )
+    .unwrap();
+    let source = SourceId::new("ifc-step", "a.ifc").unwrap();
+    let findings = (1..=walls)
+        .map(|at| {
+            let cited = if at == 1 { walls } else { 21 };
+            let mut finding = report("a.ifc", 1).findings.remove(0);
+            finding.scope = Scope::Object(id("a.ifc", at));
+            finding.message = format!("wall {at} shares its name");
+            finding.evidence = (1..=cited)
+                .chain([at])
+                .map(|other| Evidence::exact(source.clone(), format!("#{other}:Name")))
+                .collect();
+            if let Some(last) = finding.evidence.get_mut(29) {
+                last.exact = false;
+            }
+            finding.with_related((1..=cited).map(|other| id("a.ifc", other)))
+        })
+        .collect();
+    let report = Report {
+        findings,
+        ..Report::default()
+    };
+    (project, report)
+}
+
+#[test]
+fn a_finding_citing_a_whole_group_lists_and_shows_the_first_of_it() {
+    let (project, report) = sharing(300);
+    let coloured = Options {
+        colors: Some(axioval_bcf::Colors::default()),
+        isolate: true,
+        ..options()
+    };
+    let topics = export(&report, &project, &coloured)
+        .unwrap()
+        .document
+        .topics;
+    let description = topics[0].description.as_deref().unwrap();
+    let related = description
+        .lines()
+        .find(|line| line.starts_with("Related:"))
+        .unwrap();
+    assert_eq!(related.matches("a.ifc").count(), 20);
+    assert!(related.ends_with(", and 279 more"), "{related}");
+    assert_eq!(description.matches("Evidence (").count(), 20);
+    assert!(
+        description.contains("\nEvidence: and 281 more, 1 of them not exact"),
+        "{description}"
+    );
+    assert!(
+        description.contains("\nViewpoint: shows 100 of the related objects, not the other 199")
+    );
+    let view = &topics[0].viewpoints[0];
+    assert_eq!(view.selection.len(), 101);
+    assert_eq!(
+        view.selection[0].ifc_guid.as_deref(),
+        Some(&*format!("{:022}", 1))
+    );
+    assert_eq!(view.coloring[1].components.len(), 100);
+    assert_eq!(view.visibility.as_ref().unwrap().exceptions.len(), 101);
+    // A finding citing 21 is shown whole.
+    let small = &topics[299];
+    assert!(!small.description.as_deref().unwrap().contains("Viewpoint:"));
+    assert_eq!(small.viewpoints[0].selection.len(), 22);
+
+    // Only what is shown is framed: the bounds of the rest are not needed.
+    let bounds = |related: usize| {
+        let bound = axioval_bcf::Bounds::new([0.0; 3], [1.0; 3]).unwrap();
+        let others = report.findings[0].related.iter().take(related).cloned();
+        let shown = std::iter::once(id("a.ifc", 1)).chain(others);
+        Some(shown.map(|object| (object, bound)).collect())
+    };
+    let framed = |bounded: usize, viewed: usize| {
+        let options = Options {
+            bounds: bounds(bounded),
+            viewed,
+            cited: 2,
+            locale: axioval_ir::wording::Locale::De,
+            ..options()
+        };
+        let topic = export(&report, &project, &options)
+            .unwrap()
+            .document
+            .topics
+            .remove(0);
+        (topic.viewpoints.len(), topic.description.unwrap())
+    };
+    assert_eq!(framed(99, 100).0, 1, "one shown has no bounds");
+    let (viewpoints, description) = framed(5, 5);
+    assert_eq!(viewpoints, 2);
+    assert!(description.contains("und 297 weitere"), "{description}");
+    assert!(
+        description.contains("zeigt 5 der weiteren Objekte, die übrigen 294 nicht"),
+        "{description}"
+    );
+}
+
+/// An archive grows with its findings, not with their square.
+#[test]
+fn an_archive_of_a_shared_value_grows_with_its_findings() {
+    let written = |walls| {
+        let (project, report) = sharing(walls);
+        let options = Options {
+            colors: Some(axioval_bcf::Colors::default()),
+            ..options()
+        };
+        let export = export(&report, &project, &options).unwrap();
+        export.to_bytes().unwrap().len()
+    };
+    let (some, twice) = (written(300), written(600));
+    assert!(twice < some * 21 / 10, "{some} {twice}");
+}

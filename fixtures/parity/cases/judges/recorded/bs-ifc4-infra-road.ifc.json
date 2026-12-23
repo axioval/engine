@@ -8552,38 +8552,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#108:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -8749,41 +8717,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "52516241-d35c-5c0c-868e-3f02cba8a566",
+      "id": "3e485015-937c-59c1-866b-28548ffc3abe",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `subgradebed` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgrade`, `core`, `pavement`",
       "object_id": {
         "local_id": "#131",
@@ -8932,34 +8868,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#85",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#919",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#936",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -9137,38 +9045,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#1014:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -9334,41 +9210,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "1ba80a4d-c904-5c82-bb22-f11c09070d5c",
+      "id": "5598dcc7-8c30-5046-8e5b-1bda88830b5e",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `core` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `subgrade`, `pavement`",
       "object_id": {
         "local_id": "#188",
@@ -9517,34 +9361,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#85",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#936",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -9722,38 +9538,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#823:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#1014:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -9919,41 +9703,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#823:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "7604545e-38ee-5c8d-a4c9-841a0bea19e7",
+      "id": "ecb54acb-46f2-539b-9f14-968f8ced2d94",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `pavement` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `subgrade`, `core`",
       "object_id": {
         "local_id": "#207",
@@ -10102,34 +9854,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#823",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#919",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -10307,38 +10031,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#1014:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -10504,41 +10196,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "b19c1f3e-d9cc-599a-861d-cd6a06863577",
+      "id": "04d479b9-20b5-5380-896b-26125e0d866a",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `subgrade` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `core`, `pavement`",
       "object_id": {
         "local_id": "#276",
@@ -10687,34 +10347,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#85",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#919",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#936",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -10892,38 +10524,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#108:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -11089,41 +10689,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "3902b5ae-4b77-5f65-b5d1-ae074af1af6d",
+      "id": "2263319c-e21a-540c-a2e3-89cef604077c",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `subgradebed` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgrade`, `core`, `pavement`",
       "object_id": {
         "local_id": "#294",
@@ -11272,34 +10840,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#85",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#919",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#936",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -11477,38 +11017,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#1014:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -11674,41 +11182,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "9f2f06bb-3494-5150-b3e7-9002ec0bead9",
+      "id": "64f75d3a-05cf-5916-914a-da18f0f3d53b",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `core` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `subgrade`, `pavement`",
       "object_id": {
         "local_id": "#323",
@@ -11857,34 +11333,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#85",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#936",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -12062,38 +11510,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#823:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#1014:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -12259,41 +11675,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#823:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "504fb410-e3ae-5b8f-8fd7-db11a162987a",
+      "id": "173ef7e5-3003-50bd-8ca4-f705cdbb8b3d",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `pavement` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `subgrade`, `core`",
       "object_id": {
         "local_id": "#337",
@@ -12442,34 +11826,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#823",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#919",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -12647,38 +12003,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#1014:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -12844,41 +12168,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "910a42cb-9b90-594e-b215-ae570f144402",
+      "id": "2b8b84f4-3a5b-5bd8-8e31-750e20024ae7",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `subgrade` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `core`, `pavement`",
       "object_id": {
         "local_id": "#350",
@@ -13027,34 +12319,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#85",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#919",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#936",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -13232,38 +12496,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#108:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -13429,41 +12661,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "f7c2972a-09d6-5e1b-969a-a30af9d55d43",
+      "id": "dbd9533e-f3db-586f-aab3-c123616e6a05",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `subgradebed` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgrade`, `core`, `pavement`",
       "object_id": {
         "local_id": "#363",
@@ -13612,34 +12812,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#85",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#919",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#936",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -13817,38 +12989,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#1014:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -14014,41 +13154,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "93d0f300-6de9-5c1b-be11-16396d3134dc",
+      "id": "64305b69-c82a-54de-a43d-2ed253d68d11",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `core` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `subgrade`, `pavement`",
       "object_id": {
         "local_id": "#398",
@@ -14197,34 +13305,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#85",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#936",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -14402,38 +13482,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#823:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#1014:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -14599,41 +13647,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#823:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "9d428e95-8879-51fc-9423-bc241c391804",
+      "id": "6270d814-703f-58c3-812e-dac4602c037f",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `pavement` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `subgrade`, `core`",
       "object_id": {
         "local_id": "#412",
@@ -14782,34 +13798,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#823",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#919",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -14987,38 +13975,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#1014:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -15184,41 +14140,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "44515a94-89c4-58db-b487-50a6152199ab",
+      "id": "36cabee1-4c32-5472-bf73-065fc149640b",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `subgrade` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `core`, `pavement`",
       "object_id": {
         "local_id": "#460",
@@ -15367,34 +14291,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#85",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#919",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#936",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -15572,38 +14468,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#108:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -15769,41 +14633,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "31bcd283-e212-5092-86f8-bf8dc36a1c52",
+      "id": "5fa27db1-3051-5fd6-aef6-e7a9b3f22235",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `subgradebed` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgrade`, `core`, `pavement`",
       "object_id": {
         "local_id": "#473",
@@ -15952,34 +14784,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#85",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#919",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#936",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -16157,38 +14961,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#108:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -16354,41 +15126,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "39c92350-4354-5842-8b99-112432e3706e",
+      "id": "39e31c29-86aa-5ec7-bed4-10186b477b71",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `subgradebed` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgrade`, `core`, `pavement`",
       "object_id": {
         "local_id": "#541",
@@ -16537,34 +15277,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#85",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#919",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#936",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -16742,38 +15454,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#1014:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -16939,41 +15619,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "1d889847-5850-5c24-9917-436ef3422995",
+      "id": "6deefef7-232b-56e6-b42e-bd88175a731e",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `core` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `subgrade`, `pavement`",
       "object_id": {
         "local_id": "#560",
@@ -17122,34 +15770,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#85",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#936",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -17327,38 +15947,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#1014:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -17524,41 +16112,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "6748fd3f-9df3-589a-8d6c-bfc1fe6cafd2",
+      "id": "8492e33a-4a99-59e1-8f71-21333076fc3c",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `subgrade` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `core`, `pavement`",
       "object_id": {
         "local_id": "#578",
@@ -17707,34 +16263,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#85",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#919",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#936",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -17912,38 +16440,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#823:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#1014:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -18109,41 +16605,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#823:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "85f5d8f2-a1b1-54d1-9354-3b72c3a1e9ab",
+      "id": "71972e53-6ffa-53e3-8a64-0c8079c48fc5",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `pavement` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `subgrade`, `core`",
       "object_id": {
         "local_id": "#596",
@@ -18292,34 +16756,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#823",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#919",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -18497,38 +16933,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#1014:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -18694,41 +17098,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "118b91b1-9f20-5c66-96fe-3e354951fc6e",
+      "id": "860ba18d-1608-5195-90ca-2cfc0a943686",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `core` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `subgrade`, `pavement`",
       "object_id": {
         "local_id": "#61",
@@ -18877,34 +17249,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#85",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#936",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -19082,38 +17426,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#108:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -19279,41 +17591,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "188c4abb-eb38-57b1-ae5e-dbb50729b6fa",
+      "id": "20ce04d9-30d1-5d93-acd7-33d7d985ff6d",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `subgradebed` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgrade`, `core`, `pavement`",
       "object_id": {
         "local_id": "#645",
@@ -19462,34 +17742,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#85",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#919",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#936",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -19667,38 +17919,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#1014:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -19864,41 +18084,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "d9374481-351c-5529-97c0-1d6c869b9299",
+      "id": "89f5e847-a0b8-587f-8817-9af32c3bfe4a",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `core` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `subgrade`, `pavement`",
       "object_id": {
         "local_id": "#659",
@@ -20047,34 +18235,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#85",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#936",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -20252,38 +18412,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#1014:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -20449,41 +18577,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "f5f49fad-46f9-59f0-91c4-8ea85f81eadb",
+      "id": "d49e8df3-2565-504a-856f-86807cc4fa15",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `subgrade` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `core`, `pavement`",
       "object_id": {
         "local_id": "#672",
@@ -20632,34 +18728,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#85",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#919",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#936",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -20837,38 +18905,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#823:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#1014:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -21034,41 +19070,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#823:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "5a272911-0617-5ee7-a4c8-f3f9e3b3c09c",
+      "id": "76d3a5fb-b2f1-5bfb-8b04-a90c85730444",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `pavement` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `subgrade`, `core`",
       "object_id": {
         "local_id": "#685",
@@ -21217,34 +19221,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#823",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#919",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -21422,38 +19398,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#1014:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -21619,41 +19563,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "2f3279a4-4b26-50b5-9e5e-49dffb327312",
+      "id": "5731ceb5-68d1-5279-99e9-f2d784265cf8",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `core` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `subgrade`, `pavement`",
       "object_id": {
         "local_id": "#744",
@@ -21802,34 +19714,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#85",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#936",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -22007,38 +19891,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#823:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#1014:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -22204,41 +20056,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#823:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "f4e7b64e-bbdf-5eb3-b280-847a264d1a7d",
+      "id": "567c50cc-d5f9-5d7e-b207-39c67eae9f45",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `pavement` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `subgrade`, `core`",
       "object_id": {
         "local_id": "#761",
@@ -22387,34 +20207,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#823",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#919",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -22592,38 +20384,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#1014:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -22789,41 +20549,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "e02f08bb-8211-5fd7-90e7-6b14f25e4dbc",
+      "id": "6963b09e-d894-5cd4-a79c-cdfa2f61f818",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `subgrade` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `core`, `pavement`",
       "object_id": {
         "local_id": "#823",
@@ -22972,34 +20700,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#85",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#919",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#936",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -23177,38 +20877,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#108:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -23374,41 +21042,9 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
-      "id": "4517afb5-d7c5-5f90-a2b7-cae334278ea4",
+      "id": "1473d914-a8fe-5302-a871-24b2e8f44bdb",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `subgradebed` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgrade`, `core`, `pavement`",
       "object_id": {
         "local_id": "#839",
@@ -23557,34 +21193,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#85",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#919",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#936",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -23754,39 +21362,7 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#823:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
@@ -23954,46 +21530,14 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#823:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
         }
       ],
-      "id": "d3cdf9fb-68d7-5736-99ab-f4ffe7633855",
+      "id": "6b876644-791c-5c12-a5bd-615cfaaa4e3b",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `pavement` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `subgrade`, `core`",
       "object_id": {
         "local_id": "#85",
@@ -24142,34 +21686,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#823",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#919",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -24339,39 +21855,7 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
@@ -24539,46 +22023,14 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
         }
       ],
-      "id": "38bb89dd-7419-522b-8806-0f09a0d15cc8",
+      "id": "337afc92-b17e-5daa-a50d-8d81c5d1850c",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `core` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `subgrade`, `pavement`",
       "object_id": {
         "local_id": "#919",
@@ -24727,34 +22179,6 @@
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#85",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#936",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
         }
       ],
       "rule_id": "cv-slab-type-rating",
@@ -24924,39 +22348,7 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#823:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#998:Pset_SlabCommon:IsExternal",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
@@ -25124,46 +22516,14 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#823:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
           }
         }
       ],
-      "id": "53cd4eaa-270f-5b42-a283-ec82419d298c",
+      "id": "98a7072a-fc3c-5b69-a121-fc2f976f19f0",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `pavement` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `subgrade`, `core`",
       "object_id": {
         "local_id": "#936",
@@ -25308,34 +22668,6 @@
         },
         {
           "local_id": "#744",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#823",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#919",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#998",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
@@ -25502,38 +22834,6 @@
         {
           "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#761:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#839:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#85:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#919:Pset_SlabCommon:IsExternal",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:absence:#936:Pset_SlabCommon:IsExternal",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"
@@ -25709,38 +23009,6 @@
         },
         {
           "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#839:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#85:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#919:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
-          "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#936:ObjectType",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "exact": true,
           "locator": "ifc:sha256:ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8:attribute:#998:ObjectType",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
@@ -25748,7 +23016,7 @@
           }
         }
       ],
-      "id": "7417d33b-aeb0-5b43-8724-06dcfbc3657f",
+      "id": "2daacc8c-9745-5290-905b-0597a7b745ce",
       "message": "axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external has no value, and axioval:attributes.axioval:parity.public.judges.object-type is `subgrade` where other objects without axioval:parity.public.judges.slab-common.axioval:parity.public.judges.is-external have `subgradebed`, `core`, `pavement`",
       "object_id": {
         "local_id": "#998",
@@ -25893,34 +23161,6 @@
         },
         {
           "local_id": "#761",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#839",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#85",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#919",
-          "source": {
-            "document": "bs-ifc4-infra-road.ifc",
-            "system": "ifc-step"
-          }
-        },
-        {
-          "local_id": "#936",
           "source": {
             "document": "bs-ifc4-infra-road.ifc",
             "system": "ifc-step"

@@ -32,6 +32,11 @@ mod template;
 /// group of their own in each scope, so a missing key is reported only when
 /// those objects disagree on the value.
 ///
+/// A finding cites the first 20 of the others and names the first 20 of their
+/// values, counting the rest. The first object's finding cites all that differ
+/// from it, and the finding of the first of those all that differ from that:
+/// together the whole group. With a tolerance the first outlier's does.
+///
 /// With `tolerance` (a number, applied to numbers and to quantities in SI
 /// units) or `tolerance_quantity` (a quantity, applied to quantities of its
 /// dimension), numeric values agree when the group's range, its greatest

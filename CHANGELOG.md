@@ -101,6 +101,26 @@ All notable changes are documented here. This project follows Semantic Versionin
   than a cell holds is cut and says so, where it failed the whole workbook
   before. **Breaking:** struct literals of the sinks' `Options` name `cited`
   ([#577](https://github.com/axioval/engine/issues/577)).
+- Findings about a large group cite it once instead of with each member. A
+  finding of `unique-value`, `consistent-value` or `numbering-consistency`
+  cites its own evidence and the first 20 others; its message still counts
+  all of them, and `consistent-value` names the first 20 of the other values
+  and how many more. The finding on the group's first object cites the whole
+  group and is reached from every other one
+  ([Large groups](docs/src/capabilities.md#large-groups)); values
+  `unique-value` compares under a tolerance are no group, so there is the full
+  count alone. 3,000 walls sharing a name
+  made a JSON report of 4.2 GB at a peak of 7.5 GB of memory; now it has 32 MB
+  at 156 MB. BCF descriptions list the first 20 related objects and pieces of
+  evidence and count the rest (`--cited N`, `Options::cited`), and a viewpoint
+  shows the subject and at most 100 related objects (`--bcf-viewed N`,
+  `Options::viewed`); the description counts the others. **Breaking:** the
+  findings of groups of more than 21 objects get new identities, except the
+  ones that cite the whole group, so decisions on them have to be made again
+  and their BCF topics get new GUIDs; smaller groups keep theirs. Struct
+  literals of `axioval_bcf::Options` name `cited` and `viewed`. New for sinks:
+  `axioval_ir::names::listed_evidence`
+  ([#579](https://github.com/axioval/engine/issues/579)).
 - The causes of what was not evaluated name the model that is off and stand in
   one row each. A model whose coordinate system differs from the first one's is
   named with it and the distance, `` `ifc-step:mep.ifc` is not in the coordinate

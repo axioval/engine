@@ -13,7 +13,7 @@ use axioval_engine::{
 
 use super::{Collected, Config, Member, NAME, Scope};
 use crate::selection::select_objects;
-use crate::support::{Parameters, finding};
+use crate::support::{CITED, Parameters, and_more, cites, finding};
 
 /// Requires the numbers of one scope to share a prefix and leave no gaps,
 /// as `numbering-consistency` judged it before it became a template.
@@ -68,7 +68,14 @@ fn report(
     member: &Member<'_>,
     message: String,
     related: &[&Member<'_>],
+    // Whether it stands for the whole group and cites it all.
+    whole: bool,
 ) -> axioval_ir::Finding {
+    let related: Vec<_> = related
+        .iter()
+        .filter(|other| other.object.id != member.object.id)
+        .take(cites(whole))
+        .collect();
     let mut evidence = member.evidence.clone();
     evidence.extend(
         related
@@ -82,7 +89,6 @@ fn report(
         evidence,
         related
             .iter()
-            .filter(|other| other.object.id != member.object.id)
             .map(|other| other.object.id.clone())
             .collect(),
     )
@@ -127,7 +133,12 @@ fn check_prefix(
         })
         .flatten();
     if let Some((prefix, holders)) = predominant {
-        for (_, members) in by_prefix.iter().filter(|(other, _)| *other != prefix) {
+        let departing = || by_prefix.iter().filter(|(other, _)| *other != prefix);
+        let first = departing()
+            .flat_map(|(_, members)| members)
+            .map(|member| &member.object.id)
+            .min();
+        for (_, members) in departing() {
             for member in members {
                 evaluation.push_finding(report(
                         rule,
@@ -138,17 +149,21 @@ fn check_prefix(
                             holders.len()
                         ),
                         holders,
+                        first == Some(&member.object.id),
                     ));
             }
         }
     } else {
         let prefixes = by_prefix
             .iter()
+            .take(CITED)
             .map(|(prefix, members)| format!("{prefix} ({})", members.len()))
             .collect::<Vec<_>>()
             .join(", ");
-        let everyone: Vec<&Member<'_>> = by_prefix.values().flatten().copied().collect();
-        for member in &everyone {
+        let prefixes = and_more(prefixes, by_prefix.len().saturating_sub(CITED));
+        let mut everyone: Vec<&Member<'_>> = by_prefix.values().flatten().copied().collect();
+        everyone.sort_by_key(|member| &member.object.id);
+        for (place, member) in everyone.iter().enumerate() {
             evaluation.push_finding(report(
                 rule,
                 member,
@@ -157,6 +172,7 @@ fn check_prefix(
                     member.shown
                 ),
                 &everyone,
+                place == 0,
             ));
         }
     }
@@ -193,7 +209,7 @@ fn check_gaps(
             || strays
                 .iter()
                 .any(|number| number.is_none_or(|number| below < number && number < above));
-        for member in *over {
+        for (place, member) in over.iter().enumerate() {
             if fillable {
                 evaluation.push_object_not_evaluated(
                     member.object.id.clone(),
@@ -209,6 +225,7 @@ fn check_gaps(
                     member,
                     format!("{property} {} follows {below}; {missing}", member.shown),
                     under,
+                    place == 0,
                 ));
             }
         }

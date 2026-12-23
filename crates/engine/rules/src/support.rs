@@ -738,6 +738,50 @@ pub(crate) fn finding(
     .with_related(related)
 }
 
+/// How many other objects of a group a finding cites, and how many of their
+/// values it names, where another finding of the rule cites the whole group:
+/// a group of thousands whose members each cite all the others makes a report
+/// that grows with its square (#579).
+///
+/// The objects a finding cites are part of its identity
+/// ([`axioval_ir::finding_ids`]), and decisions are recorded against that. A
+/// group of up to 21 objects is cited whole by each member, so its findings
+/// keep the identities and decisions they had before. Changing the number
+/// gives the findings of larger groups new identities once more.
+pub(crate) const CITED: usize = 20;
+
+/// How many others a finding cites: all where it stands for its `whole`
+/// group, else the first [`CITED`].
+pub(crate) fn cites(whole: bool) -> usize {
+    if whole { usize::MAX } else { CITED }
+}
+
+/// The first of some things as `named`, and how many `more` there are.
+pub(crate) fn and_more(named: String, more: usize) -> String {
+    if more == 0 {
+        named
+    } else {
+        message!("{named} and {more} more", named, more)
+    }
+}
+
+/// The distinct `values`, told apart by their keys, as a message names them:
+/// the first [`CITED`], and how many more there are.
+pub(crate) fn distinct_values<K: Ord, V: std::borrow::Borrow<str>>(
+    values: impl Iterator<Item = (K, V)>,
+) -> String {
+    use axioval_ir::wording::Listed as _;
+    let mut seen = std::collections::BTreeSet::new();
+    let mut named: Vec<V> = Vec::new();
+    for (key, value) in values {
+        if seen.insert(key) && named.len() < CITED {
+            named.push(value);
+        }
+    }
+    let more = seen.len() - named.len();
+    and_more(named.listed(", "), more)
+}
+
 /// A value as a reviewer reads it in a message.
 pub(crate) fn display(value: Option<&PropertyValue>) -> String {
     match value {

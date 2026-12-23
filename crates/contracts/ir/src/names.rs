@@ -7,15 +7,47 @@
 
 use std::collections::BTreeMap;
 
-use crate::ObjectId;
 use crate::contract::{LocalizedText, RuleFolder, RuleSetPackage};
 use crate::wording::Locale;
+use crate::{Evidence, ObjectId, Scope};
 
 /// How many of the objects a finding cites a sink for people lists unless its
-/// host says otherwise; it counts the rest. Findings of one value shared by
-/// thousands of objects cite all the others each, so listing every one makes
-/// a page that grows with their square. The report itself holds them all.
+/// host says otherwise; it counts the rest. One finding may cite a group of
+/// thousands. The report itself holds all a finding cites.
 pub const CITED: usize = 20;
+
+/// Whether `locator` names the object of the local id `local`: as a word of
+/// its own, so `#12` is not in `#123`.
+fn names_object(locator: &str, local: &str) -> bool {
+    let runs_on = |next: Option<char>| next.is_some_and(char::is_alphanumeric);
+    !local.is_empty()
+        && locator.match_indices(local).any(|(at, found)| {
+            !runs_on(locator[..at].chars().next_back())
+                && !runs_on(locator[at + found.len()..].chars().next())
+        })
+}
+
+/// The `limit` pieces of `evidence` to list, in their order: those about the
+/// subject itself before any other.
+#[must_use]
+pub fn listed_evidence<'a>(
+    evidence: &'a [Evidence],
+    scope: &Scope,
+    limit: usize,
+) -> Vec<&'a Evidence> {
+    if evidence.len() <= limit {
+        return evidence.iter().collect();
+    }
+    let own = |entry: &Evidence| {
+        scope.object().is_some_and(|object| {
+            object.source == entry.source && names_object(&entry.locator, &object.local_id)
+        })
+    };
+    let (own, others): (Vec<_>, Vec<_>) = (0..evidence.len()).partition(|at| own(&evidence[*at]));
+    let mut kept: Vec<usize> = own.into_iter().chain(others).take(limit).collect();
+    kept.sort_unstable();
+    kept.into_iter().map(|at| &evidence[at]).collect()
+}
 
 /// The names of rules and objects, for the sinks' options. Empty by default:
 /// a sink given none writes what it wrote before names existed.

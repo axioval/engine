@@ -175,7 +175,9 @@ Keep this crate serializable and deterministic. It must not depend on a source f
   which changes no text.
 - `names.rs` holds what people call rules and objects (`Names`), handed to
   the sinks beside the report. Never put a name on `Report`, an outcome or
-  `Object`: it is presentation, and a host may know a better one.
+  `Object`: it is presentation, and a host may know a better one. It also
+  holds how much of what a finding cites the sinks for people list (`CITED`,
+  `listed_evidence`: the subject's own evidence first).
 - `network.rs` holds the source-neutral distribution network an adapter
   states (`DistributionNetwork`: ports with their elements and
   `FlowDirection`, port connections, completeness evidence). It records

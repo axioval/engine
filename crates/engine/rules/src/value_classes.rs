@@ -15,7 +15,7 @@ use axioval_engine::comparison::{self, Order};
 use axioval_engine::expression::Unit;
 use axioval_ir::{PropertyValue, QuantityDimension};
 
-use crate::support::{Tolerance, number_bounds};
+use crate::support::{CITED, Tolerance, number_bounds};
 
 /// Whether a value is known only within bounds.
 pub(crate) fn is_measured(value: &PropertyValue) -> bool {
@@ -66,48 +66,113 @@ pub(crate) fn same(
 /// The others of a list a value is, and may be, one with, by their place in
 /// the list.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Near {
-    pub(crate) surely: Vec<usize>,
-    pub(crate) possibly: Vec<usize>,
+struct Near {
+    surely: Vec<usize>,
+    possibly: Vec<usize>,
 }
 
 /// What each of `values`, numbers of one `dimension`, is near under
 /// `tolerance`.
-///
-/// Sorted by their lower ends, a value is compared with those after it until
-/// one begins past its upper end and is surely another: later ones begin
-/// farther away still, and a tolerance grows by less than the distance does.
-pub(crate) fn near(
+fn near(
     values: &[(f64, f64)],
     dimension: Option<QuantityDimension>,
     tolerance: Tolerance,
     geometry: bool,
 ) -> Vec<Near> {
-    let tolerance = widened(tolerance, dimension, geometry);
-    let mut order: Vec<usize> = (0..values.len()).collect();
-    order.sort_by(|a, b| values[*a].0.total_cmp(&values[*b].0));
     let mut found = vec![Near::default(); values.len()];
-    for (at, &one) in order.iter().enumerate() {
-        for &other in &order[at + 1..] {
-            match comparison::numbers(Order::Equal, values[one], values[other], &tolerance) {
-                Ok(true) => {
-                    found[one].surely.push(other);
-                    found[other].surely.push(one);
-                }
-                Ok(false) if values[other].0 > values[one].1 => break,
-                Ok(false) => {}
-                Err(_) => {
-                    found[one].possibly.push(other);
-                    found[other].possibly.push(one);
-                }
-            }
+    pairs(values, dimension, tolerance, geometry, |at, other, sure| {
+        let near = &mut found[at];
+        if sure {
+            near.surely.push(other);
+        } else {
+            near.possibly.push(other);
         }
-    }
+    });
     for near in &mut found {
         near.surely.sort_unstable();
         near.possibly.sort_unstable();
     }
     found
+}
+
+/// The others of a list a value is one with: how many, and the first of them
+/// by their place in the list, at most [`CITED`] unless one lists them all.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Others {
+    pub(crate) count: usize,
+    pub(crate) first: Vec<usize>,
+}
+
+impl Others {
+    fn add(&mut self, other: usize) {
+        self.count += 1;
+        let place = self.first.partition_point(|held| *held < other);
+        if place < CITED {
+            self.first.insert(place, other);
+            self.first.truncate(CITED);
+        }
+    }
+}
+
+/// What a value is, and may be, one with, as far as a finding cites it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Nearest {
+    pub(crate) surely: Others,
+    pub(crate) possibly: Others,
+}
+
+/// [`near`], holding of each value's others the first few and their count: a
+/// thousand values near one another are a million pairs.
+pub(crate) fn nearest(
+    values: &[(f64, f64)],
+    dimension: Option<QuantityDimension>,
+    tolerance: Tolerance,
+    geometry: bool,
+) -> Vec<Nearest> {
+    let mut found = vec![Nearest::default(); values.len()];
+    pairs(values, dimension, tolerance, geometry, |at, other, sure| {
+        let near = &mut found[at];
+        if sure {
+            near.surely.add(other);
+        } else {
+            near.possibly.add(other);
+        }
+    });
+    found
+}
+
+/// Tells `found` of each two of `values` that are near under `tolerance`, or
+/// may be (not `sure`): once from either side.
+///
+/// Sorted by their lower ends, a value is compared with those after it until
+/// one begins past its upper end and is surely another: later ones begin
+/// farther away still, and a tolerance grows by less than the distance does.
+fn pairs(
+    values: &[(f64, f64)],
+    dimension: Option<QuantityDimension>,
+    tolerance: Tolerance,
+    geometry: bool,
+    mut found: impl FnMut(usize, usize, bool),
+) {
+    let tolerance = widened(tolerance, dimension, geometry);
+    let mut order: Vec<usize> = (0..values.len()).collect();
+    order.sort_by(|a, b| values[*a].0.total_cmp(&values[*b].0));
+    for (at, &one) in order.iter().enumerate() {
+        for &other in &order[at + 1..] {
+            match comparison::numbers(Order::Equal, values[one], values[other], &tolerance) {
+                Ok(true) => {
+                    found(one, other, true);
+                    found(other, one, true);
+                }
+                Ok(false) if values[other].0 > values[one].1 => break,
+                Ok(false) => {}
+                Err(_) => {
+                    found(one, other, false);
+                    found(other, one, false);
+                }
+            }
+        }
+    }
 }
 
 /// The class a key belongs to.
@@ -262,7 +327,7 @@ mod tests {
         let (mut sure, mut possible) = (0, 0);
         for run in 0..4_000 {
             #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
-            let values: Vec<(f64, f64)> = (0..random.below(12))
+            let values: Vec<(f64, f64)> = (0..random.below(if run % 40 == 0 { 60 } else { 12 }))
                 .map(|_| {
                     let lower = random.below(60) as f64 / 10.0 - 3.0;
                     let lower = lower + [0.0, 1e-10, 3e-9][random.below(3) as usize];
@@ -279,7 +344,15 @@ mod tests {
             let tolerance = tolerances[run % 4];
             let compared = widened(tolerance, dimension, geometry);
             let found = near(&values, dimension, tolerance, geometry);
+            let nearest = nearest(&values, dimension, tolerance, geometry);
             for (at, near) in found.iter().enumerate() {
+                for (all, few) in [
+                    (&near.surely, &nearest[at].surely),
+                    (&near.possibly, &nearest[at].possibly),
+                ] {
+                    assert_eq!(few.count, all.len(), "{values:?} {at}");
+                    assert_eq!(few.first, all[..all.len().min(CITED)], "{values:?} {at}");
+                }
                 let expected = |verdict: Option<bool>| -> Vec<usize> {
                     (0..values.len())
                         .filter(|other| *other != at)

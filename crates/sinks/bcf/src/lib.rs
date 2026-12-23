@@ -113,11 +113,12 @@ use std::fmt::{self, Write as _};
 use std::str::FromStr;
 
 use axioval_ir::contract::{RuleFolder, RuleSetPackage};
+use axioval_ir::names::{CITED, listed_evidence};
 use axioval_ir::wording::Locale;
 use axioval_ir::{
-    DecisionStatus, EvidenceCheck, Finding, FindingDecision, IdentityError, Location, NotEvaluated,
-    NotEvaluatedReason, ObjectId, Place, Project, Report, Scope, Severity, Witness, WitnessPoint,
-    finding_ids, not_evaluated_ids,
+    DecisionStatus, Evidence, EvidenceCheck, Finding, FindingDecision, IdentityError, Location,
+    NotEvaluated, NotEvaluatedReason, ObjectId, Place, Project, Report, Scope, Severity, Witness,
+    WitnessPoint, finding_ids, not_evaluated_ids,
 };
 use openbim_bcf::Component;
 use openbim_bcf::write::{
@@ -187,6 +188,11 @@ pub const RELATED_COLOR: Color = Color::argb(0xFF00_00FF);
 /// in metres, so the objects are shown with their immediate surroundings
 /// and never cut themselves.
 pub const SECTION_BOX_MARGIN_METRES: f64 = 0.5;
+
+/// How many of the objects a finding relates its subject to a viewpoint shows
+/// unless its host says otherwise: a finding may cite a group of thousands,
+/// which each of its two viewpoints would select, colour and isolate.
+pub const VIEWED: usize = 100;
 
 /// Coordinates of fitted cameras are rounded to micrometres, so written
 /// numbers stay short and stable.
@@ -368,6 +374,16 @@ pub struct Options {
     /// witness are framed as before. `false` writes every topic exactly as
     /// before witnesses existed.
     pub frame_witness: bool,
+    /// How many of the objects a finding relates its subject to, of its
+    /// pieces of evidence and of its witnesses a description lists
+    /// ([`CITED`] by default). The rest is counted,
+    /// and evidence about the subject itself is listed first. The report
+    /// holds them all.
+    pub cited: usize,
+    /// How many of the objects a finding relates its subject to a viewpoint
+    /// selects, colours, isolates and frames ([`VIEWED`] by default). The
+    /// subject is always one of them, and the description counts the rest.
+    pub viewed: usize,
     /// The language of the words the sink writes into a topic's
     /// description. The topic's type, priority, status and labels are a
     /// vocabulary other tools filter by and an import reads back, so they
@@ -391,6 +407,8 @@ impl Options {
             isolate: false,
             section_box: false,
             frame_witness: false,
+            cited: CITED,
+            viewed: VIEWED,
             locale: Locale::En,
         }
     }
@@ -531,7 +549,7 @@ fn export_with(
     let ids = finding_ids(report, project, IFC_GLOBAL_ID_SCHEME).map_err(unknown)?;
     for (finding, id) in report.findings().iter().zip(ids) {
         entries.push((
-            Entry::finding(finding, (report, project), options.locale)?,
+            Entry::finding(finding, (report, project), options)?,
             id.uuid(),
         ));
     }
@@ -704,6 +722,36 @@ fn witness_line(locale: Locale, witness: &Witness) -> String {
     line
 }
 
+/// A description line for each of the first `cited` witnesses, and one for how
+/// many more there are.
+fn witness_lines(locale: Locale, witnesses: &[&Witness], cited: usize) -> Vec<String> {
+    let mut lines: Vec<String> = witnesses
+        .iter()
+        .take(cited)
+        .map(|witness| witness_line(locale, witness))
+        .collect();
+    let more = witnesses.len() - lines.len();
+    if more > 0 {
+        lines.push(format!(
+            "{}: {}",
+            say(locale, "Witness"),
+            more_words(locale, more, 0)
+        ));
+    }
+    lines
+}
+
+/// How many cited objects or pieces of evidence are not listed, and how many
+/// of these are not exact.
+fn more_words(locale: Locale, more: usize, inexact: usize) -> String {
+    match (locale, inexact) {
+        (Locale::En, 0) => format!("and {more} more"),
+        (Locale::En, _) => format!("and {more} more, {inexact} of them not exact"),
+        (Locale::De, 0) => format!("und {more} weitere"),
+        (Locale::De, _) => format!("und {more} weitere, davon {inexact} nicht exakt"),
+    }
+}
+
 /// The deciding path of an expression rule's explanation, one line per
 /// step, after a heading.
 fn explain(
@@ -726,12 +774,23 @@ impl Entry {
     fn finding(
         finding: &Finding,
         known: (&Report, &Project),
-        locale: Locale,
+        options: &Options,
     ) -> Result<Self, ExportError> {
+        let locale = options.locale;
         let subject = finding.object_id();
         let mut objects: Vec<&ObjectId> = subject.into_iter().collect();
         objects.extend(&finding.related);
-        let resolved = Resolved::new(&objects, subject.is_some(), known)?;
+        let mut resolved = Resolved::new(&objects, subject.is_some(), known)?;
+        // The subject and the first related objects a viewer can show.
+        let not_viewed = resolved
+            .selection
+            .len()
+            .saturating_sub(options.viewed.saturating_add(1));
+        if not_viewed > 0 {
+            let viewed = options.viewed + 1;
+            resolved.selection.truncate(viewed);
+            objects = resolved.anchored.iter().copied().take(viewed).collect();
+        }
         let mut description = vec![
             finding.shown_message().trim().to_owned(),
             format!("{} {}", say(locale, "Rule:"), finding.rule_id),
@@ -749,16 +808,42 @@ impl Entry {
             description.push(format!(
                 "{} {}",
                 say(locale, "Related:"),
-                join(&finding.related)
+                listed_objects(locale, &finding.related, options.cited)
             ));
         }
+        if not_viewed > 0 {
+            description.push(match locale {
+                Locale::En => format!(
+                    "Viewpoint: shows {} of the related objects, not the other {not_viewed}",
+                    options.viewed
+                ),
+                Locale::De => format!(
+                    "Ansicht: zeigt {} der weiteren Objekte, die übrigen {not_viewed} nicht",
+                    options.viewed
+                ),
+            });
+        }
         explain(locale, &mut description, finding.explanation.as_ref());
-        for evidence in &finding.evidence {
+        let listed = listed_evidence(&finding.evidence, &finding.scope, options.cited);
+        for evidence in &listed {
             let exactness = say(locale, if evidence.exact { "exact" } else { "inexact" });
             description.push(format!(
                 "{} ({exactness}): {}",
                 say(locale, "Evidence"),
                 evidence.locator
+            ));
+        }
+        let more = finding.evidence.len() - listed.len();
+        if more > 0 {
+            let inexact = |evidence: &mut dyn Iterator<Item = &Evidence>| {
+                evidence.filter(|evidence| !evidence.exact).count()
+            };
+            let inexact =
+                inexact(&mut finding.evidence.iter()) - inexact(&mut listed.iter().copied());
+            description.push(format!(
+                "{}: {}",
+                say(locale, "Evidence"),
+                more_words(locale, more, inexact)
             ));
         }
         let witnesses: Vec<&Witness> = finding
@@ -786,10 +871,7 @@ impl Entry {
             selection: resolved.selection,
             framed: objects.into_iter().cloned().collect(),
             witness,
-            witness_lines: witnesses
-                .into_iter()
-                .map(|witness| witness_line(locale, witness))
-                .collect(),
+            witness_lines: witness_lines(locale, &witnesses, options.cited),
             unanchored: resolved.unanchored,
         })
     }
@@ -1202,12 +1284,14 @@ fn decision_comment(decision: &FindingDecision, own: &str, topic: Uuid) -> Comme
 }
 
 /// The objects of one entry, subject first, mapped to BCF components.
-struct Resolved {
+struct Resolved<'a> {
     selection: Vec<Component>,
+    /// The objects of the selection, in its order.
+    anchored: Vec<&'a ObjectId>,
     unanchored: Vec<ObjectId>,
 }
 
-impl Resolved {
+impl<'a> Resolved<'a> {
     /// `anchored` says whether `objects` starts with the subject. Without one
     /// nothing is selected, and so nothing is reported unanchored either.
     ///
@@ -1215,11 +1299,12 @@ impl Resolved {
     /// element a viewer shows, even where it has a GlobalId. It keeps its
     /// topic and is listed unanchored like an object without a GlobalId.
     fn new(
-        objects: &[&ObjectId],
+        objects: &[&'a ObjectId],
         anchored: bool,
         (report, project): (&Report, &Project),
     ) -> Result<Self, ExportError> {
         let mut selection = Vec::new();
+        let mut selected = Vec::new();
         let mut unanchored = Vec::new();
         for (index, id) in objects.iter().enumerate() {
             let object = match project.object(id) {
@@ -1234,6 +1319,7 @@ impl Resolved {
                 // reviewer the slab, not the wall that fails to rest on it.
                 if anchored && (index == 0 || !selection.is_empty()) {
                     selection.push(Component::ifc(global_id));
+                    selected.push(*id);
                 }
             } else if anchored {
                 unanchored.push((*id).clone());
@@ -1241,6 +1327,7 @@ impl Resolved {
         }
         Ok(Self {
             selection,
+            anchored: selected,
             unanchored,
         })
     }
@@ -1398,9 +1485,12 @@ fn reason(reason: &NotEvaluatedReason) -> &'static str {
     }
 }
 
-fn join(ids: &[ObjectId]) -> String {
-    ids.iter()
-        .map(ToString::to_string)
-        .collect::<Vec<_>>()
-        .join(", ")
+/// The first `cited` of `ids`, and how many more there are.
+fn listed_objects(locale: Locale, ids: &[ObjectId], cited: usize) -> String {
+    let mut listed: Vec<String> = ids.iter().take(cited).map(ToString::to_string).collect();
+    let more = ids.len() - listed.len();
+    if more > 0 {
+        listed.push(more_words(locale, more, 0));
+    }
+    listed.join(", ")
 }

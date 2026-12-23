@@ -38,7 +38,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use axioval_ir::causes::{Cause, accounted};
-use axioval_ir::names::{CITED, Names};
+use axioval_ir::names::{CITED, Names, listed_evidence};
 use axioval_ir::wording::Locale;
 use axioval_ir::{
     DecisionStatus, Evidence, EvidenceCheck, Finding, FindingDecision, Location, NotEvaluated,
@@ -1398,34 +1398,6 @@ impl View<'_> {
     }
 }
 
-/// Whether `locator` names the object of the local id `local`: as a word of
-/// its own, so `#12` is not in `#123`.
-fn names_object(locator: &str, local: &str) -> bool {
-    let runs_on = |next: Option<char>| next.is_some_and(char::is_alphanumeric);
-    !local.is_empty()
-        && locator.match_indices(local).any(|(at, found)| {
-            !runs_on(locator[..at].chars().next_back())
-                && !runs_on(locator[at + found.len()..].chars().next())
-        })
-}
-
-/// The `limit` pieces of `evidence` to list, in their order: those about the
-/// subject itself before any other.
-fn listed<'a>(evidence: &'a [Evidence], scope: &Scope, limit: usize) -> Vec<&'a Evidence> {
-    if evidence.len() <= limit {
-        return evidence.iter().collect();
-    }
-    let own = |entry: &Evidence| {
-        scope.object().is_some_and(|object| {
-            object.source == entry.source && names_object(&entry.locator, &object.local_id)
-        })
-    };
-    let (own, others): (Vec<_>, Vec<_>) = (0..evidence.len()).partition(|at| own(&evidence[*at]));
-    let mut kept: Vec<usize> = own.into_iter().chain(others).take(limit).collect();
-    kept.sort_unstable();
-    kept.into_iter().map(|at| &evidence[at]).collect()
-}
-
 /// Where the evidence lies and whether it is exact, `limit` pieces of it; its
 /// source is named when it is not the subject's own.
 fn evidence(locale: Locale, html: &mut String, evidence: &[Evidence], scope: &Scope, limit: usize) {
@@ -1433,7 +1405,7 @@ fn evidence(locale: Locale, html: &mut String, evidence: &[Evidence], scope: &Sc
         return;
     }
     let subject = scope.source();
-    let listed = listed(evidence, scope, limit);
+    let listed = listed_evidence(evidence, scope, limit);
     let inexact =
         |entries: &mut dyn Iterator<Item = &Evidence>| entries.filter(|entry| !entry.exact).count();
     let more = evidence.len() - listed.len();

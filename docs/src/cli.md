@@ -105,7 +105,7 @@ axioval check --model building.ifc[:DISCIPLINE] [--model other.ifc[:DISCIPLINE] 
     [--html-not-evaluated full|folded|left-out]] \
   [--bcf-author NAME] [--bcf-date 2026-09-26T10:00:00Z] [--bcf-version 2.1|3.0] \
   [--bcf-subject-color HEX] [--bcf-related-color HEX] [--bcf-no-color] \
-  [--bcf-isolate] [--bcf-section-box] [--bcf-frame-witness] [--bcf-snapshots]
+  [--bcf-isolate] [--bcf-viewed N] [--bcf-section-box] [--bcf-frame-witness] [--bcf-snapshots]
 ```
 
 Runs the ruleset over one or more IFC2X3, IFC4 or IFC4X3 STEP models. Each
@@ -742,6 +742,10 @@ writes no colouring at all.
 of the model is hidden (`DefaultVisibility` false, with the subject and
 related objects as exceptions). Without it the whole model stays visible.
 
+A viewpoint selects, colours, isolates and frames the finding's subject and at
+most 100 of its related objects; `--bcf-viewed N` changes the number, and the
+description counts the others.
+
 `--bcf-section-box` cuts each viewpoint with a camera by six clipping planes
 boxing the topic's objects half a metre beyond their measured bounds. It
 needs `--geometry`: a viewpoint without a camera has no bounds and is never
@@ -798,9 +802,10 @@ tables. Rules and objects are called by the same names as in the workbook,
 beside their ids. What was not evaluated is summed up
 [by cause](./sinks.md#causes) ahead of its list. `--html-not-evaluated folded`
 folds the list away, so it is not printed, and `left-out` leaves it out and
-says so; the counts and causes stay. Both list the first 20 objects and
-pieces of evidence a finding cites and count the rest; `--cited N` changes the
-number. The style is inline and the page references nothing outside itself,
+says so; the counts and causes stay. Both, and the descriptions of `--bcf`,
+list the first 20 objects and pieces of evidence a finding cites and count the
+rest; `--cited N` changes the number. The style is inline and the page
+references nothing outside itself,
 laid out for print, so a browser's print dialog (or a headless browser's print
 to PDF) makes it a PDF. `--html-template` renders through a template file
 instead of the built-in one: HTML with placeholders such as `{{summary}}`,
@@ -1256,7 +1261,7 @@ axioval compare --base r1/model.ifc --revised r2/model.ifc \
   [--html report.html [--html-template template.html] [--html-title TEXT] [--html-date TEXT] [--html-not-evaluated MODE]] \
   [--bcf-author NAME] [--bcf-date 2026-09-26T10:00:00Z] [--bcf-version 2.1|3.0] \
   [--bcf-subject-color HEX] [--bcf-related-color HEX] [--bcf-no-color] \
-  [--bcf-isolate] [--bcf-section-box] [--bcf-frame-witness] [--bcf-snapshots]
+  [--bcf-isolate] [--bcf-viewed N] [--bcf-section-box] [--bcf-frame-witness] [--bcf-snapshots]
 ```
 
 Compares two revisions of one IFC2X3, IFC4 or IFC4X3 model, each a STEP file

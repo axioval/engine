@@ -74,6 +74,11 @@ review decisions read back from them (`src/import.rs`).
 - `Options::section_box` clips only viewpoints with a fitted camera, by a
   box around the same union of bounds the camera frames; a viewpoint
   without bounds is never clipped by a guessed box. Planes point outwards.
+- A description lists at most `Options::cited` related objects, pieces of
+  evidence and witnesses, and a viewpoint shows the subject and at most
+  `Options::viewed` related objects, selected, coloured, isolated and framed
+  alike; the description counts what is left out. Identities still cover every
+  related object.
 - Snapshots come only from a host's `SnapshotRenderer` through
   `export_with_snapshots`; this crate never renders and never depends on a
   renderer. `export` never asks for one, so its output stays

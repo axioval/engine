@@ -15,8 +15,8 @@ use axioval_ir::{Evidence, Object, PropertyValue, QuantityDimension};
 
 use crate::selection::select_objects;
 use crate::support::{
-    Parameters, PropertyRef, Unavailable, display, finding, number_bounds, resolve, scope_key,
-    undefined, value_key,
+    Parameters, PropertyRef, Unavailable, cites, display, finding, number_bounds, resolve,
+    scope_key, undefined, value_key,
 };
 
 /// Requires a property to be unique among the selected objects of one scope.
@@ -213,6 +213,7 @@ impl RuleCapability for UniqueValue {
                     &suffix,
                     &group,
                     |_, _| Some(true),
+                    true,
                     &mut evaluation,
                 );
             }
@@ -223,7 +224,15 @@ impl RuleCapability for UniqueValue {
             }
             let (group, numbers): (Vec<_>, Vec<_>) = group.into_iter().unzip();
             let near = |a: usize, b: usize| Some(tolerance.equal(numbers[a], numbers[b]));
-            report(rule, property, &suffix, &group, near, &mut evaluation);
+            report(
+                rule,
+                property,
+                &suffix,
+                &group,
+                near,
+                false,
+                &mut evaluation,
+            );
         }
         for key in &measured {
             let group: Vec<_> = all
@@ -241,7 +250,15 @@ impl RuleCapability for UniqueValue {
             let near = |a: usize, b: usize| {
                 comparison::numbers(Order::Equal, group[a].1, group[b].1, &tolerance).ok()
             };
-            report(rule, property, &suffix, &holders, near, &mut evaluation);
+            report(
+                rule,
+                property,
+                &suffix,
+                &holders,
+                near,
+                false,
+                &mut evaluation,
+            );
         }
         evaluation
     }
@@ -257,6 +274,8 @@ fn report(
     suffix: &str,
     group: &[Holder<'_>],
     near: impl Fn(usize, usize) -> Option<bool>,
+    // Whether all of them share one value, so that the first cites them all.
+    alike: bool,
     evaluation: &mut CapabilityEvaluation,
 ) {
     for (index, (object, value, own)) in group.iter().enumerate() {
@@ -278,19 +297,23 @@ fn report(
                     axioval_ir::NotEvaluatedReason::IncompleteEvidence,
                     format!(
                         "{property} {value} may or may not be the value of {}",
-                        super::objects(possible.iter().map(|(other, held, _)| (&other.id, held)))
+                        super::objects(
+                            possible.len(),
+                            possible.iter().map(|(other, held, _)| (&other.id, held))
+                        )
                     ),
                 );
             }
             continue;
         }
+        let cited = &neighbours[..neighbours.len().min(cites(alike && index == 0))];
         let evidence = own
             .iter()
-            .chain(neighbours.iter().flat_map(|(_, _, evidence)| evidence))
+            .chain(cited.iter().flat_map(|(_, _, evidence)| evidence))
             .cloned()
             .collect();
         let related = std::iter::once(object.id.clone())
-            .chain(neighbours.iter().map(|(other, _, _)| other.id.clone()))
+            .chain(cited.iter().map(|(other, _, _)| other.id.clone()))
             .collect();
         evaluation.push_finding(finding(
             rule,

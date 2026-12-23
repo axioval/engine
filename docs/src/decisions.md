@@ -48,6 +48,7 @@ What is and is not part of the identity:
 | location, severity, evidence, categories' data | kept |
 | a measured value written into the message | new: the old decision becomes stale |
 | an object without a stable alias renumbered | new |
+| another object joins or leaves a group, where the finding cites or counts it | new |
 
 ## Decisions
 

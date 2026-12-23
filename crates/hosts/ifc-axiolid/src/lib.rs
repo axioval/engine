@@ -4919,9 +4919,12 @@ fn part_name(contribution: &DeviationContribution) -> String {
 /// both ways where that result is planar
 /// (`DeviationReport::two_sided`), and how far that
 /// boolean lies from the boolean of any other reading ([`warped::reach`]).
-/// The compiler stops measuring once within the chord error asked for, so
-/// one of the warp's own size is asked for: the shape is planar, and its
-/// mesh is the same whatever is asked.
+/// The compiler stops measuring within the chord error asked for only once
+/// it knows of a deviation, so one of the warp's own size is asked for: the
+/// shape is planar, and its mesh is the same whatever is asked. A mesh that
+/// is its exact result but for rounding it measures on, to the rounding or
+/// to its limit of work, whatever is asked: up to seconds for a body of 30
+/// triangles, and a bound far above the distance where the limit ends it.
 fn warped_boolean(
     backend: &Compiler,
     graph: &GeometryGraph,

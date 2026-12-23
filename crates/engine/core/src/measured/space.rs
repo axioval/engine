@@ -94,9 +94,9 @@ impl Measures {
             SpaceError::Unavailable | SpaceError::Refused(_) | SpaceError::Unmeasured(_) => {
                 PropertyResolutionError::Incomplete(message)
             }
-            SpaceError::InexactEvidence | SpaceError::InvalidQuantity => {
-                PropertyResolutionError::Conflicting(message)
-            }
+            SpaceError::InexactEvidence
+            | SpaceError::Approximate(_)
+            | SpaceError::InvalidQuantity => PropertyResolutionError::Conflicting(message),
         }
     }
 

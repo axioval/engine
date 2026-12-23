@@ -163,6 +163,7 @@
   "its-placement-cannot-be-resolved": "ihre Platzierung lässt sich nicht auflösen ({error})",
   "its-placementrelto-cannot-be-resolved": "PlacementRelTo {relative} lässt sich nicht auflösen ({error})",
   "its-placementrelto-places-it-off-the-identity": "PlacementRelTo {relative} platziert abweichend von der Identität",
+  "its-stated-boundary-is-narrower-than-so-it": "die angegebene Begrenzung ist schmaler als {tolerance} und begrenzt daher keine Fläche",
   "its-stationing-cannot-be-read": "ihre Stationierung ist nicht lesbar ({error})",
   "its-type-defines-no-curvature": "der Typ legt keine Krümmung fest",
   "its-vertical-layout-holds-no-segment-of-positive": "ihr vertikaler Verlauf enthält kein Segment positiver Länge",

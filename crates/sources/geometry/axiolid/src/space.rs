@@ -24,7 +24,7 @@ use axioval_engine::{
 use axioval_ir::{Evidence, ObjectId, SourceId};
 
 use crate::content::Declared;
-use crate::free_space::within_deviation;
+use crate::free_space::{known_within, within_deviation};
 use crate::geometry::{AxiolidGeometry, Extent, Triangle, VerticalBounds, extent_gap, triangles};
 use crate::planar::{
     BoundedOverlap, Morphology, PlanarRefusal, boundary_rings, bounded_footprint,
@@ -306,7 +306,7 @@ impl AxiolidSpaceService {
     fn deviation(&self, object: &ObjectId) -> Result<f64, SpaceError> {
         self.geometry
             .deviation(object)
-            .ok_or(SpaceError::InexactEvidence)
+            .ok_or_else(|| unbounded(object))
     }
 
     /// Where an object's true body begins and ends vertically (#305):
@@ -315,7 +315,7 @@ impl AxiolidSpaceService {
     fn vertical(&self, object: &ObjectId) -> Result<VerticalBounds, SpaceError> {
         self.geometry
             .vertical_bounds(object)
-            .ok_or(SpaceError::InexactEvidence)
+            .ok_or_else(|| unbounded(object))
     }
 
     /// Triangles of a declared object, or `Unavailable` when it has no mesh.
@@ -618,9 +618,12 @@ fn difference(first: (f64, f64), second: (f64, f64)) -> (f64, f64) {
 /// How far two coincident spaces' spans may differ.
 const SPAN_MATCH_M: f64 = 1.0e-6;
 
-/// Why an aspect is refused where a chord deviation could tip it.
-fn tipped() -> SpaceError {
-    SpaceError::InexactEvidence
+/// The refusal of an object whose deviation from its mesh nothing bounds.
+fn unbounded(object: &ObjectId) -> SpaceError {
+    SpaceError::Approximate(message!(
+        "nothing bounds how far {object} lies from its mesh",
+        object
+    ))
 }
 
 /// Vertical span of a triangle set as `(min_z, max_z)`.
@@ -784,7 +787,14 @@ impl SpaceService for AxiolidSpaceService {
             ) {
                 (Some(false), _) | (_, Some(false)) => false,
                 (Some(true), Some(true)) if bottom_sure && top_sure => true,
-                _ if deviation > 0.0 || other_deviation > 0.0 => return Err(tipped()),
+                _ if deviation > 0.0 || other_deviation > 0.0 => {
+                    return Err(SpaceError::Approximate(message!(
+                        "whether {space} and {candidate} are one space twice is open: {known}",
+                        space,
+                        candidate,
+                        known = known_within(&[(space, deviation), (candidate, other_deviation)])
+                    )));
+                }
                 _ => return Err(SpaceError::Refused(SLIVERS_COULD_DECIDE)),
             };
             if mutual {
@@ -844,8 +854,13 @@ impl SpaceService for AxiolidSpaceService {
         )?;
         // A tessellated space's boundary is chords: its gaps' lengths are
         // not the true ones.
-        if self.deviation(space)? > 0.0 {
-            return Err(tipped());
+        let deviation = self.deviation(space)?;
+        if deviation > 0.0 {
+            return Err(SpaceError::Approximate(message!(
+                "the boundary of {space} has no exact length: {known}",
+                space,
+                known = known_within(&[(space, deviation)])
+            )));
         }
         let tolerance = tolerance()?;
         // Tessellated bounding bodies near the space in plan, with their
@@ -986,7 +1001,12 @@ impl SpaceService for AxiolidSpaceService {
                 if shared.upper + band <= AREA_EPSILON_M2 {
                     continue;
                 }
-                return Err(tipped());
+                return Err(SpaceError::Approximate(message!(
+                    "whether {space} and {candidate} overlap or only touch is open: {known}",
+                    space,
+                    candidate,
+                    known = known_within(&[(space, deviation), (candidate, other_deviation)])
+                )));
             }
             let height = overlapping_height(subject_span, other_span);
             if height <= 0.0 {
@@ -1157,7 +1177,11 @@ impl SpaceService for AxiolidSpaceService {
             let own = deviation_band(&whole.polygons, deviation, None);
             let whole = (whole.lower - own, whole.upper + own);
             if whole.0 <= 0.0 {
-                return Err(tipped());
+                return Err(SpaceError::Approximate(message!(
+                    "whether {space} has any plan area is open: {known}",
+                    space,
+                    known = known_within(&[(space, deviation)])
+                )));
             }
             let upper = if possible.is_empty() {
                 0.0
@@ -1310,7 +1334,7 @@ impl AxiolidSpaceService {
         elements: Option<&[ObjectId]>,
         curved: &BTreeMap<ObjectId, (Vec<Triangle>, Vec<Polygon>, f64)>,
     ) -> Result<Option<ObjectId>, SpaceError> {
-        let mut undecided = false;
+        let mut undecided = Vec::new();
         for (candidate, mesh) in self.geometry.objects() {
             if candidate == space || !self.bounds(elements, candidate) {
                 continue;
@@ -1319,7 +1343,9 @@ impl AxiolidSpaceService {
                 if inside(outline, point) && outline_distance(outline, point) > *deviation {
                     return Ok(Some(candidate.clone()));
                 }
-                undecided |= stands_on(body, point, *deviation) != Some(false);
+                if stands_on(body, point, *deviation) != Some(false) {
+                    undecided.push((candidate, *deviation));
+                }
                 continue;
             }
             if self.geometry.is_tessellated(candidate) {
@@ -1329,11 +1355,24 @@ impl AxiolidSpaceService {
             match stands_on(&triangles(mesh), point, 0.0) {
                 Some(true) => return Ok(Some(candidate.clone())),
                 Some(false) => {}
-                None => undecided = true,
+                None => undecided.push((candidate, 0.0)),
             }
         }
-        if undecided {
-            return Err(tipped());
+        if !undecided.is_empty() {
+            let known = known_within(&undecided);
+            return Err(SpaceError::Approximate(if known.is_empty() {
+                message!(
+                    "whether {candidate} stands on a point of the boundary of {space} is open within rounding",
+                    candidate = undecided[0].0,
+                    space
+                )
+            } else {
+                message!(
+                    "whether an element stands on a point of the boundary of {space} is open: {known}",
+                    space,
+                    known
+                )
+            }));
         }
         Ok(None)
     }

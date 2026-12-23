@@ -388,6 +388,14 @@ All notable changes are documented here. This project follows Semantic Versionin
   evaluated as `resource_limit`, with the budget named. New:
   `MetricRoutingError::OverBudget`, **breaking** for code matching the error
   exhaustively ([#546](https://github.com/axioval/engine/issues/546)).
+- A space or placement refused because a shape is not exact names the objects,
+  what is open and how loosely they are known: `whether … and … overlap or
+  only touch is open: … is known within 2.00 mm`. A footprint the overlay
+  refuses is told in words, and a space boundary stated narrower than the
+  1 mm it is meshed within as such. `SpaceError::Approximate` and
+  `FreeSpaceError::ApproximatePlacement` are new, **breaking** for code
+  matching these errors exhaustively
+  ([#563](https://github.com/axioval/engine/issues/563)).
 - A layer part beside an opening of the wall it belongs to is measured where
   its faces are warped by the rounding of their corners, by nanometres to
   micrometres: whether the opening cuts it was undecided, which left the part

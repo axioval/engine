@@ -121,7 +121,7 @@ pub(crate) fn reason(error: &SpaceError) -> NotEvaluatedReason {
         SpaceError::Unavailable | SpaceError::Refused(_) | SpaceError::Unmeasured(_) => {
             NotEvaluatedReason::IncompleteEvidence
         }
-        SpaceError::InexactEvidence | SpaceError::InvalidQuantity => {
+        SpaceError::InexactEvidence | SpaceError::Approximate(_) | SpaceError::InvalidQuantity => {
             NotEvaluatedReason::InvalidEvidence
         }
     }

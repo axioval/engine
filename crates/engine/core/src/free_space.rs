@@ -38,6 +38,10 @@ pub enum FreeSpaceError {
     InexactAreaEvidence,
     #[error("placement evidence is not exact and reviewable")]
     InexactPlacementEvidence,
+    /// As [`Self::InexactPlacementEvidence`], with the cause: the objects
+    /// whose shapes are known too loosely for the placement, and how loosely.
+    #[error("{}", message!("placement evidence is not exact and reviewable: {value}", value = _0))]
+    ApproximatePlacement(String),
     #[error("support evidence is not exact and reviewable")]
     InexactSupportEvidence,
     #[error("supported placement has no complete support evidence")]

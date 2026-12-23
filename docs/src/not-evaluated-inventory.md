@@ -88,8 +88,13 @@ representation of its own, and its body is the union of its <n> parts,
 and part <object> is unmeasured: …`) is labelled model data when the
 part's reason is (#357); the CLI lists it with the part's code, and only
 when no other part is unmeasured for another reason.
-`--format json` marks model-data causes with `"model_data": true`. Causes are ranked by the outcomes they account for, then by unmeasured
-objects, then by models affected.
+So is an outcome refused because a body has no volume, when that body is
+authored as an open surface (`shape.open-surface`, #312, #563), and one
+refused because a space boundary is stated narrower than the 1 mm it is
+meshed within, so that it bounds no surface (#563).
+`--format json` marks model-data causes with `"model_data": true`. Causes are
+ranked by the outcomes they account for, then by unmeasured objects, then by
+models affected.
 
 ## Ranking
 

@@ -240,7 +240,7 @@ fn space_measurements_refuse_a_curved_part_touching_the_space() {
     assert_eq!(
         near.measure_overlaps(&id("space"), &OverlapRequest::new())
             .unwrap_err(),
-        SpaceError::InexactEvidence
+        SpaceError::Approximate("whether cad:model/space and cad:model/column overlap or only touch is open: cad:model/column is known within 2.00 mm".into())
     );
     // The column stands inside, farther than its deviation from every
     // boundary point, so it surely covers none of them (#305).
@@ -265,7 +265,7 @@ fn space_measurements_refuse_a_curved_part_touching_the_space() {
         touching
             .measure_boundary_gaps(&id("space"), &BoundaryRequest::new())
             .unwrap_err(),
-        SpaceError::InexactEvidence
+        SpaceError::Approximate("whether an element stands on a point of the boundary of cad:model/space is open: cad:model/column is known within 2.00 mm".into())
     );
     // Clear height reads the space alone, which is exact.
     assert!(near.measure_clear_height(&id("space")).is_ok());
@@ -308,7 +308,7 @@ fn a_curved_space_is_measured_within_its_deviation() {
         service
             .measure_boundary_gaps(&id("vault"), &BoundaryRequest::new())
             .unwrap_err(),
-        SpaceError::InexactEvidence
+        SpaceError::Approximate("the boundary of cad:model/vault has no exact length: cad:model/vault is known within 2.00 mm".into())
     );
 }
 

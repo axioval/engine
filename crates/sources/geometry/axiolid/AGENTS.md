@@ -384,7 +384,7 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   occupies nothing. The morphology runs in a frame at the scope's corner
   (`Region::translate`): at georeferenced coordinates the overlay refuses
   its own slivers (`ZeroArea`). `Search::Undecided` with anything bracketed
-  is `InexactPlacementEvidence`, never a verdict; the locator names the
+  is `ApproximatePlacement` naming what is known only so well (`known_within`), never a verdict; the locator names the
   bracketed bodies (`within_deviation`). A tessellated scope's floor is
   uncertain by its deviation unless the host certifies its extent
   (`with_extent_bounds`), so the slab whose top is that floor may reach
@@ -539,7 +539,7 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   clear height and cap coverage are intervals (`try_bracketed`),
   duplicates decided only where both ends agree, a possible overlap of a
   tessellated pair and a boundary point within a deviation of a
-  tessellated outline refused (`SpaceError::InexactEvidence`). `tests/space.rs`
+  tessellated outline refused (`SpaceError::Approximate`, naming both and their deviations). `tests/space.rs`
   pins a room with a leaning face (`leaning_room`) in all three aspects.
   `projected_polygons` winds each triangle by its area about a vertex
   (`triangle_area`), and `ring_area` sums about a ring's first vertex too:

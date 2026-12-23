@@ -163,6 +163,7 @@
   "its-placement-cannot-be-resolved": "its placement cannot be resolved ({error})",
   "its-placementrelto-cannot-be-resolved": "its PlacementRelTo {relative} cannot be resolved ({error})",
   "its-placementrelto-places-it-off-the-identity": "its PlacementRelTo {relative} places it off the identity",
+  "its-stated-boundary-is-narrower-than-so-it": "its stated boundary is narrower than {tolerance}, so it bounds no surface",
   "its-stationing-cannot-be-read": "its stationing cannot be read ({error})",
   "its-type-defines-no-curvature": "its type defines no curvature",
   "its-vertical-layout-holds-no-segment-of-positive": "its vertical layout holds no segment of positive length",

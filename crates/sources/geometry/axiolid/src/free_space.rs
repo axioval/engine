@@ -676,11 +676,7 @@ impl Measuring {
         mut taken: Option<&mut Vec<Taken>>,
     ) -> Result<(Scene, f64, Option<f64>), FreeSpaceError> {
         let missing = |id: &ObjectId| FreeSpaceError::MissingGeometry(Box::new(id.clone()));
-        let deviation = |id: &ObjectId| {
-            self.geometry
-                .deviation(id)
-                .ok_or(FreeSpaceError::InexactPlacementEvidence)
-        };
+        let deviation = |id: &ObjectId| self.geometry.deviation(id).ok_or_else(|| unbounded(id));
         let region_error = |e| {
             FreeSpaceError::Unavailable(message!(
                 "bracketed footprint: {e}",
@@ -724,7 +720,7 @@ impl Measuring {
                 let bounds = self
                     .geometry
                     .vertical_bounds(part)
-                    .ok_or(FreeSpaceError::InexactPlacementEvidence)?;
+                    .ok_or_else(|| unbounded(part))?;
                 uncertainty = uncertainty
                     .max(low[2] - bounds.bottom.0)
                     .max(bounds.bottom.1 - low[2]);
@@ -1042,7 +1038,7 @@ impl Measuring {
             let bounds = self
                 .geometry
                 .vertical_bounds(obstacle)
-                .ok_or(FreeSpaceError::InexactPlacementEvidence)?;
+                .ok_or_else(|| unbounded(obstacle))?;
             // Wherever the true body lies, it stays out of the band: it
             // occupies nothing there, as an exact body touching the band's
             // limits does not.
@@ -1292,6 +1288,61 @@ pub(crate) fn within_deviation(bracketed: &[(ObjectId, f64)]) -> String {
         .map(|(object, deviation)| format!("{object}={deviation:e}m"))
         .collect();
     format!(":within-chord-deviation={}", named.join(","))
+}
+
+/// How many objects [`known_within`] names.
+const NAMED_KNOWN_WITHIN: usize = 3;
+
+/// `… is known within 1.2 mm` of each object with a deviation, the loosest
+/// first and no more than three; empty when there is none.
+pub(crate) fn known_within(objects: &[(&ObjectId, f64)]) -> String {
+    let mut loose: Vec<_> = objects.iter().filter(|(_, d)| *d > 0.0).collect();
+    loose.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+    let more = loose.len().saturating_sub(NAMED_KNOWN_WITHIN);
+    let named: Vec<String> = loose
+        .into_iter()
+        .take(NAMED_KNOWN_WITHIN)
+        .map(|(object, deviation)| {
+            message!(
+                "{object} is known within {deviation}",
+                object,
+                deviation = small_length(*deviation)
+            )
+        })
+        .collect();
+    let named = named.listed(", ");
+    if more > 0 {
+        message!("{named}, and {more} more objects within less", named, more)
+    } else {
+        named
+    }
+}
+
+/// A length well below a metre, in the unit that shows it to three digits.
+fn small_length(metres: f64) -> String {
+    let (value, unit) = if metres >= 1e-3 {
+        (metres * 1e3, "mm")
+    } else if metres >= 1e-6 {
+        (metres * 1e6, "µm")
+    } else {
+        (metres * 1e9, "nm")
+    };
+    let digits = if value >= 100.0 {
+        0
+    } else if value >= 10.0 {
+        1
+    } else {
+        2
+    };
+    axioval_ir::wording::quantity(format!("{value:.digits$}"), unit)
+}
+
+/// The refusal of an object whose deviation from its mesh nothing bounds.
+pub(crate) fn unbounded(object: &ObjectId) -> FreeSpaceError {
+    FreeSpaceError::ApproximatePlacement(message!(
+        "nothing bounds how far {object} lies from its mesh",
+        object
+    ))
 }
 
 /// The locator suffix naming the obstacles a placement or map was decided
@@ -1617,7 +1668,11 @@ impl FreeSpaceService for AxiolidFreeSpaceService {
             // What a chord deviation leaves open is not exact evidence
             // either way.
             Search::Undecided(_) if !bracketed.is_empty() => {
-                return Err(FreeSpaceError::InexactPlacementEvidence);
+                let known: Vec<_> = bracketed.iter().map(|(id, d)| (id, *d)).collect();
+                return Err(FreeSpaceError::ApproximatePlacement(message!(
+                    "whether the placement fits is open: {known}",
+                    known = known_within(&known)
+                )));
             }
             Search::Undecided(why) => return Err(FreeSpaceError::Unavailable(why.into())),
         };

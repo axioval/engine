@@ -16882,6 +16882,53 @@ fn with_geometry_space_boundaries_are_measured_against_the_space_surface() {
     assert_eq!(result["report"]["not_evaluated"], json!([]), "{result:#}");
 }
 
+/// A boundary stated as a strip 0.26 mm wide, as exporters write a virtual
+/// boundary of no width, bounds no surface at the millimetre it is meshed
+/// within: the space is not evaluated for what the model states, by name
+/// (#563).
+#[test]
+fn with_geometry_a_space_boundary_narrower_than_the_mesh_tolerance_is_named() {
+    let mut strip = Boundaries {
+        next: 2000,
+        data: String::new(),
+        composite: true,
+    };
+    strip.add(
+        39,
+        [4.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [2.5, 0.000_26],
+        None,
+    );
+    let model = spaces_with_boundaries().replace(
+        "ENDSEC;\nEND-ISO",
+        &format!("{}ENDSEC;\nEND-ISO", strip.data),
+    );
+    let case = Case::new("geometry-space-boundary-strip");
+    let (output, result) = case.geometry_rule(
+        &model,
+        &[("space", "IfcSpace")],
+        "axioval:capability.space-boundary-coverage",
+        &registry_signature("axioval:capability.space-boundary-coverage"),
+        entity("space"),
+        json!({"minimum_covered_share": {"type": "number", "value": 0.9}}),
+    );
+    let open = result["report"]["not_evaluated"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{}", stderr(&output)));
+    assert_eq!(open.len(), 1, "{result:#}");
+    assert_eq!(open[0]["object_id"]["local_id"], "#39");
+    let message = open[0]["message"].as_str().unwrap();
+    assert!(
+        message.ends_with(
+            "/#39 has no measurable surface: its stated boundary is narrower than 1.00 mm, so it \
+             bounds no surface"
+        ),
+        "{message}"
+    );
+}
+
 /// Space #39's missing east wall bounded by an `IfcCurveBoundedPlane`
 /// whose outer boundary is an `IfcCompositeCurve` with a segment used
 /// against its sense: the mesh compiler resolves such curve relations as

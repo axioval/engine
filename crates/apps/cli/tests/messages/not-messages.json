@@ -77,6 +77,7 @@
   "changing {what} leaves the precision class alike ({asked}, the base key's {base})",
   "clearance envelope swept along {locator} over [{range}, {range_2}] m in steps of {step} m",
   "degree Celsius",
+  "distinct points, need at least",
   "door items",
   "duplicates, supports and unallocated floor are measured against every space and slab of the model",
   "eroded level",

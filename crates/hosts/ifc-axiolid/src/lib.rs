@@ -4424,7 +4424,18 @@ fn boundary_surface(
     let root = lower_connection_surface(&mut session, connection, frame)
         .map_err(|error| error.worded())?;
     let lowered = session.finish(root).map_err(|error| error.worded())?;
-    compile(backend, &lowered.graph, lowered.root, reach)
+    compile(backend, &lowered.graph, lowered.root, reach).map_err(|reason| {
+        // Corners within the tolerance are one to the compiler, and what is
+        // left of the ring is a line or a point (#563).
+        if reason.contains("distinct points, need at least") {
+            message!(
+                "its stated boundary is narrower than {tolerance}, so it bounds no surface",
+                tolerance = small_length(TOLERANCE.linear())
+            )
+        } else {
+            reason
+        }
+    })
 }
 
 /// How a compiled mesh stands for the surface it was compiled from.

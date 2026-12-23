@@ -36,7 +36,10 @@ refused because a body is not a closed solid (`... is not a closed solid`,
 `... neither body is a closed solid`) is model data when every body it
 rests on carries the CLI's `shape.open-surface` integrity warning (faces
 that, as authored, leave edges bounding one face only): its reason code is
-then labelled `<reason> (model data)`. Causes are ranked by the number of not-evaluated
+then labelled `<reason> (model data)`. So are an outcome refused because a
+body so authored has no volume (`the volume of ... is unavailable: ... is an
+open surface, which encloses no volume`), and one because a space boundary is
+stated narrower than the mesh tolerance and so bounds no surface. Causes are ranked by the number of not-evaluated
 outcomes they account for, then unmeasured objects, then models affected,
 then the pattern, so the table is deterministic for the same inputs.
 
@@ -63,6 +66,12 @@ OBJECT_REFERENCE = re.compile(r"[A-Za-z][\w.+-]*:[^\s,;`']*?/#\d+")
 INSTANCE = re.compile(r"#\d+")
 NUMBER = re.compile(r"(?<![\w<])-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?(?![\w>])")
 SPACES = re.compile(r"\s+")
+# How loosely each object a refusal rests on is known, one or several, in
+# whichever unit shows it: one cause.
+KNOWN_WITHIN = re.compile(
+    r"<object> is known within <n> \S*m(?:, <object> is known within <n> \S*m)*"
+    r"(?:, and <n> more objects within less)?"
+)
 # The identifiers of the representations a product without a body has.
 IDENTIFIERS = re.compile(r"(no body representation; it has )[^;]+$")
 # Unmeasured reasons that are facts about the model data its author can
@@ -85,6 +94,20 @@ OPEN_BODY_OUTCOMES = (
                 r"closed solid"), False),
 )
 OPEN_SURFACE = "shape.open-surface"
+# Outcomes refused because a body's own volume is, with the object: model data
+# when each volume refused is an open surface's and that body is authored open
+# (#312, #563).
+REFUSED_VOLUME = re.compile(
+    r"the volume of (?P<object>\S+/#\d+) is unavailable: (?P<why>.*?)"
+    r"(?=; the volume of |$)"
+)
+OPEN_VOLUME = "is an open surface, which encloses no volume"
+# Outcomes refused for what the model states, whatever its bodies: a space
+# boundary whose curve is narrower than the mesh tolerance (#563).
+MODEL_DATA_OUTCOMES = re.compile(
+    r"has no measurable surface: its stated boundary is narrower than [^,]+, "
+    r"so it bounds no surface"
+)
 MODEL_DATA_PATTERNS = re.compile(
     r"mesh compilation refused: invalid geometry input: "
     r"(?:planar face|authored polygon face <n>) cannot be triangulated: "
@@ -120,6 +143,7 @@ def pattern(message: str) -> str:
     text = OBJECT_REFERENCE.sub("<object>", message)
     text = INSTANCE.sub("#<id>", text)
     text = NUMBER.sub("<n>", text)
+    text = KNOWN_WITHIN.sub("<object> is known within <n>", text)
     return SPACES.sub(" ", text).strip()
 
 
@@ -222,7 +246,7 @@ def inventory(results: list[tuple[str, dict]], rules: dict[str, str]) -> list[Ca
                 blamed_entity = entity(blamed[0])
             else:
                 reason = outcome["reason"]
-                if authored_open(outcome, named, open_bodies):
+                if of_model_data(outcome, named, open_bodies):
                     reason = f"{reason} (model data)"
                 text = f"{reason} · {capability} · {pattern(outcome.get('message', ''))}"
                 found = cause(outcome["reason"], text)
@@ -235,10 +259,20 @@ def inventory(results: list[tuple[str, dict]], rules: dict[str, str]) -> list[Ca
     return sorted(causes.values(), key=Cause.key)
 
 
-def authored_open(outcome: dict, named: list[str], open_bodies: set[str]) -> bool:
-    """Whether `outcome` is refused only because bodies authored open are no
-    closed solids: every body it rests on carries `shape.open-surface`."""
+def of_model_data(outcome: dict, named: list[str], open_bodies: set[str]) -> bool:
+    """Whether `outcome` is refused only for what the model states: bodies
+    authored open, every one it rests on carrying `shape.open-surface`, are no
+    closed solids and have no volume, and a boundary may bound no surface."""
     message = outcome.get("message", "")
+    if MODEL_DATA_OUTCOMES.search(message):
+        return True
+    refused = list(REFUSED_VOLUME.finditer(message))
+    if refused:
+        return all(
+            volume["why"].endswith(OPEN_VOLUME)
+            and volume["object"].rpartition("/")[2] in open_bodies
+            for volume in refused
+        )
     for expression, subject_too in OPEN_BODY_OUTCOMES:
         if expression.search(message) is None:
             continue

@@ -48,7 +48,7 @@ use axioval_engine::{
 use axioval_ir::{Evidence, ObjectId};
 
 use crate::free_space::AxiolidFreeSpaceService;
-use crate::free_space::plan_region;
+use crate::free_space::{plan_region, unbounded};
 use crate::geometry::{mesh_extent, triangles};
 use crate::placement::{self, KNIFE_EDGE_METRES, Reached, Scene};
 use crate::planar::budget::{Cost, Work, disc_cost, overlay_cost};
@@ -566,7 +566,7 @@ impl AxiolidFreeSpaceService {
                 Err(_) => None,
             }
             .filter(|d| *d > 0.0)
-            .ok_or(FreeSpaceError::InexactPlacementEvidence)?;
+            .ok_or_else(|| unbounded(subject))?;
             return Self::tessellated_footprint(subject, void, d, tolerance, |level, half| {
                 walkable::solid_column(subject, void, level, half)
             });
@@ -579,7 +579,7 @@ impl AxiolidFreeSpaceService {
             .geometry()
             .deviation(subject)
             .filter(|d| *d > 0.0)
-            .ok_or(FreeSpaceError::InexactPlacementEvidence)?;
+            .ok_or_else(|| unbounded(subject))?;
         Self::tessellated_footprint(subject, mesh, d, tolerance, |level, half| {
             self.mesh_column(subject, level, half)
         })

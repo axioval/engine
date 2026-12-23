@@ -1465,7 +1465,7 @@ fn a_slab_that_may_rise_into_the_space_is_refused_where_it_could_tip() {
     let service = holed_room(false);
     assert_eq!(
         service.measure_overlaps(&id("a"), &OverlapRequest::new()),
-        Err(SpaceError::InexactEvidence)
+        Err(SpaceError::Approximate("whether cad:model/a and cad:model/slab overlap or only touch is open: cad:model/slab is known within 5.76 mm".into()))
     );
     let bottom = service
         .measure_cap_coverage(&id("a"), &CapRequest::new(Cap::Bottom))
@@ -1564,7 +1564,7 @@ fn a_round_cornered_space_within_its_deviation_is_refused() {
     let touching = hall_beside_room(0.0, false);
     assert_eq!(
         touching.measure_overlaps(&id("room"), &OverlapRequest::new()),
-        Err(SpaceError::InexactEvidence)
+        Err(SpaceError::Approximate("whether cad:model/room and cad:model/hall overlap or only touch is open: cad:model/hall is known within 9.61 mm".into()))
     );
     // Duplicates only compare spaces of one span and coincident plan: the
     // room is surely not one.
@@ -1572,7 +1572,7 @@ fn a_round_cornered_space_within_its_deviation_is_refused() {
     let twins = hall_beside_room(0.2, true);
     assert_eq!(
         twins.measure_duplicates(&id("hall")),
-        Err(SpaceError::InexactEvidence)
+        Err(SpaceError::Approximate("whether cad:model/hall and cad:model/twin are one space twice is open: cad:model/hall is known within 9.61 mm, cad:model/twin is known within 9.61 mm".into()))
     );
 }
 

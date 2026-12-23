@@ -92,7 +92,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use axiolid_core::{Point2, Tolerance};
 use axiolid_mesh::TriMesh;
-use axiolid_overlay::{Polygon, Region, Ring};
+use axiolid_overlay::{OverlayError, Polygon, Region, Ring};
 use axioval_engine::{
     FreeSpaceError, LengthInterval, StretchLimit, SweptDoor, VerifiedWalkablePassage,
     VerticalConnector, VerticalConnectorKind, WalkabilityError, WalkabilityRegion,
@@ -105,7 +105,7 @@ use crate::connector::Passable;
 use crate::content::Declared;
 use crate::free_space::swept_rings;
 use crate::geometry::AxiolidGeometry;
-use crate::planar::{self, Morphology, PlanarRefusal};
+use crate::planar::{self, Morphology, PlanarRefusal, overlay_refusal};
 use crate::walkable::{
     Blocker, Bounds2, Clearance, EROSION_STEPS, Floor, MARGIN, ON_SURFACE, Obstacle, Plan,
     PortalFacts, PortalFrame, REACH, ROUTE_BUDGET, SWEEP_STEPS, Side, UNBOUNDED, band_limits,
@@ -552,10 +552,10 @@ fn united(rings: &[Ring], t: Tolerance) -> Result<Region, String> {
     if rings.is_empty() {
         return Ok(Region::empty());
     }
-    let footprint = |error: &dyn std::fmt::Debug| {
+    let footprint = |error: &OverlayError| {
         FreeSpaceError::Unavailable(message!(
             "footprint: {error}",
-            error = axioval_ir::wording::debugged(&error)
+            error = overlay_refusal(error)
         ))
         .to_string()
     };

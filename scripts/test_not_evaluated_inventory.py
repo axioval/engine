@@ -49,6 +49,14 @@ class PatternTests(unittest.TestCase):
             "pair with <object> is <n> m apart, #<id> too",
         )
 
+    def test_how_loosely_objects_are_known_is_one_cause(self) -> None:
+        one = "is open: ifc-step:m.ifc/#4 is known within 2.00 mm"
+        three = (one + ", ifc-step:m.ifc/#5 is known within 14.3 µm, "
+                 "ifc-step:m.ifc/#6 is known within 3.10 nm, and 2 more objects within less")
+        for message in (one, three):
+            self.assertEqual(inventory.pattern(message),
+                             "is open: <object> is known within <n>")
+
     def test_names_with_digits_are_kept(self) -> None:
         self.assertEqual(inventory.pattern("IfcSweptDiskSolid in IFC2X3 at 1e-05"),
                          "IfcSweptDiskSolid in IFC2X3 at <n>")
@@ -250,6 +258,33 @@ class InventoryTests(unittest.TestCase):
              free.format(" (model data)"): (1, True), free.format(""): (1, False)},
         )
 
+    def test_open_volumes_and_boundaries_without_a_surface_are_model_data(self) -> None:
+        shared = ("the volume shared with ifc-step:m.ifc/#8 is not measured, so whether it lies "
+                  "inside cannot be decided: the volume of ifc-step:m.ifc/{} is unavailable: ")
+        surface = ("the geometry kernel refused the measurement: the body's mesh is an open "
+                   "surface, which encloses no volume")
+        crossing = "the geometry kernel refused the measurement: SelfIntersecting"
+        strip = ("space-boundary coverage: boundary coverage unavailable: boundary "
+                 "ifc-step:m.ifc/#7 of ifc-step:m.ifc/#9 has no measurable surface: ")
+        narrow = "its stated boundary is narrower than 1.00 mm, so it bounds no surface"
+        cases = [
+            # Authored open; not said to be; its volume refused otherwise; both
+            # bodies' refused, one of them not for being open.
+            (shared.format("#1") + surface, True),
+            (shared.format("#3") + surface, False),
+            (shared.format("#1") + crossing, False),
+            (shared.format("#1") + surface + "; the volume of ifc-step:m.ifc/#8 is unavailable: "
+             + crossing, False),
+            (strip + narrow, True),
+            (strip + "mesh compilation refused: unsupported", False),
+        ]
+        for message, model_data in cases:
+            result_of = result([], [outcome("clash", "#9", "incomplete_evidence", message)])
+            result_of["integrity"] = [
+                {"code": "shape.open-surface", "severity": "warning", "message": "",
+                 "locator": "ifc:sha256:0:open-surface:#1"}]
+            [cause] = inventory.inventory([("a", result_of)], RULES)
+            self.assertEqual(cause.model_data(), model_data, message)
 
     def test_rule_ids_map_to_capabilities_through_the_packages(self) -> None:
         rules = inventory.capabilities([inventory.DEFAULT_RULESET],

@@ -290,7 +290,9 @@ fn a_slab_that_may_rise_into_the_band_refuses_a_fit() {
             rectangle(0.9, 0.9, Some((1.0, 0.0))),
             &ELEMENTS
         ),
-        Err(FreeSpaceError::InexactPlacementEvidence)
+        Err(FreeSpaceError::ApproximatePlacement(
+            "whether the placement fits is open: cad:model/slab is known within 5.76 mm".into()
+        ))
     );
     // The scope alone still refutes what fits nowhere in it.
     nowhere(place(
@@ -326,7 +328,9 @@ fn a_slab_whose_certified_height_ends_at_the_floor_is_decided() {
             rectangle(0.9, 0.9, Some((1.0, 0.0))),
             &ELEMENTS
         ),
-        Err(FreeSpaceError::InexactPlacementEvidence)
+        Err(FreeSpaceError::ApproximatePlacement(
+            "whether the placement fits is open: cad:model/slab is known within 5.76 mm".into()
+        ))
     );
     // A later, looser certificate keeps the tighter one.
     let combined =
@@ -368,7 +372,9 @@ fn a_fit_within_the_deviation_is_refused_not_decided() {
     for gap in [0.995, 1.0, 1.005] {
         assert_eq!(
             place(alcove(gap, deviation), "room", shape(), &["body"]),
-            Err(FreeSpaceError::InexactPlacementEvidence),
+            Err(FreeSpaceError::ApproximatePlacement(
+                "whether the placement fits is open: cad:model/body is known within 10.0 mm".into()
+            )),
             "gap {gap}"
         );
     }
@@ -436,7 +442,9 @@ fn a_tessellated_scope_is_bracketed_both_ways() {
     nowhere(place(room(0.95), "room", shape(), &[]));
     assert_eq!(
         place(room(1.0), "room", shape(), &[]),
-        Err(FreeSpaceError::InexactPlacementEvidence)
+        Err(FreeSpaceError::ApproximatePlacement(
+            "whether the placement fits is open: cad:model/room is known within 10.0 mm".into()
+        ))
     );
 }
 
@@ -452,7 +460,9 @@ fn a_deviation_that_bounds_nothing_refuses() {
         );
     assert_eq!(
         place(geometry, "room", rectangle(0.9, 0.9, None), &["column"]),
-        Err(FreeSpaceError::InexactPlacementEvidence)
+        Err(FreeSpaceError::ApproximatePlacement(
+            "nothing bounds how far cad:model/column lies from its mesh".into()
+        ))
     );
 }
 
@@ -894,7 +904,9 @@ fn a_circle_within_the_deviation_of_a_curved_room_is_undecided() {
     for radius in [2.0 - 1.5 * d, 2.0 - d / 2.0, 2.0] {
         assert_eq!(
             round_room(radius),
-            Err(FreeSpaceError::InexactPlacementEvidence),
+            Err(FreeSpaceError::ApproximatePlacement(
+                "whether the placement fits is open: cad:model/room is known within 9.63 mm".into()
+            )),
             "radius {radius}"
         );
     }
@@ -911,7 +923,9 @@ fn a_curved_room_on_a_slab_is_decided_only_over_a_certified_floor() {
     nowhere(round_room_on(2.0 + 2.0 * round_sagitta(2.0), Some(true)));
     assert_eq!(
         round_room_on(0.75, Some(false)),
-        Err(FreeSpaceError::InexactPlacementEvidence)
+        Err(FreeSpaceError::ApproximatePlacement(
+            "whether the placement fits is open: cad:model/room is known within 9.63 mm".into()
+        ))
     );
 }
 
@@ -1008,7 +1022,9 @@ fn a_round_entrance_is_bracketed_by_its_deviation() {
 fn an_entrance_too_thin_to_hold_a_column_is_refused() {
     assert_eq!(
         reached_from(round_entrance(0.05, 0.03), 0.7),
-        Err(FreeSpaceError::InexactPlacementEvidence)
+        Err(FreeSpaceError::ApproximatePlacement(
+            "whether the placement fits is open: cad:model/door is known within 30.0 mm".into()
+        ))
     );
     nowhere(reached_from(round_entrance(0.05, 0.03), 1.2));
 }

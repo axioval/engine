@@ -28,6 +28,10 @@ pub enum SpaceError {
     /// The evidence backing the measurement was not exact and reviewable.
     #[error("space evidence must be exact and reviewable")]
     InexactEvidence,
+    /// As [`Self::InexactEvidence`], with the cause: the object whose shape
+    /// is known too loosely for the measurement, and how loosely.
+    #[error("{}", message!("space evidence must be exact and reviewable: {value}", value = _0))]
+    Approximate(String),
     /// The adapter cannot measure this aspect for this space.
     #[error("space measurement is unavailable for the requested aspect")]
     Unavailable,

@@ -706,7 +706,10 @@ mod tests {
             "route": "no route to {object} is proven", "causes": ": {causes}", "value": "{value}",
             "kernel": "the kernel refused {object}{reason}",
             "wide": "is {width} m wide", "bay": "{measured}; {bound} m, if the bound applies to it: {applies}",
-            "open": "{open}; the longest measured is {longest} m"}"#,
+            "open": "{open}; the longest measured is {longest} m",
+            "volume": "the volume of {object} is unavailable: {error}", "why": ": {why}",
+            "shared": "the volume shared with {outer} is not measured{why}",
+            "refused": "the volume kernel refused the mesh"}"#,
         de: r#"{"apart": "das System von {object} liegt {distance} m vom ersten entfernt",
             "proximity": "der Abstand ist nicht verfügbar: {value}; das Paar wurde nicht geprüft",
             "body": "{object} hat einen nicht gemessenen Körper: {reason}",
@@ -719,7 +722,10 @@ mod tests {
             "route": "kein Weg nach {object} ist nachgewiesen", "causes": ": {causes}", "value": "{value}",
             "kernel": "der Rechenkern hat {object} abgelehnt{reason}",
             "wide": "ist {width} m breit", "bay": "{measured}; {bound} m, falls die Grenze gilt: {applies}",
-            "open": "{open}; die längste gemessene ist {longest} m"}"#,
+            "open": "{open}; die längste gemessene ist {longest} m",
+            "volume": "das Volumen von {object} ist nicht verfügbar: {error}", "why": ": {why}",
+            "shared": "das mit {outer} geteilte Volumen ist nicht gemessen{why}",
+            "refused": "der Volumenkern hat das Netz abgelehnt"}"#,
     };
 
     fn object(n: u32) -> ObjectId {
@@ -959,6 +965,70 @@ mod tests {
         assert_eq!(
             told(&causes(&report, Some(words), |_| false)),
             [("no shape representation", 2, 2, 2)]
+        );
+    }
+
+    /// Both volumes of a pair can be refused, for one reason or for two.
+    #[test]
+    fn two_refusals_are_one_cause_where_they_give_one_reason() {
+        use crate::wording::Listed as _;
+
+        let recording = Recording::start();
+        let catalogue = Catalogue::compile(&[FILES]).unwrap();
+        let shared = |n: u32, refused: &[(u32, &str)]| {
+            let refused: Vec<String> = refused
+                .iter()
+                .map(|(n, error)| {
+                    crate::message!(
+                        "the volume of {object} is unavailable: {error}",
+                        object = object(*n),
+                        error = (*error).to_owned()
+                    )
+                })
+                .collect();
+            crate::message!(
+                "the volume shared with {outer} is not measured{why}",
+                outer = object(n),
+                why = crate::message!(": {why}", why = refused.listed("; "))
+            )
+        };
+        let shapeless = "no shape representation";
+        let report = report(vec![
+            ("in", object(1).into(), shared(5, &[(1, shapeless)])),
+            (
+                "in",
+                object(2).into(),
+                shared(6, &[(2, shapeless), (6, shapeless)]),
+            ),
+            // Mending one body would leave this open for the other.
+            (
+                "in",
+                object(3).into(),
+                shared(
+                    7,
+                    &[(3, shapeless), (7, "the volume kernel refused the mesh")],
+                ),
+            ),
+        ]);
+        let words = Words {
+            catalogue: &catalogue,
+            recording: Some(&recording),
+            locale: Locale::En,
+        };
+        assert_eq!(
+            told(&causes(&report, Some(words), |_| false)),
+            [
+                ("no shape representation", 2, 2, 1),
+                (
+                    "the volume shared with ifc-step:a 1.ifc/#7 is not measured: the volume of \
+                     ifc-step:a 1.ifc/#3 is unavailable: \
+                     no shape representation; the volume of ifc-step:a 1.ifc/#7 is unavailable: the volume kernel \
+                     refused the mesh",
+                    1,
+                    1,
+                    1
+                ),
+            ]
         );
     }
 

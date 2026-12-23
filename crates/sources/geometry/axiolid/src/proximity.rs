@@ -112,6 +112,7 @@
 //! decided the same way: a tessellated end may move by the deviation, so ends
 //! nearer each other than the combined deviation leave the side open.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axiolid_core::{Aabb, Point3, Ray3, Tolerance};
@@ -336,10 +337,11 @@ impl AxiolidProximityService {
             .flatten()
             .any(|shells| shells.nested());
         let by_items = || {
-            shells::shared_union(
-                &union_of(own.as_deref(), &one)?,
-                &union_of(others.as_deref(), &other)?,
-            )
+            let (one, other) = (
+                union_of(own.as_deref(), &one)?,
+                union_of(others.as_deref(), &other)?,
+            );
+            shells::shared_union(&one, &other, &shells::pieces(&one, &other)?)
         };
         let shared = if nested {
             by_items().ok_or(ProximityError::Refused(
@@ -422,7 +424,9 @@ impl AxiolidProximityService {
             let [Some(one), Some(other)] = sides else {
                 return None;
             };
-            let (lower, upper) = shells::shared_union(&one.union()?, &other.union()?)?;
+            let (solids, others) = (one.union()?, other.union()?);
+            let pieces = shells::pieces(&solids, &others)?;
+            let (lower, upper) = shells::shared_union(&solids, &others, &pieces)?;
             let band = one.band + other.band;
             ((lower - band).max(0.0), upper + band)
         };
@@ -500,19 +504,32 @@ impl AxiolidProximityService {
         };
         let own = volume(split.0.as_deref(), &one.solids)?;
         let others = volume(split.1.as_deref(), &other.solids)?;
+        let pieces: Vec<shells::Piece> = if disjoint {
+            Vec::new()
+        } else {
+            shells::pieces(&one, &other)?
+        };
         let (mut lower, mut upper) = if disjoint {
             (0.0, 0.0)
         } else {
-            shells::shared_union(&one, &other)?
+            shells::shared_union(&one, &other, &pieces)?
         };
         let exact = subject_deviation == 0.0 && counterpart_deviation == 0.0;
+        // What each item shares with the single solid, by the index `of` names.
+        let shared = |of: fn(&shells::Piece) -> usize| {
+            let by_item: BTreeMap<usize, (f64, f64)> =
+                pieces.iter().map(|piece| (of(piece), piece.2)).collect();
+            move |item: usize| by_item.get(&item).copied().unwrap_or((0.0, 0.0))
+        };
         let outside = match (one.solids.as_slice(), other.solids.as_slice()) {
-            (items, [single]) if exact && split.1.is_none() => {
-                Some((shells::outside(items, single, disjoint)?, own, true))
+            (items, [_]) if exact && split.1.is_none() => {
+                Some((shells::outside(items, shared(|piece| piece.0)), own, true))
             }
-            ([single], items) if exact && split.0.is_none() => {
-                Some((shells::outside(items, single, disjoint)?, others, false))
-            }
+            ([_], items) if exact && split.0.is_none() => Some((
+                shells::outside(items, shared(|piece| piece.1)),
+                others,
+                false,
+            )),
             _ => None,
         };
         upper = upper.min(own.1).min(others.1);

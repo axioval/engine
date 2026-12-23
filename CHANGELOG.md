@@ -297,7 +297,8 @@ All notable changes are documented here. This project follows Semantic Versionin
   of many overlapping items spent most of its time there. A body's own volume,
   and a mesh the volume kernel refuses, are read once too, and a point of a
   body shared by several of its triangles is tried once for the depth it
-  reaches into another. No outcome changes.
+  reaches into another. What each item shares with a body of one solid gives
+  both the volume shared and the volume outside. No outcome changes.
 - A slope, an angle or a ratio carries the rounding of the lengths it was
   computed from instead of a share of its value. With coordinates written to
   nine decimals, `ramp-geometry` reported runs drawn exactly at a

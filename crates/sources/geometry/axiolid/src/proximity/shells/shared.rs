@@ -87,19 +87,29 @@ impl Among {
     }
 }
 
-/// The volume the unions of `first` and of `second` share, certified.
-/// `None` where the kernel refuses a pair.
-pub(crate) fn shared_union(one: &Union<'_>, other: &Union<'_>) -> Option<Bounds> {
-    let (first, second) = (one.solids.as_slice(), other.solids.as_slice());
-    let mut pieces: Vec<(usize, usize, Bounds)> = Vec::new();
-    for (i, one) in first.iter().enumerate() {
-        for (j, other) in second.iter().enumerate() {
+/// What an item of one body, by its index, shares with one of another.
+pub(crate) type Piece = (usize, usize, Bounds);
+
+/// What every item of `one` shares with every item of `other` whose box it
+/// meets. `None` where the kernel refuses a pair.
+pub(crate) fn pieces(one: &Union<'_>, other: &Union<'_>) -> Option<Vec<Piece>> {
+    let mut pieces = Vec::new();
+    for (i, one) in one.solids.iter().enumerate() {
+        for (j, other) in other.solids.iter().enumerate() {
             if !one.apart(other) {
                 let volume = shared_volume(one.mesh, other.mesh).ok()?;
                 pieces.push((i, j, volume));
             }
         }
     }
+    Some(pieces)
+}
+
+/// The volume the unions of `first` and of `second` share, certified, from
+/// the `pieces` their items share. `None` where the kernel refuses two items
+/// of one body.
+pub(crate) fn shared_union(one: &Union<'_>, other: &Union<'_>, pieces: &[Piece]) -> Option<Bounds> {
+    let (first, second) = (one.solids.as_slice(), other.solids.as_slice());
     let volumes: Vec<Bounds> = pieces.iter().map(|piece| piece.2).collect();
     if pieces.len() * pieces.len().saturating_sub(1) / 2 > MOST_PAIRS {
         let largest = volumes.iter().map(|volume| volume.0).fold(0.0, f64::max);
@@ -443,11 +453,12 @@ mod tests {
                 ([x + 0.5, 0.375, 0.0], [x + 1.0, 1.5, 2.0]),
             ]);
             let other = shells(&other).unwrap();
-            let bounds = shared_union(&kept.union(), &other.union()).unwrap();
+            let pieces = pieces(&kept.union(), &other.union()).unwrap();
+            let bounds = shared_union(&kept.union(), &other.union(), &pieces).unwrap();
             let alone = shells(&body).unwrap();
             assert_eq!(
                 bounds,
-                shared_union(&alone.union(), &other.union()).unwrap()
+                shared_union(&alone.union(), &other.union(), &pieces).unwrap()
             );
             assert!(bounds.0 > 0.0 && bounds.0 <= bounds.1);
             counts.push(measured());

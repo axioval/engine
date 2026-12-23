@@ -53,7 +53,7 @@ use super::tolerance;
 
 mod shared;
 
-pub(crate) use shared::{Among, Union, shared_union};
+pub(crate) use shared::{Among, Piece, Union, pieces, shared_union};
 
 /// A relative margin on sums of certified bounds, so their rounding never
 /// tightens them.
@@ -374,26 +374,18 @@ fn nested(shells: &[Shell]) -> bool {
     })
 }
 
-/// The volume the union of `shells` has outside the closed body `other`:
-/// at least the most one of them has, at most the sum of theirs. `None`
-/// where the kernel refuses one against it.
-pub(crate) fn outside(
-    shells: &[Solid<'_>],
-    other: &Solid<'_>,
-    disjoint: bool,
-) -> Option<(f64, f64)> {
+/// The volume the union of `shells` has outside a closed body: at least the
+/// most one of them has, at most the sum of theirs. `shared` tells what the
+/// shell of an index shares with that body.
+pub(crate) fn outside(shells: &[Solid<'_>], shared: impl Fn(usize) -> (f64, f64)) -> (f64, f64) {
     let mut outside = (0.0_f64, 0.0_f64);
-    for shell in shells {
-        let (lower, upper) = if disjoint || shell.apart(other) {
-            (0.0, 0.0)
-        } else {
-            shared_volume(shell.mesh, other.mesh).ok()?
-        };
+    for (index, shell) in shells.iter().enumerate() {
+        let (lower, upper) = shared(index);
         outside = (
             outside.0.max(shell.volume.0 - upper),
             outside.1 + (shell.volume.1 - lower).max(0.0),
         );
     }
     let upper = outside.1 * (1.0 + SUM_MARGIN);
-    Some((outside.0.clamp(0.0, upper), upper))
+    (outside.0.clamp(0.0, upper), upper)
 }

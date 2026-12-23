@@ -11,7 +11,7 @@ use axiolid_brep::ExactBRep;
 use axiolid_core::Point3;
 use axiolid_mesh::{TriMesh, TriangleMeshView};
 use axioval_engine::{
-    Apart, GeometryFidelity, LocalOrigin, LocalOrigins, ProximityError, revision,
+    Apart, Boxed, GeometryFidelity, LocalOrigin, LocalOrigins, ProximityError, revision,
 };
 use axioval_ir::{ObjectId, SourceId};
 
@@ -1320,6 +1320,31 @@ impl AxiolidGeometry {
         listed
             .iter()
             .filter(|object| !self.lies_apart(object, region, plan))
+            .collect()
+    }
+
+    /// The objects of `listed`, a request's whole list, that do not lie
+    /// apart from every one of `regions`, each a part of what is searched.
+    /// The others are read by that alone, which is noted once for the list
+    /// ([`revision::note_searched`]).
+    pub(crate) fn near_any<'a>(
+        &self,
+        listed: &'a [ObjectId],
+        regions: &[Extent],
+    ) -> Vec<&'a ObjectId> {
+        let regions: Vec<Boxed> = regions.iter().map(|region| (*region, false)).collect();
+        revision::note_searched(&regions);
+        listed
+            .iter()
+            .filter(|object| {
+                let apart = self.is_apart_from_all(object, &regions);
+                if apart {
+                    self.watch(object);
+                } else {
+                    self.ask(object);
+                }
+                !apart
+            })
             .collect()
     }
 

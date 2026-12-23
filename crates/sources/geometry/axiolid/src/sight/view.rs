@@ -96,7 +96,6 @@ impl Steps {
     }
 
     /// The steps counted so far.
-    #[cfg(test)]
     pub(crate) fn taken(&self) -> u64 {
         self.taken.get()
     }

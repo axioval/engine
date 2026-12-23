@@ -12,7 +12,7 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 
 use axiolid_brep::ExactBRep;
 use axiolid_mesh::TriMesh;
-use axioval_engine::{Apart, Asked, ContentDigest, ContentHasher};
+use axioval_engine::{Apart, Asked, Boxed, ContentDigest, ContentHasher};
 use axioval_ir::{ObjectId, SourceId};
 
 use crate::exact_boundary::ExactBody;
@@ -292,6 +292,17 @@ impl AxiolidGeometry {
         })
     }
 
+    /// [`Self::occupied`] from the boxes taken once ([`Self::boxes`]).
+    fn held_box(&self, object: &ObjectId) -> Option<Extent> {
+        let data = self.facts();
+        if data.bodiless.contains(object) || data.shapeless.contains(object) {
+            return None;
+        }
+        let boxes = self.boxes();
+        let at = boxes.binary_search_by(|(held, _)| held.cmp(object)).ok()?;
+        boxes[at].1
+    }
+
     /// Whether `known` holds of every object [`Self::within`] finds in
     /// `region`, noting nothing.
     pub(crate) fn all_within(
@@ -311,6 +322,16 @@ impl AxiolidGeometry {
         self.known(apart.object())
             .occupied
             .is_some_and(|occupied| extent_gap(&occupied, &apart.region(), apart.in_plan()) > 0.0)
+    }
+
+    /// Whether `object`'s body surely lies apart from each of `regions`,
+    /// noting nothing.
+    pub(crate) fn is_apart_from_all(&self, object: &ObjectId, regions: &[Boxed]) -> bool {
+        self.held_box(object).is_some_and(|occupied| {
+            regions
+                .iter()
+                .all(|(region, plan)| extent_gap(&occupied, region, *plan) > 0.0)
+        })
     }
 
     /// The digest of the state of a service of `kind` over this set, whose
@@ -376,6 +397,14 @@ macro_rules! measured_content {
             fn apart(&self, apart: &axioval_engine::Apart) -> bool {
                 let $this = self;
                 $geometry.holds_apart(apart)
+            }
+            fn apart_from_all(
+                &self,
+                object: &axioval_ir::ObjectId,
+                regions: &[axioval_engine::Boxed],
+            ) -> bool {
+                let $this = self;
+                $geometry.is_apart_from_all(object, regions)
             }
             fn ask_again(&self, asked: axioval_engine::Asked<'_>) {
                 let $this = self;

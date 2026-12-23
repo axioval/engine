@@ -126,8 +126,22 @@ fn near_enough<'r>(
 ) -> Result<Vec<Candidate<'r>>, PlanSpanError> {
     let search =
         (request.reach_metres() + MAXIMUM_SLACK).hypot(widest + MAXIMUM_SLACK) + MAXIMUM_SLACK;
+    // The box around that circle: one lying apart from it is read by that
+    // alone, so an answer holds whatever changes there (#549).
+    let around: Extent = (
+        [
+            (centre[0] - search).next_down(),
+            (centre[1] - search).next_down(),
+            0.0,
+        ],
+        [
+            (centre[0] + search).next_up(),
+            (centre[1] + search).next_up(),
+            0.0,
+        ],
+    );
     let mut candidates = Vec::new();
-    for candidate in request.candidates() {
+    for candidate in service.near(request.candidates(), &around) {
         if service.has_no_body(candidate) {
             continue;
         }

@@ -925,6 +925,11 @@ fn moving_one_wall_measures_only_what_involves_it() {
             "{floors}: {again} of {in_full}"
         );
     }
+    // Each view and each side names every wall, and meets this one or not.
+    for sides in ["sight/view", "plan-span/side-distance"] {
+        let (again, in_full) = (of(&again, sides), of(&in_full, sides));
+        assert!(again < in_full, "{sides}: {again} of {in_full}");
+    }
     // It bounded three of six rooms and overlaps none.
     let (gaps, all_gaps) = (
         of(&again, "space/boundary-gaps"),
@@ -947,7 +952,8 @@ fn a_body_coming_into_a_room_is_noticed() {
     // The wall north of the last of three rows of rooms.
     const NORTH: u32 = 239;
     let _alone = alone();
-    let plans = plans(&["spaces", "clashes"].map(str::to_owned), LEFT_OUT);
+    let cases = ["spaces", "clashes", "proximity", "spans"].map(str::to_owned);
+    let plans = plans(&cases, LEFT_OUT);
     let given = Model::read(&building(3));
     let mut moved = given.clone();
     // Through the middle of the first row's rooms.
@@ -1023,6 +1029,10 @@ fn a_wall_added_or_deleted_measures_only_what_involves_it() {
                 2 * again <= in_full,
                 "{what}, {floors}: {again} of {in_full}"
             );
+        }
+        for sides in ["sight/view", "plan-span/side-distance"] {
+            let (again, in_full) = (of(&again, sides), of(&in_full, sides));
+            assert!(again < in_full, "{what}, {sides}: {again} of {in_full}");
         }
         let (gaps, all_gaps) = (
             of(&again, "space/boundary-gaps"),

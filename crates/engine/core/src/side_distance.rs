@@ -32,6 +32,7 @@ use axioval_ir::{Evidence, ObjectId};
 use crate::plan_span::{
     PlanLength, PlanRectangle, PlanSpanError, PlanSpanService, RectangleOrientation,
 };
+use crate::revision::Listing;
 
 /// One side of a [`PlanRectangle`], by the axis it faces along.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -171,6 +172,18 @@ impl SideDistanceRequest {
     }
 }
 
+impl Listing for SideDistanceRequest {
+    fn list(&self) -> &[ObjectId] {
+        &self.candidates
+    }
+    fn unlisted(&self) -> Self {
+        Self {
+            candidates: Vec::new(),
+            ..self.clone()
+        }
+    }
+}
+
 /// Whether a listed candidate meets a side's strip.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum SidePresence {
@@ -298,6 +311,13 @@ impl SideDistances {
             distances,
             evidence,
         })
+    }
+
+    /// The answer as `request`'s: the one it answered with candidates out of
+    /// reach added or left out.
+    pub(crate) fn answering(mut self, request: &SideDistanceRequest) -> Self {
+        self.request = request.clone();
+        self
     }
 
     /// The request answered.

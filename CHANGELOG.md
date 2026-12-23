@@ -78,6 +78,11 @@ All notable changes are documented here. This project follows Semantic Versionin
   changed too, and what bounds, overlaps, duplicates and caps a space only
   where a body beside it did
   ([#549](https://github.com/axioval/engine/issues/549)).
+- The views of a survey of sight are kept one by one, and measured again only
+  where a body near the line of sight changed; what lies beside an object only
+  where a candidate within reach did. A body standing outside what an eye sees
+  a target through is not read any more. New: `SightService::views`
+  ([#549](https://github.com/axioval/engine/issues/549)).
 - `check --icdd FILE` and `compare --icdd FILE` write the result as one ICDD
   container (ISO 21597-1): the JSON result, the BCF issues, the models and
   the rule packages, with every finding linked to its IFC objects by

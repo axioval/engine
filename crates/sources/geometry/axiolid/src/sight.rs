@@ -17,8 +17,9 @@
 //! refuses once either could matter (a tessellated target's distance is
 //! still measured, widened by its chord deviation). A blocker whose body was not measured may hide anything, so it
 //! refuses too; a declared bodiless blocker hides nothing and is skipped. A
-//! blocker whose box lies apart from the box holding the eye and the target
-//! cannot meet any segment between them, so it is not handed over.
+//! blocker whose box lies apart from what the segments from the eye to the
+//! box around the target cover, cut into boxes (`cone`), cannot meet any of
+//! them, so it is neither read nor handed over.
 //!
 //! The sky obstruction of an eye takes an unmeasured obstacle the host
 //! bounds within its bound: it is left out where nothing in the bound could
@@ -35,10 +36,11 @@ use axiolid_measure::{
 };
 use axiolid_mesh::TriMesh;
 use axioval_engine::{
-    SightError, SightEvidence, SightOutcome, SightRequest, SightService, SightSurvey,
-    SkyObstruction, SkyObstructionRequest,
+    SightError, SightEvidence, SightOutcome, SightRequest, SightService, SightSurvey, SightView,
+    SightViews, SkyObstruction, SkyObstructionRequest,
 };
 use axioval_ir::{Evidence, ObjectId};
+use std::collections::HashMap;
 use std::f64::consts::FRAC_PI_2;
 use std::rc::Rc;
 
@@ -123,6 +125,15 @@ impl SightService for AxiolidSightService {
             .iter()
             .map(|target| lookout.look_at(target, survey.within_metres()))
             .collect()
+    }
+
+    fn views<'s>(&'s self, survey: &'s SightSurvey) -> Option<Box<dyn SightViews + 's>> {
+        let lookout = Lookout::new(self, survey.eye(), survey.blockers(), SIGHT_STEPS)
+            .within(survey.eye_within_metres());
+        Some(Box::new(Views {
+            lookout,
+            range: survey.within_metres(),
+        }))
     }
 
     fn bounds_eyes(&self) -> bool {
@@ -233,16 +244,40 @@ impl SightService for AxiolidSightService {
     }
 }
 
+/// A survey's views, each taken with the whole budget to itself.
+struct Views<'g> {
+    lookout: Lookout<'g>,
+    range: Option<f64>,
+}
+
+impl SightViews for Views<'_> {
+    fn look_at(&mut self, target: &ObjectId) -> SightView {
+        self.lookout.steps = view::Steps::new(self.lookout.budget);
+        self.lookout.read.clear();
+        self.lookout.reading = 0;
+        let answer = self.lookout.look_at(target, self.range);
+        SightView {
+            answer,
+            steps: self.lookout.steps.taken() - self.lookout.reading,
+            read: std::mem::take(&mut self.lookout.read),
+        }
+    }
+
+    fn budget(&self) -> u64 {
+        self.lookout.budget
+    }
+}
+
 /// What a requested blocker is to every target seen from one eye.
 enum Standing<'g> {
-    /// Its body, the box it fills, and why it may not decide a view it could
-    /// touch, when it may not.
+    /// Its body, and why it may not decide a view it could touch, when it
+    /// may not.
     Body {
         mesh: &'g TriMesh,
-        extent: Option<Extent>,
         inexact: Option<SightError>,
-        /// What each of the eyes sees of it, read when first needed.
-        seen: Option<view::Seen>,
+        /// What each of the eyes sees of it, read when first needed, and the
+        /// steps that took.
+        seen: Option<(view::Seen, u64)>,
     },
     /// It refuses every view it is asked for.
     Refused(SightError),
@@ -257,41 +292,35 @@ struct Lookout<'g> {
     within: f64,
     /// Where the eye may be (`view::eyes_within`).
     eyes: Vec<Point3>,
-    /// The blockers with a body, in the order asked.
-    blockers: Vec<(&'g ObjectId, Standing<'g>)>,
+    blockers: &'g [ObjectId],
+    /// The blockers met so far.
+    standing: HashMap<&'g ObjectId, Standing<'g>>,
+    /// The blockers read for the target looked at, each with the steps that
+    /// took, now or for a target before.
+    read: Vec<(ObjectId, u64)>,
+    /// The steps taken reading blockers.
+    reading: u64,
     steps: view::Steps,
     budget: u64,
 }
 
 impl<'g> Lookout<'g> {
+    /// Reads nothing yet: what each view reads is noted for that view.
     fn new(
         service: &'g AxiolidSightService,
         eye: [f64; 3],
         blockers: &'g [ObjectId],
         budget: u64,
     ) -> Self {
-        let blockers = blockers
-            .iter()
-            .filter(|blocker| !service.geometry.has_no_body(blocker))
-            .map(|blocker| {
-                let standing = match service.mesh(blocker, "blocker") {
-                    Err(refused) => Standing::Refused(refused),
-                    Ok(mesh) => Standing::Body {
-                        mesh,
-                        extent: mesh_extent(mesh),
-                        inexact: service.exact(blocker, "blocker").err(),
-                        seen: None,
-                    },
-                };
-                (blocker, standing)
-            })
-            .collect();
         Self {
             service,
             eye,
             within: 0.0,
             eyes: vec![point(eye)],
             blockers,
+            standing: HashMap::new(),
+            read: Vec::new(),
+            reading: 0,
             steps: view::Steps::new(budget),
             budget,
         }
@@ -372,20 +401,10 @@ impl<'g> Lookout<'g> {
             return SightEvidence::try_new(target.clone(), bounds, None, evidence("beyond-range"));
         }
         self.service.exact(target, "target")?;
-        let reach = mesh_extent(mesh)
-            .map(|(min, max)| {
-                self.eyes.iter().fold((min, max), |(min, max), eye| {
-                    let eye = [eye.x, eye.y, eye.z];
-                    (
-                        std::array::from_fn(|axis| min[axis].min(eye[axis])),
-                        std::array::from_fn(|axis| max[axis].max(eye[axis])),
-                    )
-                })
-            })
-            .ok_or_else(|| {
-                SightError::Unavailable(message!("target {target} has no positions", target))
-            })?;
-        let near = self.near(target, &reach)?;
+        let extent = mesh_extent(mesh).ok_or_else(|| {
+            SightError::Unavailable(message!("target {target} has no positions", target))
+        })?;
+        let near = self.near(target, &cone(&self.eyes, &extent))?;
         let blockers: Vec<view::Seen> = near.iter().map(|(_, seen)| Rc::clone(seen)).collect();
         // Read only for an eye known within a bound.
         let faces = std::cell::OnceCell::new();
@@ -439,28 +458,30 @@ impl<'g> Lookout<'g> {
         }
     }
 
-    /// The blockers whose box meets `reach`, the box holding the eye and
-    /// the target, as seen from each of the eyes.
+    /// The blockers whose box meets one of `reach`, what the segments from
+    /// the eyes to the target cover, as seen from each of the eyes.
     fn near(
         &mut self,
         target: &ObjectId,
-        reach: &Extent,
+        reach: &[Extent],
     ) -> Result<Vec<(&'g ObjectId, view::Seen)>, SightError> {
+        let service = self.service;
         let mut near = Vec::new();
-        for index in 0..self.blockers.len() {
-            let (blocker, standing) = &self.blockers[index];
-            let blocker = *blocker;
-            if blocker == target {
+        for blocker in service.geometry.near_any(self.blockers, reach) {
+            if blocker == target || service.geometry.has_no_body(blocker) {
                 continue;
             }
-            let (mesh, seen) = match standing {
-                Standing::Body { extent, .. }
-                    if extent
-                        .as_ref()
-                        .is_some_and(|extent| !boxes_meet(extent, reach)) =>
-                {
-                    continue;
+            let standing = self.standing.entry(blocker).or_insert_with(|| {
+                match service.mesh(blocker, "blocker") {
+                    Err(refused) => Standing::Refused(refused),
+                    Ok(mesh) => Standing::Body {
+                        mesh,
+                        inexact: service.exact(blocker, "blocker").err(),
+                        seen: None,
+                    },
                 }
+            });
+            let (mesh, seen) = match standing {
                 Standing::Refused(refusal)
                 | Standing::Body {
                     inexact: Some(refusal),
@@ -468,25 +489,67 @@ impl<'g> Lookout<'g> {
                 } => return Err(refusal.clone()),
                 Standing::Body { mesh, seen, .. } => (*mesh, seen.clone()),
             };
-            let seen = if let Some(seen) = seen {
+            let (seen, taken) = if let Some(seen) = seen {
                 seen
             } else {
+                let before = self.steps.taken();
                 let read = self
                     .eyes
                     .iter()
                     .map(|eye| view::Blocker::new(*eye, mesh, &self.steps))
                     .collect::<Result<Vec<_>, _>>()
                     .map_err(|refusal| self.refused(target, refusal))?;
-                let read = Rc::new(read);
-                if let Standing::Body { seen, .. } = &mut self.blockers[index].1 {
-                    *seen = Some(Rc::clone(&read));
+                let read = (Rc::new(read), self.steps.taken() - before);
+                self.reading += read.1;
+                if let Some(Standing::Body { seen, .. }) = self.standing.get_mut(blocker) {
+                    *seen = Some(read.clone());
                 }
                 read
             };
+            self.read.push((blocker.clone(), taken));
             near.push((blocker, seen));
         }
         Ok(near)
     }
+}
+
+/// How many boxes the segments of one view are covered by.
+const SLICES: u32 = 8;
+
+/// Boxes that together hold every segment from one of `eyes` to a point of
+/// the box `target`: the segments cut across at equal shares of their
+/// length. One box around them all would hold most of a storey for a slab.
+fn cone(eyes: &[Point3], target: &Extent) -> Vec<Extent> {
+    let eyes: Vec<[f64; 3]> = eyes.iter().map(Point3::to_array).collect();
+    let at = |share: f64, axis: usize, pick: fn(f64, f64) -> f64, corner: f64| {
+        let eye = eyes.iter().map(|eye| eye[axis]).reduce(pick);
+        let eye = eye.unwrap_or(corner);
+        eye + (corner - eye) * share
+    };
+    // The rounding of what `at` computes, many times over.
+    let rounding = |axis: usize| {
+        let most = eyes
+            .iter()
+            .map(|eye| eye[axis])
+            .chain([target.0[axis], target.1[axis]])
+            .fold(0.0_f64, |most, value| most.max(value.abs()));
+        16.0 * f64::EPSILON * most
+    };
+    (0..SLICES)
+        .map(|slice| {
+            let shares = [slice, slice + 1].map(|end| f64::from(end) / f64::from(SLICES));
+            (
+                std::array::from_fn(|axis| {
+                    let low = shares.map(|share| at(share, axis, f64::min, target.0[axis]));
+                    low[0].min(low[1]) - rounding(axis)
+                }),
+                std::array::from_fn(|axis| {
+                    let high = shares.map(|share| at(share, axis, f64::max, target.1[axis]));
+                    high[0].max(high[1]) + rounding(axis)
+                }),
+            )
+        })
+        .collect()
 }
 
 /// Bodies a straight sight line between two points is tested against,
@@ -1027,6 +1090,62 @@ mod tests {
         }
         assert!(seen.iter().all(|count| *count > 0), "{seen:?}");
         assert!(together.steps.taken() < apart);
+    }
+
+    /// The views taken one by one are those of the survey, and their steps
+    /// come to its steps, each blocker read counted once.
+    #[test]
+    fn views_one_by_one_add_up_to_the_survey() {
+        let (service, targets, blockers) = street();
+        let mut together = Lookout::new(&service, EYE, &blockers, u64::MAX);
+        let survey = SightSurvey::try_new(EYE, targets.clone(), blockers.clone(), None).unwrap();
+        let mut views = service.views(&survey).unwrap();
+        let mut read = std::collections::BTreeSet::new();
+        let mut steps = 0;
+        // Answers do not depend on which targets were looked at before.
+        let mut backwards: Vec<_> = {
+            let mut views = service.views(&survey).unwrap();
+            let targets = targets.iter().rev();
+            targets.map(|target| views.look_at(target)).collect()
+        };
+        for target in &targets {
+            let view = views.look_at(target);
+            assert_eq!(backwards.pop().unwrap(), view);
+            assert_eq!(together.look_at(target, None), view.answer);
+            steps += view.steps;
+            for (blocker, taken) in view.read {
+                if read.insert(blocker) {
+                    steps += taken;
+                }
+            }
+            assert_eq!(steps, together.steps.taken());
+        }
+        assert_eq!(read.len(), 2);
+    }
+
+    /// Every point of every segment from an eye to the target's box lies in
+    /// one of the boxes, and they leave out what one box around it holds.
+    #[test]
+    fn a_views_boxes_hold_every_segment() {
+        let target: Extent = ([-4.0, 3.0, 5.0e6], [6.0, 9.0, 5.0e6 + 0.3]);
+        let eyes = view::eyes_within(Point3::new(1.0, -2.0, 5.0e6 + 1.6), 0.2);
+        let boxes = cone(&eyes, &target);
+        let holds = |at: Point3| {
+            let at = at.to_array();
+            boxes
+                .iter()
+                .any(|(min, max)| (0..3).all(|axis| (min[axis]..=max[axis]).contains(&at[axis])))
+        };
+        for eye in &eyes {
+            for corner in 0..8 {
+                let pick = |axis: usize| [target.0, target.1][corner >> axis & 1][axis];
+                let to = Point3::new(pick(0), pick(1), pick(2));
+                for share in 0..=1000 {
+                    assert!(holds(*eye + (to - *eye) * (f64::from(share) / 1000.0)));
+                }
+            }
+        }
+        assert!(!holds(Point3::new(-3.5, -1.5, 5.0e6 + 1.0)));
     }
 
     /// Steps are counted alike every time, one step fewer runs out, and

@@ -1521,23 +1521,24 @@ Requests measured again on a house of 1,100 objects after one wall was added
 (a copy 1 m beside its original) or deleted, by ruleset. Each report is
 the bytes of a check in full.
 
-| Rules | Asked | [#409](https://github.com/axioval/engine/issues/409) | Lists of obstacles | More services | Boundary gaps |
-|---|---:|---:|---:|---:|---:|
-| clashes | 1,012 / 990 | 5 / 0 | 5 / 0 | 5 / 0 | 5 / 0 |
-| coverage | 366 / 354 | | | | 5 / 0 |
-| floors | 707 / 707 | 474 / 474 | 50 / 48 | 50 / 48 | 50 / 48 |
-| spaces | 206 / 206 | 138 / 138 of 172 | 138 / 138 of 172 | 55 / 55 | 46 / 46 |
-| proximity | 11,741 / 11,418 | 221 / 62 | 229 / 70 | 229 / 70 | 229 / 70 |
-| spans | 6,071 / 5,823 | 178 / 88 | 178 / 88 | 178 / 88 | 178 / 88 |
-| routes | 4,057 / 3,933 | 19 / 0 of 3,987 / 3,863 | 19 / 0 of 3,987 / 3,863 | 53 / 34 | 53 / 34 |
-| storeys | 185 / 181 | 0 / 0 of 51 / 51 | 0 / 0 of 51 / 51 | 75 / 73 | 75 / 73 |
+| Rules | Asked | [#409](https://github.com/axioval/engine/issues/409) | Lists of obstacles | More services | Boundary gaps | Single views |
+|---|---:|---:|---:|---:|---:|---:|
+| clashes | 1,012 / 990 | 5 / 0 | 5 / 0 | 5 / 0 | 5 / 0 | 5 / 0 |
+| coverage | 366 / 354 | | | | 5 / 0 | 5 / 0 |
+| floors | 707 / 707 | 474 / 474 | 50 / 48 | 50 / 48 | 50 / 48 | 50 / 48 |
+| spaces | 206 / 206 | 138 / 138 of 172 | 138 / 138 of 172 | 55 / 55 | 46 / 46 | 46 / 46 |
+| proximity | 11,741 / 11,418 | 221 / 62 | 229 / 70 | 229 / 70 | 229 / 70 | 728 / 586 of 13,281 / 12,944 |
+| spans | 6,071 / 5,823 | 178 / 88 | 178 / 88 | 178 / 88 | 178 / 88 | 127 / 38 |
+| routes | 4,057 / 3,933 | 19 / 0 of 3,987 / 3,863 | 19 / 0 of 3,987 / 3,863 | 53 / 34 | 53 / 34 | 53 / 34 |
+| storeys | 185 / 181 | 0 / 0 of 51 / 51 | 0 / 0 of 51 / 51 | 75 / 73 | 75 / 73 | 75 / 73 |
 
 A service not covered at a stage is measured in full there and not counted,
 so the counts of `routes` and `storeys` rise with the third stage while
-checking the routes again falls from 2.2 s to 0.2 s. Not everything measured
-again involves the wall: a survey of sight (70 of `proximity`) and the
-nearest side of an object (77 of `spans`) name every candidate in their
-request, and routing and facades read every body.
+checking the routes again falls from 2.2 s to 0.2 s. The last stage keeps
+each of the 1,600 views of 70 surveys of sight by itself: more requests are
+counted, and checking `proximity` again falls from 12 s to 1.3 s. Two
+services read every body by their nature and are measured again whatever body
+changed: metric routing and facades.
 
 ### What is left, by its parts
 
@@ -1553,17 +1554,17 @@ of its spaces and 0.2 s for the rest.
 | house, coverage | 682 s | 0.65 s | 74% | |
 | house, floors | 71.7 s | 17.3 s | 10% | 64.2 s |
 | house, openings | 4.5 s | 4.6 s | 28% | 4.7 s |
-| house, proximity | 31.3 s | 12.8 s | 14% | 26.4 s |
+| house, proximity | 42.0 s | 1.5 s | 54% | 40.6 s |
 | house, routes | 24.9 s | 0.20 s | 89% | 8.9 s |
 | house, spaces | 24.5 s | 2.0 s | 41% | 18.2 s |
-| house, spans | 5.2 s | 2.2 s | 42% | 5.3 s |
+| house, spans | 5.4 s | 1.9 s | 46% | 5.5 s |
 | house, storeys | 1.0 s | 0.89 s | 65% | 0.88 s |
 | road, every ruleset | 1.8 s | 0.28 s | 10% | 1.1 s |
 
-Over all rulesets of the house together reading and meshing are 4% of a
+Over all rulesets of the house together reading and meshing are 5% of a
 check again. Most of what is left there are the placement searches in the
-rooms beside the wall, the surveys of sight (12 s of `proximity`) and
-derived relationships (3.4 s of `openings`). A file exported with other
+rooms beside the wall (17 s of `floors`) and derived relationships (3.4 s of
+`openings`). A file exported with other
 record numbers keeps next to nothing: objects are matched by them.
 
 `cargo test --release -p axioval-cli --test revisions what_one_edit --

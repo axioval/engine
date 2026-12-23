@@ -335,14 +335,25 @@ impl Listing for Search {
     }
 }
 
+/// How a search says what it read of its list.
+#[derive(Clone, Copy, PartialEq)]
+enum Read {
+    /// Each object as read or as apart, and not that the region decided.
+    Whole,
+    /// Each object, and the region ([`note_listed`]).
+    Each,
+    /// Those near and two halves of the region ([`note_searched`]).
+    Near,
+}
+
 /// What `heights` holds within the region of the objects `named`, stated
-/// with the request it answers, and whether it was measured. `whole` reads
-/// the list without saying it was read by the region alone.
+/// with the request it answers, and whether it was measured, `reading` the
+/// list.
 fn searched(
     store: &KeptMeasurements,
     heights: &Heights,
     named: &[&str],
-    whole: bool,
+    reading: Read,
 ) -> (Vec<String>, bool) {
     let mut named: Vec<ObjectId> = named.iter().map(|name| id(name)).collect();
     named.sort();
@@ -355,10 +366,31 @@ fn searched(
         &request,
         || {
             taken = true;
-            if !whole {
-                note_listed(([0.0; 3], [10.0, 0.0, 0.0]), false);
-            }
-            (request.clone(), heights.within(request.list(), 0.0, 10.0))
+            let found = match reading {
+                Read::Near => {
+                    note_searched(&[
+                        (([0.0; 3], [5.0, 0.0, 0.0]), false),
+                        (([5.0, 0.0, 0.0], [10.0, 0.0, 0.0]), false),
+                    ]);
+                    // One the geometry holds nothing of is not known to lie
+                    // apart.
+                    let place = |object: &ObjectId| heights.objects.get(object).map(|held| held.0);
+                    let near = |at: f64| (0.0..=10.0).contains(&at);
+                    let list = request.list().iter();
+                    list.filter(|object| place(object).is_none_or(near))
+                        .inspect(|object| note_object(object))
+                        .filter(|object| place(object).is_some())
+                        .map(ToString::to_string)
+                        .collect()
+                }
+                Read::Whole | Read::Each => {
+                    if reading == Read::Each {
+                        note_listed(([0.0; 3], [10.0, 0.0, 0.0]), false);
+                    }
+                    heights.within(request.list(), 0.0, 10.0)
+                }
+            };
+            (request.clone(), found)
         },
         |(_, found), request| (request.clone(), found),
     );
@@ -369,11 +401,17 @@ fn searched(
 #[test]
 fn an_object_apart_may_join_or_leave_the_list_searched() {
     let _alone = alone();
+    for reading in [Read::Each, Read::Near] {
+        joining_and_leaving(reading);
+    }
+}
+
+fn joining_and_leaving(reading: Read) {
     let heights = Heights::of(&[("a", 1.0, 1.0), ("b", 2.0, 1.0), ("x", 50.0, 1.0)]);
     let shown =
         |names: &[&str]| -> Vec<String> { names.iter().map(|name| id(name).to_string()).collect() };
     let store = KeptMeasurements::new();
-    let ask = |heights: &Heights, named: &[&str]| searched(&store, heights, named, false);
+    let ask = |heights: &Heights, named: &[&str]| searched(&store, heights, named, reading);
     assert_eq!(ask(&heights, &["a", "x"]), (shown(&["a"]), true));
     // Left out, or another named, where both lie apart.
     let grown = Heights::of(&[
@@ -398,12 +436,68 @@ fn an_object_apart_may_join_or_leave_the_list_searched() {
     assert_eq!(ask(&near, &["a", "y"]), (shown(&["a", "y"]), true));
 }
 
+/// An answer noting its search once for the whole list notices one of the
+/// list that comes near, and counts the list once for all its answers.
+#[test]
+fn a_list_searched_is_held_once_and_watched_whole() {
+    let _alone = alone();
+    let store = KeptMeasurements::new();
+    let given = Heights::of(&[("a", 1.0, 1.0), ("x", 50.0, 1.0)]);
+    let list = [id("a"), id("x")];
+    let mut taken = 0;
+    let mut ask = |heights: &Heights, question: u32| {
+        let _store = store.enter();
+        kept_past(("test", "past"), Some(heights), (&question, &list), || {
+            taken += 1;
+            note_searched(&[(([0.0; 3], [10.0, 0.0, 0.0]), false)]);
+            note_object(&list[0]);
+        });
+        taken
+    };
+    assert_eq!((ask(&given, 1), ask(&given, 2), ask(&given, 1)), (1, 2, 2));
+    let elsewhere = Heights::of(&[("a", 1.0, 1.0), ("x", 40.0, 3.0)]);
+    assert_eq!(ask(&elsewhere, 1), 2);
+    let near = Heights::of(&[("a", 1.0, 1.0), ("x", 4.0, 1.0)]);
+    assert_eq!(ask(&near, 1), 3);
+    let state = lock(&store.0.state);
+    assert_eq!(state.lists.len(), 1);
+    let entries = state.entries.values().flatten();
+    assert_eq!(
+        state.facts,
+        entries.map(|entry| entry.facts()).sum::<usize>() + list.len()
+    );
+}
+
+/// What is measured from an answer that noted only its search is not kept:
+/// it does not know the list that was searched.
+#[test]
+fn a_search_within_a_measurement_leaves_that_one_unkept() {
+    let _alone = alone();
+    let store = KeptMeasurements::new();
+    let heights = Heights::of(&[("a", 1.0, 1.0), ("x", 50.0, 1.0)]);
+    let list = [id("a"), id("x")];
+    for _ in 0..2 {
+        // Reused the second time, each object is noted by itself.
+        let ((), taken) = asked(&store, &heights, &"outer", || {
+            kept_past(("test", "past"), Some(&heights), (&"q", &list), || {
+                note_searched(&[(([0.0; 3], [10.0, 0.0, 0.0]), false)]);
+                note_object(&list[0]);
+            });
+        });
+        assert!(taken);
+    }
+    let ((), taken) = asked(&store, &heights, &"outer", || ());
+    assert!(!taken);
+    let near = Heights::of(&[("a", 1.0, 1.0), ("x", 5.0, 1.0)]);
+    assert!(asked(&store, &near, &"outer", || ()).1);
+}
+
 #[test]
 fn a_list_read_in_another_way_answers_that_list_alone() {
     let _alone = alone();
     let heights = Heights::of(&[("a", 1.0, 1.0), ("x", 50.0, 1.0)]);
     let store = KeptMeasurements::new();
-    let ask = |named: &[&str]| searched(&store, &heights, named, true).1;
+    let ask = |named: &[&str]| searched(&store, &heights, named, Read::Whole).1;
     assert!(ask(&["a"]));
     assert!(!ask(&["a"]));
     assert!(ask(&["a", "x"]));

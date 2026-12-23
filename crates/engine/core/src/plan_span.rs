@@ -868,11 +868,12 @@ impl PlanSpanServiceHandle {
         &self,
         request: &SideDistanceRequest,
     ) -> Result<SideDistances, PlanSpanError> {
-        crate::revision::kept(
+        crate::revision::kept_listed(
             ("plan-span", "side-distance"),
             self.0.content(),
             request,
             || side_distance::measure(&self.0, request),
+            |measured, request| measured.map(|measured| measured.answering(request)),
         )
     }
 }

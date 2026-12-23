@@ -193,6 +193,9 @@ impl Apart {
     }
 }
 
+/// A box as its low and high corner, and whether only the plan counts.
+pub type Boxed = (([f64; 3], [f64; 3]), bool);
+
 /// A question a reused answer asked of the geometry when it was measured,
 /// asked again so that what the geometry counts of its questions (an object
 /// a host left out, #410) counts it too.
@@ -250,6 +253,15 @@ pub trait MeasuredContent: Send + Sync {
     /// a search that noted it skips the object.
     fn apart(&self, apart: &Apart) -> bool;
 
+    /// Whether `object` lies apart ([`Self::apart`]) from each of `regions`,
+    /// a box and whether only the plan counts. A service holding its boxes
+    /// at hand answers it with one look at them.
+    fn apart_from_all(&self, object: &ObjectId, regions: &[Boxed]) -> bool {
+        regions
+            .iter()
+            .all(|(region, plan)| self.apart(&Apart::new(object.clone(), *region, *plan)))
+    }
+
     /// Counts a question of a reused answer, as measuring it would have.
     fn ask_again(&self, asked: Asked<'_>);
 }
@@ -261,6 +273,8 @@ pub(crate) struct Reads {
     apart: HashSet<Apart, foldhash::fast::FixedState>,
     /// The regions the request's list was read through ([`note_listed`]).
     listed: HashSet<Region, foldhash::fast::FixedState>,
+    /// The regions the request's list was searched in ([`note_searched`]).
+    searched: HashSet<Region, foldhash::fast::FixedState>,
     /// The regions every object was looked for in ([`note_within`]).
     within: HashSet<Region, foldhash::fast::FixedState>,
     /// The aspects read of everything known ([`note_aspect`]).
@@ -292,6 +306,12 @@ impl Reads {
             flat.objects.extend(reads.objects.iter().cloned());
             flat.apart.extend(reads.apart.iter().cloned());
             flat.listed.extend(reads.listed.iter().copied());
+            if std::ptr::eq(reads, self) {
+                flat.searched.extend(reads.searched.iter().copied());
+            } else {
+                // Whose list was searched is not known here.
+                flat.unknown |= !reads.searched.is_empty();
+            }
             flat.within.extend(reads.within.iter().copied());
             flat.aspects.extend(reads.aspects.iter().copied());
             flat.every |= reads.every;
@@ -320,6 +340,7 @@ struct Flat {
     objects: HashSet<ObjectId, foldhash::fast::FixedState>,
     apart: HashSet<Apart, foldhash::fast::FixedState>,
     listed: HashSet<Region, foldhash::fast::FixedState>,
+    searched: HashSet<Region, foldhash::fast::FixedState>,
     within: HashSet<Region, foldhash::fast::FixedState>,
     aspects: HashSet<&'static str, foldhash::fast::FixedState>,
     every: bool,
@@ -426,6 +447,21 @@ pub fn note_listed((low, high): ([f64; 3], [f64; 3]), plan: bool) {
     });
 }
 
+/// As [`note_listed`] for a search of several boxes, without a note of each
+/// object left out: every object of the request's list that is not noted as
+/// read ([`note_object`]) lies apart from each of `regions`. An answer
+/// noting it is kept for its own request alone; whatever else is measured
+/// from it is not kept.
+pub fn note_searched(regions: &[Boxed]) {
+    note(|reads| {
+        for ((low, high), plan) in regions {
+            reads
+                .searched
+                .insert((low.map(f64::to_bits), high.map(f64::to_bits), *plan));
+        }
+    });
+}
+
 /// Notes that every object known was looked for in the box from `low` to
 /// `high`, in plan alone when `plan`, and each that may take part there
 /// noted as read ([`note_object`]). The answer holds while no other may: an
@@ -473,6 +509,16 @@ pub(crate) fn note_value(reads: Option<&Arc<Reads>>) {
         }
         None => record.unknown = true,
     });
+}
+
+/// Whether the calling thread's run keeps measurements.
+pub(crate) fn keeping() -> bool {
+    CURRENT.with(|current| current.borrow().store.is_some())
+}
+
+/// Whether what the calling thread reads is being recorded.
+fn is_recorded() -> bool {
+    CURRENT.with(|current| current.borrow().record.is_some())
 }
 
 /// `build`'s value and what it read, recorded apart from what the thread
@@ -547,7 +593,10 @@ struct State {
     entries: HashMap<ContentDigest, Vec<Arc<Entry>>, foldhash::fast::FixedState>,
     /// The ids the entries name, each held once.
     objects: HashSet<Arc<ObjectId>, foldhash::fast::FixedState>,
-    /// What `entries` hold, by [`Entry::facts`].
+    /// The lists their requests named, each held once: many a request asks
+    /// about another target past the same objects.
+    lists: HashSet<Arc<[Arc<ObjectId>]>, foldhash::fast::FixedState>,
+    /// What `entries` hold, by [`Entry::facts`], and `lists`.
     facts: usize,
     /// Counts reads, so the answer read least recently is known.
     clock: u64,
@@ -558,10 +607,13 @@ struct State {
 struct Entry {
     answer: Box<dyn Any + Send + Sync>,
     /// The list of the request it answered, sorted.
-    list: Vec<Arc<ObjectId>>,
+    list: Arc<[Arc<ObjectId>]>,
     /// The regions that list was read through; none where it was read in
     /// full, or not known not to be.
     listed: Vec<Region>,
+    /// The regions each object of the list that is not among `objects` lay
+    /// apart from.
+    searched: Vec<Boxed>,
     /// Sorted by object.
     objects: Vec<(Arc<ObjectId>, ContentDigest)>,
     /// The objects that lay apart from each region.
@@ -583,8 +635,8 @@ type Region = ([u64; 3], [u64; 3], bool);
 impl Entry {
     /// How much of the store it takes: the answer and each read.
     fn facts(&self) -> usize {
-        1 + self.list.len()
-            + self.objects.len()
+        1 + self.objects.len()
+            + self.searched.len()
             + self.within.len()
             + self.aspects.len()
             + self.notes.as_ref().map_or(0, Noted::len)
@@ -624,7 +676,7 @@ impl Entry {
                     .binary_search_by(|held| held.as_ref().cmp(object))
                     .is_ok()
             };
-            if self.listed.is_empty()
+            if (self.listed.is_empty() && self.searched.is_empty())
                 || self
                     .list
                     .iter()
@@ -637,6 +689,13 @@ impl Entry {
             {
                 return false;
             }
+        }
+        if !self.searched.is_empty()
+            && !list
+                .iter()
+                .all(|object| read(object) || content.apart_from_all(object, &self.searched))
+        {
+            return false;
         }
         (self.notes.is_some() || !wording::recording())
             && self.every.is_none_or(|every| content.every() == every)
@@ -675,11 +734,21 @@ impl Entry {
             content.ask_again(Asked::Object(object));
             note_apart(Apart::of(object, region));
         }
+        let recorded = is_recorded();
         for object in list {
             content.ask_again(Asked::Object(object));
+            if !recorded {
+                continue;
+            }
             for region in &self.listed {
                 if content.apart(&Apart::of(object, *region)) {
                     note_apart(Apart::of(object, *region));
+                }
+            }
+            for (region, plan) in &self.searched {
+                let apart = Apart::new(object.clone(), *region, *plan);
+                if content.apart(&apart) {
+                    note_apart(apart);
                 }
             }
         }
@@ -836,7 +905,7 @@ impl KeptMeasurements {
         reads: Flat,
         content: &dyn MeasuredContent,
     ) -> bool {
-        if reads.unknown {
+        if reads.unknown || (list.is_none() && !reads.searched.is_empty()) {
             return false;
         }
         // Measured twice at once by two threads: one is enough.
@@ -876,11 +945,15 @@ impl KeptMeasurements {
         let mut state = lock(&self.0.state);
         let entry = Arc::new(Entry {
             answer,
-            list: list
-                .iter()
-                .map(|object| state.object(object.clone()))
-                .collect(),
+            list: state.list(list),
             listed: reads.listed.into_iter().collect(),
+            searched: reads
+                .searched
+                .into_iter()
+                .map(|(low, high, plan)| {
+                    ((low.map(f64::from_bits), high.map(f64::from_bits)), plan)
+                })
+                .collect(),
             objects: digests
                 .into_iter()
                 .map(|(object, digest)| (state.object(object), digest))
@@ -902,7 +975,7 @@ impl KeptMeasurements {
             notes: reads.notes,
             read: Mutex::new(state.tick()),
         });
-        if entry.facts() > self.0.limit {
+        if entry.facts() + entry.list.len() > self.0.limit {
             return false;
         }
         state.facts += entry.facts();
@@ -936,6 +1009,20 @@ impl State {
         held
     }
 
+    /// `list`, held once.
+    fn list(&mut self, list: &[ObjectId]) -> Arc<[Arc<ObjectId>]> {
+        let list: Arc<[Arc<ObjectId>]> = list
+            .iter()
+            .map(|object| self.object(object.clone()))
+            .collect();
+        if let Some(held) = self.lists.get(&list) {
+            return Arc::clone(held);
+        }
+        self.facts += list.len();
+        self.lists.insert(Arc::clone(&list));
+        list
+    }
+
     /// Drops the answers read least recently until at most `facts` are
     /// left, but the one read last.
     fn drop_oldest(&mut self, facts: usize) {
@@ -957,6 +1044,14 @@ impl State {
         self.entries.retain(|_, answers| {
             answers.retain(|entry| *lock(&entry.read) > before);
             !answers.is_empty()
+        });
+        let facts = &mut self.facts;
+        self.lists.retain(|list| {
+            let named = Arc::strong_count(list) > 1;
+            if !named {
+                *facts -= list.len();
+            }
+            named
         });
         self.objects.retain(|object| Arc::strong_count(object) > 1);
     }
@@ -1018,6 +1113,17 @@ where
         |answer| answering(answer.clone(), request),
         measure,
     )
+}
+
+/// [`kept`] for one of many questions asked past the same `list`: `request`
+/// shows all of the question but that.
+pub(crate) fn kept_past<T: Clone + Send + Sync + 'static>(
+    question: (&'static str, &'static str),
+    content: Option<&dyn MeasuredContent>,
+    (request, list): (&dyn Debug, &[ObjectId]),
+    measure: impl FnOnce() -> T,
+) -> T {
+    reuse(question, content, (request, Some(list)), T::clone, measure)
 }
 
 fn reuse<T: Clone + Send + Sync + 'static>(

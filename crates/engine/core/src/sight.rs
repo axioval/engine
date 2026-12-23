@@ -14,6 +14,7 @@
 //! Blockers are the request's (the rule's selection), never the host's: an
 //! answer naming an occluder the request did not send is refused.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use axioval_ir::{Evidence, ObjectId};
@@ -546,6 +547,28 @@ impl SkyObstruction {
     }
 }
 
+/// A survey's views, looked at one by one ([`SightService::views`]).
+pub trait SightViews {
+    /// The view of `target` as [`SightService::survey_sights`] answers it
+    /// where no other target shares its budget.
+    fn look_at(&mut self, target: &ObjectId) -> SightView;
+
+    /// The most steps the survey's views may take together.
+    fn budget(&self) -> u64;
+}
+
+/// One view of a survey, and what it takes of the survey's budget.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SightView {
+    /// The answer.
+    pub answer: Result<SightEvidence, SightError>,
+    /// The steps taken, those reading the blockers aside.
+    pub steps: u64,
+    /// The blockers read, each with the steps that took: a survey reads
+    /// each once for all its targets.
+    pub read: Vec<(ObjectId, u64)>,
+}
+
 /// Assesses lines of sight between an eye point and model objects.
 pub trait SightService: Send + Sync + 'static {
     /// What the service measures from beside its requests, for a run that
@@ -574,6 +597,16 @@ pub trait SightService: Send + Sync + 'static {
             .iter()
             .map(|target| self.assess_sight(&survey.request(target)))
             .collect()
+    }
+
+    /// The survey's views one by one, for a run that keeps measurements for
+    /// the next revision of its model: a target past whose blockers nothing
+    /// changed is then not looked at again. None from a service that answers
+    /// a survey only as a whole.
+    // gate: reads
+    fn views<'s>(&'s self, survey: &'s SightSurvey) -> Option<Box<dyn SightViews + 's>> {
+        let _ = survey;
+        None
     }
 
     /// Whether every answer holds from each position of an eye known only
@@ -640,6 +673,44 @@ impl SightServiceHandle {
         )
     }
 
+    /// The survey's views taken one by one, each kept on its own, where the
+    /// run keeps measurements. None where they together pass the budget:
+    /// which of them run out then depends on the others.
+    fn each(&self, survey: &SightSurvey) -> Option<Vec<Result<SightEvidence, SightError>>> {
+        let content = self.0.content()?;
+        if !crate::revision::keeping() {
+            return None;
+        }
+        let mut views = self.0.views(survey)?;
+        let mut left = views.budget();
+        let mut read = BTreeSet::new();
+        let mut answers = Vec::with_capacity(survey.targets().len());
+        for target in survey.targets() {
+            let asked = (
+                survey.eye,
+                target,
+                survey.within,
+                survey.eye_within,
+                views.budget(),
+            );
+            let view = crate::revision::kept_past(
+                ("sight", "view"),
+                Some(content),
+                (&asked, survey.blockers()),
+                || views.look_at(target),
+            );
+            let mut steps = view.steps;
+            for (blocker, taken) in view.read {
+                if read.insert(blocker) {
+                    steps = steps.saturating_add(taken);
+                }
+            }
+            left = left.checked_sub(steps)?;
+            answers.push(view.answer);
+        }
+        Some(answers)
+    }
+
     /// The view of each of the survey's targets, in the survey's order.
     ///
     /// Each answer is held to what [`Self::assess_sight`] holds one to; an
@@ -649,8 +720,10 @@ impl SightServiceHandle {
         if let Err(refused) = self.bounding(survey.eye_within_metres()) {
             return vec![Err(refused); survey.targets().len()];
         }
-        let answers = crate::revision::kept(("sight", "survey"), self.0.content(), survey, || {
-            self.0.survey_sights(survey)
+        let answers = self.each(survey).unwrap_or_else(|| {
+            crate::revision::kept(("sight", "survey"), self.0.content(), survey, || {
+                self.0.survey_sights(survey)
+            })
         });
         if answers.len() != survey.targets().len() {
             let refused = SightError::InvalidEvidence(message!(

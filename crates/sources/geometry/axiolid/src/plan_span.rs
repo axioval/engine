@@ -116,6 +116,12 @@ impl AxiolidPlanSpanService {
         }
     }
 
+    /// The objects of `listed` that do not lie apart from `region` in plan
+    /// ([`AxiolidGeometry::near`]).
+    pub(crate) fn near<'a>(&self, listed: &'a [ObjectId], region: &Extent) -> Vec<&'a ObjectId> {
+        self.footprints.geometry().near(listed, region, true)
+    }
+
     /// Whether the host declared the object bodiless.
     pub(crate) fn has_no_body(&self, object: &ObjectId) -> bool {
         self.footprints.has_no_body(object)

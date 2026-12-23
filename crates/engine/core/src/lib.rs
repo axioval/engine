@@ -1419,8 +1419,8 @@ pub use resources::{
     ResourceServiceHandle,
 };
 pub use revision::{
-    Apart, Asked, ContentDigest, ContentHasher, DEFAULT_KEPT, KeptMeasurements, KeptStatistics,
-    MeasuredContent,
+    Apart, Asked, Boxed, ContentDigest, ContentHasher, DEFAULT_KEPT, KeptMeasurements,
+    KeptStatistics, MeasuredContent,
 };
 pub use rule_outcomes::{ObjectVerdict, RuleOutcomes, RuleRecord, RuleVerdict, SelectorVerdict};
 pub use section::{
@@ -1440,7 +1440,7 @@ pub use side_distance::{
 };
 pub use sight::{
     SightError, SightEvidence, SightOutcome, SightRequest, SightService, SightServiceHandle,
-    SightSurvey, SkyObstruction, SkyObstructionRequest,
+    SightSurvey, SightView, SightViews, SkyObstruction, SkyObstructionRequest,
 };
 pub use sight_distance::{SightDistance, SightDistanceRequest, SightObstruction};
 pub use source_metadata::{SourceMetadata, SourceMetadataIndex};

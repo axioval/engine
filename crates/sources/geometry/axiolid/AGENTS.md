@@ -1433,7 +1433,10 @@ instead. `tests/left_out.rs` pins it.
   storey declared of an object as part of that object's digest. Its boundary
   gaps read the bodies within `BOUND_MARGIN_M` of the space's box in plan:
   farther off nothing `stands_on` its boundary (#559). Unallocated regions
-  still read every body.
+  still read every body. A search of a request's list in several boxes goes
+  through `near_any`, which notes the boxes once for the list; `sight.rs`
+  reads a blocker only for a view one of whose boxes (`cone`) it meets, and
+  every view notes what it reads though an earlier one read the body.
   Services without a `content`
   (derived relationships, envelope membership, glazing, triangle counts,
   vertical extents) are measured again in every run.

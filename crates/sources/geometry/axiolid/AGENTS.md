@@ -1425,8 +1425,9 @@ instead. `tests/left_out.rs` pins it.
   What a host declares to a service is held in `content::Declared`, which
   digests it again after any change. The space service states the role and
   storey declared of an object as part of that object's digest. Its boundary
-  gaps read every body: a face upright in plan is a line, and a point in line
-  with it counts as covered however far off (`point_in_footprint`), so never
-  narrow them without deciding that first. Services without a `content`
+  gaps read the bodies within `BOUND_MARGIN_M` of the space's box in plan:
+  farther off nothing `stands_on` its boundary (#559). Unallocated regions
+  still read every body.
+  Services without a `content`
   (derived relationships, envelope membership, glazing, triangle counts,
   vertical extents) are measured again in every run.

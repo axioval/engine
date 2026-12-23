@@ -925,7 +925,12 @@ fn moving_one_wall_measures_only_what_involves_it() {
             "{floors}: {again} of {in_full}"
         );
     }
-    // The wall stood against no room and stands against none.
+    // It bounded three of six rooms and overlaps none.
+    let (gaps, all_gaps) = (
+        of(&again, "space/boundary-gaps"),
+        of(&in_full, "space/boundary-gaps"),
+    );
+    assert!(0 < gaps && 2 * gaps <= all_gaps, "{gaps} of {all_gaps}");
     for spaces in ["space/overlaps", "space/cap-coverage", "space/duplicates"] {
         assert!(of(&in_full, spaces) > 0, "{in_full:?}");
         assert_eq!(of(&again, spaces), 0, "{spaces}: {again:?}");
@@ -990,7 +995,7 @@ fn public_models() -> Vec<(String, String)> {
 #[test]
 fn a_wall_added_or_deleted_measures_only_what_involves_it() {
     let _alone = alone();
-    let cases = ["clashes", "floors", "proximity"].map(str::to_owned);
+    let cases = ["clashes", "floors", "proximity", "spaces"].map(str::to_owned);
     let plans = plans(&cases, LEFT_OUT);
     let given = Model::read(&building(2));
     let mut added = given.clone();
@@ -1019,6 +1024,11 @@ fn a_wall_added_or_deleted_measures_only_what_involves_it() {
                 "{what}, {floors}: {again} of {in_full}"
             );
         }
+        let (gaps, all_gaps) = (
+            of(&again, "space/boundary-gaps"),
+            of(&in_full, "space/boundary-gaps"),
+        );
+        assert!(gaps < all_gaps, "{what}: {gaps} of {all_gaps}");
         let total = |counts: &BTreeMap<String, u64>| counts.values().sum::<u64>();
         assert!(3 * total(&again) < total(&in_full), "{what}");
     }
@@ -1058,6 +1068,124 @@ fn public_models_are_checked_again_as_in_full() {
         differences.len(),
         differences.join("\n")
     );
+}
+
+/// What is left to do after one edit, by its parts: reading the file,
+/// meshing it, and measuring and judging, with the requests measured again
+/// by question. A wall moved, one added, one deleted, and the whole file
+/// with other numbers. Every report is held to that of a check in full. Run
+/// alone; `AXIOVAL_REVISION_ONLY`, `_CASES` and `_RUNS` as for
+/// `what_moving_one_object_saves`.
+#[test]
+#[ignore = "a measurement; the public models where AXIOVAL_PARITY_MODELS names them"]
+#[allow(clippy::too_many_lines)]
+fn what_one_edit_leaves_to_do() {
+    let _alone = alone();
+    let runs = std::env::var("AXIOVAL_REVISION_RUNS").map_or(3, |runs| runs.parse().unwrap());
+    let chosen = std::env::var("AXIOVAL_REVISION_CASES").unwrap_or_default();
+    let mut cases = cases();
+    cases.retain(|case| chosen.is_empty() || chosen.split(',').any(|chosen| chosen == case));
+    let plans = plans(&cases, &[]);
+    let mut models = vec![("generated".to_owned(), building(2))];
+    models.extend(public_models());
+    let only = std::env::var("AXIOVAL_REVISION_ONLY").unwrap_or_default();
+    models.retain(|(name, _)| name.contains(&only));
+    for (name, model) in models {
+        let given = Model::read(&model);
+        let classes = ["IFCWALL", "IFCWALLSTANDARDCASE", "IFCBEAM", "IFCSLAB", ""];
+        let Some(wall) = classes.iter().find_map(|wanted| {
+            let mut products = given.products().into_iter().map(|at| &given.records[at]);
+            products
+                .find(|(_, class, _)| wanted.is_empty() || class == wanted)
+                .map(|(id, _, _)| *id)
+        }) else {
+            continue;
+        };
+        let mut moved = given.clone();
+        let _ = moved.shift(wall, 0, 0.05);
+        let mut added = given.clone();
+        let copy = added.copy(wall);
+        let _ = added.shift(copy, 0, 1.0);
+        let mut deleted = given.clone();
+        deleted.delete(wall);
+        let mut renumbered = given.clone();
+        renumbered.renumber(&|id| id + 1_000);
+        let before = session(&given.text()).unwrap();
+        let run = |session: &EvidenceSession, runtime: &Runtime| {
+            let mut took = Duration::ZERO;
+            let reports: Vec<Vec<u8>> = plans
+                .iter()
+                .map(|(_, plan)| {
+                    let (report, one) = report(runtime, session, plan.clone());
+                    took += one;
+                    report
+                })
+                .collect();
+            (reports, took)
+        };
+        for (what, revised) in [
+            ("moved", moved),
+            ("added", added),
+            ("deleted", deleted),
+            ("renumbered", renumbered),
+        ] {
+            let text = revised.text();
+            // Reading, meshing and registering, checking again, in full.
+            let mut least = [Duration::MAX; 4];
+            let mut counts: BTreeMap<String, (u64, u64)> = BTreeMap::new();
+            for _ in 0..runs {
+                let kept = KeptMeasurements::new();
+                run(&before, &runtime(1).with_kept_measurements(kept.clone()));
+                kept.take_statistics();
+                let started = Instant::now();
+                let bytes = text.as_bytes().to_vec();
+                let read = axioval::ifc::import_ifc_session("model.ifc", &bytes).unwrap();
+                let reading = started.elapsed();
+                let source = read.snapshots().next().unwrap().source().clone();
+                let bytes = geometry::ModelBytes::from([(source, bytes)]);
+                let started = Instant::now();
+                let options = geometry::Options::meshes(false).with_timings(true);
+                let (session, _) = geometry::attach(read, &bytes, options).ok().unwrap();
+                let meshing = started.elapsed();
+                let (reports, again) =
+                    run(&session, &runtime(1).with_kept_measurements(kept.clone()));
+                counts = kept
+                    .take_statistics()
+                    .into_iter()
+                    .map(|one| {
+                        (
+                            format!("{}/{}", one.service, one.question),
+                            (one.measured, one.measured + one.reused),
+                        )
+                    })
+                    .collect();
+                let (full_reports, in_full) = run(&session, &runtime(1));
+                for ((case, _), (full, again)) in
+                    plans.iter().zip(full_reports.iter().zip(&reports))
+                {
+                    assert!(
+                        full == again,
+                        "{name} {what} {case}: {}",
+                        difference(full, again)
+                    );
+                }
+                for (least, took) in least.iter_mut().zip([reading, meshing, again, in_full]) {
+                    *least = took.min(*least);
+                }
+            }
+            let [reading, meshing, again, in_full] = least.map(|took| took.as_secs_f64());
+            let (taken, asked) = counts
+                .values()
+                .fold((0, 0), |(taken, asked), one| (taken + one.0, asked + one.1));
+            counts.retain(|_, (measured, _)| *measured > 0);
+            println!(
+                "{name} #{wall} {what}: reading {reading:.3} s, meshing {meshing:.3} s ({:.0} % \
+                 of a check again), checking {again:.3} s, in full {in_full:.3} s; measured \
+                 {taken} of {asked}: {counts:?}",
+                100.0 * (reading + meshing) / (reading + meshing + again),
+            );
+        }
+    }
 }
 
 /// What one moved object saves, and what recording costs a first run, on

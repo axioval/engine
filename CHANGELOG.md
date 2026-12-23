@@ -75,7 +75,7 @@ All notable changes are documented here. This project follows Semantic Versionin
   those it is near ([#549](https://github.com/axioval/engine/issues/549)).
 - Walkability, metric routing, walking surfaces, boundary coverage, facades,
   guards and shelf lengths are measured again only where what they read
-  changed too, and what a space overlaps, duplicates and is capped by only
+  changed too, and what bounds, overlaps, duplicates and caps a space only
   where a body beside it did
   ([#549](https://github.com/axioval/engine/issues/549)).
 - `check --icdd FILE` and `compare --icdd FILE` write the result as one ICDD

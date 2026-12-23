@@ -1509,7 +1509,7 @@ a slab (road), an air terminal (HVAC) or the column.
 
 The road is the largest public model. What an edit leaves to do is judging
 every rule (0.05 to 0.7 s here), the pairs and rooms the moved object takes part in, and
-what looks at every body (metric routing, facades, a space's boundary gaps)
+what looks at every body (metric routing, facades, unallocated regions)
 or is not covered (derived relationships). A change that moves no body, a
 property or a storey's name, measures nothing covered again. An object added
 or deleted measures its own pairs and the rooms it stands at

@@ -863,21 +863,33 @@ impl SpaceService for AxiolidSpaceService {
             )));
         }
         let tolerance = tolerance()?;
-        // Tessellated bounding bodies near the space in plan, with their
-        // outlines: a boundary point covers or misses them surely only
-        // farther than their deviation from that outline.
-        let extent = self.geometry.enclosing_extent(space);
-        let mut curved = BTreeMap::new();
+        // Only a body whose box comes this near the space in plan stands on
+        // its boundary; none farther off is read (#549).
+        let extent = self.geometry.enclosing_extent(space).map(|(min, max)| {
+            (
+                min.map(|v| v - BOUND_MARGIN_M),
+                max.map(|v| v + BOUND_MARGIN_M),
+            )
+        });
+        let mut bounding = Vec::new();
         for (candidate, mesh) in self.beside(extent.as_ref()) {
             if candidate == space || !self.bounds(request.elements(), candidate) {
                 continue;
             }
+            // A boundary point covers or misses a tessellated body surely
+            // only farther than its deviation from its outline.
             let deviation = self.deviation(candidate)?;
-            if deviation > 0.0 {
-                let body = triangles(mesh);
+            let curved = if deviation > 0.0 {
                 let outline = self.footprint(candidate, tolerance)?.polygons.clone();
-                curved.insert(candidate.clone(), (body, outline, deviation));
-            }
+                Some((outline, deviation))
+            } else {
+                None
+            };
+            bounding.push(Bounding {
+                object: candidate,
+                body: triangles(mesh),
+                curved,
+            });
         }
         // Unioning the triangle soup collapses interior edges, leaving the
         // real perimeter: the shared edge between two triangles of one slab is
@@ -891,8 +903,7 @@ impl SpaceService for AxiolidSpaceService {
             for (a, b) in ring_segments(ring) {
                 let length = ((b.x - a.x).powi(2) + (b.y - a.y).powi(2)).sqrt();
                 let midpoint = Point2::new(f64::midpoint(a.x, b.x), f64::midpoint(a.y, b.y));
-                let coverer =
-                    self.covering_element(space, midpoint, request.elements(), &curved)?;
+                let coverer = covering_element(space, &bounding, midpoint)?;
                 match coverer {
                     Some(element) => {
                         // A covered segment closes the current run. The gap
@@ -1315,67 +1326,74 @@ impl AxiolidSpaceService {
             None => !self.is_space(candidate),
         }
     }
+}
 
-    /// The element covering a point on the space boundary, if any.
-    ///
-    /// "Covered" means a bounding object other than the space itself has plan
-    /// footprint at that point: a wall standing on the boundary covers it, and
-    /// an unbounded stretch has nothing there. Its distance from the
-    /// footprint decides ([`stands_on`]); a point too near that to tell, with
-    /// no other body covering it, is refused. A tessellated body (`curved`,
-    /// with its triangles, outline and deviation; one apart from the space
-    /// is in none) covers it surely when the point lies inside its
-    /// outline farther than its deviation, and misses it surely farther than
-    /// that from its footprint; between, the point is refused too (#305).
-    fn covering_element(
-        &self,
-        space: &ObjectId,
-        point: Point2,
-        elements: Option<&[ObjectId]>,
-        curved: &BTreeMap<ObjectId, (Vec<Triangle>, Vec<Polygon>, f64)>,
-    ) -> Result<Option<ObjectId>, SpaceError> {
-        let mut undecided = Vec::new();
-        for (candidate, mesh) in self.geometry.objects() {
-            if candidate == space || !self.bounds(elements, candidate) {
-                continue;
-            }
-            if let Some((body, outline, deviation)) = curved.get(candidate) {
+/// A body near a space in plan that may cover a stretch of its boundary.
+struct Bounding<'s> {
+    object: &'s ObjectId,
+    body: Vec<Triangle>,
+    /// A tessellated body's outline and deviation.
+    curved: Option<(Vec<Polygon>, f64)>,
+}
+
+/// The first of `bounding` covering a point on the space boundary, if any.
+///
+/// "Covered" means a bounding object other than the space itself has plan
+/// footprint at that point: a wall standing on the boundary covers it, and
+/// an unbounded stretch has nothing there. Its distance from the
+/// footprint decides ([`stands_on`]); a point too near that to tell, with
+/// no other body covering it, is refused. A tessellated body covers it
+/// surely when the point lies inside its outline farther than its
+/// deviation, and misses it surely farther than that from its footprint;
+/// between, the point is refused too (#305).
+fn covering_element(
+    space: &ObjectId,
+    bounding: &[Bounding<'_>],
+    point: Point2,
+) -> Result<Option<ObjectId>, SpaceError> {
+    let mut undecided = Vec::new();
+    for Bounding {
+        object,
+        body,
+        curved,
+    } in bounding
+    {
+        let covers = match curved {
+            Some((outline, deviation)) => {
                 if inside(outline, point) && outline_distance(outline, point) > *deviation {
-                    return Ok(Some(candidate.clone()));
+                    Some(true)
+                } else {
+                    stands_on(body, point, *deviation).filter(|stands| !stands)
                 }
-                if stands_on(body, point, *deviation) != Some(false) {
-                    undecided.push((candidate, *deviation));
-                }
-                continue;
             }
-            if self.geometry.is_tessellated(candidate) {
-                // Apart from the space in plan: it reaches no boundary point.
-                continue;
-            }
-            match stands_on(&triangles(mesh), point, 0.0) {
-                Some(true) => return Ok(Some(candidate.clone())),
-                Some(false) => {}
-                None => undecided.push((candidate, 0.0)),
-            }
+            None => stands_on(body, point, 0.0),
+        };
+        match covers {
+            Some(true) => return Ok(Some((*object).clone())),
+            Some(false) => {}
+            None => undecided.push((
+                *object,
+                curved.as_ref().map_or(0.0, |(_, deviation)| *deviation),
+            )),
         }
-        if !undecided.is_empty() {
-            let known = known_within(&undecided);
-            return Err(SpaceError::Approximate(if known.is_empty() {
-                message!(
-                    "whether {candidate} stands on a point of the boundary of {space} is open within rounding",
-                    candidate = undecided[0].0,
-                    space
-                )
-            } else {
-                message!(
-                    "whether an element stands on a point of the boundary of {space} is open: {known}",
-                    space,
-                    known
-                )
-            }));
-        }
-        Ok(None)
     }
+    if !undecided.is_empty() {
+        let known = known_within(&undecided);
+        return Err(SpaceError::Approximate(if known.is_empty() {
+            message!(
+                "whether {candidate} stands on a point of the boundary of {space} is open within rounding",
+                candidate = undecided[0].0,
+                space
+            )
+        } else {
+            message!(
+                "whether an element stands on a point of the boundary of {space} is open: {known}",
+                space,
+                known
+            )
+        }));
+    }
+    Ok(None)
 }
 
 impl AxiolidSpaceService {

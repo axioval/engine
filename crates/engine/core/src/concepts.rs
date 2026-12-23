@@ -10,7 +10,10 @@
 //! module a wall selector over an IFC model selected nothing and the rule
 //! reported a clean pass.
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::{Arc, PoisonError, RwLock},
+};
 
 use axioval_ir::SourceId;
 use axioval_ir::contract::{ClassTree, ClassificationProperty, ExternalName};
@@ -436,11 +439,48 @@ pub trait TypeHierarchyService: Send + Sync {
 /// Cloneable, type-erased type-hierarchy service registered by an adapter.
 ///
 /// A handle may hold several services over disjoint sources, as a federated
-/// session does; each question goes to the service covering the source.
+/// session does; each question goes to the service covering the source. What
+/// objects of a kind are is a fact of the source's schema, so each service is
+/// asked it once per kind: a measured value defined for some kinds asks it of
+/// every object.
 #[derive(Clone)]
 pub struct TypeHierarchyServiceHandle {
-    members: Arc<[Arc<dyn TypeHierarchyService>]>,
+    members: Arc<[Arc<Member>]>,
     snapshots: Arc<[SourceSnapshot]>,
+}
+
+/// One service of a handle, with what it answered of each kind.
+struct Member {
+    service: Arc<dyn TypeHierarchyService>,
+    natures: Answered<ObjectNature>,
+    kinds: Answered<Option<ObjectKind>>,
+}
+
+/// A service's answers by kind, refusals included.
+struct Answered<T>(RwLock<HashMap<String, Result<T, TypeHierarchyError>>>);
+
+impl<T: Copy> Answered<T> {
+    fn new() -> Self {
+        Self(RwLock::default())
+    }
+
+    fn of(
+        &self,
+        kind: &str,
+        ask: impl FnOnce() -> Result<T, TypeHierarchyError>,
+    ) -> Result<T, TypeHierarchyError> {
+        let known = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        if let Some(answer) = known.get(kind) {
+            return answer.clone();
+        }
+        drop(known);
+        let answer = ask();
+        self.0
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(kind.to_owned(), answer.clone());
+        answer
+    }
 }
 
 impl TypeHierarchyServiceHandle {
@@ -449,7 +489,11 @@ impl TypeHierarchyServiceHandle {
     pub fn new(service: Arc<dyn TypeHierarchyService>) -> Self {
         let snapshots = service.source_snapshots().into();
         Self {
-            members: Arc::from([service]),
+            members: Arc::from([Arc::new(Member {
+                service,
+                natures: Answered::new(),
+                kinds: Answered::new(),
+            })]),
             snapshots,
         }
     }
@@ -469,11 +513,12 @@ impl TypeHierarchyServiceHandle {
     }
 
     /// The service covering `source`.
-    fn covering(&self, source: &SourceId) -> Result<&dyn TypeHierarchyService, TypeHierarchyError> {
+    fn covering(&self, source: &SourceId) -> Result<&Member, TypeHierarchyError> {
         self.members
             .iter()
             .find(|member| {
                 member
+                    .service
                     .source_snapshots()
                     .iter()
                     .any(|snapshot| snapshot.source() == source)
@@ -489,7 +534,7 @@ impl TypeHierarchyServiceHandle {
         kind: &str,
         ancestor: &str,
     ) -> Result<bool, TypeHierarchyError> {
-        self.covering(source)?.is_a(kind, ancestor)
+        self.covering(source)?.service.is_a(kind, ancestor)
     }
 
     /// What objects of `kind` in `source` are, refusing sources the
@@ -504,7 +549,8 @@ impl TypeHierarchyServiceHandle {
         source: &SourceId,
         kind: &str,
     ) -> Result<ObjectNature, TypeHierarchyError> {
-        self.covering(source)?.nature(kind)
+        let member = self.covering(source)?;
+        member.natures.of(kind, || member.service.nature(kind))
     }
 
     /// The finest kind objects of `kind` in `source` are, `None` where
@@ -518,7 +564,8 @@ impl TypeHierarchyServiceHandle {
         source: &SourceId,
         kind: &str,
     ) -> Result<Option<ObjectKind>, TypeHierarchyError> {
-        self.covering(source)?.object_kind(kind)
+        let member = self.covering(source)?;
+        member.kinds.of(kind, || member.service.object_kind(kind))
     }
 }
 

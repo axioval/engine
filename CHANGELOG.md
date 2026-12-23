@@ -270,6 +270,10 @@ All notable changes are documented here. This project follows Semantic Versionin
   `Allowance` has the new variant `Rounding`, and
   `Derived::Ratio` names in `stated` what the source states
   ([#560](https://github.com/axioval/engine/issues/560)).
+- A measured value defined for some kinds of objects asks the source what a
+  kind is once, not again for every object: `door-swing` over 400 walls takes
+  about half the instructions
+  ([#365](https://github.com/axioval/engine/issues/365)).
 - `stair-geometry` and `horizontal-guard` count the rounding of measured
   values once. A winder angle meets its limit within `1e-8` of itself: a
   maximum allowed 1e-9 rad more, a minimum only that. The gaps, widths and

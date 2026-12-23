@@ -74,7 +74,12 @@ impl Pieces {
             .0
             .get_or_init(|| split(body))
             .as_ref()
-            .ok_or(ProximityError::Unavailable)
+            .ok_or_else(|| {
+                ProximityError::Unmeasured(message!(
+                    "the mesh of {object} cannot be split into its pieces",
+                    object = body.key.object
+                ))
+            })
     }
 }
 

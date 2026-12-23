@@ -350,7 +350,7 @@ fn missing_geometry_and_bad_deviation_are_refused() {
     };
     assert_eq!(
         service.measure_proximity(&request("ghost")).unwrap_err(),
-        ProximityError::Unavailable
+        ProximityError::Unmeasured(format!("{} has no described geometry", id("ghost")))
     );
     assert_eq!(
         service.measure_proximity(&request("bad")).unwrap_err(),
@@ -800,10 +800,13 @@ fn a_mesh_of_zero_area_triangles_only_is_refused_by_name() {
     let refused = service
         .measure_proximity(&ProximityRequest::try_new(id("wire"), id("box")).unwrap())
         .unwrap_err();
-    let ProximityError::Refused(reason) = refused else {
-        panic!("refused by name expected, got {refused:?}");
-    };
-    assert!(reason.contains("zero area"), "{reason}");
+    assert_eq!(
+        refused,
+        ProximityError::Unmeasured(format!(
+            "every triangle of {}'s mesh has zero area, so it bounds no surface",
+            id("wire")
+        ))
+    );
 }
 
 /// A tessellated column's volumes widen by the band within its chord
@@ -908,7 +911,11 @@ fn extents_along_a_walls_own_axes_measure_its_thickness() {
         OverlapAlongRequest::try_new(id("a"), id("b"), vec![direction([0.0, 0.0, 1.0])]).unwrap();
     assert_eq!(
         AxiolidProximityService::new(open).measure_overlap_along(&request),
-        Err(ProximityError::Unavailable)
+        Err(ProximityError::Unmeasured(format!(
+            "neither {} nor {} is a closed solid, so they share no volume",
+            id("a"),
+            id("b")
+        )))
     );
 }
 
@@ -986,7 +993,10 @@ fn a_closed_body_encloses_its_certified_volume() {
     );
     assert_eq!(
         service.measure_body_volume(&id("ghost")),
-        Err(ProximityError::Unavailable)
+        Err(ProximityError::Unmeasured(format!(
+            "{} has no described geometry",
+            id("ghost")
+        )))
     );
 }
 

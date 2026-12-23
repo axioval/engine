@@ -176,7 +176,7 @@ fn distances(
             .and_then(|request| service.measure_face_distance(&request))
             .map_err(|error| {
                 (
-                    face_reason(error),
+                    face_reason(&error),
                     message!("its distance to the {class} faces of its host {host} could not be measured: {error}", class = class.name(), host, error),
                 )
             })?;

@@ -1977,6 +1977,73 @@ fn with_geometry_a_host_its_openings_remove_whole_is_model_data() {
     );
 }
 
+/// A clash and a distance refuse a body that cannot be measured by its name
+/// and the cause (#558): a wall its opening removes whole, an object without
+/// any representation, told as the model data it is, and a disk swept along
+/// a tighter curve than its radius, which the mesh compiler refuses.
+#[test]
+fn with_geometry_a_pair_names_the_body_it_cannot_measure_and_why() {
+    let case = Case::new("geometry-proximity-causes");
+    let model = crossing_walls_voided_whole().replace(
+        "ENDSEC;\nEND-ISO",
+        "#70=IFCCARTESIANPOINT((9.,9.,1.));\n\
+         #71=IFCAXIS2PLACEMENT3D(#70,$,$);\n\
+         #72=IFCCIRCLE(#71,0.01);\n\
+         #73=IFCTRIMMEDCURVE(#72,(IFCPARAMETERVALUE(0.3)),(IFCPARAMETERVALUE(1.5)),.T.,.PARAMETER.);\n\
+         #74=IFCSWEPTDISKSOLID(#73,0.02,$,$,$);\n\
+         #75=IFCSHAPEREPRESENTATION(#5,'Body','AdvancedSweptSolid',(#74));\n\
+         #76=IFCPRODUCTDEFINITIONSHAPE($,$,(#75));\n\
+         #79=IFCFURNISHINGELEMENT('0000000000000000000079',$,$,$,$,#3,#76,$);\n\
+         ENDSEC;\nEND-ISO",
+    );
+    for (capability, parameter) in [
+        ("axioval:capability.clash", "penetration_tolerance_metres"),
+        ("axioval:capability.distance", "minimum_metres"),
+    ] {
+        let (output, result) = case.geometry_rule(
+            &model,
+            &[("element", "IfcElement")],
+            capability,
+            &registry_signature(capability),
+            entity("element"),
+            json!({
+                "counterparts": {"type": "selector", "value": entity("element")},
+                parameter: {"type": "number", "value": 0.01},
+            }),
+        );
+        for (id, cause) in [
+            (
+                "#16",
+                "ifc-step:model.ifc/#16 has a body that was not measured: its openings remove \
+                 its whole body: nothing is left once the 1 opening(s) voiding it are subtracted",
+            ),
+            (
+                "#30",
+                "the model states no body for ifc-step:model.ifc/#30: no shape representation",
+            ),
+            (
+                "#79",
+                "ifc-step:model.ifc/#79 has a body that was not measured: mesh compilation \
+                 refused: ",
+            ),
+        ] {
+            let messages: Vec<&str> = result["report"]["not_evaluated"]
+                .as_array()
+                .unwrap_or_else(|| panic!("{capability}: {}", stderr(&output)))
+                .iter()
+                .filter(|outcome| outcome["object_id"]["local_id"] == id)
+                .map(|outcome| outcome["message"].as_str().unwrap())
+                .collect();
+            assert_eq!(messages.len(), 1, "{capability}, {id}: {result:#}");
+            assert!(
+                messages[0].starts_with(&format!("proximity measurement is unavailable: {cause}"))
+                    && messages[0].ends_with("; pairs involving this object were not checked"),
+                "{capability}, {id}: {messages:?}"
+            );
+        }
+    }
+}
+
 /// How [`face_set_box`] authors a box's faces.
 #[derive(Clone, Copy)]
 enum Faces {

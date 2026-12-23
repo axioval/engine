@@ -695,11 +695,11 @@ measurements refuse while one exists that could affect them, and
 free-space checks refuse it as an obstacle. Treating an unmeasured slab as
 absent would make a wall above it look unsupported, exactly.
 
-A refused contact or footprint names its cause: the object without a measured
-body and the host's reason, the curved body whose touching part is unknown,
-or what the overlay or the mesh's audit refused. An object declared with
-`with_shapeless` reads `the model states no body for …`, a fact about the
-model and not a limit of the engine.
+A refused contact, footprint or proximity measurement names its cause: the
+object without a measured body and the host's reason, the curved body whose
+touching part is unknown, or what the overlay or the mesh's audit refused. An
+object declared with `with_shapeless` reads `the model states no body for …`, a
+fact about the model and not a limit of the engine.
 
 Bodies whose corners were rounded by nanometres before they were written keep
 a contact (#510). It is measured as written first; where the overlay refuses

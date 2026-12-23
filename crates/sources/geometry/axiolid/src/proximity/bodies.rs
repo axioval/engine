@@ -82,13 +82,15 @@ impl BodyKey {
         if geometry.has_no_body(&self.object) {
             match geometry.void(&self.object).filter(|_| self.void) {
                 Some(Ok(mesh)) => Ok(mesh),
-                Some(Err(_)) => Err(ProximityError::Unavailable),
+                Some(Err(_)) => Err(ProximityError::Unmeasured(
+                    geometry.why_no_void(&self.object),
+                )),
                 None => Err(ProximityError::NoBody),
             }
         } else {
             geometry
                 .mesh(&self.object)
-                .ok_or(ProximityError::Unavailable)
+                .ok_or_else(|| ProximityError::Unmeasured(geometry.why_no_mesh(&self.object)))
         }
     }
 
@@ -105,12 +107,19 @@ impl BodyKey {
             && health.usable_triangles == 0
             && health.degenerate_triangles > 0
         {
-            return Err(ProximityError::Refused(
-                "every triangle of the body's mesh has zero area, so it bounds no surface",
-            ));
+            return Err(ProximityError::Unmeasured(message!(
+                "every triangle of {object}'s mesh has zero area, so it bounds no surface",
+                object = self.object
+            )));
         }
         if triangles.is_empty() || !health.is_surface_usable() {
-            return Err(ProximityError::Unavailable);
+            return Err(ProximityError::Unmeasured(message!(
+                "the mesh of {object} is no readable surface: {triangles} triangles, {indices} invalid indices and {positions} positions that are not finite",
+                object = self.object,
+                triangles = triangles.len(),
+                indices = health.invalid_indices,
+                positions = health.non_finite_positions
+            )));
         }
         let boxes: Vec<Bounds3> = triangles.iter().map(triangle_box).collect();
         // Zero-area triangles add no surface. A mesh closed only with them

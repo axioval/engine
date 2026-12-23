@@ -671,7 +671,7 @@ impl Nearby {
                 NotEvaluatedReason::InvalidEvidence,
                 "proximity bounds name a different object".to_owned(),
             )),
-            Err(error) => Err((proximity_reason(error), error.to_string())),
+            Err(error) => Err((proximity_reason(&error), error.to_string())),
         };
         let mut found = Self {
             matched,
@@ -1690,10 +1690,10 @@ fn within_reach(
 ) -> Result<(Tri, Evidence), Unavailable> {
     let request =
         ProximityRequest::projected(bay.clone(), other.clone(), ProximityProjection::Horizontal)
-            .map_err(|error| (proximity_reason(error), error.to_string()))?;
+            .map_err(|error| (proximity_reason(&error), error.to_string()))?;
     let measured = proximity
         .measure_distance(&request)
-        .map_err(|error| (proximity_reason(error), error.to_string()))?;
+        .map_err(|error| (proximity_reason(&error), error.to_string()))?;
     let (low, high) = measured.interval_metres();
     Ok((
         Tri::of(high <= reach, low > reach),

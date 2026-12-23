@@ -475,7 +475,7 @@ impl AxiolidGeometry {
     ///
     /// # Errors
     ///
-    /// Returns [`ProximityError::Unavailable`] when the object has no
+    /// Returns [`ProximityError::Unmeasured`] when the object has no
     /// measured void, and an error when its declared chord deviation is
     /// negative or non-finite.
     pub fn void_fidelity(&self, object: &ObjectId) -> Result<GeometryFidelity, ProximityError> {
@@ -483,7 +483,7 @@ impl AxiolidGeometry {
         match self.data.voids.get(object) {
             Some(Ok((_, None))) => Ok(GeometryFidelity::Exact),
             Some(Ok((_, Some(deviation)))) => GeometryFidelity::tessellated(*deviation),
-            _ => Err(ProximityError::Unavailable),
+            _ => Err(ProximityError::Unmeasured(self.why_no_void(object))),
         }
     }
 
@@ -555,6 +555,19 @@ impl AxiolidGeometry {
             message!("{object} has no body", object)
         } else {
             message!("{object} has no described geometry", object)
+        }
+    }
+
+    /// Why an object has no void to measure, naming it, as
+    /// [`Self::why_no_mesh`] for a body.
+    pub(crate) fn why_no_void(&self, object: &ObjectId) -> String {
+        match self.void(object) {
+            Some(Err(reason)) => message!(
+                "{object} has a void that was not measured: {reason}",
+                object,
+                reason
+            ),
+            _ => message!("{object} has no described void", object),
         }
     }
 

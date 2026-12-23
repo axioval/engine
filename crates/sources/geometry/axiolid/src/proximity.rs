@@ -240,7 +240,7 @@ impl AxiolidProximityService {
     /// declared bodiless with a registered void
     /// ([`AxiolidGeometry::with_void`], an opening) is measured as the
     /// solid of its void, exact or tessellated as registered, and one
-    /// whose void is unmeasured is [`ProximityError::Unavailable`]. Every
+    /// whose void is unmeasured is [`ProximityError::Unmeasured`]. Every
     /// other object answers as through [`Self::new`]. The host registers
     /// it beside the material view
     /// ([`axioval_engine::ProximityServiceHandle::with_voids`]); only rules
@@ -369,8 +369,10 @@ impl AxiolidProximityService {
         }
         // The check's, measured once for every pair the whole is in.
         let key = kept::VolumeKey::new(&self.geometry, object, self.voids);
-        *axioval_engine::DerivationStore::derive_current::<kept::UnionVolumes>(&key)
+        axioval_engine::DerivationStore::derive_current::<kept::UnionVolumes>(&key)
             .map_err(|_| ProximityError::Unavailable)?
+            .as_ref()
+            .clone()
     }
 
     /// The enclosed volume of the union of several pieces (`union_volume`).
@@ -3170,7 +3172,11 @@ impl ProximityService for AxiolidProximityService {
         let fidelity = subject_fidelity.combined(counterpart_fidelity);
         let separation = separation(&subject.soup, &counterpart.soup)?;
         if !subject.solid && !counterpart.solid {
-            return Err(ProximityError::Unavailable);
+            return Err(ProximityError::Unmeasured(message!(
+                "neither {subject} nor {counterpart} is a closed solid, so they share no volume",
+                subject = request.subject(),
+                counterpart = request.counterpart()
+            )));
         }
         let containment = self.containment(
             (request.subject(), request.counterpart()),

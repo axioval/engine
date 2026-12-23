@@ -58,6 +58,10 @@ fn a_body_placed_in_plan_alone_answers_plan_distances_only() {
     };
     let horizontal = ProximityProjection::Horizontal;
     assert_eq!(measure(&service, "there", horizontal), Ok((3.0, 3.0)));
+    let unmeasured = ProximityError::Unmeasured(format!(
+        "{} has a body that was not measured: {why}",
+        id("there")
+    ));
     for projection in [
         ProximityProjection::Minimum3d,
         ProximityProjection::PlanOverlap,
@@ -69,14 +73,11 @@ fn a_body_placed_in_plan_alone_answers_plan_distances_only() {
     ] {
         assert_eq!(
             measure(&service, "there", projection),
-            Err(ProximityError::Unavailable),
+            Err(unmeasured.clone()),
             "{projection:?}"
         );
     }
-    assert_eq!(
-        service.bounds(&id("there")).unwrap_err(),
-        ProximityError::Unavailable
-    );
+    assert_eq!(service.bounds(&id("there")).unwrap_err(), unmeasured);
     let bounds = service.bounds_in_plan(&id("there")).unwrap().bounds();
     assert_eq!((bounds.min()[0], bounds.max()[0]), (4.0, 5.0));
     // A void stays one: material to nobody, measured where voids are.

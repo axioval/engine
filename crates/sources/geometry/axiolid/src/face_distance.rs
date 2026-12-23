@@ -52,6 +52,8 @@ const CLASS_TOLERANCE: f64 = 1e-9;
 fn refusal(error: ProximityError) -> FaceDistanceError {
     match error {
         ProximityError::NoBody => FaceDistanceError::NoBody,
+        ProximityError::Unmeasured(why) => FaceDistanceError::Unmeasured(why),
+        ProximityError::Refused(why) => FaceDistanceError::Unmeasured(why.to_owned()),
         ProximityError::InvalidMeasurement => FaceDistanceError::InvalidMeasurement,
         _ => FaceDistanceError::Unavailable,
     }

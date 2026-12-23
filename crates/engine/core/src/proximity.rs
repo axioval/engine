@@ -61,11 +61,15 @@ fn witnesses(witness: &Witness, value: f64) -> bool {
 }
 
 /// Why a proximity measurement could not be produced.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ProximityError {
     /// The adapter holds no measurable geometry for an object.
     #[error("proximity measurement is unavailable for the requested object")]
     Unavailable,
+    /// As [`Self::Unavailable`], with the cause: the object that has no
+    /// measured body and why, or what of its mesh cannot be measured.
+    #[error("{}", message!("proximity measurement is unavailable: {value}", value = _0))]
+    Unmeasured(String),
     /// Both bodies are held, but the geometry kernel refused a measurement
     /// on them, for the reason given (the plan overlay refusing a
     /// footprint, say). Distinct from [`Self::Unavailable`] so a report
@@ -74,7 +78,7 @@ pub enum ProximityError {
     Refused(&'static str),
     /// The object is declared to occupy no material, such as a storey or an
     /// opening. A fact about the object, not a failure to measure it: an
-    /// object whose body could not be measured is [`Self::Unavailable`].
+    /// object whose body could not be measured is [`Self::Unmeasured`].
     #[error("the requested object occupies no material")]
     NoBody,
     /// Coordinates or measured quantities are non-finite, negative or incoherent.
@@ -1841,7 +1845,7 @@ impl FaceClass {
 }
 
 /// Why a face distance could not be measured.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum FaceDistanceError {
     /// The service does not measure face distances.
     #[error("face distances are not measured by this service")]
@@ -1849,6 +1853,10 @@ pub enum FaceDistanceError {
     /// The adapter holds no measurable geometry for an object.
     #[error("face distance is unavailable for the requested object")]
     Unavailable,
+    /// As [`Self::Unavailable`], with the cause: the object that has no
+    /// measured body and why, or what of its mesh cannot be measured.
+    #[error("{}", message!("face distance is unavailable: {value}", value = _0))]
+    Unmeasured(String),
     /// An object is declared to occupy no material.
     #[error("the requested object occupies no material")]
     NoBody,

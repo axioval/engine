@@ -35,6 +35,7 @@ fn proximity_error(error: &ProximityError) -> Unavailable {
     let reason = match error {
         ProximityError::NoBody
         | ProximityError::Unavailable
+        | ProximityError::Unmeasured(_)
         | ProximityError::Refused(_)
         | ProximityError::UnsupportedProjection => NotEvaluatedReason::BackendUnavailable,
         _ => NotEvaluatedReason::InvalidEvidence,

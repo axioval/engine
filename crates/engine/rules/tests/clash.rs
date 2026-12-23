@@ -159,12 +159,12 @@ impl ProximityService for Stub {
             request.subject().local_id.clone(),
             request.counterpart().local_id.clone(),
         );
-        let pair = *self
+        let pair = self
             .pairs
             .get(&(a.clone(), b.clone()))
             .or_else(|| self.pairs.get(&(b.clone(), a.clone())))
             .unwrap_or_else(|| panic!("broad phase should have pruned {a}/{b}"));
-        let pair = pair?;
+        let pair = pair.clone()?;
         let fidelity = self.fidelity(&a).combined(self.fidelity(&b));
         let measured = ProximityEvidence::try_new(
             request.clone(),

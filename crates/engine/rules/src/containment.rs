@@ -571,13 +571,14 @@ impl Declaration {
     }
 }
 
-pub(crate) fn face_reason(error: FaceDistanceError) -> NotEvaluatedReason {
+pub(crate) fn face_reason(error: &FaceDistanceError) -> NotEvaluatedReason {
     match error {
         FaceDistanceError::Unsupported => NotEvaluatedReason::BackendUnavailable,
         FaceDistanceError::InvalidMeasurement
         | FaceDistanceError::EvidenceFidelityMismatch
         | FaceDistanceError::SameObject => NotEvaluatedReason::InvalidEvidence,
         FaceDistanceError::Unavailable
+        | FaceDistanceError::Unmeasured(_)
         | FaceDistanceError::NoBody
         | FaceDistanceError::NotClosed
         | FaceDistanceError::NoFaces
@@ -717,7 +718,7 @@ impl Declaration {
                 outer: link.outer.clone(),
                 measured: answer.clone().map(Box::new).map_err(|error| {
                     (
-                        face_reason(error),
+                        face_reason(&error),
                         message!(
                             "its {faces} distance to {outer} could not be measured: {error}",
                             faces = band.faces.name(),

@@ -363,6 +363,14 @@ All notable changes are documented here. This project follows Semantic Versionin
   evaluated as `resource_limit`, with the budget named. New:
   `MetricRoutingError::OverBudget`, **breaking** for code matching the error
   exhaustively ([#546](https://github.com/axioval/engine/issues/546)).
+- `clash`, `distance` and every other rule measuring proximity name the object
+  they cannot measure and why: `its openings remove its whole body: …`, `the
+  model states no body for …`, the mesh compiler's refusal. They said only
+  that the measurement was unavailable for the requested object.
+  `ProximityError` and `FaceDistanceError` gain `Unmeasured`, which carries
+  the cause, and are no longer `Copy`, **breaking** for code matching them
+  exhaustively or copying them
+  ([#558](https://github.com/axioval/engine/issues/558)).
 - The mesh of a planar boolean, such as a wall less its openings, is proven to
   be the boolean before it counts as exact. Nothing checked it, so material
   left in a cut or a missing part was measured as exact. A mesh that is not

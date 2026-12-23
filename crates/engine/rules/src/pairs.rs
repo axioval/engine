@@ -100,11 +100,12 @@ pub(crate) fn counterpart_selector(rule: &CompiledRule) -> Option<&Selector> {
     }
 }
 
-pub(crate) fn reason(error: ProximityError) -> NotEvaluatedReason {
+pub(crate) fn reason(error: &ProximityError) -> NotEvaluatedReason {
     match error {
-        ProximityError::Unavailable | ProximityError::NoBody | ProximityError::Refused(_) => {
-            NotEvaluatedReason::IncompleteEvidence
-        }
+        ProximityError::Unavailable
+        | ProximityError::Unmeasured(_)
+        | ProximityError::NoBody
+        | ProximityError::Refused(_) => NotEvaluatedReason::IncompleteEvidence,
         ProximityError::UnsupportedProjection => NotEvaluatedReason::BackendUnavailable,
         ProximityError::OverBudget { .. } => NotEvaluatedReason::ResourceLimit,
         ProximityError::InvalidMeasurement
@@ -230,7 +231,7 @@ pub(crate) fn prepare_among<'a>(
             }
             outcome => {
                 let (reason, message) = match outcome {
-                    Err(error) => (reason(error), error.to_string()),
+                    Err(error) => (reason(&error), error.to_string()),
                     // An extent naming another object answers a different question.
                     Ok(_) => (
                         NotEvaluatedReason::InvalidEvidence,

@@ -238,7 +238,10 @@ fn hosts_that_cannot_state_their_faces_are_refused() {
         AxiolidGeometry::new().with_mesh(id("column"), cuboid([1.0, 0.02, 0.4], [1.2, 0.22, 2.5]));
     assert_eq!(
         measure(missing, FaceClass::Side),
-        Err(FaceDistanceError::Unavailable)
+        Err(FaceDistanceError::Unmeasured(format!(
+            "{} has no described geometry",
+            id("wall")
+        )))
     );
 }
 

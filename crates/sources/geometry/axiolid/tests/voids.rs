@@ -148,7 +148,10 @@ fn an_unmeasured_void_fails_closed() {
     let voids = AxiolidProximityService::new(geometry.clone()).measuring_voids();
     assert_eq!(
         voids.bounds(&id("refused")).unwrap_err(),
-        ProximityError::Unavailable
+        ProximityError::Unmeasured(format!(
+            "{} has a void that was not measured: no body representation",
+            id("refused")
+        ))
     );
     assert_eq!(
         voids.bounds(&id("storey")).unwrap_err(),

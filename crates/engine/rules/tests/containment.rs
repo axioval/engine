@@ -141,7 +141,7 @@ impl ProximityService for Stub {
                 true,
             ),
         };
-        let pair = (*pair)?;
+        let pair = pair.clone()?;
         let (subject, counterpart) = if swapped {
             (pair.second, pair.first)
         } else {
@@ -183,10 +183,11 @@ impl ProximityService for Stub {
             request.host().local_id.clone(),
             request.faces(),
         );
-        let (lower, upper) = (*self
+        let (lower, upper) = self
             .faces
             .get(&key)
-            .unwrap_or_else(|| panic!("unexpected face distance {key:?}")))?;
+            .unwrap_or_else(|| panic!("unexpected face distance {key:?}"))
+            .clone()?;
         FaceDistanceEvidence::try_new(
             request.clone(),
             SignedDistanceInterval::try_new(lower, upper).unwrap(),

@@ -32,7 +32,7 @@ pub(crate) fn bounds(
             NotEvaluatedReason::InvalidEvidence,
             "proximity bounds name a different object".to_owned(),
         )),
-        Err(error) => Err((proximity_reason(error), error.to_string())),
+        Err(error) => Err((proximity_reason(&error), error.to_string())),
     }
 }
 

@@ -59,9 +59,10 @@ fn proximity_reason(error: &ProximityError) -> NotEvaluatedReason {
         ProximityError::InvalidMeasurement
         | ProximityError::EvidenceFidelityMismatch
         | ProximityError::SameObject => NotEvaluatedReason::InvalidEvidence,
-        ProximityError::Unavailable | ProximityError::Refused(_) | ProximityError::NoBody => {
-            NotEvaluatedReason::IncompleteEvidence
-        }
+        ProximityError::Unavailable
+        | ProximityError::Unmeasured(_)
+        | ProximityError::Refused(_)
+        | ProximityError::NoBody => NotEvaluatedReason::IncompleteEvidence,
     }
 }
 

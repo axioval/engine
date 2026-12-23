@@ -1299,7 +1299,7 @@ impl Declared {
                     "whether {a} and {b} share volume is undecided: {error}",
                     a,
                     b,
-                    error = axioval_ir::wording::debugged(&error)
+                    error
                 ));
             }
         };

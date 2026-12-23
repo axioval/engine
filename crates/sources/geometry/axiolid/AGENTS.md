@@ -965,7 +965,8 @@ Geometry evidence for any source, measured with the Axiolid kernel.
 - Contact is read strictly first (`strict_contact`); where that shows corners
   rounded before they were written, `bounded_contact` measures it within
   `coordinate_rounding` (#510). A refusal names its object
-  (`ContactError::Unmeasured`, `Approximate`, `AxiolidGeometry::why_no_mesh`);
+  (`ContactError::Unmeasured`, `Approximate`, `ProximityError::Unmeasured`
+  (#558), `AxiolidGeometry::why_no_mesh`, `why_no_void`);
   never answer the bare `Unavailable` for something nameable.
 - **Nearest separation is a 3D question** and stays on `closest_points_on_triangles`;
   plan overlap alone would count anything passing overhead as contact.

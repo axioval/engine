@@ -1153,7 +1153,7 @@ impl Bodies {
                     .map(|measured| Measured::projected(context, &measured))
                     .map_err(|error| {
                         (
-                            reason(error),
+                            reason(&error),
                             message!(
                                 "distance to {counterpart} could not be measured: {error}",
                                 counterpart,
@@ -1249,7 +1249,7 @@ impl Extent {
         // Swings and discs are measured in plan alone.
         let bounds = service
             .bounds_in_plan(object)
-            .map_err(|error| (reason(error), error.to_string()))?;
+            .map_err(|error| (reason(&error), error.to_string()))?;
         if bounds.object() != object {
             return Err(Unread::Unavailable((
                 NotEvaluatedReason::InvalidEvidence,
@@ -1405,7 +1405,7 @@ impl Swings {
                 .measure_region_distance(&RegionDistanceRequest::new(region.clone(), body.clone()))
                 .map_err(|error| {
                     (
-                        reason(error),
+                        reason(&error),
                         message!("the distance from a door swing to {body} could not be measured: {error}", body, error),
                     )
                 })
@@ -1447,7 +1447,7 @@ impl Swings {
         let request = LineDistanceRequest::new(body.clone(), centre, centre, LineProjection::Plan);
         let measured = service.measure_line_distance(&request).map_err(|error| {
             (
-                reason(error),
+                reason(&error),
                 message!(
                     "the distance from a disc to {body} could not be measured: {error}",
                     body,

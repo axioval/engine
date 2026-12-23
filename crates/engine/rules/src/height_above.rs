@@ -52,16 +52,17 @@ impl MeasuredProvider for HeightMeasures {
     }
 }
 
-fn proximity_reason(error: ProximityError) -> NotEvaluatedReason {
+fn proximity_reason(error: &ProximityError) -> NotEvaluatedReason {
     match error {
         ProximityError::UnsupportedProjection => NotEvaluatedReason::BackendUnavailable,
         ProximityError::OverBudget { .. } => NotEvaluatedReason::ResourceLimit,
         ProximityError::InvalidMeasurement
         | ProximityError::EvidenceFidelityMismatch
         | ProximityError::SameObject => NotEvaluatedReason::InvalidEvidence,
-        ProximityError::Unavailable | ProximityError::Refused(_) | ProximityError::NoBody => {
-            NotEvaluatedReason::IncompleteEvidence
-        }
+        ProximityError::Unavailable
+        | ProximityError::Unmeasured(_)
+        | ProximityError::Refused(_)
+        | ProximityError::NoBody => NotEvaluatedReason::IncompleteEvidence,
     }
 }
 
@@ -85,10 +86,10 @@ fn height(
     };
     let surfaces = beneath(service, call, object, context)?;
     let request = HeightAboveRequest::try_new(object.clone(), surfaces.clone(), edge)
-        .map_err(|error| (proximity_reason(error), error.to_string()))?;
+        .map_err(|error| (proximity_reason(&error), error.to_string()))?;
     let measured = service.measure_height_above(&request).map_err(|error| {
         (
-            proximity_reason(error),
+            proximity_reason(&error),
             message!("the height of its {edge} edge above the surfaces beneath it could not be measured: {error}", edge = edge.name(), error),
         )
     })?;
@@ -140,7 +141,7 @@ fn beneath(
         .ok_or_else(|| crate::support::invalid("`surface` is required"))?;
     let own = service.bounds(object).map_err(|error| {
         (
-            proximity_reason(error),
+            proximity_reason(&error),
             message!("its extent cannot be read: {error}", error),
         )
     })?;
@@ -155,7 +156,7 @@ fn beneath(
             Err(ProximityError::NoBody) => continue,
             Err(error) => {
                 return Err((
-                    proximity_reason(error),
+                    proximity_reason(&error),
                     message!(
                         "the extent of {candidate}, which may lie beneath it, cannot be read: {error}",
                         candidate,

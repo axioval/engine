@@ -704,8 +704,11 @@ fn a_region_is_measured_to_a_footprint_in_plan() {
     // The column's chord polygon lies 0.2 m around (0, 2); the arc's top is
     // at (0, 0.9).
     assert!(lower < 0.9 && upper > 0.9 && upper - lower <= 0.02 + 1e-12);
-    assert!(matches!(
+    assert_eq!(
         service.measure_region_distance(&RegionDistanceRequest::new(sector(0.9), id("none"))),
-        Err(ProximityError::Unavailable)
-    ));
+        Err(ProximityError::Unmeasured(format!(
+            "{} has no described geometry",
+            id("none")
+        )))
+    );
 }

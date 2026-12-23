@@ -86,6 +86,7 @@ impl Surface {
         let surface = service.body_surface(object).map_err(|error| {
             let reason = match error {
                 ProximityError::Unavailable
+                | ProximityError::Unmeasured(_)
                 | ProximityError::Refused(_)
                 | ProximityError::NoBody => NotEvaluatedReason::IncompleteEvidence,
                 _ => NotEvaluatedReason::InvalidEvidence,

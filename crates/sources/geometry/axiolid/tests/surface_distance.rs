@@ -232,6 +232,9 @@ fn a_bodiless_object_has_no_surface() {
     );
     assert_eq!(
         service.body_surface(&base("unknown")),
-        Err(ProximityError::Unavailable)
+        Err(ProximityError::Unmeasured(format!(
+            "{} has no described geometry",
+            base("unknown")
+        )))
     );
 }

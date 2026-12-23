@@ -99,7 +99,7 @@ pub(crate) fn measure(
         })
         .map_err(|error| {
             (
-                reason(error),
+                reason(&error),
                 message!(
                     "proximity to {counterpart} could not be measured: {error}",
                     counterpart,
@@ -1001,7 +1001,7 @@ impl<'r> CaseJudge<'r> {
                 .and_then(|request| service.measure_overlap_along(&request))
                 .map_err(|error| {
                     (
-                        reason(error),
+                        reason(&error),
                         message!(
                             "its extents along the elements' axes could not be measured: {error}",
                             error

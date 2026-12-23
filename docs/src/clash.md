@@ -386,7 +386,7 @@ primitives:
   of the whole overlap as well. When the overlay still refuses, the
   measurement is refused with `ProximityError::Refused` and the overlay's
   reason (`RepeatedVertex`, `SelfIntersection`, …), which the outcome's
-  message carries, never as `Unavailable`, which means a body that could
+  message carries, never as `Unmeasured`, which means a body that could
   not be read.
 - **Penetration** samples points of each body and tests them against the
   other's winding number. Every sample is a point of the body it reaches
@@ -565,9 +565,11 @@ intersection volume unmeasured, never zero.
 
 Every refusal of the measurement now names its cause with
 `ProximityError::Refused`: the volume kernel's (`NotClosed`,
-`SelfIntersecting`, `NoVolume`), an open surface asked for its volume, a
-mesh whose every triangle has zero area. `Unavailable` is left for an object
-without a readable mesh. Hosts declare curved parts with
+`SelfIntersecting`, `NoVolume`) or an open surface asked for its volume. An
+object without a readable mesh is refused with `ProximityError::Unmeasured`,
+which names it and why (#558): the host's reason for a body it could not
+mesh, `the model states no body for …` for an object without any
+representation, or a mesh whose every triangle has zero area. Hosts declare curved parts with
 `AxiolidGeometry::with_tessellated_mesh(object, mesh, chord_deviation_metres)`.
 A mesh registered with `with_mesh` asserts planar faces.
 

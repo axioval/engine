@@ -528,7 +528,7 @@ pub(crate) fn body_volume(
     ))?;
     service.measure_body_volume(object).map_err(|error| {
         (
-            crate::pairs::reason(error),
+            crate::pairs::reason(&error),
             message!(
                 "the volume of {object} is unavailable: {error}",
                 object,

@@ -1220,6 +1220,7 @@
   "it-has-no-thickness": "it has no thickness",
   "it-is-extruded-along-another-direction-than-the": "it is extruded along another direction than the first",
   "it-is-extruded-obliquely-to-its-profile": "it is extruded obliquely to its profile",
+  "it-is-in-the-base-and-in-the": "it is {base} in the base and {revised} in the revised model, which may or may not be one value",
   "it-is-known-only-to-lie-m-away": "it is known only to lie {most} m away",
   "it-is-not-extruded-straight-through-the-host": "it is not extruded straight through the host, so {bounds}",
   "it-is-not-extruded-through-its-host-from": "it is not extruded through its host from a section in the face, so its area in the face is not known",

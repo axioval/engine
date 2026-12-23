@@ -248,6 +248,14 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- `model-comparison` and `compare_sessions` compare measured values by their
+  bounds. A value known only within bounds has changed only where the bounds
+  lie apart: overlapping ones were reported as a change, and equal ones passed
+  as unchanged. Now the property is not compared, naming both, unless the
+  certified surface distance shows the two bodies to be the same. Exact
+  values within the rounding of their coordinates are no change, so a
+  re-export differing in the last digits reports none
+  ([#554](https://github.com/axioval/engine/issues/554)).
 - `light-well` cites a gap between two spaces as exact evidence only where
   every space of the well is measured exactly: that no other space lies
   between them rests on them all. A well as high as a row of `requirements`

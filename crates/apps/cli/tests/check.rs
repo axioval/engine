@@ -24110,6 +24110,136 @@ fn wall_revisions(case: &Case) {
     );
 }
 
+/// A turned wall and a round column, both 3 m high, `first` offsetting every
+/// entity number; the export writes its coordinates to `decimals` places.
+fn turned_wall_and_column(first: u32, decimals: usize, height: f64) -> String {
+    let (sin, cos) = 0.3_f64.sin_cos();
+    let at = |x: f64, y: f64| {
+        let (x, y) = (12.3 + x * cos - y * sin, 45.6 + x * sin + y * cos);
+        format!("{x:.decimals$},{y:.decimals$}")
+    };
+    let mut data = String::new();
+    // The wall as the outline of its corners in the world.
+    let profile = first + 100;
+    let corners = [(0.0, 0.0), (4.0, 0.0), (4.0, 0.2), (0.0, 0.2)];
+    for (index, (x, y)) in corners.iter().enumerate() {
+        let _ = writeln!(
+            data,
+            "#{}=IFCCARTESIANPOINT(({}));",
+            profile + u32::try_from(index).unwrap(),
+            at(*x, *y)
+        );
+    }
+    let (a, b, c, d) = (profile, profile + 1, profile + 2, profile + 3);
+    let _ = writeln!(
+        data,
+        "#{e}=IFCPOLYLINE((#{a},#{b},#{c},#{d},#{a}));\n\
+         #{f}=IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#{e});\n\
+         #{g}=IFCEXTRUDEDAREASOLID(#{f},#2,#4,{height:?});\n\
+         #{h}=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#{g}));\n\
+         #{i}=IFCPRODUCTDEFINITIONSHAPE($,$,(#{h}));\n\
+         #{j}=IFCWALL('1WallTurned00000000001',$,$,$,$,#3,#{i},$,$);\n\
+         #{k}=IFCCARTESIANPOINT(({centre}));\n\
+         #{l}=IFCAXIS2PLACEMENT2D(#{k},$);\n\
+         #{m}=IFCCIRCLEPROFILEDEF(.AREA.,$,#{l},0.2);\n\
+         #{n}=IFCEXTRUDEDAREASOLID(#{m},#2,#4,{height:?});\n\
+         #{o}=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#{n}));\n\
+         #{p}=IFCPRODUCTDEFINITIONSHAPE($,$,(#{o}));\n\
+         #{q}=IFCWALL('1RoundColumn0000000001',$,$,$,$,#3,#{p},$,$);",
+        e = profile + 4,
+        f = profile + 5,
+        g = profile + 6,
+        h = profile + 7,
+        i = profile + 8,
+        j = profile + 9,
+        centre = at(6.0, 1.0),
+        k = profile + 10,
+        l = profile + 11,
+        m = profile + 12,
+        n = profile + 13,
+        o = profile + 14,
+        p = profile + 15,
+        q = profile + 16,
+    );
+    voided_wall_export(first, &[]).replace("ENDSEC;\nEND-ISO", &format!("{data}ENDSEC;\nEND-ISO"))
+}
+
+/// The measured values that changed, and those left open, between
+/// [`turned_wall_and_column`] written in full and the revision `after`.
+fn measured_changes(name: &str, after: (usize, f64)) -> [Vec<String>; 2] {
+    let case = Case::new(name);
+    case.write("base.ifc", &turned_wall_and_column(100, 15, 3.0));
+    case.write(
+        "revised.ifc",
+        &turned_wall_and_column(700, after.0, after.1),
+    );
+    let rows = [
+        "extent_x", "extent_y", "extent_z", "bottom", "top", "area", "volume",
+    ]
+    .map(|name| {
+        json!({"property_set": {"type": "string", "value": "axioval:measured"},
+               "property": {"type": "string", "value": name}})
+    });
+    let (output, result) = case.geometry_rule_over(
+        &["base.ifc:base", "revised.ifc:revised"],
+        &[("wall", "IfcWall")],
+        "axioval:capability.model-comparison",
+        &registry_signature("axioval:capability.model-comparison"),
+        entity("wall"),
+        json!({
+            "base": {"type": "string", "value": "base"},
+            "revised": {"type": "string", "value": "revised"},
+            "identity_scheme": {"type": "string", "value": "ifc-globalid"},
+            "properties": {"type": "table", "value": rows},
+        }),
+    );
+    assert!(result["report"].is_object(), "{}", stderr(&output));
+    ["findings", "not_evaluated"].map(|list| {
+        result["report"][list]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["message"].as_str().unwrap().to_owned())
+            .collect()
+    })
+}
+
+/// #554: a re-export whose coordinates differ in their last digits changes
+/// no measured value, neither the exact ones of the turned wall nor those
+/// of the round column, known within its tessellation: its exact boundary
+/// shows the body to be the same.
+#[test]
+fn a_re_export_rounded_differently_changes_no_measured_value() {
+    let none: [Vec<String>; 2] = Default::default();
+    assert_eq!(measured_changes("measured-re-export", (10, 3.0)), none);
+}
+
+/// #554: bounds that lie apart are a change; the round column's other
+/// measures, of a body that is no longer the same, are left open.
+#[test]
+fn a_measured_value_whose_bounds_lie_apart_has_changed() {
+    let [changed, open] = measured_changes("measured-taller", (10, 3.2));
+    assert_eq!(changed.len(), 2, "{changed:?}");
+    for message in &changed {
+        for name in ["extent_z", "top", "volume"] {
+            assert!(
+                message.contains(&format!("axioval:measured.{name} ")),
+                "{message}"
+            );
+        }
+        assert!(!message.contains("axioval:measured.area"), "{message}");
+    }
+    assert_eq!(open.len(), 4, "{open:?}");
+    for (message, name) in open.iter().zip(["area", "bottom", "extent_x", "extent_y"]) {
+        assert!(
+            message.starts_with(&format!(
+                "property axioval:measured.{name} not compared: it is "
+            )),
+            "{message}"
+        );
+    }
+}
+
 #[test]
 fn a_mesh_comparison_finds_a_moved_opening_inside_unchanged_bounds() {
     let case = Case::new("model-comparison-mesh");

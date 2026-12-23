@@ -109,7 +109,20 @@ one no matcher could key is unidentified.
   (`ComparisonRequest::with_relationships()`).
 
 Values are compared exactly, except that a value equals itself (NaN included)
-and the two zeros are equal.
+and the two zeros are equal, and that a value measured from geometry
+(`axioval:measured`) equals one within the rounding of its coordinates (see
+[What exact evidence means](./derived.md#what-exact-evidence-means)), so a
+re-export differing in the last digits changes none. A re-export rounded more
+coarsely, to the micrometre say, states other coordinates, and exact measures
+of it have changed by as much.
+
+A value known only within bounds has changed only where the bounds lie apart.
+Otherwise the true value may have moved within them or not, even where both
+revisions state the same bounds, so the property is not compared, and both
+bounds are named. It is unchanged where it is a measure of the body alone
+(`extent_x`, `extent_y`, `extent_z`, `bottom`, `top`, `area`, `volume`) and
+the certified surface distance shows the two bodies to be the same, as
+between two [exact boundaries](#exact-boundaries).
 
 ### Relationship kinds
 

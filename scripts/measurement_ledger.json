@@ -75,6 +75,16 @@
       "searchOnly": "revision-comparison",
       "reason": "compares an object's geometry with its counterpart's in the other revision: the angle its frame turned"
     },
+    "comparison::facets::same_body::body_surface": {
+      "count": 1,
+      "searchOnly": "revision-comparison",
+      "reason": "compares an object's geometry with its counterpart's in the other revision: its body's surface, to show both bodies the same"
+    },
+    "comparison::facets::same_body::measure_surface_distance": {
+      "count": 1,
+      "searchOnly": "revision-comparison",
+      "reason": "compares an object's geometry with its counterpart's in the other revision: the distance between the two surfaces, to show both bodies the same"
+    },
     "comparison::matching::coincide::measure_proximity": {
       "count": 1,
       "searchOnly": "pairing",

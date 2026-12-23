@@ -1220,6 +1220,7 @@
   "it-has-no-thickness": "es hat keine Dicke",
   "it-is-extruded-along-another-direction-than-the": "es ist in eine andere Richtung extrudiert als das erste",
   "it-is-extruded-obliquely-to-its-profile": "es ist schräg zu seinem Profil extrudiert",
+  "it-is-in-the-base-and-in-the": "der Wert ist {base} im Ausgangsmodell und {revised} im überarbeiteten Modell; ob es derselbe Wert ist, bleibt offen",
   "it-is-known-only-to-lie-m-away": "bekannt ist nur, dass es {most} m entfernt liegt",
   "it-is-not-extruded-straight-through-the-host": "sie ist nicht gerade durch das Wirtsbauteil extrudiert, daher: {bounds}",
   "it-is-not-extruded-through-its-host-from": "sie ist nicht aus einem in der Fläche liegenden Querschnitt durch ihr Wirtsbauteil extrudiert, daher ist ihr Flächeninhalt in der Fläche nicht bekannt",

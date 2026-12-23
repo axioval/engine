@@ -983,17 +983,30 @@ impl ProximityService for Walls {
     }
 }
 
-/// `model-comparison` of `W1` in both revisions, matched by its number,
-/// with `parameters` and `walls` as the geometry service.
-fn compare_walls(
-    walls: impl ProximityService + 'static,
-    parameters: Vec<(&str, ParameterValue)>,
-) -> CapabilityEvaluation {
-    let model = Model::default()
+/// `W1` in both revisions.
+fn walls() -> Model {
+    Model::default()
         .object_in("base", "#1", "wall")
         .object_in("revised", "#9", "wall")
         .value_of(in_base("#1"), "Pset_WallCommon", "Reference", text("W1"))
-        .value_of(in_revised("#9"), "Pset_WallCommon", "Reference", text("W1"));
+        .value_of(in_revised("#9"), "Pset_WallCommon", "Reference", text("W1"))
+}
+
+/// `model-comparison` of `W1` in both revisions, matched by its number,
+/// with `parameters` and `walls` as the geometry service.
+fn compare_walls(
+    bodies: impl ProximityService + 'static,
+    parameters: Vec<(&str, ParameterValue)>,
+) -> CapabilityEvaluation {
+    compare_walls_of(walls(), bodies, parameters)
+}
+
+/// [`compare_walls`] of the walls `model` states.
+fn compare_walls_of(
+    model: Model,
+    bodies: impl ProximityService + 'static,
+    parameters: Vec<(&str, ParameterValue)>,
+) -> CapabilityEvaluation {
     let mut parameters = parameters;
     parameters.extend([
         ("base", string("base")),
@@ -1009,7 +1022,7 @@ fn compare_walls(
         |services| {
             services.register(disciplines()).unwrap();
             services
-                .register(ProximityServiceHandle::new(Arc::new(walls)))
+                .register(ProximityServiceHandle::new(Arc::new(bodies)))
                 .unwrap();
         },
     )
@@ -1301,5 +1314,114 @@ fn a_mesh_mode_needs_its_own_tolerance_and_nothing_contradicting_it() {
             vec![("-".to_owned(), NotEvaluatedReason::InvalidDeclaration)],
             "{parameters:?}"
         );
+    }
+}
+
+/// The measured value `name` compared between the revisions of `W1`: the
+/// findings and what is left open, as messages.
+fn compare_measured(
+    name: &str,
+    [old, new]: [PropertyValue; 2],
+    bodies: impl ProximityService + 'static,
+) -> (Vec<String>, Vec<String>) {
+    let model = walls()
+        .value_of(in_base("#1"), "axioval:measured", name, old)
+        .value_of(in_revised("#9"), "axioval:measured", name, new);
+    let row: TableRow = [
+        ("property_set".to_owned(), string("axioval:measured")),
+        ("property".to_owned(), string(name)),
+    ]
+    .into_iter()
+    .collect();
+    let evaluation = compare_walls_of(
+        model,
+        bodies,
+        vec![("properties", ParameterValue::Table { value: vec![row] })],
+    );
+    (
+        found(&evaluation)
+            .into_iter()
+            .map(|(_, message)| message)
+            .collect(),
+        evaluation
+            .not_evaluated_outcomes()
+            .iter()
+            .map(|open| open.message().to_owned())
+            .collect(),
+    )
+}
+
+/// #554: a value known only within bounds has surely changed only where the
+/// bounds lie apart; else it may have moved within them, or not.
+#[test]
+fn a_measured_value_has_changed_only_where_its_bounds_lie_apart() {
+    let metres = |value: f64| PropertyValue::Quantity {
+        value,
+        dimension: axioval_ir::QuantityDimension::Length,
+    };
+    let between = |lower: f64, upper: f64| PropertyValue::Measured {
+        lower,
+        upper,
+        dimension: Some(axioval_ir::QuantityDimension::Length),
+    };
+    let elsewhere = || bounded((0.5, 0.5), (true, true));
+    for (values, changed, open) in [
+        ([metres(2.5), metres(2.5)], 0, 0),
+        // The last digits of a turned or moved body are no change (#369).
+        ([metres(2.5), metres(2.5 - 1e-10)], 0, 0),
+        ([metres(2.5), metres(2.5 - 1e-8)], 1, 0),
+        ([between(2.4, 2.5), between(2.6, 2.7)], 1, 0),
+        ([between(2.4, 2.5), between(2.45, 2.55)], 0, 1),
+        ([between(2.4, 2.5), between(2.4, 2.5)], 0, 1),
+        ([between(2.4, 2.5), metres(2.45)], 0, 1),
+        // Of another dimension, or gone.
+        ([between(2.4, 2.5), text("2.45")], 1, 0),
+    ] {
+        let judged = compare_measured("extent_z", values.clone(), elsewhere());
+        assert_eq!(
+            (judged.0.len(), judged.1.len()),
+            (changed, open),
+            "{values:?}"
+        );
+    }
+    let (_, open) = compare_measured(
+        "extent_z",
+        [between(2.4, 2.5), between(2.45, 2.55)],
+        elsewhere(),
+    );
+    assert_eq!(
+        open,
+        [
+            "property axioval:measured.extent_z not compared: it is 2.4 to 2.5 m (measured) in \
+             the base and 2.45 to 2.55 m (measured) in the revised model, which may or may not \
+             be one value"
+        ]
+    );
+}
+
+/// One body has one height, however its tessellations bound it: where the
+/// exact boundaries are shown to coincide, the values of the body alone are
+/// unchanged. A value measured to others may still have changed.
+#[test]
+fn a_body_shown_to_be_the_same_has_the_same_measures() {
+    let between = |lower: f64, upper: f64| PropertyValue::Measured {
+        lower,
+        upper,
+        dimension: Some(axioval_ir::QuantityDimension::Length),
+    };
+    let values = || [between(2.4, 2.5), between(2.45, 2.55)];
+    let same = || bounded((0.0, 1e-10), (true, true));
+    assert_eq!(
+        compare_measured("Extent_Z", values(), same()),
+        (vec![], vec![])
+    );
+    for (name, bodies) in [
+        ("clear_height", same()),
+        ("extent_z", bounded((0.0, 1e-6), (true, true))),
+        // Tessellations alike without exact boundaries show nothing.
+        ("extent_z", bounded((0.0, 0.0), (true, false))),
+    ] {
+        let (changed, open) = compare_measured(name, values(), bodies);
+        assert_eq!((changed.len(), open.len()), (0, 1), "{name}");
     }
 }

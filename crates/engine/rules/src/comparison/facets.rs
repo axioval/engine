@@ -5,6 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use std::sync::Arc;
 
+use axioval_engine::comparison::SURFACE_ROUNDING;
+use axioval_engine::expression::from_geometry;
 use axioval_engine::{
     ClassificationServiceHandle, CoordinateFrame, CoordinateSystemServiceHandle, MetricDirection,
     ObjectFrameError, ObjectFrameServiceHandle, PropertyResolutionServiceHandle, ProximityError,
@@ -12,7 +14,11 @@ use axioval_engine::{
     RelationshipSelectionServiceHandle, SourceCoordinateSystem, SurfaceBasis, SurfaceDirection,
     SurfaceDistanceEvidence, SurfaceDistanceRequest,
 };
-use axioval_ir::{DateTime, Object, ObjectId, Property, PropertyValue, SourceId};
+use axioval_ir::{
+    DateTime, MEASURED_AREA, MEASURED_BOTTOM, MEASURED_EXTENT_X, MEASURED_EXTENT_Y,
+    MEASURED_EXTENT_Z, MEASURED_TOP, MEASURED_VOLUME, Object, ObjectId, Property, PropertyValue,
+    SourceId,
+};
 
 use super::{
     ComparedProperty, ComparisonRequest, ComparisonTolerance, Difference, Facet, GeometryMode,
@@ -21,6 +27,7 @@ use super::{
 use crate::body_facts::BodyFacts;
 use crate::selection::{NameSpec, enumerate};
 use crate::support::{PropertyRef, display, resolve};
+use crate::value_classes::same;
 
 /// Where a revision's classification statements come from.
 enum ClassificationBasis<'a> {
@@ -248,6 +255,9 @@ struct Pair<'r, 'a> {
     names: &'r TargetNames<'a>,
     kinds: Option<&'r KindRelations>,
     outcome: Outcome,
+    /// Whether the two bodies are shown to be one ([`Pair::same_body`]),
+    /// once asked.
+    one_body: Option<bool>,
 }
 
 impl Pair<'_, '_> {
@@ -302,6 +312,77 @@ impl Pair<'_, '_> {
             })
     }
 
+    /// Compares one property's values, `old` in the base and `new` in the
+    /// revised model, `None` where it is absent.
+    ///
+    /// Values stated or measured exactly differ or do not, those measured
+    /// from geometry within the rounding of their coordinates (#369). One
+    /// known only within bounds has changed only where the bounds lie apart
+    /// (#554). Else it may have moved within them, however alike they read,
+    /// and is not compared, unless it is a value of the body alone and the
+    /// body is shown to be the same.
+    fn property(
+        &mut self,
+        property: &ComparedProperty,
+        (old, new): (Option<&PropertyValue>, Option<&PropertyValue>),
+        (base, revised): (&Object, &Object),
+    ) {
+        let geometry = from_geometry(property.property_set(), property.name());
+        match same([old, new], same_optional(old, new), geometry) {
+            Some(true) => {}
+            Some(false) => self.differ(Difference::Property {
+                property: property.clone(),
+                base: old.cloned(),
+                revised: new.cloned(),
+            }),
+            None if geometry && of_body_alone(property.name()) && self.same_body(base, revised) => {
+            }
+            None => self.unresolved(
+                Facet::Property,
+                property.to_string(),
+                message!(
+                    "it is {base} in the base and {revised} in the revised model, which may or \
+                     may not be one value",
+                    base = display(old),
+                    revised = display(new)
+                ),
+            ),
+        }
+    }
+
+    /// Whether the two bodies are shown to be one: their certified surface
+    /// distance is no more than the rounding of placed coordinates. Two
+    /// tessellations without exact boundaries show nothing, however alike.
+    fn same_body(&mut self, base: &Object, revised: &Object) -> bool {
+        if let Some(known) = self.one_body {
+            return known;
+        }
+        let services = (
+            self.base.context.services.get::<ProximityServiceHandle>(),
+            self.revised
+                .context
+                .services
+                .get::<ProximityServiceHandle>(),
+        );
+        let shown = if let (Some(before), Some(after)) = services {
+            after
+                .body_surface(&revised.id)
+                .and_then(|surface| {
+                    SurfaceDistanceRequest::try_new(
+                        base.id.clone(),
+                        Arc::new(surface),
+                        SURFACE_ROUNDING,
+                    )
+                })
+                .and_then(|request| before.measure_surface_distance(&request))
+                .is_ok_and(|measured| measured.distance().upper_metres() <= SURFACE_ROUNDING)
+        } else {
+            false
+        };
+        self.one_body = Some(shown);
+        shown
+    }
+
     fn carried_properties(&mut self, base: &Object, revised: &Object) {
         let collect = |object: &Object| {
             let mut values: BTreeMap<ComparedProperty, Vec<PropertyValue>> = BTreeMap::new();
@@ -326,13 +407,7 @@ impl Pair<'_, '_> {
                 self.unresolved(Facet::Property, key.to_string(), "stated more than once");
                 continue;
             };
-            if !same_optional(old, new) {
-                self.differ(Difference::Property {
-                    property: key.clone(),
-                    base: old.cloned(),
-                    revised: new.cloned(),
-                });
-            }
+            self.property(key, (old, new), (base, revised));
         }
     }
 
@@ -368,13 +443,7 @@ impl Pair<'_, '_> {
             };
             match (value(self.base, base), value(self.revised, revised)) {
                 (Ok(old), Ok(new)) => {
-                    if !same_optional(old.as_ref(), new.as_ref()) {
-                        self.differ(Difference::Property {
-                            property: property.clone(),
-                            base: old,
-                            revised: new,
-                        });
-                    }
+                    self.property(property, (old.as_ref(), new.as_ref()), (base, revised));
                 }
                 (Err(reason), _) | (_, Err(reason)) => {
                     self.unresolved(Facet::Property, property.to_string(), reason);
@@ -411,12 +480,16 @@ impl Pair<'_, '_> {
                     continue;
                 }
             };
-            self.compare_listed(&before, &after);
+            self.compare_listed((&before, &after), (base, revised));
         }
     }
 
     /// Compares two listings property by property.
-    fn compare_listed(&mut self, before: &[Property], after: &[Property]) {
+    fn compare_listed(
+        &mut self,
+        (before, after): (&[Property], &[Property]),
+        (base, revised): (&Object, &Object),
+    ) {
         let collect = |listed: &[Property]| {
             let mut values: BTreeMap<ComparedProperty, Vec<PropertyValue>> = BTreeMap::new();
             for property in listed {
@@ -460,13 +533,7 @@ impl Pair<'_, '_> {
                 self.unresolved(Facet::Property, key.to_string(), "listed more than once");
                 continue;
             };
-            if !same_optional(old, new) {
-                self.differ(Difference::Property {
-                    property: key.clone(),
-                    base: old.cloned(),
-                    revised: new.cloned(),
-                });
-            }
+            self.property(key, (old, new), (base, revised));
         }
     }
 
@@ -1102,6 +1169,22 @@ fn single(values: Option<&Vec<PropertyValue>>) -> Result<Option<&PropertyValue>,
     }
 }
 
+/// Whether the measured value `name` is one of the object's body alone, so
+/// one body has one such value.
+fn of_body_alone(name: &str) -> bool {
+    [
+        MEASURED_EXTENT_X,
+        MEASURED_EXTENT_Y,
+        MEASURED_EXTENT_Z,
+        MEASURED_BOTTOM,
+        MEASURED_TOP,
+        MEASURED_AREA,
+        MEASURED_VOLUME,
+    ]
+    .iter()
+    .any(|known| known.eq_ignore_ascii_case(name))
+}
+
 /// Value equality in which a value equals itself, NaN included, and the two
 /// zeros are equal: a comparison must not report a property as changed
 /// against its own unchanged value.
@@ -1147,6 +1230,7 @@ pub(super) fn matched<'a>(
         names,
         kinds,
         outcome: Outcome::default(),
+        one_body: None,
     };
     if old.kind != new.kind {
         pair.differ(Difference::Kind {

@@ -1490,17 +1490,12 @@ fn judge_every(
             }
         };
         let (lower, upper) = span;
-        let verdict = match every.zero {
-            Some(zero) => {
-                if upper <= zero || low.is_none_or(|low| lower >= low) {
-                    Verdict::Pass
-                } else if lower > zero && low.is_some_and(|low| upper < low) {
-                    Verdict::Fail(String::new())
-                } else {
-                    Verdict::Undecided(String::new())
-                }
-            }
-            None => judge_measured(lower, upper, low, high, &rounding(member, range.value)),
+        let verdict = judge_measured(lower, upper, low, high, &rounding(member, range.value));
+        let verdict = match (every.zero, verdict) {
+            // Surely no such item, or one only where it is surely not zero.
+            (Some(zero), _) if upper <= zero => Verdict::Pass,
+            (Some(zero), Verdict::Fail(_)) if lower <= zero => Verdict::Undecided(String::new()),
+            (_, verdict) => verdict,
         };
         match verdict {
             Verdict::Pass => {}

@@ -1897,13 +1897,18 @@ fn degrees(value: f64) -> ParameterValue {
 /// line every going is 0.28 m; along a line from its inner side the
 /// winders' goings are 0.22 m. The straight treads are 0.9 m wide.
 fn winder() -> Parts {
+    winding([35.0_f64.to_radians(); 2])
+}
+
+/// [`winder`] whose two winders turn by these angles, in radians.
+fn winding([first, second]: [f64; 2]) -> Parts {
     let build = |fronts: [f64; 5]| -> Vec<Tread> {
-        [0.0_f64, 0.0, 35.0, 70.0, 70.0]
+        [0.0_f64, 0.0, first, first + second, first + second]
             .iter()
             .zip(fronts)
             .enumerate()
             .map(|(step, (angle, front))| {
-                let (sin, cos) = angle.to_radians().sin_cos();
+                let (sin, cos) = angle.sin_cos();
                 #[allow(clippy::cast_precision_loss)]
                 let elevation = 0.18 * (step + 1) as f64;
                 let tread = Tread::try_new(point(elevation), point(front), point(front + 0.3))
@@ -2631,6 +2636,66 @@ fn winders_too_gentle_are_found_and_straight_treads_are_not_winders() {
         unevaluated(&evaluation),
         [("-".into(), NotEvaluatedReason::InvalidDeclaration)]
     );
+}
+
+/// #557: an angle meets its limit within the `1e-8` of itself every measured
+/// angle is judged within, once: 0.8 of that beyond is met, 1.2 is not.
+#[test]
+fn a_winder_angle_is_judged_within_the_rounding_once() {
+    let limit = 0.5_f64;
+    for (share, found) in [(0.0, 0), (0.8e-8, 0), (1.2e-8, 1)] {
+        for (name, angle) in [
+            ("winder_angle_maximum", limit * (1.0 + share)),
+            ("winder_angle_minimum", limit * (1.0 - share)),
+        ] {
+            let evaluation = check_stairs(
+                model(),
+                stairs().parts("winder", winding([angle, angle])),
+                vec![(
+                    name,
+                    ParameterValue::Quantity {
+                        value: limit,
+                        unit: "rad".into(),
+                    },
+                )],
+            );
+            let wound = findings(&evaluation)
+                .into_iter()
+                .filter(|(object, _)| object == "winder");
+            assert_eq!(wound.count(), found, "{name} {share:e}");
+        }
+    }
+}
+
+/// #557: a slope meets its limit within `1e-8` of itself, never the 2 nm of
+/// a length, which for a gentle slope is far more.
+#[test]
+fn a_slope_is_judged_within_the_rounding_of_a_ratio() {
+    let slope = 0.05_f64;
+    for (share, found) in [(0.0, 0), (0.8e-8, 0), (1.2e-8, 1), (3e-8, 1)] {
+        let steep = slope * (1.0 + share);
+        let evaluation = held(
+            Model::default().object("r", "ramp"),
+            &RampGeometryCheck,
+            &rule(
+                RAMP,
+                kind("ramp"),
+                vec![(
+                    "slope_limits",
+                    ParameterValue::Table {
+                        value: vec![limit(slope, None, None)],
+                    },
+                )],
+            ),
+            |services| {
+                let stairs = Stairs::default().ramp(ramp("r", &[(steep * 8.0, 8.0)]));
+                services
+                    .register(WalkingSurfaceServiceHandle::new(Arc::new(stairs)))
+                    .unwrap();
+            },
+        );
+        assert_eq!(findings(&evaluation).len(), found, "{share:e}");
+    }
 }
 
 /// A ramp's two end landings take their own minimums; the landing between
@@ -5757,6 +5822,24 @@ mod as_expressions {
     }
 }
 
+/// How far a generated value lies off its limit: on it, or off by a little
+/// less or more than `rounding` either way, or by the rounding of a length
+/// where that is another (#557).
+fn off(rounding: f64) -> impl proptest::strategy::Strategy<Value = f64> {
+    use proptest::prelude::*;
+    (
+        prop_oneof![
+            2 => Just(0.0),
+            2 => Just(0.8 * rounding),
+            2 => Just(1.2 * rounding),
+            1 => Just(0.2 * rounding),
+            1 => Just(4.0 * rounding),
+        ],
+        any::<bool>(),
+    )
+        .prop_map(|(off, over)| if over { off } else { -off })
+}
+
 /// Generated ramps held to the implementation `ramp-geometry` replaced:
 /// runs of random rise, length and width, landings of random size (or none,
 /// or no rectangle) at their ends, under random slope limits, tolerance,
@@ -5769,6 +5852,12 @@ mod generated_ramps {
     /// One run: its rise and length in mm, and its width (none where its
     /// sides are not measured).
     type Run = (u32, u32, Option<u32>);
+
+    /// A [`Run`] in metres.
+    type Metres = (f64, f64, Option<f64>);
+
+    /// An [`End`] in metres.
+    type EndMetres = Option<Option<(f64, f64)>>;
 
     /// The landing at a run's end: none, one filling no rectangle, or its
     /// depth and width in mm.
@@ -5806,12 +5895,11 @@ mod generated_ramps {
         f64::from(value) / 1000.0
     }
 
-    fn surface(runs: &[Run]) -> SlopedSurface {
+    fn surface(runs: &[Metres]) -> SlopedSurface {
         let (mut start, mut bottom) = (0.0, 0.0);
         let runs = runs
             .iter()
-            .map(|(rise, length, width)| {
-                let (rise, length) = (mm(*rise), mm(*length));
+            .map(|&(rise, length, width)| {
                 let run = SlopedRun::try_new(
                     x(),
                     point(bottom),
@@ -5821,7 +5909,7 @@ mod generated_ramps {
                 )
                 .unwrap();
                 let run = match width {
-                    Some(width) => run.with_sides(point(0.0), point(mm(*width))).unwrap(),
+                    Some(width) => run.with_sides(point(0.0), point(width)).unwrap(),
                     None => run,
                 };
                 start += length + 1.5;
@@ -5833,7 +5921,7 @@ mod generated_ramps {
         SlopedSurface::try_new(id("r"), runs, evidence).unwrap()
     }
 
-    fn hold(runs: &[Run], ends: &[End], parameters: Vec<(&str, ParameterValue)>) {
+    fn hold(runs: &[Metres], ends: &[EndMetres], parameters: Vec<(&str, ParameterValue)>) {
         let mut stairs = Stairs::default().ramp(surface(runs));
         for (index, _) in runs.iter().enumerate() {
             for (offset, which) in [
@@ -5841,12 +5929,7 @@ mod generated_ramps {
                 (1, WalkingEnd::RunTop(index)),
             ] {
                 if let Some(Some(landing)) = ends.get(2 * index + offset) {
-                    stairs = stairs.landing(
-                        "r",
-                        which,
-                        "slab",
-                        landing.map(|(depth, width)| (mm(depth), mm(width))),
-                    );
+                    stairs = stairs.landing("r", which, "slab", *landing);
                 }
             }
         }
@@ -5936,7 +6019,60 @@ mod generated_ramps {
                 parameters.push(("landing_objects", slabs()));
                 parameters.extend(landings);
             }
+            let runs: Vec<Metres> = runs
+                .iter()
+                .map(|(rise, length, width)| (mm(*rise), mm(*length), width.map(mm)))
+                .collect();
+            let ends: Vec<_> = ends
+                .iter()
+                .map(|end| end.map(|size| size.map(|(depth, width)| (mm(depth), mm(width)))))
+                .collect();
             hold(&runs, &ends, parameters);
+        }
+
+        /// Runs and landings on their limits, or off them by about the
+        /// rounding a length or a slope is judged within (#557).
+        #[test]
+        fn generated_ramps_at_their_limits_hold_parity(
+            (slope, length) in (1u32..200, 1000u32..12_000),
+            runs in vec((off(2e-9), off(2e-9), off(1e-8), off(2e-9), any::<bool>()), 1..4),
+            ends in vec((off(2e-9), off(2e-9)), 8),
+            apart in (0u32..60, off(1e-8), any::<bool>()),
+        ) {
+            let (slope, length) = (f64::from(slope) / 1000.0, mm(length));
+            let (apart, apart_off, limit_rise) = apart;
+            let apart = f64::from(apart) / 1000.0;
+            let rise = slope * length;
+            let runs: Vec<Metres> = runs
+                .into_iter()
+                .enumerate()
+                .map(|(index, (rise_off, length_off, slope_off, width_off, by_slope))| {
+                    // Every second run steeper by the tolerance.
+                    let steeper = if index % 2 == 1 { apart * (1.0 + apart_off) } else { 0.0 };
+                    let length = length + length_off;
+                    let rise = if by_slope {
+                        (slope * (1.0 + slope_off) + steeper) * length
+                    } else {
+                        rise + steeper * length + rise_off
+                    };
+                    (rise, length, Some(1.2 + width_off))
+                })
+                .collect();
+            let ends: Vec<_> = ends
+                .into_iter()
+                .map(|(depth, width)| Some(Some((1.5 + depth, 1.2 + width))))
+                .collect();
+            hold(&runs, &ends, vec![
+                ("slope_limits", ParameterValue::Table {
+                    value: vec![limit(slope, Some(length), limit_rise.then_some(rise))],
+                }),
+                ("slope_tolerance", number(apart)),
+                ("width_minimum", metres(1.2)),
+                ("landing_objects", slabs()),
+                ("landing_depth_minimum", metres(1.5)),
+                ("landing_width_minimum", metres(1.2)),
+                ("landing_at_least_walking_width", boolean(true)),
+            ]);
         }
     }
 }
@@ -6091,6 +6227,55 @@ mod generated_flights {
                         .unwrap();
                 },
             );
+        }
+
+        /// Steps, widths, landings and winder angles on their limits, or off
+        /// them by about the rounding each is judged within (#557).
+        #[test]
+        fn generated_flights_at_their_limits_hold_parity(
+            risers in vec((off(2e-9), any::<bool>()), 2..8),
+            (riser, spread) in (140u32..200, 0u32..20),
+            (width, rise) in (off(2e-9), off(2e-9)),
+            (apart, going, step) in (off(2e-9), off(2e-9), off(2e-9)),
+            ends in vec((off(2e-9), off(2e-9)), 2),
+            angles in vec((off(1e-8), off(5e-9)), 2),
+            degree in 1u32..60,
+        ) {
+            let (low, high) = (mm(riser), mm(riser + spread));
+            let heights: Vec<f64> = risers
+                .iter()
+                .map(|(off, upper)| if *upper { high + off } else { low + off })
+                .collect();
+            let landing = |(depth, width): (f64, f64)| Some((1.0 + depth, 1.2 + width));
+            let stairs = Stairs::default()
+                .flight(wide_flight("f", &heights, 0.0, 1.2 + width))
+                .landing("f", WalkingEnd::FlightBottom, "slab", landing(ends[0]))
+                .landing("f", WalkingEnd::FlightTop, "slab", landing(ends[1]));
+            let total: f64 = heights.iter().sum();
+            let parameters = vec![
+                ("riser_minimum", metres(low)),
+                ("riser_maximum", metres(high)),
+                ("riser_tolerance", metres((high - low + apart).max(0.0))),
+                ("going_minimum", metres(0.28 + going)),
+                ("step_length_minimum", metres(2.0 * low + 0.28 + step)),
+                ("maximum_rise", metres(total + rise)),
+                ("width_minimum", metres(1.2)),
+                ("landing_objects", slabs()),
+                ("landing_depth_minimum", metres(1.0)),
+                ("landing_width_minimum", metres(1.2)),
+                ("landing_at_least_walking_width", boolean(true)),
+            ];
+            check_stairs(Model::default().object("f", "flight").object("slab", "slab"), stairs, parameters);
+
+            let limit = f64::from(degree).to_radians();
+            let [first, second] = [angles[0], angles[1]].map(|(share, flat)| limit * (1.0 + share) + flat);
+            for name in ["winder_angle_minimum", "winder_angle_maximum"] {
+                check_stairs(
+                    Model::default().object("winder", "flight"),
+                    Stairs::default().parts("winder", winding([first, second])),
+                    vec![(name, ParameterValue::Quantity { value: limit, unit: "rad".into() })],
+                );
+            }
         }
     }
 }

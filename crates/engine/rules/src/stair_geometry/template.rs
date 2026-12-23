@@ -1418,7 +1418,6 @@ fn winders() -> Vec<FormCheck> {
             judge: TogetherJudge::Every(Box::new(Every {
                 range: Range {
                     at_most: vec![parameter("winder_angle_maximum")],
-                    allowance: Allowance::Fixed { value: 1e-9 },
                     null: OnNull::Judge,
                     ..range("winder_angle", ItemUnit::Degrees)
                 },
@@ -1447,10 +1446,10 @@ fn winders() -> Vec<FormCheck> {
             judge: TogetherJudge::Every(Box::new(Every {
                 range: Range {
                     at_least: vec![parameter("winder_angle_minimum")],
-                    allowance: Allowance::Fixed { value: 1e-9 },
                     null: OnNull::Judge,
                     ..range("winder_angle", ItemUnit::Degrees)
                 },
+                // A nosing turned by no more is turned by rounding alone.
                 zero: Some(1e-9),
                 item: "{name} is {winder_angle:degrees}",
                 fail: "{failing}; at least {winder_angle_minimum:degrees} required for a winder",

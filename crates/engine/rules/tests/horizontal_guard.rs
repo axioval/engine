@@ -1221,14 +1221,85 @@ fn an_undecided_role_selection_leaves_the_rule_open() {
     );
 }
 
+/// #557: a length meets its bound within the capability's micrometre and
+/// the 2 nm two placed surfaces may be off, counted once, whichever length
+/// it is: 1.5 nm beyond the micrometre is met, 2.5 nm is not. The template
+/// and its reference are held to each other.
+#[test]
+fn a_length_is_judged_within_a_micrometre_and_the_rounding_once() {
+    let limits = rule_with(
+        &[
+            ("minimum_barrier_height_metres", 1.0),
+            ("maximum_barrier_gap_metres", 0.1),
+            ("maximum_platform_gap_metres", 0.1),
+            ("maximum_landing_gap_metres", 0.1),
+            ("maximum_fall_height_metres", 0.5),
+            ("minimum_landing_width_metres", 0.8),
+            ("climbable_barrier_distance_metres", 0.4),
+            ("maximum_climbable_height_metres", 0.6),
+            ("minimum_climbable_side_length_metres", 0.2),
+        ]
+        .map(|(name, value)| (name, ParameterValue::Number { value })),
+    );
+    let tall = || barrier(0.0, 1.0, [0.0, 1.0], None);
+    for (beyond, met) in [(1.5e-9, true), (2.5e-9, false)] {
+        let off = 1e-6 + beyond;
+        // Protecting where met: a barrier too low, a landing too deep, one
+        // too narrow.
+        for (edge, what) in [
+            (
+                edge(
+                    vec![barrier(0.0, 1.0 - off, [0.0, 1.0], None)],
+                    vec![],
+                    vec![],
+                ),
+                "height",
+            ),
+            (
+                edge(vec![], vec![landing(0.0, -0.5 - off, 0.8)], vec![]),
+                "fall",
+            ),
+            (
+                edge(vec![], vec![landing(0.0, -0.5, 0.8 - off)], vec![]),
+                "width",
+            ),
+        ] {
+            let outcome = evaluate(Ok(edge), &limits);
+            assert_eq!(outcome.findings().is_empty(), met, "{what} {beyond:e}");
+        }
+        // Defeating the barrier where met: something to climb too far off,
+        // too tall or too small.
+        for (object, what) in [
+            (climbable(0.4 + off, 0.6, 0.2), "distance"),
+            (climbable(0.4, 0.6 + off, 0.2), "climbed height"),
+            (climbable(0.4, 0.6, 0.2 - off), "side"),
+        ] {
+            let outcome = evaluate(Ok(edge(vec![tall()], vec![], vec![object])), &limits);
+            assert_eq!(outcome.findings().is_empty(), !met, "{what} {beyond:e}");
+        }
+    }
+}
+
 mod generated {
     use super::*;
     use proptest::collection::vec;
     use proptest::prelude::*;
 
     /// A candidate's gap, top, interval along the edge, curb, width and
-    /// element.
-    type Raw = (u8, i8, (u8, u8), Option<u8>, u8, u8);
+    /// element, and how far its gap, top and width lie off those.
+    type Raw = (u8, i8, (u8, u8), Option<u8>, u8, u8, [f64; 3]);
+
+    /// How far a length lies off the grid the limits stand on: on it, or
+    /// just inside or outside the 2 nm of a measured length, alone or beyond
+    /// the capability's micrometre (#557).
+    fn nudge() -> impl Strategy<Value = f64> {
+        let near = |off: f64| prop_oneof![Just(off - 5e-10), Just(off + 5e-10)];
+        (
+            prop_oneof![3 => Just(0.0), 1 => near(2e-9), 2 => near(1e-6 + 2e-9), 1 => near(1e-6)],
+            any::<bool>(),
+        )
+            .prop_map(|(off, over)| if over { off } else { -off })
+    }
 
     fn raw() -> impl Strategy<Value = Raw> {
         (
@@ -1238,6 +1309,7 @@ mod generated {
             proptest::option::weighted(0.3, 0u8..8),
             0u8..20,
             0u8..4,
+            [nudge(), nudge(), nudge()],
         )
     }
 
@@ -1246,11 +1318,11 @@ mod generated {
         [start, (start + f64::from(length) / 10.0).min(1.0)]
     }
 
-    fn barrier((gap, top, along, curb, _, which): Raw) -> GuardCandidate {
+    fn barrier((gap, top, along, curb, _, which, off): Raw) -> GuardCandidate {
         GuardCandidate::try_new(
             oid(&format!("rail-{which}")),
-            f64::from(gap) / 20.0,
-            f64::from(top.unsigned_abs()) / 20.0,
+            (f64::from(gap) / 20.0 + off[0]).max(0.0),
+            f64::from(top.unsigned_abs()) / 20.0 + off[1],
             interval(along),
             0.0,
             curb.map(|curb| f64::from(curb) / 10.0),
@@ -1258,25 +1330,25 @@ mod generated {
         .unwrap()
     }
 
-    fn landing((gap, top, along, _, width, which): Raw) -> GuardCandidate {
+    fn landing((gap, top, along, _, width, which, off): Raw) -> GuardCandidate {
         GuardCandidate::try_new(
             oid(&format!("floor-{which}")),
-            f64::from(gap) / 10.0,
-            -f64::from(top.unsigned_abs()) / 20.0,
+            (f64::from(gap) / 10.0 + off[0]).max(0.0),
+            -f64::from(top.unsigned_abs()) / 20.0 + off[1],
             interval(along),
-            f64::from(width) / 10.0,
+            (f64::from(width) / 10.0 + off[2]).max(0.0),
             None,
         )
         .unwrap()
     }
 
-    fn climbable((gap, top, _, _, width, which): Raw) -> ClimbableCandidate {
+    fn climbable((gap, top, _, _, width, which, off): Raw) -> ClimbableCandidate {
         ClimbableCandidate::try_new(
             oid(&format!("bench-{which}")),
             oid(&format!("rail-{}", which % 2 * 2)),
-            f64::from(gap) / 10.0,
-            f64::from(top.unsigned_abs()) / 20.0,
-            f64::from(width) / 20.0,
+            (f64::from(gap) / 10.0 + off[0]).max(0.0),
+            f64::from(top.unsigned_abs()) / 20.0 + off[1],
+            (f64::from(width) / 20.0 + off[2]).max(0.0),
         )
         .unwrap()
     }

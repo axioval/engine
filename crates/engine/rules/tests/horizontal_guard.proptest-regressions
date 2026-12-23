@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc abf7bc4bb52f1c77b07d2855095b34c8376cecc8aa16d718e5b572722dbf2dc3 # shrinks to surfaces = [[([(0, -12, (0, 6), None, 0, 2, [-0.0, -1.0005e-6, -0.0])], [], [])]], parameters = [("minimum_barrier_height_metres", Number { value: 0.6 }), ("maximum_barrier_gap_metres", Number { value: 0.0 }), ("maximum_platform_gap_metres", Number { value: 0.0 }), ("maximum_landing_gap_metres", Number { value: 0.0 }), ("maximum_fall_height_metres", Number { value: 0.0 }), ("minimum_landing_width_metres", Number { value: 0.0 }), ("climbable_barrier_distance_metres", Number { value: 0.1 }), ("maximum_climbable_height_metres", Number { value: 0.0 }), ("minimum_climbable_side_length_metres", Number { value: 0.0 }), ("measure_barrier_from_curb", Boolean { value: false })]

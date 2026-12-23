@@ -59765,8 +59765,7 @@
                             }
                           ],
                           "allowance": {
-                            "kind": "fixed",
-                            "value": 1e-9
+                            "kind": "none"
                           },
                           "grade": true,
                           "null": {
@@ -59829,8 +59828,7 @@
                             }
                           ],
                           "allowance": {
-                            "kind": "fixed",
-                            "value": 1e-9
+                            "kind": "none"
                           },
                           "grade": true,
                           "null": {
@@ -62199,8 +62197,7 @@
                           }
                         ],
                         "allowance": {
-                          "kind": "fixed",
-                          "value": 1e-9
+                          "kind": "none"
                         },
                         "grade": true,
                         "null": {
@@ -62263,8 +62260,7 @@
                           }
                         ],
                         "allowance": {
-                          "kind": "fixed",
-                          "value": 1e-9
+                          "kind": "none"
                         },
                         "grade": true,
                         "null": {

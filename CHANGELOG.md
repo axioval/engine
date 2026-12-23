@@ -256,6 +256,13 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- `stair-geometry` and `horizontal-guard` count the rounding of measured
+  values once. A winder angle meets its limit within `1e-8` of itself: a
+  maximum allowed 1e-9 rad more, a minimum only that. The gaps, widths and
+  climbing distances by which `horizontal-guard` picks what guards an edge
+  meet their bounds within its micrometre and the 2 nm of a measured length,
+  as the heights it judges do
+  ([#557](https://github.com/axioval/engine/issues/557)).
 - `opening-zone` counts the rounding of placed coordinates once: a distance
   meets a bound within the 2 nm of every measured length, not within a
   nanometre more. An opening surely 2.09 nm short of a required distance is a

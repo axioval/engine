@@ -1657,7 +1657,8 @@ surface without a measured edge is open (`no edge was measured for this
 walking surface; it has no measurable body`). Each edge is judged by a
 chain of tests (`then` where one passes, `otherwise` where it fails,
 `unmet` nulls failing, lengths raised by a micrometre against their
-bounds as the capability compared them): `guarded_height` at least the
+bounds as the capability compared them, beyond the one rounding of every
+measured length): `guarded_height` at least the
 barrier height, then `climbable_height` at most the climbable height
 (`barrier_too_low_due_to_climbable_object`, relating `climbable`);
 otherwise `barrier_share` above one half: `tallest_barrier` too low

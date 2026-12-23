@@ -38,7 +38,7 @@ use axioval_ir::measured::{MeasuredArgument, MeasuredCall, MeasuredSelection};
 use axioval_ir::{ObjectId, QuantityDimension};
 
 use super::{
-    EPSILON_M, REQUIRED_COVERAGE, admitted, barrier_height, coverage_gap, guard_search, may_climb,
+    REQUIRED_COVERAGE, admitted, at_most, barrier_height, coverage_gap, guard_search, may_climb,
     nearest_landing, reaching_barriers, tallest_reaching_barrier, unmeasured_reason, wide_enough,
 };
 use crate::measured_kinds::{interval, refused, resolution_error, selection};
@@ -290,7 +290,7 @@ fn edge_member(
     // The first no taller than `climb_height`, as the capability names it.
     let defeating = match call.argument("climb_height") {
         Some(MeasuredArgument::Length(most) | MeasuredArgument::Number(most)) => climbing()
-            .find(|climbable| climbable.top_offset_metres() <= most + EPSILON_M)
+            .find(|climbable| at_most(climbable.top_offset_metres(), *most))
             .map(|climbable| climbable.element().clone()),
         _ => None,
     };

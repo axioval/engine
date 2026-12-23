@@ -30,6 +30,8 @@ use axioval_engine::{
     GuardSearch, NotEvaluatedReason, ParameterDescriptor, RuleCapability, RuleContext,
 };
 
+use crate::plan_area::{Verdict, judge_length};
+
 mod measured;
 #[cfg(feature = "parity-reference")]
 pub(crate) mod reference;
@@ -37,7 +39,9 @@ mod template;
 
 pub(crate) use measured::GuardMeasures;
 
-/// Tolerance for comparing measured lengths, in metres.
+/// The capability's own tolerance for comparing measured lengths, in metres.
+/// It widens each bound beyond the rounding every measured length is judged
+/// within (#369), which counts once ([`at_least`], [`at_most`]).
 pub(crate) const EPSILON_M: f64 = 1.0e-6;
 /// An edge is guarded when this much of it is covered.
 pub(crate) const REQUIRED_COVERAGE: f64 = 1.0 - 1.0e-6;
@@ -154,9 +158,27 @@ pub(crate) fn reaching_barriers(edge: &GuardEdge, platform_gap: f64) -> Vec<Guar
         .collect()
 }
 
+/// Whether a measured length is at least `minimum`, within [`EPSILON_M`] and
+/// the rounding of a measured length, as the template's ranges judge it.
+pub(crate) fn at_least(length: f64, minimum: f64) -> bool {
+    let raised = length + EPSILON_M;
+    matches!(
+        judge_length(raised, raised, Some(minimum), None),
+        Verdict::Pass
+    )
+}
+
+/// Whether a measured length is at most `maximum`, as [`at_least`].
+pub(crate) fn at_most(length: f64, maximum: f64) -> bool {
+    matches!(
+        judge_length(length, length, None, Some(maximum + EPSILON_M)),
+        Verdict::Pass
+    )
+}
+
 /// Whether `barrier` stands within `platform_gap` of the edge.
 fn reaches(barrier: &GuardCandidate, platform_gap: f64) -> bool {
-    barrier.horizontal_gap_metres() <= platform_gap + EPSILON_M
+    at_most(barrier.horizontal_gap_metres(), platform_gap)
 }
 
 /// The tallest barrier close enough to the edge to matter, regardless of
@@ -198,13 +220,13 @@ pub(crate) fn barrier_height(barrier: &GuardCandidate, from_curb: bool) -> f64 {
 
 /// Whether `landing` is at least `minimum_width` wide to stand on.
 pub(crate) fn wide_enough(landing: &GuardCandidate, minimum_width: f64) -> bool {
-    landing.landing_width_metres() + EPSILON_M >= minimum_width
+    at_least(landing.landing_width_metres(), minimum_width)
 }
 
 /// Whether `climbable` stands within `distance` of its barrier and is at
 /// least `side` broad: close and broad enough to climb, whatever its
 /// height.
 pub(crate) fn may_climb(climbable: &ClimbableCandidate, distance: f64, side: f64) -> bool {
-    climbable.distance_to_barrier_metres() <= distance + EPSILON_M
-        && climbable.minimum_side_length_metres() + EPSILON_M >= side
+    at_most(climbable.distance_to_barrier_metres(), distance)
+        && at_least(climbable.minimum_side_length_metres(), side)
 }

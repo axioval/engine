@@ -13,8 +13,9 @@ use axioval_ir::contract::{ParameterValue, Selector};
 use axioval_ir::{Finding, Severity};
 
 use super::{
-    EPSILON_M, REQUIRED_COVERAGE, admitted, barrier_height, coverage_gap, guard_search, may_climb,
-    nearest_landing, reaching_barriers, tallest_reaching_barrier, unmeasured_reason, wide_enough,
+    REQUIRED_COVERAGE, admitted, at_least, at_most, barrier_height, coverage_gap, guard_search,
+    may_climb, nearest_landing, reaching_barriers, tallest_reaching_barrier, unmeasured_reason,
+    wide_enough,
 };
 use crate::counts::Population;
 use crate::guard_diagnosis::GuardDefect;
@@ -323,9 +324,10 @@ fn edge_diagnosis(edge: &GuardEdge, policy: &Policy) -> Option<GuardDiagnosis> {
         )
     {
         let mut defects = Vec::new();
-        if barrier_height(&tallest, policy.measure_barrier_from_curb) + EPSILON_M
-            < policy.minimum_barrier_height_metres
-        {
+        if !at_least(
+            barrier_height(&tallest, policy.measure_barrier_from_curb),
+            policy.minimum_barrier_height_metres,
+        ) {
             // The curb is the *reason* the barrier is short, so it is the more
             // specific and more actionable diagnosis of the two.
             let defect = if curb_lowers_barrier(&tallest, policy) {
@@ -361,9 +363,12 @@ fn edge_diagnosis(edge: &GuardEdge, policy: &Policy) -> Option<GuardDiagnosis> {
             policy.maximum_landing_gap_metres,
         ) {
             GuardDefect::LandingTooFarAway
-        } else if -nearest.top_offset_metres() > policy.maximum_fall_height_metres + EPSILON_M {
+        } else if !at_most(
+            -nearest.top_offset_metres(),
+            policy.maximum_fall_height_metres,
+        ) {
             GuardDefect::LandingTooLow
-        } else if nearest.landing_width_metres() + EPSILON_M < policy.minimum_landing_width_metres {
+        } else if !wide_enough(&nearest, policy.minimum_landing_width_metres) {
             GuardDefect::LandingsTooSmall
         } else {
             GuardDefect::InsufficientLandings
@@ -379,7 +384,10 @@ fn edge_diagnosis(edge: &GuardEdge, policy: &Policy) -> Option<GuardDiagnosis> {
 fn curb_lowers_barrier(barrier: &GuardCandidate, policy: &Policy) -> bool {
     policy.measure_barrier_from_curb
         && barrier.curb_top_offset_metres().is_some()
-        && barrier.top_offset_metres() + EPSILON_M >= policy.minimum_barrier_height_metres
+        && at_least(
+            barrier.top_offset_metres(),
+            policy.minimum_barrier_height_metres,
+        )
 }
 
 /// Barriers tall enough to stop a fall.
@@ -387,8 +395,10 @@ fn adequate_barriers(edge: &GuardEdge, policy: &Policy) -> Vec<GuardCandidate> {
     edge.barriers()
         .iter()
         .filter(|barrier| {
-            barrier_height(barrier, policy.measure_barrier_from_curb) + EPSILON_M
-                >= policy.minimum_barrier_height_metres
+            at_least(
+                barrier_height(barrier, policy.measure_barrier_from_curb),
+                policy.minimum_barrier_height_metres,
+            )
         })
         .cloned()
         .collect()
@@ -401,8 +411,10 @@ fn adequate_landings(edge: &GuardEdge, policy: &Policy) -> Vec<GuardCandidate> {
         .filter(|landing| {
             // `top_offset` is negative below the walking surface, so a short
             // fall is one whose landing is no further down than the allowance.
-            landing.top_offset_metres() + EPSILON_M >= -policy.maximum_fall_height_metres
-                && wide_enough(landing, policy.minimum_landing_width_metres)
+            at_most(
+                -landing.top_offset_metres(),
+                policy.maximum_fall_height_metres,
+            ) && wide_enough(landing, policy.minimum_landing_width_metres)
         })
         .cloned()
         .collect()
@@ -418,7 +430,10 @@ fn defeating_climbable<'edge>(
             climbable,
             policy.climbable_barrier_distance_metres,
             policy.minimum_climbable_side_length_metres,
-        ) && climbable.top_offset_metres() <= policy.maximum_climbable_height_metres + EPSILON_M
+        ) && at_most(
+            climbable.top_offset_metres(),
+            policy.maximum_climbable_height_metres,
+        )
     })
 }
 

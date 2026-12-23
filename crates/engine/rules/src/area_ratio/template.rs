@@ -304,6 +304,7 @@ fn form(light_areas: bool, members: bool) -> Form {
             numerator: "numerator",
             denominator: "denominator",
             zero: "the denominator has no {bottom}",
+            stated: [Some("numerator_property"), Some("denominator_property")],
         }],
         related: Some("members:numerator_selector"),
         checks: Vec::new(),

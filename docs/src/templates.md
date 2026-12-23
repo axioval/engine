@@ -586,7 +586,10 @@ check already did. Each item is judged by
   `times` over, the largest magnitude of any item judged together, or an
   allowance the measurement states, or `raised`: a fixed allowance added
   to the value rather than to the bound, `value + allowance ≥ bound`, as a
-  capability raising a measured length by its rounding compared it), a
+  capability raising a measured length by its rounding compared it, or
+  `rounding`: the rounding of the lengths the value was computed from, `times`
+  that of one or as the item states it, in place of the one its dimension
+  allows), a
   `Truth` (one value a finding), the
   `Rows` of a table parameter (an item fails where every row fails,
   graded by the row it misses least), or `Fails` (a finding wherever its
@@ -1070,7 +1073,7 @@ measured into:
 
 | Check | List | Judgement |
 | --- | --- | --- |
-| `slope_limits` | `runs` | each run against the table's `Rows` (slope, length, rise), its slope's rounding stated by the run |
+| `slope_limits` | `runs` | each run against the table's `Rows` (slope, length, rise), its slope within the rounding the run states |
 | `slope_tolerance` | `runs` | the `spread` of the run slopes, twice the largest slope rounding |
 | `minimum_headroom` | `clearances;side=above` | the clearance at least the minimum; an undecided obstacle opens a pass or nothing above |
 | `width_minimum`, `width_maximum` | `runs` | `every` run width, open where one is not measured |

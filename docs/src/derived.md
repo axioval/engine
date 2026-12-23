@@ -1705,7 +1705,7 @@ and declare their parameters and typed fields:
 
 | List | Members | Fields |
 | --- | --- | --- |
-| `steps` (`walking_line_offset`) | one per riser of a flight, bottom to top | `riser`, `going`, `step_length` (`2r + g`), `nosing`, `winder_angle`, `open_riser` |
+| `steps` (`walking_line_offset`) | one per riser of a flight, bottom to top | `riser`, `going`, `step_length` (`2r + g`), `nosing`, `winder_angle`, `winder_rounding`, `open_riser` |
 | `runs` (`landing`) | a ramp's sloped runs, lowest first | `run`, `slope`, `length`, `rise`, `width`, and with `landing` `bottom_landing`, `top_landing` and their `_depth` and `_width` |
 | `handrails` (`rails`, `reach_across`, `reach_above`, `level_over`, `from`, `of`) | each rail along a flight or each run of a ramp | `run`, `left`, `right`, `height_lowest`, `height_highest`, `extension_bottom`, `extension_top`, `bottom_rise`, `top_rise`, `first_on_side`, `last_on_side`, `gap_after` |
 | `face_pieces` (`face`, `direction`, `tolerance`) | the planar or smooth pieces of a face of the body, as the vertical-extent service lists them; with `face=facing`, a piece whose facing is undecided is a possible member | `slope`, `area`, `gradient_direction` |
@@ -1766,8 +1766,9 @@ field (`governing`, `carriers`, `objects`) names the objects a finding on
 the item relates; read in an expression, either is text, the objects'
 identities joined by `, `. `scale` is the largest magnitude among the
 positions measured, which the binary rounding of their coordinates grows
-with, and the runs' `slope_rounding` how far that rounding may move a
-run's slope. A search's item states `found` true with what it found
+with. The runs' `slope_rounding` and the steps' `winder_rounding` are how
+far the rounding of the lengths behind them may move the slope and the
+angle ([What exact evidence means](#what-exact-evidence-means)). A search's item states `found` true with what it found
 (`finding`), false, or undecided with why; a search over a selection that
 leaves objects undecided treats them as possible finds. A list that names
 the rule's selectors and lengths (`@landing_objects`) is measured once per
@@ -2707,6 +2708,25 @@ uses). The rounding allowed is
 | area `A` | `1e-7 m · √A`: 0.1 mm² for 1 m² | an outline of up to `100 √A`, a strip 2,500 times as long as wide |
 | volume `V` | `2e-7 m · V^(2/3)`: 0.2 cm³ for 1 m³ | a surface of up to `200 V^(2/3)`, a plate a thousand times as wide as thick |
 | share, angle, any other unit | `1e-8` of the larger number | two lengths from 0.4 m divided by each other |
+
+A share of the value is right for a ratio or an angle only where the lengths
+behind it are long enough. Where a capability computes it from lengths or
+areas it has at hand, it carries their rounding through instead:
+
+| Computed value | Rounding |
+| --- | --- |
+| a run's slope, rise over length `l` (`slope_limits`) | `2 nm · (1 + slope) / l`: 1.4e-8 at 0.15 m, 2e-9 at 1 m |
+| a winder angle between two nosings (`winder_angle_*`) | `2 nm` over each nosing's length, added |
+| a ratio of two measured areas `a / b` (`area-ratio`) | the areas' own from the table above, carried through the quotient; an area the source states adds none |
+| a step length `2r + g` | 6 nm, three lengths |
+| the spread of risers, goings (`riser_tolerance`, `going_tolerance`) or run slopes (`slope_tolerance`) | twice that of one |
+| an area or a length judged as a plain number of m² or m (`plan-area`, `shelf-capacity`) | that of the area or the length |
+
+A ratio or an angle whose rounding is more than `1e-6` (a run or a nosing of a
+few millimetres) cannot be told from its neighbours: it is judged as the
+interval the rounding leaves, and near a limit it is not evaluated. A ratio
+measured as one value (`contact_share`, `cross_fall`) or written as a quotient
+in an expression is still judged within the share of its value.
 
 It widens equality only. A value beyond a limit by more than the rounding
 never meets it, and an interval reaching beyond it on both sides of a limit

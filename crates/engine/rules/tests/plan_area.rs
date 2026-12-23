@@ -247,6 +247,43 @@ mod area_ratio {
         assert_eq!(evaluation.findings()[0].related.len(), 1);
     }
 
+    /// #560: a ratio of narrow footprints whose coordinates are written to
+    /// nine decimals meets the limit it was drawn at, and one off by more
+    /// than the rounding of both areas does not.
+    #[test]
+    fn a_ratio_of_narrow_areas_at_the_limit_is_not_found() {
+        let written = |value: f64| -> f64 { format!("{value:.9}").parse().unwrap() };
+        let judge = |share: f64, index: u32| {
+            let at = f64::from(index) / 7.0;
+            let strip = |width: f64, length: f64| [at, at, at + width, at + length].map(written);
+            let width = 0.1 + f64::from(index) / 7000.0;
+            let rectangles = Rectangles::default()
+                .with("slab-a", strip(width, 0.9), 0.0)
+                .with("s1", strip(width * share, 0.9), 0.0);
+            let model = Model::default()
+                .object("a", "storey")
+                .object("slab-a", "slab")
+                .object("s1", "space")
+                .edge("contains", "a", "slab-a")
+                .edge("contains", "a", "s1");
+            let mut parameters = parameters(0.5);
+            parameters.push(("maximum", number(0.5)));
+            let evaluation = run(
+                model,
+                rectangles,
+                &AreaRatio,
+                &rule(ID, kind("storey"), parameters),
+            );
+            assert!(unevaluated(&evaluation).is_empty());
+            findings(&evaluation).len()
+        };
+        for index in 0..60 {
+            assert_eq!(judge(0.5, index), 0, "{index}");
+            assert_eq!(judge(0.500_001, index), 1, "{index}");
+            assert_eq!(judge(0.499_999, index), 1, "{index}");
+        }
+    }
+
     #[test]
     fn an_interval_straddling_the_bound_is_not_evaluated() {
         let (model, _) = storeys();
@@ -1095,6 +1132,22 @@ mod plan_area_range {
                 NotEvaluatedReason::IncompleteEvidence
             )]
         );
+    }
+
+    /// #560: an area is met within what a nanometre around it adds, though
+    /// the rule states its bound as a plain number: for the footprint of a
+    /// narrow wall more than a share of `1e-8`.
+    #[test]
+    fn an_area_stated_as_a_number_is_judged_within_the_rounding_of_an_area() {
+        for (short, found) in [(0.0, 0), (2e-8, 0), (4e-7, 1)] {
+            let evaluation = run(
+                Model::default().object("wall", "wall"),
+                Rectangles::default().with("wall", [0.0, 0.0, 0.1 - short, 0.9], 0.0),
+                &PlanAreaRange,
+                &rule(ID, kind("wall"), vec![("minimum", number(0.09))]),
+            );
+            assert_eq!(findings(&evaluation).len(), found, "{short:e}");
+        }
     }
 
     #[test]

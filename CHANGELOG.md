@@ -256,6 +256,20 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- A slope, an angle or a ratio carries the rounding of the lengths it was
+  computed from instead of a share of its value. With coordinates written to
+  nine decimals, `ramp-geometry` reported runs drawn exactly at a
+  `slope_limits` row and equal runs under `slope_tolerance: 0`, and
+  `stair-geometry` straight treads and winders exactly at their limit; it now
+  allows a step length the rounding of three lengths and a spread that of
+  two. `area-ratio` carries the rounding of the areas it measures, and
+  `plan-area` and `shelf-capacity` judge an area and a length as what they
+  are, not as a plain number. A run or nosing of a few millimetres near a
+  limit is not evaluated. The `steps` list states `winder_rounding`.
+  **Breaking** for code building templates: `Every::zero` is a truth, and
+  `Allowance` has the new variant `Rounding`, and
+  `Derived::Ratio` names in `stated` what the source states
+  ([#560](https://github.com/axioval/engine/issues/560)).
 - `stair-geometry` and `horizontal-guard` count the rounding of measured
   values once. A winder angle meets its limit within `1e-8` of itself: a
   maximum allowed 1e-9 rad more, a minimum only that. The gaps, widths and

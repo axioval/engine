@@ -3048,7 +3048,11 @@
                 "name": "ratio",
                 "numerator": "numerator",
                 "denominator": "denominator",
-                "zero": "the denominator has no {bottom}"
+                "zero": "the denominator has no {bottom}",
+                "stated": [
+                  "numerator_property",
+                  "denominator_property"
+                ]
               }
             ],
             "related": "members:numerator_selector"
@@ -3353,7 +3357,11 @@
                 "name": "ratio",
                 "numerator": "numerator",
                 "denominator": "denominator",
-                "zero": "the denominator has no {bottom}"
+                "zero": "the denominator has no {bottom}",
+                "stated": [
+                  "numerator_property",
+                  "denominator_property"
+                ]
               }
             ],
             "related": "members:numerator_selector"
@@ -3544,7 +3552,11 @@
                 "name": "ratio",
                 "numerator": "numerator",
                 "denominator": "denominator",
-                "zero": "the denominator has no {bottom}"
+                "zero": "the denominator has no {bottom}",
+                "stated": [
+                  "numerator_property",
+                  "denominator_property"
+                ]
               }
             ],
             "related": "members:numerator_selector"
@@ -3716,7 +3728,11 @@
                 "name": "ratio",
                 "numerator": "numerator",
                 "denominator": "denominator",
-                "zero": "the denominator has no {bottom}"
+                "zero": "the denominator has no {bottom}",
+                "stated": [
+                  "numerator_property",
+                  "denominator_property"
+                ]
               }
             ],
             "related": "members:numerator_selector"
@@ -44360,9 +44376,9 @@
                             "value": "slope",
                             "unit": "ratio",
                             "allowance": {
-                              "kind": "stated",
+                              "kind": "rounding",
                               "times": 1.0,
-                              "value": "slope_rounding"
+                              "of": "slope_rounding"
                             },
                             "words": "slope at most {}"
                           },
@@ -44432,9 +44448,9 @@
                         "name": "slope_tolerance"
                       },
                       "allowance": {
-                        "kind": "stated",
+                        "kind": "rounding",
                         "times": 2.0,
-                        "value": "slope_rounding"
+                        "of": "slope_rounding"
                       },
                       "fail": "run slopes differ by {spread} ({values}); at most {tolerance} allowed",
                       "undecided": "run slopes differ by {spread} ({values}), which straddles the tolerance {tolerance}"
@@ -53095,7 +53111,11 @@
                   "name": "relative",
                   "numerator": "share",
                   "denominator": "minimum",
-                  "zero": ""
+                  "zero": "",
+                  "stated": [
+                    null,
+                    null
+                  ]
                 }
               ],
               "bands": [
@@ -59489,15 +59509,8 @@
                             }
                           ],
                           "allowance": {
-                            "kind": "slack",
-                            "times": 3.0,
-                            "magnitude": {
-                              "end": "upper",
-                              "operand": {
-                                "kind": "value",
-                                "name": "scale"
-                              }
-                            }
+                            "kind": "rounding",
+                            "times": 3.0
                           },
                           "grade": true,
                           "null": {
@@ -59671,15 +59684,8 @@
                           "name": "riser_tolerance"
                         },
                         "allowance": {
-                          "kind": "slack",
-                          "times": 2.0,
-                          "magnitude": {
-                            "end": "upper",
-                            "operand": {
-                              "kind": "value",
-                              "name": "scale"
-                            }
-                          }
+                          "kind": "rounding",
+                          "times": 2.0
                         },
                         "fail": "risers differ by {spread} ({values}); at most {tolerance} allowed",
                         "undecided": "risers differ by {spread} ({values}), which straddles the tolerance {tolerance}"
@@ -59711,15 +59717,8 @@
                           "name": "going_tolerance"
                         },
                         "allowance": {
-                          "kind": "slack",
-                          "times": 2.0,
-                          "magnitude": {
-                            "end": "upper",
-                            "operand": {
-                              "kind": "value",
-                              "name": "scale"
-                            }
-                          }
+                          "kind": "rounding",
+                          "times": 2.0
                         },
                         "fail": "goings differ by {spread} ({values}); at most {tolerance} allowed",
                         "undecided": "goings differ by {spread} ({values}), which straddles the tolerance {tolerance}"
@@ -59765,7 +59764,9 @@
                             }
                           ],
                           "allowance": {
-                            "kind": "none"
+                            "kind": "rounding",
+                            "times": 1.0,
+                            "of": "winder_rounding"
                           },
                           "grade": true,
                           "null": {
@@ -59828,14 +59829,16 @@
                             }
                           ],
                           "allowance": {
-                            "kind": "none"
+                            "kind": "rounding",
+                            "times": 1.0,
+                            "of": "winder_rounding"
                           },
                           "grade": true,
                           "null": {
                             "kind": "judge"
                           }
                         },
-                        "zero": 1e-9,
+                        "zero": true,
                         "item": "{name} is {winder_angle:degrees}",
                         "fail": "{failing}; at least {winder_angle_minimum:degrees} required for a winder",
                         "open": {
@@ -61921,15 +61924,8 @@
                           }
                         ],
                         "allowance": {
-                          "kind": "slack",
-                          "times": 3.0,
-                          "magnitude": {
-                            "end": "upper",
-                            "operand": {
-                              "kind": "value",
-                              "name": "scale"
-                            }
-                          }
+                          "kind": "rounding",
+                          "times": 3.0
                         },
                         "grade": true,
                         "null": {
@@ -62103,15 +62099,8 @@
                         "name": "riser_tolerance"
                       },
                       "allowance": {
-                        "kind": "slack",
-                        "times": 2.0,
-                        "magnitude": {
-                          "end": "upper",
-                          "operand": {
-                            "kind": "value",
-                            "name": "scale"
-                          }
-                        }
+                        "kind": "rounding",
+                        "times": 2.0
                       },
                       "fail": "risers differ by {spread} ({values}); at most {tolerance} allowed",
                       "undecided": "risers differ by {spread} ({values}), which straddles the tolerance {tolerance}"
@@ -62143,15 +62132,8 @@
                         "name": "going_tolerance"
                       },
                       "allowance": {
-                        "kind": "slack",
-                        "times": 2.0,
-                        "magnitude": {
-                          "end": "upper",
-                          "operand": {
-                            "kind": "value",
-                            "name": "scale"
-                          }
-                        }
+                        "kind": "rounding",
+                        "times": 2.0
                       },
                       "fail": "goings differ by {spread} ({values}); at most {tolerance} allowed",
                       "undecided": "goings differ by {spread} ({values}), which straddles the tolerance {tolerance}"
@@ -62197,7 +62179,9 @@
                           }
                         ],
                         "allowance": {
-                          "kind": "none"
+                          "kind": "rounding",
+                          "times": 1.0,
+                          "of": "winder_rounding"
                         },
                         "grade": true,
                         "null": {
@@ -62260,14 +62244,16 @@
                           }
                         ],
                         "allowance": {
-                          "kind": "none"
+                          "kind": "rounding",
+                          "times": 1.0,
+                          "of": "winder_rounding"
                         },
                         "grade": true,
                         "null": {
                           "kind": "judge"
                         }
                       },
-                      "zero": 1e-9,
+                      "zero": true,
                       "item": "{name} is {winder_angle:degrees}",
                       "fail": "{failing}; at least {winder_angle_minimum:degrees} required for a winder",
                       "open": {
@@ -117446,11 +117432,11 @@
           "help": [
             {
               "language": "en",
-              "text": "How far the binary rounding of the run's coordinates may move its slope."
+              "text": "How far the rounding of the run's rise and length may move its slope; zero on a run too short to tell it, whose slope is the interval that leaves."
             },
             {
               "language": "de",
-              "text": "Wie weit die binäre Rundung der Koordinaten des Laufs seine Neigung verschieben kann."
+              "text": "Wie weit die Rundung von Höhe und Länge des Laufs seine Neigung verschieben kann; null bei einem Lauf, der zu kurz ist, um sie zu zeigen, und dessen Neigung das verbleibende Intervall ist."
             }
           ]
         },
@@ -119588,6 +119574,33 @@
             {
               "language": "de",
               "text": "Der Grundrisswinkel zwischen der Vorderkante darunter und der eigenen, null für eine gerade Stufe; `null`, wo der Auftritt es ist oder eine Vorderkante nicht gemessen ist."
+            }
+          ]
+        },
+        {
+          "name": "winder_rounding",
+          "kind": {
+            "type": "number",
+            "dimension": "plane_angle"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Winder rounding"
+            },
+            {
+              "language": "de",
+              "text": "Rundung des Wendelwinkels"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How far the rounding of the two nosings' ends may turn them, by which the winder angle meets a limit; zero where a nosing is too short to tell its direction, and the angle is the interval that leaves."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit die Rundung der Enden der beiden Vorderkanten sie drehen kann, bis auf die der Wendelwinkel eine Grenze einhält; null, wo eine Vorderkante zu kurz ist, um ihre Richtung zu zeigen, und der Winkel das verbleibende Intervall ist."
             }
           ]
         },

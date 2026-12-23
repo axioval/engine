@@ -3,19 +3,22 @@
 //! crate's tests (`parity-reference` feature). It is no capability of any
 //! registry.
 
+use axioval_engine::comparison::Tolerance;
+use axioval_engine::expression::Unit;
 use axioval_engine::{
     CapabilityEvaluation, CompiledRule, NotEvaluatedReason, ParameterDescriptor, RuleCapability,
     RuleContext,
 };
+use axioval_ir::QuantityDimension;
 use axioval_ir::{Evidence, ObjectId, ReportColumn, ReportValue};
 
 use crate::counts::{Population, relation_text, tally};
 use crate::light_area::LightArea;
 use crate::plan_area::{
-    Measure, Sum, Verdict, area_column, deviation, judge_share as judge, shown, table,
+    Measure, Sum, Verdict, area_column, deviation, judge_measured, shown, table,
 };
 use crate::selection::select_objects;
-use crate::support::{Parameters, Unavailable, finding, invalid};
+use crate::support::{Parameters, PropertyRef, Unavailable, finding, invalid};
 
 /// Requires the plan area of one population to stand in a ratio to another,
 /// as `area-ratio` judged it before it became a template.
@@ -201,17 +204,47 @@ impl RuleCapability for AreaRatio {
                         format!("the denominator has no {}", bottom_measure.noun()),
                     ));
                 }
-                let lower = top.lower / bottom.upper;
-                let upper = if bottom.lower > 0.0 {
+                let ratio_low = top.lower / bottom.upper;
+                let ratio_high = if bottom.lower > 0.0 {
                     top.upper / bottom.lower
                 } else {
                     f64::INFINITY
                 };
+                // The rounding of the areas measured, none of those stated.
+                let area_unit = Unit::of(Some(QuantityDimension::Area)).of_measured();
+                let off = |value: f64, measured: bool| {
+                    if measured {
+                        Tolerance::measured(&area_unit).rounding_of(value)
+                    } else {
+                        0.0
+                    }
+                };
+                let measured = |stated: Option<PropertyRef<'_>>| {
+                    stated.is_none_or(|property| {
+                        axioval_engine::expression::from_geometry(property.set, property.name)
+                    })
+                };
+                let above = off(top.upper, light.is_none() && measured(top_area));
+                let below = off(bottom.upper, measured(bottom_area));
+                let ((lower, upper), rounding) = crate::rounding::judged(
+                    (ratio_low, ratio_high),
+                    if above > 0.0 || below > 0.0 {
+                        crate::rounding::of_ratio(
+                            (ratio_low, ratio_high),
+                            above,
+                            (bottom.lower, bottom.upper),
+                            below,
+                        )
+                    } else {
+                        0.0
+                    },
+                );
                 let mut evidence = top.evidence;
                 evidence.extend(bottom.evidence);
                 Ok(Judged::Ratio {
                     lower,
                     upper,
+                    rounding,
                     numerator: (top.lower, top.upper),
                     denominator: (bottom.lower, bottom.upper),
                     provenance,
@@ -219,10 +252,11 @@ impl RuleCapability for AreaRatio {
                     members: over.decided,
                 })
             })();
-            let (lower, upper, area, of, provenance, evidence, members) = match judged {
+            let (lower, upper, rounding, area, of, provenance, evidence, members) = match judged {
                 Ok(Judged::Ratio {
                     lower,
                     upper,
+                    rounding,
                     numerator,
                     denominator,
                     provenance,
@@ -241,6 +275,7 @@ impl RuleCapability for AreaRatio {
                     (
                         lower,
                         upper,
+                        rounding,
                         numerator.0,
                         denominator.0,
                         provenance,
@@ -263,7 +298,8 @@ impl RuleCapability for AreaRatio {
                     continue;
                 }
             };
-            match judge(lower, upper, minimum, maximum) {
+            let within = Tolerance::new(rounding, 0.0, None);
+            match judge_measured(lower, upper, minimum, maximum, &within) {
                 Verdict::Pass => {}
                 Verdict::Fail(bound) => evaluation.push_finding_deviating(
                     finding(
@@ -300,6 +336,8 @@ enum Judged {
     Ratio {
         lower: f64,
         upper: f64,
+        /// How far the rounding of its measured areas may move it.
+        rounding: f64,
         /// The summed numerator and denominator areas, as intervals.
         numerator: (f64, f64),
         denominator: (f64, f64),

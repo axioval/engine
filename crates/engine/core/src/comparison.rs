@@ -228,6 +228,14 @@ impl Tolerance {
         }
     }
 
+    /// How far a value of this magnitude may lie from the exact one by the
+    /// rounding of the geometry it was measured from; zero where the
+    /// tolerance marks none ([`Self::measured`]).
+    #[must_use]
+    pub fn rounding_of(&self, magnitude: f64) -> f64 {
+        self.measured.map_or(0.0, |kind| kind.of(magnitude.abs()))
+    }
+
     /// Exact up to the binary rounding of one unit conversion.
     ///
     /// A quantity declared in `mm` is scaled to metres before it is

@@ -347,7 +347,7 @@ fn every_width(list: &'static str, name: &'static str, unmeasured: &'static str)
                     null: OnNull::Judge,
                     ..range("width", ItemUnit::Length)
                 },
-                zero: None,
+                zero: false,
                 item: "{name} is {width:length}",
                 fail: "{failing}; {bound} required",
                 open: OpenItems::Grouped {
@@ -1122,9 +1122,9 @@ pub(crate) fn ramp(parameters: Vec<ParameterDescriptor>) -> Template {
                     column: "maximum_slope",
                     value: "slope",
                     unit: ItemUnit::Ratio,
-                    allowance: Allowance::Stated {
+                    allowance: Allowance::Rounding {
                         times: 1.0,
-                        value: "slope_rounding",
+                        of: Some("slope_rounding"),
                     },
                     words: "slope at most {}",
                 },
@@ -1166,9 +1166,9 @@ pub(crate) fn ramp(parameters: Vec<ParameterDescriptor>) -> Template {
                     value: "slope",
                     unit: ItemUnit::Ratio,
                     tolerance: Operand::Parameter("slope_tolerance"),
-                    allowance: Allowance::Stated {
+                    allowance: Allowance::Rounding {
                         times: 2.0,
-                        value: "slope_rounding",
+                        of: Some("slope_rounding"),
                     },
                     fail: "run slopes differ by {spread} ({values}); at most {tolerance} allowed",
                     undecided: "run slopes differ by {spread} ({values}), which straddles the \
@@ -1343,7 +1343,7 @@ fn every_step(
     applies: Applies,
     (value, present, name): (&'static str, Option<&'static str>, &'static str),
     (minimum, maximum): (&'static str, &'static str),
-    times: f64,
+    allowance: Allowance,
 ) -> FormCheck {
     check(Items {
         together: Some(Together {
@@ -1354,11 +1354,11 @@ fn every_step(
                 range: Range {
                     at_least: vec![parameter(minimum)],
                     at_most: vec![parameter(maximum)],
-                    allowance: slack(times, "scale"),
+                    allowance,
                     null: OnNull::Judge,
                     ..range(value, ItemUnit::Length)
                 },
-                zero: None,
+                zero: false,
                 item: every_item(value),
                 fail: "{failing}; {bound} required",
                 open: OpenItems::Grouped {
@@ -1398,7 +1398,11 @@ fn step_spread(
                 value,
                 unit: ItemUnit::Length,
                 tolerance: Operand::Parameter(tolerance[0]),
-                allowance: slack(2.0, "scale"),
+                // Two lengths differ by the rounding of both.
+                allowance: Allowance::Rounding {
+                    times: 2.0,
+                    of: None,
+                },
                 fail,
                 undecided,
             })),
@@ -1419,9 +1423,13 @@ fn winders() -> Vec<FormCheck> {
                 range: Range {
                     at_most: vec![parameter("winder_angle_maximum")],
                     null: OnNull::Judge,
+                    allowance: Allowance::Rounding {
+                        times: 1.0,
+                        of: Some("winder_rounding"),
+                    },
                     ..range("winder_angle", ItemUnit::Degrees)
                 },
-                zero: None,
+                zero: false,
                 item: "{name} is {winder_angle:degrees}",
                 fail: "{failing}; {bound} required",
                 open: OpenItems::Grouped {
@@ -1447,10 +1455,14 @@ fn winders() -> Vec<FormCheck> {
                 range: Range {
                     at_least: vec![parameter("winder_angle_minimum")],
                     null: OnNull::Judge,
+                    allowance: Allowance::Rounding {
+                        times: 1.0,
+                        of: Some("winder_rounding"),
+                    },
                     ..range("winder_angle", ItemUnit::Degrees)
                 },
                 // A nosing turned by no more is turned by rounding alone.
-                zero: Some(1e-9),
+                zero: true,
                 item: "{name} is {winder_angle:degrees}",
                 fail: "{failing}; at least {winder_angle_minimum:degrees} required for a winder",
                 open: OpenItems::Each {
@@ -1477,19 +1489,19 @@ fn flight_checks(whole: bool) -> Vec<FormCheck> {
             applies(&[], &["riser_minimum", "riser_maximum"]),
             ("riser", None, "riser {index} of {count}"),
             ("riser_minimum", "riser_maximum"),
-            1.0,
+            slack(1.0, "scale"),
         ),
         every_step(
             applies(&[], &["going_minimum", "going_maximum"]),
             ("going", Some("going"), "going {index} of {count}"),
             ("going_minimum", "going_maximum"),
-            1.0,
+            slack(1.0, "scale"),
         ),
         every_step(
             applies(&[], &["nosing_minimum", "nosing_maximum"]),
             ("nosing", Some("nosing"), "nosing {index} of {count}"),
             ("nosing_minimum", "nosing_maximum"),
-            1.0,
+            slack(1.0, "scale"),
         ),
         every_step(
             applies(&[], &["step_length_minimum", "step_length_maximum"]),
@@ -1499,7 +1511,11 @@ fn flight_checks(whole: bool) -> Vec<FormCheck> {
                 "step length (2r + g) {index} of {count}",
             ),
             ("step_length_minimum", "step_length_maximum"),
-            3.0,
+            // Two risers and a going.
+            Allowance::Rounding {
+                times: 3.0,
+                of: None,
+            },
         ),
         check(Items {
             together: Some(Together {

@@ -325,6 +325,15 @@ fn rounding(member: &MeasuredMember, name: &str) -> Tolerance {
     Tolerance::measured(&Unit::of(dimension).of_measured())
 }
 
+/// [`rounding`] beside `allowance`: none where that is the rounding itself.
+fn rounding_beside(member: &MeasuredMember, name: &str, allowance: Allowance) -> Tolerance {
+    if matches!(allowance, Allowance::Rounding { .. }) {
+        Tolerance::EXACT
+    } else {
+        rounding(member, name)
+    }
+}
+
 /// An operand's interval for an item: a stated parameter, or the item's
 /// number.
 fn operand(plan: &Plan<'_>, member: Option<&MeasuredMember>, operand: Operand) -> Option<Span> {
@@ -348,6 +357,17 @@ fn allowance(plan: &Plan<'_>, members: &[&MeasuredMember], allowance: Allowance)
         // A raised value is moved, never its bound.
         Allowance::None | Allowance::Raised { .. } => 0.0,
         Allowance::Fixed { value } => value,
+        Allowance::Rounding { times, of: None } => times * crate::rounding::LENGTH,
+        Allowance::Rounding {
+            times,
+            of: Some(of),
+        } => {
+            times
+                * members
+                    .iter()
+                    .filter_map(|member| operand(plan, Some(member), Operand::Value(of)))
+                    .fold(0.0_f64, |most, (_, upper)| most.max(upper))
+        }
         Allowance::Slack { times, magnitude } => {
             let end = |span: Span| match magnitude.end {
                 End::Lower => span.0,
@@ -1298,7 +1318,7 @@ fn test_item(
                     minimum,
                     maximum,
                     allowance(scope.plan, &[member], widened),
-                    &rounding(member, range.value),
+                    &rounding_beside(member, range.value, widened),
                 ),
             };
             match verdict {
@@ -1379,13 +1399,13 @@ fn judge_rows(
                     ),
                 );
             };
-            let allowance = allowance(scope.plan, &[member], column.allowance);
+            let widened = allowance(scope.plan, &[member], column.allowance);
             row_verdicts.push(judge_measured(
                 lower,
                 upper,
                 None,
-                Some(limit + allowance),
-                &rounding(member, column.value),
+                Some(limit + widened),
+                &rounding_beside(member, column.value, column.allowance),
             ));
             missed = worse(missed, deviation(lower, upper, None, Some(limit)));
         }
@@ -1445,14 +1465,10 @@ fn judge_every(
     let mut scope = scope.with(None);
     scope.unit = range.unit;
     let count = surely(present);
-    let allowance = allowance(scope.plan, present, range.allowance);
+    let together = allowance(scope.plan, present, range.allowance);
     let (minimum, _) = bound(&scope, &range.at_least, true);
     let (maximum, _) = bound(&scope, &range.at_most, false);
     let (minimum, maximum) = (minimum.map(|span| span.0), maximum.map(|span| span.0));
-    let (low, high) = (
-        minimum.map(|bound| bound - allowance),
-        maximum.map(|bound| bound + allowance),
-    );
     scope.named("bound", bound_words(minimum, maximum, range.unit));
     let mut failing = Vec::new();
     let mut missed = None;
@@ -1490,12 +1506,22 @@ fn judge_every(
             }
         };
         let (lower, upper) = span;
-        let verdict = judge_measured(lower, upper, low, high, &rounding(member, range.value));
-        let verdict = match (every.zero, verdict) {
+        let widened = match range.allowance {
+            Allowance::Rounding { .. } => allowance(scope.plan, &[member], range.allowance),
+            _ => together,
+        };
+        let verdict = judge_measured(
+            lower,
+            upper,
+            minimum.map(|bound| bound - widened),
+            maximum.map(|bound| bound + widened),
+            &rounding_beside(member, range.value, range.allowance),
+        );
+        let verdict = match verdict {
             // Surely no such item, or one only where it is surely not zero.
-            (Some(zero), _) if upper <= zero => Verdict::Pass,
-            (Some(zero), Verdict::Fail(_)) if lower <= zero => Verdict::Undecided(String::new()),
-            (_, verdict) => verdict,
+            _ if every.zero && upper <= widened => Verdict::Pass,
+            Verdict::Fail(_) if every.zero && lower <= widened => Verdict::Undecided(String::new()),
+            verdict => verdict,
         };
         match verdict {
             Verdict::Pass => {}
@@ -1747,7 +1773,9 @@ fn judge_spread(
     let rounding = present
         .iter()
         .find(numbered)
-        .map_or(Tolerance::EXACT, |member| rounding(member, spread.value));
+        .map_or(Tolerance::EXACT, |member| {
+            rounding_beside(member, spread.value, spread.allowance)
+        });
     match (
         judge_measured(lower, upper, None, Some(tolerance + allowance), &rounding),
         unknown,

@@ -870,6 +870,10 @@ pub enum Derived {
         numerator: &'static str,
         denominator: &'static str,
         zero: &'static str,
+        /// Rule parameters each naming the property the numerator's and the
+        /// denominator's areas are stated by, where declared: a value the
+        /// source states has no rounding to carry into the ratio.
+        stated: [Option<&'static str>; 2],
     },
     /// The value `value`, without an upper bound (infinity) where the
     /// value `open` is surely above zero: a sum some of whose parts could

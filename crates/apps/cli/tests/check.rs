@@ -12298,7 +12298,7 @@ fn swept(
     let mut corners = Vec::new();
     for (index, [along, up]) in points.iter().chain(points.first()).enumerate() {
         let corner = first + 10 + u32::try_from(index).unwrap();
-        writeln!(text, "#{corner}=IFCCARTESIANPOINT(({along:.3},{up:.3}));").unwrap();
+        writeln!(text, "#{corner}=IFCCARTESIANPOINT(({along:.9},{up:.9}));").unwrap();
         corners.push(format!("#{corner}"));
     }
     // The profile's plane stands upright: its x along world x (#10), its
@@ -12522,6 +12522,83 @@ fn with_geometry_an_irregular_riser_and_too_little_headroom_are_found() {
             .is_none_or(Vec::is_empty),
         "{result:#}"
     );
+}
+
+/// #560: ramps of two runs, each drawn at 6 %, their coordinates written to
+/// nine decimals: neither run is too steep, nor do the two differ. One
+/// steeper by a ten-thousandth of a percent is and does.
+#[test]
+fn with_geometry_ramps_written_to_nine_decimals_are_as_steep_as_drawn() {
+    let ramp = "IFCRAMPFLIGHT('GID',$,$,$,$,PL,REP,$,$)";
+    let written = |value: f64| -> f64 { format!("{value:.9}").parse().unwrap() };
+    let model = |second: f64| {
+        let ramps: String = [0.151, 0.43, 1.0, 3.0]
+            .into_iter()
+            .enumerate()
+            .map(|(index, length)| {
+                let length = length + 1.0 / 7000.0;
+                let (first, second) = (0.06 * length, second * length);
+                let end = 3.0 + 2.0 * length;
+                let profile = [
+                    [0.0, 0.0],
+                    [end, 0.0],
+                    [end, 0.1 + first + second],
+                    [2.0 + 2.0 * length, 0.1 + first + second],
+                    [2.0 + length, 0.1 + first],
+                    [1.0 + length, 0.1 + first],
+                    [1.0, 0.1],
+                    [0.0, 0.1],
+                ]
+                .map(|point| point.map(written));
+                let index = u32::try_from(index).unwrap();
+                profiled(
+                    100 * (index + 1),
+                    [0.0, 5.0 * f64::from(index), 0.0],
+                    &profile,
+                    ramp,
+                )
+            })
+            .collect();
+        let rest = stairs_and_ramps();
+        let (head, tail) = (rest.find("#1").unwrap(), rest.find("#10=").unwrap());
+        let placed = tail + rest[tail..].find('\n').unwrap() + 1;
+        format!(
+            "{}{}{ramps}ENDSEC;\nEND-ISO-10303-21;\n",
+            &rest[..head],
+            &rest[head..placed]
+        )
+    };
+    for (second, found) in [(0.06, 0), (0.060_001, 4)] {
+        for (name, parameters) in [
+            (
+                "limit",
+                json!({"slope_limits": {"type": "table", "value": [
+                    {"maximum_slope": {"type": "number", "value": 0.06}},
+                ]}}),
+            ),
+            (
+                "spread",
+                json!({"slope_tolerance": {"type": "number", "value": 0.0}}),
+            ),
+        ] {
+            let case = Case::new(&format!("geometry-ramps-written-{name}-{found}"));
+            let (output, result) = case.geometry_rule(
+                &model(second),
+                &[("ramp", "IfcRampFlight")],
+                "axioval:capability.ramp-geometry",
+                &registry_signature("axioval:capability.ramp-geometry"),
+                entity("ramp"),
+                parameters,
+            );
+            assert_eq!(
+                finding_messages(&result).len(),
+                found,
+                "{name} {result:#}{}",
+                stderr(&output)
+            );
+            assert_eq!(result["report"]["not_evaluated"], json!([]), "{result:#}");
+        }
+    }
 }
 
 #[test]
@@ -13377,7 +13454,7 @@ fn swept_along_y(
     let mut corners = Vec::new();
     for (index, [along, up]) in points.iter().chain(points.first()).enumerate() {
         let corner = first + 20 + u32::try_from(index).unwrap();
-        writeln!(text, "#{corner}=IFCCARTESIANPOINT(({along:.3},{up:.3}));").unwrap();
+        writeln!(text, "#{corner}=IFCCARTESIANPOINT(({along:.9},{up:.9}));").unwrap();
         corners.push(format!("#{corner}"));
     }
     // The profile's x along world y, its normal and so the sweep along

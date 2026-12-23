@@ -116,6 +116,41 @@ fn flight(
     })
 }
 
+/// The winder angle of the step at `index` of `total`, turned from the tread
+/// before it, and the rounding it is judged within, one of `winders`.
+fn winder_fields(
+    fields: &mut BTreeMap<&'static str, MemberValue>,
+    winders: &[Option<(MeasuredInterval, f64)>],
+    (index, total): (usize, usize),
+    at: &dyn Fn(&str) -> String,
+) {
+    let angle = Some(QuantityDimension::PlaneAngle);
+    let known = index
+        .checked_sub(1)
+        .and_then(|before| winders.get(before).copied());
+    fields.insert(
+        "winder_angle",
+        match known {
+            Some(None) => MemberValue::Undecided {
+                why: message!(
+                    "winder angle {index} of {total} is not measured",
+                    index,
+                    total
+                ),
+            },
+            Some(Some((winder, _))) => number(Some(winder), angle, at("winder_angle")),
+            _ => number(None, None, at("winder_angle")),
+        },
+    );
+    let rounding = known
+        .flatten()
+        .and_then(|(_, rounding)| MeasuredInterval::try_new(rounding, rounding).ok());
+    fields.insert(
+        "winder_rounding",
+        number(rounding, angle, at("winder_rounding")),
+    );
+}
+
 /// One member per riser: step `j` climbs riser `j` onto tread `j`, whose
 /// going, nosing and winder angle are measured from tread `j - 1`. A riser
 /// that may follow the last tread ([`TreadFlight::open_end`]) is one more
@@ -124,7 +159,7 @@ fn steps(flight: &TreadFlight, object: &ObjectId) -> Vec<MeasuredMember> {
     let risers = flight.risers();
     let goings = flight.goings();
     let nosings = flight.nosings();
-    let winders = flight.winder_angles();
+    let winders = super::judged_winders(flight);
     let closures = flight.riser_closures();
     let total = risers.len();
     let scale = super::flight_scale(flight);
@@ -160,24 +195,7 @@ fn steps(flight: &TreadFlight, object: &ObjectId) -> Vec<MeasuredMember> {
                     at("nosing"),
                 ),
             );
-            fields.insert(
-                "winder_angle",
-                match before.map(|before| winders.get(before).copied()) {
-                    Some(Some(None)) => MemberValue::Undecided {
-                        why: message!(
-                            "winder angle {index} of {total} is not measured",
-                            index,
-                            total
-                        ),
-                    },
-                    Some(Some(Some(angle))) => number(
-                        Some(angle),
-                        Some(QuantityDimension::PlaneAngle),
-                        at("winder_angle"),
-                    ),
-                    _ => number(None, None, at("winder_angle")),
-                },
-            );
+            winder_fields(&mut fields, &winders, (index, total), &at);
             fields.insert(
                 "open_riser",
                 match closures.get(index) {
@@ -246,7 +264,13 @@ fn further_step(flight: &TreadFlight, object: &ObjectId, why: &str) -> MeasuredM
             }),
         ),
     ]);
-    for field in ["going", "step_length", "nosing", "winder_angle"] {
+    for field in [
+        "going",
+        "step_length",
+        "nosing",
+        "winder_angle",
+        "winder_rounding",
+    ] {
         fields.insert(field, number(None, None, at(field)));
     }
     MeasuredMember {
@@ -787,6 +811,7 @@ impl MeasuredProvider for StairMeasures {
             let at = |field: &str| format!("runs:{object}#{}/{total}:{field}", index + 1);
             #[allow(clippy::cast_precision_loss)]
             let numbered = (index + 1) as f64;
+            let (slope, slope_rounding) = super::judged_slope(run);
             let mut fields = BTreeMap::from([
                 (
                     "run",
@@ -799,7 +824,7 @@ impl MeasuredProvider for StairMeasures {
                 ),
                 // The run's slope `ramp-geometry` judges, a ratio; never the
                 // face-normal `slope` angle, which reads any face's pieces.
-                ("slope", number(Some(run.slope()), None, at("slope"))),
+                ("slope", number(Some(slope), None, at("slope"))),
                 ("length", number(Some(run.length()), LENGTH, at("length"))),
                 ("rise", number(Some(run.rise()), LENGTH, at("rise"))),
                 ("width", number(run.width(), LENGTH, at("width"))),
@@ -821,8 +846,8 @@ impl MeasuredProvider for StairMeasures {
                 (
                     "slope_rounding",
                     MemberValue::Measured(Measurement::Value {
-                        lower: super::slope_slack(run),
-                        upper: super::slope_slack(run),
+                        lower: slope_rounding,
+                        upper: slope_rounding,
                         dimension: None,
                         locator: at("slope_rounding"),
                     }),

@@ -2638,15 +2638,16 @@ fn winders_too_gentle_are_found_and_straight_treads_are_not_winders() {
     );
 }
 
-/// #557: an angle meets its limit within the `1e-8` of itself every measured
-/// angle is judged within, once: 0.8 of that beyond is met, 1.2 is not.
+/// #557, #560: an angle meets its limit within what a nanometre at either end
+/// of its two nosings, here 1 m long, turns it: 0.8 of that beyond is met, 1.2
+/// is not.
 #[test]
 fn a_winder_angle_is_judged_within_the_rounding_once() {
     let limit = 0.5_f64;
-    for (share, found) in [(0.0, 0), (0.8e-8, 0), (1.2e-8, 1)] {
+    for (off, found) in [(0.0, 0), (0.8 * 4e-9, 0), (1.2 * 4e-9, 1)] {
         for (name, angle) in [
-            ("winder_angle_maximum", limit * (1.0 + share)),
-            ("winder_angle_minimum", limit * (1.0 - share)),
+            ("winder_angle_maximum", limit + off),
+            ("winder_angle_minimum", limit - off),
         ] {
             let evaluation = check_stairs(
                 model(),
@@ -2662,18 +2663,20 @@ fn a_winder_angle_is_judged_within_the_rounding_once() {
             let wound = findings(&evaluation)
                 .into_iter()
                 .filter(|(object, _)| object == "winder");
-            assert_eq!(wound.count(), found, "{name} {share:e}");
+            assert_eq!(wound.count(), found, "{name} {off:e}");
         }
     }
 }
 
-/// #557: a slope meets its limit within `1e-8` of itself, never the 2 nm of
-/// a length, which for a gentle slope is far more.
+/// #557, #560: a slope meets its limit within what 2 nm of its rise and its
+/// length move it, never the 2 nm themselves: 0.8 of that beyond is met, 1.2
+/// is not.
 #[test]
-fn a_slope_is_judged_within_the_rounding_of_a_ratio() {
+fn a_slope_is_judged_within_the_rounding_of_its_lengths() {
     let slope = 0.05_f64;
-    for (share, found) in [(0.0, 0), (0.8e-8, 0), (1.2e-8, 1), (3e-8, 1)] {
-        let steep = slope * (1.0 + share);
+    let rounding = 2e-9 * (1.0 + slope) / 8.0;
+    for (share, found) in [(0.0, 0), (0.8, 0), (1.2, 1), (3.0, 1)] {
+        let steep = slope + share * rounding;
         let evaluation = held(
             Model::default().object("r", "ramp"),
             &RampGeometryCheck,
@@ -2694,7 +2697,7 @@ fn a_slope_is_judged_within_the_rounding_of_a_ratio() {
                     .unwrap();
             },
         );
-        assert_eq!(findings(&evaluation).len(), found, "{share:e}");
+        assert_eq!(findings(&evaluation).len(), found, "{share}");
     }
 }
 
@@ -5822,6 +5825,279 @@ mod as_expressions {
     }
 }
 
+/// Coordinates as a file writes them, to nine decimals (#560): a length
+/// between two of them is off by up to a nanometre, and what is computed
+/// from several lengths by more.
+mod nine_decimals {
+    use super::*;
+
+    fn written(value: f64) -> f64 {
+        format!("{value:.9}").parse().unwrap()
+    }
+
+    /// Positions along a line and the run's length and slope, none of them
+    /// short in decimals.
+    fn placed() -> impl Iterator<Item = (f64, f64, f64)> {
+        [0.15_f64, 0.4, 1.0, 3.0, 9.0]
+            .into_iter()
+            .flat_map(|length| {
+                (0..40_u32).map(move |index| {
+                    let index = f64::from(index);
+                    (length + index / 700.0, 0.7 + index / 7.0, index / 13.0)
+                })
+            })
+    }
+
+    /// Runs of `slope` and the lengths, foot and starts given, as written.
+    fn runs(slopes: &[f64], (length, start, bottom): (f64, f64, f64)) -> SlopedSurface {
+        let (mut start, mut bottom) = (start, bottom);
+        let runs = slopes
+            .iter()
+            .map(|slope| {
+                let run = SlopedRun::try_new(
+                    x(),
+                    point(written(bottom)),
+                    point(written(bottom + slope * length)),
+                    point(written(start)),
+                    point(written(start + length)),
+                )
+                .unwrap();
+                start += length + 1.0 / 3.0;
+                bottom += slope * length;
+                run
+            })
+            .collect();
+        SlopedSurface::try_new(id("r"), runs, Evidence::exact(source(), "runs")).unwrap()
+    }
+
+    fn judge(surface: SlopedSurface, parameters: Vec<(&str, ParameterValue)>) -> [usize; 2] {
+        let evaluation = held(
+            Model::default().object("r", "ramp"),
+            &RampGeometryCheck,
+            &rule(RAMP, kind("ramp"), parameters),
+            |services| {
+                services
+                    .register(WalkingSurfaceServiceHandle::new(Arc::new(
+                        Stairs::default().ramp(surface),
+                    )))
+                    .unwrap();
+            },
+        );
+        [findings(&evaluation).len(), unevaluated(&evaluation).len()]
+    }
+
+    fn at_most(slope: f64) -> Vec<(&'static str, ParameterValue)> {
+        vec![(
+            "slope_limits",
+            ParameterValue::Table {
+                value: vec![limit(slope, None, None)],
+            },
+        )]
+    }
+
+    #[test]
+    fn a_ramp_at_its_slope_limit_is_not_found() {
+        for slope in [0.01, 0.06, 1.0 / 12.0] {
+            for at in placed() {
+                assert_eq!(
+                    judge(runs(&[slope], at), at_most(slope)),
+                    [0, 0],
+                    "{slope} {at:?}"
+                );
+            }
+        }
+    }
+
+    /// Beyond what two lengths of 2 nm leave of a slope, it is too steep.
+    #[test]
+    fn a_ramp_steeper_than_its_coordinates_explain_is_found() {
+        let slope = 0.06;
+        for at in placed() {
+            let steep = slope + 3.5e-9 * (1.0 + slope) / at.0;
+            assert_eq!(judge(runs(&[steep], at), at_most(slope)), [1, 0], "{at:?}");
+        }
+    }
+
+    #[test]
+    fn runs_of_one_slope_do_not_differ() {
+        for slope in [0.01, 0.06] {
+            for at in placed() {
+                let equal = runs(&[slope; 3], at);
+                assert_eq!(
+                    judge(equal, vec![("slope_tolerance", number(0.0))]),
+                    [0, 0],
+                    "{slope} {at:?}"
+                );
+                let steeper = slope + 5.5e-9 * (1.0 + slope) / at.0;
+                assert_eq!(
+                    judge(
+                        runs(&[slope, steeper], at),
+                        vec![("slope_tolerance", number(0.0))]
+                    ),
+                    [1, 0],
+                    "{slope} {at:?}"
+                );
+            }
+        }
+    }
+
+    /// A run of a hundredth of a millimetre has no slope anyone could tell
+    /// from the limit; one far steeper is still found.
+    #[test]
+    fn a_run_too_short_to_tell_its_slope_is_not_evaluated() {
+        let short = (1e-5, 0.0, 0.0);
+        assert_eq!(judge(runs(&[0.06], short), at_most(0.06)), [0, 1]);
+        assert_eq!(judge(runs(&[0.0602], short), at_most(0.06)), [0, 1]);
+        assert_eq!(judge(runs(&[0.5], short), at_most(0.06)), [1, 0]);
+        assert_eq!(judge(runs(&[0.01], short), at_most(0.06)), [0, 0]);
+        assert_eq!(
+            judge(
+                runs(&[0.06; 2], short),
+                vec![("slope_tolerance", number(0.0))]
+            ),
+            [0, 1]
+        );
+    }
+
+    /// The winder of [`winder`] with nosings of `length`, turning by `angles`.
+    fn wound(angles: [f64; 2], length: f64, at: f64) -> Parts {
+        let mut parts = winding(angles);
+        let nosings = [
+            0.0,
+            0.0,
+            angles[0],
+            angles[0] + angles[1],
+            angles[0] + angles[1],
+        ];
+        let shorten = |treads: Vec<Tread>| -> Vec<Tread> {
+            treads
+                .into_iter()
+                .zip(nosings)
+                .map(|(tread, angle)| {
+                    let (sin, cos) = (angle + at).sin_cos();
+                    let end = |along: f64| [written(at + along * cos), written(at + along * sin)];
+                    tread.with_nosing(PlanSegment::try_new(end(0.0), end(length), 0.0).unwrap())
+                })
+                .collect()
+        };
+        parts.inner = parts.inner.map(shorten);
+        parts.treads = shorten(parts.treads);
+        parts
+    }
+
+    fn winders(parts: Parts, name: &str, limit: f64) -> [usize; 2] {
+        let evaluation = check_stairs(
+            Model::default().object("winder", "flight"),
+            Stairs::default().parts("winder", parts),
+            vec![(
+                name,
+                ParameterValue::Quantity {
+                    value: limit,
+                    unit: "rad".into(),
+                },
+            )],
+        );
+        [findings(&evaluation).len(), unevaluated(&evaluation).len()]
+    }
+
+    /// Nosings not turned at all, and turned exactly by the limit, whatever
+    /// way the stair stands.
+    #[test]
+    fn winders_at_their_limit_and_straight_treads_are_not_found() {
+        for limit in [0.05, 0.2, 0.5] {
+            for length in [0.2, 0.9] {
+                for index in 0..25_u32 {
+                    let at = 0.1 + f64::from(index) / 17.0;
+                    for name in ["winder_angle_minimum", "winder_angle_maximum"] {
+                        let parts = wound([limit; 2], length, at);
+                        assert_eq!(winders(parts, name, limit), [0, 0], "{name} {limit} {at}");
+                    }
+                    let off = limit + 9e-9 / length;
+                    let sharp = wound([off; 2], length, at);
+                    assert_eq!(winders(sharp, "winder_angle_maximum", limit), [1, 0]);
+                    let gentle = wound([limit - 9e-9 / length; 2], length, at);
+                    assert_eq!(winders(gentle, "winder_angle_minimum", limit), [1, 0]);
+                }
+            }
+        }
+        // Too short a nosing tells no direction near the limit.
+        let short = wound([0.5; 2], 0.002, 0.1);
+        assert_eq!(winders(short, "winder_angle_maximum", 0.5), [0, 1]);
+    }
+
+    /// A step length is two risers and a going, each off by a length's
+    /// rounding; the spread of the risers two of them.
+    #[test]
+    fn steps_at_their_limits_are_not_found() {
+        let going = 0.28 + 1.0 / 7000.0;
+        let flight = |risers: &[f64], [first, start]: [f64; 2]| {
+            let mut elevation = first;
+            let treads: Vec<Tread> = risers
+                .iter()
+                .enumerate()
+                .map(|(step, riser)| {
+                    elevation += riser;
+                    #[allow(clippy::cast_precision_loss)]
+                    let front = start + going * step as f64;
+                    Tread::try_new(
+                        point(written(elevation)),
+                        point(written(front)),
+                        point(written(front + going)),
+                    )
+                    .unwrap()
+                })
+                .collect();
+            let top = treads.last().unwrap().elevation();
+            Parts {
+                line: WalkingLine::Straight(x()),
+                base: point(written(first)),
+                top,
+                inner: None,
+                treads,
+                evidence: Evidence::exact(source(), "flight"),
+                arrival: Arrival::Shown,
+            }
+        };
+        let judge = |parts: Parts, parameters: Vec<(&str, ParameterValue)>| {
+            let evaluation = check_stairs(
+                Model::default().object("f", "flight"),
+                Stairs::default().parts("f", parts),
+                parameters,
+            );
+            [findings(&evaluation).len(), unevaluated(&evaluation).len()]
+        };
+        let riser = 0.17 + 1.0 / 7000.0;
+        let step = 2.0 * riser + going;
+        for index in 0..60_u32 {
+            let at = [f64::from(index) / 7.0, f64::from(index) / 11.0];
+            for (name, value) in [
+                ("step_length_minimum", step),
+                ("step_length_maximum", step),
+                ("riser_tolerance", 0.0),
+                ("going_tolerance", 0.0),
+            ] {
+                assert_eq!(
+                    judge(flight(&[riser; 6], at), vec![(name, metres(value))]),
+                    [0, 0],
+                    "{name} {at:?}"
+                );
+            }
+        }
+        for (name, value) in [
+            ("step_length_maximum", 2.0 * 0.17 + going - 8e-9),
+            ("step_length_minimum", 2.0 * 0.17 + going + 8e-9),
+        ] {
+            let exact = flight(&[0.17; 3], [0.0; 2]);
+            assert_eq!(judge(exact, vec![(name, metres(value))]), [1, 0], "{name}");
+        }
+        let uneven = flight(&[0.17, 0.170_000_005], [0.0; 2]);
+        assert_eq!(
+            judge(uneven, vec![("riser_tolerance", metres(0.0))]),
+            [1, 0]
+        );
+    }
+}
+
 /// How far a generated value lies off its limit: on it, or off by a little
 /// less or more than `rounding` either way, or by the rounding of a length
 /// where that is another (#557).
@@ -6238,7 +6514,7 @@ mod generated_flights {
             (width, rise) in (off(2e-9), off(2e-9)),
             (apart, going, step) in (off(2e-9), off(2e-9), off(2e-9)),
             ends in vec((off(2e-9), off(2e-9)), 2),
-            angles in vec((off(1e-8), off(5e-9)), 2),
+            angles in vec((off(1e-8), off(4e-9)), 2),
             degree in 1u32..60,
         ) {
             let (low, high) = (mm(riser), mm(riser + spread));

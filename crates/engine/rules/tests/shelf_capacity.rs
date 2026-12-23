@@ -148,6 +148,17 @@ fn messages(evaluation: &CapabilityEvaluation) -> Vec<String> {
         .collect()
 }
 
+/// #560: a run of shelving is a length, met within the 2 nm of one, however
+/// long it is, though the rule states its minimum as a plain number.
+#[test]
+fn a_length_stated_as_a_number_is_judged_within_the_rounding_of_a_length() {
+    for (short, found) in [(0.0, 0), (1.5e-9, 0), (2.5e-9, 1), (5e-8, 1)] {
+        let run = LinearInterval::exact(10.0 - short).unwrap();
+        let outcome = evaluate_with(Answer::Measured(run), &rule());
+        assert_eq!(outcome.findings().len(), found, "{short:e}");
+    }
+}
+
 #[test]
 fn measurement_clearing_the_minimum_is_not_a_finding() {
     let outcome = evaluate_with(

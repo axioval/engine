@@ -384,6 +384,17 @@ pub enum Allowance {
     /// lowered against an upper one, as capabilities widening a measured
     /// length by its rounding compared it. Only a test's range reads it.
     Raised { value: f64 },
+    /// The rounding of the geometry the value was computed from, in place of
+    /// the one its dimension allows (#560): `times` that of a measured
+    /// length, for a sum or difference of `times` lengths, or of the item
+    /// number `of`, which states how far its own lengths may move it: a
+    /// ratio or an angle does not tell how long they are. Of each item its
+    /// own, except where the items' spread is judged: the largest.
+    Rounding {
+        times: f64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        of: Option<&'static str>,
+    },
 }
 
 /// An outcome turned open, worded by `message`.
@@ -568,10 +579,10 @@ pub struct Least {
 #[serde(rename_all = "camelCase")]
 pub struct Every {
     pub range: Range,
-    /// A number surely within this of zero is no item, and one possibly
-    /// that close is open (`straddling`).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub zero: Option<f64>,
+    /// Whether a number surely within its allowance of zero is no item, and
+    /// one possibly that close open (`straddling`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub zero: bool,
     /// An item as a failing or straddling one is named: `{name} is
     /// {riser:length}`.
     pub item: &'static str,

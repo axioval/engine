@@ -14,7 +14,7 @@ use super::whole::{Across, Rise, meets, ordered, rise};
 use super::*;
 use crate::counts::{Population, real};
 use crate::level_spacing::{metres, shown};
-use crate::plan_area::{Verdict, deviation, judge_length as judge, judge_share as judge_ratio};
+use crate::plan_area::{Verdict, deviation, judge_length as judge, judge_measured};
 use crate::selection::select_objects;
 use crate::support::table::Row;
 use crate::support::{Traversal, finding, si_quantity};
@@ -297,11 +297,23 @@ fn worse(one: Option<Deviation>, other: Option<Deviation>) -> Option<Deviation> 
 /// Every `values` interval against `range`, each named `label n of N`.
 fn every(label: &str, values: &[MeasuredInterval], range: Range, slack: f64) -> Check {
     let values: Vec<Option<MeasuredInterval>> = values.iter().copied().map(Some).collect();
-    every_measured(label, &values, range, slack, (metres, judge))
+    every_measured(label, &values, range, &|_| slack, (metres, judge))
 }
 
-/// How a kind of value is worded, and judged within the rounding it carries
-/// (#369): a length within 2 nm, a slope or an angle within `1e-8` of itself.
+/// Judges a value within the slack of its bounds alone: the rounding of the
+/// lengths it was computed from (#560), in place of the one its dimension
+/// allows.
+fn judge_carried(lower: f64, upper: f64, minimum: Option<f64>, maximum: Option<f64>) -> Verdict {
+    judge_measured(
+        lower,
+        upper,
+        minimum,
+        maximum,
+        &axioval_engine::comparison::Tolerance::EXACT,
+    )
+}
+
+/// How a kind of value is worded, and how it is judged beside its slack.
 type Measure = (
     fn(f64) -> String,
     fn(f64, f64, Option<f64>, Option<f64>) -> Verdict,
@@ -313,10 +325,9 @@ fn every_measured(
     label: &str,
     values: &[Option<MeasuredInterval>],
     (minimum, maximum): Range,
-    slack: f64,
+    slack: &dyn Fn(usize) -> f64,
     (unit, judge): Measure,
 ) -> Check {
-    let (low, high) = (minimum.map(|m| m - slack), maximum.map(|m| m + slack));
     let total = values.len();
     let mut failing = Vec::new();
     let mut missed = None;
@@ -334,6 +345,8 @@ fn every_measured(
             format!("between {lower} and {upper}")
         };
         let named = format!("{label} {} of {total} is {measured}", index + 1);
+        let slack = slack(index);
+        let (low, high) = (minimum.map(|m| m - slack), maximum.map(|m| m + slack));
         match judge(value.lower(), value.upper(), low, high) {
             Verdict::Pass => {}
             Verdict::Fail(_) => {
@@ -1312,11 +1325,14 @@ fn stair_checks(
             .zip(risers.iter().skip(1))
             .filter_map(|(going, riser)| step_length(*riser, *going))
             .collect();
-        push(every(
+        let steps: Vec<_> = steps.into_iter().map(Some).collect();
+        push(every_measured(
             "step length (2r + g)",
             &steps,
             config.step_length,
-            3.0 * slack,
+            // Two risers and a going.
+            &|_| 3.0 * rounding::LENGTH,
+            (metres, judge_carried),
         ));
     }
     let (minimum, maximum) = config.risers;
@@ -1379,7 +1395,13 @@ fn stair_checks(
     }
     if let Some(tolerance) = config.riser_tolerance {
         push(with_further(
-            uniform("riser", &risers, tolerance, 2.0 * slack, (metres, judge)),
+            uniform(
+                "riser",
+                &risers,
+                tolerance,
+                2.0 * rounding::LENGTH,
+                (metres, judge_carried),
+            ),
             super::further_riser(flight),
             "",
         ));
@@ -1389,8 +1411,8 @@ fn stair_checks(
             "going",
             &goings,
             tolerance,
-            2.0 * slack,
-            (metres, judge),
+            2.0 * rounding::LENGTH,
+            (metres, judge_carried),
         ));
     }
     checks.extend(
@@ -1405,20 +1427,25 @@ fn stair_checks(
 /// risers.
 fn turning_checks(config: &StairConfig<'_>, flight: &TreadFlight) -> Vec<Check> {
     let mut checks = Vec::new();
+    let winders = judged_winders(flight);
     if let Some(maximum) = config.winder_angle_maximum {
+        let angles: Vec<_> = winders
+            .iter()
+            .map(|winder| winder.map(|(angle, _)| angle))
+            .collect();
         checks.push(every_measured(
             "winder angle",
-            &flight.winder_angles(),
+            &angles,
             (None, Some(maximum)),
-            0.0,
-            (degrees, judge_ratio),
+            &|index| winders[index].map_or(0.0, |(_, rounding)| rounding),
+            (degrees, judge_carried),
         ));
     }
     // A straight flight has no winder to judge.
     if let Some(minimum) = config.winder_angle_minimum
         && flight.walking_line().is_turning()
     {
-        checks.push(winders_at_least(&flight.winder_angles(), minimum));
+        checks.push(winders_at_least(&winders, minimum));
     }
     if config.forbid_open_risers {
         let closures = flight.riser_closures();
@@ -1449,7 +1476,7 @@ fn turning_checks(config: &StairConfig<'_>, flight: &TreadFlight) -> Vec<Check> 
 /// Every winder's angle against a minimum: a straight tread (an angle surely
 /// zero) is no winder and is skipped; an angle that may be zero or a
 /// winder's too small one, or one not measured, is undecided.
-fn winders_at_least(angles: &[Option<MeasuredInterval>], minimum: f64) -> Check {
+fn winders_at_least(angles: &[Option<(MeasuredInterval, f64)>], minimum: f64) -> Check {
     let total = angles.len();
     let mut failing = Vec::new();
     let mut worst = None;
@@ -1464,18 +1491,19 @@ fn winders_at_least(angles: &[Option<MeasuredInterval>], minimum: f64) -> Check 
             };
             format!("winder angle {} of {total} is {measured}", index + 1)
         };
-        let Some(angle) = angle else {
+        let Some((angle, rounding)) = angle else {
             undecided.push(format!(
                 "winder angle {} of {total} not measured",
                 index + 1
             ));
             continue;
         };
-        let verdict = judge_ratio(angle.lower(), angle.upper(), Some(minimum), None);
-        if angle.upper() <= STRAIGHT || matches!(verdict, Verdict::Pass) {
+        let verdict = judge_carried(angle.lower(), angle.upper(), Some(minimum - rounding), None);
+        // A nosing turned by no more is turned by rounding alone.
+        if angle.upper() <= *rounding || matches!(verdict, Verdict::Pass) {
             continue;
         }
-        if angle.lower() > STRAIGHT && matches!(verdict, Verdict::Fail(_)) {
+        if angle.lower() > *rounding && matches!(verdict, Verdict::Fail(_)) {
             failing.push(named(*angle));
             worst = worse(
                 worst,
@@ -1504,10 +1532,6 @@ fn winders_at_least(angles: &[Option<MeasuredInterval>], minimum: f64) -> Check 
         Check::Pass
     }
 }
-
-/// An angle no larger is that of a straight tread: decimal coordinates read
-/// in binary turn a nosing by a few units in the last place of a radian.
-const STRAIGHT: f64 = 1e-9;
 
 /// One row of `slope_limits`, in canonical units.
 struct SlopeLimit {
@@ -1675,9 +1699,12 @@ fn ramp(
         }
     }
     if let Some(tolerance) = config.slope_tolerance {
-        let slopes: Vec<MeasuredInterval> = runs.iter().map(SlopedRun::slope).collect();
-        let slack = runs.iter().map(slope_slack).fold(0.0_f64, f64::max);
-        let measure: Measure = (ratio, judge_ratio);
+        let slopes: Vec<MeasuredInterval> = runs.iter().map(|run| judged_slope(run).0).collect();
+        let slack = runs
+            .iter()
+            .map(|run| judged_slope(run).1)
+            .fold(0.0_f64, f64::max);
+        let measure: Measure = (ratio, judge_carried);
         let check = uniform("run slope", &slopes, tolerance, 2.0 * slack, measure);
         checks.push((check, vec![evidence.clone()], vec![]));
     }
@@ -1871,7 +1898,7 @@ fn rails_and_ends(
 /// How far a run violating `limit` misses it: the worst of its failing
 /// quantities, each relative to its bound.
 fn missed(limit: &SlopeLimit, run: &SlopedRun) -> Option<Deviation> {
-    let (slope, length, rise) = (run.slope(), run.length(), run.rise());
+    let (slope, length, rise) = (judged_slope(run).0, run.length(), run.rise());
     let over = |value: MeasuredInterval, maximum: Option<f64>| {
         deviation(value.lower(), value.upper(), None, maximum)
     };
@@ -1890,12 +1917,12 @@ fn missed(limit: &SlopeLimit, run: &SlopedRun) -> Option<Deviation> {
 /// face's pieces (the book's "Which slope a value reads").
 fn holds(limit: &SlopeLimit, run: &SlopedRun) -> Option<bool> {
     let slack = slack(run_scale(run));
-    let slope = run.slope();
-    let mut verdicts = vec![judge_ratio(
+    let (slope, rounding) = judged_slope(run);
+    let mut verdicts = vec![judge_carried(
         slope.lower(),
         slope.upper(),
         None,
-        Some(limit.slope + slope_slack(run)),
+        Some(limit.slope + rounding),
     )];
     if let Some(maximum) = limit.length {
         let length = run.length();
@@ -1931,7 +1958,7 @@ fn holds(limit: &SlopeLimit, run: &SlopedRun) -> Option<bool> {
 }
 
 fn slope_limits(limits: &[SlopeLimit], run: &SlopedRun, index: usize, total: usize) -> Check {
-    let (rise, length, slope) = (run.rise(), run.length(), run.slope());
+    let (rise, length, slope) = (run.rise(), run.length(), judged_slope(run).0);
     let measured = format!(
         "run {} of {total} rises {} over {}, a slope of {}",
         index + 1,

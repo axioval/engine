@@ -317,6 +317,7 @@ pub(crate) fn template() -> Template {
                     numerator: "share",
                     denominator: "minimum",
                     zero: "",
+                    stated: [None, None],
                 }],
                 bands: bands(),
                 // How many counterparts the selection leaves undecided.

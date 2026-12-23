@@ -5403,9 +5403,12 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                 kind: RATIO,
                 label: &en_de("Slope rounding", "Rundung der Neigung"),
                 help: &en_de(
-                    "How far the binary rounding of the run's coordinates may move its slope.",
-                    "Wie weit die binäre Rundung der Koordinaten des Laufs seine Neigung \
-                     verschieben kann.",
+                    "How far the rounding of the run's rise and length may move its slope; \
+                     zero on a run too short to tell it, whose slope is the interval that \
+                     leaves.",
+                    "Wie weit die Rundung von Höhe und Länge des Laufs seine Neigung \
+                     verschieben kann; null bei einem Lauf, der zu kurz ist, um sie zu zeigen, \
+                     und dessen Neigung das verbleibende Intervall ist.",
                 ),
             },
             MemberField {
@@ -5929,6 +5932,20 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                     "Der Grundrisswinkel zwischen der Vorderkante darunter und der eigenen, \
                      null für eine gerade Stufe; `null`, wo der Auftritt es ist oder eine \
                      Vorderkante nicht gemessen ist.",
+                ),
+            },
+            MemberField {
+                name: "winder_rounding",
+                kind: ANGLE,
+                label: &en_de("Winder rounding", "Rundung des Wendelwinkels"),
+                help: &en_de(
+                    "How far the rounding of the two nosings' ends may turn them, by which \
+                     the winder angle meets a limit; zero where a nosing is too short to \
+                     tell its direction, and the angle is the interval that leaves.",
+                    "Wie weit die Rundung der Enden der beiden Vorderkanten sie drehen kann, \
+                     bis auf die der Wendelwinkel eine Grenze einhält; null, wo eine \
+                     Vorderkante zu kurz ist, um ihre Richtung zu zeigen, und der Winkel das \
+                     verbleibende Intervall ist.",
                 ),
             },
             MemberField {

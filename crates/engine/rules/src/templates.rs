@@ -1609,6 +1609,9 @@ struct Read {
     /// Whether a stated absence is read as `null` rather than found: the
     /// decision judges it (a truth judge).
     keep_null: bool,
+    /// How far the rounding of measured areas moves a ratio of them, in
+    /// place of the one its unit allows (#560).
+    roundings: Vec<(&'static str, f64)>,
 }
 
 impl Clone for Read {
@@ -1636,7 +1639,9 @@ impl Clone for Read {
             notes,
             sources,
             keep_null,
+            roundings,
         } = source;
+        self.roundings.clone_from(roundings);
         self.values.clone_from(values);
         self.stated.clone_from(stated);
         self.evidence.clone_from(evidence);
@@ -1783,7 +1788,15 @@ fn within(plan: &Plan<'_>, read: &Read, decision: &Decision) -> Option<Judged> {
                 }),
         )
         .collect();
-    let rounding = rounding_of(read, &names);
+    let carried = read.roundings.iter().find(|(name, _)| name == value);
+    let rounding = carried.map_or_else(
+        || {
+            restated_unit(plan, value)
+                .as_ref()
+                .map_or_else(|| rounding_of(read, &names), Tolerance::measured)
+        },
+        |(_, rounding)| Tolerance::new(*rounding, 0.0, None),
+    );
     let minimum = match minimum {
         Some(terms) => Some(sum(terms)?),
         None => None,
@@ -1838,6 +1851,30 @@ fn stated_unit(
     }
     let (_, _, dimension) = crate::support::number_bounds(stated?)?;
     Some(Unit::of(dimension).of_measured())
+}
+
+/// The unit of the plan's value `name`, a length, area or volume measured
+/// from geometry and divided by one metre, square metre or cubic metre to be
+/// judged as a plain number: it is off by no more and no less for that, so
+/// its rounding goes by the dimension it had (#560).
+fn restated_unit(plan: &Plan<'_>, name: &str) -> Option<axioval_engine::expression::Unit> {
+    use axioval_engine::expression::{Unit, from_geometry};
+    let (_, expression) = plan.values().find(|(step, _)| step.name == name)?;
+    let Expression::Divide { left, right, .. } = expression else {
+        return None;
+    };
+    let Expression::Literal {
+        value: ScalarValue::Quantity { value, unit },
+        ..
+    } = right.as_ref()
+    else {
+        return None;
+    };
+    let read = measured_read(left)?;
+    let (one, dimension) = crate::support::si_quantity(*value, unit).ok()?;
+    #[allow(clippy::float_cmp)] // Any other divisor is a quotient.
+    (one == 1.0 && from_geometry(Some(axioval_ir::MEASURED_SET), read))
+        .then(|| Unit::of(Some(dimension)).of_measured())
 }
 
 /// Whether the plan's value `name` reads a property measured from geometry.
@@ -3383,6 +3420,7 @@ fn derive_of(plan: &Plan<'_>, derived: &[Derived], read: &mut Read) -> Option<Ou
                 numerator,
                 denominator,
                 zero,
+                stated,
             } => {
                 let (Some(top), Some(bottom)) = (span(read, numerator), span(read, denominator))
                 else {
@@ -3399,10 +3437,33 @@ fn derive_of(plan: &Plan<'_>, derived: &[Derived], read: &mut Read) -> Option<Ou
                 } else {
                     f64::INFINITY
                 };
+                let off = |side: usize, value: f64, unit| {
+                    if stated[side].is_some_and(|parameter| {
+                        matches!(
+                            plan.constants.get(parameter),
+                            Some(Constant::Property { set, name })
+                                if !axioval_engine::expression::from_geometry(set.as_deref(), name)
+                        )
+                    }) {
+                        0.0
+                    } else {
+                        Tolerance::measured(unit).rounding_of(value)
+                    }
+                };
+                let (above, below) = (off(0, top.1, &top.2), off(1, bottom.1, &bottom.2));
+                let mut ratio = (top.0 / bottom.1, upper);
+                read.roundings.retain(|(known, _)| known != name);
+                if above > 0.0 || below > 0.0 {
+                    let moved =
+                        crate::rounding::of_ratio(ratio, above, (bottom.0, bottom.1), below);
+                    let (judged, rounding) = crate::rounding::judged(ratio, moved);
+                    ratio = judged;
+                    read.roundings.push((*name, rounding));
+                }
                 (
                     *name,
-                    top.0 / bottom.1,
-                    upper,
+                    ratio.0,
+                    ratio.1,
                     axioval_engine::expression::Unit::NONE,
                 )
             }

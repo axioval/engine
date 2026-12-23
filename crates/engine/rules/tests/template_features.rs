@@ -88,6 +88,7 @@ fn template() -> Template {
                 numerator: "windows",
                 denominator: "walls",
                 zero: "the room has no wall {relation}",
+                stated: [None, None],
             }],
             related: None,
             checks: Vec::new(),

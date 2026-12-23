@@ -12,6 +12,7 @@ use axioval_ir::contract::ParameterValue;
 
 use super::{Shelving, measure};
 use crate::level_spacing::shown;
+use crate::plan_area::{Verdict, judge_length as judge_length_within};
 use crate::selection::select_objects;
 use crate::space_access::AccessDeclaration;
 use crate::support::{Parameters, Unavailable, finding, invalid};
@@ -120,6 +121,25 @@ fn declaration<'a>(
     Ok((minimum, geometry, access))
 }
 
+/// Whether a measured length surely reaches `minimum`, within the rounding
+/// of a measured length (#369).
+fn at_least(length: LinearInterval, minimum: f64) -> bool {
+    let (lower, upper) = (length.lower_metres(), length.upper_metres());
+    matches!(
+        judge_length_within(lower, upper, Some(minimum), None),
+        Verdict::Pass
+    )
+}
+
+/// Whether a measured length surely falls short of `minimum`.
+fn below(length: LinearInterval, minimum: f64) -> bool {
+    let (lower, upper) = (length.lower_metres(), length.upper_metres());
+    matches!(
+        judge_length_within(lower, upper, Some(minimum), None),
+        Verdict::Fail(_)
+    )
+}
+
 /// The space is too low for the shelving when its clear height lies wholly
 /// below the shelving's top elevation.
 fn judge_height(
@@ -131,7 +151,7 @@ fn judge_height(
     evidence: &[axioval_ir::Evidence],
 ) {
     match height {
-        Some(height) if height.definitely_below(top) => evaluation.push_finding(finding(
+        Some(height) if below(height, top) => evaluation.push_finding(finding(
             rule,
             object,
             format!(
@@ -143,7 +163,7 @@ fn judge_height(
             evidence.to_vec(),
             Vec::new(),
         )),
-        Some(height) if height.definitely_at_least(top) => {}
+        Some(height) if at_least(height, top) => {}
         Some(height) => evaluation.push_object_not_evaluated(
             object.clone(),
             NotEvaluatedReason::IncompleteEvidence,
@@ -170,13 +190,13 @@ fn judge_length(
     evidence: Vec<axioval_ir::Evidence>,
     doors: Vec<axioval_ir::ObjectId>,
 ) {
-    if interval.definitely_at_least(minimum) {
+    if at_least(interval, minimum) {
         return;
     }
     // Fail closed on ambiguity: an interval that straddles the minimum has
     // not been shown to fail, so reporting a violation would assert more
     // than was measured.
-    if !interval.definitely_below(minimum) {
+    if !below(interval, minimum) {
         evaluation.push_object_not_evaluated(
             object.clone(),
             NotEvaluatedReason::IncompleteEvidence,

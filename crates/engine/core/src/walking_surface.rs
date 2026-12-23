@@ -217,6 +217,19 @@ impl PlanSegment {
         self.radius
     }
 
+    /// The most the edge turns in plan, in radians, where each of its ends
+    /// moves by no more than `metres`: `asin(2 · metres / L)` for its length
+    /// `L`, and any way at all (`π`) where it is no longer than that.
+    #[must_use]
+    pub fn turned_by(&self, metres: f64) -> f64 {
+        let length = (self.to[0] - self.from[0]).hypot(self.to[1] - self.from[1]);
+        if length > 2.0 * metres {
+            (2.0 * metres / length).asin()
+        } else {
+            std::f64::consts::PI
+        }
+    }
+
     /// The angle between the lines of two edges, in radians from `0`
     /// (parallel) to `π/2` (square), as an interval sure to hold the angle
     /// between any two edges whose ends lie within the radii. `None` when an

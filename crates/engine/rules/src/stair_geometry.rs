@@ -30,15 +30,18 @@ pub(crate) use measured::StairMeasures;
 
 #[cfg(feature = "parity-reference")]
 use axioval_engine::Deviation;
+use axioval_engine::comparison::SURFACE_ROUNDING;
 use axioval_engine::{
     CapabilityEvaluation, ColumnKind, CompiledRule, ElevationInterval, Landing, LandingEvidence,
-    MeasuredInterval, NotEvaluatedReason, ParameterDescriptor, ParameterType, RuleCapability,
-    RuleContext, SlopedRun, TableColumn, TreadFlight, WalkingEnd, WalkingSurfaceError,
+    MeasuredInterval, NotEvaluatedReason, ParameterDescriptor, ParameterType, PlanSegment,
+    RuleCapability, RuleContext, SlopedRun, TableColumn, TreadFlight, WalkingEnd,
+    WalkingSurfaceError,
 };
 #[cfg(feature = "parity-reference")]
 use axioval_ir::QuantityDimension;
 use axioval_ir::{Evidence, ObjectId};
 
+use crate::rounding;
 use crate::support::Unavailable;
 #[cfg(feature = "parity-reference")]
 use crate::support::{Parameters, invalid};
@@ -474,11 +477,43 @@ fn run_scale(run: &SlopedRun) -> f64 {
     })
 }
 
-/// The binary rounding of decimal coordinates, carried into a slope: rise
-/// and length each off by `s`, so the slope by `s·(1 + slope)/length`.
-fn slope_slack(run: &SlopedRun) -> f64 {
-    let length = run.length().lower().max(f64::MIN_POSITIVE);
-    slack(run_scale(run)) * (1.0 + run.slope().upper()) / length
+/// The run's slope as it is judged and the allowance it is judged within: the
+/// rounding of its rise and its length carried into their quotient (#560).
+fn judged_slope(run: &SlopedRun) -> (MeasuredInterval, f64) {
+    let slope = run.slope();
+    let rounding = rounding::of_quotient(
+        slope.upper(),
+        rounding::LENGTH,
+        (run.length().lower(), rounding::LENGTH),
+    );
+    judged(slope, rounding)
+}
+
+/// Each winder angle as it is judged and the allowance it is judged within,
+/// `None` where it is not measured: moving either end of a nosing of length
+/// `L` by a nanometre turns it by at most `asin(2 nm / L)`, and the angle by
+/// what turns both nosings (#560).
+fn judged_winders(flight: &TreadFlight) -> Vec<Option<(MeasuredInterval, f64)>> {
+    let turn = |nosing: Option<PlanSegment>| {
+        nosing.map_or(f64::MAX, |nosing| nosing.turned_by(SURFACE_ROUNDING))
+    };
+    flight
+        .winder_angles()
+        .into_iter()
+        .zip(flight.treads().windows(2))
+        .map(|(angle, pair)| {
+            angle.map(|angle| judged(angle, turn(pair[0].nosing()) + turn(pair[1].nosing())))
+        })
+        .collect()
+}
+
+/// [`rounding::judged`] of a measured interval.
+fn judged(value: MeasuredInterval, rounding: f64) -> (MeasuredInterval, f64) {
+    let ((lower, upper), allowed) = rounding::judged((value.lower(), value.upper()), rounding);
+    (
+        MeasuredInterval::try_new(lower, upper).unwrap_or(value),
+        allowed,
+    )
 }
 
 /// The capability's parameters, unchanged by its template.

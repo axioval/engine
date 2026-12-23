@@ -750,6 +750,12 @@ refusal (`SpaceError::Unmeasured`) naming the aspect and those objects:
 | boundary gaps | the bounding elements whose box meets the space's plan extent (coverage is judged in plan) |
 | unallocated regions | any declared space, slab, roof or storey member |
 
+A boundary stretch is covered where the point halfway along it stands on a
+bounding element's footprint, within a nanometre and the rounding of the
+coordinates, so a wall flush with the side covers it. An upright face covers
+only the points on it, not those in line with it, and a point too near that
+reach to tell is refused.
+
 Boxes are judged with a 1 µm margin for the rounding of placing them; an
 object bounded by several boxes counts where any one of them does. An
 unmeasured object without a box, or with one that is not finite or is

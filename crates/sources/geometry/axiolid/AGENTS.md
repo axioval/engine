@@ -497,7 +497,10 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   and by name (`TESSELLATED_REGIONS`, #454) beside any tessellated storey
   body: a region's area is a point and a deviation can join or part
   regions; never read them off the mesh without an interval contract and
-  a check that no two boundaries lie within `2·d`. Support counts read no
+  a check that no two boundaries lie within `2·d`. A boundary point is
+  covered by its distance from a body's projected triangles (`stands_on`,
+  #559), never by the triangles' sign test alone: an upright face projects
+  to a segment, whose three signs are zero for every point in line with it. Support counts read no
   body and never refuse. Unallocated regions are the
   polygons of each storey's floor footprint less its spaces' footprint, one
   per connected region, each relating the bodies its rings touch.

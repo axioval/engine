@@ -263,6 +263,12 @@ All notable changes are documented here. This project follows Semantic Versionin
   meet their bounds within its micrometre and the 2 nm of a measured length,
   as the heights it judges do
   ([#557](https://github.com/axioval/engine/issues/557)).
+- A wall far away but in line with a side of a space no longer counts as
+  covering it, so a gap in a space's boundary that passed is now found. A wall
+  flush with a side covers it however the building is turned: rounding could
+  leave it uncovered before. Which bodies an unallocated floor region names
+  follows the same measurement
+  ([#559](https://github.com/axioval/engine/issues/559)).
 - `opening-zone` counts the rounding of placed coordinates once: a distance
   meets a bound within the 2 nm of every measured length, not within a
   nanometre more. An opening surely 2.09 nm short of a required distance is a

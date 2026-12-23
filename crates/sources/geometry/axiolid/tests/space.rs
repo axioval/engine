@@ -463,6 +463,83 @@ fn closed_box(x0: f64, x1: f64, y0: f64, y1: f64, z0: f64, z1: f64) -> TriMesh {
     )
 }
 
+/// A wall standing elsewhere in line with an open side of a space covers
+/// none of it (#559), and one along part of it covers that part.
+#[test]
+fn a_distant_wall_in_line_with_a_boundary_leaves_its_gap() {
+    let gaps = |walls: &[(&str, TriMesh)]| -> Vec<(f64, Vec<ObjectId>)> {
+        let mut geometry =
+            AxiolidGeometry::new().with_mesh(id("space"), closed_box(0.0, 4.0, 0.0, 4.0, 0.0, 3.0));
+        for (name, mesh) in walls {
+            geometry = geometry.with_mesh(id(name), mesh.clone());
+        }
+        AxiolidSpaceService::new(geometry, source())
+            .with_space(id("space"))
+            .measure_boundary_gaps(&id("space"), &BoundaryRequest::new())
+            .expect("measurable")
+            .iter()
+            .map(|gap| (gap.length_metres(), gap.elements().to_vec()))
+            .collect()
+    };
+    let west = ("west", closed_box(-0.2, 0.0, -0.2, 4.2, 0.0, 3.0));
+    let north = ("north", closed_box(-0.2, 4.2, 4.0, 4.2, 0.0, 3.0));
+    let east = ("east", closed_box(4.0, 4.2, -0.2, 4.2, 0.0, 3.0));
+    let open = gaps(&[west.clone(), north.clone(), east.clone()]);
+    assert_eq!(open.iter().map(|gap| gap.0).sum::<f64>(), 4.0, "{open:?}");
+    // Its north face lies in the plane of the open south side, 50 m off.
+    let distant = ("distant", closed_box(54.0, 58.0, -0.2, 0.0, 0.0, 3.0));
+    assert_eq!(
+        gaps(&[west.clone(), north.clone(), east.clone(), distant]),
+        open
+    );
+    let south = ("south", closed_box(-0.2, 4.2, -0.2, 0.0, 0.0, 3.0));
+    assert_eq!(gaps(&[west, north, east, south]), Vec::new());
+}
+
+/// Walls flush with a space's sides cover them however the building is
+/// turned and wherever it stands.
+#[test]
+fn flush_walls_cover_a_turned_space() {
+    for degrees in 0..90_u32 {
+        let (sin, cos) = f64::from(degrees).to_radians().sin_cos();
+        for origin in [0.0, 5.6e6] {
+            let turned = |mesh: TriMesh| {
+                TriMesh::new(
+                    mesh.positions
+                        .iter()
+                        .map(|p| {
+                            Point3::new(
+                                origin + p.x * cos - p.y * sin,
+                                origin + p.x * sin + p.y * cos,
+                                p.z,
+                            )
+                        })
+                        .collect(),
+                    mesh.indices.clone(),
+                )
+            };
+            let mut geometry = AxiolidGeometry::new().with_mesh(
+                id("space"),
+                turned(closed_box(0.0, 4.0, 0.0, 4.0, 0.0, 3.0)),
+            );
+            for (name, [x0, x1, y0, y1]) in [
+                ("west", [-0.2, 0.0, -0.2, 4.2]),
+                ("east", [4.0, 4.2, -0.2, 4.2]),
+                ("south", [-0.2, 4.2, -0.2, 0.0]),
+                ("north", [-0.2, 4.2, 4.0, 4.2]),
+            ] {
+                geometry =
+                    geometry.with_mesh(id(name), turned(closed_box(x0, x1, y0, y1, 0.0, 3.0)));
+            }
+            let service = AxiolidSpaceService::new(geometry, source()).with_space(id("space"));
+            let gaps = service
+                .measure_boundary_gaps(&id("space"), &BoundaryRequest::new())
+                .expect("measurable");
+            assert!(gaps.is_empty(), "{degrees} {origin}: {gaps:?}");
+        }
+    }
+}
+
 /// Closed, outward-oriented bodies must be measured by their footprint too;
 /// opposite cap windings cancelling would erase every space.
 #[test]

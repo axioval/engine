@@ -31,6 +31,7 @@ use crate::planar::{
     bounded_plan_overlap, footprint_polygons, morphology, plan_frame, plan_overlay, polygon_area,
     ring_segments, snapping_area,
 };
+use crate::walkable::in_ring;
 use axiolid_core::Point2;
 use axiolid_mesh::TriMesh;
 use axiolid_overlay::{FillRule, OverlayInput, OverlayOperation, Polygon, Region};
@@ -55,6 +56,12 @@ const CAP_PLANE_TOLERANCE_M: f64 = 1.0e-6;
 /// still be taken to reach it: the rounding of placing that bound in world
 /// coordinates, which the host computes from the source.
 const BOUND_MARGIN_M: f64 = 1.0e-6;
+
+/// How far from a body's footprint a plan point still stands on it: a wall's
+/// face lies on the space boundary it bounds, and the point halfway along
+/// that boundary is rounded to either side of it. [`plan_rounding`] of the
+/// coordinates comes on top.
+const ON_FOOTPRINT_M: f64 = 1.0e-9;
 
 /// One storey's geometry while unallocated floor regions are measured.
 #[derive(Default)]
@@ -1289,12 +1296,13 @@ impl AxiolidSpaceService {
     ///
     /// "Covered" means a bounding object other than the space itself has plan
     /// footprint at that point: a wall standing on the boundary covers it, and
-    /// an unbounded stretch has nothing there. A tessellated body (`curved`,
+    /// an unbounded stretch has nothing there. Its distance from the
+    /// footprint decides ([`stands_on`]); a point too near that to tell, with
+    /// no other body covering it, is refused. A tessellated body (`curved`,
     /// with its triangles, outline and deviation; one apart from the space
     /// is in none) covers it surely when the point lies inside its
-    /// footprint farther than its deviation from the outline, and misses it
-    /// surely farther than that outside; between, and with no other body
-    /// covering it, the point is refused (#305).
+    /// outline farther than its deviation, and misses it surely farther than
+    /// that from its footprint; between, the point is refused too (#305).
     fn covering_element(
         &self,
         space: &ObjectId,
@@ -1308,23 +1316,20 @@ impl AxiolidSpaceService {
                 continue;
             }
             if let Some((body, outline, deviation)) = curved.get(candidate) {
-                let inside = point_in_footprint(body, point);
-                if outline_distance(outline, point) > *deviation {
-                    if inside {
-                        return Ok(Some(candidate.clone()));
-                    }
-                } else {
-                    undecided = true;
+                if inside(outline, point) && outline_distance(outline, point) > *deviation {
+                    return Ok(Some(candidate.clone()));
                 }
+                undecided |= stands_on(body, point, *deviation) != Some(false);
                 continue;
             }
             if self.geometry.is_tessellated(candidate) {
                 // Apart from the space in plan: it reaches no boundary point.
                 continue;
             }
-            let body = triangles(mesh);
-            if point_in_footprint(&body, point) {
-                return Ok(Some(candidate.clone()));
+            match stands_on(&triangles(mesh), point, 0.0) {
+                Some(true) => return Ok(Some(candidate.clone())),
+                Some(false) => {}
+                None => undecided = true,
             }
         }
         if undecided {
@@ -1335,7 +1340,7 @@ impl AxiolidSpaceService {
 }
 
 impl AxiolidSpaceService {
-    /// The bodies whose footprint meets `region`'s boundary: the floor it
+    /// The bodies whose footprint may meet `region`'s boundary: the floor it
     /// lies in, and the spaces and elements around it. Sampled at every
     /// vertex and edge midpoint of its rings, so a reviewer can open what
     /// encloses the unallocated area.
@@ -1356,7 +1361,7 @@ impl AxiolidSpaceService {
                 let body = triangles(mesh);
                 samples
                     .iter()
-                    .any(|point| point_in_footprint(&body, *point))
+                    .any(|point| stands_on(&body, *point, 0.0) != Some(false))
             })
             .map(|(object, _)| object.clone())
             .collect()
@@ -1369,32 +1374,95 @@ fn outline_distance(polygons: &[Polygon], point: Point2) -> f64 {
         .iter()
         .flat_map(|polygon| std::iter::once(&polygon.outer).chain(&polygon.holes))
         .flat_map(ring_segments)
-        .map(|(a, b)| {
-            let (dx, dy) = (b.x - a.x, b.y - a.y);
-            let length = dx * dx + dy * dy;
-            let t = if length > 0.0 {
-                (((point.x - a.x) * dx + (point.y - a.y) * dy) / length).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
-            (point.x - a.x - t * dx).hypot(point.y - a.y - t * dy)
-        })
+        .map(|(a, b)| segment_distance(a, b, point))
         .fold(f64::INFINITY, f64::min)
 }
 
-/// Whether a plan point lies within a triangle set's projected footprint.
-fn point_in_footprint(triangles: &[Triangle], point: Point2) -> bool {
-    triangles.iter().any(|[a, b, c]| {
-        let sign = |p: Point2, q: (f64, f64), r: (f64, f64)| {
-            (p.x - r.0) * (q.1 - r.1) - (q.0 - r.0) * (p.y - r.1)
-        };
-        let d1 = sign(point, (a.x, a.y), (b.x, b.y));
-        let d2 = sign(point, (b.x, b.y), (c.x, c.y));
-        let d3 = sign(point, (c.x, c.y), (a.x, a.y));
-        let has_negative = d1 < 0.0 || d2 < 0.0 || d3 < 0.0;
-        let has_positive = d1 > 0.0 || d2 > 0.0 || d3 > 0.0;
-        !(has_negative && has_positive)
+/// The distance from `point` to the segment from `a` to `b`.
+fn segment_distance(a: Point2, b: Point2, point: Point2) -> f64 {
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    let length = dx * dx + dy * dy;
+    let t = if length > 0.0 {
+        (((point.x - a.x) * dx + (point.y - a.y) * dy) / length).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    (point.x - a.x - t * dx).hypot(point.y - a.y - t * dy)
+}
+
+/// Whether `point` lies in one of `polygons`, holes excluded.
+fn inside(polygons: &[Polygon], point: Point2) -> bool {
+    polygons.iter().any(|polygon| {
+        in_ring(&polygon.outer, point) && !polygon.holes.iter().any(|hole| in_ring(hole, point))
     })
+}
+
+/// Whether a plan point stands on a triangle set's projected footprint, its
+/// edge included and `deviation` allowed for, or `None` where the
+/// coordinates' rounding could decide it.
+///
+/// An upright face projects to a segment and holds the points on it alone,
+/// not those in line with it (#559).
+fn stands_on(triangles: &[Triangle], point: Point2, deviation: f64) -> Option<bool> {
+    let distance = footprint_distance(triangles, point);
+    let rounding = plan_rounding(triangles, point);
+    let reach = deviation + ON_FOOTPRINT_M + 2.0 * rounding;
+    if distance + rounding <= reach {
+        Some(true)
+    } else if distance - rounding > reach {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// What placing, halving and subtracting plan coordinates of this size may
+/// move a distance between them by.
+fn plan_rounding(triangles: &[Triangle], point: Point2) -> f64 {
+    let largest = triangles
+        .iter()
+        .flatten()
+        .flat_map(|corner| [corner.x, corner.y])
+        .chain([point.x, point.y])
+        .fold(0.0, |largest: f64, value| largest.max(value.abs()));
+    16.0 * f64::EPSILON * largest
+}
+
+/// The distance from a plan point to a triangle set's projected footprint,
+/// zero inside it.
+fn footprint_distance(triangles: &[Triangle], point: Point2) -> f64 {
+    let mut nearest = f64::INFINITY;
+    for triangle in triangles {
+        let [a, b, c] = triangle.map(|corner| Point2::new(corner.x, corner.y));
+        // No point of the triangle is nearer than its box.
+        let beyond = |p: f64, q: f64, r: f64, at: f64| {
+            (p.min(q).min(r) - at).max(at - p.max(q).max(r)).max(0.0)
+        };
+        if beyond(a.x, b.x, c.x, point.x).hypot(beyond(a.y, b.y, c.y, point.y)) >= nearest {
+            continue;
+        }
+        let sides = [(a, b), (b, c), (c, a)].map(|(from, to)| side(from, to, point));
+        if sides.iter().all(|side| *side == Some(true))
+            || sides.iter().all(|side| *side == Some(false))
+        {
+            return 0.0;
+        }
+        for (from, to) in [(a, b), (b, c), (c, a)] {
+            nearest = nearest.min(segment_distance(from, to, point));
+        }
+    }
+    nearest
+}
+
+/// Whether `point` lies left of the line from `from` to `to`, or `None`
+/// within rounding of it: there it is no farther from the line, nor inside a
+/// triangle from its edge, than that rounding.
+fn side(from: Point2, to: Point2, point: Point2) -> Option<bool> {
+    let left = (to.x - from.x) * (point.y - from.y);
+    let right = (to.y - from.y) * (point.x - from.x);
+    let rounding = 4.0 * f64::EPSILON * (left.abs() + right.abs());
+    let turn = left - right;
+    (turn.abs() > rounding).then_some(turn > 0.0)
 }
 
 /// The audit tolerance every measurement here shares.
@@ -1416,6 +1484,69 @@ mod tests {
 
     fn shared(lower: f64, upper: f64) -> SharedArea {
         SharedArea { lower, upper }
+    }
+
+    /// An upright face projects to a segment: only the points on it stand on
+    /// the face, wherever it lies and however it is turned (#559).
+    #[test]
+    fn a_point_in_line_with_an_upright_face_does_not_stand_on_it() {
+        for degrees in 0..360_u32 {
+            let (sin, cos) = f64::from(degrees).to_radians().sin_cos();
+            for origin in [0.0, 1.0e3, 5.6e6] {
+                let at = |along: f64, z: f64| {
+                    axiolid_core::Point3::new(origin + along * cos, origin + along * sin, z)
+                };
+                let plan = |along: f64| Point2::new(at(along, 0.0).x, at(along, 0.0).y);
+                let face = [
+                    [at(0.0, 0.0), at(1.0, 0.0), at(0.0, 3.0)],
+                    [at(1.0, 0.0), at(1.0, 3.0), at(0.0, 3.0)],
+                ];
+                for on in [0.0, 0.25, 0.5, 1.0] {
+                    assert_eq!(
+                        stands_on(&face, plan(on), 0.0),
+                        Some(true),
+                        "{degrees} {on}"
+                    );
+                }
+                for off in [-50.0, -1.0, -1.0e-3, 1.001, 2.0, 50.0] {
+                    assert_eq!(
+                        stands_on(&face, plan(off), 0.0),
+                        Some(false),
+                        "{degrees} {off}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// A point on a floor's inside, edge or corner stands on it, one beyond
+    /// the reach does not, and between the two rounding leaves it open.
+    #[test]
+    fn a_point_near_the_edge_is_decided_by_bounds() {
+        let p = |x, y| axiolid_core::Point3::new(x, y, 0.0);
+        let floor = [
+            [p(0.0, 0.0), p(4.0, 0.0), p(4.0, 4.0)],
+            [p(0.0, 0.0), p(4.0, 4.0), p(0.0, 4.0)],
+        ];
+        for (x, y) in [
+            (1.0, 1.0),
+            (2.0, 2.0),
+            (0.0, 2.0),
+            (4.0, 4.0),
+            (-1.0e-15, 2.0),
+        ] {
+            assert_eq!(stands_on(&floor, Point2::new(x, y), 0.0), Some(true));
+        }
+        assert_eq!(
+            stands_on(&floor, Point2::new(-1.0e-8, 2.0), 0.0),
+            Some(false)
+        );
+        assert_eq!(
+            stands_on(&floor, Point2::new(-1.0e-8, 2.0), 1.0e-6),
+            Some(true)
+        );
+        let edge = ON_FOOTPRINT_M + 2.0 * plan_rounding(&floor, Point2::new(0.0, 2.0));
+        assert_eq!(stands_on(&floor, Point2::new(-edge, 2.0), 0.0), None);
     }
 
     /// Containment is decided only where every area the slivers allow

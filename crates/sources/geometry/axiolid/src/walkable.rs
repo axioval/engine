@@ -1200,7 +1200,7 @@ pub(crate) fn region_bounds(region: &Plan) -> Option<Bounds2> {
     Some(bounds)
 }
 
-fn in_ring(ring: &Ring, point: Point2) -> bool {
+pub(crate) fn in_ring(ring: &Ring, point: Point2) -> bool {
     let mut inside = false;
     let count = ring.points.len();
     for index in 0..count {

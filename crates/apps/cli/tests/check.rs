@@ -22515,8 +22515,10 @@ fn with_geometry_space_validation_selects_its_bounding_elements() {
     let findings = sorted_findings(&result);
     assert_eq!(findings.len(), 1, "{result:#}");
     assert_eq!(findings[0].0, "#16");
-    assert!(
-        findings[0].1.starts_with("uncovered_boundary"),
+    // The wall's end faces lie in line with two of the sides, 16 m off, and
+    // cover neither (#559): all four are open.
+    assert_eq!(
+        findings[0].1, "uncovered_boundary: 16.000 m of space boundary is uncovered",
         "{result:#}"
     );
 

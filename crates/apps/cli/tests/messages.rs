@@ -618,7 +618,7 @@ fn the_catalogues_of_all_crates_agree() {
 // --- The public reports ----------------------------------------------------
 
 /// The report of a parity case over `model`, with `arguments` besides.
-fn check(case: &Path, model: &Path, arguments: &[&str]) -> Report {
+fn check(case: &Path, models: &[&Path], arguments: &[&str]) -> Report {
     let settings: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(case.join("parity.json")).unwrap()).unwrap();
     let mut command = Command::new(env!("CARGO_BIN_EXE_axioval"));
@@ -626,9 +626,10 @@ fn check(case: &Path, model: &Path, arguments: &[&str]) -> Report {
     if settings["geometry"].as_bool() != Some(false) {
         command.arg("--geometry");
     }
+    for model in models {
+        command.arg("--model").arg(model);
+    }
     let output = command
-        .arg("--model")
-        .arg(model)
         .arg("--definitions")
         .arg(case.join("definitions.json"))
         .arg("--ruleset")
@@ -637,25 +638,32 @@ fn check(case: &Path, model: &Path, arguments: &[&str]) -> Report {
         .unwrap();
     assert!(
         matches!(output.status.code(), Some(0 | 3 | 4)),
-        "{} over {}:\n{}",
+        "{} over {models:?}:\n{}",
         case.display(),
-        model.display(),
         String::from_utf8_lossy(&output.stderr)
     );
     let output: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     serde_json::from_value(output["report"].clone()).unwrap()
 }
 
-/// How many outcomes of `report` its causes leave open, together.
+/// How many outcomes of `report` its causes leave open, together. No two of
+/// them read alike, in either language.
 fn summed_up(report: &Report, catalogue: Option<&Catalogue>) -> usize {
-    let words = catalogue.map(|catalogue| Words {
-        catalogue,
-        recording: None,
-        locale: Locale::De,
-    });
-    let causes = causes(report, words, |_| false);
-    assert!(causes.iter().all(|cause| !cause.text.is_empty()));
-    causes.iter().map(|cause| cause.outcomes).sum()
+    let count = |locale| {
+        let words = catalogue.map(|catalogue| Words {
+            catalogue,
+            recording: None,
+            locale,
+        });
+        let causes = causes(report, words, |_| false);
+        let texts: BTreeSet<&str> = causes.iter().map(|cause| cause.text.as_str()).collect();
+        assert_eq!(texts.len(), causes.len(), "{causes:#?}");
+        assert!(!texts.contains(""));
+        causes.iter().map(|cause| cause.outcomes).sum()
+    };
+    let counted = count(Locale::En);
+    assert_eq!(counted, count(Locale::De));
+    counted
 }
 
 /// The English text and the wording of every outcome of `report` and of every
@@ -773,7 +781,7 @@ fn every_message_of_the_public_reports_is_worded_from_its_structure() {
                 while let Some((case, model)) =
                     jobs.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
                 {
-                    let mut worded = check(case, model, &["--locale", "de"]);
+                    let mut worded = check(case, &[model], &["--locale", "de"]);
                     let open = worded.not_evaluated.len();
                     assert_eq!(summed_up(&worded, Some(&catalogue)), open);
                     for (message, wording) in &taken_wordings(&mut worded) {
@@ -815,7 +823,7 @@ fn every_message_of_the_public_reports_is_worded_from_its_structure() {
                     // Without its wordings by its texts.
                     assert_eq!(summed_up(&worded, None), open);
                     // Asking for the wordings changes nothing else.
-                    assert_eq!(worded, check(case, model, &[]), "{}", case.display());
+                    assert_eq!(worded, check(case, &[model], &[]), "{}", case.display());
                 }
             });
         }
@@ -828,4 +836,64 @@ fn every_message_of_the_public_reports_is_worded_from_its_structure() {
         problems.len(),
         problems.into_iter().take(60).collect::<Vec<_>>().join("\n")
     );
+}
+
+/// A structural model beside the architecture's, its world frame 18.85 m
+/// away: whatever stays open for its objects, on distances, views, clashes
+/// or free floor, is one cause that names both models.
+#[test]
+#[ignore = "runs where AXIOVAL_PARITY_MODELS names the public models"]
+fn whatever_a_moved_model_leaves_open_is_one_cause_naming_both_models() {
+    let models = PathBuf::from(
+        std::env::var_os("AXIOVAL_PARITY_MODELS")
+            .expect("AXIOVAL_PARITY_MODELS names the models scripts/parity_models.py fetch wrote"),
+    );
+    let architecture = models.join("bs-ifc4-building-architecture.ifc");
+    let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join("moved");
+    std::fs::create_dir_all(&directory).unwrap();
+    let moved = directory.join("moved.ifc");
+    let source = std::fs::read_to_string(models.join("bs-ifc4-building-structural.ifc")).unwrap();
+    // The model is in millimetres.
+    let context = "IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,0.001,#7,$)";
+    assert!(source.contains(context));
+    let source = source
+        .replace(context, &context.replace("#7", "#990001"))
+        .replace(
+            "ENDSEC;\nEND-ISO",
+            "#990001=IFCAXIS2PLACEMENT3D(#990002,$,$);\n\
+             #990002=IFCCARTESIANPOINT((18850.,0.,0.));\nENDSEC;\nEND-ISO",
+        );
+    assert!(source.contains("#990002=IFC"));
+    std::fs::write(&moved, source).unwrap();
+
+    let catalogue = axioval::messages().unwrap();
+    let known = axioval::ifc_geometry::ModelDataCauses::default();
+    let cases = Path::new(ROOT).join("fixtures/parity/cases");
+    for case in ["proximity", "clashes", "floors", "routes"] {
+        let report = check(&cases.join(case), &[&architecture, &moved], &["--wordings"]);
+        assert_eq!(
+            summed_up(&report, Some(&catalogue)),
+            report.not_evaluated.len()
+        );
+        let words = Words {
+            catalogue: &catalogue,
+            recording: None,
+            locale: Locale::En,
+        };
+        let summed = causes(&report, Some(words), |blame| known.explain(blame));
+        let named: Vec<_> = summed
+            .iter()
+            .filter(|cause| cause.text.contains("moved.ifc"))
+            .collect();
+        let [cause] = named[..] else {
+            panic!("{case}: {named:#?}");
+        };
+        assert_eq!(
+            cause.text,
+            "`ifc-step:moved.ifc` is not in the coordinate system of \
+             `ifc-step:bs-ifc4-building-architecture.ifc` (world frame moved by 18.8500 m)"
+        );
+        assert_eq!(cause.model_data, cause.outcomes, "{case}");
+        assert!(cause.outcomes > 1, "{case}: {cause:?}");
+    }
 }

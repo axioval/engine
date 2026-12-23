@@ -375,7 +375,7 @@ fn what_was_not_evaluated_has_a_sheet_by_cause() {
             outcomes: 3,
             objects: 2,
             rules: ["walls".to_owned()].into(),
-            model_data: true,
+            model_data: 2,
             first: 1,
         }],
         locale: Locale::De,
@@ -388,7 +388,7 @@ fn what_was_not_evaluated_has_a_sheet_by_cause() {
         [
             "A Modell &lt;lose&gt;",
             "D walls",
-            "E ja",
+            "E 2 von 3",
             "F apart",
             "G it lies 3 m away",
         ]

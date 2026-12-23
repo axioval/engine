@@ -11,7 +11,7 @@
 //! that a *different* aspect was missing, and every aspect failed together.
 //! One request per aspect makes an unavailable measurement explicit and local.
 
-use axioval_ir::wording::Listed as _;
+use axioval_ir::wording::{Listed as _, because_of};
 use std::sync::Arc;
 
 use axioval_ir::{Evidence, ObjectId};
@@ -132,7 +132,7 @@ impl std::fmt::Display for UnmeasuredObjects {
             .map(ToString::to_string)
             .collect();
         let more = self.objects.len().saturating_sub(NAMED_UNMEASURED);
-        f.write_str(&message!(
+        let text = message!(
             "space {aspect} is unavailable: {objects} unmeasured object(s) could change it ({named}{rest})",
             aspect = self.aspect,
             objects = self.objects.len(),
@@ -142,7 +142,8 @@ impl std::fmt::Display for UnmeasuredObjects {
             } else {
                 String::new()
             }
-        ))
+        );
+        f.write_str(&because_of(text, &self.objects))
     }
 }
 

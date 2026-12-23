@@ -5,7 +5,7 @@
 //! one member per object, so its orientation to an aisle is an expression
 //! with a tolerance.
 
-use axioval_ir::wording::Listed as _;
+use axioval_ir::wording::{Listed as _, because_of};
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::FRAC_PI_2;
 
@@ -190,9 +190,9 @@ impl BayMeasures {
             .blind
             .iter()
             .map(|other| {
-                undecided(message!(
-                    "{other} has no readable extent and may be near",
-                    other
+                undecided(because_of(
+                    message!("{other} has no readable extent and may be near", other),
+                    [other],
                 ))
             })
             .collect();

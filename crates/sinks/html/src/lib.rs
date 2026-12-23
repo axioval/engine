@@ -1123,7 +1123,7 @@ impl View<'_> {
     fn causes(&self, html: &mut String) {
         let say = |label| labels::say(self.options.locale, label);
         let causes = accounted(self.report, &self.options.causes);
-        let known = causes.iter().any(|cause| cause.model_data);
+        let known = causes.iter().any(|cause| cause.model_data > 0);
         let _ = writeln!(html, "<h3>{}</h3>", say(labels::BY_CAUSE));
         legend(html, say(labels::BY_CAUSE_LEGEND));
         if known {
@@ -1164,11 +1164,8 @@ impl View<'_> {
                 rules.join(", "),
             );
             if known {
-                let answer = if cause.model_data {
-                    say(labels::YES)
-                } else {
-                    ""
-                };
+                let answer =
+                    labels::model_data(self.options.locale, cause.model_data, cause.outcomes);
                 let _ = write!(html, "<td>{answer}</td>");
             }
             html.push_str("</tr>\n");

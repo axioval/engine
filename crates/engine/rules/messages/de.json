@@ -1432,6 +1432,7 @@
   "locator-locator": "{locator}; {locator_2}",
   "locator-what": "{locator}: {what}",
   "locator-why": "{locator}: {why}",
+  "longest-open": "{open}; {longest}",
   "lower": "untere",
   "lower-upper-dimension": "{lower}..{upper} ({dimension})",
   "m": "{hausdorff:upper4} m",

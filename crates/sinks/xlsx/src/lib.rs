@@ -499,12 +499,13 @@ fn causes_sheet(
                 .collect();
             texts.push(called.join(", "));
         }
-        let model_data = if cause.model_data {
-            say(options.locale, "yes")
-        } else {
-            ""
+        let model_data = match (options.locale, cause.model_data) {
+            (_, 0) => String::new(),
+            (locale, known) if known == cause.outcomes => say(locale, "yes").to_owned(),
+            (Locale::En, known) => format!("{known} of {}", cause.outcomes),
+            (Locale::De, known) => format!("{known} von {}", cause.outcomes),
         };
-        texts.push(model_data.to_owned());
+        texts.push(model_data);
         texts.push(cause.code.unwrap_or_default());
         let first = report.not_evaluated().get(cause.first);
         texts.push(first.map_or_else(String::new, |outcome| outcome.shown_message().to_owned()));

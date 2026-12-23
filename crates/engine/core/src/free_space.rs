@@ -8,7 +8,7 @@ use crate::door_leaves::{SweptDoor, tidy_swept};
 use crate::revision::Listing;
 use crate::services::reviewable_exact_evidence;
 use crate::{MetricPoint, MobilityProfile, ThresholdVerdict};
-use axioval_ir::wording::Listed as _;
+use axioval_ir::wording::{Listed as _, because_of};
 use axioval_ir::{Evidence, ObjectId};
 use std::sync::Arc;
 use thiserror::Error;
@@ -111,12 +111,18 @@ impl std::fmt::Display for UnmeasuredObstacles {
             0 => String::new(),
             more => message!(", +{more} more", more),
         };
-        f.write_str(&message!(
+        let text = message!(
             "{obstacles} unmeasured obstacle(s) could reach it: {named}{more}",
             obstacles = self.obstacles.len(),
             named = named.listed(", "),
             more
-        ))
+        );
+        if self.obstacles.len() == named.len() {
+            return f.write_str(&text);
+        }
+        // Those it only counts may be unmeasured for another reason.
+        let objects = self.obstacles.iter().map(|(object, _)| object);
+        f.write_str(&because_of(text, objects))
     }
 }
 

@@ -1289,24 +1289,37 @@ fn alignment(session: &EvidenceSession, snapshots: &[SourceSnapshot], declared: 
             )),
             (Ok(_), Err(error)) => Some((
                 message!(
-                    "not in the coordinate system of `{reference}`: its coordinate system cannot be read: {error}",
+                    "`{source}` is not known to be in the coordinate system of `{reference}`, for its own cannot be read ({unread})",
+                    source,
                     reference,
-                    error
+                    unread = error
                 ),
                 matches!(error, CoordinateSystemError::Ambiguous(_)),
             )),
             (Ok(base), Ok(system)) => {
                 let consistency =
                     compare_coordinate_systems(base, &system, CoordinateTolerance::default());
-                consistency.shares_frame().err().map(|reason| {
-                    (
+                consistency.shares_frame().err().map(|difference| {
+                    let apart = consistency
+                        .differences
+                        .iter()
+                        .any(|(aspect, _)| aspect.places_geometry());
+                    let reason = if apart {
                         message!(
-                            "not in the coordinate system of `{reference}`: {reason}",
+                            "`{source}` is not in the coordinate system of `{reference}` ({difference})",
+                            source,
                             reference,
-                            reason
-                        ),
-                        only_unstated(&consistency),
-                    )
+                            difference
+                        )
+                    } else {
+                        message!(
+                            "`{source}` is not known to be in the coordinate system of `{reference}` ({unstated})",
+                            source,
+                            reference,
+                            unstated = difference
+                        )
+                    };
+                    (reason, only_unstated(&consistency))
                 })
             }
         };
@@ -1873,6 +1886,9 @@ pub fn attach(
         None => None,
     };
     report.unmeasured.sort_by(|a, b| a.0.cmp(&b.0));
+    for (object, reason) in &report.unmeasured {
+        axioval_ir::wording::note_cause(object, reason);
+    }
     open_surfaces.sort();
     let open_cities = std::mem::take(&mut report.model_data);
     report.model_data = model_data_notes(

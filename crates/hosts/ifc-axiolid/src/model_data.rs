@@ -17,6 +17,8 @@ const OPEN_OBSTACLE: [&str; 2] = [
     "reaches below the headroom band but is not a closed solid",
     "reaches into the band but is not a closed solid",
 ];
+/// A model's frame differs from the first one's.
+const OTHER_FRAME: &str = "` is not in the coordinate system of `";
 /// A space boundary is stated narrower than the mesh tolerance.
 const NARROW_BOUNDARY: &str = "its stated boundary is narrower than ";
 
@@ -24,7 +26,8 @@ const NARROW_BOUNDARY: &str = "its stated boundary is narrower than ";
 /// the model data, for its author to put right, from the others: a product
 /// without a shape representation, a face whose boundary crosses itself,
 /// openings that remove a whole body, geometry invalid as written, a space
-/// boundary narrower than the mesh tolerance, and a body that is no closed
+/// boundary narrower than the mesh tolerance, a model in another coordinate
+/// system than the one it is checked with, and a body that is no closed
 /// solid where every body the outcome rests on is authored open. Anything
 /// else is not known for one.
 ///
@@ -67,7 +70,10 @@ impl ModelDataCauses {
         // A reason is known with what passes it on: `mesh compilation
         // refused: ...`.
         let known = |message: &String| model_data_code(message).is_some();
-        if blame.messages.iter().any(known) || cause.starts_with(NARROW_BOUNDARY) {
+        if blame.messages.iter().any(known)
+            || cause.starts_with(NARROW_BOUNDARY)
+            || (cause.starts_with('`') && cause.contains(OTHER_FRAME))
+        {
             true
         } else if cause.contains(OPEN_PAIR) {
             // Two bodies: one named, one the outcome is about.
@@ -131,6 +137,13 @@ mod tests {
         let refused = format!("mesh compilation refused: invalid geometry input: {ring}");
         assert!(explained(&three, &refused, &[]));
         assert!(!explained(&three, ring, &[]));
+        let moved = "`ifc-step:b.ifc` is not in the coordinate system of `ifc-step:a.ifc` (world frame moved by 1 m)";
+        assert!(explained(&three, moved, &[]));
+        assert!(!explained(
+            &three,
+            &moved.replace("not in", "not known to be in"),
+            &[]
+        ));
         assert!(explained(&three, OPEN_VOLUME, &[&one]));
         assert!(!explained(&one, OPEN_VOLUME, &[&three]));
         assert!(!explained(&one, OPEN_VOLUME, &[]));

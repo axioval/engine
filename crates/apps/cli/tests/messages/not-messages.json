@@ -50,6 +50,7 @@
   "Steht in Raum",
   "Verbindet Räume",
   "Wie weit jede Sonde von der Bauteilfläche aus reicht, in Metern.",
+  "` is not in the coordinate system of `",
   "` of ",
   "` value ",
   "a copy of the key differs from it or hashes otherwise",

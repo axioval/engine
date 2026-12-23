@@ -168,7 +168,11 @@ Keep this crate serializable and deterministic. It must not depend on a source f
   sort or drop deciding steps.
 - `causes.rs` groups what was not evaluated by cause, for every sink and
   host. Its counts add up to the report's outcomes: never drop or cap a group.
-  It knows no cause for model data itself; a host tells it.
+  It knows no cause for model data itself; a host tells it, and that never
+  splits a group. A cause is its English words without objects and figures:
+  never group by how a message is nested. An outcome open for other objects
+  finds their cause through the argument `because` (`wording::because_of`),
+  which changes no text.
 - `names.rs` holds what people call rules and objects (`Names`), handed to
   the sinks beside the report. Never put a name on `Report`, an outcome or
   `Object`: it is presentation, and a host may know a better one.

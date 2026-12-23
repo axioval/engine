@@ -846,8 +846,10 @@ pub(crate) fn assess(declared: &Declaration, prepared: Prepared<'_>) -> Assessed
                 (Some(open), _) => Err(open.clone()),
                 (None, true) => Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    "an outer element could not be measured, so whether this lies in none cannot be decided"
-                        .to_owned(),
+                    axioval_ir::wording::because_of(
+                        message!("an outer element could not be measured, so whether this lies in none cannot be decided"),
+                        &prepared.unmeasurable_counterparts,
+                    ),
                 )),
                 (None, false) => Ok((
                     message!("lies in no outer element: none shares {ratio:.4} of the smaller body's volume", ratio = declared.ratio),

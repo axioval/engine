@@ -10636,7 +10636,7 @@ fn a_clash_with_a_model_in_another_coordinate_system_is_not_evaluated() {
     assert_eq!(unmeasured.len(), 1, "{result:#}");
     assert!(
         unmeasured[0]["reason"].as_str().unwrap().contains(
-            "not in the coordinate system of `ifc-step:arch.ifc`: map offset moved by 1.0000 m"
+            "`ifc-step:struct.ifc` is not in the coordinate system of `ifc-step:arch.ifc` (map offset moved by 1.0000 m)"
         ),
         "{result:#}"
     );

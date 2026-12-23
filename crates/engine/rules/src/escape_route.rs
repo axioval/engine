@@ -3872,8 +3872,7 @@ impl Judge<'_, '_> {
                 common
             )
         };
-        checked.doubts.extend(doubts);
-        checked.doubts.push(incomplete(message!(
+        let longest = message!(
             "the longest travel to {goal} is {least} m walking{counted}, and {allows}",
             goal = escape.goal(),
             least = if most.is_finite() {
@@ -3883,7 +3882,18 @@ impl Judge<'_, '_> {
             },
             counted,
             allows
-        )));
+        );
+        let left_open = !doubts.is_empty();
+        checked.doubts.extend(doubts);
+        checked.doubts.dedup_by(|later, first| later.1 == first.1);
+        // The bound only says what is left open of it: one doubt.
+        match checked.doubts.pop_if(|_| left_open) {
+            Some((reason, open)) => {
+                let message = message!("{open}; {longest}", open, longest);
+                checked.doubts.push((reason, message));
+            }
+            None => checked.doubts.push(incomplete(longest)),
+        }
     }
 
     /// The bounds of the walk from one start (`door`, or the space's

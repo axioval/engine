@@ -16,6 +16,7 @@ use axioval_engine::{
     EffectReach, NotEvaluatedReason, ParameterDescriptor, Participant, PlanAreaServiceHandle,
     ProximityProjection, ProximityRequest, ProximityServiceHandle, RuleCapability, RuleContext,
 };
+use axioval_ir::wording::because_of;
 use axioval_ir::{Evidence, Object, ObjectId, PropertyValue, QuantityDimension};
 
 use crate::limits::longer;
@@ -272,10 +273,10 @@ pub(crate) struct Around<'s> {
     pub(crate) sources: &'s BTreeSet<ObjectId>,
     /// Blockers the selector picks.
     pub(crate) blockers: &'s BTreeSet<ObjectId>,
-    /// How many sources, and blockers, have an extent that cannot be read:
+    /// The sources, and blockers, whose extent cannot be read:
     /// they may reach, or block in, any element.
-    pub(crate) blind: usize,
-    pub(crate) blind_blockers: usize,
+    pub(crate) blind: &'s BTreeSet<ObjectId>,
+    pub(crate) blind_blockers: &'s BTreeSet<ObjectId>,
     /// Why sources whose range is not known may cover the element.
     pub(crate) rangeless: Vec<&'s str>,
     pub(crate) index: Option<&'s AccessIndex>,
@@ -423,16 +424,17 @@ impl Element<'_, '_> {
     fn request(&self) -> Result<Asked, Unavailable> {
         let own = &self.object.id;
         let mut notes = Vec::new();
-        if self.around.blind > 0 {
-            notes.push(message!(
+        if !self.around.blind.is_empty() {
+            let note = message!(
                 "{blind} source(s) have no readable {mode}, so they may cover it",
-                blind = self.around.blind,
+                blind = self.around.blind.len(),
                 mode = if self.setting.mode == Mode::Disc {
                     "placement"
                 } else {
                     "extent"
                 }
-            ));
+            );
+            notes.push(because_of(note, self.around.blind));
         }
         notes.extend(self.around.rangeless.iter().map(|&why| why.to_owned()));
         let mut sources = Vec::new();
@@ -468,7 +470,7 @@ impl Element<'_, '_> {
         .map_err(unavailable)?;
         let mut evidence = Vec::new();
         request = self.own_reach(request, &mut evidence)?;
-        let mut open = self.around.blind > 0 || !self.around.rangeless.is_empty();
+        let mut open = !self.around.blind.is_empty() || !self.around.rangeless.is_empty();
         if let Some(index) = self.around.index {
             let (joined, unknown) = index.connections(own);
             if !unknown.is_empty() {
@@ -561,7 +563,7 @@ impl Element<'_, '_> {
         if asked.open {
             upper = footprint.upper_square_metres();
         }
-        let lower = if self.around.blind_blockers == 0 {
+        let lower = if self.around.blind_blockers.is_empty() {
             lower
         } else {
             0.0
@@ -573,17 +575,18 @@ impl Element<'_, '_> {
         }
         evidence.extend(asked.evidence.iter().cloned());
         let mut notes = asked.notes.clone();
-        if self.around.blind_blockers > 0 {
-            notes.push(message!(
+        if !self.around.blind_blockers.is_empty() {
+            let note = message!(
                 "{blind_blockers} blocker(s) have no readable extent, so they may block it",
-                blind_blockers = self.around.blind_blockers
-            ));
+                blind_blockers = self.around.blind_blockers.len()
+            );
+            notes.push(because_of(note, self.around.blind_blockers));
         }
         let mut share = ratio((lower, upper), (area.lower, area.upper));
         // Of the measured footprint, what surely covers it whole does however
         // loosely its area is known.
         if self.setting.area.is_none()
-            && self.around.blind_blockers == 0
+            && self.around.blind_blockers.is_empty()
             && let Some(least) = measured.coverage.least_share()
         {
             share.0 = share.0.max(least);

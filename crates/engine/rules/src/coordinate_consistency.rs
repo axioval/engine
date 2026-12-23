@@ -99,7 +99,8 @@ pub enum CoordinateAspect {
 impl CoordinateAspect {
     /// Whether geometry stated in two sources' coordinates is in one frame
     /// only when this aspect agrees.
-    fn places_geometry(self) -> bool {
+    #[must_use]
+    pub fn places_geometry(self) -> bool {
         matches!(self, Self::WorldFrame | Self::MapConversion)
     }
 }

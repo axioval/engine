@@ -17,7 +17,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::wording::{
-    AUTHORED, Argument, Catalogue, Gaps, Locale, Message, Recording, UNCATALOGUED, Wording,
+    AUTHORED, Argument, BECAUSE, Catalogue, Gaps, Locale, Message, Recording, UNCATALOGUED, Wording,
 };
 use crate::{NotEvaluated, ObjectId, Report};
 
@@ -40,9 +40,10 @@ pub struct Cause {
     pub objects: usize,
     /// The rules they are of, by id as the report states it.
     pub rules: BTreeSet<String>,
-    /// Whether the host knows it for a fact about the model data, which its
-    /// author can put right. `false` says only that it is not known for one.
-    pub model_data: bool,
+    /// How many of the outcomes the host knows to be open for a fact about the
+    /// model data, which its author can put right. None says only that it is
+    /// not known for one.
+    pub model_data: usize,
     /// The index in [`Report::not_evaluated`] of the first outcome.
     pub first: usize,
 }
@@ -90,11 +91,12 @@ pub struct Words<'a> {
 
 /// What `report` did not evaluate, by cause: the one leaving the most
 /// outcomes open first, then the one leaving the most objects, then by text.
-/// `model_data` says what the host knows for a fact about the model data;
-/// causes it tells apart are listed apart.
+/// `model_data` says what the host knows for a fact about the model data; it
+/// marks a cause and never splits one.
 ///
-/// Without `words` a cause still counts by code where its outcomes carry a
-/// [`Wording`], but is told by the whole message of its first one.
+/// A cause is one by what it says in English: what differs only in objects,
+/// in numbers or in how its message is put together is one cause. Without
+/// `words` it is told, and grouped, by the whole message.
 #[must_use]
 pub fn causes(
     report: &Report,
@@ -102,43 +104,33 @@ pub fn causes(
     model_data: impl Fn(&Blame<'_>) -> bool,
 ) -> Vec<Cause> {
     let sources = sources(report);
-    let mut groups: BTreeMap<(Key, bool), Group<'_>> = BTreeMap::new();
+    let mut groups: BTreeMap<String, Group<'_>> = BTreeMap::new();
     for (index, outcome) in report.not_evaluated().iter().enumerate() {
         let wording = wording(outcome, words);
-        let message = wording.as_deref().and_then(message);
-        let (key, exact, blamed) = match &message {
-            Some(message) => {
-                let chain = chain(message, words.map(|words| words.catalogue));
-                let innermost = chain.last().copied().unwrap_or(message);
-                let messages: Vec<String> = words.map_or_else(
-                    || vec![outcome.message.clone()],
-                    |words| {
-                        chain
-                            .iter()
-                            .map(|message| words.text(message, Locale::En))
-                            .collect()
-                    },
-                );
-                let blame = Blame {
-                    outcome,
-                    cause: messages.last().map_or("", String::as_str),
-                    messages: &messages,
-                    objects: chain
-                        .iter()
-                        .rev()
-                        .map(|message| named(message))
-                        .find(|named| !named.is_empty())
-                        .unwrap_or_default(),
-                };
-                let blamed = model_data(&blame);
-                (
-                    Key::Message(blank(innermost, &sources)),
-                    Exact::Message(innermost.clone()),
-                    blamed,
-                )
+        let told = words.and_then(|words| {
+            let message = message(wording.as_deref()?)?;
+            let root = Roots {
+                words,
+                sources: &sources,
             }
+            .root(&message);
+            let messages: Vec<String> = root
+                .path
+                .iter()
+                .map(|message| words.text(message, Locale::En))
+                .collect();
+            let blamed = model_data(&Blame {
+                outcome,
+                cause: messages.last().map_or("", String::as_str),
+                messages: &messages,
+                objects: root.objects,
+            });
+            Some((root.key, root.path.last().copied()?.clone(), blamed))
+        });
+        let (key, exact, blamed) = match told {
+            Some((key, message, blamed)) => (key, Exact::Message(message), blamed),
             None => (
-                Key::Text(without_ids(&outcome.message, &sources)),
+                without_ids(&outcome.message, &sources),
                 Exact::Text(outcome.message.clone()),
                 model_data(&Blame {
                     outcome,
@@ -148,43 +140,48 @@ pub fn causes(
                 }),
             ),
         };
-        let group = groups.entry((key, blamed)).or_insert_with(|| Group {
-            exact: Some(exact.clone()),
+        let group = groups.entry(key).or_insert_with(|| Group {
+            stated: exact.clone(),
+            alike: true,
             outcomes: 0,
             objects: BTreeSet::new(),
             rules: BTreeSet::new(),
+            model_data: 0,
             first: index,
         });
-        if group.exact.as_ref() != Some(&exact) {
-            group.exact = None;
-        }
+        group.alike &= group.stated.text(words) == exact.text(words);
         group.outcomes += 1;
         group.objects.extend(outcome.scope.object());
         group.rules.insert(outcome.rule_id.to_string());
+        group.model_data += usize::from(blamed);
     }
     let mut causes: Vec<Cause> = groups
-        .into_iter()
-        .map(|((key, model_data), group)| {
+        .into_values()
+        .map(|group| {
             let first = &report.not_evaluated()[group.first];
-            let whole = || match group.exact {
-                Some(_) => first.shown_message().to_owned(),
-                None => without_ids(first.shown_message(), &sources),
-            };
-            let text = match (&group.exact, &key, words) {
-                (Some(Exact::Message(message)), _, Some(words))
-                | (None, Key::Message(message), Some(words)) => words.text(message, words.locale),
-                _ => whole(),
+            let (text, code) = match (group.stated, words) {
+                (Exact::Message(message), Some(words)) => {
+                    let text = if group.alike {
+                        words.text(&message, words.locale)
+                    } else {
+                        let roots = Roots {
+                            words,
+                            sources: &sources,
+                        };
+                        words.text(&roots.core(&message), words.locale)
+                    };
+                    (text, Some(message.code))
+                }
+                _ if group.alike => (first.shown_message().to_owned(), None),
+                _ => (without_ids(first.shown_message(), &sources), None),
             };
             Cause {
                 text,
-                code: match key {
-                    Key::Message(message) => Some(message.code),
-                    Key::Text(_) => None,
-                },
+                code,
                 outcomes: group.outcomes,
                 objects: group.objects.len(),
                 rules: group.rules,
-                model_data,
+                model_data: group.model_data,
                 first: group.first,
             }
         })
@@ -211,13 +208,6 @@ impl Words<'_> {
     }
 }
 
-/// What outcomes of one cause share.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Key {
-    Message(Message),
-    Text(String),
-}
-
 /// What an outcome's cause says exactly.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Exact {
@@ -225,12 +215,26 @@ enum Exact {
     Text(String),
 }
 
+impl Exact {
+    /// In English.
+    fn text(&self, words: Option<Words<'_>>) -> String {
+        match (self, words) {
+            (Self::Message(message), Some(words)) => words.text(message, Locale::En),
+            (Self::Message(message), None) => message.code.clone(),
+            (Self::Text(text), _) => text.clone(),
+        }
+    }
+}
+
 struct Group<'a> {
-    /// What every outcome so far says alike.
-    exact: Option<Exact>,
+    /// What the first outcome says.
+    stated: Exact,
+    /// Whether every outcome so far says just that.
+    alike: bool,
     outcomes: usize,
     objects: BTreeSet<&'a ObjectId>,
     rules: BTreeSet<String>,
+    model_data: usize,
     first: usize,
 }
 
@@ -259,74 +263,285 @@ fn message(wording: &Wording) -> Option<Message> {
 }
 
 /// Placeholders that hold why what stands before them is so.
-const WHY: [&str; 7] = [
-    "cause", "detail", "error", "message", "reason", "refusal", "why",
+const WHY: [&str; 12] = [
+    "cause",
+    "causes",
+    "detail",
+    "doubts",
+    "error",
+    "message",
+    "messages",
+    "reason",
+    "reasons",
+    "refusal",
+    "undecided",
+    "why",
 ];
 
-/// `message` and the messages it passes on, each the cause of the one before.
-fn chain<'a>(message: &'a Message, catalogue: Option<&Catalogue>) -> Vec<&'a Message> {
-    let mut chain = vec![message];
-    loop {
-        let message = chain[chain.len() - 1];
-        let pattern = catalogue.and_then(|catalogue| catalogue.english(&message.code));
-        let causes = message.arguments.iter().filter_map(|(name, argument)| {
-            let passed_on = WHY.contains(&name.as_str())
-                || pattern.is_some_and(|pattern| {
-                    pattern
-                        .split_once(&format!("{{{name}}}"))
-                        .is_some_and(|(before, after)| {
-                            (before.is_empty() || before.ends_with(": "))
-                                && (after.is_empty() || after.starts_with([';', '{']))
-                        })
-                });
-            let cause = only_message(argument, catalogue)?;
-            // One word is a value (`absent`), and what starts with a colon
-            // or a comma part of a sentence; neither is a cause.
-            let sentence = catalogue
-                .and_then(|catalogue| catalogue.english(&cause.code))
-                .is_none_or(|text| {
-                    text.starts_with('{')
-                        || text.contains(' ') && !text.starts_with([' ', ':', ';', ',', '('])
-                });
-            (passed_on && sentence).then_some(cause)
-        });
-        // Several causes are one of their own.
-        let Some(cause) = only(causes) else {
-            return chain;
+/// The cause of a message: the innermost message it passes on.
+struct Root<'a> {
+    /// The message, those that pass the cause on, and the cause last.
+    path: Vec<&'a Message>,
+    /// What the cause says in English, objects and numbers left out.
+    key: String,
+    /// The objects it names, or the nearest message around it that names any.
+    objects: BTreeSet<&'a ObjectId>,
+}
+
+/// Finds causes by the words of a catalogue.
+struct Roots<'c> {
+    words: Words<'c>,
+    sources: &'c [String],
+}
+
+impl Roots<'_> {
+    /// The cause of `message`. Several messages it passes on share theirs, as
+    /// a thousand obstacles out of the same model do; causes that differ stay
+    /// together a cause of their own.
+    fn root<'a>(&self, message: &'a Message) -> Root<'a> {
+        let own = || Root {
+            path: vec![message],
+            key: self.words.text(&self.core(message), Locale::En),
+            objects: named(message),
         };
-        chain.push(cause);
+        let mut roots = self
+            .passed_on(message)
+            .into_iter()
+            .map(|cause| self.root(cause));
+        let Some(mut first) = roots.next() else {
+            return own();
+        };
+        for root in roots {
+            if root.key != first.key {
+                return own();
+            }
+            first.objects.extend(root.objects);
+        }
+        if first.objects.is_empty() {
+            first.objects = named(message);
+        }
+        first.path.insert(0, message);
+        first
+    }
+
+    /// The messages `message` gives as why it is so; none where it gives none,
+    /// or something else beside them.
+    fn passed_on<'a>(&self, message: &'a Message) -> Vec<&'a Message> {
+        let sentences = |argument: &'a Argument| {
+            self.messages(argument).filter(|causes| {
+                !causes.is_empty() && causes.iter().all(|cause| self.is_sentence(cause))
+            })
+        };
+        // Why the objects it is open for cannot be measured, or that nobody
+        // knows of one.
+        if let Some(argument) = message.arguments.get(BECAUSE) {
+            return match argument {
+                Argument::List { items, .. }
+                    if items
+                        .iter()
+                        .all(|item| matches!(item, Argument::Message(_))) =>
+                {
+                    sentences(argument).unwrap_or_default()
+                }
+                _ => Vec::new(),
+            };
+        }
+        let pattern = self.words.catalogue.english(&message.code);
+        let after_colon = |name: &str| {
+            pattern.is_some_and(|pattern| {
+                pattern
+                    .split_once(&format!("{{{name}}}"))
+                    .is_some_and(|(before, after)| {
+                        (before.is_empty() || before.ends_with(": "))
+                            && (after.is_empty() || after.starts_with([';', '{']))
+                    })
+            })
+        };
+        let causes: Vec<&Message> = message
+            .arguments
+            .iter()
+            .filter(|(name, _)| WHY.contains(&name.as_str()) || after_colon(name))
+            .filter_map(|(_, argument)| sentences(argument))
+            .flatten()
+            .collect();
+        if !causes.is_empty() {
+            return causes;
+        }
+        // Said in passing: `0 to 6 m² of it are uncovered; 4 counterpart(s)
+        // have no readable extent`.
+        let mut blaming = Vec::new();
+        for argument in message.arguments.values() {
+            find_blaming(argument, &mut blaming);
+        }
+        blaming
+    }
+
+    /// What `message` says of its cause: [`ANY`] for each object and number,
+    /// and no remark that only states numbers (`, reaching 0.2 m in plan`),
+    /// which one outcome has and another has not.
+    fn core(&self, message: &Message) -> Message {
+        Message {
+            code: message.code.clone(),
+            arguments: message
+                .arguments
+                .iter()
+                .map(|(name, argument)| (name.clone(), self.blanked(argument)))
+                .collect(),
+        }
+    }
+
+    fn blanked(&self, argument: &Argument) -> Argument {
+        let text = |text: &str| Argument::Text {
+            text: text.to_owned(),
+        };
+        match argument {
+            argument if self.is_figure(argument) => text(ANY),
+            argument if self.is_remark(argument) => text(""),
+            Argument::Text { text: words } => text(&without_ids(words, self.sources)),
+            Argument::Quoted { text } => Argument::Quoted {
+                text: without_ids(text, self.sources),
+            },
+            Argument::Message(message) => Argument::Message(self.core(message)),
+            Argument::List { items, separator } => {
+                let mut items: Vec<Argument> = items
+                    .iter()
+                    .filter(|item| separator.is_empty() || !is_any(item))
+                    .map(|item| self.blanked(item))
+                    .collect();
+                if !separator.is_empty() {
+                    // Which of its causes comes first, or how often, says
+                    // nothing; parts of one sentence keep their order.
+                    items.sort();
+                    items.dedup();
+                }
+                Argument::List {
+                    items,
+                    separator: separator.clone(),
+                }
+            }
+            argument => argument.clone(),
+        }
+    }
+
+    /// Whether `argument` says only which object or how much, also as a bound
+    /// in words: `between 1 m and 2 m`, `at least 3`. `use 3` is a name.
+    fn is_figure(&self, argument: &Argument) -> bool {
+        // The words of a bound before its figure.
+        const BOUND: [&str; 10] = [
+            "about", "at", "least", "most", "between", "more", "than", "under", "up", "to",
+        ];
+        let Argument::Message(message) = argument else {
+            return is_any(argument);
+        };
+        let number = |argument: &Argument| match argument {
+            Argument::Number { .. } | Argument::Interval { .. } => true,
+            Argument::Message(_) => self.is_figure(argument),
+            _ => false,
+        };
+        !message.arguments.is_empty()
+            && message.arguments.values().all(number)
+            && self
+                .words
+                .catalogue
+                .english(&message.code)
+                .is_some_and(|pattern| {
+                    let mut words = pattern
+                        .split_whitespace()
+                        .skip_while(|word| BOUND.contains(word))
+                        .peekable();
+                    // Placeholders, their units and `and` or `to`.
+                    words.peek().is_some_and(|word| word.starts_with('{'))
+                        && words.all(|word| word.contains('{') || word.chars().count() <= 3)
+                })
+    }
+
+    /// Whether `argument` is a remark after a sentence that states nothing
+    /// but figures.
+    fn is_remark(&self, argument: &Argument) -> bool {
+        let Argument::Message(message) = argument else {
+            return false;
+        };
+        !message.arguments.is_empty()
+            && self
+                .words
+                .catalogue
+                .english(&message.code)
+                .is_some_and(|pattern| pattern.starts_with([',', ' ', '{']))
+            && message
+                .arguments
+                .values()
+                .all(|argument| self.is_figure(argument) || self.is_remark(argument))
+            && self.words.text(message, Locale::En).starts_with([',', ' '])
+    }
+
+    /// Whether `message` can stand as a cause. One word is a value (`absent`),
+    /// and what starts with a colon or a comma part of a sentence.
+    fn is_sentence(&self, message: &Message) -> bool {
+        self.words
+            .catalogue
+            .english(&message.code)
+            .is_none_or(|text| {
+                text.starts_with('{')
+                    || text.contains(' ') && !text.starts_with([' ', ':', ';', ',', '('])
+            })
+    }
+
+    /// The messages `argument` is or lists beside objects and numbers, and
+    /// nothing where it holds anything else. What starts with a colon
+    /// ([`Self::after_colon`]) stands for the messages it passes on, also where
+    /// it ends a sentence, as `no route is proven` and `: {causes}` do written
+    /// one after the other.
+    fn messages<'a>(&self, argument: &'a Argument) -> Option<Vec<&'a Message>> {
+        match argument {
+            Argument::Message(message) => match self.after_colon(message) {
+                Some(passed_on) => self.messages(passed_on),
+                None => Some(vec![message]),
+            },
+            Argument::List { items, separator } => {
+                let mut said = items.iter().filter(|item| !is_any(item));
+                if !separator.is_empty() || said.clone().count() == 1 {
+                    return said.try_fold(Vec::new(), |mut all, item| {
+                        all.extend(self.messages(item)?);
+                        Some(all)
+                    });
+                }
+                match items.last()? {
+                    Argument::Message(last) => self.messages(self.after_colon(last)?),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// The one argument of a message such as `: {why}`.
+    fn after_colon<'a>(&self, message: &'a Message) -> Option<&'a Argument> {
+        self.words
+            .catalogue
+            .english(&message.code)?
+            .starts_with(": {")
+            .then(|| only(message.arguments.values()))?
     }
 }
 
-/// The one message `argument` is or lists beside objects and numbers. What
-/// starts with a colon ([`after_colon`]) stands for the message it passes on,
-/// also where it ends a sentence, as `no route is proven` and `: {causes}` do
-/// written one after the other.
-fn only_message<'a>(argument: &'a Argument, catalogue: Option<&Catalogue>) -> Option<&'a Message> {
+/// The messages within `argument` that name objects to blame.
+fn find_blaming<'a>(argument: &'a Argument, found: &mut Vec<&'a Message>) {
     match argument {
-        Argument::Message(message) => match after_colon(message, catalogue) {
-            Some(passed_on) => only_message(passed_on, catalogue),
-            None => Some(message),
-        },
-        Argument::List { items, .. } => {
-            if let Some(item) = only(items.iter().filter(|item| !is_any(item))) {
-                return only_message(item, catalogue);
-            }
-            match items.last()? {
-                Argument::Message(last) => only_message(after_colon(last, catalogue)?, catalogue),
-                _ => None,
+        Argument::Message(message) if message.arguments.contains_key(BECAUSE) => {
+            found.push(message);
+        }
+        Argument::Message(message) => {
+            for argument in message.arguments.values() {
+                find_blaming(argument, found);
             }
         }
-        _ => None,
+        Argument::List { items, .. } => {
+            for item in items {
+                find_blaming(item, found);
+            }
+        }
+        _ => {}
     }
-}
-
-/// The one argument of a message such as `: {why}`.
-fn after_colon<'a>(message: &'a Message, catalogue: Option<&Catalogue>) -> Option<&'a Argument> {
-    catalogue?
-        .english(&message.code)?
-        .starts_with(": {")
-        .then(|| only(message.arguments.values()))?
 }
 
 /// The item of `items` where there is one alone.
@@ -363,51 +578,6 @@ fn named(message: &Message) -> BTreeSet<&ObjectId> {
         walk(argument, &mut named);
     }
     named
-}
-
-/// `message` with [`ANY`] for each object and number.
-fn blank(message: &Message, sources: &[String]) -> Message {
-    Message {
-        code: message.code.clone(),
-        arguments: message
-            .arguments
-            .iter()
-            .map(|(name, argument)| (name.clone(), blanked(argument, sources)))
-            .collect(),
-    }
-}
-
-fn blanked(argument: &Argument, sources: &[String]) -> Argument {
-    match argument {
-        argument if is_any(argument) => Argument::Text {
-            text: ANY.to_owned(),
-        },
-        Argument::Text { text } => Argument::Text {
-            text: without_ids(text, sources),
-        },
-        Argument::Quoted { text } => Argument::Quoted {
-            text: without_ids(text, sources),
-        },
-        Argument::Message(message) => Argument::Message(blank(message, sources)),
-        Argument::List { items, separator } => {
-            let mut items: Vec<Argument> = items
-                .iter()
-                .filter(|item| separator.is_empty() || !is_any(item))
-                .map(|item| blanked(item, sources))
-                .collect();
-            if !separator.is_empty() {
-                // Which of its causes comes first, or how often, says
-                // nothing; parts of one sentence keep their order.
-                items.sort();
-                items.dedup();
-            }
-            Argument::List {
-                items,
-                separator: separator.clone(),
-            }
-        }
-        argument => argument.clone(),
-    }
 }
 
 /// The sources the report names, as they stand before an object's own id in
@@ -517,6 +687,10 @@ mod tests {
             "body": "{object} has a body that was not measured: {reason}",
             "shapeless": "no shape representation", "absent": "absent",
             "states": "{object} states no limit: {found}",
+            "clash": "whether the overlap with {object} exceeds {limit} m cannot be decided{reach}{note}",
+            "reach": ", reaching {depth} in plan", "between": "between {low} m and {high} m",
+            "note": " (within {deviation} m)", "left": "{count} obstacle(s) may stand anywhere",
+            "view": "{share} of it is in view{notes}", "notes": "; {note}",
             "route": "no route to {object} is proven", "causes": ": {causes}", "value": "{value}",
             "kernel": "the kernel refused {object}{reason}"}"#,
         de: r#"{"apart": "das System von {object} liegt {distance} m vom ersten entfernt",
@@ -524,6 +698,10 @@ mod tests {
             "body": "{object} hat einen nicht gemessenen Körper: {reason}",
             "shapeless": "keine Formdarstellung", "absent": "nicht vorhanden",
             "states": "{object} gibt keinen Grenzwert an: {found}",
+            "clash": "ob die Überschneidung mit {object} {limit} m überschreitet, ist offen{reach}{note}",
+            "reach": ", im Grundriss {depth} tief", "between": "zwischen {low} m und {high} m",
+            "note": " (auf {deviation} m)", "left": "{count} Hindernisse können überall stehen",
+            "view": "{share} davon sind sichtbar{notes}", "notes": "; {note}",
             "route": "kein Weg nach {object} ist nachgewiesen", "causes": ": {causes}", "value": "{value}",
             "kernel": "der Rechenkern hat {object} abgelehnt{reason}"}"#,
     };
@@ -647,7 +825,7 @@ mod tests {
             english.iter().map(|cause| cause.first).collect::<Vec<_>>(),
             [0, 4, 8, 7]
         );
-        assert!(english[0].model_data && !english[1].model_data);
+        assert_eq!((english[0].model_data, english[1].model_data), (4, 0));
         let german = causes(&report, words(Locale::De), known);
         assert_eq!(
             told(&german),
@@ -678,11 +856,6 @@ mod tests {
         assert_eq!(
             untold.iter().map(|cause| cause.outcomes).sum::<usize>(),
             report.not_evaluated().len()
-        );
-        assert!(
-            untold
-                .iter()
-                .any(|cause| cause.code.as_deref() == Some("shapeless") && cause.outcomes == 3)
         );
     }
 
@@ -734,6 +907,121 @@ mod tests {
         );
     }
 
+    /// Objects that cannot be measured bring their own cause along, however
+    /// many stand behind one count; an object without one, or two causes,
+    /// leave the outcome a cause of its own.
+    #[test]
+    fn an_outcome_open_for_other_objects_counts_under_their_cause() {
+        use crate::wording::{because_of, note_cause};
+
+        let recording = Recording::start();
+        let catalogue = Catalogue::compile(&[FILES]).unwrap();
+        let shapeless = "no shape representation";
+        let moved = crate::message!(
+            "the frame of {object} lies {distance} m from the first",
+            object = object(90),
+            distance = 18.85
+        );
+        for n in 10..20 {
+            note_cause(&object(n), &moved);
+        }
+        note_cause(&object(20), shapeless);
+        let left = |count: u32, objects: &[u32]| {
+            let objects: Vec<ObjectId> = objects.iter().copied().map(object).collect();
+            because_of(
+                crate::message!("{count} obstacle(s) may stand anywhere", count),
+                &objects,
+            )
+        };
+        let view = |note: String| {
+            crate::message!(
+                "{share} of it is in view{notes}",
+                share = 0.5,
+                notes = crate::message!("; {note}", note)
+            )
+        };
+        let ten: Vec<u32> = (10..20).collect();
+        let report = report(vec![
+            ("one", object(1).into(), left(10, &ten)),
+            ("two", object(2).into(), view(left(1, &[11]))),
+            // Another cause among them, and nobody knows why.
+            ("one", object(3).into(), left(2, &[12, 20])),
+            ("one", object(4).into(), left(3, &[12, 30])),
+        ]);
+        let words = Words {
+            catalogue: &catalogue,
+            recording: Some(&recording),
+            locale: Locale::En,
+        };
+        let causes = causes(&report, Some(words), |blame| blame.cause.contains("18.85"));
+        assert_eq!(
+            told(&causes),
+            [
+                (
+                    "the frame of ifc-step:a 1.ifc/#90 lies 18.85 m from the first",
+                    2,
+                    2,
+                    2
+                ),
+                ("… obstacle(s) may stand anywhere", 2, 2, 1),
+            ]
+        );
+        assert_eq!((causes[0].model_data, causes[1].model_data), (2, 0));
+        // What an outcome is open for is stated to a host, too.
+        let wording = catalogue.word(&recording, &left(1, &[11]), None, &mut Gaps::default());
+        assert!(wording.arguments.contains_key(BECAUSE), "{wording:?}");
+        assert_eq!(wording.code, "left");
+    }
+
+    /// What differs in figures alone is one cause, however they are put and
+    /// whatever the host knows of either.
+    #[test]
+    fn a_cause_told_with_other_figures_is_one() {
+        let recording = Recording::start();
+        let catalogue = Catalogue::compile(&[FILES]).unwrap();
+        let clash = |n, reach: String, note: String| {
+            crate::message!(
+                "whether the overlap with {object} exceeds {limit} m cannot be decided{reach}{note}",
+                object = object(n),
+                limit = 0.1,
+                reach,
+                note
+            )
+        };
+        let reach = |depth: String| crate::message!(", reaching {depth} in plan", depth);
+        let between = crate::message!("between {low} m and {high} m", low = 1, high = 2);
+        let note = crate::message!(" (within {deviation} m)", deviation = 0.01);
+        let report = report(vec![
+            (
+                "clash",
+                object(1).into(),
+                clash(2, String::new(), String::new()),
+            ),
+            ("clash", object(2).into(), clash(3, reach(between), note)),
+            (
+                "clash",
+                object(3).into(),
+                clash(4, reach("0.3 m".to_owned()), String::new()),
+            ),
+        ]);
+        let words = Words {
+            catalogue: &catalogue,
+            recording: Some(&recording),
+            locale: Locale::De,
+        };
+        let causes = causes(&report, Some(words), |blame| blame.cause.contains("#2"));
+        assert_eq!(
+            told(&causes)[0],
+            (
+                "ob die Überschneidung mit … … m überschreitet, ist offen",
+                2,
+                2,
+                1
+            )
+        );
+        assert_eq!(causes[0].model_data, 1);
+    }
+
     #[test]
     fn a_report_nobody_noted_is_grouped_by_its_texts() {
         let of = |n| Scope::from(object(n));
@@ -751,7 +1039,7 @@ mod tests {
                 ("no concept #a", 1, 1, 1)
             ]
         );
-        assert!(causes[0].code.is_none() && causes[1].model_data);
+        assert!(causes[0].code.is_none() && causes[1].model_data == 1);
         // Causes that miss an outcome are not shown.
         assert_eq!(accounted(&report, &causes), causes);
         assert_eq!(accounted(&report, &causes[..1]).len(), 2);

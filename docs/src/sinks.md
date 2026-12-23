@@ -525,13 +525,20 @@ every sink and host alike:
 - An outcome counts under the innermost message its own passes on, by its code.
   `#7 has a body that was not measured: no shape representation` counts under
   `no shape representation`, whichever rule and object it left open.
-- Objects and numbers do not tell causes apart; `…` stands for one that
-  differs.
+- Objects, numbers and how a message is put together do not tell causes
+  apart; `…` stands for an object or number that differs.
+- An outcome open for objects that cannot be measured counts under why they
+  cannot be, also where its message only counts them (`10 obstacle(s) have no
+  readable extent`): the message carries their reasons as the argument
+  `because`. Objects with different reasons leave the outcome a cause of its
+  own.
 - An outcome whose text nobody noted counts by the text, ids and numbers taken
   out.
-- A cause the host knows for a fact about the model data is marked as such.
+- A cause the host knows for a fact about the model data is marked as such,
+  with how many of its outcomes where it is not all.
   `axioval_host_ifc_axiolid::ModelDataCauses` knows a product without a shape
-  representation, geometry invalid as written, a body authored open.
+  representation, geometry invalid as written, a body authored open, a model in
+  another coordinate system than the first.
 - The counts add up to the outcomes that were not evaluated. A sink given
   causes that miss one sums up the report itself.
 

@@ -101,6 +101,20 @@ All notable changes are documented here. This project follows Semantic Versionin
   than a cell holds is cut and says so, where it failed the whole workbook
   before. **Breaking:** struct literals of the sinks' `Options` name `cited`
   ([#577](https://github.com/axioval/engine/issues/577)).
+- The causes of what was not evaluated name the model that is off and stand in
+  one row each. A model whose coordinate system differs from the first one's is
+  named with it and the distance, `` `ifc-step:mep.ifc` is not in the coordinate
+  system of `ifc-step:arc.ifc` (world frame moved by 18.8507 m) ``, and marked as
+  model data; the reason its objects are unmeasured for reads so too. An
+  outcome open for objects that cannot be measured, a counterpart's extent, ten
+  obstacles, the slabs around a space, counts under why they cannot be; where
+  they have several causes it stays one of its own. What differs only in
+  objects, numbers or how its message is put together is one cause, and
+  whether it is model data no longer splits it: a cause open partly for the
+  model data says how many of its outcomes are. New for hosts:
+  `wording::note_cause` and `because_of`, and the argument `because`
+  (`wording::BECAUSE`) of a message left open for other objects
+  ([#578](https://github.com/axioval/engine/issues/578)).
 - An object added to a revision or deleted from it no longer has every
   placement, clearance and circulation search measured again, only
   those it is near ([#549](https://github.com/axioval/engine/issues/549)).
@@ -264,6 +278,9 @@ All notable changes are documented here. This project follows Semantic Versionin
   `shelf_clear_height`, `door_clear_width`, `door_clear_height`,
   `light_area`, `light_size`, `light_step` and `guard_surfaces`, and eight
   member lists, validated and were then not evaluated on every object.
+  **Breaking** for rule sets: one asking for such a value without any of its
+  alternatives, `door_clear_height` without `stated` or `overall`, say, is
+  refused when it is compiled; before, it was accepted and judged nothing.
   **Breaking** for code matching `MeasuredError` exhaustively: it has a new
   variant, `MissingOneOf`
   ([#528](https://github.com/axioval/engine/issues/528)).

@@ -1,7 +1,7 @@
 //! Parking bays: their size along their own axes, their orientation to the
 //! aisle and the obstructions allowed at their ends and sides.
 
-use axioval_ir::wording::Listed as _;
+use axioval_ir::wording::{Listed as _, because_of};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
@@ -1127,7 +1127,12 @@ impl Bay<'_, '_> {
         let mut unknown: Vec<String> = aisles
             .blind
             .iter()
-            .map(|aisle| message!("{aisle} has no readable extent and may be near", aisle))
+            .map(|aisle| {
+                because_of(
+                    message!("{aisle} has no readable extent and may be near", aisle),
+                    [aisle],
+                )
+            })
             .collect();
         let mut evidence = vec![own.evidence().clone()];
         let mut seen = Vec::new();
@@ -1238,9 +1243,9 @@ impl Bay<'_, '_> {
         for blind in &references.blind {
             if blind != self.id() {
                 open = true;
-                reasons.push(message!(
-                    "{blind} has no readable extent and may be near",
-                    blind
+                reasons.push(because_of(
+                    message!("{blind} has no readable extent and may be near", blind),
+                    [blind],
                 ));
             }
         }
@@ -1374,9 +1379,12 @@ impl Bay<'_, '_> {
         let mut unplaced = blind;
         let mut unknown = Vec::new();
         if blind > 0 {
-            unknown.push(message!(
-                "{blind} obstacle(s) have no readable extent and may stand anywhere",
-                blind
+            unknown.push(because_of(
+                message!(
+                    "{blind} obstacle(s) have no readable extent and may stand anywhere",
+                    blind
+                ),
+                &obstacles.blind,
             ));
         }
         let mut evidence = Vec::new();

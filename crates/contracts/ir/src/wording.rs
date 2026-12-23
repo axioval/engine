@@ -304,6 +304,8 @@ pub enum Raw {
     Known(Argument),
     /// An object by its local id alone ([`LocalId`]).
     Local(ObjectId),
+    /// Why each of these objects cannot be measured ([`because_of`]).
+    Causes(BTreeSet<ObjectId>),
     /// A text that may be a message itself, looked up when a report is
     /// worded.
     Loose(String),
@@ -317,6 +319,7 @@ impl Raw {
         match self {
             Self::Known(argument) => simple(argument, Locale::En),
             Self::Local(object) => object.local_id.clone(),
+            Self::Causes(_) => String::new(),
             Self::Loose(text) | Self::Foreign(text) => text.clone(),
             Self::List(items, separator) => items
                 .iter()
@@ -364,6 +367,40 @@ impl<T: Display + ?Sized> ByDisplay for Probe<'_, T> {
             Raw::Loose(text)
         }
     }
+}
+
+/// The argument of a message that names what is to blame for it, beside those
+/// its text shows: the causes of the objects [`because_of`] states.
+pub const BECAUSE: &str = "because";
+
+/// Notes why `object` cannot be measured, once for whatever is left open for
+/// it: a message that says only that it is ([`because_of`]) then carries
+/// `reason`, itself a message.
+pub fn note_cause(object: &ObjectId, reason: &str) {
+    if recording() {
+        note(
+            cause_key(object),
+            Note::Value(Raw::Loose(reason.to_owned())),
+        );
+    }
+}
+
+/// No text a report states starts with a NUL.
+fn cause_key(object: &ObjectId) -> String {
+    format!("\0{}", written(object))
+}
+
+/// `text`, a message just worded, noted as left open because of `objects`: a
+/// reader of its [`Wording`] finds under [`BECAUSE`] why each of them cannot
+/// be measured ([`note_cause`]), each reason once, and an object nobody
+/// knows a reason of as itself. The text stays as it is.
+#[must_use]
+pub fn because_of<'a>(text: String, objects: impl IntoIterator<Item = &'a ObjectId>) -> String {
+    if recording() {
+        let objects = objects.into_iter().cloned().collect();
+        note(text.clone(), Note::Because(objects));
+    }
+    text
 }
 
 /// Whether `T` is an error of a library, by its name: its text is that
@@ -743,9 +780,37 @@ enum Note {
     Locator(String, Vec<(String, Raw)>),
     /// By a rule's author.
     Authored,
+    /// Objects to blame for a message noted before ([`because_of`]), kept as
+    /// its argument [`BECAUSE`] and never by itself.
+    Because(BTreeSet<ObjectId>),
 }
 
 impl Note {
+    /// Takes out the objects the note blames for its message.
+    fn take_blamed(&mut self) -> BTreeSet<ObjectId> {
+        match self {
+            Self::Because(objects) => std::mem::take(objects),
+            Self::Pattern(_, arguments) => arguments
+                .iter()
+                .position(|(name, _)| name == BECAUSE)
+                .map(|at| arguments.remove(at))
+                .and_then(|(_, raw)| match raw {
+                    Raw::Causes(objects) => Some(objects),
+                    _ => None,
+                })
+                .unwrap_or_default(),
+            _ => BTreeSet::new(),
+        }
+    }
+
+    fn blame(&mut self, objects: BTreeSet<ObjectId>) {
+        if let Self::Pattern(_, arguments) = self
+            && !objects.is_empty()
+        {
+            arguments.push((BECAUSE.to_owned(), Raw::Causes(objects)));
+        }
+    }
+
     /// Which of two notes of one text is kept, whichever came first: a
     /// value, else the pattern stating most of the text itself, so what a
     /// report says never depends on the order threads word in.
@@ -758,6 +823,7 @@ impl Note {
             ),
             Self::Authored => (2, 0),
             Self::Locator(..) => (3, 0),
+            Self::Because(_) => (4, 0),
         };
         match rank(self).cmp(&rank(other)) {
             std::cmp::Ordering::Less => true,
@@ -797,16 +863,25 @@ fn note(text: String, new: Note) {
     }
 }
 
-/// Holds `new` for `text`, unless the note held for it precedes it.
+/// Holds `new` for `text`, unless the note held for it precedes it. Whatever
+/// objects either blames for the message stay with it, so one text worded
+/// for different objects names them all.
 fn hold(notes: &mut HashMap<String, Note>, text: String, new: Note) {
     match notes.entry(text) {
         std::collections::hash_map::Entry::Vacant(entry) => {
-            entry.insert(new);
-        }
-        std::collections::hash_map::Entry::Occupied(mut entry) => {
-            if new.precedes(entry.get()) {
+            if !matches!(new, Note::Because(_)) {
                 entry.insert(new);
             }
+        }
+        std::collections::hash_map::Entry::Occupied(mut entry) => {
+            let held = entry.get_mut();
+            let (mut new, mut blamed) = (new, BTreeSet::new());
+            blamed.append(&mut new.take_blamed());
+            blamed.append(&mut held.take_blamed());
+            if new.precedes(held) {
+                *held = new;
+            }
+            held.blame(blamed);
         }
     }
 }
@@ -849,7 +924,7 @@ impl Noted {
                     open.push(text);
                 }
                 Raw::List(items, _) => items.iter().for_each(|item| named(item, open)),
-                Raw::Known(_) | Raw::Local(_) => {}
+                Raw::Known(_) | Raw::Local(_) | Raw::Causes(_) => {}
             }
         }
         let mut of = HashMap::new();
@@ -870,7 +945,7 @@ impl Noted {
                             named(raw, &mut open);
                         }
                     }
-                    Note::Authored => {}
+                    Note::Authored | Note::Because(_) => {}
                 }
             }
         }
@@ -925,6 +1000,7 @@ impl Noted {
                     (text, Some(Note::Locator(pattern.clone(), arguments)))
                 })
             }
+            Some(Note::Because(_)) => None,
             Some(Note::Authored) => to
                 .keeps(text)
                 .then(|| (text.to_owned(), Some(Note::Authored))),
@@ -964,6 +1040,12 @@ impl Noted {
                 object: to.object(object)?,
             }),
             Raw::Local(object) => Raw::Local(to.object(object)?),
+            Raw::Causes(objects) => Raw::Causes(
+                objects
+                    .iter()
+                    .map(|object| to.object(object))
+                    .collect::<Option<_>>()?,
+            ),
             Raw::Known(argument) => {
                 if !to.keeps(&simple(argument, Locale::En)) {
                     return None;
@@ -1548,6 +1630,33 @@ impl Catalogue {
         }
     }
 
+    /// Why each of `objects` cannot be measured, each reason once, and the
+    /// first one without a known reason.
+    fn causes(&self, notes: &Notes, objects: &BTreeSet<ObjectId>, gaps: &mut Gaps) -> Argument {
+        let mut reasons = BTreeSet::new();
+        let mut unknown = None;
+        for object in objects {
+            match notes.get(&cause_key(object)) {
+                Some(Note::Value(Raw::Loose(reason))) => {
+                    reasons.insert(reason.as_str());
+                }
+                _ => {
+                    unknown.get_or_insert(object);
+                }
+            }
+        }
+        Argument::List {
+            items: reasons
+                .into_iter()
+                .map(|reason| self.look_up(notes, reason, usize::MAX, gaps))
+                .chain(unknown.map(|object| Argument::Object {
+                    object: object.clone(),
+                }))
+                .collect(),
+            separator: "; ".to_owned(),
+        }
+    }
+
     /// `text`, a part of a text of `within` bytes: a part is always the
     /// shorter, so looking up ends.
     fn look_up(&self, notes: &Notes, text: &str, within: usize, gaps: &mut Gaps) -> Argument {
@@ -1569,7 +1678,7 @@ impl Catalogue {
                     gaps.uncatalogued.insert(pattern.clone());
                 }
                 // A constant of the catalogue may stand there too.
-                Some(Note::Authored | Note::Locator(..)) | None => {}
+                Some(Note::Authored | Note::Locator(..) | Note::Because(_)) | None => {}
             }
         }
         // A constant text needs no note.
@@ -1586,6 +1695,7 @@ impl Catalogue {
 
     fn raw(&self, notes: &Notes, raw: &Raw, within: usize, gaps: &mut Gaps) -> Argument {
         match raw {
+            Raw::Causes(objects) => self.causes(notes, objects, gaps),
             Raw::Known(argument) => argument.clone(),
             Raw::Local(object) => Argument::Text {
                 text: object.local_id.clone(),

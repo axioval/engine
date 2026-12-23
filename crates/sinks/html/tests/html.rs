@@ -564,7 +564,7 @@ fn hostile_text_stays_text_everywhere() {
             outcomes: 1,
             objects: 1,
             rules: ["evil".to_owned()].into(),
-            model_data: true,
+            model_data: 1,
             first: 0,
         }],
         cited: 20,
@@ -805,7 +805,7 @@ fn what_was_not_evaluated_is_summed_up_by_cause_ahead_of_its_list() {
         outcomes,
         objects: 2,
         rules: ["walls".to_owned()].into(),
-        model_data: true,
+        model_data: outcomes,
         first: 1,
     };
     let german = Options {

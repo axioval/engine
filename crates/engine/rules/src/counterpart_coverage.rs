@@ -17,6 +17,7 @@ use axioval_engine::{
     ProximityServiceHandle, RuleCapability, RuleContext, VerticalExtent, VerticalExtentError,
     VerticalExtentServiceHandle,
 };
+use axioval_ir::wording::because_of;
 use axioval_ir::{Evidence, Object, ObjectId};
 
 use crate::near::Candidates;
@@ -303,13 +304,14 @@ impl Subject<'_, '_> {
                 )
             })
         });
-        let blind = self.counterparts.candidates.blind.len();
-        if blind > 0 {
-            cover.unread += blind;
-            cover.unknown.push(message!(
+        let blind = &self.counterparts.candidates.blind;
+        if !blind.is_empty() {
+            cover.unread += blind.len();
+            let unknown = message!(
                 "{blind} counterpart(s) have no readable extent, so they may cover it",
-                blind
-            ));
+                blind = blind.len()
+            );
+            cover.unknown.push(because_of(unknown, blind));
         }
         let near = self
             .counterparts
@@ -499,13 +501,14 @@ impl Subject<'_, '_> {
             axes: Vec::new(),
             evidence: Vec::new(),
         };
-        let blind = found.candidates.blind.len();
-        if blind > 0 {
-            cover.unread += blind;
-            cover.unknown.push(message!(
+        let blind = &found.candidates.blind;
+        if !blind.is_empty() {
+            cover.unread += blind.len();
+            let unknown = message!(
                 "{blind} counterpart(s) have no readable extent, so they may cover it",
-                blind
-            ));
+                blind = blind.len()
+            );
+            cover.unknown.push(because_of(unknown, blind));
         }
         let near = found
             .near

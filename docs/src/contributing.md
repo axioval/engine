@@ -129,6 +129,12 @@ instead, so the code stays. A literal of several words that is no message
 (an evidence locator, a cache key) goes into
 `crates/apps/cli/tests/messages/not-messages.json`.
 
+A message that leaves an outcome open because other objects cannot be
+measured says so with `wording::because_of(message!(…), objects)`: the text
+stays as it is, and the outcome counts under why those objects cannot be
+measured. Why they cannot be is noted by the geometry host
+(`wording::note_cause`).
+
 In `axioval-ids` and the command line, most literals are no message (usage
 errors, file formats, generated definitions). There only a `message!` needs
 an entry, the script leaves the files alone, and a constant text that a

@@ -1128,7 +1128,10 @@ fn unmeasurable(
                 in_scope,
                 measured: Err((
                     NotEvaluatedReason::IncompleteEvidence,
-                    message!("the extent of counterpart {counterpart} could not be read, so its distance is unknown", counterpart),
+                    axioval_ir::wording::because_of(
+                        message!("the extent of counterpart {counterpart} could not be read, so its distance is unknown", counterpart),
+                        [counterpart],
+                    ),
                 )),
             })
         })

@@ -82,6 +82,17 @@ pub const NOT_RUN_LEGEND: &str =
 pub const SUPERSEDED_LEGEND: &str = "These objects were not evaluated on their own: each was declared superseded by the object evaluated in its place.";
 pub const TABLES_LEGEND: &str = "A shaded value <em>a – b</em> is known only to lie between its bounds; <em>not evaluated</em> was not measured, and the rule's not-evaluated outcomes say why.";
 
+/// Whether a cause's `outcomes` are open for the model data: all, some or,
+/// as far as is known, none.
+pub fn model_data(locale: Locale, known: usize, outcomes: usize) -> String {
+    match (locale, known) {
+        (_, 0) => String::new(),
+        (_, _) if known == outcomes => say(locale, YES).to_owned(),
+        (Locale::En, _) => format!("{known} of {outcomes}"),
+        (Locale::De, _) => format!("{known} von {outcomes}"),
+    }
+}
+
 /// How many cited objects or pieces of evidence are not listed, and how many
 /// of them are not exact.
 pub fn more(locale: Locale, more: usize, inexact: usize) -> String {

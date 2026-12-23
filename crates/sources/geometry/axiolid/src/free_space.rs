@@ -654,8 +654,10 @@ impl Measuring {
     /// bounds nothing refuses.
     ///
     /// With `taken`, each obstacle that may occupy anything near the scope
-    /// is also kept apart there, with what it may and what it surely
-    /// occupies ([`Taken`]), for [`FreeSpaceService::measure_free_floor`].
+    /// is kept apart there, with what it may and what it surely occupies
+    /// ([`Taken`]), for [`FreeSpaceService::measure_free_floor`], and the
+    /// scene holds no obstacle: that measurement reads them united from the
+    /// check's own scene.
     ///
     /// The bracketing morphology runs in `mode` (#438): exactly, as every
     /// request is answered, or in the overlay's fast mode for a scene of
@@ -819,6 +821,13 @@ impl Measuring {
         let mut sure_rings = Vec::new();
         let mut possible = Region::empty();
         let mut certain = Region::empty();
+        let apart = taken.is_some();
+        let unite = |all: &mut Region, one: &Region| -> Result<(), FreeSpaceError> {
+            if !apart {
+                *all = all.union(one, tolerance).map_err(region_error)?;
+            }
+            Ok(())
+        };
         // A band footprint as a region in the local frame, around the
         // strips the overlay cannot hold (`around`) or inside them
         // (`placement::bracketed_rings`).
@@ -920,7 +929,7 @@ impl Measuring {
                         .map_err(region_error)?;
                 }
                 bounded.push(obstacle.clone());
-                possible = possible.union(&may, tolerance).map_err(region_error)?;
+                unite(&mut possible, &may)?;
                 if let Some(taken) = taken.as_mut() {
                     taken.push(Taken {
                         object: obstacle.clone(),
@@ -985,9 +994,9 @@ impl Measuring {
                     surely = core.unwrap_or_else(Region::empty);
                 }
                 bounded.push(obstacle.clone());
-                possible = possible.union(&may, tolerance).map_err(region_error)?;
+                unite(&mut possible, &may)?;
                 if !surely.is_empty() {
-                    certain = certain.union(&surely, tolerance).map_err(region_error)?;
+                    unite(&mut certain, &surely)?;
                 }
                 if let Some(taken) = taken.as_mut() {
                     taken.push(Taken {
@@ -1030,9 +1039,10 @@ impl Measuring {
                         possible: placement::union(&may, tolerance)?,
                         sure: placement::union(&surely, tolerance)?,
                     });
+                } else {
+                    exact_rings.extend(may);
+                    sure_rings.extend(surely);
                 }
-                exact_rings.extend(may);
-                sure_rings.extend(surely);
                 continue;
             }
             let bounds = self
@@ -1053,7 +1063,7 @@ impl Measuring {
                 .dilate_outer_with(d, tolerance, mode)
                 .map(noted)
                 .map_err(region_error)?;
-            possible = possible.union(&grown, tolerance).map_err(region_error)?;
+            unite(&mut possible, &grown)?;
             // A column of height 2d a deviation above the band's surest
             // bottom, so a body standing on the floor is entered from its
             // side only; its centre lies in the band however the floor lies.
@@ -1071,7 +1081,7 @@ impl Measuring {
                         .erode_inner_with(d, tolerance, mode)
                         .map(noted)
                         .map_err(region_error)?;
-                    certain = certain.union(&surely, tolerance).map_err(region_error)?;
+                    unite(&mut certain, &surely)?;
                 }
             }
             if let Some(taken) = taken.as_mut() {
@@ -1094,6 +1104,9 @@ impl Measuring {
         }
         let (inner, outer) = swept_rings(swept, floor, high);
         let with = |mut rings: Vec<Ring>, sectors: Vec<Ring>, bracket: Region| {
+            if apart {
+                return Ok(Region::empty());
+            }
             rings.extend(sectors);
             let region = placement::union(&rings, tolerance)?;
             if bracket.is_empty() {
@@ -1749,8 +1762,11 @@ impl FreeSpaceService for AxiolidFreeSpaceService {
         request: &PlacementRequest,
     ) -> Result<FreeFloorEvidence, FreeSpaceError> {
         let tolerance = tolerance()?;
+        // The scene the searches of this floor read, and what each obstacle
+        // takes of it.
+        let (scene, _, _) = self.placement_scene(request, tolerance)?;
         let mut taken = Vec::new();
-        let (scene, _, _) = self.over.floor_scene(
+        self.over.floor_scene(
             request.scope(),
             request.merged_scopes(),
             request.obstacles(),

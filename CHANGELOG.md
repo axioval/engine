@@ -299,6 +299,9 @@ All notable changes are documented here. This project follows Semantic Versionin
   body shared by several of its triangles is tried once for the depth it
   reaches into another. What each item shares with a body of one solid gives
   both the volume shared and the volume outside. No outcome changes.
+- The free floor named beside a failed placement reads its obstacles united
+  from the scene that was searched, where it united them again. No outcome
+  changes.
 - A slope, an angle or a ratio carries the rounding of the lengths it was
   computed from instead of a share of its value. With coordinates written to
   nine decimals, `ramp-geometry` reported runs drawn exactly at a

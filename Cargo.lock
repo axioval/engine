@@ -229,9 +229,9 @@ dependencies = [
 
 [[package]]
 name = "axiolid-evaluate"
-version = "0.3.24"
+version = "0.3.25"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5f5d1653cd4f84e8b4dfe0925fe2c1ebe11db236aca204a7836c9b6230e3a44a"
+checksum = "c90f33848480468da6136433fbbeac1870cfe7122b1d87b723670692545287fd"
 dependencies = [
  "axiolid-contracts",
  "axiolid-core",
@@ -299,9 +299,9 @@ dependencies = [
 
 [[package]]
 name = "axiolid-inspect"
-version = "0.3.10"
+version = "0.3.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ed46b8b8318819f0511926ef016e4cca5b38a5e475d212c4e3c3e42ad35f6526"
+checksum = "28b127c13cade0c8b02a97ea4edec574de28a342b3d99ee49083428e874e9a4f"
 dependencies = [
  "axiolid-core",
  "axiolid-exact",
@@ -324,16 +324,18 @@ dependencies = [
 
 [[package]]
 name = "axiolid-measure"
-version = "0.3.15"
+version = "0.3.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "93a289985cfd370633a30ceda3968a40d97717f70c7506dfe03cb7994b18a532"
+checksum = "0d75e9af82e35ebb01e74080c6a50706cca968fbd85fb3516c6c4c30e7984eda"
 dependencies = [
  "axiolid-brep",
  "axiolid-core",
  "axiolid-curve",
  "axiolid-evaluate",
+ "axiolid-guarantees",
  "axiolid-mesh",
  "axiolid-overlay 0.4.3",
+ "axiolid-predicates",
  "axiolid-surface",
  "axiolid-topology",
 ]
@@ -375,9 +377,9 @@ dependencies = [
 
 [[package]]
 name = "axiolid-mesh-compile"
-version = "0.3.53"
+version = "0.3.54"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c8e1a90bb41fe9fa4f61a2887c6e76faa50a3f67295feafe6072d35dcdaac74e"
+checksum = "1991e27760229352e1dc85ecfb9d1e3be9c5e3cda66ba89f3a3b47db2ab28b7f"
 dependencies = [
  "axiolid-brep",
  "axiolid-brep-boolean",
@@ -681,7 +683,6 @@ dependencies = [
  "axiolid-mesh-compile-contract",
  "axiolid-model",
  "axiolid-overlay 0.4.3",
- "axiolid-predicates",
  "axiolid-primitive",
  "axiolid-profile",
  "axiolid-ray-mesh",

@@ -35,7 +35,6 @@ axiolid-measure = { workspace = true, features = ["exact"] }
 axiolid-model.workspace = true
 axiolid-overlay.workspace = true
 axiolid-profile.workspace = true
-axiolid-predicates.workspace = true
 axiolid-ray-mesh.workspace = true
 axiolid-route.workspace = true
 axiolid-spatial.workspace = true

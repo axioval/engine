@@ -274,9 +274,15 @@ All notable changes are documented here. This project follows Semantic Versionin
 - Turned bodies whose faces lie in one plane, such as two walls in line with a
   gap between them, are as far apart as the gap. The kernel's triangle
   distance could take such faces for crossing and measure 0 m, a false finding
-  for a minimum distance, a clearance or a contact. A zero counts now only
-  where the triangles meet by exact orientation signs, until
-  [axiolid/kernel#517](https://github.com/axiolid/kernel/issues/517) ships.
+  for a minimum distance, a clearance or a contact. Since axiolid-measure
+  0.3.16 a zero counts only where the triangles meet by exact orientation
+  signs ([axiolid/kernel#517](https://github.com/axiolid/kernel/issues/517)).
+- Bodies and measurements depend less on how a model is turned and where it
+  stands: a hole tangent to a flange or a door flush with its wall is cut in
+  the body's own frame (axiolid-mesh-compile 0.3.54, axiolid/kernel#458,
+  axiolid/kernel#504), and curved bodies' overlap in plan is decided at site
+  coordinates as at the origin (axiolid-measure 0.3.16, axiolid/kernel#440).
+  Meshes cut by turned openings differ in their last bits.
 - `space-distance` with `measure: walking`, `escape-route`, walked `distance`
   values and `component-visibility` start from a centre known only within a
   rounding bound, where they left the object open as "known only within 0 m":

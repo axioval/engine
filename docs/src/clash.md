@@ -364,10 +364,10 @@ primitives:
   separation gives its [witness](#where-a-pair-meets), the kernel's closest
   points on those two triangles, in the same pass; a pair including a
   zero-area triangle, measured as its edges, leaves the witness out.
-  A crossing the kernel reports at exactly zero counts only where an edge of
-  one triangle surely pierces the other, by exact orientation signs: turned
-  faces flush with one another and apart in their plane read as touching
-  otherwise (axiolid/kernel#517).
+  Whether an edge of one triangle pierces the other is decided by exact
+  orientation signs since axiolid-measure 0.3.16 (axiolid/kernel#517), so
+  turned faces flush with one another and apart in their plane do not read
+  as touching.
 - **Plan overlap** intersects the projected, uniformly oriented triangle soups
   with `axiolid-overlay`. The overlay refuses a whole input over one ring
   with two corners within its tolerance or an area within its square, and

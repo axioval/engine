@@ -1363,10 +1363,9 @@ pieces' borders cross, visits cells breadth first, leaves out pieces that
 cannot lie between, and reads each blocker once for all targets of one eye
 (`SightService::survey_sights`). Over 20,000
 invented scenes it sees what the kernel sees, and no sampled ray reaches a
-target it finds hidden. In one thing it is stricter: the kernel
-(axiolid-inspect 0.3.10, axiolid/kernel#518) takes a target past the plane of
-any visible face of a convex blocker as behind it, so where it found no ray to
-the target a box behind it could hide it. Here it must be behind all of them.
+target it finds hidden. A target counts as behind a convex blocker only when
+it is behind every face turned to the eye, as in the kernel since
+axiolid-inspect 0.3.11 (axiolid/kernel#518).
 
 **Exit separation** measured every pair of a space's exits afresh in every
 space reaching them. Each pair united both footprints again for a span

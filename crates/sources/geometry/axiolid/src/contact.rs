@@ -29,12 +29,11 @@
 //! distance is positive but no more than both bodies' rounding, or a
 //! counterpart misses the requested side by no more than that.
 
-use axiolid_measure::surface_properties;
+use axiolid_measure::{closest_points_on_triangles, surface_properties};
 use axiolid_mesh::TriMesh;
 use axioval_engine::{ContactError, ContactEvidence, ContactRequest, ContactService, ContactSide};
 use axioval_ir::{Evidence, ObjectId};
 
-use crate::false_crossing::closest_points_on_triangles;
 use crate::geometry::{AxiolidGeometry, Triangle, triangles};
 use crate::plan_area::{band, rounded, settled_overlap};
 use crate::planar::{PlanarRefusal, measured_overlap_area};

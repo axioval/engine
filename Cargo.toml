@@ -99,13 +99,17 @@ axiolid-brep = "0.3.3"
 # 0.3.19 builds the new `SolidOperation::BoundedHalfSpaceAlongZ` (#321).
 axiolid-construct = "0.4.1"
 axiolid-core = "0.3.0"
-axiolid-inspect = "0.3.6"
+# 0.3.10 answers a false `Hidden` behind a convex blocker (axiolid/kernel#518);
+# 0.3.11 fixes it.
+axiolid-inspect = "0.3.11"
 axiolid-mesh = "0.3.0"
 # 0.3.10 stops the exact boundary distance early on a shown touch or
 # crossing (axiolid/kernel#273); 0.3.11 sums `exact_properties` and
 # `mesh::second_moments` about a point of the body, not the world origin
 # (axiolid/kernel#343, engine#452).
-axiolid-measure = "0.3.11"
+# 0.3.16 measures nearly coplanar triangles apart in their plane, where 0.3.15
+# took an edge for crossing (axiolid/kernel#517).
+axiolid-measure = "0.3.16"
 # 0.3.5 to 0.3.9 regressed coverage through an opening and cut cost regions
 # with a sliver along a turned wall (axiolid/kernel#219, #222); 0.3.10 fixes
 # both; 0.3.11 decides ring orientation and `ZeroArea` exactly relative to
@@ -120,9 +124,6 @@ axiolid-measure = "0.3.11"
 # be zero-area slivers, so footprints 0.3.16 refused give 0.3.15's results
 # bit for bit again (#331).
 axiolid-overlay = "0.4.3"
-# Exact orientation signs, for the guard over a false crossing of the triangle
-# distance (`false_crossing`, axiolid/kernel#517); remove it with the guard.
-axiolid-predicates = "0.3.5"
 axiolid-ray-mesh = "0.4.0"
 axiolid-route = "0.4.0"
 axiolid-spatial = "0.3.0"
@@ -207,7 +208,7 @@ axiolid-evaluate = "0.3.17"
 # stationed sections exactly (#406). 0.3.51 states each report's bound both
 # ways (`DeviationReport::two_sided`, #492, engine#413); 0.3.53 certifies it
 # for booleans whose result has cylinders, cones, spheres and tori (#348).
-axiolid-mesh-compile = "0.3.53"
+axiolid-mesh-compile = "0.3.54"
 axiolid-exact-compile-contract = "0.3.1"
 # The kernel's filtered exact arithmetic, for the sight search the adapter
 # walks itself (#515).

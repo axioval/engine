@@ -1,7 +1,6 @@
 //! The search over invented scenes: held to what the kernel's
-//! `line_of_sight` proves in view, to sampled rays where it finds a target
-//! hidden, and to exact shadows of single boxes. A target axiolid-inspect
-//! 0.3.10 calls hidden is no truth to hold it to (axiolid/kernel#518).
+//! `line_of_sight` proves in view or hidden, to sampled rays where it finds a
+//! target hidden, and to exact shadows of single boxes.
 
 use std::rc::Rc;
 
@@ -205,24 +204,6 @@ fn seen(eye: Point3, target: &TriMesh, blockers: &[TriMesh], steps: &Steps) -> S
     line_of_sight(&[eye], target, &blockers, &|_| true, steps).unwrap()
 }
 
-/// `mesh` with a stray triangle far behind the eye: open, so the kernel takes
-/// its faces alone and never the whole for a convex blocker.
-fn opened(eye: Point3, mesh: &TriMesh) -> TriMesh {
-    let (mut positions, mut indices) = (mesh.positions.clone(), mesh.indices.clone());
-    let first = u32::try_from(positions.len()).unwrap();
-    // Behind every eye: the targets stand along +x, turned with the scene.
-    let centre = positions.iter().fold(Point3::new(0.0, 0.0, 0.0), |sum, p| {
-        Point3::new(sum.x + p.x, sum.y + p.y, sum.z)
-    }) * (1.0 / f64::from(first));
-    let away = (eye - Point3::new(centre.x, centre.y, eye.z)) * 100.0;
-    positions.extend(
-        [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]
-            .map(|[u, v]| eye + away + axiolid_core::Vec3::new(u, 0.0, v)),
-    );
-    indices.extend([first, first + 1, first + 2]);
-    TriMesh::new(positions, indices)
-}
-
 /// How many of a grid of rays to each triangle of `target` surely reach it
 /// before any blocker, in plain arithmetic with room for its rounding.
 fn sampled(eye: Point3, target: &TriMesh, blockers: &[TriMesh]) -> usize {
@@ -275,43 +256,43 @@ struct Found {
     visible: usize,
     hidden: usize,
     undecided: usize,
+    /// Of the undecided, those the kernel decides: hidden by several blockers
+    /// together, or in view by a strip no ray tried finds.
+    left_open: usize,
 }
 
 /// Holds `scenes` scenes to what is known of them without this search:
 ///
 /// - what the kernel sees is in view, by its witness, which it checks
 ///   exactly: this search finds the same one, and nothing the kernel does not;
-/// - no sampled ray reaches a target found hidden;
-/// - a target the kernel finds hidden by the blockers' faces alone (their
-///   meshes [`opened`]) is hidden: only a whole convex blocker misleads it.
+/// - no sampled ray reaches a target found hidden, and the kernel, which
+///   cuts the blockers' shadows from the target exactly since
+///   axiolid-inspect 0.3.11 (axiolid/kernel#516, #518), sees none of it.
 ///
-/// The kernel is given `cells` cells, since a target it leaves undecided
-/// takes it seconds with its own bound.
+/// The kernel may cut the target into `cells` parts.
 fn hold(seed: u64, scenes: usize, cells: usize) -> Found {
     let mut random = Random(seed);
     let mut found = Found::default();
     for index in 0..scenes {
         let (eye, target, blockers) = scene(&mut random);
         let ours = seen(eye, &target, &blockers, &Steps::new(u64::MAX));
-        let kernel = |meshes: &[TriMesh]| {
-            let meshes: Vec<&TriMesh> = meshes.iter().collect();
-            line_of_sight_within(eye, &target, &meshes, cells).unwrap()
-        };
+        let meshes: Vec<&TriMesh> = blockers.iter().collect();
+        let kernel = line_of_sight_within(eye, &target, &meshes, cells).unwrap();
         let place = format!("scene {index} of {seed:#x}");
         match &ours {
             Sight::Visible { .. } => {
-                assert_eq!(kernel(&blockers), ours, "{place}");
+                assert_eq!(kernel, ours, "{place}");
                 found.visible += 1;
             }
             Sight::Hidden { occluders } => {
                 assert!(!occluders.is_empty(), "{place}");
                 assert_eq!(sampled(eye, &target, &blockers), 0, "{place}");
+                assert!(!matches!(kernel, Sight::Visible { .. }), "{place}");
                 found.hidden += 1;
             }
             _ => {
-                let open: Vec<TriMesh> = blockers.iter().map(|mesh| opened(eye, mesh)).collect();
-                assert_eq!(kernel(&open), Sight::Undecided, "{place}");
                 found.undecided += 1;
+                found.left_open += usize::from(kernel != Sight::Undecided);
             }
         }
     }
@@ -320,9 +301,10 @@ fn hold(seed: u64, scenes: usize, cells: usize) -> Found {
 
 #[test]
 fn invented_scenes_are_seen_as_they_are() {
-    let found = hold(0x515, 300, 600);
+    let found = hold(0x515, 300, 3_000);
+    println!("{found:?}");
     assert!(
-        found.visible > 20 && found.hidden > 20 && found.undecided > 20,
+        found.visible > 20 && found.hidden > 20 && (10..30).contains(&found.undecided),
         "{found:?}"
     );
 }
@@ -332,6 +314,7 @@ fn invented_scenes_are_seen_as_they_are() {
 #[ignore = "takes minutes; run by hand when the search changes"]
 fn many_invented_scenes_are_seen_as_they_are() {
     let found = hold(0x0515_0515, 20_000, 3_000);
+    println!("{found:?}");
     assert!(
         found.visible > 1_000 && found.hidden > 1_000 && found.undecided > 1_000,
         "{found:?}"

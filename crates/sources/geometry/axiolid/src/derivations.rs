@@ -20,11 +20,11 @@ pub(crate) const AXIOLID_CORE: Kernel = Kernel {
 };
 pub(crate) const AXIOLID_INSPECT: Kernel = Kernel {
     name: "axiolid-inspect",
-    version: "0.3.10",
+    version: "0.3.11",
 };
 pub(crate) const AXIOLID_MEASURE: Kernel = Kernel {
     name: "axiolid-measure",
-    version: "0.3.15",
+    version: "0.3.16",
 };
 pub(crate) const AXIOLID_MESH: Kernel = Kernel {
     name: "axiolid-mesh",

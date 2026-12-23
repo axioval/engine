@@ -1,8 +1,7 @@
 //! The kernel's certified line of sight, decided with less work.
 //!
 //! `axiolid_inspect::line_of_sight` states two arguments, and this module
-//! makes exactly the same two (its tests hold what it sees to the
-//! kernel's):
+//! makes the same two (its tests hold what it sees to the kernel's):
 //!
 //! - **Visible**: a ray from the eye through a point spread over a target
 //!   triangle crosses it strictly inside before it meets any blocker.
@@ -13,21 +12,19 @@
 //!   triangles forming a convex quadrilateral, or a whole closed convex
 //!   blocker. More than [`CELLS`] cells leave the target undecided.
 //!
-//! It takes and answers what the kernel's function does, so once a release
-//! has a search that ends (axiolid/kernel#516) and hides nothing falsely
-//! (axiolid/kernel#518), `sight` can call that in its place: all it needs
+//! A cell is behind a convex blocker when it lies behind every face turned to
+//! the eye: a target standing in front of a box but past the plane of one of
+//! its ends is not hidden by the box behind it.
+//!
+//! It takes and answers what the kernel's function does. Since
+//! axiolid-inspect 0.3.11 that one cuts the shadow of every blocker triangle
+//! from the target exactly (axiolid/kernel#516), so it ends, and decides
+//! targets hidden by several blockers together, which no cutting into
+//! quarters does. `sight` can call it in this one's place: all it needs
 //! besides is a count of the work, and a blocker read once for an eye is only
 //! speed.
 //!
-//! In one thing it differs from axiolid-inspect 0.3.10, which takes a cell
-//! as behind a convex blocker when it lies behind any one of its faces: a
-//! ray enters the blocker only once it is behind every face turned to the
-//! eye, so a target standing in front of a box but past the plane of one of
-//! its ends would be hidden by the box behind it. Here a cell must lie
-//! behind them all. The kernel asks for a visible ray first, so the two
-//! differ only where it finds none.
-//!
-//! The kernel cuts depth first. Where a cell can never be covered (it holds
+//! The kernel, up to axiolid-inspect 0.3.10, cut depth first. Where a cell can never be covered (it holds
 //! a point of the seam between two abutting walls, say) one quarter of it
 //! cannot be either, so the search runs to its last cell, thousands of
 //! cuts deep, over corners of thousands of bits (#515). What is done

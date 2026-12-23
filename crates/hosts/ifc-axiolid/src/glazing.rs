@@ -204,7 +204,7 @@ const IFC_GEOMETRY: Kernel = Kernel {
 };
 const AXIOLID_MESH_COMPILE: Kernel = Kernel {
     name: "axiolid-mesh-compile",
-    version: "0.3.53",
+    version: "0.3.54",
 };
 
 /// The derivation kind of doors' body items.
@@ -216,7 +216,7 @@ impl DerivationKind for DoorItems {
     /// description, the lowering, the meshing or the glazing reader
     /// changing what they return.
     const VERSION: DerivationVersion =
-        DerivationVersion::new(3, &[IFC_GEOMETRY, AXIOLID_MESH_COMPILE]);
+        DerivationVersion::new(4, &[IFC_GEOMETRY, AXIOLID_MESH_COMPILE]);
     type Key = ItemsKey;
     /// A door whose items cannot be read is refused alike for every leaf.
     type Value = Items;

@@ -37,7 +37,6 @@ pub mod exact_boundary;
 pub mod facade_area;
 mod face_distance;
 mod face_normals;
-mod false_crossing;
 pub(crate) mod flight;
 pub mod free_space;
 pub mod geometry;

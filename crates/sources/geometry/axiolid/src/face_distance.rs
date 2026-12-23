@@ -157,7 +157,7 @@ fn signed(
     // Points spanning the part of the body outside the host: every vertex
     // not proven inside, and the points where the two surfaces cross.
     let mut outside = Vec::new();
-    for point in vertices(body) {
+    for &point in vertices(body) {
         let depth = surface_distance(point, host).map_err(refusal)?;
         if depth <= margin {
             all_inside = false;
@@ -184,7 +184,7 @@ fn signed(
     outside.extend(crossings(body, host).map_err(refusal)?);
     outside.extend(crossings(host, body).map_err(refusal)?);
     let reach = body.soup.bounds.expanded(margin);
-    outside.extend(vertices(host).into_iter().filter(|point| {
+    outside.extend(vertices(host).iter().copied().filter(|point| {
         (0..3).all(|axis| (reach.min()[axis]..=reach.max()[axis]).contains(&point[axis]))
     }));
     // Inside the host every point counts positive, so only the outside part

@@ -11,7 +11,7 @@
 use std::any::TypeId;
 use std::sync::{Arc, OnceLock};
 
-use axiolid_core::Tolerance;
+use axiolid_core::{Point3, Tolerance};
 use axiolid_inspect::{OverlapError, VolumeInterval};
 use axiolid_mesh::{TriMesh, audit_mesh};
 use axioval_engine::{
@@ -46,6 +46,10 @@ pub(crate) struct IndexedBody {
     /// The certified volume its mesh encloses, or why the volume kernel
     /// refuses it, measured when a pair first asks.
     pub(super) enclosed: OnceLock<Result<VolumeInterval, OverlapError>>,
+    /// The corners of its triangles, and those with the triangles' middles
+    /// and edges' midpoints, each once, sorted when a pair first asks.
+    pub(super) corners: OnceLock<Vec<Point3>>,
+    pub(super) samples: OnceLock<Vec<Point3>>,
 }
 
 /// Everything a body's index is built from (#439): the geometry (by
@@ -142,13 +146,17 @@ impl BodyKey {
             surface,
             pieces: Pieces::default(),
             enclosed: OnceLock::new(),
+            corners: OnceLock::new(),
+            samples: OnceLock::new(),
         }))
     }
 }
 
 /// What an indexed triangle takes: its corners, its box, its share of the
-/// hierarchy and its place in a piece.
-const TRIANGLE_BYTES: usize = 72 + 48 + 64 + 8;
+/// hierarchy, its place in a piece, and its share of the points sorted of a
+/// closed surface (a middle, one and a half midpoints and a corner; a corner
+/// is half a triangle's, kept twice).
+const TRIANGLE_BYTES: usize = 72 + 48 + 64 + 8 + 84;
 
 /// The derivation kind of indexed bodies.
 pub(crate) struct IndexedBodies;

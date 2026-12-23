@@ -2100,23 +2100,24 @@ pub(crate) fn soup_distance_above(
 /// Neither need lie in the body (a ring's centroid lies in its hole), so
 /// [`deepest_inside`] takes one only after the body's own winding number
 /// places it inside, clear of the body's surface.
-struct Samples {
-    surface: Vec<Point3>,
+struct Samples<'b> {
+    /// The body's own corners, middles and midpoints.
+    own: &'b [Point3],
+    /// Between its edges' crossings of the other surface.
+    cut: Vec<Point3>,
     interior: Vec<Point3>,
 }
 
-fn sample_points(body: &Body<'_>, other: &Body<'_>) -> Result<Samples, ProximityError> {
+fn sample_points<'b>(body: &'b Body<'_>, other: &Body<'_>) -> Result<Samples<'b>, ProximityError> {
     let tolerance = tolerance()?;
-    let mut surface = Vec::new();
+    let mut cut = Vec::new();
     let mut centroid_sum = Point3::ZERO;
     let mut corners = 0.0;
     for [a, b, c] in &body.soup.items {
-        surface.extend([*a, *b, *c, (*a + *b + *c) / 3.0]);
         centroid_sum += *a + *b + *c;
         corners += 3.0;
         for (start, end) in [(*a, *b), (*b, *c), (*c, *a)] {
-            surface.push((start + end) / 2.0);
-            surface.extend(crossing_midpoints(start, end, other, tolerance)?);
+            cut.extend(crossing_midpoints(start, end, other, tolerance)?);
         }
     }
     let mut interior = Vec::new();
@@ -2126,8 +2127,17 @@ fn sample_points(body: &Body<'_>, other: &Body<'_>) -> Result<Samples, Proximity
     }
     // Triangles share their corners and edges, and a point costs a distance
     // and maybe a winding number over the other body.
+    let own = body.indexed.samples.get_or_init(|| {
+        let points = body.soup.items.iter().flat_map(|&[a, b, c]| {
+            let middle = |start: Point3, end: Point3| (start + end) / 2.0;
+            let edges = [middle(a, b), middle(b, c), middle(c, a)];
+            [a, b, c, (a + b + c) / 3.0].into_iter().chain(edges)
+        });
+        distinct(points.collect())
+    });
     Ok(Samples {
-        surface: distinct(surface),
+        own,
+        cut: distinct(cut),
         interior,
     })
 }
@@ -2237,8 +2247,10 @@ fn deepest_inside(
     let samples = sample_points(body, other)?;
     let mut candidates = Vec::new();
     let tagged = samples
-        .surface
-        .into_iter()
+        .own
+        .iter()
+        .copied()
+        .chain(samples.cut)
         .map(|point| (point, false))
         .chain(samples.interior.into_iter().map(|point| (point, true)));
     for (point, interior) in tagged {
@@ -2479,8 +2491,10 @@ fn volume_band(body: &Body<'_>, deviation: f64) -> f64 {
 }
 
 /// Every distinct vertex the body's triangles use.
-pub(crate) fn vertices(body: &Body<'_>) -> Vec<Point3> {
-    distinct(body.soup.items.iter().flatten().copied().collect())
+pub(crate) fn vertices<'b>(body: &'b Body<'_>) -> &'b [Point3] {
+    body.indexed
+        .corners
+        .get_or_init(|| distinct(body.soup.items.iter().flatten().copied().collect()))
 }
 
 /// The points in order, each once.
@@ -2627,7 +2641,8 @@ fn add_inside_vertices(
 ) -> Result<(), ProximityError> {
     let bounds = other.soup.bounds;
     let points: Vec<Point3> = vertices(body)
-        .into_iter()
+        .iter()
+        .copied()
         .filter(|point| {
             (0..3).all(|axis| (bounds.min()[axis]..=bounds.max()[axis]).contains(&point[axis]))
         })
@@ -2917,7 +2932,7 @@ fn hausdorff(first: &Body<'_>, second: &Body<'_>) -> Result<(f64, f64), Proximit
     let mut lower = 0.0_f64;
     for (from, to) in [(first, second), (second, first)] {
         for vertex in vertices(from) {
-            lower = lower.max(soup_distance_above(vertex, &to.soup, lower)?);
+            lower = lower.max(soup_distance_above(*vertex, &to.soup, lower)?);
         }
     }
     let mut upper = lower;
@@ -3483,14 +3498,17 @@ mod tests {
             service.body(&id("post")).unwrap(),
             service.body(&id("plate")).unwrap(),
         );
-        let points = sample_points(&post, &plate).unwrap().surface;
-        let mut once = points.clone();
-        once.dedup();
-        assert_eq!(points, once);
-        assert!(points.len() < 7 * post.soup.items.len(), "{}", points.len());
-        // The corners each triangle has, its middle, and the edges cut.
-        assert!(points.contains(&Point3::new(0.0, 0.0, 0.0)));
-        assert!(points.contains(&Point3::new(0.0, 0.0, 1.5)));
+        let samples = sample_points(&post, &plate).unwrap();
+        // 8 corners, 18 edges and 12 triangles.
+        assert_eq!(samples.own.len(), 8 + 18 + 12);
+        assert!(samples.own.contains(&Point3::new(0.0, 0.0, 0.0)));
+        assert!(samples.cut.contains(&Point3::new(0.0, 0.0, 1.5)));
+        for points in [samples.own, &samples.cut] {
+            let mut once = points.to_vec();
+            once.dedup();
+            assert_eq!(points, once);
+        }
+        assert_eq!(vertices(&post).len(), 8);
     }
 
     /// An overlay refusal reaches the outcome with the overlay's own error,

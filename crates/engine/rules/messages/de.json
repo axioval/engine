@@ -514,6 +514,7 @@
   "contact-areas-must-be-finite-non-negative-and": "Kontaktflächen müssen endlich, nicht negativ und ineinander enthalten sein",
   "contact-ratio-below-required": "Kontaktanteil {share:lower4} unter den erforderlichen {minimum_contact_ratio:fixed4}",
   "contact-ratio-is-below-required-but-the-counterpart": "Kontaktanteil {share:lower4} liegt unter den erforderlichen {minimum_contact_ratio:fixed4}, aber die Auswahl der Gegenstücke ist für {undecided:least} {undecided:least|Objekt nicht entscheidbar, das|Objekte nicht entscheidbar, die} die Fläche stützen {undecided:least|könnte|könnten}",
+  "contact-ratio-may-lie-on-either-side-of": "Kontaktanteil {share:outward} kann beiderseits der erforderlichen {minimum_contact_ratio:fixed4} liegen: Die Körper sind nur bis auf die Rundung ihrer Koordinaten bekannt",
   "contact-service-is-not-registered": "Kontaktdienst ist nicht registriert",
   "contact-side-is-unsupported": "contact_side `{value}` wird nicht unterstützt",
   "contained-body-space-contains-another-body": "contained_body: Raum enthält einen anderen Körper",

@@ -288,16 +288,28 @@ fn judge(
                 return;
             }
             let open = undecided.iter().filter(|id| *id != subject).count();
-            if open > 0 || !misses(ratio, declaration.minimum_ratio, rounding) {
+            // The most of it the bodies' bounds allow to be in contact.
+            let (whole, _) = measured.whole_area_bounds();
+            let most = measured.contact_area_bounds().1.min(whole) / whole;
+            if open > 0 || !misses(most, declaration.minimum_ratio, rounding) {
+                let required = declaration.minimum_ratio;
                 evaluation.push_object_not_evaluated(
                     subject.clone(),
                     NotEvaluatedReason::IncompleteEvidence,
-                    format!(
-                        "contact ratio {ratio:.4} is below required {:.4}, but the \
-                         counterpart selection is undecided for {open} object(s) \
-                         that could support the face",
-                        declaration.minimum_ratio
-                    ),
+                    if open > 0 {
+                        format!(
+                            "contact ratio {ratio:.4} is below required {required:.4}, but the \
+                             counterpart selection is undecided for {open} object(s) that could \
+                             support the face"
+                        )
+                    } else {
+                        format!(
+                            "contact ratio {} may lie on either side of the required \
+                             {required:.4}: the bodies are known only to within the rounding of \
+                             their coordinates",
+                            crate::templates::outward(ratio, most)
+                        )
+                    },
                 );
                 return;
             }

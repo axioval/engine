@@ -2219,6 +2219,12 @@ fn placeholder(plan: &Plan<'_>, read: &Read, key: &str) -> Option<String> {
         // A share as a percentage to two decimals: `87.29%`, or `between …
         // and …`.
         "percent" => spanned(plan, read, name, percent),
+        // A number's two ends to four decimals, rounded outward: `between
+        // 0.9999 and 1.0001`.
+        "outward" => match read.values.get(name) {
+            Some(Value::Number { value, .. }) => Some(outward(value.lower, value.upper)),
+            _ => None,
+        },
         // What the value's measured reads noted, joined by `; `: nothing
         // where they noted nothing.
         "noted" => Some(
@@ -2313,6 +2319,17 @@ fn shown_between(lower: f64, upper: f64, show: fn(f64) -> String) -> String {
     } else {
         message!("between {low} and {high}", low, high)
     }
+}
+
+/// `between … and …` to four decimals, the lower end rounded down and the
+/// upper up: an interval a limit lies in shows it between its ends.
+pub(crate) fn outward(lower: f64, upper: f64) -> String {
+    let show = |value: f64| wording::number_text(format!("{:.4}", value / 1e4));
+    message!(
+        "between {low} and {high}",
+        low = show((lower * 1e4).floor()),
+        high = show((upper * 1e4).ceil())
+    )
 }
 
 /// An area interval as the `m2` format shows it (#425): `7.5 m²`, or

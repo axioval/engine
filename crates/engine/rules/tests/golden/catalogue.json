@@ -53023,6 +53023,18 @@
           {
             "name": "shortfall",
             "text": "contact ratio {share:lower4} below required {minimum_contact_ratio:fixed4}"
+          },
+          {
+            "name": "open",
+            "when": {
+              "kind": "zero",
+              "value": "undecided"
+            },
+            "text": "contact ratio {share:outward} may lie on either side of the required {minimum_contact_ratio:fixed4}: the bodies are known only to within the rounding of their coordinates"
+          },
+          {
+            "name": "open",
+            "text": "contact ratio {share:lower4} is below required {minimum_contact_ratio:fixed4}, but the counterpart selection is undecided for {undecided:least} object(s) that could support the face"
           }
         ],
         "forms": [
@@ -53053,7 +53065,7 @@
               "rounding": []
             },
             "fail": "{shortfall}",
-            "undecided": "contact ratio {share:lower4} is below required {minimum_contact_ratio:fixed4}, but the counterpart selection is undecided for {undecided:least} object(s) that could support the face",
+            "undecided": "{open}",
             "related": "share",
             "unless": [
               {

@@ -137,6 +137,78 @@ fn ratio_just_below_the_minimum_is_not_rounded_into_a_pass() {
     );
 }
 
+/// Bodies known within bounds.
+struct Bounded {
+    whole: (f64, f64),
+    contact: (f64, f64),
+}
+
+impl ContactService for Bounded {
+    fn measure_contact(&self, request: &ContactRequest) -> Result<ContactEvidence, ContactError> {
+        ContactEvidence::try_bounded(
+            request.clone(),
+            self.whole,
+            self.contact,
+            Some((0.0, 1e-6)),
+            vec![oid("slab")],
+            Evidence {
+                exact: false,
+                ..Evidence::exact(source(), "contact:wall")
+            },
+        )
+    }
+}
+
+/// #568: a share the bodies' rounding leaves open says so, with bounds that
+/// show the minimum between them; the selection, all of it decided, is not
+/// named. Surely past the minimum on either side it is judged.
+#[test]
+fn a_share_open_for_its_bounds_says_so() {
+    let judged = |contact: (f64, f64), minimum: f64| {
+        let service = Arc::new(Bounded {
+            whole: (9.999_99, 10.000_01),
+            contact,
+        });
+        common::Model::default()
+            .object("wall", "wall")
+            .object("slab", "slab")
+            .holding_contract(
+                &SlabContact,
+                &Reference,
+                &rule_with(&[(
+                    "minimum_contact_ratio",
+                    ParameterValue::Number { value: minimum },
+                )]),
+                |services| {
+                    services
+                        .register(ContactServiceHandle::new(service.clone()))
+                        .unwrap();
+                },
+                &[],
+                0.0,
+            )
+    };
+    for (contact, minimum, shown) in [
+        ((9.999_99, 9.999_99), 1.0, "0.9999 and 1.0000"),
+        ((4.99, 5.01), 0.5, "0.4989 and 0.5011"),
+        ((4.999_999, 5.000_001), 0.5, "0.4999 and 0.5001"),
+    ] {
+        let outcome = judged(contact, minimum);
+        assert!(outcome.findings().is_empty(), "{contact:?}");
+        assert_eq!(
+            outcome.not_evaluated_outcomes()[0].message(),
+            format!(
+                "contact ratio between {shown} may lie on either side of the required \
+                 {minimum:.4}: the bodies are known only to within the rounding of their \
+                 coordinates"
+            )
+        );
+    }
+    assert_eq!(judged((4.9, 4.91), 0.5).findings().len(), 1);
+    let passed = judged((5.1, 5.11), 0.5);
+    assert!(passed.findings().is_empty() && passed.not_evaluated_outcomes().is_empty());
+}
+
 /// A small contact area is a small number, not a state. The source provider
 /// classified it as `IgnoredSmall` and the rule skipped it entirely, so a face
 /// resting on almost nothing was silently not a violation.

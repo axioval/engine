@@ -514,6 +514,7 @@
   "contact-areas-must-be-finite-non-negative-and": "contact areas must be finite, non-negative and contained",
   "contact-ratio-below-required": "contact ratio {share:lower4} below required {minimum_contact_ratio:fixed4}",
   "contact-ratio-is-below-required-but-the-counterpart": "contact ratio {share:lower4} is below required {minimum_contact_ratio:fixed4}, but the counterpart selection is undecided for {undecided:least} object(s) that could support the face",
+  "contact-ratio-may-lie-on-either-side-of": "contact ratio {share:outward} may lie on either side of the required {minimum_contact_ratio:fixed4}: the bodies are known only to within the rounding of their coordinates",
   "contact-service-is-not-registered": "contact service is not registered",
   "contact-side-is-unsupported": "contact_side `{value}` is unsupported",
   "contained-body-space-contains-another-body": "contained_body: space contains another body",

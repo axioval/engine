@@ -286,6 +286,22 @@ pub(crate) fn template() -> Template {
                 text: "contact ratio {share:lower4} below required \
                        {minimum_contact_ratio:fixed4}",
             },
+            // No counterpart is left undecided: how well the bodies are known
+            // leaves the share open.
+            Text {
+                name: "open",
+                when: Some(Condition::Zero { value: "undecided" }),
+                text: "contact ratio {share:outward} may lie on either side of the required \
+                       {minimum_contact_ratio:fixed4}: the bodies are known only to within the \
+                       rounding of their coordinates",
+            },
+            Text {
+                name: "open",
+                when: None,
+                text: "contact ratio {share:lower4} is below required \
+                       {minimum_contact_ratio:fixed4}, but the counterpart selection is \
+                       undecided for {undecided:least} object(s) that could support the face",
+            },
         ],
         forms: vec![Form {
             when: &[],
@@ -299,9 +315,7 @@ pub(crate) fn template() -> Template {
                 rounding: Vec::new(),
             },
             fail: "{shortfall}",
-            undecided: "contact ratio {share:lower4} is below required \
-                        {minimum_contact_ratio:fixed4}, but the counterpart selection is \
-                        undecided for {undecided:least} object(s) that could support the face",
+            undecided: "{open}",
             members: None,
             table: None,
             scope: None,

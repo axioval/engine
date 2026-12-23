@@ -256,6 +256,10 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- `slab-contact` says that the rounding of the bodies' coordinates leaves a
+  share near its minimum open, with the share's bounds, where it named a
+  counterpart selection undecided for 0 objects and printed the share and the
+  minimum alike ([#568](https://github.com/axioval/engine/issues/568)).
 - **Breaking:** the contact of `slab-contact`, `contact_area` and
   `contact_share` is the plan area where the two facing sides lie within
   `maximum_gap_metres` of each other vertically and reach at most

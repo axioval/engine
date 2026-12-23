@@ -1130,10 +1130,15 @@ object first, as before. The defect counts sum the same items:
 The contact values measure one request per face for every value reading
 it, with the rule's counterparts (every other object where the rule names
 none); counterparts the selector cannot decide may add contact, so the
-share runs up to the whole face and a shortfall is left open with `contact
-ratio {share:lower4} is below required {minimum_contact_ratio:fixed4}, but
+share runs up to the whole face and a shortfall is left open (`{open}`) with
+`contact ratio {share:lower4} is below required {minimum_contact_ratio:fixed4}, but
 the counterpart selection is undecided for {undecided:least} object(s)
-that could support the face`, while a pass stands. Before anything is
+that could support the face`, while a pass stands. Where every counterpart is
+decided and only the bodies' rounding leaves the share on either side of the
+minimum, it says that instead, with the share's bounds: `contact ratio
+{share:outward} may lie on either side of the required
+{minimum_contact_ratio:fixed4}: the bodies are known only to within the
+rounding of their coordinates` (#568). Before anything is
 read, `skip_top_storey` and `skip_bottom_storey` each leave a face
 unjudged (`unless`) where `storey_end;end=top|bottom;storeys=@storey_selector`
 along the rule's traversal is 1: its storey is the highest or lowest of its
@@ -2196,7 +2201,7 @@ cover it`, or nothing; `{share:notes3}` the first three; `{overlap:noted}`
 the notes alone, joined by `; `), an area with its unit to the micrometre
 squared and a share as a percentage to two decimals, a value's interval
 as `between … and …` where its ends show differently, or a constant
-(`{uncovered:m2}`: `7.5 m²`; `{share:percent}`: `87.29%`), a share a hundredfold (`{share:hundred3}`: the lower end, `12.500`; `{maximum:hundred}`: a constant or point as Rust shows it, `5`; items read them too, and `fixedN`, `lowerN`), and a constant's number in coherent SI units as
+(`{uncovered:m2}`: `7.5 m²`; `{share:percent}`: `87.29%`), a value's two ends to four decimals, rounded outward (`{share:outward}`: `between 0.9999 and 1.0001`), a share a hundredfold (`{share:hundred3}`: the lower end, `12.500`; `{maximum:hundred}`: a constant or point as Rust shows it, `5`; items read them too, and `fixedN`, `lowerN`), and a constant's number in coherent SI units as
 Rust shows it (`{horizontal:si}`: `0.02`, a tolerance as the capability
 wrote it before its unit); a `Compare`
 form also reads `{target}` (the stated target as the rule declares it,

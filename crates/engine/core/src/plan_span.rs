@@ -878,6 +878,18 @@ impl PlanSpanServiceHandle {
     }
 }
 
+crate::renamed::named! {
+    struct PlanCentre { object, point, radius, placement, evidence }
+    struct PlanLength { lower, upper, evidence }
+    struct PlanRecess { mouth, width, depth }
+    struct PlanRecesses { object, recesses, evidence }
+    struct PlanRectangle { object, centre, centre_radius, axes, axis_error, half_extents, orientation, evidence }
+    struct PlanSection { objects, area, sides, evidence }
+    enum PlanSpanError { UnknownObject(value), Unavailable(value), InvalidMeasurement, InexactEvidence }
+}
+
+crate::renamed::nameless!(CentrePlacement, RectangleOrientation);
+
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;

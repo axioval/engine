@@ -1515,7 +1515,13 @@ pub fn attach(
     // it is refused per object below, with that reason.
     declared_frame_sources.retain(|source| parsed.get(source).is_some_and(|p| p.units.is_ok()));
     let backend = ifc_geometry::compile::default_backend();
-    let mut geometry = AxiolidGeometry::new().with_local_origins(origins.clone());
+    let mut geometry = AxiolidGeometry::new()
+        .with_local_origins(origins.clone())
+        .with_identities(Arc::new(axioval_ifc::identities(
+            parsed
+                .iter()
+                .map(|(source, parsed)| (source, &parsed.model)),
+        )));
     let mut report = GeometryReport {
         local_origin: (!origin.is_zero()).then(|| origin.metres()),
         declared_frame_sources,

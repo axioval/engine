@@ -1101,6 +1101,8 @@ impl VerticalExtentServiceHandle {
     }
 }
 
+crate::renamed::nameless!(ElevationInterval, FaceNormal, PointBox);
+
 #[cfg(test)]
 mod tests {
     use super::*;

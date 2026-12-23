@@ -171,9 +171,11 @@ impl AxiolidBoundaryCoverageService {
 crate::content::measured_content!(
     AxiolidBoundaryCoverageService,
     |service| service.geometry,
-    service
-        .geometry
-        .state("boundary-coverage", None, Some(service.spaces.digest()))
+    service.geometry.state(
+        "boundary-coverage",
+        None,
+        Some(service.spaces.digest_looked_up())
+    )
 );
 
 impl BoundaryCoverageService for AxiolidBoundaryCoverageService {

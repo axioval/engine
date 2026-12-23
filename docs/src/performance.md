@@ -1548,24 +1548,72 @@ took 1.4 to 2.1 s on the house, once 4.6 s on the busy machine: 0.5 to 0.8 s
 to import the file, 0.5 s to mesh its bodies, 0.3 s to set up the services
 of its spaces and 0.2 s for the rest.
 
-| Rules | Checked in full | Again | Reading and meshing, of a check again | Again, file renumbered |
-|---|---:|---:|---:|---:|
-| house, clashes | 23.7 s | 0.34 s | 86% | 10.7 s |
-| house, coverage | 682 s | 0.65 s | 74% | |
-| house, floors | 71.7 s | 17.3 s | 10% | 64.2 s |
-| house, openings | 4.5 s | 4.6 s | 28% | 4.7 s |
-| house, proximity | 42.0 s | 1.5 s | 54% | 40.6 s |
-| house, routes | 24.9 s | 0.20 s | 89% | 8.9 s |
-| house, spaces | 24.5 s | 2.0 s | 41% | 18.2 s |
-| house, spans | 5.4 s | 1.9 s | 46% | 5.5 s |
-| house, storeys | 1.0 s | 0.89 s | 65% | 0.88 s |
-| road, every ruleset | 1.8 s | 0.28 s | 10% | 1.1 s |
+| Rules | Checked in full | Again | Reading and meshing, of a check again |
+|---|---:|---:|---:|
+| house, clashes | 10.7 s | 0.33 s | 86% |
+| house, coverage | 682 s | 0.65 s | 74% |
+| house, floors | 71.7 s | 17.3 s | 10% |
+| house, openings | 4.5 s | 4.6 s | 28% |
+| house, proximity | 42.0 s | 1.5 s | 54% |
+| house, routes | 24.9 s | 0.20 s | 89% |
+| house, spaces | 24.5 s | 2.0 s | 41% |
+| house, spans | 5.4 s | 1.9 s | 46% |
+| house, storeys | 1.0 s | 0.89 s | 65% |
+| road, every ruleset | 1.8 s | 0.28 s | 10% |
 
 Over all rulesets of the house together reading and meshing are 5% of a
 check again. Most of what is left there are the placement searches in the
 rooms beside the wall (17 s of `floors`) and derived relationships (3.4 s of
-`openings`). A file exported with other
-record numbers keeps next to nothing: objects are matched by them.
+`openings`).
+
+### The wall moved in a file numbered anew
+
+Many authoring tools number every instance anew on each export
+([#566](https://github.com/axioval/engine/issues/566)). Requests measured
+again after moving the same wall, in a file with its old numbers, in one
+numbered over in the same order (50 more at the start, one more after every
+hundredth) and in one whose numbers were shuffled. Every report is the bytes
+of a check in full.
+
+| Rules | Asked | Same numbers | Numbered over in order | Shuffled |
+|---|---:|---:|---:|---:|
+| house, clashes | 1,001 | 5 | 5 | 540 |
+| house, floors | 707 | 43 | 184 | 510 |
+| house, proximity | 13,115 | 306 | 1,006 | 11,321 |
+| house, routes | 3,995 | 53 | 71 | 1,275 |
+| house, spaces | 206 | 15 | 62 | 151 |
+| house, spans | 5,945 | 126 | 156 | 3,688 |
+| house, storeys | 183 | 74 | 74 | 74 |
+| road, every ruleset | 2,575 | 127 | 233 | 372 |
+
+About 0.3 s of 11 s are then left of the clash rules, as with the old
+numbers; about 7 s where they are shuffled.
+
+An answer is carried over only where the ids of the objects it read, asked
+about or names keep their order. Ids are ordered as texts: `#5862` stands
+before `#58630`, but numbered over as `#5970` and `#59266` they stand the
+other way round. An order kept in the file can so still turn between numbers
+of different length. That is what the third column loses to the second, most of it in placement searches, spaces
+and views, which read many objects at once. Distances, clash pairs and plan
+overlaps do not depend on the order. Shuffled numbers cost them as well, since
+the openings of a wall are then cut in another order: 91 of the house's 897
+bodies are meshed otherwise in their last digits or their corners' order, and
+those are other bodies.
+
+How far exports keep the order was looked at in two pairs of real exports of
+one building each, a few minutes apart, by one tool: once the whole model,
+once its structure alone.
+
+| Keep their order by number | House | Apartment building |
+|---|---:|---:|
+| pairs of objects | 89% | 89% |
+| pairs of walls | 67% | 94% |
+| random lists of 5 objects | 64% | 41% |
+| random lists of 10 | 31% | 7% |
+| random lists of 20 | 5% | 0.1% |
+
+Pairs and single objects mostly survive such an export. Searches over many
+objects, placement searches above all, are mostly measured again.
 
 `cargo test --release -p axioval-cli --test revisions what_one_edit --
 --ignored --nocapture` prints these parts.

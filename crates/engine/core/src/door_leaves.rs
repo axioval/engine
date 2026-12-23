@@ -981,6 +981,12 @@ pub(crate) fn tidy_swept(mut swept: Vec<SweptDoor>) -> Option<Vec<SweptDoor>> {
     Some(swept)
 }
 
+crate::renamed::named! {
+    struct SweptDoor { door, sectors }
+}
+
+crate::renamed::nameless!(SwingSector);
+
 #[cfg(test)]
 mod tests {
     use super::*;

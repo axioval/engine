@@ -518,3 +518,7 @@ mod tests {
         );
     }
 }
+
+crate::renamed::named! {
+    struct SetbackArea { object, least, most, area, outside, overlap, overlapping, evidence }
+}

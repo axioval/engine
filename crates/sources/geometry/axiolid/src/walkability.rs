@@ -2866,8 +2866,8 @@ crate::content::measured_content!(
         "walkability",
         Some(&service.source),
         Some(axioval_engine::ContentDigest::of(&(
-            service.facts.digest(),
-            service.volumes.digest()
+            service.facts.digest_by(PortalFacts::looked_up),
+            service.volumes.digest_looked_up()
         )))
     )
 );

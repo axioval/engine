@@ -164,6 +164,10 @@ impl ConvexPlanRegion {
     }
 }
 
+crate::renamed::named! {
+    struct ConvexPlanRegion { ring }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

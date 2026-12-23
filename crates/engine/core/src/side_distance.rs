@@ -367,6 +367,14 @@ pub(crate) fn measure(
     Ok(answer)
 }
 
+crate::renamed::named! {
+    struct SideDistance { candidate, side, presence, distance }
+    struct SideDistanceRequest { object, candidates, reach, inset }
+    struct SideDistances { request, rectangle, distances, evidence }
+}
+
+crate::renamed::nameless!(RectangleSide, SidePresence);
+
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;

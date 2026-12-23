@@ -152,6 +152,8 @@
   "the object is no level of its anchor",
   "the path reaches no floor",
   "the path reaches no level",
+  "the request states the roles of the two objects and nothing compares their ids",
+  "the two footprints are laid over each other as the request orders them",
   "the walking budget ran out",
   "the well's spaces are those its `member_path` reaches, which no selector bounds",
   "timing: {:>10.3} s {name}",

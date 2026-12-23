@@ -984,6 +984,19 @@ impl SpaceService for Timed {
     }
 }
 
+crate::renamed::named! {
+    struct BoundaryGap { length_metres, elements }
+    struct CapCoverage { whole, covered, elements }
+    struct ClearHeightEvidence { space, lower, upper, evidence }
+    enum SpaceError { InvalidQuantity, InexactEvidence, Approximate(value), Unavailable, Refused(value), Unmeasured(value) }
+    struct SpaceOverlap { other, other_is_space, area_square_metres, height_metres, clearance_metres, containment, depth }
+    struct SupportCounts { slabs, roofs, buildings }
+    struct UnallocatedRegion { storey, area_square_metres, elements, floor_area_square_metres }
+    struct UnmeasuredObjects { aspect, objects }
+}
+
+crate::renamed::nameless!(Containment, PlanDepth, SpaceAspect);
+
 #[cfg(test)]
 mod tests {
     use super::*;

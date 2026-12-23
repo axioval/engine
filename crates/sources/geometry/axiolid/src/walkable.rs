@@ -1716,6 +1716,19 @@ impl Clearance {
 }
 
 impl PortalFacts {
+    /// The digest of what is stated of each portal, which is only ever looked
+    /// up by portal.
+    pub(crate) fn looked_up(&self) -> axioval_engine::ContentDigest {
+        let Self {
+            voids,
+            clear_widths,
+        } = self;
+        axioval_engine::ContentDigest::of(&(
+            crate::content::unordered(voids),
+            crate::content::unordered(clear_widths),
+        ))
+    }
+
     pub(crate) fn with_void(mut self, portal: ObjectId, mesh: TriMesh, exact: bool) -> Self {
         self.voids.insert(portal, Ok((mesh, exact)));
         self

@@ -471,6 +471,16 @@ impl FacadeAreaServiceHandle {
     }
 }
 
+crate::renamed::named! {
+    struct EnclosedVolume { objects, lower, upper, evidence }
+    struct FacadeArea { object, lower, upper, evidence }
+    enum FacadeAreaError { UnknownObject(value), Unavailable(value), InvalidMeasurement, InexactEvidence }
+    struct FacadeFace { normal, area, centroid, side, undecided_by }
+    struct FacadeFaces { object, faces, evidence }
+}
+
+crate::renamed::nameless!(FacadeFaceSide);
+
 #[cfg(test)]
 mod tests {
     use super::*;

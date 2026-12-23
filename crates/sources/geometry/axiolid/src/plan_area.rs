@@ -145,8 +145,11 @@ impl AxiolidPlanAreaService {
     /// The state a service of `kind` measures footprints in (#409): what
     /// it answers from beside its geometry.
     pub(crate) fn state(&self, kind: &str) -> ContentDigest {
-        self.geometry
-            .state(kind, Some(&self.source), Some(self.voids.digest()))
+        self.geometry.state(
+            kind,
+            Some(&self.source),
+            Some(self.voids.digest_looked_up()),
+        )
     }
 
     /// The exact void of an opening the geometry declares bodiless, so an

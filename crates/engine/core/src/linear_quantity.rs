@@ -326,6 +326,13 @@ impl LinearQuantityServiceHandle {
     }
 }
 
+crate::renamed::named! {
+    struct LinearQuantityEvidence { request, measured, clear_height, evidence }
+    struct LinearQuantityRequest { scope, kind, doors }
+}
+
+crate::renamed::nameless!(LinearInterval, LinearQuantityError, LinearQuantityKind);
+
 #[cfg(test)]
 mod tests {
     use super::*;

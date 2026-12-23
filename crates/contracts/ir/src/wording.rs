@@ -29,6 +29,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::renumbering::Renumbering;
 use crate::{Date, DateTime, ObjectId, Report, RuleId, SourceId};
 
 /// The code of a message a rule's author wrote: its one argument, `text`,
@@ -773,6 +774,8 @@ impl Note {
 
 /// How many recordings are held.
 static HELD: AtomicUsize = AtomicUsize::new(0);
+/// How many threads collect what they note.
+static COLLECTING: AtomicUsize = AtomicUsize::new(0);
 static NOTES: Mutex<Option<HashMap<String, Note>>> = Mutex::new(None);
 
 fn notes() -> MutexGuard<'static, Option<HashMap<String, Note>>> {
@@ -786,7 +789,7 @@ fn note(text: String, new: Note) {
             hold(&mut collected.0, text.clone(), new.clone());
         }
     });
-    if matches!(new, Note::Locator(..)) {
+    if matches!(new, Note::Locator(..)) || !held() {
         return;
     }
     if let Some(notes) = notes().as_mut() {
@@ -834,6 +837,171 @@ impl Noted {
         }
     }
 
+    /// The notes `texts` are composed of and nothing else that was noted
+    /// meanwhile.
+    #[must_use]
+    pub fn of<'a>(&self, texts: impl IntoIterator<Item = &'a str>) -> Self {
+        fn named<'r>(raw: &'r Raw, open: &mut Vec<&'r str>) {
+            match raw {
+                Raw::Loose(text)
+                | Raw::Foreign(text)
+                | Raw::Known(Argument::Text { text } | Argument::Quoted { text }) => {
+                    open.push(text);
+                }
+                Raw::List(items, _) => items.iter().for_each(|item| named(item, open)),
+                Raw::Known(_) | Raw::Local(_) => {}
+            }
+        }
+        let mut of = HashMap::new();
+        for text in texts {
+            let mut open = vec![text];
+            while let Some(text) = open.pop() {
+                let Some(note) = self.0.get(text) else {
+                    continue;
+                };
+                if of.contains_key(text) {
+                    continue;
+                }
+                of.insert(text.to_owned(), note.clone());
+                match note {
+                    Note::Value(raw) => named(raw, &mut open),
+                    Note::Pattern(_, arguments) | Note::Locator(_, arguments) => {
+                        for (_, raw) in arguments {
+                            named(raw, &mut open);
+                        }
+                    }
+                    Note::Authored => {}
+                }
+            }
+        }
+        Self(of)
+    }
+
+    /// The same notes as another revision would take them, its objects'
+    /// ids in each text's place, and what each text noted here reads there.
+    /// A text that mentions an object numbered anew without its note saying
+    /// where is left out of both.
+    #[must_use]
+    pub fn renumbered(&self, to: &Renumbering) -> (Self, HashMap<String, String>) {
+        let mut done = Rewritten::new();
+        for text in self.0.keys() {
+            self.rewrite(text, to, &mut done);
+        }
+        let mut notes = HashMap::new();
+        let mut texts = HashMap::new();
+        for (text, written) in done {
+            if let Some((new, note)) = written {
+                if let Some(note) = note {
+                    hold(&mut notes, new.clone(), note);
+                }
+                texts.insert(text, new);
+            }
+        }
+        (Self(notes), texts)
+    }
+
+    /// What `text` reads in the other revision, by its note, or as it is
+    /// where that holds there.
+    fn rewrite(&self, text: &str, to: &Renumbering, done: &mut Rewritten) -> Option<String> {
+        if let Some(written) = done.get(text) {
+            return written.as_ref().map(|(text, _)| text.clone());
+        }
+        // A text made of itself is made of nothing known.
+        done.insert(text.to_owned(), None);
+        let written = match self.0.get(text) {
+            Some(Note::Value(raw)) => self.rewrite_raw(raw, to, done).map(|raw| {
+                let text = raw.english();
+                (text, Some(Note::Value(raw)))
+            }),
+            Some(Note::Pattern(pattern, arguments)) => {
+                self.rewrite_all(arguments, to, done).map(|arguments| {
+                    let (text, arguments) = filled(pattern, arguments);
+                    (text, Some(Note::Pattern(pattern.clone(), arguments)))
+                })
+            }
+            Some(Note::Locator(pattern, arguments)) => {
+                self.rewrite_all(arguments, to, done).map(|arguments| {
+                    let (text, arguments) = filled(pattern, arguments);
+                    (text, Some(Note::Locator(pattern.clone(), arguments)))
+                })
+            }
+            Some(Note::Authored) => to
+                .keeps(text)
+                .then(|| (text.to_owned(), Some(Note::Authored))),
+            None => to.keeps(text).then(|| (text.to_owned(), None)),
+        };
+        done.insert(text.to_owned(), written.clone());
+        written.map(|(text, _)| text)
+    }
+
+    /// The object `raw` is, where it is one and nothing else.
+    fn object_of<'a>(&'a self, raw: &'a Raw) -> Option<&'a ObjectId> {
+        match raw {
+            Raw::Known(Argument::Object { object }) | Raw::Local(object) => Some(object),
+            Raw::Loose(text) => match self.0.get(text)? {
+                Note::Value(Raw::Known(Argument::Object { object })) => Some(object),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    fn rewrite_all<'a>(
+        &self,
+        arguments: &'a [(String, Raw)],
+        to: &Renumbering,
+        done: &mut Rewritten,
+    ) -> Option<Vec<(&'a str, Raw)>> {
+        arguments
+            .iter()
+            .map(|(name, raw)| Some((name.as_str(), self.rewrite_raw(raw, to, done)?)))
+            .collect()
+    }
+
+    fn rewrite_raw(&self, raw: &Raw, to: &Renumbering, done: &mut Rewritten) -> Option<Raw> {
+        Some(match raw {
+            Raw::Known(Argument::Object { object }) => Raw::Known(Argument::Object {
+                object: to.object(object)?,
+            }),
+            Raw::Local(object) => Raw::Local(to.object(object)?),
+            Raw::Known(argument) => {
+                if !to.keeps(&simple(argument, Locale::En)) {
+                    return None;
+                }
+                raw.clone()
+            }
+            Raw::Foreign(text) => {
+                if !to.keeps(text) {
+                    return None;
+                }
+                raw.clone()
+            }
+            Raw::Loose(text) => Raw::Loose(self.rewrite(text, to, done)?),
+            Raw::List(items, separator) => {
+                // Objects listed in the order of their ids stand in another
+                // order where the new ids have one.
+                let listed: Vec<(&ObjectId, ObjectId)> = items
+                    .iter()
+                    .filter_map(|item| self.object_of(item))
+                    .map(|object| Some((object, to.object(object)?)))
+                    .collect::<Option<_>>()?;
+                if listed
+                    .windows(2)
+                    .any(|pair| pair[0].0.cmp(pair[1].0) != pair[0].1.cmp(&pair[1].1))
+                {
+                    return None;
+                }
+                Raw::List(
+                    items
+                        .iter()
+                        .map(|item| self.rewrite_raw(item, to, done))
+                        .collect::<Option<_>>()?,
+                    separator.clone(),
+                )
+            }
+        })
+    }
+
     /// Notes them again, as wording the messages now would.
     pub fn renote(&self) {
         if recording() {
@@ -843,6 +1011,10 @@ impl Noted {
         }
     }
 }
+
+/// What each text reads in another revision and how it is composed there;
+/// `None` for one that cannot be told, or is being told.
+type Rewritten = HashMap<String, Option<(String, Option<Note>)>>;
 
 /// Collects what the threads working for one step note ([`Self::enter`]),
 /// beside what any [`Recording`] held notes of the whole process.
@@ -857,6 +1029,9 @@ impl Collecting {
     /// Collects the calling thread's notes in `collecting`, or in none,
     /// until the guard is dropped.
     pub fn enter(collecting: Option<Self>) -> Collected {
+        if collecting.is_some() {
+            COLLECTING.fetch_add(1, Ordering::Relaxed);
+        }
         Collected(COLLECTED.with(|held| std::mem::replace(&mut *held.borrow_mut(), collecting)))
     }
 
@@ -895,14 +1070,27 @@ pub struct Collected(Option<Collecting>);
 impl Drop for Collected {
     fn drop(&mut self) {
         let outer = self.0.take();
-        COLLECTED.with(|held| *held.borrow_mut() = outer);
+        let inner = COLLECTED.with(|held| std::mem::replace(&mut *held.borrow_mut(), outer));
+        if inner.is_some() {
+            COLLECTING.fetch_sub(1, Ordering::Relaxed);
+        }
     }
 }
 
-/// Whether messages are being noted.
+/// Whether what this thread words is being noted: by a [`Recording`] or for
+/// what collects its notes.
 #[inline]
 #[must_use]
 pub fn recording() -> bool {
+    held()
+        || (COLLECTING.load(Ordering::Relaxed) > 0
+            && COLLECTED.with(|collected| collected.borrow().is_some()))
+}
+
+/// Whether a [`Recording`] is held: a host asks how messages are composed.
+#[inline]
+#[must_use]
+pub fn held() -> bool {
     HELD.load(Ordering::Relaxed) > 0
 }
 
@@ -1695,6 +1883,29 @@ mod tests {
         assert_eq!(pattern, "gap:{wall}:{door}:at={at}:of={openings}");
         assert_eq!(arguments[1], ("door".to_owned(), Raw::Local(door)));
         assert!(!recording.knows(first));
+
+        // Written again for a revision numbering the wall anew.
+        let numbered = |wall: &str| {
+            let object = |id: &str| ObjectId::new(source.clone(), id).unwrap();
+            std::sync::Arc::new(crate::renumbering::Identities::new([
+                (object(wall), Some("wall".to_owned())),
+                (object("#8"), Some("door".to_owned())),
+            ]))
+        };
+        let to = Renumbering::new(numbered("#7"), numbered("#70"));
+        let (renumbered, texts) = noted.renumbered(&to);
+        assert_eq!(
+            texts[&written],
+            "gap:cad:locators/#70:#8:at=0.500:of=cad:locators/#8+cad:locators/#70;near:cad:locators/#8"
+        );
+        let back = Renumbering::new(numbered("#70"), numbered("#7"));
+        assert_eq!(renumbered.renumbered(&back).0.0, noted.0);
+        // Listed by their ids, the two would stand the other way round.
+        let turned = Renumbering::new(numbered("#7"), numbered("#9"));
+        assert!(!noted.renumbered(&turned).1.contains_key(&written));
+        // Gone, nothing naming it can be written.
+        let gone = Renumbering::new(numbered("#7"), numbered("#8"));
+        assert!(!noted.renumbered(&gone).1.contains_key(&written));
     }
 
     fn worded(messages: &[String], recording: &Recording) -> (Vec<String>, Gaps) {

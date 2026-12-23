@@ -13,6 +13,7 @@ use axiolid_mesh::{TriMesh, TriangleMeshView};
 use axioval_engine::{
     Apart, Boxed, GeometryFidelity, LocalOrigin, LocalOrigins, ProximityError, revision,
 };
+use axioval_ir::renumbering::Identities;
 use axioval_ir::wording::{Listed as _, append};
 use axioval_ir::{ObjectId, SourceId};
 
@@ -46,6 +47,9 @@ pub struct AxiolidGeometry {
     /// Digests taken of `data` ([`crate::content`]), never of what it was
     /// before a change.
     contents: Arc<Contents>,
+    /// By which names a source numbering its objects anew knows them
+    /// ([`Self::with_identities`]).
+    identities: Option<Arc<Identities>>,
 }
 
 impl std::fmt::Debug for AxiolidGeometry {
@@ -262,6 +266,22 @@ impl AxiolidGeometry {
     }
 
     /// The digests taken of the set so far.
+    /// Names the objects by what lasts from one revision of the model to the
+    /// next, for a host keeping measurements
+    /// ([`axioval_engine::KeptMeasurements`]): one numbered anew is then
+    /// known again, and its measurements hold while its content does.
+    #[must_use]
+    pub fn with_identities(mut self, identities: Arc<Identities>) -> Self {
+        // Digests are of names.
+        self.contents = Arc::default();
+        self.identities = Some(identities);
+        self
+    }
+
+    pub(crate) fn identities(&self) -> Option<&Arc<Identities>> {
+        self.identities.as_ref()
+    }
+
     pub(crate) fn contents(&self) -> &Contents {
         &self.contents
     }
@@ -1293,12 +1313,16 @@ impl AxiolidGeometry {
         self.tessellated_among(self.data.chord_deviations.keys(), probe, reach, plan, skip)
     }
 
-    /// The box a measured body surely lies in, grown by its deviation;
-    /// `None` for an object declared to have no body or no shape, one
+    /// The box a measured body surely lies in, grown by its deviation, and
+    /// [`NOWHERE`] for an object declared to have no body: it takes part in
+    /// no search. `None` for one with a mesh all the same or no shape, one
     /// without a mesh and one whose deviation bounds nothing. Notes
     /// nothing.
     pub(crate) fn occupied(&self, object: &ObjectId) -> Option<Extent> {
         let data = &self.data;
+        if data.bodiless.contains(object) && !data.meshes.contains_key(object) {
+            return Some(NOWHERE);
+        }
         if data.bodiless.contains(object) || data.shapeless.contains(object) {
             return None;
         }
@@ -1771,6 +1795,9 @@ impl AxiolidGeometry {
 
 /// An axis-aligned `(min, max)` extent in metres.
 pub(crate) type Extent = ([f64; 3], [f64; 3]);
+
+/// The box of nothing: apart from every other ([`extent_gap`]).
+pub(crate) const NOWHERE: Extent = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
 
 /// The most boxes an unmeasured object's bound keeps apart
 /// ([`AxiolidGeometry::with_unmeasured_bounds`]); more are joined into one.

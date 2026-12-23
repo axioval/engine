@@ -603,3 +603,12 @@ impl CirculationMap {
         &self.evidence
     }
 }
+
+crate::renamed::named! {
+    struct CirculationContact { subject, reached, possible }
+    struct CirculationMap { request, pieces, possible_pieces, nodes, edges, spacing_metres, contacts, unmapped, evidence }
+    struct CirculationNode { point, kind, piece, half_width }
+    struct CirculationRequest { scope, entrances, components, obstacles, width_metres, height_metres, tolerance_metres, swept, merged, band_from_metres }
+}
+
+crate::renamed::nameless!(CirculationNodeKind);

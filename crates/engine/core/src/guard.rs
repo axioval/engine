@@ -398,6 +398,15 @@ impl GuardServiceHandle {
     }
 }
 
+crate::renamed::named! {
+    struct ClimbableCandidate { element, barrier, distance_to_barrier_metres, top_offset_metres, minimum_side_length_metres }
+    struct GuardCandidate { element, horizontal_gap_metres, top_offset_metres, edge_interval, landing_width_metres, curb_top_offset_metres }
+    struct GuardEdge { surface, barriers, landings, climbables }
+    struct GuardEvidence { edges, evaluated_surfaces, evidence }
+}
+
+crate::renamed::nameless!(GuardError);
+
 #[cfg(test)]
 mod tests {
     use super::*;

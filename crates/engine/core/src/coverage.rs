@@ -535,6 +535,11 @@ pub(crate) fn check_answer(
     Ok(())
 }
 
+crate::renamed::named! {
+    struct CoverageEvidence { subject, footprint, covered, effects, most_uncovered }
+    enum EffectMeets { Surely, Possibly, No, Unmeasured(value) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

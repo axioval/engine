@@ -632,6 +632,8 @@ Object identity stays the STEP instance (`#42`), which is unique in a file but
 renumbered by every export. Each object also carries its `IfcRoot.GlobalId` as
 an external id in the `ifc-globalid` scheme (`IFC_GLOBAL_ID`), the identity
 issue exchange and model comparison need.
+A host keeping measurements between revisions knows an object again by it too
+([ADR 0008](./adr-0008.md#identity-across-revisions)).
 
 The alias is attached only when a consumer can trust it. A GlobalId that is
 unset, not 22 characters of the IFC alphabet, or has a leading digit above `3`

@@ -2688,7 +2688,12 @@ impl ProximityServiceHandle {
         request: &ProximityRequest,
     ) -> Result<ProximityEvidence, ProximityError> {
         crate::revision::kept(
-            ("proximity", "proximity"),
+            // Which of the two is the subject is the request's: a rule pairing
+            // objects by their ids asks another request once their order changes.
+            crate::revision::order_free(
+                ("proximity", "proximity"),
+                "the request states the roles of the two objects and nothing compares their ids",
+            ),
             self.service.content(),
             request,
             || self.service.measure_proximity(request),
@@ -2701,7 +2706,10 @@ impl ProximityServiceHandle {
         request: &ProximityRequest,
     ) -> Result<ProjectedDistanceEvidence, ProximityError> {
         let measured = crate::revision::kept(
-            ("proximity", "distance"),
+            crate::revision::order_free(
+                ("proximity", "distance"),
+                "the request states the roles of the two objects and nothing compares their ids",
+            ),
             self.service.content(),
             request,
             || self.service.measure_distance(request),
@@ -2874,6 +2882,42 @@ impl ProximityServiceHandle {
         Ok(measured)
     }
 }
+
+crate::renamed::named! {
+    struct BodyVolume { object, volume, fidelity, evidence }
+    struct DrainageEvidence { request, surface, undrained, path, evidence }
+    struct DrainageRequest { surface, outlets, minimum_fall }
+    enum FaceDistanceError { Unsupported, Unavailable, Unmeasured(value), NoBody, NotClosed, NoFaces, InexactHost, AmbiguousFace, InvalidMeasurement, EvidenceFidelityMismatch, SameObject }
+    struct FaceDistanceEvidence { request, signed, fidelity, evidence }
+    struct FaceDistanceRequest { body, host, faces }
+    struct HeightAboveEvidence { request, height, evidence }
+    struct HeightAboveRequest { subject, surfaces, edge }
+    struct LineDistanceEvidence { request, lower_metres, upper_metres, evidence }
+    struct LineDistanceRequest { object, start, end, projection }
+    struct OverlapAlongEvidence { request, extents, fidelity, evidence }
+    struct OverlapAlongRequest { subject, counterpart, directions }
+    struct ProjectedDistanceEvidence { request, lower_metres, upper_metres, enclosure, fidelity, evidence }
+    enum ProximityError { Unavailable, Unmeasured(value), Refused(value), NoBody, InvalidMeasurement, EvidenceFidelityMismatch, SameObject, UnsupportedProjection, OverBudget { budget } }
+    struct ProximityEvidence { request, separation_metres, penetration_metres, plan_overlap_square_metres, containment, overlap_extents, hausdorff, volume, certified_separation, fidelity, evidence }
+    struct ProximityRequest { subject, counterpart, projection, plan_overlap }
+    struct RegionDistanceEvidence { request, lower_metres, upper_metres, fidelity, evidence }
+    struct RegionDistanceRequest { region, counterpart }
+}
+
+crate::renamed::nameless!(
+    BodyContainment,
+    DrainagePath,
+    Enclosure,
+    FaceClass,
+    GeometryFidelity,
+    HeightAbove,
+    IntersectionVolume,
+    LineProjection,
+    OverlapExtents,
+    ProximityProjection,
+    SubjectSurface,
+    VolumeInterval
+);
 
 #[cfg(test)]
 mod tests {

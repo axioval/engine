@@ -1681,3 +1681,30 @@ impl MetricRoutingServiceHandle {
 fn valid_non_negative(value: f64) -> bool {
     value.is_finite() && value >= 0.0
 }
+
+crate::renamed::named! {
+    struct BlockedMetricRouteEvidence { request, completeness }
+    struct CompleteMetricEvidence(inner)
+    struct ConnectorRouting { connectors, climb }
+    struct FarthestPointEvidence { distance, witness, converged, evidence }
+    enum FarthestPointOutcome { Bounded(value), Unreachable(value) }
+    struct FarthestPointRequest { region, targets, profile, tolerance_metres, connectors, costs }
+    struct ForcedWalkEvidence { lower_metres, upper_metres, converged, evidence }
+    enum ForcedWalkOutcome { Bounded(value), NeverEntered(value) }
+    struct ForcedWalkRequest { origin, targets, through, profile, tolerance_metres, avoided, connectors }
+    struct MetricPoint { subject, coordinates_metres, within_metres }
+    struct MetricRouteEvidence { shortest_distance, waypoints, traversed_objects, evidence }
+    enum MetricRouteOutcome { Reachable(value), Blocked(value) }
+    struct MetricRouteRequest { origin, destination, profile, connectors, approach }
+    enum MetricRoutingError { InvalidCoordinate, InvalidLengthInterval, InvalidMobilityProfile, EmptyRouteEvidence, InexactRouteEvidence, IncompleteMetricEvidence, ResponseEndpointMismatch, MissingGeometry(value), Unavailable(value), NoTargets, InvalidTolerance, InconsistentResponse, InvalidClimb, ConflictingConnector, InvalidCostFactor, OverBudget { budget } }
+    struct NearestTargetEvidence { target, shortest_distance, waypoints, evidence }
+    enum NearestTargetOutcome { Reached(value), Unreachable(value) }
+    struct NearestTargetRequest { origin, targets, profile, avoided, connectors, costs }
+    struct NeverEnteredEvidence { request, completeness }
+    struct PathTrace { lengths, evidence }
+    struct TravelCost { object, factor }
+    struct UnreachableRegionEvidence { request, witness, completeness }
+    struct UnreachableTargetsEvidence { request, completeness }
+}
+
+crate::renamed::nameless!(ClimbLength, LengthInterval, MobilityProfile);

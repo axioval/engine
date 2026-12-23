@@ -1,7 +1,10 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use axiolid_core::{Point3, Transform3};
 use axioval_engine::{LocalOrigin, LocalOrigins, MeasuredContent, PlanAreaService, SpaceService};
+
+use axioval_ir::renumbering::{Identities, naming};
 
 use super::*;
 use crate::geometry::VerticalExtentBounds;
@@ -310,6 +313,7 @@ fn only_a_measured_body_strictly_apart_is_apart() {
         .with_tessellated_mesh(id("invalid"), unit(), f64::NAN)
         .with_mesh(id("bodiless"), unit())
         .with_no_body(id("bodiless"))
+        .with_no_body(id("storey"))
         .with_unmeasured(id("unmeasured"), "why")
         .with_unmeasured_bound(id("unmeasured"), [0.0; 3], [1.0; 3]);
     let beside = |gap: f64| ([1.0 + gap, 0.0, 0.0], [5.0, 1.0, 1.0]);
@@ -323,6 +327,9 @@ fn only_a_measured_body_strictly_apart_is_apart() {
         ("rounded", beside(0.15), true, true),
         ("invalid", beside(1.0), false, false),
         ("bodiless", beside(1.0), false, false),
+        // What has no body stands nowhere, least of all here.
+        ("storey", beside(0.0), false, true),
+        ("storey", ([0.0; 3], [1.0; 3]), true, true),
         ("unmeasured", beside(1.0), false, false),
         ("unknown", beside(1.0), false, false),
     ];
@@ -332,6 +339,11 @@ fn only_a_measured_body_strictly_apart_is_apart() {
         // Checked for a later revision by the same condition.
         assert_eq!(
             set.holds_apart(&Apart::new(object, region, plan)),
+            apart,
+            "{name}"
+        );
+        assert_eq!(
+            set.is_apart_from_all(&id(name), &[(region, plan)]),
             apart,
             "{name}"
         );
@@ -588,4 +600,37 @@ fn every_declaration_changes_a_services_state() {
             &|s| s.with_unmeasured_opening_void(id("a")),
         ],
     );
+}
+
+/// What is only looked up by object is the same declaration whatever order
+/// the ids have; what is gone through is not.
+#[test]
+fn a_map_looked_up_is_digested_without_its_order() {
+    let declared = |ids: [&str; 2]| {
+        let mut declared: Declared<BTreeMap<ObjectId, u32>> = Declared::default();
+        for (object, value) in ids.into_iter().zip([1, 2]) {
+            declared.insert(id(object), value);
+        }
+        declared
+    };
+    let named = |ids: [&str; 2]| {
+        naming(Arc::new(Identities::new(
+            ids.map(id)
+                .into_iter()
+                .zip(["one", "two"].map(|name| Some(name.to_owned()))),
+        )))
+    };
+    let digests = |ids: [&str; 2]| {
+        let _named = named(ids);
+        (declared(ids).digest(), declared(ids).digest_looked_up())
+    };
+    let (gone_through, looked_up) = digests(["a", "b"]);
+    assert_eq!(digests(["c", "d"]), (gone_through, looked_up));
+    let turned = digests(["z", "y"]);
+    assert_ne!(turned.0, gone_through);
+    assert_eq!(turned.1, looked_up);
+    let mut more = declared(["a", "b"]);
+    more.insert(id("c"), 3);
+    let _named = named(["a", "b"]);
+    assert_ne!(more.digest_looked_up(), looked_up);
 }

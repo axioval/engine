@@ -644,9 +644,11 @@ impl AxiolidLinearQuantityService {
 crate::content::measured_content!(
     AxiolidLinearQuantityService,
     |service| service.geometry,
-    service
-        .geometry
-        .state("linear-quantity", None, Some(service.voids.digest()))
+    service.geometry.state(
+        "linear-quantity",
+        None,
+        Some(service.voids.digest_looked_up())
+    )
 );
 
 impl LinearQuantityService for AxiolidLinearQuantityService {

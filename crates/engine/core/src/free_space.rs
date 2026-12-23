@@ -1672,3 +1672,44 @@ fn valid_non_negative(value: f64) -> bool {
 fn valid_positive(value: f64) -> bool {
     value.is_finite() && value > 0.0
 }
+
+crate::renamed::named! {
+    enum ClearanceOutcome { Clear(value), Obstructed(value) }
+    struct ClearancePlacementEvidence { request, frame, support_evidence, evidence }
+    struct ClearanceRequest { frame, shape, obstacles }
+    struct CompleteClearanceEvidence { request, evidence }
+    struct CompletePlacementEvidence { request, evidence }
+    struct CompleteSupportEvidence { support, frame, maximum_gap_metres, evidence }
+    struct ContainmentEvidence { request, evidence }
+    enum ContainmentOutcome { Inside(value), Outside(value) }
+    struct ContainmentRequest { frame, shape, scopes }
+    struct EntranceReach { entrances, width_metres, tolerance_metres }
+    struct FrameOffsetPlacement { anchor, right, forward, up }
+    struct FreeAreaEvidence { request, available_area, evidence }
+    struct FreeAreaRequest { scope, mobility, obstacles }
+    struct FreeFloorEvidence { request, area, obstacles, possible, evidence }
+    enum FreeSpaceError { InvalidAreaInterval, InvalidMetricDirection, InvalidMetricFrame, InvalidClearanceShape, InvalidOffsetInterval, InvalidSupportGap, IncompleteClearanceEvidence, EmptyObstructionEvidence, UnexpectedObstacleEvidence, InexactObstructionEvidence, InexactAreaEvidence, InexactPlacementEvidence, ApproximatePlacement(value), InexactSupportEvidence, MissingSupportEvidence, SupportEvidenceMismatch, PlacementScopeMismatch, PlacementDomainMismatch, PlacementOrientationMismatch, OrientationDomainConflict, InvalidElevationBand, MergedScopeConflict, ConflictingSweptDoors, ResponseRequestMismatch, MissingGeometry(value), UnmeasuredObstacles(value), Unavailable(value) }
+    struct MetricFrame { origin, right, forward, up }
+    struct ObstructionEvidence { request, blockers, evidence }
+    enum PlacementDomain { Unconstrained, Supported(value), FrameOffsets(value), SupportedFrameOffsets { support, offsets } }
+    enum PlacementOrientation { Fixed(value), Any }
+    enum PlacementOutcome { Found(value), NoPlacement(value) }
+    struct PlacementRequest { scope, shape, obstacles, domain, band, merged, swept, reach }
+    enum PlacementShape { Box { shape, orientation }, Cylinder(value) }
+    struct SupportCoverageEvidence { request, evidence }
+    enum SupportCoverageOutcome { Supported(value), Unsupported(value) }
+    struct SupportCoverageRequest { frame, shape, supports, from, to }
+    struct SupportedPlacement { support, maximum_gap_metres }
+    struct UnmeasuredObstacles { obstacles }
+}
+
+crate::renamed::nameless!(
+    AreaInterval,
+    BoxClearance,
+    ClearanceShape,
+    CylinderClearance,
+    ElevationBand,
+    LargestDiscEstimate,
+    MetricDirection,
+    SignedDistanceInterval
+);

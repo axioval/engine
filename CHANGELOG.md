@@ -88,6 +88,14 @@ All notable changes are documented here. This project follows Semantic Versionin
   changed too, and what bounds, overlaps, duplicates and caps a space only
   where a body beside it did
   ([#549](https://github.com/axioval/engine/issues/549)).
+- Kept measurements survive an export that numbers its instances anew: an
+  object is known again by its GlobalId and class, and an answer about it is
+  written with its new number. Where the new numbers order the objects of an
+  answer differently it is measured again, but for distances, clash pairs and
+  plan overlaps. New: `axioval_ir::renumbering`, `axioval_ifc::identities`,
+  `AxiolidGeometry::with_identities`, `MeasuredContent::identities` and
+  `KeptStatistics::{carried, reordered, order_free}`
+  ([#566](https://github.com/axioval/engine/issues/566)).
 - `locator!` in `axioval-ir` writes an evidence locator as `format!` does and
   notes the objects it names for whoever collects them. No locator changes
   ([#566](https://github.com/axioval/engine/issues/566)).

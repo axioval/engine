@@ -17,6 +17,8 @@
 
 use std::collections::BTreeMap;
 
+use axioval_ir::renumbering::Identities;
+use axioval_ir::{ObjectId, SourceId};
 use ifc_model::guid::Guid;
 use ifc_model::{EntityId, Model, Value};
 
@@ -24,6 +26,38 @@ use crate::release::Release;
 
 /// External id scheme of an IFC GlobalId (`IfcRoot.GlobalId`, 22 characters).
 pub const IFC_GLOBAL_ID: &str = "ifc-globalid";
+
+/// The rooted instances of `models`, each a source's, by what of them lasts
+/// through an export that numbers every instance anew: their usable GlobalId
+/// and their class, since a GlobalId turning up on an instance of another
+/// class is not the same object. One without a usable GlobalId is known by
+/// its instance number alone. Relationships are among them, as evidence cites
+/// a space boundary by its number.
+///
+/// A model of a schema this adapter does not read names nothing.
+#[must_use]
+pub fn identities<'a>(models: impl IntoIterator<Item = (&'a SourceId, &'a Model)>) -> Identities {
+    let mut objects = Vec::new();
+    for (source, model) in models {
+        let Some(release) = Release::from_header(&model.header().schema) else {
+            continue;
+        };
+        let global_ids = GlobalIds::read(release, model);
+        for (instance, entity) in model.iter() {
+            if !release.schema.is_a(&entity.type_name, "IFCROOT") {
+                continue;
+            }
+            let Ok(object) = ObjectId::new(source.clone(), instance.to_string()) else {
+                continue;
+            };
+            let name = global_ids
+                .of(instance)
+                .map(|global_id| format!("{global_id}:{}", entity.type_name.to_ascii_uppercase()));
+            objects.push((object, name));
+        }
+    }
+    Identities::new(objects)
+}
 
 /// Why an instance's GlobalId was not attached.
 #[derive(Clone, Debug, PartialEq, Eq)]

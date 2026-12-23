@@ -714,7 +714,10 @@ impl PlanAreaServiceHandle {
         second: &ObjectId,
     ) -> Result<PlanArea, PlanAreaError> {
         crate::revision::kept(
-            ("plan-area", "plan-overlap"),
+            crate::revision::order_free(
+                ("plan-area", "plan-overlap"),
+                "the two footprints are laid over each other as the request orders them",
+            ),
             self.0.content(),
             &(first, second),
             || self.0.measure_plan_overlap(first, second),
@@ -858,6 +861,14 @@ impl PlanAreaServiceHandle {
         }
         Ok(answer)
     }
+}
+
+crate::renamed::named! {
+    struct ElevationCover { object, area, uncovered, evidence }
+    struct FootprintOutline { objects, rings, deviation_metres, evidence }
+    struct FootprintPerimeter { object, lower, upper, evidence }
+    struct PlanArea { lower, upper, evidence }
+    enum PlanAreaError { UnknownObject(value), Unavailable(value), InvalidMeasurement, InexactEvidence }
 }
 
 #[cfg(test)]

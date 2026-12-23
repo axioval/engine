@@ -21,7 +21,7 @@
 //! differ, `AXIOVAL_REVISION_LEAVE_OUT` rules to leave out, by comma.
 #![allow(missing_docs)]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
@@ -472,6 +472,41 @@ impl Model {
                 self.renumber(&|id| to.get(&id).copied().unwrap_or(id));
                 Some("renumbered".into())
             }
+            "renumber in order" => {
+                // As a tool that writes its objects in one order but numbers
+                // them over, with gaps where it writes more or less.
+                let mut ids: Vec<u32> = self.records.iter().map(|(id, _, _)| *id).collect();
+                ids.sort_unstable();
+                let mut next = [1, 900, 4_000][random.below(3)];
+                let mut to = BTreeMap::new();
+                for id in ids {
+                    to.insert(id, next);
+                    next += 1 + u32::try_from(random.below(12) / 10 * random.below(40)).unwrap();
+                }
+                self.renumber(&|id| to.get(&id).copied().unwrap_or(id));
+                Some("renumbered in order".into())
+            }
+            "trade names" | "double name" | "lose name" => {
+                let products = self.products();
+                let (one, other) = (*random.pick(&products)?, *random.pick(&products)?);
+                let [name, theirs] = [one, other].map(|at| self.records[at].2[0].clone());
+                let (a, b) = (self.records[one].0, self.records[other].0);
+                match kind {
+                    "trade names" => {
+                        self.records[one].2[0] = theirs;
+                        self.records[other].2[0] = name;
+                        Some(format!("#{a} and #{b} trade GlobalIds"))
+                    }
+                    "double name" => {
+                        self.records[other].2[0] = name;
+                        Some(format!("#{b} takes the GlobalId of #{a} too"))
+                    }
+                    _ => {
+                        "'none'".clone_into(&mut self.records[one].2[0]);
+                        Some(format!("#{a} loses its GlobalId"))
+                    }
+                }
+            }
             "reorder" => {
                 for at in (1..self.records.len()).rev() {
                     self.records.swap(at, random.below(at + 1));
@@ -512,6 +547,11 @@ const EDITS: &[&str] = &[
     "relationship",
     "trade ids",
     "renumber",
+    "renumber in order",
+    "renumber in order",
+    "trade names",
+    "double name",
+    "lose name",
     "reorder",
 ];
 
@@ -977,6 +1017,102 @@ fn a_body_coming_into_a_room_is_noticed() {
     }
 }
 
+/// The questions whose answers are said to hold however the ids of their
+/// objects are ordered, by the source of the service handles.
+fn order_free_questions() -> BTreeSet<String> {
+    let sources = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../engine/core/src");
+    let mut found = BTreeSet::new();
+    for file in std::fs::read_dir(sources).unwrap() {
+        let path = file.unwrap().path();
+        if !path.is_file() {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        for use_of in text.split("revision::order_free(").skip(1) {
+            let mut names = use_of.split('"').skip(1).step_by(2);
+            let (service, question) = (names.next().unwrap(), names.next().unwrap());
+            found.insert(format!("{service}/{question}"));
+        }
+    }
+    found
+}
+
+/// #566's Done-when: a file whose objects are numbered over in the order they
+/// had, with one wall moved, one added and one deleted, measures again about
+/// what the same file with its old numbers does.
+#[test]
+fn a_file_numbered_anew_in_order_measures_as_one_with_its_numbers() {
+    let _alone = alone();
+    let plans = plans(&cases(), LEFT_OUT);
+    let given = Model::read(&building(2));
+    let mut same = given.clone();
+    same.shift(WALL, 1, -0.05).unwrap();
+    let copy = same.copy(WALL + 10);
+    same.shift(copy, 1, -0.3).unwrap();
+    same.delete(WALL + 30);
+    let mut anew = same.clone();
+    // Ids are texts and ordered as such: `#1011` comes before `#109`. These
+    // numbers keep that order too.
+    anew.renumber(&|id| 10 * id + id % 7);
+    let total = |counts: &BTreeMap<String, u64>| counts.values().sum::<u64>();
+    let [again, renumbered] = [&same, &anew].map(|revised| {
+        let kept = KeptMeasurements::new();
+        measured(&given, &plans, &kept);
+        let (counts, reports) = measured(revised, &plans, &kept);
+        let (_, full) = measured(revised, &plans, &KeptMeasurements::new());
+        for ((case, _), (full, again)) in plans.iter().zip(full.iter().zip(&reports)) {
+            assert!(full == again, "{case}: {}", difference(full, again));
+        }
+        counts
+    });
+    println!("same numbers {again:?}\nnumbered anew {renumbered:?}");
+    assert!(
+        total(&renumbered) <= total(&again) + total(&again) / 20,
+        "{} against {}",
+        total(&renumbered),
+        total(&again)
+    );
+}
+
+/// A file whose numbers were shuffled is checked as in full. Every question
+/// said not to depend on the order of ids was carried over to an order it
+/// was not measured in, or nothing here would tell whether it does.
+#[test]
+fn a_shuffled_file_is_checked_again_as_in_full() {
+    let _alone = alone();
+    let plans = plans(&cases(), LEFT_OUT);
+    let kept = KeptMeasurements::new();
+    let mut model = Model::read(&building(2));
+    let mut random = Random(17);
+    measured(&model, &plans, &kept);
+    let mut reordered: BTreeMap<String, u64> = BTreeMap::new();
+    for _ in 0..3 {
+        model.edit("renumber", &mut random).unwrap();
+        let session = session(&model.text()).unwrap();
+        let again = runtime(1).with_kept_measurements(kept.clone());
+        for (case, plan) in &plans {
+            let full = report(&runtime(1), &session, plan.clone()).0;
+            let again = report(&again, &session, plan.clone()).0;
+            assert!(full == again, "{case}: {}", difference(&full, &again));
+        }
+        for one in kept.take_statistics() {
+            let name = format!("{}/{}", one.service, one.question);
+            println!("{name}: {one:?}");
+            assert!(one.order_free || one.reordered == 0, "{name}");
+            *reordered.entry(name).or_default() += one.reordered;
+        }
+    }
+    let free = order_free_questions();
+    assert!(!free.is_empty());
+    for question in free {
+        assert!(
+            reordered.get(&question).is_some_and(|count| *count > 0),
+            "{question} is said not to depend on the order of ids, and was never carried over to \
+             another order: {reordered:?}"
+        );
+    }
+}
+
 /// Every pinned public model, by name.
 fn public_models() -> Vec<(String, String)> {
     let directory = std::env::var_os("AXIOVAL_PARITY_MODELS")
@@ -1082,8 +1218,8 @@ fn public_models_are_checked_again_as_in_full() {
 
 /// What is left to do after one edit, by its parts: reading the file,
 /// meshing it, and measuring and judging, with the requests measured again
-/// by question. A wall moved, one added, one deleted, and the whole file
-/// with other numbers. Every report is held to that of a check in full. Run
+/// by question. A wall moved, one added, one deleted, and one moved in a file
+/// written with other numbers, in the order they had and shuffled. Every report is held to that of a check in full. Run
 /// alone; `AXIOVAL_REVISION_ONLY`, `_CASES` and `_RUNS` as for
 /// `what_moving_one_object_saves`.
 #[test]
@@ -1118,8 +1254,13 @@ fn what_one_edit_leaves_to_do() {
         let _ = added.shift(copy, 0, 1.0);
         let mut deleted = given.clone();
         deleted.delete(wall);
-        let mut renumbered = given.clone();
-        renumbered.renumber(&|id| id + 1_000);
+        // The wall moved in a file written with other numbers: in the order
+        // they had, as if fifty records came before them and one more after
+        // every hundredth, and in any order.
+        let mut renumbered = moved.clone();
+        renumbered.renumber(&|id| id + 50 + id / 100);
+        let mut shuffled = moved.clone();
+        let _ = shuffled.edit("renumber", &mut Random(5));
         let before = session(&given.text()).unwrap();
         let run = |session: &EvidenceSession, runtime: &Runtime| {
             let mut took = Duration::ZERO;
@@ -1137,7 +1278,8 @@ fn what_one_edit_leaves_to_do() {
             ("moved", moved),
             ("added", added),
             ("deleted", deleted),
-            ("renumbered", renumbered),
+            ("moved and renumbered", renumbered),
+            ("moved and shuffled", shuffled),
         ] {
             let text = revised.text();
             // Reading, meshing and registering, checking again, in full.

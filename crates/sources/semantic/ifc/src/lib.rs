@@ -52,7 +52,7 @@ pub use archive::{
     IFC_ZIP_EXTENSION, IfcZipError, IfcZipMember, import_ifc_zip_session, is_ifc_zip, read_ifc_zip,
 };
 pub use glazing::{GlazingReader, ItemGlazing};
-pub use identity::IFC_GLOBAL_ID;
+pub use identity::{IFC_GLOBAL_ID, identities};
 pub use ifc::{IfcSessionError, import_ifc_session};
 pub use integrity::{
     ABSENT_REQUIRED_END, CONTAINED_TWICE, DUPLICATE_GLOBAL_ID, INVALID_GLOBAL_ID,

@@ -56,6 +56,9 @@ pub mod names;
 pub mod network;
 pub use network::{DistributionNetwork, FlowDirection, NetworkPort, PortConnection};
 
+/// Which objects of two revisions of a model are the same.
+pub mod renumbering;
+
 /// Where a measurement between two bodies happens: witness points and extents.
 pub mod witness;
 pub use witness::{Witness, WitnessBox, WitnessError, WitnessExtent, WitnessKind, WitnessPoint};
@@ -130,7 +133,7 @@ impl fmt::Display for SourceId {
 }
 
 /// Stable identity of an object within a source.
-#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, Deserialize)]
+#[derive(Clone, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ObjectId {
     pub source: SourceId,

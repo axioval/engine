@@ -2680,6 +2680,42 @@ impl WalkingSurfaceServiceHandle {
     }
 }
 
+crate::renamed::named! {
+    enum Arrival { Shown, Floor(value), Storey(value), Finish { floor, above }, Unmodelled, Open(value) }
+    struct ClearWidthEvidence { request, width, governing, evidence }
+    struct ClearWidthRequest { subject, stretch, obstacles, band }
+    struct ClearanceBelow { request, clearance, governing, evidence }
+    struct ClearanceBelowRequest { subject, spaces }
+    struct HandrailEvidence { request, parts, pitch, rails, evidence }
+    struct HandrailRequest { subject, stretch, rails, reach, above, extension }
+    struct Headroom { request, clearance, governing, evidence }
+    struct HeadroomRequest { subject, obstacles }
+    struct Landing { carrier, extent }
+    struct LandingClearWidth { carrier, width, governing, bounds }
+    struct LandingClearWidthEvidence { request, landing, evidence }
+    struct LandingClearWidthRequest { landing, obstacles, band }
+    struct LandingEvidence { request, direction, edge, landing, evidence }
+    struct LandingRequest { subject, end, candidates }
+    struct SlopedSurface { object, runs, evidence }
+    struct TreadFlight { request, walking_line, base, top, treads, ends_in_riser, final_riser, arrival, evidence }
+    struct TreadFlightRequest { object, walking_line }
+    enum WalkingLine { Straight(value), Turning(value) }
+    enum WalkingSurfaceError { UnknownObject(value), Unavailable(value), Unsupported(value), InexactGeometry(value), InvalidMeasurement, InexactEvidence }
+}
+
+crate::renamed::nameless!(
+    LandingExtent,
+    MeasuredInterval,
+    RailMeasurement,
+    RiserClosure,
+    SlopedRun,
+    StretchPart,
+    Tread,
+    WalkingEnd,
+    WalkingLinePlacement,
+    WalkingStretch
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

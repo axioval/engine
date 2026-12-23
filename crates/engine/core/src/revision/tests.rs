@@ -28,6 +28,7 @@ struct Heights {
     state: u32,
     asked: AtomicUsize,
     asked_every: AtomicUsize,
+    identities: Option<Arc<Identities>>,
 }
 
 impl Heights {
@@ -69,6 +70,9 @@ impl Heights {
 }
 
 impl MeasuredContent for Heights {
+    fn identities(&self) -> Option<&Arc<Identities>> {
+        self.identities.as_ref()
+    }
     fn state(&self) -> ContentDigest {
         ContentDigest::of(&self.state)
     }
@@ -108,7 +112,7 @@ impl MeasuredContent for Heights {
 
 /// `measure` of `heights` for `request`, kept in `store`, and whether it
 /// was taken.
-fn asked<T: Clone + Send + Sync + 'static>(
+fn asked<T: Clone + Send + Sync + 'static + Renamed>(
     store: &KeptMeasurements,
     heights: &Heights,
     request: &impl Debug,
@@ -150,7 +154,11 @@ fn an_answer_is_reused_until_an_object_it_read_changes() {
         reused,
         measured,
         unkept,
+        carried,
+        reordered,
+        order_free,
     } = statistics[0];
+    assert_eq!((carried, reordered, order_free), (0, 0, false));
     assert_eq!((service, question), ("test", "height"));
     assert_eq!((reused, measured, unkept), (4, 3, 0));
     assert!(store.statistics().is_empty());
@@ -212,18 +220,10 @@ fn a_reused_answers_messages_are_noted_as_when_it_was_measured() {
     let (text, taken) = ask();
     assert!(taken);
     {
-        // Kept before anybody asked how messages are composed: measured
-        // again for a host that does.
-        let recording = wording::Recording::start();
-        let (again, taken) = ask();
-        assert!(taken);
-        assert_eq!(again, text);
-        assert!(recording.knows(&again));
-    }
-    {
         let recording = wording::Recording::start();
         let (again, taken) = ask();
         assert!(!taken);
+        assert_eq!(again, text);
         assert!(recording.knows(&again));
     }
     assert!(!ask().1);
@@ -325,6 +325,8 @@ fn an_object_read_as_apart_may_change_until_it_is_not() {
 /// A search of `[0, 10]` for the objects a request names.
 #[derive(Clone, Debug, PartialEq)]
 struct Search(Vec<ObjectId>);
+
+crate::renamed::named! { struct Search(list) }
 
 impl Listing for Search {
     fn list(&self) -> &[ObjectId] {
@@ -512,7 +514,7 @@ fn what_nobody_recorded_is_measured_again() {
     for _ in 0..2 {
         // A service stating nothing, asked within the measurement.
         let (_, taken) = asked(&store, &heights, &"a", || {
-            kept(("other", "thing"), None, &"a", || 1)
+            kept(("other", "thing"), None, &"a", || 1_u32)
         });
         assert!(taken);
     }
@@ -744,4 +746,259 @@ fn content_is_told_apart_part_by_part() {
             assert_ne!(one, other);
         }
     }
+}
+
+/// `objects` as the revision's own names state them: each by its id, what
+/// it is called there and where it stands.
+fn revision(objects: &[(&str, &str, f64, f64)]) -> Heights {
+    let placed: Vec<_> = objects
+        .iter()
+        .map(|(object, _, at, height)| (*object, *at, *height))
+        .collect();
+    let names = objects
+        .iter()
+        .map(|(object, name, ..)| (id(object), (!name.is_empty()).then(|| (*name).to_owned())));
+    Heights {
+        identities: Some(Arc::new(Identities::new(names))),
+        ..Heights::of(&placed)
+    }
+}
+
+/// The higher of two objects by its text, the first where they are level.
+fn higher(
+    store: &KeptMeasurements,
+    heights: &Heights,
+    (one, other): (&str, &str),
+    free: bool,
+) -> (String, bool) {
+    let _store = store.enter();
+    let (one, other) = (id(one), id(other));
+    let mut taken = false;
+    let question: Question = if free {
+        order_free(("test", "free"), "a test")
+    } else {
+        ("test", "higher").into()
+    };
+    let answer = kept(question, Some(heights), &(&one, &other), || {
+        taken = true;
+        let higher = if heights.height(&one) >= heights.height(&other) {
+            &one
+        } else {
+            &other
+        };
+        axioval_ir::locator!("highest:{higher}", higher)
+    });
+    (answer, taken)
+}
+
+#[test]
+fn an_answer_is_carried_to_a_revision_numbering_its_objects_anew() {
+    let _alone = alone();
+    let store = KeptMeasurements::new();
+    let given = revision(&[
+        ("1", "a", 0.0, 1.0),
+        ("2", "b", 0.0, 2.0),
+        ("5", "", 0.0, 3.0),
+    ]);
+    let ask = |heights: &Heights, pair, free| higher(&store, heights, pair, free);
+    assert_eq!(
+        ask(&given, ("1", "2"), false),
+        ("highest:cad:m/2".into(), true)
+    );
+    // In their order, another between them.
+    let anew = revision(&[
+        ("3", "a", 0.0, 1.0),
+        ("4", "c", 0.0, 9.0),
+        ("7", "b", 0.0, 2.0),
+    ]);
+    assert_eq!(
+        ask(&anew, ("3", "7"), false),
+        ("highest:cad:m/7".into(), false)
+    );
+    assert_eq!(store.statistics()[0].carried, 1);
+    // Now it is this revision's answer.
+    assert_eq!(
+        ask(&anew, ("3", "7"), false),
+        ("highest:cad:m/7".into(), false)
+    );
+    assert_eq!(store.statistics()[0].carried, 1);
+    // The name alone keeps nothing: the content has to.
+    let grown = revision(&[("3", "a", 0.0, 5.0), ("7", "b", 0.0, 2.0)]);
+    assert_eq!(
+        ask(&grown, ("3", "7"), false),
+        ("highest:cad:m/3".into(), true)
+    );
+    // Names that trade their objects are other content.
+    let traded = revision(&[("1", "b", 0.0, 1.0), ("2", "a", 0.0, 2.0)]);
+    assert_eq!(
+        ask(&traded, ("1", "2"), false),
+        ("highest:cad:m/2".into(), true)
+    );
+    // Doubled or missing, a name is nobody's.
+    let doubled = revision(&[
+        ("3", "a", 0.0, 1.0),
+        ("7", "b", 0.0, 2.0),
+        ("8", "b", 0.0, 2.0),
+    ]);
+    assert!(ask(&doubled, ("3", "7"), false).1);
+    let missing = revision(&[("3", "", 0.0, 1.0), ("7", "b", 0.0, 2.0)]);
+    assert!(ask(&missing, ("3", "7"), false).1);
+    // Nameless in both, an object is its number.
+    assert!(ask(&given, ("1", "5"), false).1);
+    let nameless = revision(&[("4", "a", 0.0, 1.0), ("5", "", 0.0, 3.0)]);
+    assert_eq!(
+        ask(&nameless, ("4", "5"), false),
+        ("highest:cad:m/5".into(), false)
+    );
+}
+
+#[test]
+fn an_answer_is_carried_past_a_changed_order_only_where_that_is_free() {
+    let _alone = alone();
+    let store = KeptMeasurements::new();
+    let given = revision(&[("1", "a", 0.0, 1.0), ("2", "b", 0.0, 2.0)]);
+    let turned = revision(&[("8", "a", 0.0, 1.0), ("7", "b", 0.0, 2.0)]);
+    for free in [false, true] {
+        assert!(higher(&store, &given, ("1", "2"), free).1);
+        let (answer, taken) = higher(&store, &turned, ("8", "7"), free);
+        assert_eq!((answer.as_str(), taken), ("highest:cad:m/7", !free));
+        // Asked the other way round it is another question.
+        assert!(higher(&store, &turned, ("7", "8"), free).1);
+    }
+    let of = |name: &str| {
+        let statistics = store.statistics();
+        *statistics.iter().find(|one| one.question == name).unwrap()
+    };
+    let (free, bound) = (of("free"), of("higher"));
+    assert_eq!(
+        (free.carried, free.reordered, free.order_free),
+        (1, 1, true)
+    );
+    assert_eq!((bound.carried, bound.order_free), (0, false));
+}
+
+/// A text naming an object without a note of where cannot be written again,
+/// so its answer is measured; one naming none is carried as it is.
+#[test]
+fn a_text_nobody_noted_is_carried_only_where_it_names_nothing() {
+    let _alone = alone();
+    let store = KeptMeasurements::new();
+    let ask = |heights: &Heights, object: &str, naming: bool| {
+        let object = id(object);
+        asked(&store, heights, &(&object, naming), || {
+            note_object(&object);
+            if naming {
+                format!("at {}", object.local_id)
+            } else {
+                "at rest".to_owned()
+            }
+        })
+    };
+    let given = revision(&[("#1", "a", 0.0, 1.0)]);
+    let anew = revision(&[("#4", "a", 0.0, 1.0)]);
+    for naming in [true, false] {
+        assert!(ask(&given, "#1", naming).1);
+    }
+    assert_eq!(ask(&anew, "#4", true), ("at #4".to_owned(), true));
+    assert_eq!(ask(&anew, "#4", false), ("at rest".to_owned(), false));
+}
+
+/// A list is searched again where one of it that comes near is numbered
+/// anew, not where one lying apart is gone or bears another number.
+#[test]
+fn a_list_is_carried_by_what_was_near() {
+    let _alone = alone();
+    for reading in [Read::Each, Read::Near] {
+        let store = KeptMeasurements::new();
+        let shown = |name: &str| vec![id(name).to_string()];
+        let given = revision(&[
+            ("1", "a", 1.0, 1.0),
+            ("2", "x", 50.0, 1.0),
+            ("3", "y", 60.0, 1.0),
+        ]);
+        assert!(searched(&store, &given, &["1", "2", "3"], reading).1);
+        // The far ones trade places in the order, one is gone, one is new.
+        let anew = revision(&[
+            ("4", "a", 1.0, 1.0),
+            ("1", "x", 50.0, 1.0),
+            ("6", "z", 70.0, 1.0),
+        ]);
+        let found = searched(&store, &anew, &["1", "4", "6"], reading);
+        assert_eq!(found, (shown("4"), false));
+        let near = revision(&[("4", "a", 1.0, 1.0), ("1", "x", 5.0, 1.0)]);
+        assert!(searched(&store, &near, &["1", "4"], reading).1);
+    }
+}
+
+/// Of what is worded while measuring only what the answer says is kept: a
+/// store full of what a search said to itself would drop its answers.
+#[test]
+fn only_the_notes_of_the_answer_are_kept() {
+    let _alone = alone();
+    let store = KeptMeasurements::new();
+    let given = revision(&[("1", "a", 0.0, 1.0)]);
+    let object = id("1");
+    let ask = |heights: &Heights, object: &ObjectId| {
+        asked(&store, heights, &(object,), || {
+            note_object(object);
+            for step in 0..100 {
+                let _ = axioval_ir::message!("{object} at step {step}", object, step);
+            }
+            let part = axioval_ir::locator!("part:{object}", object);
+            axioval_ir::locator!("whole:{part}", part)
+        })
+    };
+    assert!(ask(&given, &object).1);
+    // The answer, what it read, and three notes: both texts and the object.
+    assert!(lock(&store.0.state).facts <= 6);
+    let anew = revision(&[("7", "a", 0.0, 1.0)]);
+    assert_eq!(
+        ask(&anew, &id("7")),
+        ("whole:part:cad:m/7".to_owned(), false)
+    );
+}
+
+/// An object that had to lie apart though the request's list does not name it
+/// is watched whatever list is asked about next.
+#[test]
+fn an_object_apart_beside_the_list_is_watched_for_every_list() {
+    let _alone = alone();
+    let store = KeptMeasurements::new();
+    let region = ([0.0; 3], [10.0, 0.0, 0.0]);
+    let ask = |heights: &Heights, list: &[&str]| {
+        let _store = store.enter();
+        let list: Vec<ObjectId> = list.iter().map(|name| id(name)).collect();
+        let mut taken = false;
+        kept_past(("test", "beside"), Some(heights), (&"q", &list), || {
+            taken = true;
+            note_listed(region, false);
+            heights.within(&list, 0.0, 10.0);
+            heights.within(&[id("door")], 0.0, 10.0);
+        });
+        taken
+    };
+    let given = Heights::of(&[("a", 1.0, 1.0), ("door", 50.0, 1.0), ("x", 60.0, 1.0)]);
+    assert!(ask(&given, &["a", "x"]));
+    assert!(!ask(&given, &["a"]));
+    let near = Heights::of(&[("a", 1.0, 1.0), ("door", 5.0, 1.0), ("x", 60.0, 1.0)]);
+    assert!(ask(&near, &["a"]));
+}
+
+/// A search through one region of a list whose objects all lie apart costs
+/// the store no more than one of the region: every room of a building names
+/// every object in it.
+#[test]
+fn a_list_lying_apart_costs_an_answer_its_region() {
+    let _alone = alone();
+    let names: Vec<String> = (0..200).map(|at| format!("x{at}")).collect();
+    let mut placed = vec![("a", 1.0, 1.0)];
+    placed.extend(names.iter().map(|name| (name.as_str(), 50.0, 1.0)));
+    let heights = Heights::of(&placed);
+    let everyone: Vec<&str> = placed.iter().map(|(name, ..)| *name).collect();
+    let store = KeptMeasurements::new();
+    assert!(searched(&store, &heights, &everyone, Read::Each).1);
+    assert!(!searched(&store, &heights, &everyone, Read::Each).1);
+    let state = lock(&store.0.state);
+    let entry = state.entries.values().flatten().next().unwrap();
+    assert!(entry.facts() < 6, "{}", entry.facts());
 }

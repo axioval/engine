@@ -269,6 +269,13 @@ pub(crate) fn measure(
     bound(request, service.measure_corridor_ends(request)?)
 }
 
+crate::renamed::named! {
+    struct CorridorEnd { point, clearance, wall }
+    struct CorridorEnds { space, ends, evidence }
+    enum EndWall { Decided { start, end, contacts }, Undecided(value) }
+    struct WallContact { subject, gap, facing }
+}
+
 #[cfg(test)]
 mod tests {
     use axioval_ir::{Evidence, ObjectId, SourceId};

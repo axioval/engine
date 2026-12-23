@@ -38,9 +38,11 @@ use std::fmt::{self, Debug, Write as _};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use axioval_ir::ObjectId;
+use axioval_ir::renumbering::{Identities, Named, Renumbering, naming};
 use axioval_ir::wording::{self, Collected, Collecting, Noted};
 use sha2::{Digest as _, Sha256};
 
+use crate::renamed::{Renamed, Renaming, texts_of};
 use crate::{memory, timing};
 
 /// A SHA-256 over some content: what two revisions of an object, or two
@@ -196,6 +198,46 @@ impl Apart {
 /// A box as its low and high corner, and whether only the plan counts.
 pub type Boxed = (([f64; 3], [f64; 3]), bool);
 
+/// A service's content, asked while objects show themselves by the names it
+/// knows them by.
+struct Content<'a> {
+    of: &'a dyn MeasuredContent,
+    identities: Arc<Identities>,
+}
+
+impl<'a> Content<'a> {
+    fn new(of: &'a dyn MeasuredContent, store: &KeptMeasurements) -> Self {
+        Self {
+            of,
+            identities: store.identities(of.identities()),
+        }
+    }
+
+    fn named(&self) -> Named {
+        naming(Arc::clone(&self.identities))
+    }
+
+    fn state(&self) -> ContentDigest {
+        let _named = self.named();
+        self.of.state()
+    }
+
+    fn object(&self, object: &ObjectId) -> ContentDigest {
+        let _named = self.named();
+        self.of.object(object)
+    }
+
+    fn every(&self) -> ContentDigest {
+        let _named = self.named();
+        self.of.every()
+    }
+
+    fn aspect(&self, aspect: &'static str) -> Option<ContentDigest> {
+        let _named = self.named();
+        self.of.aspect(aspect)
+    }
+}
+
 /// A question a reused answer asked of the geometry when it was measured,
 /// asked again so that what the geometry counts of its questions (an object
 /// a host left out, #410) counts it too.
@@ -217,6 +259,15 @@ pub enum Asked<'a> {
 /// ([`note_object`], [`note_every`], [`note_apart`]). A service that cannot
 /// assert it states nothing, and is asked again in every run.
 pub trait MeasuredContent: Send + Sync {
+    /// By which names the objects are known in another revision, for a
+    /// source that numbers them anew. Every digest here is taken while
+    /// objects show themselves by these names
+    /// ([`axioval_ir::renumbering::naming`]), so whatever a digest covers of an
+    /// object's id it covers of its name. None where ids last.
+    fn identities(&self) -> Option<&Arc<Identities>> {
+        None
+    }
+
     /// The digest of everything the service answers from beside the
     /// objects' own content: which service it is, what its host declared to
     /// it, the frames its coordinates are stated in and its code's version.
@@ -529,17 +580,19 @@ pub(crate) fn recorded<T>(build: impl FnOnce() -> T) -> (T, Option<Arc<Reads>>) 
         return (build(), None);
     }
     let own = Record::default();
-    let notes = wording::recording().then(Collecting::default);
+    // Noted for a host asking how messages are composed, and to write an
+    // answer again for a revision that numbers its objects anew.
+    let notes = Collecting::default();
     let value = {
         let _entered = enter(Recording {
             store,
             record: Some(Arc::clone(&own)),
-            notes: notes.clone(),
+            notes: Some(notes.clone()),
         });
         build()
     };
     let mut reads = std::mem::take(&mut *lock(&own));
-    reads.notes = notes.map(|notes| notes.take());
+    reads.notes = Some(notes.take());
     (value, Some(Arc::new(reads)))
 }
 
@@ -560,15 +613,20 @@ const ANSWERS: usize = 4;
 /// told apart by too: several rules search one room for as many lists.
 const LISTED_ANSWERS: usize = 16;
 
+/// Of how many revisions the store knows which name their objects alike. One
+/// told of again after more is compared anew.
+const REVISIONS: usize = 16;
+
 /// Measurements a host keeps from one run to the next, so that checking a
 /// revised model measures only what the revision changed ([ADR 0008]).
 ///
 /// A clone shares the store. It may serve any number of runs, rulesets and
 /// models, also at once, and never changes a report: an answer is reused
 /// only where its request and everything it was measured from are
-/// unchanged. Objects are matched by their source-qualified id, so a
-/// revision has to keep its source's identity, and a renumbered object is
-/// measured again.
+/// unchanged. Objects are matched by the names their source knows them by
+/// from one revision to the next ([`MeasuredContent::identities`]), else by
+/// their source-qualified id, so a revision has to keep its source's
+/// identity.
 ///
 /// ```
 /// use axioval_engine::{CapabilityRegistry, KeptMeasurements, Runtime};
@@ -585,6 +643,8 @@ pub struct KeptMeasurements(Arc<Store>);
 
 struct Store {
     limit: usize,
+    /// For a source whose ids last.
+    unnamed: Arc<Identities>,
     state: Mutex<State>,
 }
 
@@ -593,6 +653,9 @@ struct State {
     entries: HashMap<ContentDigest, Vec<Arc<Entry>>, foldhash::fast::FixedState>,
     /// The ids the entries name, each held once.
     objects: HashSet<Arc<ObjectId>, foldhash::fast::FixedState>,
+    /// The names of the objects of the revisions seen last, as told and as
+    /// held: equal ones are held once.
+    identities: Vec<(Arc<Identities>, Arc<Identities>)>,
     /// The lists their requests named, each held once: many a request asks
     /// about another target past the same objects.
     lists: HashSet<Arc<[Arc<ObjectId>]>, foldhash::fast::FixedState>,
@@ -625,6 +688,10 @@ struct Entry {
     /// How the messages worded measuring it are composed, `None` where
     /// nobody noted them.
     notes: Option<Noted>,
+    /// By which names its objects are known in another revision.
+    identities: Arc<Identities>,
+    /// The objects its request names but the list, sorted.
+    asked: Vec<Arc<ObjectId>>,
     /// When it was last read, by the store's clock.
     read: Mutex<u64>,
 }
@@ -647,11 +714,111 @@ impl Entry {
                 .sum::<usize>()
     }
 
+    /// Whether the list of the request it answered names `object`.
+    fn names(&self, object: &ObjectId) -> bool {
+        self.list
+            .binary_search_by(|held| held.as_ref().cmp(object))
+            .is_ok()
+    }
+
     /// The objects that lay apart from a region.
     fn aparts(&self) -> impl Iterator<Item = (Region, &Arc<ObjectId>)> + '_ {
         self.apart
             .iter()
             .flat_map(|(region, objects)| objects.iter().map(|object| (*region, object)))
+    }
+
+    /// Whether its objects bear the ids they have in `content`.
+    fn is_of(&self, content: &Content<'_>) -> bool {
+        Arc::ptr_eq(&self.identities, &content.identities)
+    }
+
+    /// This entry as measured of `content`'s revision, which gives its
+    /// objects other ids, and whether their order by id changed; `None` where
+    /// that cannot be told.
+    ///
+    /// The digests are of names and not of ids, so whether it holds there is
+    /// for [`Self::holds`] to tell, as ever. Measuring takes objects in the
+    /// order of their ids, which can decide a tie or the last digit of a
+    /// sum: where it changed among the objects asked about, read or named,
+    /// the answer is not this one, unless the question is `order_free`.
+    fn renumbered<T: Clone + Renamed + Send + Sync + 'static>(
+        &self,
+        content: &Content<'_>,
+        order_free: bool,
+    ) -> Option<(Self, bool)> {
+        let to = Renumbering::new(
+            Arc::clone(&self.identities),
+            Arc::clone(&content.identities),
+        );
+        let (notes, texts) = self.notes.as_ref()?.renumbered(&to);
+        let mut names = Renaming::new(&to, &texts);
+        let mut answer = self.answer.downcast_ref::<T>()?.clone();
+        answer.rename(&mut names);
+        if names.failed {
+            return None;
+        }
+        let mut involved = names.objects;
+        let mut renamed = |object: &ObjectId| {
+            let new = to.object(object)?;
+            involved.push((object.clone(), new.clone()));
+            Some(new)
+        };
+        let mut asked: Vec<Arc<ObjectId>> = self
+            .asked
+            .iter()
+            .map(|object| renamed(object).map(Arc::new))
+            .collect::<Option<_>>()?;
+        asked.sort();
+        let mut objects: Vec<(Arc<ObjectId>, ContentDigest)> = self
+            .objects
+            .iter()
+            .map(|(object, digest)| Some((Arc::new(renamed(object)?), *digest)))
+            .collect::<Option<_>>()?;
+        objects.sort();
+        involved.sort();
+        involved.dedup();
+        let reordered = !involved.is_sorted_by(|(_, before), (_, after)| before < after);
+        if reordered && !order_free {
+            return None;
+        }
+        // One gone from the list took no part, or it would be among those
+        // read; one gone that had to lie apart by itself is not known to.
+        let mut list: Vec<Arc<ObjectId>> = self
+            .list
+            .iter()
+            .filter_map(|object| to.object(object).map(Arc::new))
+            .collect();
+        list.sort();
+        let mut apart = Vec::with_capacity(self.apart.len());
+        for (region, objects) in &self.apart {
+            let mut there = Vec::with_capacity(objects.len());
+            for object in objects {
+                match to.object(object) {
+                    Some(new) => there.push(Arc::new(new)),
+                    None if self.listed.contains(region) && self.names(object) => {}
+                    None => return None,
+                }
+            }
+            apart.push((*region, there));
+        }
+        let entry = Self {
+            answer: Box::new(answer),
+            list: list.into(),
+            listed: self.listed.clone(),
+            searched: self.searched.clone(),
+            objects,
+            apart,
+            within: self.within.clone(),
+            aspects: self.aspects.clone(),
+            every: self.every,
+            registered: self.registered,
+            notes: Some(notes),
+            identities: Arc::clone(&content.identities),
+            asked,
+            read: Mutex::new(0),
+        };
+        Some((entry, reordered))
     }
 
     /// Whether everything the answer was measured from is so in `content`,
@@ -662,42 +829,40 @@ impl Entry {
     /// answer where it lies apart from every region the list was read
     /// through: one no longer named did, or it would be among the objects
     /// read, and one newly named has to.
-    fn holds(&self, content: &dyn MeasuredContent, list: &[ObjectId]) -> bool {
+    fn holds(&self, content: &Content<'_>, list: &[ObjectId]) -> bool {
         let read = |object: &ObjectId| {
             self.objects
                 .binary_search_by(|(held, _)| held.as_ref().cmp(object))
                 .is_ok()
         };
         let same = self.list.iter().map(AsRef::as_ref).eq(list);
-        let dropped = |object: &ObjectId| !same && list.binary_search(object).is_err();
-        if !same {
-            let held = |object: &ObjectId| {
-                self.list
-                    .binary_search_by(|held| held.as_ref().cmp(object))
-                    .is_ok()
-            };
-            if (self.listed.is_empty() && self.searched.is_empty())
+        let dropped =
+            |object: &ObjectId| !same && list.binary_search(object).is_err() && self.names(object);
+        if !same
+            && ((self.listed.is_empty() && self.searched.is_empty())
                 || self
                     .list
                     .iter()
                     .any(|object| dropped(object) && read(object))
-                || !list.iter().filter(|object| !held(object)).all(|object| {
-                    self.listed
-                        .iter()
-                        .all(|region| content.apart(&Apart::of(object, *region)))
-                })
-            {
-                return false;
-            }
+                || !list
+                    .iter()
+                    .filter(|object| !self.names(object))
+                    .all(|object| {
+                        self.listed
+                            .iter()
+                            .all(|region| content.of.apart(&Apart::of(object, *region)))
+                    }))
+        {
+            return false;
         }
         if !self.searched.is_empty()
             && !list
                 .iter()
-                .all(|object| read(object) || content.apart_from_all(object, &self.searched))
+                .all(|object| read(object) || content.of.apart_from_all(object, &self.searched))
         {
             return false;
         }
-        (self.notes.is_some() || !wording::recording())
+        (self.notes.is_some() || !wording::held())
             && self.every.is_none_or(|every| content.every() == every)
             && self
                 .aspects
@@ -709,11 +874,11 @@ impl Entry {
                 .all(|(object, digest)| content.object(object) == *digest)
             && self.aparts().all(|(region, object)| {
                 (self.listed.contains(&region) && dropped(object))
-                    || content.apart(&Apart::of(object, region))
+                    || content.of.apart(&Apart::of(object, region))
             })
             && self.within.iter().all(|(low, high, plan)| {
                 let region = (low.map(f64::from_bits), high.map(f64::from_bits));
-                content.all_within(region, *plan, &read)
+                content.of.all_within(region, *plan, &read)
             })
     }
 
@@ -728,7 +893,10 @@ impl Entry {
             note_object(object);
         }
         for (region, object) in self.aparts() {
-            if self.listed.contains(&region) && list.binary_search(object).is_err() {
+            if self.listed.contains(&region)
+                && list.binary_search(object).is_err()
+                && self.names(object)
+            {
                 continue;
             }
             content.ask_again(Asked::Object(object));
@@ -781,6 +949,13 @@ pub struct KeptStatistics {
     pub question: &'static str,
     /// Requests answered by a kept measurement.
     pub reused: u64,
+    /// Of those reused, how many were measured of a revision giving their
+    /// objects other ids.
+    pub carried: u64,
+    /// Of those carried, how many name objects whose order by id changed.
+    pub reordered: u64,
+    /// Whether an answer holds however its objects are ordered by id.
+    pub order_free: bool,
     /// Requests measured, for want of a kept answer whose content holds.
     pub measured: u64,
     /// Of those measured, how many were not kept: they read something
@@ -817,6 +992,7 @@ impl KeptMeasurements {
     pub fn holding(facts: usize) -> Self {
         Self(Arc::new(Store {
             limit: facts,
+            unnamed: Arc::default(),
             state: Mutex::default(),
         }))
     }
@@ -859,9 +1035,36 @@ impl KeptMeasurements {
         })
     }
 
+    /// `identities` as the store holds them: two revisions naming their
+    /// objects alike share one.
+    fn identities(&self, identities: Option<&Arc<Identities>>) -> Arc<Identities> {
+        let Some(new) = identities else {
+            return Arc::clone(&self.0.unnamed);
+        };
+        let mut state = lock(&self.0.state);
+        let known = &mut state.identities;
+        if let Some((_, held)) = known.iter().find(|(told, _)| Arc::ptr_eq(told, new)) {
+            return Arc::clone(held);
+        }
+        let held = known
+            .iter()
+            .map(|(_, held)| held)
+            .find(|held| *held == new)
+            .map_or_else(|| Arc::clone(new), Arc::clone);
+        known.push((Arc::clone(new), Arc::clone(&held)));
+        if known.len() > REVISIONS {
+            known.remove(0);
+        }
+        held
+    }
+
     fn count(
         &self,
-        (service, question): (&'static str, &'static str),
+        Question {
+            service,
+            asked: question,
+            order_free,
+        }: Question,
         change: impl FnOnce(&mut KeptStatistics),
     ) {
         change(
@@ -871,6 +1074,7 @@ impl KeptMeasurements {
                 .or_insert(KeptStatistics {
                     service,
                     question,
+                    order_free: order_free.is_some(),
                     ..KeptStatistics::default()
                 }),
         );
@@ -900,10 +1104,10 @@ impl KeptMeasurements {
     /// something it read was not recorded, or it alone is past the bound.
     fn keep(
         &self,
-        (key, list): (ContentDigest, Option<&[ObjectId]>),
+        (key, asked, list): (ContentDigest, &[ObjectId], Option<&[ObjectId]>),
         answer: Box<dyn Any + Send + Sync>,
         reads: Flat,
-        content: &dyn MeasuredContent,
+        content: &Content<'_>,
     ) -> bool {
         if reads.unknown || (list.is_none() && !reads.searched.is_empty()) {
             return false;
@@ -914,7 +1118,7 @@ impl KeptMeasurements {
         if self
             .answers(key)
             .iter()
-            .any(|entry| entry.holds(content, list))
+            .any(|entry| entry.is_of(content) && entry.holds(content, list))
         {
             return true;
         }
@@ -935,20 +1139,42 @@ impl KeptMeasurements {
             };
             aspects.push((aspect, digest));
         }
-        let mut apart: BTreeMap<Region, Vec<ObjectId>> = BTreeMap::new();
+        let mut apart: BTreeMap<Region, HashSet<ObjectId>> = BTreeMap::new();
         for one in reads.apart {
             apart
                 .entry((one.low, one.high, one.plan))
                 .or_default()
-                .push(one.object);
+                .insert(one.object);
         }
+        // Where each of the list was read, or lay apart from a region it was
+        // read through, the region says so for all of them: a room's search
+        // names a thousand objects, and one of each would fill the store.
+        let read = |object: &ObjectId| {
+            digests
+                .binary_search_by(|(held, _)| held.cmp(object))
+                .is_ok()
+        };
+        let mut searched = reads.searched;
+        let mut listed = Vec::new();
+        for region in reads.listed {
+            let away = apart.entry(region).or_default();
+            if list
+                .iter()
+                .all(|object| away.contains(object) || read(object))
+            {
+                away.retain(|object| list.binary_search(object).is_err());
+                searched.insert(region);
+            } else {
+                listed.push(region);
+            }
+        }
+        apart.retain(|_, objects| !objects.is_empty());
         let mut state = lock(&self.0.state);
         let entry = Arc::new(Entry {
             answer,
             list: state.list(list),
-            listed: reads.listed.into_iter().collect(),
-            searched: reads
-                .searched
+            listed,
+            searched: searched
                 .into_iter()
                 .map(|(low, high, plan)| {
                     ((low.map(f64::from_bits), high.map(f64::from_bits)), plan)
@@ -973,8 +1199,63 @@ impl KeptMeasurements {
             every,
             registered: reads.registered,
             notes: reads.notes,
+            identities: Arc::clone(&content.identities),
+            asked: asked
+                .iter()
+                .map(|object| state.object(object.clone()))
+                .collect(),
             read: Mutex::new(state.tick()),
         });
+        self.insert(&mut state, key, entry, most)
+    }
+
+    /// Keeps `entry`, written again for the revision at hand.
+    fn carry(&self, key: ContentDigest, entry: Entry, listed: bool) {
+        let mut state = lock(&self.0.state);
+        let Entry {
+            list,
+            objects,
+            apart,
+            asked,
+            ..
+        } = &entry;
+        let entry = Entry {
+            list: {
+                let list: Vec<ObjectId> = list.iter().map(|object| (**object).clone()).collect();
+                state.list(&list)
+            },
+            objects: objects
+                .iter()
+                .map(|(object, digest)| (state.object((**object).clone()), *digest))
+                .collect(),
+            apart: apart
+                .iter()
+                .map(|(region, objects)| {
+                    let objects = objects.iter();
+                    let objects = objects.map(|object| state.object((**object).clone()));
+                    (*region, objects.collect())
+                })
+                .collect(),
+            asked: asked
+                .iter()
+                .map(|object| state.object((**object).clone()))
+                .collect(),
+            read: Mutex::new(state.tick()),
+            ..entry
+        };
+        let most = if listed { LISTED_ANSWERS } else { ANSWERS };
+        self.insert(&mut state, key, Arc::new(entry), most);
+    }
+
+    /// Puts `entry` first among the answers under `key`, of which `most` are
+    /// kept; false where it alone is past the bound.
+    fn insert(
+        &self,
+        state: &mut State,
+        key: ContentDigest,
+        entry: Arc<Entry>,
+        most: usize,
+    ) -> bool {
         if entry.facts() + entry.list.len() > self.0.limit {
             return false;
         }
@@ -1057,6 +1338,43 @@ impl State {
     }
 }
 
+/// A kind of question a service handle asks, by the service's name and its
+/// own.
+#[derive(Clone, Copy)]
+pub(crate) struct Question {
+    service: &'static str,
+    asked: &'static str,
+    /// Why the answer holds however the ids of the objects it names, was
+    /// asked about or read are ordered; `None` where that is not shown.
+    order_free: Option<&'static str>,
+}
+
+impl From<(&'static str, &'static str)> for Question {
+    fn from((service, asked): (&'static str, &'static str)) -> Self {
+        Self {
+            service,
+            asked,
+            order_free: None,
+        }
+    }
+}
+
+/// A question whose service nowhere compares the ids of the objects it is
+/// asked about or goes through several in their order, for the reason
+/// `because` gives. Its answer is carried over to a revision whose ids order
+/// them otherwise. `crates/apps/cli/tests/revisions.rs` finds every use of
+/// this and holds it to a check in full of a shuffled file.
+pub(crate) fn order_free(
+    (service, asked): (&'static str, &'static str),
+    because: &'static str,
+) -> Question {
+    Question {
+        service,
+        asked,
+        order_free: Some(because),
+    }
+}
+
 /// `measure`'s answer to `request`, asked of the service `content`
 /// describes through its handle: a kept one where the run keeps
 /// measurements and everything it was measured from is unchanged, else
@@ -1067,16 +1385,22 @@ impl State {
 /// against the rule being timed ([`timing::host`]), a reused answer does
 /// not.
 pub(crate) fn kept<T, Q>(
-    question: (&'static str, &'static str),
+    question: impl Into<Question>,
     content: Option<&dyn MeasuredContent>,
     request: &Q,
     measure: impl FnOnce() -> T,
 ) -> T
 where
-    T: Clone + Send + Sync + 'static,
+    T: Clone + Renamed + Send + Sync + 'static,
     Q: Debug + ?Sized,
 {
-    reuse(question, content, (&request, None), T::clone, measure)
+    reuse(
+        question.into(),
+        content,
+        (&request, None),
+        (T::clone, T::clone),
+        measure,
+    )
 }
 
 /// A request naming a list of objects to be searched, sorted, of which an
@@ -1095,45 +1419,56 @@ pub(crate) trait Listing: Debug + Sized {
 /// apart from every region the list was read through. `answering` states an
 /// answer as this request's.
 pub(crate) fn kept_listed<T, Q>(
-    question: (&'static str, &'static str),
+    question: impl Into<Question>,
     content: Option<&dyn MeasuredContent>,
     request: &Q,
     measure: impl FnOnce() -> T,
-    answering: impl FnOnce(T, &Q) -> T,
+    answering: impl Fn(T, &Q) -> T,
 ) -> T
 where
-    T: Clone + Send + Sync + 'static,
+    T: Clone + Renamed + Send + Sync + 'static,
     Q: Listing,
 {
     let unlisted = request.unlisted();
     reuse(
-        question,
+        question.into(),
         content,
         (&unlisted, Some(request.list())),
-        |answer| answering(answer.clone(), request),
+        // Kept without the list: it is no part of the answer, and an object
+        // gone from the model could not be named in another revision.
+        (
+            |answer: &T| answering(answer.clone(), request),
+            |answer: &T| answering(answer.clone(), &unlisted),
+        ),
         measure,
     )
 }
 
 /// [`kept`] for one of many questions asked past the same `list`: `request`
 /// shows all of the question but that.
-pub(crate) fn kept_past<T: Clone + Send + Sync + 'static>(
-    question: (&'static str, &'static str),
+pub(crate) fn kept_past<T: Clone + Renamed + Send + Sync + 'static>(
+    question: impl Into<Question>,
     content: Option<&dyn MeasuredContent>,
     (request, list): (&dyn Debug, &[ObjectId]),
     measure: impl FnOnce() -> T,
 ) -> T {
-    reuse(question, content, (request, Some(list)), T::clone, measure)
+    reuse(
+        question.into(),
+        content,
+        (request, Some(list)),
+        (T::clone, T::clone),
+        measure,
+    )
 }
 
-fn reuse<T: Clone + Send + Sync + 'static>(
-    (service, question): (&'static str, &'static str),
+fn reuse<T: Clone + Renamed + Send + Sync + 'static>(
+    question: Question,
     content: Option<&dyn MeasuredContent>,
     (request, list): (&dyn Debug, Option<&[ObjectId]>),
-    answering: impl FnOnce(&T) -> T,
+    (answering, keeping): (impl Fn(&T) -> T, impl FnOnce(&T) -> T),
     measure: impl FnOnce() -> T,
 ) -> T {
-    let measure = || timing::host(service, measure);
+    let measure = || timing::host(question.service, measure);
     let Some(content) = content else {
         // What it reads is unknown to whatever is being recorded.
         note_unknown();
@@ -1142,31 +1477,63 @@ fn reuse<T: Clone + Send + Sync + 'static>(
     let Some(store) = CURRENT.with(|current| current.borrow().store.clone()) else {
         return measure();
     };
-    let key = {
+    let content = Content::new(content, &store);
+    let (key, asked) = {
         let mut hasher = ContentHasher::default();
-        hasher.shown(&(service, question));
+        hasher.shown(&(question.service, question.asked));
         hasher.digest(content.state());
         hasher.shown(&memory::current().map(|budget| budget.limit()));
+        let named = content.named();
         hasher.shown(request);
-        hasher.finish()
+        let mut asked = named.shown();
+        asked.sort();
+        asked.dedup();
+        (hasher.finish(), asked)
     };
     let named = list.unwrap_or_default();
-    for entry in store.answers(key) {
+    let answers = store.answers(key);
+    let (own, others): (Vec<_>, Vec<_>) =
+        answers.into_iter().partition(|entry| entry.is_of(&content));
+    for entry in own {
         if let Some(answer) = entry.answer.downcast_ref::<T>()
-            && entry.holds(content, named)
+            && entry.holds(&content, named)
         {
-            entry.ask_again(content, named);
+            entry.ask_again(content.of, named);
             store.read(key, &entry);
-            store.count((service, question), |counts| counts.reused += 1);
+            store.count(question, |counts| counts.reused += 1);
             return answering(answer);
+        }
+    }
+    for entry in others {
+        if let Some((entry, reordered)) =
+            entry.renumbered::<T>(&content, question.order_free.is_some())
+            && entry.holds(&content, named)
+            && let Some(answer) = entry.answer.downcast_ref::<T>()
+        {
+            entry.ask_again(content.of, named);
+            let answer = answering(answer);
+            store.carry(key, entry, list.is_some());
+            store.count(question, |counts| {
+                counts.reused += 1;
+                counts.carried += 1;
+                counts.reordered += u64::from(reordered);
+            });
+            return answer;
         }
     }
     let (answer, reads) = recorded(measure);
     note_value(reads.as_ref());
     let is_kept = reads.is_some_and(|reads| {
-        store.keep((key, list), Box::new(answer.clone()), reads.flat(), content)
+        let answer = Box::new(keeping(&answer));
+        let mut reads = reads.flat();
+        // What was worded on the way and is no part of the answer is not
+        // kept: a scene of many obstacles words something about each.
+        reads.notes = reads
+            .notes
+            .map(|notes| notes.of(texts_of(&*answer).iter().map(String::as_str)));
+        store.keep((key, &asked, list), answer, reads, &content)
     });
-    store.count((service, question), |counts| {
+    store.count(question, |counts| {
         counts.measured += 1;
         counts.unkept += u64::from(!is_kept);
     });

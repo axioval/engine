@@ -362,6 +362,15 @@ impl ContactServiceHandle {
     }
 }
 
+crate::renamed::named! {
+    enum ContactError { InvalidAreas, InexactEvidence, Unavailable, Unmeasured(value), Approximate(value), UncheckableOrientation, UnrequestedCandidate }
+    struct ContactEvidence { request, whole, contact, nearest, touching, evidence }
+    struct ContactRequest { subject, candidates, side, tolerance }
+    struct ContactTolerance { maximum_gap_metres, maximum_intersection_metres, minimum_polygon_area_square_metres }
+}
+
+crate::renamed::nameless!(ContactSide);
+
 #[cfg(test)]
 mod tests {
     use super::*;

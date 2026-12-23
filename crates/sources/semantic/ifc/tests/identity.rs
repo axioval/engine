@@ -2,17 +2,30 @@
 #![allow(missing_docs)]
 
 use axioval_engine::{EvidenceSession, IntegritySeverity, SourceIntegrityServiceHandle};
-use axioval_ifc::{DUPLICATE_GLOBAL_ID, IFC_GLOBAL_ID, INVALID_GLOBAL_ID, import_ifc_session};
+use axioval_ifc::{
+    DUPLICATE_GLOBAL_ID, IFC_GLOBAL_ID, INVALID_GLOBAL_ID, identities, import_ifc_session,
+    read_ifc_step,
+};
+use axioval_ir::renumbering::{Identities, Renumbering};
 use axioval_ir::{ObjectId, SourceId};
 
 const WALL_ID: &str = "2O2Fr$t4X7Zf8NOew3FLOH";
 const SPACE_ID: &str = "0000000000000000000000";
 
-fn session(schema: &str, data: &str) -> EvidenceSession {
-    let bytes = format!(
+fn file(schema: &str, data: &str) -> String {
+    format!(
         "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('n','t',(''),(''),'p','o','a');\nFILE_SCHEMA(('{schema}'));\nENDSEC;\nDATA;\n{data}ENDSEC;\nEND-ISO-10303-21;\n"
-    );
-    import_ifc_session("model.ifc", bytes.as_bytes()).unwrap()
+    )
+}
+
+fn session(schema: &str, data: &str) -> EvidenceSession {
+    import_ifc_session("model.ifc", file(schema, data).as_bytes()).unwrap()
+}
+
+fn lasting(data: &str) -> std::sync::Arc<Identities> {
+    let model = read_ifc_step(file("IFC4", data).as_bytes()).unwrap();
+    let source = SourceId::new("ifc-step", "model.ifc").unwrap();
+    std::sync::Arc::new(identities([(&source, &model)]))
 }
 
 fn id(local: &str) -> ObjectId {
@@ -106,4 +119,37 @@ fn a_shared_global_id_is_attached_to_none_of_its_claimants() {
     // Ordered by GlobalId; each names every claimant in file order.
     assert!(issues[0].2.contains("#3, #4"), "{}", issues[0].2);
     assert!(issues[1].2.contains("#1, #2"), "{}", issues[1].2);
+}
+
+/// An export numbering its instances anew keeps an instance's `GlobalId` and
+/// class, and with them what it is known by, a relationship's too. One whose
+/// `GlobalId` is unset, claimed twice or on another class now is not known.
+#[test]
+fn an_instance_is_known_again_by_its_global_id_and_class() {
+    const DOOR_ID: &str = "1111111111111111111111";
+    let before = lasting(&format!(
+        "#1=IFCWALL('{WALL_ID}',$,$,$,$,$,$,$,$);\n\
+         #2=IFCDOOR('{DOOR_ID}',$,$,$,$,$,$,$,$,$,$,$,$);\n\
+         #3=IFCRELFILLSELEMENT('{SPACE_ID}',$,$,$,#9,#2);\n\
+         #4=IFCSLAB($,$,$,$,$,$,$,$,$);\n"
+    ));
+    let now = |data: &str| Renumbering::new(before.clone(), lasting(data));
+    let anew = now(&format!(
+        "#10=IFCWALL('{WALL_ID}',$,$,$,$,$,$,$,$);\n\
+         #1=IFCDOOR('{DOOR_ID}',$,$,$,$,$,$,$,$,$,$,$,$);\n\
+         #30=IFCRELFILLSELEMENT('{SPACE_ID}',$,$,$,#9,#1);\n\
+         #4=IFCSLAB($,$,$,$,$,$,$,$,$);\n"
+    ));
+    for (local, there) in [("#1", "#10"), ("#2", "#1"), ("#3", "#30"), ("#4", "#4")] {
+        assert_eq!(anew.object(&id(local)), Some(id(there)), "{local}");
+    }
+    let odd = now(&format!(
+        "#1=IFCWALL($,$,$,$,$,$,$,$,$);\n\
+         #2=IFCDOOR('{DOOR_ID}',$,$,$,$,$,$,$,$,$,$,$,$);\n\
+         #5=IFCDOOR('{DOOR_ID}',$,$,$,$,$,$,$,$,$,$,$,$);\n\
+         #3=IFCWALL('{SPACE_ID}',$,$,$,$,$,$,$,$);\n"
+    ));
+    for local in ["#1", "#2", "#3"] {
+        assert_eq!(odd.object(&id(local)), None, "{local}");
+    }
 }

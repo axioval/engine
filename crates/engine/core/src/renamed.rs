@@ -1,0 +1,219 @@
+//! Writing a kept answer again for a revision that numbers its objects anew
+//! (#566): every object it names gets the id it has there, and every text
+//! naming one is written again from its note.
+//!
+//! Each type an answer is made of states its fields to `named!`, which takes
+//! it apart field by field: a field added later does not compile until it is
+//! listed. A type without an object or a text is `Copy` and is listed by
+//! `nameless!`, which compiles for no other.
+
+use std::collections::{BTreeMap, HashMap};
+
+use axioval_ir::renumbering::Renumbering;
+use axioval_ir::{Evidence, ObjectId};
+
+/// One answer being written again.
+pub(crate) struct Renaming<'a> {
+    /// The ids of the other revision and what each noted text reads there;
+    /// `None` where only the texts are looked for ([`texts_of`]).
+    by: Option<(&'a Renumbering, &'a HashMap<String, String>)>,
+    /// The objects renamed, by the ids they had and have.
+    pub(crate) objects: Vec<(ObjectId, ObjectId)>,
+    /// The texts met, where they are looked for.
+    held: Vec<String>,
+    /// Something could not be told.
+    pub(crate) failed: bool,
+}
+
+impl<'a> Renaming<'a> {
+    pub(crate) fn new(to: &'a Renumbering, texts: &'a HashMap<String, String>) -> Self {
+        Self {
+            by: Some((to, texts)),
+            objects: Vec::new(),
+            held: Vec::new(),
+            failed: false,
+        }
+    }
+}
+
+/// Every text `answer` holds.
+pub(crate) fn texts_of(answer: &(impl Renamed + Clone)) -> Vec<String> {
+    let mut names = Renaming {
+        by: None,
+        objects: Vec::new(),
+        held: Vec::new(),
+        failed: false,
+    };
+    answer.clone().rename(&mut names);
+    names.held
+}
+
+/// What names objects and can name them by their ids in another revision.
+pub(crate) trait Renamed {
+    /// Names each object by the id `names` gives it.
+    fn rename(&mut self, names: &mut Renaming<'_>);
+}
+
+impl Renamed for ObjectId {
+    fn rename(&mut self, names: &mut Renaming<'_>) {
+        let Some((to, _)) = names.by else {
+            return;
+        };
+        match to.object(self) {
+            Some(new) => {
+                names.objects.push((self.clone(), new.clone()));
+                *self = new;
+            }
+            None => names.failed = true,
+        }
+    }
+}
+
+impl Renamed for String {
+    fn rename(&mut self, names: &mut Renaming<'_>) {
+        match names.by {
+            None => names.held.push(self.clone()),
+            Some((to, texts)) => {
+                if let Some(new) = texts.get(self) {
+                    self.clone_from(new);
+                } else if !to.keeps(self) {
+                    names.failed = true;
+                }
+            }
+        }
+    }
+}
+
+impl Renamed for Evidence {
+    fn rename(&mut self, names: &mut Renaming<'_>) {
+        let Self {
+            source: _,
+            locator,
+            exact: _,
+            // Points and boxes of the two bodies the evidence cites.
+            witness: _,
+        } = self;
+        locator.rename(names);
+    }
+}
+
+impl<T: Renamed> Renamed for Vec<T> {
+    fn rename(&mut self, names: &mut Renaming<'_>) {
+        for item in self {
+            item.rename(names);
+        }
+    }
+}
+
+impl<T: Renamed, const N: usize> Renamed for [T; N] {
+    fn rename(&mut self, names: &mut Renaming<'_>) {
+        for item in self {
+            item.rename(names);
+        }
+    }
+}
+
+impl<T: Renamed> Renamed for Option<T> {
+    fn rename(&mut self, names: &mut Renaming<'_>) {
+        if let Some(item) = self {
+            item.rename(names);
+        }
+    }
+}
+
+impl<T: Renamed> Renamed for Box<T> {
+    fn rename(&mut self, names: &mut Renaming<'_>) {
+        (**self).rename(names);
+    }
+}
+
+impl<T: Renamed, E: Renamed> Renamed for Result<T, E> {
+    fn rename(&mut self, names: &mut Renaming<'_>) {
+        match self {
+            Ok(value) => value.rename(names),
+            Err(error) => error.rename(names),
+        }
+    }
+}
+
+impl<K: Renamed + Ord, V: Renamed> Renamed for BTreeMap<K, V> {
+    fn rename(&mut self, names: &mut Renaming<'_>) {
+        *self = std::mem::take(self)
+            .into_iter()
+            .map(|(mut key, mut value)| {
+                key.rename(names);
+                value.rename(names);
+                (key, value)
+            })
+            .collect();
+    }
+}
+
+macro_rules! tuples {
+    ($(($($name:ident),*))*) => {$(
+        impl<$($name: Renamed),*> Renamed for ($($name,)*) {
+            fn rename(&mut self, names: &mut Renaming<'_>) {
+                #[allow(non_snake_case)]
+                let ($($name,)*) = self;
+                $($name.rename(names);)*
+            }
+        }
+    )*};
+}
+tuples!((A, B)(A, B, C)(A, B, C, D));
+
+/// Implements [`Renamed`] for types stated by all their fields, or variants.
+macro_rules! named {
+    () => {};
+    (struct $name:ident { $($field:ident),* $(,)? } $($rest:tt)*) => {
+        impl $crate::renamed::Renamed for $name {
+            fn rename(&mut self, names: &mut $crate::renamed::Renaming<'_>) {
+                let Self { $($field),* } = self;
+                $($crate::renamed::Renamed::rename($field, names);)*
+            }
+        }
+        $crate::renamed::named!($($rest)*);
+    };
+    (struct $name:ident ( $($field:ident),* ) $($rest:tt)*) => {
+        impl $crate::renamed::Renamed for $name {
+            fn rename(&mut self, names: &mut $crate::renamed::Renaming<'_>) {
+                let Self($($field),*) = self;
+                $($crate::renamed::Renamed::rename($field, names);)*
+            }
+        }
+        $crate::renamed::named!($($rest)*);
+    };
+    (enum $name:ident {
+        $($variant:ident $(($($item:ident),*))? $({ $($field:ident),* $(,)? })?),* $(,)?
+    } $($rest:tt)*) => {
+        impl $crate::renamed::Renamed for $name {
+            #[allow(unused_variables)]
+            fn rename(&mut self, names: &mut $crate::renamed::Renaming<'_>) {
+                match self {
+                    $(Self::$variant $(($($item),*))? $({ $($field),* })? => {
+                        $($($crate::renamed::Renamed::rename($item, names);)*)?
+                        $($($crate::renamed::Renamed::rename($field, names);)*)?
+                    })*
+                }
+            }
+        }
+        $crate::renamed::named!($($rest)*);
+    };
+}
+pub(crate) use named;
+
+/// Implements [`Renamed`] for types that name nothing: a `Copy` type holds
+/// neither an object nor a text of its own.
+macro_rules! nameless {
+    ($($name:ty),* $(,)?) => {$(
+        impl $crate::renamed::Renamed for $name
+        where
+            $name: Copy,
+        {
+            fn rename(&mut self, _: &mut $crate::renamed::Renaming<'_>) {}
+        }
+    )*};
+}
+pub(crate) use nameless;
+
+nameless!((), bool, u8, u32, u64, usize, f64, &'static str);

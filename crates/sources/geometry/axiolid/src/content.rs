@@ -45,6 +45,36 @@ impl<T: std::fmt::Debug> Declared<T> {
     }
 }
 
+impl<T> Declared<T>
+where
+    for<'a> &'a T: IntoIterator<Item: std::fmt::Debug>,
+{
+    /// The digest of the declarations whatever order their objects have: for
+    /// a map or set only ever looked up by object, never gone through, so
+    /// that ids ordered anew by an export leave it as it is (#566).
+    pub(crate) fn digest_looked_up(&self) -> ContentDigest {
+        *self.digest.get_or_init(|| unordered(&self.value))
+    }
+}
+
+impl<T> Declared<T> {
+    /// The digest `take` takes of the declarations, taken once: a service
+    /// asks for its declarations' digest in one way only.
+    pub(crate) fn digest_by(&self, take: impl FnOnce(&T) -> ContentDigest) -> ContentDigest {
+        *self.digest.get_or_init(|| take(&self.value))
+    }
+}
+
+/// The digest of `items` whatever order they come in.
+pub(crate) fn unordered(items: impl IntoIterator<Item: std::fmt::Debug>) -> ContentDigest {
+    let mut each: Vec<ContentDigest> = items
+        .into_iter()
+        .map(|item| ContentDigest::of(&item))
+        .collect();
+    each.sort_unstable();
+    ContentDigest::of(&each)
+}
+
 impl<T> std::ops::Deref for Declared<T> {
     type Target = T;
 
@@ -171,8 +201,10 @@ fn digest(data: &GeometryData, object: &ObjectId) -> ContentDigest {
         groups.get(object),
     ));
     hasher.shown(&(
-        applied_openings.get(object),
-        whole_openings.get(object),
+        // Sets, named in the order of their ids by a locator alone, whose
+        // note keeps that order.
+        applied_openings.get(object).map(unordered),
+        whole_openings.get(object).map(unordered),
         boundless.contains(object),
         left_out
             .as_ref()
@@ -296,7 +328,8 @@ impl AxiolidGeometry {
     fn held_box(&self, object: &ObjectId) -> Option<Extent> {
         let data = self.facts();
         if data.bodiless.contains(object) || data.shapeless.contains(object) {
-            return None;
+            // One with a mesh besides is undecided, as `occupied` holds it.
+            return self.occupied(object);
         }
         let boxes = self.boxes();
         let at = boxes.binary_search_by(|(held, _)| held.cmp(object)).ok()?;
@@ -373,6 +406,10 @@ pub(crate) fn may_meet(held: Option<&Extent>, region: &Extent, plan: bool) -> bo
 macro_rules! measured_content {
     ($service:ty, |$this:ident| $geometry:expr, $state:expr) => {
         impl axioval_engine::MeasuredContent for $service {
+            fn identities(&self) -> Option<&std::sync::Arc<axioval_ir::renumbering::Identities>> {
+                let $this = self;
+                $geometry.identities()
+            }
             fn state(&self) -> axioval_engine::ContentDigest {
                 let $this = self;
                 $state

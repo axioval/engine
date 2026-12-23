@@ -1180,3 +1180,17 @@ impl WalkabilityServiceHandle {
         services.register(self)
     }
 }
+
+crate::renamed::named! {
+    struct VerifiedWalkablePassage { a, b, portal, connector, stretch, doubt, untried, step, clear_width, evidence }
+    struct VerticalConnector { object, kind }
+    enum WalkabilityError { InvalidMinimumWidth, InvalidRegionId, SelfPassage, InexactPassage, IncompleteEvidence, DuplicateRegion, UnknownRegion, DuplicatePassage, UnexpectedMappedObject, ForbiddenPortalPassage, ObjectUnavailable, ResponseRequestMismatch, ConflictingConnector, PortalConnectorPassage, ForbiddenConnectorPassage, InvalidStatedClearWidth, ConflictingSweptDoors, InvalidTolerance, InvalidStretch, InvalidStep, Unavailable(value) }
+    struct WalkabilityRegion { id, objects }
+    struct WalkabilityRegionId(inner)
+    struct WalkabilityRequest { surfaces, entrances, obstacles, minimum_width, elevation_band, traverse_verified_portals, include_motion_envelopes, connectors, stated_clear_widths, swept, obstruction_depth, surface_gap, surface_step }
+    struct WalkabilitySnapshot { request, regions, passages, object_regions, ends, beside, evidence, possible_obstacles, undecided_surfaces }
+    struct WalkableRise { surfaces, height }
+    struct WalkableStretch { surface, limit, at, obstacles, headroom }
+}
+
+crate::renamed::nameless!(StretchLimit, VerticalConnectorKind);

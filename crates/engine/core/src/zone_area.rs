@@ -268,6 +268,11 @@ impl ZoneArea {
     }
 }
 
+crate::renamed::named! {
+    struct PlanPolygon { outer, holes }
+    struct ZoneArea { objects, footprint, inside, outside, evidence }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

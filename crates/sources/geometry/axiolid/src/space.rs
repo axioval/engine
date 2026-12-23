@@ -21,6 +21,7 @@ use axioval_engine::{
     OverlapRequest, PlanDepth, SpaceAspect, SpaceError, SpaceOverlap, SpaceService, SupportCounts,
     UnallocatedRegion, revision,
 };
+use axioval_ir::renumbering::Identities;
 use axioval_ir::{Evidence, ObjectId, SourceId};
 
 use crate::content::Declared;
@@ -775,6 +776,10 @@ const DECLARED: &str = "declared";
 /// The role and storey a host declared of an object are facts about it, as
 /// its body is; the service itself answers from nothing else.
 impl MeasuredContent for AxiolidSpaceService {
+    fn identities(&self) -> Option<&Arc<Identities>> {
+        self.geometry.identities()
+    }
+
     fn state(&self) -> ContentDigest {
         self.geometry.state("space", Some(&self.source), None)
     }

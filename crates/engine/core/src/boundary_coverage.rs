@@ -540,6 +540,21 @@ impl BoundaryCoverageServiceHandle {
     }
 }
 
+crate::renamed::named! {
+    struct BoundaryCoverage { request, areas, share, boundaries, overlaps, evidence }
+    enum BoundaryCoverageError { UnknownSpace(value), NoBody(value), Unavailable(value), InvalidRequest(value), Unsupported, InvalidMeasurement }
+    struct BoundaryCoverageRequest { space, plane_tolerance }
+    struct BoundaryOverlap { first, second, area }
+    struct MeasuredBoundary { boundary, element, placement }
+}
+
+crate::renamed::nameless!(
+    BoundaryPlacement,
+    CoverageAreas,
+    ShareInterval,
+    SurfaceAreaInterval
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;

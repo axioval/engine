@@ -802,6 +802,14 @@ fn checked(
     Ok(answer)
 }
 
+crate::renamed::named! {
+    enum SightError { UnknownObject(value), InvalidRequest(value), Unavailable(value), InvalidEvidence(value), OverBudget { budget } }
+    struct SightEvidence { target, distance, outcome, evidence }
+    enum SightOutcome { Visible { through }, Hidden { occluders }, Undecided }
+    struct SightView { answer, steps, read }
+    struct SkyObstruction { angle, highest, evidence }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

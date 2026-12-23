@@ -9,6 +9,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock};
 
+use axioval_engine::rounding::{of_area_share, of_length_share};
 use axioval_engine::template::Template;
 use axioval_engine::{
     CapabilityEvaluation, CompiledRule, ElevationCover, ElevationRequest, NotEvaluatedReason,
@@ -239,6 +240,8 @@ pub(crate) struct Share {
     /// share of.
     pub(crate) uncovered: (f64, f64),
     pub(crate) whole: (f64, f64),
+    /// How far the rounding of both may move the share.
+    pub(crate) rounding: f64,
     pub(crate) evidence: Vec<Evidence>,
 }
 
@@ -423,6 +426,7 @@ impl Subject<'_, '_> {
             interval: ratio((lower, upper), whole),
             uncovered: (lower, upper),
             whole,
+            rounding: of_area_share(whole),
             evidence,
         })
     }
@@ -473,6 +477,7 @@ impl Subject<'_, '_> {
             interval: ratio((lower, upper), height),
             uncovered: (lower, upper),
             whole: height,
+            rounding: of_length_share(height),
             evidence,
         })
     }
@@ -592,7 +597,7 @@ impl Subject<'_, '_> {
         let mut framed = None;
         if let (Some(frame), Some(above)) = (self.frame, self.config.infill) {
             let members = self.elevation_cover(frame, None);
-            let applies = Tri::of(shares.0 > above, shares.1 <= above);
+            let applies = exceeds(shares, above, of_area_share(area));
             if applies != Tri::No && !(members.most.is_empty() && members.unknown.is_empty()) {
                 let least_framed = measure(&cover.least, &members.least)?;
                 let most_framed = measure(&cover.most, &members.most)?;
@@ -623,12 +628,25 @@ impl Subject<'_, '_> {
                 interval: shares,
                 uncovered,
                 whole: area,
+                rounding: of_area_share(area),
                 evidence,
             },
             cover,
             framed,
         ))
     }
+}
+
+/// Whether a share off by no more than `rounding` exceeds `bound`: one at it
+/// but for the rounding does not.
+fn exceeds(share: (f64, f64), bound: f64, rounding: f64) -> Tri {
+    use crate::plan_area::{Verdict, judge_measured};
+    let within = axioval_engine::rounding::within(rounding);
+    let verdict = judge_measured(share.0, share.1, None, Some(bound), &within);
+    Tri::of(
+        matches!(verdict, Verdict::Fail(_)),
+        matches!(verdict, Verdict::Pass),
+    )
 }
 
 /// `part / whole` over intervals, within `[0, 1]`.

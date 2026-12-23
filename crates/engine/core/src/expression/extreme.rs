@@ -24,7 +24,7 @@
 //!   or `null` beside a value, leave the result not evaluated.
 
 use super::aggregate::Failure;
-use super::evaluate::{Ranked, Reason, Value};
+use super::evaluate::{Ranked, Reason, Value, off, stated_among};
 use super::interval::Interval;
 use super::unit::Unit;
 
@@ -133,11 +133,13 @@ fn agreed(members: &[Ranked], chosen: &[usize]) -> Result<Value, Failure> {
                         own
                     ))));
                 }
+                let compared = unit
+                    .compared(own)
+                    .map_err(|why| Failure::Here(Reason::Mismatch(why)))?;
+                let rounding = off(held, &unit).max(off(*value, own));
                 Value::Number {
                     value: held.hull(*value),
-                    unit: unit
-                        .compared(own)
-                        .map_err(|why| Failure::Here(Reason::Mismatch(why)))?,
+                    unit: stated_among(compared, [&unit, own], rounding),
                 }
             }
             (Some(held), value) if held == *value => held,

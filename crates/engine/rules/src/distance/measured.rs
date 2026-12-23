@@ -864,15 +864,12 @@ impl MeasuredProvider for DistanceMeasures {
 }
 
 /// `measurement`, its locator led by `locator`.
-fn located(mut measurement: Measurement, locator: String) -> Measurement {
-    let (Measurement::Value { locator: cited, .. }
-    | Measurement::Rounded { locator: cited, .. }
-    | Measurement::Cited { locator: cited, .. }
-    | Measurement::Absent { locator: cited }) = &mut measurement;
-    *cited = if cited.is_empty() {
-        locator
-    } else {
-        message!("{locator}: {cited}", locator, cited)
-    };
-    measurement
+fn located(measurement: Measurement, locator: String) -> Measurement {
+    measurement.located(|cited| {
+        if cited.is_empty() {
+            locator
+        } else {
+            message!("{locator}: {cited}", locator, cited)
+        }
+    })
 }

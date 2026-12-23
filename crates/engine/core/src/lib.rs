@@ -29,6 +29,7 @@ use axioval_ir::{
 };
 use thiserror::Error;
 
+pub mod rounding;
 mod session;
 
 pub mod comparison;

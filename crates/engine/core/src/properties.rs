@@ -249,6 +249,8 @@ impl ResolvedProperty {
 
 /// Conclusive property result from a trusted source adapter.
 #[derive(Clone, Debug, PartialEq)]
+// Most reads answer a value: boxing it would allocate for each of them.
+#[allow(clippy::large_enum_variant)]
 pub enum PropertyResolution {
     /// The exact request-bound property value and its provenance.
     Present(ResolvedProperty),

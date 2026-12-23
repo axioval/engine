@@ -11,6 +11,7 @@ use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
 use axioval_ir::{Evidence, MEASURED_SET, ObjectId, QuantityDimension};
 
 use crate::expression::Interval;
+use crate::rounding::of_area_share;
 
 use super::{Answer, Measures};
 use crate::properties::PropertyResolutionError;
@@ -188,7 +189,8 @@ impl Measures {
                     .measure_cap_coverage(object, &request)
                     .map_err(unavailable)?;
                 let (lower, upper) = share(coverage.covered_bounds(), coverage.whole_bounds())?;
-                Ok(Answer::Value(lower, upper, None, locator, exact))
+                Ok(Answer::Value(lower, upper, None, locator, exact)
+                    .within(of_area_share(coverage.whole_bounds())))
             }
             "support_count" => {
                 let counts = service.measure_support_counts().map_err(unavailable)?;
@@ -248,5 +250,6 @@ fn unallocated(
         None,
         locator,
         exact,
-    ))
+    )
+    .within(share.rounding()))
 }

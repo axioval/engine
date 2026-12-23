@@ -13,7 +13,7 @@ use axioval_ir::contract::{ParameterValue, Selector};
 use axioval_ir::{Evidence, Finding, ObjectId, Severity};
 
 use super::{SpaceCategory, reason};
-use crate::plan_area::more;
+use crate::plan_area::{Verdict, judge_measured};
 use crate::selection::select_objects;
 use crate::templates::square_metres_spanned;
 
@@ -676,12 +676,14 @@ fn check_unallocated_share(
         return;
     };
     let (lower, upper) = measured.share();
-    if !more(upper, maximum, None) {
+    let within = axioval_engine::rounding::within(measured.rounding());
+    let verdict = judge_measured(lower, upper, None, Some(maximum), &within);
+    if matches!(verdict, Verdict::Pass) {
         return;
     }
     let (area, _) = measured.area_square_metres();
     let gross = measured.gross_floor_area_square_metres();
-    if !more(lower, maximum, None) {
+    if !matches!(verdict, Verdict::Fail(_)) {
         // Only the rounding of the sum and quotient straddles the maximum.
         evaluation.push_object_not_evaluated(
             storey.clone(),

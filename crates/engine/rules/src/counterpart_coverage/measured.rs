@@ -227,6 +227,7 @@ struct Part {
     share: (f64, f64),
     uncovered: (f64, f64),
     whole: (f64, f64),
+    rounding: f64,
     /// Measured from exact evidence, every counterpart that may cover read.
     exact: bool,
 }
@@ -249,6 +250,7 @@ fn part(share: &Share, cover: &Cover) -> Part {
         share: share.interval,
         uncovered: share.uncovered,
         whole: share.whole,
+        rounding: share.rounding,
         exact: cover.unknown.is_empty() && share.evidence.iter().all(|cited| cited.exact),
     }
 }
@@ -439,7 +441,7 @@ fn value(
             Citation::default(),
         ),
         _ => (
-            cited(part.share.0, part.share.1, None, part.exact),
+            cited(part.share.0, part.share.1, None, part.exact).within(part.rounding),
             Citation {
                 // What surely covers part of it, which a finding relates.
                 related: summary.least.clone(),

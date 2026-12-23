@@ -3,6 +3,7 @@
 
 use std::sync::LazyLock;
 
+use axioval_engine::rounding::{misses, of_area_share, reaches};
 use axioval_engine::template::Template;
 use axioval_engine::{
     CapabilityEvaluation, CompiledRule, NotEvaluatedReason, ParameterDescriptor, RuleCapability,
@@ -82,6 +83,8 @@ pub(crate) struct Search {
     pub(crate) best: Option<ObjectId>,
     /// Whether a candidate may reach the minimum, or one may be picked.
     pub(crate) undecided: bool,
+    /// How far the rounding of the areas measured may move a share.
+    pub(crate) rounding: f64,
     pub(crate) evidence: Vec<Evidence>,
 }
 
@@ -112,6 +115,10 @@ pub(crate) fn search(
         upper: 0.0,
         best: None,
         undecided: reached.undecided > 0,
+        rounding: of_area_share((
+            footprint.lower_square_metres(),
+            footprint.upper_square_metres(),
+        )),
         evidence: reached.evidence,
     };
     found.evidence.push(footprint.evidence().clone());
@@ -128,11 +135,11 @@ pub(crate) fn search(
             f64::INFINITY
         };
         found.lower = found.lower.max(lower);
-        if lower >= minimum {
+        if reaches(lower, minimum, found.rounding) {
             found.covered = Some(lower);
             return Ok(found);
         }
-        if upper >= minimum {
+        if !misses(upper, minimum, found.rounding) {
             found.undecided = true;
         }
         if best.as_ref().is_none_or(|(held, _)| upper > *held) {

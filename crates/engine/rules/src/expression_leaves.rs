@@ -26,17 +26,30 @@ use crate::selection::{Selection, object_by_id, selector_matches};
 use crate::support::table::{Matched, RowSelection, RowTest, TextPattern, match_rows};
 use crate::support::{PropertyRef, Resolved, Traversal, resolve};
 
-/// A stated property read: its set, its name and its value as stated.
+/// A stated property read: its set, its name, its value as stated and the
+/// rounding a measurement of it states.
 type StatedRead = (
     Option<Arc<str>>,
     Arc<str>,
     Option<axioval_ir::PropertyValue>,
+    Option<f64>,
 );
 
 /// What the source states for a property: its value, or `None` where it
-/// states the property absent.
+/// states the property absent, and the rounding a measurement of it states.
 #[derive(Clone, Debug)]
-pub(crate) struct Stated(pub(crate) Option<axioval_ir::PropertyValue>);
+pub(crate) struct Stated(
+    pub(crate) Option<axioval_ir::PropertyValue>,
+    pub(crate) Option<f64>,
+);
+
+/// What a property read answered: its value (`None`: absent), the rounding
+/// a measurement of it states, and its evidence.
+type Answered = (
+    Option<axioval_ir::PropertyValue>,
+    Option<f64>,
+    Vec<Evidence>,
+);
 
 /// A candidate member: the object, whether it surely belongs, and the
 /// evidence that reached it.
@@ -79,6 +92,16 @@ pub(crate) type BoundPrefetched = (
     Arc<str>,
     Result<axioval_engine::BoundRead, (NotEvaluatedReason, String)>,
 );
+
+/// What a measured read answered.
+fn answered(read: MeasuredRead) -> Answered {
+    match read {
+        MeasuredRead::Value(value, evidence, rounding) => {
+            (Some(value), rounding, evidence.into_iter().collect())
+        }
+        MeasuredRead::Absent(evidence) => (None, None, vec![evidence]),
+    }
+}
 
 /// Answers an expression's leaves for one selected object.
 pub(crate) struct ObjectLeaves<'a> {
@@ -148,7 +171,7 @@ type ResolvedRead = (
     ObjectId,
     Option<Arc<str>>,
     Arc<str>,
-    Result<(Option<axioval_ir::PropertyValue>, Vec<Evidence>), (NotEvaluatedReason, String)>,
+    Result<Answered, (NotEvaluatedReason, String)>,
 );
 
 /// A measured member list as a template's checks read it: its members and
@@ -686,10 +709,7 @@ impl<'a> ObjectLeaves<'a> {
                 return Leaf::unreadable(message);
             }
         };
-        let (stated, mut evidence): (_, Vec<Evidence>) = match read {
-            MeasuredRead::Value(value, evidence) => (Some(value), evidence.into_iter().collect()),
-            MeasuredRead::Absent(evidence) => (None, vec![evidence]),
-        };
+        let (stated, rounding, mut evidence) = answered(read);
         evidence.extend(citation.evidence);
         self.related.borrow_mut().extend(citation.related);
         self.notes.borrow_mut().extend(citation.notes);
@@ -697,12 +717,13 @@ impl<'a> ObjectLeaves<'a> {
         let value = match &stated {
             // A stated absence is `null`, never a value not read.
             None => Ok(Value::Null),
-            Some(value) => Value::from_read(Some(axioval_ir::MEASURED_SET), name, value),
+            Some(value) => Value::from_read(Some(axioval_ir::MEASURED_SET), name, value, rounding),
         };
         self.stated.borrow_mut().push((
             Some(measured_set()),
             written.unwrap_or_else(|| Arc::from(name)),
             stated,
+            rounding,
         ));
         if value.is_err() {
             self.reasons
@@ -728,14 +749,15 @@ impl<'a> ObjectLeaves<'a> {
         let source = self.object.id.source.clone();
         // Exact as the member states, unless the field itself is cited as
         // an approximation.
-        let exact = member.exact
-            && !matches!(
-                member.fields.get(name),
-                Some(MemberValue::Measured(Measurement::Cited {
-                    exact: false,
-                    ..
-                }))
-            );
+        let (measured, rounding) = match member.fields.get(name) {
+            Some(MemberValue::Measured(measured)) => {
+                let (measured, rounding) = measured.parts();
+                (Some(measured), rounding)
+            }
+            _ => (None, None),
+        };
+        let exact =
+            member.exact && !matches!(measured, Some(Measurement::Cited { exact: false, .. }));
         let cited = |locator: &str| {
             let locator = format!("{}/{name}:{locator}", axioval_ir::MEMBER_SET);
             vec![Evidence {
@@ -776,11 +798,21 @@ impl<'a> ObjectLeaves<'a> {
                 )),
                 evidence: cited(name),
             },
-            Some(MemberValue::Measured(Measurement::Absent { locator })) => Leaf {
-                value: Ok(Value::Null),
-                evidence: cited(locator),
-            },
-            Some(MemberValue::Measured(
+            Some(MemberValue::Measured(_)) => self.measured_field(name, measured, rounding, cited),
+        }
+    }
+
+    /// The leaf of a measured member's field, a number or an absence, within
+    /// the rounding it states.
+    fn measured_field(
+        &self,
+        name: &str,
+        measured: Option<&Measurement>,
+        rounding: Option<f64>,
+        cited: impl Fn(&str) -> Vec<Evidence>,
+    ) -> Leaf {
+        match measured {
+            Some(
                 Measurement::Value {
                     lower,
                     upper,
@@ -800,13 +832,13 @@ impl<'a> ObjectLeaves<'a> {
                     locator,
                     ..
                 },
-            )) => {
+            ) => {
                 let value = Value::from_property(&axioval_ir::PropertyValue::Measured {
                     lower: *lower,
                     upper: *upper,
                     dimension: *dimension,
                 })
-                .map(Value::measured);
+                .map(|value| value.measured_within(rounding));
                 if value.is_err() {
                     self.reasons
                         .borrow_mut()
@@ -816,6 +848,14 @@ impl<'a> ObjectLeaves<'a> {
                     value,
                     evidence: cited(locator),
                 }
+            }
+            Some(Measurement::Absent { locator }) => Leaf {
+                value: Ok(Value::Null),
+                evidence: cited(locator),
+            },
+            // Never: `Measurement::parts` unwraps a stated rounding.
+            Some(Measurement::Within { .. }) | None => {
+                Leaf::unreadable(message!("the members state no `{name}`", name))
             }
         }
     }
@@ -1008,8 +1048,8 @@ impl<'a> ObjectLeaves<'a> {
             .borrow()
             .iter()
             .rev()
-            .find(|(read_set, read_name, _)| read_set.as_deref() == set && &**read_name == name)
-            .map(|(_, _, value)| Stated(value.clone()))
+            .find(|(read_set, read_name, ..)| read_set.as_deref() == set && &**read_name == name)
+            .map(|(_, _, value, rounding)| Stated(value.clone(), *rounding))
     }
 
     /// Why the first unreadable leaf was unreadable.
@@ -1133,10 +1173,10 @@ impl ExpressionContext for ObjectLeaves<'_> {
                 *read_object == self.object.id && read_set.as_deref() == set && &**read_name == name
             })
             .map(|(_, _, _, read)| match read {
-                Ok((stated, evidence)) => Ok((
-                    stated
-                        .as_ref()
-                        .map_or(Ok(Value::Null), |value| Value::from_read(set, name, value)),
+                Ok((stated, rounding, evidence)) => Ok((
+                    stated.as_ref().map_or(Ok(Value::Null), |value| {
+                        Value::from_read(set, name, value, *rounding)
+                    }),
                     if evidence.iter().all(|evidence| evidence.exact) {
                         Vec::new()
                     } else {
@@ -1162,12 +1202,7 @@ impl ExpressionContext for ObjectLeaves<'_> {
                 }) {
             {
                 let (key, read) = self.prefetched.swap_remove(index);
-                let read = read.map(|read| match read {
-                    MeasuredRead::Value(value, evidence) => {
-                        (Some(value), evidence.into_iter().collect())
-                    }
-                    MeasuredRead::Absent(evidence) => (None, vec![evidence]),
-                });
+                let read = read.map(answered);
                 (std::borrow::Cow::Borrowed(key), read)
             }
         } else {
@@ -1178,16 +1213,18 @@ impl ExpressionContext for ObjectLeaves<'_> {
                         match resolved {
                             Resolved::Present(property) => (
                                 Some(property.value),
+                                property.rounding,
                                 property.evidence.into_iter().collect(),
                             ),
-                            Resolved::Absent(evidence) => (None, vec![evidence]),
+                            Resolved::Absent(evidence) => (None, None, vec![evidence]),
                         }
                     });
                 if self.cached {
                     // Exact evidence is cited once: none is kept.
                     let kept = match &read {
-                        Ok((stated, evidence)) => Ok((
+                        Ok((stated, rounding, evidence)) => Ok((
                             stated.clone(),
+                            *rounding,
                             if evidence.iter().all(|evidence| evidence.exact) {
                                 Vec::new()
                             } else {
@@ -1207,14 +1244,16 @@ impl ExpressionContext for ObjectLeaves<'_> {
             }
         };
         match read {
-            Ok((stated, evidence)) => {
+            Ok((stated, rounding, evidence)) => {
                 let value = match &stated {
                     // A stated absence is `null`, never a value not read.
                     None => Ok(Value::Null),
-                    Some(value) => Value::from_read(set, name, value),
+                    Some(value) => Value::from_read(set, name, value, rounding),
                 };
                 let (read_set, read_name) = key.into_owned();
-                self.stated.borrow_mut().push((read_set, read_name, stated));
+                self.stated
+                    .borrow_mut()
+                    .push((read_set, read_name, stated, rounding));
                 if value.is_err() {
                     self.reasons
                         .borrow_mut()

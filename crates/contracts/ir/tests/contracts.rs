@@ -185,6 +185,23 @@ fn a_table_carries_its_column_types_only_when_reported() {
     assert!(matches!(blank, Err(IrError::Blank { .. })));
 }
 
+/// #561: a measured share or angle carries how far its rounding may move it;
+/// a value without a statement reads and writes as before.
+#[test]
+fn a_property_carries_its_rounding_only_when_stated() {
+    let share = Property::new("axioval:measured", "share", PropertyValue::Decimal(0.5)).unwrap();
+    let json = serde_json::to_string(&share).unwrap();
+    assert!(!json.contains("rounding"), "{json}");
+    assert_eq!(serde_json::from_str::<Property>(&json).unwrap(), share);
+
+    let stated = Property {
+        rounding: Some(2.5e-7),
+        ..share
+    };
+    let json = serde_json::to_string(&stated).unwrap();
+    assert_eq!(serde_json::from_str::<Property>(&json).unwrap(), stated);
+}
+
 mod scope {
     use axioval_ir::{
         Evidence, Finding, NotEvaluated, NotEvaluatedReason, ObjectId, RuleId, Scope, Severity,

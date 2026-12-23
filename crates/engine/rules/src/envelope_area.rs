@@ -15,7 +15,10 @@
 
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, PI, TAU};
 
+use axioval_engine::comparison::Tolerance;
 use axioval_engine::expression::Interval;
+use axioval_engine::expression::Unit;
+use axioval_engine::rounding::of_ratio;
 use axioval_engine::{
     Citation, FacadeAreaServiceHandle, FacadeFaceSide, FacadeFaces, FaceNormal, MeasuredMemo,
     MeasuredProvider, Measurement, NotEvaluatedReason, PropertyResolutionError, RuleContext,
@@ -272,7 +275,19 @@ impl EnvelopeAreaMeasures {
                     evidence,
                 };
                 let locator = format!("{COMPACTNESS}:elements={}", picked.matched.len());
-                return Ok(cited(sum, None, locator, &picked));
+                // The rounding of the area and of the volume, carried.
+                let off = |value: f64, dimension| {
+                    let unit = Unit::of(Some(dimension)).of_measured();
+                    Tolerance::measured(&unit).rounding_of(value)
+                };
+                let rounding = of_ratio(
+                    (sum.lower, sum.upper),
+                    off(area.upper, QuantityDimension::Area),
+                    (volume.lower, volume.upper),
+                    off(volume.upper, QuantityDimension::Volume),
+                );
+                let (measured, citation) = cited(sum, None, locator, &picked);
+                return Ok((measured.within(rounding), citation));
             }
         };
         let locator = format!("{}:elements={}", call.name(), picked.matched.len());

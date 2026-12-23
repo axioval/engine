@@ -289,13 +289,59 @@ pub(crate) fn bound_label(
     property_label(set.as_deref(), &name)
 }
 
+/// Where a number read from a property comes from, which decides what a
+/// comparison of it allows.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Origin {
+    /// The source states it.
+    Source,
+    /// The engine measured it from geometry, moved by its coordinates'
+    /// rounding by no more than stated, or by what its dimension allows.
+    Geometry(Option<f64>),
+}
+
+impl Origin {
+    /// The origin of the property `name` of `set`, whose measurement states
+    /// `rounding`.
+    pub(crate) fn of(set: Option<&str>, name: &str, rounding: Option<f64>) -> Self {
+        if axioval_engine::expression::from_geometry(set, name) {
+            Self::Geometry(rounding)
+        } else {
+            Self::Source
+        }
+    }
+
+    /// The unit of a value of `dimension`, marked as measured where it was.
+    pub(crate) fn unit(
+        self,
+        dimension: Option<QuantityDimension>,
+    ) -> axioval_engine::expression::Unit {
+        let unit = axioval_engine::expression::Unit::of(dimension);
+        match self {
+            Self::Source => unit,
+            Self::Geometry(None) => unit.of_measured(),
+            Self::Geometry(Some(rounding)) => unit.within(rounding),
+        }
+    }
+}
+
 /// An exact property answer.
+// Most reads answer a value: boxing it would allocate for each of them.
+#[allow(clippy::large_enum_variant)]
 pub(crate) enum Resolved {
     Present(Property),
     Absent(Evidence),
 }
 
 impl Resolved {
+    /// How far the measurement states its value may be off, if it does.
+    pub(crate) fn rounding(&self) -> Option<f64> {
+        match self {
+            Self::Present(property) => property.rounding,
+            Self::Absent(_) => None,
+        }
+    }
+
     /// The value, or `None` when absent.
     pub(crate) fn value(&self) -> Option<&PropertyValue> {
         match self {

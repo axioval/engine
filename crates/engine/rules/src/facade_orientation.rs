@@ -164,6 +164,43 @@ impl Facing {
     }
 }
 
+impl Facing {
+    /// How far the rounding of the faces' coordinates may turn the
+    /// direction faced, in radians; none where it is not stated for each.
+    fn turn(&self) -> Option<f64> {
+        self.normals
+            .iter()
+            .try_fold(0.0_f64, |most, normal| Some(most.max(normal.turn()?)))
+    }
+
+    /// How far it may turn that direction's bearing: by the turn over the
+    /// plan part of the least upright face.
+    fn turn_in_plan(&self) -> Option<f64> {
+        let turn = self.turn()?;
+        let least = self
+            .normals
+            .iter()
+            .map(|normal| {
+                let ([x, y, _], _) = unit(normal);
+                x.hypot(y)
+            })
+            .fold(f64::INFINITY, f64::min);
+        Some(if least > turn {
+            (turn / least).asin()
+        } else {
+            PI
+        })
+    }
+}
+
+/// `normal` at the middle of its box, of length one, and that length.
+fn unit(normal: &FaceNormal) -> ([f64; 3], f64) {
+    let (lower, upper) = (normal.lower(), normal.upper());
+    let middle: [f64; 3] = std::array::from_fn(|axis| f64::midpoint(lower[axis], upper[axis]));
+    let length = middle.iter().map(|value| value * value).sum::<f64>().sqrt();
+    (middle.map(|value| value / length), length)
+}
+
 /// The plan bearing of each of `normals` clockwise from `north`, hulled
 /// on the branch that is continuous around `toward`.
 pub(crate) fn azimuth(
@@ -649,14 +686,27 @@ impl MeasuredProvider for FacingMeasures {
             AZIMUTH => {
                 let (north, stated) = north_of(call, context, &object.source).map_err(&refuse)?;
                 let value = facing.azimuth(north).map_err(incomplete)?;
-                Ok((
-                    angle(value, facing.exact && stated, AZIMUTH),
-                    Citation::default(),
-                ))
+                let measured = angle(value, facing.exact && stated, AZIMUTH);
+                // A true north the source writes is off as its axes are.
+                let north = if call.choice("reference") == Some("project_north") {
+                    0.0
+                } else {
+                    axioval_engine::rounding::LENGTH
+                };
+                let measured = match facing.turn_in_plan() {
+                    Some(turn) => measured.within(turn + north),
+                    None => measured,
+                };
+                Ok((measured, Citation::default()))
             }
             TILT => {
                 let value = facing.tilt().map_err(incomplete)?;
-                Ok((angle(value, facing.exact, TILT), Citation::default()))
+                let measured = angle(value, facing.exact, TILT);
+                let measured = match facing.turn() {
+                    Some(turn) => measured.within(turn),
+                    None => measured,
+                };
+                Ok((measured, Citation::default()))
             }
             _ => obstruction(call, context, object, &facing).map_err(&refuse),
         }

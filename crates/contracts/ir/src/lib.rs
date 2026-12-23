@@ -871,6 +871,14 @@ pub struct Property {
     /// value is no table or the adapter does not report them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub column_types: Option<PropertyColumnTypes>,
+    /// How far the rounding of the coordinates it was measured from may move
+    /// a number the engine measured ([`MEASURED_SET`]), in the value's own
+    /// unit, where the measurement states it: a share or an angle does not
+    /// tell the lengths behind it. The value is what was computed, never
+    /// widened by it. `None` for a value a source states, and where the
+    /// value's dimension alone decides.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rounding: Option<f64>,
     pub evidence: Option<Evidence>,
 }
 
@@ -897,6 +905,7 @@ impl Property {
             value,
             data_type: None,
             column_types: None,
+            rounding: None,
             evidence: None,
         })
     }

@@ -256,6 +256,19 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- Measured shares and angles state how far the rounding of the coordinates
+  behind them may move them, and expressions carry it through arithmetic. With
+  coordinates written to nine decimals, a face drawn exactly at a fall of
+  2 %, a panel 30 mm thick covered by exactly half, a footprint's bearing, a
+  quotient such as `rise / length` and the volume ratio of `containment`
+  (compared without any rounding) were findings at their limit. The value
+  reported is the same, and one beyond its limit by more than the rounding is
+  a finding as before. `property-predicate` and selectors allow it too.
+  **Breaking** for code measuring or reading values: `Measurement` has the new
+  variant `Within`, `MeasuredRead::Value` a third field, `Property` the field
+  `rounding` (left out of JSON where none is stated), and `Value::from_read`
+  takes it
+  ([#561](https://github.com/axioval/engine/issues/561)).
 - A slope, an angle or a ratio carries the rounding of the lengths it was
   computed from instead of a share of its value. With coordinates written to
   nine decimals, `ramp-geometry` reported runs drawn exactly at a

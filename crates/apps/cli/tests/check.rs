@@ -31549,3 +31549,436 @@ fn a_check_is_worded_in_german_beside_the_english_text() {
     assert!(stdout(&later).contains(text), "{}", stdout(&later));
     assert!(stderr(&later).is_empty(), "{}", stderr(&later));
 }
+
+/// #561: bodies whose coordinates a file writes to nine decimals, drawn
+/// exactly at the limit a measured share, angle or quotient is held to: none
+/// is found, and one surely beyond the limit is.
+mod written {
+    use super::*;
+
+    /// How many times each body is drawn, each time elsewhere and turned
+    /// otherwise.
+    const TIMES: u32 = 40;
+
+    /// A plan point `[along, across]` of the `index`-th drawing.
+    fn at(index: u32, [along, across]: [f64; 2]) -> [f64; 2] {
+        let step = f64::from(index);
+        let (sin, cos) = (0.1 + step / 29.0).sin_cos();
+        let [x, y] = [20.0 * step + 1.0 / 7.0, step / 13.0];
+        [
+            x + along * cos - across * sin,
+            y + along * sin + across * cos,
+        ]
+    }
+
+    /// `product` extruded `height` up from `bottom` over the rectangle from
+    /// `from` to `to` of the `index`-th drawing, its corners written to nine
+    /// decimals. It takes the entity numbers `first` to `first + 19`.
+    fn block(
+        first: u32,
+        index: u32,
+        [from, to]: [[f64; 2]; 2],
+        [bottom, height]: [f64; 2],
+        product: &str,
+    ) -> String {
+        let corners = [from, [to[0], from[1]], to, [from[0], to[1]]].map(|point| at(index, point));
+        let mut text = String::new();
+        for (place, [x, y]) in (0..).zip(corners) {
+            let _ = writeln!(
+                text,
+                "#{}=IFCCARTESIANPOINT(({x:.9},{y:.9}));",
+                first + 10 + place
+            );
+        }
+        let [
+            origin,
+            frame,
+            outline,
+            profile,
+            solid,
+            shape,
+            definition,
+            object,
+        ] = [0, 1, 2, 3, 4, 5, 6, 7].map(|offset| first + offset);
+        let [p, q, r, s] = [10, 11, 12, 13].map(|offset| first + offset);
+        let _ = writeln!(
+            text,
+            "#{origin}=IFCCARTESIANPOINT((0.,0.,{bottom:.9}));\n\
+             #{frame}=IFCAXIS2PLACEMENT3D(#{origin},$,$);\n\
+             #{outline}=IFCPOLYLINE((#{p},#{q},#{r},#{s},#{p}));\n\
+             #{profile}=IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#{outline});\n\
+             #{solid}=IFCEXTRUDEDAREASOLID(#{profile},#{frame},#4,{height:.9});\n\
+             #{shape}=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#{solid}));\n\
+             #{definition}=IFCPRODUCTDEFINITIONSHAPE($,$,(#{shape}));\n\
+             #{object}={};",
+            product
+                .replace("GID", &format!("{object:022}"))
+                .replace("PL", "#3")
+                .replace("REP", &format!("#{definition}")),
+        );
+        text
+    }
+
+    const WALL: &str = "IFCWALL('GID',$,$,$,$,PL,REP,$,$)";
+    const SLAB: &str = "IFCSLAB('GID',$,$,$,$,PL,REP,$,.FLOOR.)";
+
+    /// The drawings of `parts` in one model.
+    fn drawn(parts: impl Fn(u32, u32) -> String) -> String {
+        let data: String = (0..TIMES)
+            .map(|index| parts(100 + 100 * index, index))
+            .collect();
+        model_with(&data)
+    }
+
+    /// How many findings, and how many outcomes left open, `value`, an
+    /// expression, gives each `kind` of `model` held to `limit` by
+    /// `operator`, and the first of either.
+    fn held(
+        (name, model): (&str, &str),
+        kind: &str,
+        value: &Value,
+        (operator, limit, unit): (&str, f64, Option<&str>),
+    ) -> (usize, usize, String) {
+        let limit = match unit {
+            Some(unit) => json!({"type": "quantity", "value": limit, "unit": unit}),
+            None => json!({"type": "number", "value": limit}),
+        };
+        let (output, result) = Case::new(&format!("written-{name}")).geometry_rule(
+            model,
+            &[("subject", kind)],
+            "axioval:capability.expression",
+            &registry_signature("axioval:capability.expression"),
+            entity("subject"),
+            json!({"requirement": {"type": "expression", "value": {
+                "kind": "compare", "operator": operator, "label": "value",
+                "left": value,
+                "right": {"kind": "literal", "value": limit}}}}),
+        );
+        let open = result["report"]["not_evaluated"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{}", stderr(&output)));
+        let findings = finding_messages(&result);
+        let first = findings
+            .first()
+            .map(|(_, message)| message.clone())
+            .or_else(|| open.first().map(|open| open["message"].to_string()));
+        (findings.len(), open.len(), first.unwrap_or_default())
+    }
+
+    /// Every drawing of `kind` in `model` meets `limit` both ways, as at
+    /// least and as at most `value`, and misses one moved by `beyond` either
+    /// way.
+    fn meets(
+        model: (&str, &str),
+        kind: &str,
+        value: &Value,
+        (limit, unit): (f64, Option<&str>),
+        beyond: f64,
+    ) {
+        let count = usize::try_from(TIMES).unwrap();
+        for (operator, limit, found) in [
+            ("greaterThanOrEquals", limit, 0),
+            ("lessThanOrEquals", limit, 0),
+            ("greaterThanOrEquals", limit + beyond, count),
+            ("lessThanOrEquals", limit - beyond, count),
+        ] {
+            let (findings, open, first) = held(model, kind, value, (operator, limit, unit));
+            assert_eq!(
+                (findings, open),
+                (found, 0),
+                "{value} {operator} {limit}: {first}"
+            );
+        }
+    }
+
+    fn measured(name: &str) -> Value {
+        json!({"kind": "property", "propertySet": "axioval:measured", "property": name})
+    }
+
+    /// The length of a wall and the thickness of a panel, neither short in
+    /// decimals.
+    const LONG: f64 = 0.9 + 1.0 / 7000.0;
+    const THIN: f64 = 0.03 + 1.0 / 70000.0;
+
+    /// A thin panel standing on a slab that covers half its thickness.
+    #[test]
+    fn with_geometry_shares_of_a_thin_panel_drawn_at_their_limit_are_not_found() {
+        let foot = 1.0 / 3.0;
+        let model = drawn(|first, index| {
+            block(first, index, [[0.0, 0.0], [LONG, THIN]], [foot, 2.5], WALL)
+                + &block(
+                    first + 20,
+                    index,
+                    [[-0.5, -0.4], [LONG + 0.5, THIN / 2.0]],
+                    [foot - 0.2, 0.2],
+                    SLAB,
+                )
+        });
+        for name in [
+            "counterpart_uncovered_share;by=IfcSlab",
+            "effect_covered_share;sources=IfcSlab;range=0",
+            "plan_coverage;candidates=IfcSlab;minimum=0.5",
+            "effective_share;sources=IfcSlab;range=0",
+        ] {
+            meets(
+                ("shares", &model),
+                "IfcWall",
+                &measured(name),
+                (0.5, None),
+                3e-6,
+            );
+        }
+        // A property check allows the same.
+        let share = "counterpart_uncovered_share;by=IfcSlab";
+        for (maximum, found) in [(0.5, 0), (0.499_997, usize::try_from(TIMES).unwrap())] {
+            let (output, result) = Case::new("written-predicate").geometry_rule(
+                &model,
+                &[("subject", "IfcWall")],
+                "axioval:capability.property-predicate",
+                &registry_signature("axioval:capability.property-predicate"),
+                entity("subject"),
+                json!({
+                    "property_set": {"type": "string", "value": "axioval:measured"},
+                    "property": {"type": "string", "value": share},
+                    "operator": {"type": "string", "value": "less_or_equal"},
+                    "number": {"type": "number", "value": maximum},
+                }),
+            );
+            let findings = finding_messages(&result);
+            assert_eq!(findings.len(), found, "{findings:?} {}", stderr(&output));
+        }
+        // Of the panel's whole surface.
+        let whole = 2.0 * (LONG * THIN + 2.5 * (LONG + THIN));
+        let contact = "contact_share;with=IfcSlab;side=below";
+        let share = LONG * THIN / 2.0 / whole;
+        meets(
+            ("shares", &model),
+            "IfcWall",
+            &measured(contact),
+            (share, None),
+            3e-6,
+        );
+
+        let model = drawn(|first, index| {
+            let space = "IFCSPACE('GID',$,$,$,$,PL,REP,$,.ELEMENT.,$,$)";
+            block(
+                first,
+                index,
+                [[0.0, 0.0], [LONG, 0.04]],
+                [0.0, 2.0 + foot],
+                space,
+            ) + &block(
+                first + 20,
+                index,
+                [[-0.5, -0.4], [LONG + 0.5, 0.02]],
+                [2.0 + foot, 0.2],
+                SLAB,
+            )
+        });
+        let cap = "cap_coverage;cap=top;elements=IfcSlab";
+        meets(
+            ("shares", &model),
+            "IfcSpace",
+            &measured(cap),
+            (0.5, None),
+            3e-6,
+        );
+    }
+
+    /// Slabs falling 2 % over half a metre and more.
+    #[test]
+    fn with_geometry_falls_of_a_face_drawn_at_their_limit_are_not_found() {
+        let fall = 0.02_f64;
+        let data: String = (0..TIMES)
+            .map(|index| {
+                let step = f64::from(index);
+                let (x, width, z) = (step * 2.0 + 1.0 / 7.0, 0.5 + step / 700.0, step / 13.0);
+                let profile = [
+                    [x, z],
+                    [x + width, z],
+                    [x + width, z + 0.2 + fall * width],
+                    [x, z + 0.2],
+                ];
+                swept(
+                    1000 + 100 * index,
+                    [0.0, 3.0 * step, 0.0],
+                    &profile,
+                    1.0,
+                    SLAB,
+                )
+            })
+            .collect();
+        let model = model_with(&format!(
+            "#900000=IFCDIRECTION((0.,-1.,0.));\n#900001=IFCDIRECTION((1.,0.,0.));\n{}",
+            data.replace(",#9,#10)", ",#900000,#900001)")
+        ));
+        let limit = (fall.atan(), Some("rad"));
+        for name in [
+            "slope",
+            "cross_fall;axis=y",
+            "slope_along;direction=x",
+            "tilt",
+        ] {
+            meets(("falls", &model), "IfcSlab", &measured(name), limit, 1e-7);
+        }
+    }
+
+    /// Panels turned a hundredth of a radian from north, and from one
+    /// another; and a placement turned as much.
+    #[test]
+    fn with_geometry_directions_drawn_at_their_limit_are_not_found() {
+        let turned = 0.01_f64;
+        let panel = |first: u32, [x, y]: [f64; 2], angle: f64, axes: Option<[&str; 2]>| {
+            let text = block(first, 0, [[0.0, 0.0], [1.0, 1.0]], [0.0, 2.5], WALL);
+            let (sin, cos) = angle.sin_cos();
+            let corners = [[0.0, 0.0], [LONG, 0.0], [LONG, THIN], [0.0, THIN]];
+            text.lines().fold(String::new(), |mut text, line| {
+                let corner = (0..).zip(corners).find_map(|(place, [along, across])| {
+                    let number = first + 10 + place;
+                    line.starts_with(&format!("#{number}=")).then(|| {
+                        format!(
+                            "#{number}=IFCCARTESIANPOINT(({:.9},{:.9}));",
+                            x + along * cos - across * sin,
+                            y + along * sin + across * cos
+                        )
+                    })
+                });
+                let line = corner.unwrap_or_else(|| match axes {
+                    Some([up, along]) if line.starts_with(&format!("#{}=", first + 7)) => {
+                        let [a, b, c, d] = [14, 15, 16, 17].map(|offset| first + offset);
+                        format!(
+                            "#{a}=IFCDIRECTION(({up}));\n#{b}=IFCDIRECTION(({along}));\n\
+                             #{c}=IFCAXIS2PLACEMENT3D(#1,#{a},#{b});\n#{d}=IFCLOCALPLACEMENT($,#{c});\n{}",
+                            line.replace(",#3,", &format!(",#{d},"))
+                        )
+                    }
+                    _ => line.to_owned(),
+                });
+                let _ = writeln!(text, "{line}");
+                text
+            })
+        };
+        let at = |index: u32| [20.0 * f64::from(index) + 1.0 / 7.0, f64::from(index) / 13.0];
+        let limit = (turned, Some("rad"));
+        let north = std::f64::consts::FRAC_PI_2;
+        let model = drawn(|first, index| panel(first, at(index), north - turned, None));
+        meets(
+            ("directions", &model),
+            "IfcWall",
+            &measured("bearing;axis=long"),
+            limit,
+            3e-7,
+        );
+
+        // Each panel and another turned from it, every pair otherwise.
+        let model = drawn(|first, index| {
+            let (own, [x, y]) = (f64::from(index) / 29.0, at(index));
+            let other = panel(first + 20, [x, y + 5.0], own + turned, None);
+            panel(first, [x, y], own, None)
+                + &other.replace("IFCWALL", "IFCBEAM")
+                + &format!(
+                    "#{r}=IFCRELCONNECTSELEMENTS('{r:022}',$,$,$,$,#{a},#{b});\n",
+                    r = first + 50,
+                    a = first + 7,
+                    b = first + 27
+                )
+        });
+        // Some of the rectangles are measured within bounds only, which
+        // leaves an angle at the limit open, but found it never is.
+        let angle = measured("angle_to;path=IfcRelConnectsElements:forward");
+        for (operator, off) in [("greaterThanOrEquals", 1e-4), ("lessThanOrEquals", -1e-4)] {
+            let judge = |limit: f64| {
+                let limit = (operator, limit, Some("rad"));
+                held(("directions", &model), "IfcWall", &angle, limit)
+            };
+            let (found, open, first) = judge(turned);
+            assert!(found == 0 && open < 20, "{found} {open} {first}");
+            assert_eq!(judge(turned + off).0, usize::try_from(TIMES).unwrap());
+        }
+
+        // An axis of the placement, written as a direction.
+        let (sin, cos) = turned.sin_cos();
+        let along = format!("{sin:.9},{cos:.9},0.");
+        let model = drawn(|first, index| panel(first, at(index), 0.0, Some(["0.,0.,1.", &along])));
+        meets(
+            ("directions", &model),
+            "IfcWall",
+            &measured("bearing;axis=own_x"),
+            limit,
+            3e-7,
+        );
+    }
+
+    /// The height of a plate over its perimeter, and over a difference.
+    #[test]
+    fn with_geometry_a_quotient_of_lengths_drawn_at_its_limit_is_not_found() {
+        let height = 0.01 + 1.0 / 70000.0;
+        let model = drawn(|first, index| {
+            let bottom = f64::from(index) / 7.0;
+            block(
+                first,
+                index,
+                [[0.0, 0.0], [LONG, THIN]],
+                [bottom, height],
+                WALL,
+            )
+        });
+        let two = |kind: &str, left: Value, right: Value| json!({"kind": kind, "left": left, "right": right, "label": kind});
+        let perimeter = 2.0 * (LONG + THIN);
+        let value = two("divide", measured("extent_z"), measured("perimeter"));
+        meets(
+            ("quotient", &model),
+            "IfcWall",
+            &value,
+            (height / perimeter, None),
+            1e-7,
+        );
+        let rise = two("subtract", measured("top"), measured("bottom"));
+        let value = two("divide", rise, measured("perimeter"));
+        meets(
+            ("quotient", &model),
+            "IfcWall",
+            &value,
+            (height / perimeter, None),
+            1e-7,
+        );
+    }
+
+    /// Rods half inside a wall.
+    #[test]
+    fn with_geometry_a_rod_half_inside_a_wall_meets_that_ratio() {
+        let rod = "IFCBUILDINGELEMENTPROXY('GID',$,$,$,$,PL,REP,$,$)";
+        let model = drawn(|first, index| {
+            let height = [1.0 / 3.0, 0.2 + 1.0 / 7000.0];
+            block(first, index, [[0.0, 0.0], [THIN, THIN]], height, rod)
+                + &block(
+                    first + 20,
+                    index,
+                    [[THIN / 2.0, -0.4], [1.0, 0.6]],
+                    [0.0, 1.0],
+                    WALL,
+                )
+        });
+        for (ratio, found) in [(0.5, 0), (0.500_01, usize::try_from(TIMES).unwrap())] {
+            let (output, result) = Case::new("written-containment").geometry_rule(
+                &model,
+                &[("inner", "IfcBuildingElementProxy"), ("outer", "IfcWall")],
+                "axioval:capability.containment",
+                &registry_signature("axioval:capability.containment"),
+                entity("inner"),
+                json!({
+                    "counterparts": {"type": "selector", "value": entity("outer")},
+                    "minimum_volume_ratio": {"type": "number", "value": ratio},
+                    "report_orphans": {"type": "boolean", "value": true},
+                }),
+            );
+            assert_eq!(
+                finding_messages(&result).len(),
+                found,
+                "{ratio} {}",
+                stderr(&output)
+            );
+            assert_eq!(result["report"]["not_evaluated"], json!([]), "{ratio}");
+        }
+    }
+}

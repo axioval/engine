@@ -74,12 +74,12 @@ fn field<'m>(member: &'m MeasuredMember, name: &str) -> Field<'m> {
         Some(MemberValue::Truth { value, .. }) => Field::Truth(*value),
         Some(MemberValue::Text { text }) => Field::Text(text),
         Some(MemberValue::Objects { objects }) => Field::Objects(objects),
-        Some(MemberValue::Measured(Measurement::Absent { .. })) => Field::Null,
-        Some(MemberValue::Measured(
+        Some(MemberValue::Measured(measured)) => match measured.parts().0 {
             Measurement::Value { lower, upper, .. }
             | Measurement::Rounded { lower, upper, .. }
-            | Measurement::Cited { lower, upper, .. },
-        )) => Field::Number((*lower, *upper)),
+            | Measurement::Cited { lower, upper, .. } => Field::Number((*lower, *upper)),
+            Measurement::Absent { .. } | Measurement::Within { .. } => Field::Null,
+        },
     }
 }
 

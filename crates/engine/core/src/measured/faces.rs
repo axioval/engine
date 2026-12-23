@@ -238,20 +238,30 @@ impl FacePieceMeasures {
                 Faces::Never => continue,
             };
             let at = |field: &str| format!("{locator}#piece={}:{field}", index + 1);
-            let angle = |value: Interval, field: &str| {
-                MemberValue::Measured(Measurement::Value {
+            // An angle, moved by the rounding of the piece's coordinates no
+            // more than `turned` makes of what that turns the piece.
+            let turn = surface::turned(piece.normals());
+            let angle = |value: Interval, field: &str, turned: &dyn Fn(f64) -> f64| {
+                let measured = Measurement::Value {
                     lower: value.lower,
                     upper: value.upper,
                     dimension: Some(QuantityDimension::PlaneAngle),
                     locator: at(field),
+                };
+                MemberValue::Measured(match turn {
+                    Some(turn) => measured.within(turned(turn)),
+                    None => measured,
                 })
             };
             let slope = match surface::piece_slope(piece.normals()) {
-                Ok(slope) => angle(slope, "slope"),
+                Ok(slope) => angle(slope, "slope", &|turn| turn),
                 Err(why) => MemberValue::Undecided { why },
             };
             let direction = match surface::gradient_direction(piece.normals()) {
-                Ok(bearing) => angle(bearing, "gradient_direction"),
+                Ok(bearing) => angle(bearing, "gradient_direction", &|turn| {
+                    let steep = surface::piece_slope(piece.normals());
+                    surface::turned_in_plan(turn, steep.map_or(0.0, |steep| steep.lower))
+                }),
                 Err(_) if surface::exactly_level(piece.normals()) => {
                     MemberValue::Measured(Measurement::Absent {
                         locator: at("gradient_direction:level"),

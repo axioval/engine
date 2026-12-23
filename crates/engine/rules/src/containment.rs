@@ -36,6 +36,7 @@ use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
+use axioval_engine::rounding::{misses, of_volume_share, reaches};
 use axioval_engine::template::Template;
 use axioval_engine::{
     CapabilityEvaluation, ColumnKind, CompiledRule, FaceClass, FaceDistanceError,
@@ -295,20 +296,31 @@ impl Link {
             );
         };
         let (lower, upper) = volume.ratio_of_smaller();
-        judge_ratio(lower, upper, ratio, &self.outer.to_string(), measured)
+        // The smaller body's volume, which the shared one is measured
+        // against, with the rounding of both (#561).
+        let (own, other) = (volume.subject(), volume.counterpart());
+        let rounding = of_volume_share((
+            own.lower_cubic_metres().min(other.lower_cubic_metres()),
+            own.upper_cubic_metres().min(other.upper_cubic_metres()),
+        ));
+        judge_ratio(
+            (lower, upper),
+            (ratio, rounding),
+            &self.outer.to_string(),
+            measured,
+        )
     }
 }
 
 fn judge_ratio(
-    lower: f64,
-    upper: f64,
-    ratio: f64,
+    (lower, upper): (f64, f64),
+    (ratio, rounding): (f64, f64),
     outer: &str,
     measured: &ProximityEvidence,
 ) -> Verdict {
-    if lower >= ratio {
+    if reaches(lower, ratio, rounding) {
         Verdict::Yes
-    } else if upper < ratio {
+    } else if misses(upper, ratio, rounding) {
         Verdict::No
     } else {
         Verdict::Unknown(
@@ -472,9 +484,10 @@ impl Declaration {
         let outer = (outer_low.max(outer_sum_low - overlap), outer_high);
         let smaller = (inner.0.min(outer.0), inner.1.min(outer.1));
         let (lower, upper) = share(shared, smaller);
-        if lower >= self.ratio {
+        let rounding = of_volume_share(smaller);
+        if reaches(lower, self.ratio, rounding) {
             Verdict::Yes
-        } else if upper < self.ratio {
+        } else if misses(upper, self.ratio, rounding) {
             Verdict::No
         } else {
             Verdict::Unknown(

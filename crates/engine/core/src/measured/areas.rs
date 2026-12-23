@@ -12,6 +12,7 @@ use super::{Answer, Measures};
 use crate::boundary_coverage::BoundaryCoverageRequest;
 use crate::coverage::{CoverageRequest, EffectReach, Participant};
 use crate::properties::PropertyResolutionError;
+use crate::rounding::of_area_share;
 
 /// The names measured here.
 pub(super) const NAMES: &[&str] = &[
@@ -119,7 +120,13 @@ impl Measures {
                 Ok(match name {
                     "boundary_covered_share" => {
                         let share = coverage.covered_share();
-                        Answer::Value(share.lower(), share.upper(), None, locator, exact)
+                        let surface = coverage.surface_area();
+                        Answer::Value(share.lower(), share.upper(), None, locator, exact).within(
+                            of_area_share((
+                                surface.lower_square_metres(),
+                                surface.upper_square_metres(),
+                            )),
+                        )
                     }
                     "boundary_off_surface_count" => {
                         #[allow(clippy::cast_precision_loss)]
@@ -271,12 +278,17 @@ impl Measures {
             covered_exact && footprint.evidence().exact,
         )
         .map_err(unavailable)?;
-        Ok(match (answer, coverage.least_share()) {
+        let rounding = of_area_share((
+            footprint.lower_square_metres(),
+            footprint.upper_square_metres(),
+        ));
+        let answer = match (answer, coverage.least_share()) {
             (Answer::Value(lower, upper, dimension, locator, exact), Some(least)) => {
                 let lower = lower.max(least);
                 Answer::Value(lower, upper.max(lower), dimension, locator, exact)
             }
             (answer, _) => answer,
-        })
+        };
+        Ok(answer.within(rounding))
     }
 }

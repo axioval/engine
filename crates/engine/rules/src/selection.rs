@@ -4,7 +4,6 @@ use std::sync::Arc;
 
 use axioval_engine::MeasuredMemo;
 use axioval_engine::comparison::{self as shared, Order, Pattern, Tolerance, Undecided};
-use axioval_engine::expression::{Unit, from_geometry};
 use axioval_engine::{
     BindingError, CapabilityEvaluation, ClassificationAssignment, ClassificationError,
     ClassificationServiceHandle, Classifications, ConceptBindings, NameMatch, NamePattern,
@@ -24,7 +23,7 @@ use regex::Regex;
 
 pub(crate) use axioval_engine::comparison::TextOptions;
 
-use crate::support::{Traversal, exact_f64, si_quantity, undefined};
+use crate::support::{Origin, Traversal, exact_f64, si_quantity, undefined};
 
 /// What a run's shared selections are kept by: the selector, as written.
 #[derive(Clone, Hash, PartialEq, Eq)]
@@ -695,7 +694,7 @@ fn source_matches(context: &RuleContext<'_>, object: &Object, selector: &Selecto
                 .collect(),
         ),
     };
-    match test.holds_quantified(&value, quantifier, options, false) {
+    match test.holds_quantified(&value, quantifier, options, Origin::Source) {
         Ok(matches) => verdict(matches),
         Err(message) => Selection::NotEvaluated(
             NotEvaluatedReason::InvalidEvidence,
@@ -1104,8 +1103,8 @@ fn property_selector_matches(
         Ok(PropertyResolution::Present(resolved)) => {
             let property = resolved.property();
             evidence.extend(property.evidence.iter().cloned());
-            let geometry = from_geometry(set, name);
-            match test.holds_quantified(&property.value, quantifier, options, geometry) {
+            let origin = Origin::of(set, name, property.rounding);
+            match test.holds_quantified(&property.value, quantifier, options, origin) {
                 Ok(matches) => verdict(matches),
                 Err(message) => Selection::NotEvaluated(
                     crate::support::undecided_reason(&[&property.value]),
@@ -1195,8 +1194,12 @@ fn property_pattern_matches(
     let mut undecided = None;
     for property in enumeration.properties() {
         evidence.extend(property.evidence.iter().cloned());
-        let geometry = from_geometry(Some(&property.property_set), &property.name);
-        match test.holds_quantified(&property.value, quantifier, options, geometry) {
+        let origin = Origin::of(
+            Some(&property.property_set),
+            &property.name,
+            property.rounding,
+        );
+        match test.holds_quantified(&property.value, quantifier, options, origin) {
             Ok(held) if held == decisive => return verdict(decisive),
             Ok(_) => {}
             Err(message) => {
@@ -1545,8 +1548,8 @@ impl Test {
 
     /// Whether `actual` satisfies the test under `quantifier`.
     ///
-    /// `geometry` says the property is measured on geometry
-    /// ([`from_geometry`]), whose rounding no comparison rests on.
+    /// `origin` says whether the property is measured on geometry, whose
+    /// rounding no comparison rests on.
     ///
     /// A list, a bounded value or a table is compared only value by value
     /// (its stated values, see `PropertyValue::stated_values`), and only
@@ -1560,7 +1563,7 @@ impl Test {
         actual: &PropertyValue,
         quantifier: Option<Quantifier>,
         options: TextOptions,
-        geometry: bool,
+        origin: Origin,
     ) -> Result<bool, String> {
         let Some(quantifier) = quantifier else {
             if actual.stated_values().is_some() && !self.judges_presence() {
@@ -1569,7 +1572,7 @@ impl Test {
                     actual = kind(actual)
                 ));
             }
-            return self.holds(actual, options, geometry);
+            return self.holds(actual, options, origin);
         };
         let elements = actual.stated_values().unwrap_or_else(|| vec![actual]);
         let (decisive, mut undecided) = match quantifier {
@@ -1583,7 +1586,7 @@ impl Test {
                     element = kind(element)
                 ));
             }
-            match self.holds(element, options, geometry) {
+            match self.holds(element, options, origin) {
                 Ok(held) if held == decisive => return Ok(decisive),
                 Ok(_) => {}
                 Err(message) => {
@@ -1604,7 +1607,7 @@ impl Test {
         &self,
         (lower, upper): (f64, f64),
         held: Option<QuantityDimension>,
-        geometry: bool,
+        origin: Origin,
     ) -> Result<bool, String> {
         let unit = |dimension: Option<QuantityDimension>| {
             dimension.map_or_else(
@@ -1632,7 +1635,7 @@ impl Test {
                     *order,
                     (lower, upper),
                     (*expected, *expected),
-                    &quantity_tolerance(held, geometry),
+                    &quantity_tolerance(held, origin),
                 )
                 .map_err(|undecided| match undecided {
                     Undecided::NotFinite => "the measured value is not finite".into(),
@@ -1654,7 +1657,7 @@ impl Test {
         &self,
         actual: &PropertyValue,
         options: TextOptions,
-        geometry: bool,
+        origin: Origin,
     ) -> Result<bool, String> {
         // A comparison presupposes a value: null is no more a match than an
         // absent property.
@@ -1667,7 +1670,7 @@ impl Test {
             dimension,
         } = actual
         {
-            return self.holds_measured((*lower, *upper), *dimension, geometry);
+            return self.holds_measured((*lower, *upper), *dimension, origin);
         }
         let mismatch = |declared: &str| {
             Err(message!(
@@ -1693,8 +1696,8 @@ impl Test {
                         *order,
                         (actual, actual),
                         (expected, expected),
-                        &if geometry {
-                            quantity_tolerance(None, true)
+                        &if matches!(origin, Origin::Geometry(_)) {
+                            quantity_tolerance(None, origin)
                         } else {
                             Tolerance::EXACT
                         },
@@ -1738,7 +1741,7 @@ impl Test {
                             *order,
                             (*value, *value),
                             (*expected, *expected),
-                            &quantity_tolerance(Some(*held), geometry),
+                            &quantity_tolerance(Some(*held), origin),
                         )
                         .map_err(|_| "the quantity is not finite".to_owned())
                     }
@@ -1837,16 +1840,10 @@ pub(crate) fn wildcard(pattern: &str) -> Result<String, String> {
 }
 
 /// What two values of `dimension` (a plain number's `None`) may differ by
-/// and be equal: a unit conversion's binary rounding, and with `geometry`
+/// and be equal: a unit conversion's binary rounding, and of a measured one
 /// that of the body it was measured on.
-fn quantity_tolerance(dimension: Option<QuantityDimension>, geometry: bool) -> Tolerance {
-    let unit = Unit::of(dimension);
-    let tolerance = Tolerance::unit_conversion();
-    if geometry {
-        tolerance.and_measured(&unit.of_measured())
-    } else {
-        tolerance
-    }
+fn quantity_tolerance(dimension: Option<QuantityDimension>, origin: Origin) -> Tolerance {
+    Tolerance::unit_conversion().and_measured(&origin.unit(dimension))
 }
 
 #[cfg(test)]

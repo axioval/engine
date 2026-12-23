@@ -39,8 +39,32 @@ pub struct Unit {
     level: bool,
     reading: Reading,
     /// Whether the value was measured from geometry, or computed from one
-    /// that was ([`Unit::of_measured`]).
-    measured: bool,
+    /// that was ([`Unit::of_measured`]), and how far that may be off.
+    measured: Measured,
+}
+
+/// Whether a value was measured from geometry, and how far its coordinates'
+/// rounding may move it.
+#[derive(Clone, Copy, Debug)]
+enum Measured {
+    /// Not: a value as stated.
+    No,
+    /// As its dimension allows ([`crate::comparison::Tolerance::measured`]).
+    ByDimension,
+    /// By no more than this ([`Unit::within`]).
+    Within(f64),
+}
+
+impl Measured {
+    /// The mark of a value taken from this one or `other`.
+    fn or(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Within(own), Self::Within(other)) => Self::Within(own.max(other)),
+            (Self::Within(own), _) | (_, Self::Within(own)) => Self::Within(own),
+            (Self::ByDimension, _) | (_, Self::ByDimension) => Self::ByDimension,
+            (Self::No, Self::No) => Self::No,
+        }
+    }
 }
 
 /// A currency's three capital letters.
@@ -97,7 +121,7 @@ impl Unit {
         currency: None,
         level: false,
         reading: Reading::Stated,
-        measured: false,
+        measured: Measured::No,
     };
 
     /// The radian, the unit of a plane angle.
@@ -106,7 +130,7 @@ impl Unit {
         currency: None,
         level: false,
         reading: Reading::Stated,
-        measured: false,
+        measured: Measured::No,
     };
 
     /// The decibel, the unit of a level.
@@ -115,7 +139,7 @@ impl Unit {
         currency: None,
         level: true,
         reading: Reading::Stated,
-        measured: false,
+        measured: Measured::No,
     };
 
     /// Whether it is a plain number's: no base unit, no currency and no
@@ -173,7 +197,7 @@ impl Unit {
             currency: None,
             level: false,
             reading: Reading::Stated,
-            measured: false,
+            measured: Measured::No,
         }
     }
 
@@ -183,21 +207,42 @@ impl Unit {
     #[must_use]
     pub fn of_measured(self) -> Self {
         Self {
-            measured: true,
+            measured: self.measured.or(Measured::ByDimension),
             ..self
+        }
+    }
+
+    /// The unit of a value measured from placed geometry whose coordinates'
+    /// rounding moves it by no more than `rounding`: what the measurement
+    /// states where the value does not tell, such as a ratio of short
+    /// lengths (#560), in place of what its dimension allows.
+    #[must_use]
+    pub fn within(self, rounding: f64) -> Self {
+        Self {
+            measured: Measured::Within(rounding),
+            ..self
+        }
+    }
+
+    /// The rounding stated ([`Self::within`]), if one is.
+    #[must_use]
+    pub fn stated_rounding(&self) -> Option<f64> {
+        match self.measured {
+            Measured::Within(rounding) => Some(rounding),
+            Measured::No | Measured::ByDimension => None,
         }
     }
 
     /// Whether the value is marked measured ([`Self::of_measured`]).
     #[must_use]
     pub fn is_measured(&self) -> bool {
-        self.measured
+        !matches!(self.measured, Measured::No)
     }
 
     /// This unit, marked measured where `other` is.
     pub(crate) fn marked_with(self, other: &Self) -> Self {
         Self {
-            measured: self.measured || other.measured,
+            measured: self.measured.or(other.measured),
             ..self
         }
     }
@@ -255,7 +300,7 @@ impl Unit {
     pub(crate) fn dimensional(self) -> Self {
         Self {
             reading: Reading::Stated,
-            measured: false,
+            measured: Measured::No,
             ..self
         }
     }
@@ -422,7 +467,7 @@ impl Unit {
                 (true, false) if sign == 1 => other.reading,
                 _ => Reading::Stated,
             },
-            measured: self.measured || other.measured,
+            measured: self.measured.or(other.measured),
         })
     }
 }
@@ -848,7 +893,7 @@ pub fn parse_whole_unit(text: &str) -> Result<WrittenUnit, String> {
                 currency: None,
                 level: false,
                 reading: Reading::Point,
-                measured: false,
+                measured: Measured::No,
             },
         });
     }
@@ -1056,7 +1101,7 @@ fn factor_unit(factor: &str) -> Result<(f64, Unit), String> {
         currency: None,
         level: false,
         reading: Reading::Stated,
-        measured: false,
+        measured: Measured::No,
     }
     .pow(exponent)?;
     Ok((scale.powi(i32::from(exponent)), unit))

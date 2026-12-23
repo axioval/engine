@@ -135,7 +135,7 @@ pub struct Tolerance {
 pub const SURFACE_ROUNDING: f64 = 1e-9;
 
 /// The kinds of rounding a measured value carries, by its unit.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum Rounding {
     /// Between two surfaces.
     Length,
@@ -143,6 +143,10 @@ enum Rounding {
     Volume,
     /// A ratio, an angle or any other unit.
     Other,
+    /// What the measurement states, or arithmetic carried: the lengths
+    /// behind a ratio or an angle decide it, which its value does not tell
+    /// (#560).
+    Stated(f64),
 }
 
 impl Rounding {
@@ -158,12 +162,14 @@ impl Rounding {
     ///   plate a thousand times as wide as it is thick.
     /// - **Other:** a share of `1e-8`, what two lengths of 0.4 m divided by
     ///   each other leave.
+    /// - **Stated:** as stated, whatever the size.
     fn of(self, magnitude: f64) -> f64 {
         match self {
             Self::Length => 2.0 * SURFACE_ROUNDING,
             Self::Area => 100.0 * SURFACE_ROUNDING * magnitude.sqrt(),
             Self::Volume => 200.0 * SURFACE_ROUNDING * magnitude.cbrt().powi(2),
             Self::Other => 1e-8 * magnitude,
+            Self::Stated(rounding) => rounding,
         }
     }
 }
@@ -218,12 +224,15 @@ impl Tolerance {
     #[must_use]
     pub fn and_measured(self, unit: &crate::expression::Unit) -> Self {
         Self {
-            measured: unit.is_measured().then(|| match unit.metres() {
-                Some(1) => Rounding::Length,
-                Some(2) => Rounding::Area,
-                Some(3) => Rounding::Volume,
-                _ => Rounding::Other,
-            }),
+            measured: unit
+                .is_measured()
+                .then(|| match (unit.stated_rounding(), unit.metres()) {
+                    (Some(rounding), _) => Rounding::Stated(rounding),
+                    (None, Some(1)) => Rounding::Length,
+                    (None, Some(2)) => Rounding::Area,
+                    (None, Some(3)) => Rounding::Volume,
+                    (None, _) => Rounding::Other,
+                }),
             ..self
         }
     }
@@ -433,6 +442,22 @@ pub fn numbers(
     right: (f64, f64),
     tolerance: &Tolerance,
 ) -> Result<bool, Undecided> {
+    // A rounding that swamps the value calls nothing equal: any value it
+    // allows is one the measured one may have.
+    let (left, tolerance) = match tolerance.measured {
+        Some(Rounding::Stated(rounding))
+            if crate::rounding::swamps(rounding, left.0.abs().max(right.0.abs())) =>
+        {
+            (
+                (left.0 - rounding, left.1 + rounding),
+                &Tolerance {
+                    measured: None,
+                    ..*tolerance
+                },
+            )
+        }
+        _ => (left, tolerance),
+    };
     let ordering = |a: f64, b: f64| {
         let infinite = tolerance.measured.is_some() && !(a.is_finite() && b.is_finite());
         if tolerance.is_exact() || infinite {
@@ -446,6 +471,26 @@ pub fn numbers(
         return Err(Undecided::NotFinite);
     };
     verdict(least, greatest, |ordering| order.holds(ordering)).ok_or(Undecided::Straddles)
+}
+
+/// The tolerance two numbers of `units` are compared within: the rounding of
+/// what was measured. Where either states its rounding, or arithmetic
+/// carried one, both are off by their own; otherwise the one their dimension
+/// allows ([`Tolerance::measured`]).
+#[must_use]
+pub fn between(
+    values: [(f64, f64); 2],
+    units: [&crate::expression::Unit; 2],
+    compared: &crate::expression::Unit,
+) -> Tolerance {
+    if units.iter().all(|unit| unit.stated_rounding().is_none()) {
+        return Tolerance::measured(compared);
+    }
+    let off = |side: usize| {
+        let (lower, upper): (f64, f64) = values[side];
+        Tolerance::measured(units[side]).rounding_of(lower.abs().max(upper.abs()))
+    };
+    Tolerance::measured(&compared.clone().within(off(0) + off(1)))
 }
 
 /// `left order right` for two integers, exactly.

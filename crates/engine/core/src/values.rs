@@ -322,7 +322,12 @@ impl ExpressionContext for ObjectReads<'_> {
         };
         match (self.resolver)(&request) {
             Ok(PropertyResolution::Present(resolved)) => Leaf {
-                value: Value::from_read(set, name, &resolved.property().value),
+                value: Value::from_read(
+                    set,
+                    name,
+                    &resolved.property().value,
+                    resolved.property().rounding,
+                ),
                 evidence: resolved.property().evidence.iter().cloned().collect(),
             },
             Ok(PropertyResolution::Absent(proof)) => Leaf {

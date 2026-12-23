@@ -77,12 +77,69 @@ pub enum Measurement {
         /// Whether the measurement is exact.
         exact: bool,
     },
+    /// A value and how far the rounding of the coordinates it was measured
+    /// from may move it, in its own unit, where the value does not tell: a
+    /// share of two areas or an angle of a face, whose lengths only the
+    /// measurement knows. A comparison allows that much in place of what the
+    /// value's dimension does; the value itself stays as computed, exact as
+    /// it was ([`Measurement::within`]).
+    Within {
+        /// The value.
+        measured: Box<Measurement>,
+        /// The most it may be off.
+        rounding: f64,
+    },
     /// No value, known exactly: a path reaching nothing, a space with no
     /// obstacle above.
     Absent {
         /// Why there is none, for its evidence.
         locator: String,
     },
+}
+
+impl Measurement {
+    /// This measurement, its value moved by no more than `rounding` by the
+    /// rounding of the coordinates it was measured from
+    /// ([`Measurement::Within`]). An absence, and a rounding that is no
+    /// number, state nothing.
+    #[must_use]
+    pub fn within(self, rounding: f64) -> Self {
+        match self {
+            Self::Absent { .. } => self,
+            _ if !(rounding.is_finite() && rounding >= 0.0) => self,
+            Self::Within { measured, .. } => Self::Within { measured, rounding },
+            measured => Self::Within {
+                measured: Box::new(measured),
+                rounding,
+            },
+        }
+    }
+
+    /// This measurement, its locator what `locate` makes of its own.
+    #[must_use]
+    pub fn located(mut self, locate: impl FnOnce(&str) -> String) -> Self {
+        let mut measured = &mut self;
+        while let Self::Within { measured: own, .. } = measured {
+            measured = own;
+        }
+        if let Self::Value { locator, .. }
+        | Self::Rounded { locator, .. }
+        | Self::Cited { locator, .. }
+        | Self::Absent { locator } = measured
+        {
+            *locator = locate(locator);
+        }
+        self
+    }
+
+    /// The value without a stated rounding, and that rounding.
+    #[must_use]
+    pub fn parts(&self) -> (&Self, Option<f64>) {
+        match self {
+            Self::Within { measured, rounding } => (measured.parts().0, Some(*rounding)),
+            other => (other, None),
+        }
+    }
 }
 
 /// One field of a measured member.
@@ -930,4 +987,41 @@ pub(crate) fn install_on(
         index: Arc::clone(index),
         project: Arc::new(project.clone()),
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Measurement;
+
+    fn share() -> Measurement {
+        Measurement::Rounded {
+            lower: 0.5,
+            upper: 0.5,
+            dimension: None,
+            locator: "share".to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_rounding_is_stated_beside_the_value_once() {
+        assert_eq!(share().parts(), (&share(), None));
+        let stated = share().within(1e-7).within(2e-7);
+        assert_eq!(stated.parts(), (&share(), Some(2e-7)));
+        let absent = Measurement::Absent {
+            locator: "none".to_owned(),
+        };
+        assert_eq!(absent.clone().within(1e-7), absent);
+        for nonsense in [f64::NAN, f64::INFINITY, -1.0] {
+            assert_eq!(share().within(nonsense), share());
+        }
+    }
+
+    #[test]
+    fn a_locator_changes_beneath_a_stated_rounding() {
+        let located = share().within(1e-7).located(|own| format!("a: {own}"));
+        assert_eq!(
+            located,
+            share().located(|own| format!("a: {own}")).within(1e-7)
+        );
+    }
 }

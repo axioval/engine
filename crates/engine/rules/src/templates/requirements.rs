@@ -1359,14 +1359,27 @@ fn holds(condition: &Condition, value: &PropertyValue, divisor: Option<Divisor>)
     }
 }
 
-/// The rounding a value divided `per` a measured area or volume carries.
-fn rounding_of(per: Option<Per>) -> Tolerance {
-    match per {
-        Some(Per::MeasuredArea | Per::MeasuredVolume | Per::MeasuredFaceArea) => {
-            Tolerance::measured(&Unit::NONE.of_measured())
-        }
-        Some(Per::StatedArea | Per::StatedVolume) | None => Tolerance::EXACT,
-    }
+/// The rounding a stated value divided `per` a measured area or volume
+/// carries: the divisor's, through the `quotient`, shown in a unit of
+/// `scale`.
+fn rounding_of(
+    per: Option<Per>,
+    quotient: (f64, f64),
+    divisor: Option<Divisor>,
+    scale: f64,
+) -> Tolerance {
+    let dimension = match per {
+        Some(Per::MeasuredArea | Per::MeasuredFaceArea) => QuantityDimension::Area,
+        Some(Per::MeasuredVolume) => QuantityDimension::Volume,
+        Some(Per::StatedArea | Per::StatedVolume) | None => return Tolerance::EXACT,
+    };
+    let Some(divisor) = divisor else {
+        return Tolerance::EXACT;
+    };
+    let off = Tolerance::measured(&Unit::of(Some(dimension)).of_measured()).rounding_of(divisor.1);
+    let size = quotient.0.abs().max(quotient.1.abs());
+    let moved = axioval_engine::rounding::of_quotient(size, 0.0, (divisor.0, off));
+    axioval_engine::rounding::within(moved / scale)
 }
 
 /// Whether one number or quantity, divided by `divisor`, lies within a row's
@@ -1444,7 +1457,12 @@ fn range_holds(range: &Range, value: &PropertyValue, divisor: Option<Divisor>) -
             }),
         )
     };
-    let rounding = rounding_of(range.per);
+    let scale = if range.decimals.is_some() {
+        range.scale
+    } else {
+        1.0
+    };
+    let rounding = rounding_of(range.per, (lower, upper), divisor, scale);
     let verdict = match range.decimals {
         // Bounds in canonical SI units, so an exact value is not rescaled.
         None => {

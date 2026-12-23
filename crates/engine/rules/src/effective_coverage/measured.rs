@@ -32,6 +32,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use axioval_engine::rounding::of_area_share;
 use axioval_engine::{
     ArgumentsKey, Citation, MeasuredMember, MeasuredMemo, MeasuredProvider, Measurement,
     MemberValue, NotEvaluatedReason, PropertyResolutionError, RuleContext,
@@ -609,7 +610,7 @@ fn value(
             Citation::default(),
         ),
         SHARE => (
-            cited(summary.share, None, summary.coverage_exact),
+            cited(summary.share, None, summary.coverage_exact).within(of_area_share(summary.area)),
             Citation {
                 // The sources surely contributing, which a finding relates.
                 related: summary.sure.clone(),

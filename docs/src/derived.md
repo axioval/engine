@@ -2710,23 +2710,44 @@ uses). The rounding allowed is
 | share, angle, any other unit | `1e-8` of the larger number | two lengths from 0.4 m divided by each other |
 
 A share of the value is right for a ratio or an angle only where the lengths
-behind it are long enough. Where a capability computes it from lengths or
-areas it has at hand, it carries their rounding through instead:
+behind it are long enough, which the value does not tell. So whoever measures
+or computes one states how far its lengths may move it, and that takes the
+place of the share:
 
-| Computed value | Rounding |
+| Value | Rounding |
 | --- | --- |
+| a share of a measured area, length or volume: `plan_coverage`, `counterpart_uncovered_share`, `effective_share`, `effect_covered_share`, `boundary_covered_share`, `cap_coverage`, `unallocated_share`, `contact_share`, and the volume ratio of `containment` | that of the whole from the table above on either side of the quotient; at most `1e-6` for a whole of 1 cm² or 1 cm³ and more, whose outline is no strip |
+| an angle of a face: `slope`, `slope_along`, `cross_fall`, `gradient_direction`, `tilt`, `azimuth`, `angle_to` between faces, and the pieces of `face_pieces` | what a nanometre at its corners turns the face: 2 nm over the least height of the triangle that turns least, more where a steep or a gentle face makes the angle change faster |
+| the direction of a footprint: `bearing` of the long axis, `angle_to`, `skew` | 2 nm over the short side of its rectangle, of either footprint |
+| the direction of an axis or of true north, in `bearing` and `azimuth` | 2 nrad, as finely as its components are written |
+| `compactness`, `area-ratio`, a stated value per measured area or volume | the areas' and volumes' own, carried through the quotient; what the source states adds none |
 | a run's slope, rise over length `l` (`slope_limits`) | `2 nm · (1 + slope) / l`: 1.4e-8 at 0.15 m, 2e-9 at 1 m |
-| a winder angle between two nosings (`winder_angle_*`) | `2 nm` over each nosing's length, added |
-| a ratio of two measured areas `a / b` (`area-ratio`) | the areas' own from the table above, carried through the quotient; an area the source states adds none |
+| a winder angle between two nosings (`winder_angle_*`) | 2 nm over each nosing's length, added |
 | a step length `2r + g` | 6 nm, three lengths |
 | the spread of risers, goings (`riser_tolerance`, `going_tolerance`) or run slopes (`slope_tolerance`) | twice that of one |
-| an area or a length judged as a plain number of m² or m (`plan-area`, `shelf-capacity`) | that of the area or the length |
+| a value an expression computes | what the arithmetic makes of its operands' roundings: a sum adds them, a quotient of 2 nm lengths is off as a slope is, a function by its slope, the least of several by the most of any |
 
-A ratio or an angle whose rounding is more than `1e-6` (a run or a nosing of a
-few millimetres) cannot be told from its neighbours: it is judged as the
-interval the rounding leaves, and near a limit it is not evaluated. A ratio
-measured as one value (`contact_share`, `cross_fall`) or written as a quotient
-in an expression is still judged within the share of its value.
+The value itself is reported as computed, never widened by its rounding, and
+is exact as before. A service states the rounding of a face's direction with
+its normals (`FaceNormal::turned_by`), built-in code that of any value it
+measures (`Measurement::within`); a property resolved carries it
+(`Property::rounding`). A value without a statement is judged by the first
+table.
+
+A value whose rounding is more than `1e-6` of it, or of one (a run, a nosing or
+a face of a few millimetres), cannot be told from its neighbours: near a limit
+it is not evaluated.
+
+Some values state none. Counts and what the source states (`inclination` and
+the coordinates of a placement, `opening_area`, profile dimensions) carry no
+rounding. `scan_coverage` holds the scan's accuracy in its interval, which is
+far wider. `obstruction_angle` keeps the share of its value, which covers its
+2 nm where the obstacle rises 0.2 m or more above the point looked from,
+however far away it stands. A comparison of coordinate systems and of parking
+bays allows an angle the tolerance its rule declares. Where a rule groups
+objects by a value or compares two properties (`unique-value`,
+`consistent-value`, `property-comparison`, clash labels), a share or an angle
+is still equal to another within `1e-8` of itself.
 
 It widens equality only. A value beyond a limit by more than the rounding
 never meets it, and an interval reaching beyond it on both sides of a limit
@@ -2757,7 +2778,8 @@ Exactness is stated by the measurement, never inferred from a point: a
 tessellation measures points too. A value the engine measures itself is
 exact exactly when the geometry service's evidence is (and, for a thickness
 square to a face, the face's normals'). Built-in code states it by the
-variant it answers: `Measurement::Value` is never exact, a point included;
+variant it answers (within `Measurement::Within`, where it states a rounding
+too): `Measurement::Value` is never exact, a point included;
 `Measurement::Rounded` is exact, its interval holding only the rounding of
 exact arithmetic; `Measurement::Cited` is exact as its `exact` says, as the
 capability measuring it cites its own evidence; and a member is exact as

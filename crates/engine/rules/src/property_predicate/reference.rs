@@ -4,7 +4,6 @@
 //! capability of any registry.
 
 use axioval_engine::comparison::{self as shared, Order, Pattern, TextOptions};
-use axioval_engine::expression::{Unit, from_geometry};
 use axioval_engine::{
     CapabilityEvaluation, CompiledRule, ParameterDescriptor, ParameterType, RuleCapability,
     RuleContext,
@@ -14,7 +13,7 @@ use regex::Regex;
 
 use crate::selection::select_objects;
 use crate::support::{
-    Parameters, PropertyRef, Tolerance, Unavailable, display, exact_f64, finding, invalid,
+    Origin, Parameters, PropertyRef, Tolerance, Unavailable, display, exact_f64, finding, invalid,
     quantity_bounds, resolve, undefined,
 };
 
@@ -458,15 +457,12 @@ impl RuleCapability for PropertyPredicate {
             };
             // The last digits of a value measured from geometry decide nothing
             // (#369).
-            let tolerance = if from_geometry(property.set, property.name) {
-                let dimension = resolved
-                    .value()
-                    .and_then(quantity_bounds)
-                    .map(|(_, _, dimension)| dimension);
-                tolerance.and_measured(&Unit::of(dimension).of_measured())
-            } else {
-                tolerance
-            };
+            let dimension = resolved
+                .value()
+                .and_then(quantity_bounds)
+                .map(|(_, _, dimension)| dimension);
+            let origin = Origin::of(property.set, property.name, resolved.rounding());
+            let tolerance = tolerance.and_measured(&origin.unit(dimension));
             match predicate.holds(resolved.value(), &tolerance) {
                 Ok(true) => {}
                 Ok(false) => evaluation.push_finding(finding(

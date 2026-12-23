@@ -9,10 +9,7 @@ use axioval_engine::{
 };
 use axioval_ir::ReportValue;
 
-use super::{
-    Measure, Verdict, area_column, deviation, judge_area as judge, member_areas, own_area, shown,
-    table,
-};
+use super::{Measure, Verdict, area_column, deviation, member_areas, own_area, shown, table};
 use crate::counts::{Population, relation_text};
 use crate::selection::select_objects;
 use crate::support::{Parameters, Unavailable, finding, invalid, traversal_parameters};
@@ -144,7 +141,7 @@ impl RuleCapability for PlanAreaRange {
                 );
                 continue;
             }
-            match judge(sum.lower, sum.upper, minimum, maximum) {
+            match sum.judge(minimum, maximum) {
                 Verdict::Pass => {}
                 Verdict::Fail(bound) => evaluation.push_finding_deviating(
                     finding(

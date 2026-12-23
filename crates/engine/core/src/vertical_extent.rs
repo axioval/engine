@@ -356,6 +356,7 @@ pub enum SurfaceFace {
 pub struct FaceNormal {
     lower: [f64; 3],
     upper: [f64; 3],
+    turn: Option<f64>,
 }
 
 impl FaceNormal {
@@ -374,7 +375,11 @@ impl FaceNormal {
         if !valid || holds_zero {
             return Err(VerticalExtentError::InvalidMeasurement);
         }
-        Ok(Self { lower, upper })
+        Ok(Self {
+            lower,
+            upper,
+            turn: None,
+        })
     }
 
     /// The exactly known normal `vector`.
@@ -396,6 +401,26 @@ impl FaceNormal {
     #[must_use]
     pub fn upper(&self) -> [f64; 3] {
         self.upper
+    }
+
+    /// The normal of a face the rounding of whose coordinates turns it by no
+    /// more than `radians` ([`crate::comparison::SURFACE_ROUNDING`] at its
+    /// corners). The box states the normal as computed, never widened by
+    /// this; a value that is no angle states nothing.
+    #[must_use]
+    pub fn turned_by(self, radians: f64) -> Self {
+        Self {
+            turn: (radians.is_finite() && radians >= 0.0).then_some(radians),
+            ..self
+        }
+    }
+
+    /// How far, in radians, the rounding of the face's coordinates may turn
+    /// the normal, where the service states it: a value of the normal does
+    /// not tell how large the face is.
+    #[must_use]
+    pub fn turn(&self) -> Option<f64> {
+        self.turn
     }
 
     /// Whether the normal is known exactly.
@@ -1091,6 +1116,18 @@ mod tests {
 
     fn point(value: f64) -> ElevationInterval {
         ElevationInterval::exact(value).unwrap()
+    }
+
+    #[test]
+    fn a_normal_states_its_turn_and_stays_exact() {
+        let up = FaceNormal::try_new([0.0, 0.0, 1.0], [0.0, 0.0, 1.0]).unwrap();
+        assert_eq!(up.turn(), None);
+        let turned = up.turned_by(1e-8);
+        assert_eq!(turned.turn(), Some(1e-8));
+        assert!(turned.is_exact());
+        for nonsense in [f64::NAN, f64::INFINITY, -1.0] {
+            assert_eq!(up.turned_by(nonsense).turn(), None);
+        }
     }
 
     #[test]

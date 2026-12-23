@@ -10,9 +10,10 @@ use axioval_engine::{
 use axioval_ir::{Finding, ObjectId, QuantityDimension};
 
 use super::coverage_error;
-use crate::plan_area::{Verdict, judge_share as judge};
+use crate::plan_area::{Verdict, judge_area as judge, judge_measured};
 use crate::selection::select_objects;
 use crate::support::{Parameters, Unavailable, finding, invalid};
+use axioval_engine::rounding::{of_area_share, within};
 
 /// Requires each selected space's declared boundaries to cover its body's
 /// surface: at least `minimum_covered_share` of it, leaving at most
@@ -193,16 +194,22 @@ fn check(
             shown_share(share.lower(), share.upper()),
             shown_area(gap_lower, gap_upper),
         );
-        let outcome = match judge(share.lower(), share.upper(), Some(minimum), None) {
-            Verdict::Pass => Outcome::Pass,
-            Verdict::Fail(_) => {
-                Outcome::Fail(format!("{text}; at least {} required", percent(minimum)))
-            }
-            Verdict::Undecided(_) => Outcome::Undecided(format!(
-                "{text}, which straddles the required {}",
-                percent(minimum)
-            )),
-        };
+        let whole = measured.surface_area();
+        let rounding = within(of_area_share((
+            whole.lower_square_metres(),
+            whole.upper_square_metres(),
+        )));
+        let outcome =
+            match judge_measured(share.lower(), share.upper(), Some(minimum), None, &rounding) {
+                Verdict::Pass => Outcome::Pass,
+                Verdict::Fail(_) => {
+                    Outcome::Fail(format!("{text}; at least {} required", percent(minimum)))
+                }
+                Verdict::Undecided(_) => Outcome::Undecided(format!(
+                    "{text}, which straddles the required {}",
+                    percent(minimum)
+                )),
+            };
         judged(outcome, vec![]);
     }
     if let Some(maximum) = config.maximum_uncovered {

@@ -272,6 +272,42 @@ fn shift(interval: Interval, by: f64) -> Interval {
     }
 }
 
+/// How far the rounding of a face's coordinates may turn the normals of any
+/// of its pieces, in radians; none where the service states it not for each.
+pub(crate) fn turned(normals: &[FaceNormal]) -> Option<f64> {
+    normals
+        .iter()
+        .try_fold(0.0_f64, |most, normal| Some(most.max(normal.turn()?)))
+}
+
+/// How far that `turn` may move a gradient read along a plan direction, of a
+/// face at most as steep as `slope`: the tangent changes by the turn over
+/// the square of the slope's cosine, the angle by no more.
+pub(crate) fn turned_along(turn: f64, slope: Interval) -> f64 {
+    let cosine = (slope.upper + turn).min(PI / 2.0).cos();
+    if cosine > turn {
+        turn / (cosine * cosine)
+    } else {
+        PI
+    }
+}
+
+/// How far that `turn` may move the plan direction of a vector standing at
+/// least `least` from the vertical: its plan part shrinks with the sine.
+pub(crate) fn turned_in_plan(turn: f64, least: f64) -> f64 {
+    turned_by(turn, least.sin())
+}
+
+/// How far moving the end of a vector of `length` by `moved` turns it, in
+/// radians: any way at all where that is no shorter.
+pub(crate) fn turned_by(moved: f64, length: f64) -> f64 {
+    if length > moved {
+        (moved / length).asin()
+    } else {
+        PI
+    }
+}
+
 /// The tilt of an object axis: `from_vertical` measures the own z axis from
 /// the vertical, in `[0, π]`; otherwise the axis is measured from the
 /// horizontal, unsigned, in `[0, π/2]`.

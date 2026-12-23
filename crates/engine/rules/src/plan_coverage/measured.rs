@@ -92,7 +92,7 @@ impl MeasuredProvider for CoverageSearch {
             None => (found.lower, found.upper),
         };
         Ok((
-            interval((lower, upper), None, exact, locator),
+            interval((lower, upper), None, exact, locator).within(found.rounding),
             Citation {
                 related: found.best.into_iter().collect(),
                 evidence: Vec::new(),

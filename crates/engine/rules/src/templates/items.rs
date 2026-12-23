@@ -50,12 +50,12 @@ fn field<'m>(member: &'m MeasuredMember, name: &str) -> Field<'m> {
         Some(MemberValue::Truth { value, .. }) => Field::Truth(*value),
         Some(MemberValue::Text { text }) => Field::Text(text),
         Some(MemberValue::Objects { objects }) => Field::Objects(objects),
-        Some(MemberValue::Measured(Measurement::Absent { .. })) => Field::Null,
-        Some(MemberValue::Measured(
+        Some(MemberValue::Measured(measured)) => match measured.parts().0 {
             Measurement::Value { lower, upper, .. }
             | Measurement::Rounded { lower, upper, .. }
-            | Measurement::Cited { lower, upper, .. },
-        )) => Field::Number((*lower, *upper)),
+            | Measurement::Cited { lower, upper, .. } => Field::Number((*lower, *upper)),
+            Measurement::Absent { .. } | Measurement::Within { .. } => Field::Null,
+        },
     }
 }
 
@@ -311,18 +311,23 @@ fn slack(scale: f64) -> f64 {
 }
 
 /// The rounding of the geometry the number `name` of `member` was measured
-/// from, which no verdict rests on ([`Tolerance::measured`]), by the
+/// from, as the measurement states it, if it does, which no verdict rests on ([`Tolerance::measured`]), by the
 /// dimension the member states it in: `ItemUnit` only says how it is shown.
 fn rounding(member: &MeasuredMember, name: &str) -> Tolerance {
-    let dimension = match member.fields.get(name) {
-        Some(MemberValue::Measured(
-            Measurement::Value { dimension, .. }
-            | Measurement::Rounded { dimension, .. }
-            | Measurement::Cited { dimension, .. },
-        )) => *dimension,
-        _ => None,
+    let Some(MemberValue::Measured(measured)) = member.fields.get(name) else {
+        return Tolerance::measured(&Unit::NONE.of_measured());
     };
-    Tolerance::measured(&Unit::of(dimension).of_measured())
+    let (measured, stated) = measured.parts();
+    let unit = Unit::of(match measured {
+        Measurement::Value { dimension, .. }
+        | Measurement::Rounded { dimension, .. }
+        | Measurement::Cited { dimension, .. } => *dimension,
+        Measurement::Absent { .. } | Measurement::Within { .. } => None,
+    });
+    Tolerance::measured(&match stated {
+        Some(rounding) => unit.within(rounding),
+        None => unit.of_measured(),
+    })
 }
 
 /// [`rounding`] beside `allowance`: none where that is the rounding itself.

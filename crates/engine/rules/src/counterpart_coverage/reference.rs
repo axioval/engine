@@ -20,6 +20,7 @@ use super::{Config, Counterparts, Cover, Infill, Services, Share, Subject};
 use crate::near::{Candidates, bounds};
 use crate::orientation::{Tri, angle_tolerance};
 use crate::pairs::refuse_all;
+use crate::plan_area::{Verdict, judge_measured};
 use crate::plan_area::{footprint, shown};
 use crate::selection::select_objects;
 use crate::support::{Parameters, Unavailable, finding, invalid};
@@ -393,6 +394,7 @@ fn named(objects: &[ObjectId]) -> String {
 fn grade((measured, what): (Share, String), cover: &Cover, bands: &[Band]) -> Check {
     let Share {
         interval: (lower, upper),
+        rounding,
         evidence,
         ..
     } = measured;
@@ -404,10 +406,13 @@ fn grade((measured, what): (Share, String), cover: &Cover, bands: &[Band]) -> Ch
             .find(|(threshold, _)| share > *threshold)
             .map(|(_, severity)| severity.clone())
     };
-    if upper <= lowest {
+    let within = axioval_engine::rounding::within(rounding);
+    let verdict = judge_measured(lower, upper, None, Some(lowest), &within);
+    if matches!(verdict, Verdict::Pass) {
         return Ok(None);
     }
-    let Some(surely) = reached(lower) else {
+    let surely = reached(lower).filter(|_| matches!(verdict, Verdict::Fail(_)));
+    let Some(surely) = surely else {
         let mut message = format!("{what}, which straddles the threshold {lowest}");
         for unknown in cover.unknown.iter().chain(&cover.axes) {
             message.push_str("; ");

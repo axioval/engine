@@ -63,6 +63,14 @@ impl Random {
     fn below(&mut self, n: u64) -> u64 {
         self.next() % n
     }
+
+    fn one_of(&mut self, values: [f64; 3]) -> f64 {
+        match self.below(3) {
+            0 => values[0],
+            1 => values[1],
+            _ => values[2],
+        }
+    }
 }
 
 /// A random arithmetic tree over the parameters `a`, `b`, `c`.
@@ -366,6 +374,122 @@ fn null_is_a_stated_absence_and_never_not_evaluated() {
         ),
         Ok(Value::Null)
     );
+}
+
+/// #561: a value computed from measured ones is off by no more than what the
+/// arithmetic carries of their roundings, whatever it does with them.
+#[test]
+fn arithmetic_carries_the_rounding_of_measured_values() {
+    let mut random = Random(561);
+    let mut carried = 0;
+    for case in 0..6000 {
+        let expression = expression(tree(&mut random, 4));
+        let names = ["a", "b", "c"];
+        let points = names.map(|_| random.unit() * 6.0 - 3.0);
+        let off = names.map(|_| random.one_of([1e-9, 1e-7, 1e-4]));
+        // `c` states no rounding and was not measured.
+        let mut context = Context::default();
+        for index in 0..3 {
+            let value = Value::number(points[index]);
+            let value = if index == 2 {
+                value
+            } else {
+                value.measured_within(Some(off[index]))
+            };
+            context.parameters.insert(names[index].into(), value);
+        }
+        let Ok(Value::Number { value, unit }) =
+            evaluate(&expression, "value", &mut context).outcome
+        else {
+            continue;
+        };
+        let rounding = unit.stated_rounding().unwrap_or(0.0);
+        if rounding > 1e3 {
+            continue;
+        }
+        carried += u32::from(rounding > 0.0);
+        for _ in 0..8 {
+            let moved: BTreeMap<&str, f64> = (0..3)
+                .map(|index| {
+                    let within = random.unit() * 2.0 - 1.0;
+                    let by = random.one_of([-1.0, 1.0, within]);
+                    let by = if index == 2 { 0.0 } else { by * off[index] };
+                    (names[index], points[index] + by)
+                })
+                .collect();
+            let Some(result) = reference(&expression, &moved) else {
+                continue;
+            };
+            let slack = 1e-9 * (1.0 + result.abs()) * 1e-3 + rounding * 1e-9;
+            assert!(
+                result >= value.lower - rounding - slack
+                    && result <= value.upper + rounding + slack,
+                "case {case}: {result} outside {value:?} by more than {rounding:e}: {expression:?}"
+            );
+        }
+    }
+    assert!(carried > 2000, "only {carried} carried a rounding");
+}
+
+/// A host's own service need not state a rounding: its measured share is held
+/// to `1e-8` of itself as before, and a stated one to the statement alone.
+#[test]
+fn a_measured_share_without_a_statement_keeps_its_allowance() {
+    let holds = |share: f64, rounding: Option<f64>| {
+        let mut context = Context::default();
+        let value = Value::number(share).measured_within(rounding);
+        context.properties.insert("share".into(), value);
+        let rule = expression(json!({"kind": "compare", "operator": "greaterThanOrEquals",
+            "left": {"kind": "property", "propertySet": "axioval:measured", "property": "share"},
+            "right": {"kind": "literal", "value": {"type": "number", "value": 0.5}}}));
+        evaluate(&rule, "requirement", &mut context).outcome
+    };
+    for (off, rounding, held) in [
+        (4e-9, None, true),
+        (6e-9, None, false),
+        (6e-9, Some(1e-8), true),
+        (4e-9, Some(1e-9), false),
+        (2e-8, Some(1e-8), false),
+    ] {
+        assert_eq!(
+            holds(0.5 - off, rounding),
+            Ok(Value::Boolean(held)),
+            "{off:e} {rounding:?}"
+        );
+    }
+}
+
+/// A quotient of lengths carries their 2 nm over how long they are; a value
+/// without a statement keeps what its dimension allows, and one whose
+/// rounding swamps it is undecided near a limit.
+#[test]
+fn a_quotient_is_judged_within_the_rounding_of_its_lengths() {
+    let ratio = |rise: f64, length: f64, limit: f64| {
+        let mut context = Context::default();
+        for (name, value) in [("rise", rise), ("length", length)] {
+            let value = measured(value, value).measured();
+            context.properties.insert(name.into(), value);
+        }
+        let read = |name: &str| json!({"kind": "property", "propertySet": "axioval:measured", "property": name});
+        let rule = expression(json!({"kind": "compare", "operator": "lessThanOrEquals",
+            "left": {"kind": "divide", "left": read("rise"), "right": read("length")},
+            "right": {"kind": "literal", "value": {"type": "number", "value": limit}}}));
+        evaluate(&rule, "requirement", &mut context).outcome
+    };
+    let limit = 0.06;
+    for length in [0.15, 1.0, 8.0] {
+        let off = 2e-9 * (1.0 + limit) / length;
+        assert_eq!(
+            ratio((limit + 0.9 * off) * length, length, limit),
+            Ok(Value::Boolean(true))
+        );
+        assert_eq!(
+            ratio((limit + 1.1 * off) * length, length, limit),
+            Ok(Value::Boolean(false))
+        );
+    }
+    assert!(ratio(0.06e-4, 1e-4, limit).is_err());
+    assert_eq!(ratio(0.09e-4, 1e-4, limit), Ok(Value::Boolean(false)));
 }
 
 fn measured(lower: f64, upper: f64) -> Value {

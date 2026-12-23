@@ -42,6 +42,7 @@
 
 use std::collections::BTreeMap;
 
+use axioval_engine::comparison::SURFACE_ROUNDING;
 use axioval_engine::{
     EdgeSide, FaceEdge, FaceEdges, FaceNormal, FaceNormals, FacePiece, FacePieceSet, FacePieces,
     PointBox, SurfaceFace, VerticalExtentError,
@@ -148,6 +149,13 @@ fn lean(triangle: &Triangle, normal: f64, deviation: f64) -> f64 {
     let height = normal / longest;
     // Rounded generously: the height and its quotient are not exact.
     2.0 * deviation / height * (1.0 + 16.0 * f64::EPSILON)
+}
+
+/// How far the rounding of placed coordinates may turn a triangle whose
+/// normal is `normal` long, in radians: each corner lies within it of where
+/// the source puts it, as within a chord deviation that large.
+fn turned(triangle: &Triangle, normal: f64) -> f64 {
+    lean(triangle, normal, SURFACE_ROUNDING).min(std::f64::consts::PI)
 }
 
 /// One triangle of a face: its index in the soup, its certified normal
@@ -279,7 +287,7 @@ fn parts(
         parts.push(Part {
             index,
             sign,
-            normal,
+            normal: normal.turned_by(turned(triangle, size)),
             centre: oriented,
             size,
             rounding,
@@ -292,6 +300,25 @@ fn parts(
     Ok(parts)
 }
 
+/// `parts` of an exact mesh, each turned by its coordinates' rounding no
+/// more than the triangle of its plane piece that turns least: they are one
+/// plane, however narrow the triangles it was cut into. A tessellated mesh
+/// keeps each triangle's own.
+fn steadied(mut parts: Vec<Part>, parents: &mut [usize], tessellation: Option<f64>) -> Vec<Part> {
+    if tessellation.is_some() {
+        return parts;
+    }
+    let mut least = vec![f64::INFINITY; parts.len()];
+    for (at, part) in parts.iter().enumerate() {
+        let piece = root(parents, at);
+        least[piece] = least[piece].min(part.normal.turn().unwrap_or(f64::INFINITY));
+    }
+    for (at, part) in parts.iter_mut().enumerate() {
+        part.normal = part.normal.turned_by(least[root(parents, at)]);
+    }
+    parts
+}
+
 /// The normals of `face` of the mesh `soup`.
 pub(crate) fn measure(
     object: &ObjectId,
@@ -300,7 +327,13 @@ pub(crate) fn measure(
     tessellation: Option<f64>,
     closed: bool,
 ) -> Result<FaceNormals, VerticalExtentError> {
-    let normals: Vec<FaceNormal> = parts(object, Which::Face(face), soup, tessellation, closed)?
+    let parts = parts(object, Which::Face(face), soup, tessellation, closed)?;
+    let mut parents = if tessellation.is_none() {
+        joined(&parts, &shared_edges(&parts, soup))
+    } else {
+        Vec::new()
+    };
+    let normals: Vec<FaceNormal> = steadied(parts, &mut parents, tessellation)
         .into_iter()
         .map(|part| part.normal)
         .collect();
@@ -423,6 +456,12 @@ pub(crate) fn boundary(
     tessellation: Option<f64>,
 ) -> Result<Vec<BoundaryPart>, VerticalExtentError> {
     let parts = parts(object, Which::Boundary, soup, tessellation, true)?;
+    let mut parents = if tessellation.is_none() {
+        joined(&parts, &shared_edges(&parts, soup))
+    } else {
+        Vec::new()
+    };
+    let parts = steadied(parts, &mut parents, tessellation);
     Ok(parts
         .iter()
         .map(|part| {
@@ -455,6 +494,7 @@ pub(crate) fn measure_pieces(
     };
     let parts = parts(object, which, soup, tessellation, closed)?;
     let mut parents = joined(&parts, &shared_edges(&parts, soup));
+    let parts = steadied(parts, &mut parents, tessellation);
     // Pieces keyed by their first triangle, which is their root's.
     let mut grouped: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
     for at in 0..parts.len() {

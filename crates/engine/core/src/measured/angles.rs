@@ -9,6 +9,7 @@
 
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
+use crate::comparison::SURFACE_ROUNDING;
 use crate::expression::Interval;
 use crate::plan_span::PlanRectangle;
 use crate::vertical_extent::FaceNormal;
@@ -19,6 +20,19 @@ pub(crate) fn radians((lower, upper): (f64, f64)) -> Interval {
         lower: lower.to_radians().next_down().max(0.0),
         upper: upper.to_radians().next_up(),
     }
+}
+
+/// How far the rounding of a footprint's coordinates may turn its least-area
+/// rectangle, in radians: the rectangle lies along an edge of the footprint,
+/// taken to be no shorter than its short side, whose ends each lie within
+/// [`SURFACE_ROUNDING`] of where the source puts them.
+pub(crate) fn rectangle_turn(rectangle: &PlanRectangle) -> f64 {
+    let short = rectangle
+        .half_extents_metres()
+        .map(|(lower, _)| 2.0 * lower)
+        .into_iter()
+        .fold(f64::INFINITY, f64::min);
+    super::surface::turned_by(2.0 * SURFACE_ROUNDING, short)
 }
 
 /// The acute angle between two long axes, in `[0, π/2]`.

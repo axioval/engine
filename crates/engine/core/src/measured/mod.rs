@@ -303,8 +303,10 @@ pub(crate) fn bounds(
 /// carries: the same value and evidence ([`MeasuredValues`]).
 #[derive(Clone, Debug, PartialEq)]
 pub enum MeasuredRead {
-    /// The value, and the evidence it cites.
-    Value(PropertyValue, Option<Evidence>),
+    /// The value, the evidence it cites, and how far the measurement states
+    /// the rounding of its coordinates may move it
+    /// ([`Property::rounding`](axioval_ir::Property::rounding)).
+    Value(PropertyValue, Option<Evidence>, Option<f64>),
     /// No value, known exactly, and the evidence of its absence.
     Absent(Evidence),
 }
@@ -592,9 +594,17 @@ fn answer_of(measurement: provider::Measurement) -> Answer {
             locator,
             exact,
         } => Answer::Value(lower, upper, dimension, locator, exact),
+        provider::Measurement::Within { measured, rounding } => {
+            answer_of(*measured).within(rounding)
+        }
         provider::Measurement::Absent { locator } => Answer::Absent(locator),
     }
 }
+
+/// How far, in radians, the rounding of its components may turn a direction a
+/// source writes, such as a placement's axis: components of a vector of
+/// length one, written as finely as coordinates are.
+pub(crate) const DIRECTION_ROUNDING: f64 = 2.0 * crate::comparison::SURFACE_ROUNDING;
 
 /// A measured answer before it becomes a property.
 enum Answer {
@@ -603,7 +613,23 @@ enum Answer {
     /// exact. Every measurement states its exactness; none is inferred from
     /// a point.
     Value(f64, f64, Option<QuantityDimension>, String, bool),
+    /// An answer moved by no more than this by the rounding of what it was
+    /// measured from ([`provider::Measurement::Within`]).
+    Within(Box<Answer>, f64),
     Absent(String),
+}
+
+impl Answer {
+    /// This answer with the rounding it states.
+    fn within(self, rounding: f64) -> Self {
+        match self {
+            Self::Value(..) if rounding.is_finite() && rounding >= 0.0 => {
+                Self::Within(Box::new(self), rounding)
+            }
+            Self::Within(answer, _) => answer.within(rounding),
+            other => other,
+        }
+    }
 }
 
 /// Every measured name parsed in this process, as requested. Parsing is a
@@ -755,9 +781,10 @@ impl Measures {
             MeasuredRead::Absent(evidence) => Ok(PropertyResolution::Absent(
                 CompletePropertyAbsenceEvidence::try_new(request.clone(), evidence)?,
             )),
-            MeasuredRead::Value(value, evidence) => {
+            MeasuredRead::Value(value, evidence, rounding) => {
                 let mut property = Property::new(MEASURED_SET, request.property(), value)
                     .map_err(|_| PropertyResolutionError::InvalidRequest)?;
+                property.rounding = rounding;
                 property.evidence = evidence;
                 Ok(PropertyResolution::Present(ResolvedProperty::try_new(
                     request.clone(),
@@ -786,10 +813,16 @@ impl Measures {
             located.push_str(&locator);
             located
         };
-        let (lower, upper, dimension, locator, exact) = match answer? {
+        let (answer, rounding) = match answer? {
+            Answer::Within(answer, rounding) => (*answer, Some(rounding)),
+            answer => (answer, None),
+        };
+        let (lower, upper, dimension, locator, exact) = match answer {
             Answer::Value(lower, upper, dimension, locator, exact) => {
                 (lower, upper, dimension, locator, exact)
             }
+            // `Answer::within` never nests.
+            Answer::Within(..) => return Err(PropertyResolutionError::InvalidValue),
             Answer::Absent(locator) => {
                 return Ok(MeasuredRead::Absent(Evidence::exact(
                     object.source.clone(),
@@ -822,7 +855,7 @@ impl Measures {
         };
         let mut evidence = Evidence::exact(object.source.clone(), locate(locator));
         evidence.exact = exact;
-        Ok(MeasuredRead::Value(value, Some(evidence)))
+        Ok(MeasuredRead::Value(value, Some(evidence), rounding))
     }
 
     /// The measured value `name` of each of `objects`, read directly
@@ -887,7 +920,11 @@ impl Measures {
                     Ok(match self.level_height(&request)? {
                         PropertyResolution::Present(resolved) => {
                             let property = resolved.into_property();
-                            MeasuredRead::Value(property.value, property.evidence)
+                            MeasuredRead::Value(
+                                property.value,
+                                property.evidence,
+                                property.rounding,
+                            )
                         }
                         PropertyResolution::Absent(proof) => {
                             MeasuredRead::Absent(proof.evidence().clone())
@@ -1512,8 +1549,8 @@ impl Measures {
             )
         };
         if name == BEARING {
-            let (value, locator, exact) = self.bearing(call, object)?;
-            return Ok(answer(value, locator, exact));
+            let (value, locator, exact, turn) = self.bearing(call, object)?;
+            return Ok(answer(value, locator, exact).within(turn));
         }
         let (reached, cited) = self.reach(name, steps, object)?;
         if reached.is_empty() {
@@ -1526,6 +1563,13 @@ impl Measures {
         let mut hull: Option<crate::expression::Interval> = None;
         let mut locators = Vec::new();
         let mut exact = true;
+        // How far the rounding of coordinates may turn either side.
+        let mut turn = Some(0.0_f64);
+        let mut turned = |own: Option<f64>, theirs: Option<f64>| {
+            turn = turn
+                .zip(own.zip(theirs))
+                .map(|(most, (own, theirs))| most.max(own + theirs));
+        };
         if faces {
             let service = self
                 .vertical
@@ -1543,6 +1587,10 @@ impl Measures {
                 let theirs = face(other)?;
                 locators.push(theirs.evidence().locator.clone());
                 exact &= theirs.evidence().exact;
+                turned(
+                    surface::turned(own.normals()),
+                    surface::turned(theirs.normals()),
+                );
                 let value =
                     angles::between_faces(own.normals(), theirs.normals()).map_err(unavailable)?;
                 hull = Some(hull.map_or(value, |hull| hull.hull(value)));
@@ -1555,6 +1603,10 @@ impl Measures {
                 let theirs = self.rectangle(name, other)?;
                 locators.push(theirs.evidence().locator.clone());
                 exact &= theirs.evidence().exact;
+                turned(
+                    Some(angles::rectangle_turn(&own)),
+                    Some(angles::rectangle_turn(&theirs)),
+                );
                 let value = if name == SKEW {
                     angles::skew(&own, &theirs)
                 } else {
@@ -1565,20 +1617,24 @@ impl Measures {
             }
         }
         let value = hull.ok_or(PropertyResolutionError::InvalidRequest)?;
-        Ok(answer(value, locators.listed("; "), exact))
+        let answer = answer(value, locators.listed("; "), exact);
+        Ok(match turn {
+            Some(turn) => answer.within(turn),
+            None => answer,
+        })
     }
 
-    /// The plan bearing of one of `object`'s axes, its locator, and
-    /// whether it is exact.
+    /// The plan bearing of one of `object`'s axes, its locator, whether it is
+    /// exact, and how far the rounding of coordinates may turn it.
     fn bearing(
         &self,
         call: &MeasuredCall,
         object: &ObjectId,
-    ) -> Result<(crate::expression::Interval, String, bool), PropertyResolutionError> {
+    ) -> Result<(crate::expression::Interval, String, bool, f64), PropertyResolutionError> {
         let name = call.name();
         let unavailable = |error: String| Self::unavailable(name, object, &error);
         // A placement is read only when stated exactly.
-        let (direction, undirected, locator, mut exact) = match call.choice("axis") {
+        let (direction, undirected, locator, mut exact, turn) = match call.choice("axis") {
             Some("long") => {
                 let rectangle = self.rectangle(name, object)?;
                 let long = rectangle.long_axis().map_err(unavailable)?;
@@ -1587,6 +1643,7 @@ impl Measures {
                     true,
                     rectangle.evidence().locator.clone(),
                     rectangle.evidence().exact,
+                    angles::rectangle_turn(&rectangle),
                 )
             }
             axis => {
@@ -1596,7 +1653,8 @@ impl Measures {
                 } else {
                     frame.right().components()
                 };
-                ([x, y], false, locator, true)
+                let turn = surface::turned_by(DIRECTION_ROUNDING, x.hypot(y));
+                ([x, y], false, locator, true, turn)
             }
         };
         let north = if call.choice("reference") == Some("true_north") {
@@ -1613,8 +1671,14 @@ impl Measures {
         } else {
             [0.0, 1.0]
         };
+        // A true north is a direction the source writes as it writes axes.
+        let turn = if call.choice("reference") == Some("true_north") {
+            turn + DIRECTION_ROUNDING
+        } else {
+            turn
+        };
         let value = angles::bearing(direction, north, undirected).map_err(unavailable)?;
-        Ok((value, locator, exact))
+        Ok((value, locator, exact, turn))
     }
 
     /// A slope, fall or tilt of `object`, as an angle.
@@ -1643,6 +1707,7 @@ impl Measures {
                 _ => (frame.up(), true),
             };
             let tilt = surface::inclination(axis, from_vertical).map_err(unavailable)?;
+            // An axis the source states, which carries no rounding (#369).
             return Ok(angle(tilt, locator, true));
         }
         let (normals, evidence) = faces::face_normals(
@@ -1678,7 +1743,18 @@ impl Measures {
             }
         }
         .map_err(unavailable)?;
-        Ok(angle(value, evidence.locator, evidence.exact))
+        let answer = angle(value, evidence.locator, evidence.exact);
+        // How far the rounding of the face's coordinates may move the angle,
+        // by how steep the face is.
+        let Some(turn) = surface::turned(pieces) else {
+            return Ok(answer);
+        };
+        let steep = surface::slope(pieces).map_err(unavailable)?;
+        Ok(answer.within(match name {
+            SLOPE => turn,
+            GRADIENT_DIRECTION => surface::turned_in_plan(turn, steep.lower),
+            _ => surface::turned_along(turn, steep),
+        }))
     }
 
     /// The objects `steps` reach from `object`, walked one after another

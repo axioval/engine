@@ -17,10 +17,11 @@ use axioval_ir::{Evidence, Object, ObjectId, QuantityDimension};
 use super::{Around, Capacity, Element, Mode, Multiplier, Services, Setting, Unmeasured};
 use crate::near::bounds;
 use crate::pairs::refuse_all;
-use crate::plan_area::{Verdict, judge_share as judge, shown};
+use crate::plan_area::{Verdict, judge_measured, shown};
 use crate::selection::select_objects;
 use crate::space_access::AccessDeclaration;
 use crate::support::{Parameters, Unavailable, finding, invalid};
+use axioval_engine::rounding::{of_area_share, within};
 
 const NAME: &str = "effective-coverage";
 
@@ -355,7 +356,8 @@ fn checks(element: &Element<'_, '_>, config: &Config<'_>) -> Vec<Check> {
         mode_name(element.setting.mode),
         element.setting.range,
     );
-    let coverage = match judge(share.0, share.1, Some(config.minimum), None) {
+    let rounding = within(of_area_share((area.lower, area.upper)));
+    let coverage = match judge_measured(share.0, share.1, Some(config.minimum), None, &rounding) {
         Verdict::Pass => Ok(None),
         Verdict::Fail(bound) => {
             let mut message = format!("{what}; required {bound}");

@@ -5,6 +5,7 @@
 //! `Elevation` attribute and the object on the one storey its traversal
 //! reaches.
 
+use axioval_engine::rounding::of_area_share;
 use axioval_engine::{
     ArgumentsKey, Citation, ContactError, ContactEvidence, ContactRequest, ContactServiceHandle,
     ContactSide, ContactTolerance, MeasuredMemo, MeasuredProvider, Measurement, NotEvaluatedReason,
@@ -409,6 +410,7 @@ fn contact_value(
                 exact,
                 locator,
             )
+            .within(of_area_share(whole))
         }
     };
     Ok((

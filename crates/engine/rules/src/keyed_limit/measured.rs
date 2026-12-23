@@ -170,42 +170,9 @@ impl DoorMeasures {
             _ => Self::leaves(call, object, context),
         }
         .map(|measurement| match measurement {
-            Measurement::Value {
-                lower,
-                upper,
-                dimension,
-                locator: what,
-            } => value(
-                lower,
-                upper,
-                dimension,
-                message!("{locator}: {what}", locator = locator("measured"), what),
-            ),
-            Measurement::Rounded {
-                lower,
-                upper,
-                dimension,
-                locator: what,
-            } => Measurement::Rounded {
-                lower,
-                upper,
-                dimension,
-                locator: message!("{locator}: {what}", locator = locator("measured"), what),
-            },
-            Measurement::Cited {
-                lower,
-                upper,
-                dimension,
-                locator: what,
-                exact,
-            } => Measurement::Cited {
-                lower,
-                upper,
-                dimension,
-                locator: message!("{locator}: {what}", locator = locator("measured"), what),
-                exact,
-            },
             absent @ Measurement::Absent { .. } => absent,
+            measured => measured
+                .located(|what| message!("{locator}: {what}", locator = locator("measured"), what)),
         })
     }
 

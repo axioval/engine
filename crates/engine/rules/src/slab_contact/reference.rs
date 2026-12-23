@@ -6,6 +6,7 @@
 
 use std::collections::BTreeSet;
 
+use axioval_engine::rounding::{misses, of_area_share, reaches};
 use axioval_engine::{
     CapabilityEvaluation, CompiledRule, ContactError, ContactEvidence, ContactRequest,
     ContactServiceHandle, ContactSide, ContactTolerance, NotEvaluatedReason, ParameterDescriptor,
@@ -282,11 +283,12 @@ fn judge(
             let ratio = measured.contact_ratio();
             // More candidates can only add contact, so a pass over the
             // decided ones holds whatever the undecided ones turn out to be.
-            if ratio >= declaration.minimum_ratio {
+            let rounding = of_area_share(measured.whole_area_bounds());
+            if reaches(ratio, declaration.minimum_ratio, rounding) {
                 return;
             }
             let open = undecided.iter().filter(|id| *id != subject).count();
-            if open > 0 {
+            if open > 0 || !misses(ratio, declaration.minimum_ratio, rounding) {
                 evaluation.push_object_not_evaluated(
                     subject.clone(),
                     NotEvaluatedReason::IncompleteEvidence,

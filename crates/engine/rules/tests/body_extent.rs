@@ -690,7 +690,11 @@ fn a_run_measures_each_body_once_per_axis() {
                     match resolution {
                         PropertyResolution::Present(resolved) => {
                             let property = resolved.into_property();
-                            MeasuredRead::Value(property.value, property.evidence)
+                            MeasuredRead::Value(
+                                property.value,
+                                property.evidence,
+                                property.rounding,
+                            )
                         }
                         PropertyResolution::Absent(proof) => {
                             MeasuredRead::Absent(proof.evidence().clone())

@@ -15,7 +15,7 @@ use std::collections::BTreeSet;
 
 use axioval_ir::contract::AggregateFunction;
 
-use super::evaluate::{Member, NotEvaluated, Reason, Value};
+use super::evaluate::{Member, NotEvaluated, Reason, Value, carried, off};
 use super::interval::Interval;
 use super::unit::Unit;
 
@@ -162,6 +162,30 @@ fn stated_absent(members: &[Member]) -> Option<bool> {
     Some(first.certain || null.any(|member| member.certain))
 }
 
+/// How far the rounding of the members' measured values may move what
+/// `function` makes of them: the sum by all of theirs together, the mean by
+/// their share, the least or greatest by the most of any. `None` where none
+/// states its own and the result, one of the values, keeps what its
+/// dimension allows.
+fn rounding(function: AggregateFunction, members: &[Member]) -> Option<f64> {
+    use AggregateFunction as F;
+    let values = || {
+        members.iter().filter_map(|member| match &member.value {
+            Ok(Value::Number { value, unit }) => Some((*value, unit)),
+            _ => None,
+        })
+    };
+    let offs = || values().map(|(value, unit)| off(value, unit));
+    match function {
+        F::Sum => Some(offs().sum()),
+        #[allow(clippy::cast_precision_loss)]
+        F::Average => Some(offs().sum::<f64>() / values().count().max(1) as f64),
+        _ => values()
+            .any(|(_, unit)| unit.stated_rounding().is_some())
+            .then(|| offs().fold(0.0, f64::max)),
+    }
+}
+
 fn numbers(members: &[Member]) -> Result<Numbers, Failure> {
     let (mut certain, mut possible, mut unit): Numbers = (Vec::new(), Vec::new(), None);
     for member in members {
@@ -286,6 +310,10 @@ fn numeric(
                 .divided_by(count)
                 .map_err(|_| Failure::Here(Reason::Overflow))?
         }
+    };
+    let unit = match rounding(function, members) {
+        Some(rounding) => carried(unit, rounding),
+        None => unit,
     };
     Ok(Value::Number { value, unit })
 }

@@ -162,15 +162,20 @@ impl Value {
     /// The value of the property `name` of `set`, marked measured
     /// ([`Self::measured`]) where the engine measures it from geometry
     /// ([`axioval_ir::MEASURED_SET`]) rather than reads what the source
-    /// states.
+    /// states, within the `rounding` the measurement states, if any.
     ///
     /// # Errors
     ///
     /// As [`Self::from_property`].
-    pub fn from_read(set: Option<&str>, name: &str, value: &PropertyValue) -> Result<Self, String> {
+    pub fn from_read(
+        set: Option<&str>,
+        name: &str,
+        value: &PropertyValue,
+        rounding: Option<f64>,
+    ) -> Result<Self, String> {
         let read = Self::from_property(value)?;
         Ok(if from_geometry(set, name) {
-            read.measured()
+            read.measured_within(rounding)
         } else {
             read
         })
@@ -187,6 +192,20 @@ impl Value {
                 unit: unit.of_measured(),
             },
             other => other,
+        }
+    }
+
+    /// The value as measured from placed geometry whose coordinates'
+    /// rounding moves it by no more than `rounding` ([`Unit::within`]); by
+    /// what its dimension allows ([`Self::measured`]) where none is stated.
+    #[must_use]
+    pub fn measured_within(self, rounding: Option<f64>) -> Self {
+        match (self, rounding) {
+            (Self::Number { value, unit }, Some(rounding)) => Self::Number {
+                value,
+                unit: unit.within(rounding),
+            },
+            (other, _) => other.measured(),
         }
     }
 
@@ -1364,7 +1383,15 @@ impl Evaluator<'_> {
                             } else {
                                 current.max(value)
                             };
-                            (next, own.compared(&unit).map_err(mismatched)?)
+                            let rounding = off(current, &own).max(off(value, &unit));
+                            (
+                                next,
+                                stated_among(
+                                    own.compared(&unit).map_err(mismatched)?,
+                                    [&own, &unit],
+                                    rounding,
+                                ),
+                            )
                         }
                     });
                 }
@@ -1480,9 +1507,28 @@ impl Evaluator<'_> {
                 }
                 let value =
                     Interval::atan2(y, x).map_err(|failure| here(interval_reason(failure)))?;
+                // A point at a distance moves the angle by at most the arc
+                // sine of its own move over that; at the origin, anyhow.
+                let least = |side: Interval| {
+                    if side.lower <= 0.0 && side.upper >= 0.0 {
+                        0.0
+                    } else {
+                        side.lower.abs().min(side.upper.abs())
+                    }
+                };
+                let distance = least(y).hypot(least(x));
+                let moved = off(y, &y_unit).hypot(off(x, &x_unit));
+                let turned = if distance > moved {
+                    (moved / distance).asin()
+                } else {
+                    std::f64::consts::PI
+                };
                 Ok(Value::Number {
                     value,
-                    unit: Unit::RADIAN.marked_with(&y_unit).marked_with(&x_unit),
+                    unit: carried(
+                        Unit::RADIAN.marked_with(&y_unit).marked_with(&x_unit),
+                        turned,
+                    ),
                 })
             }
             Expression::Aggregate {
@@ -1956,28 +2002,71 @@ fn arithmetic(expression: &Expression, left: &Value, right: &Value) -> Result<Va
             )))
         }
     };
-    let (value, unit) = match expression {
+    let (off_left, off_right) = (off(left, &left_unit), off(right, &right_unit));
+    let size = |value: Interval| value.lower.abs().max(value.upper.abs());
+    // Each operand off by its own rounding, the result by what they make of
+    // it.
+    let (value, unit, rounding) = match expression {
         Expression::Add { .. } => (
             left.plus(right),
             same()?.added(&right_unit).map_err(Reason::Mismatch)?,
+            off_left + off_right,
         ),
         Expression::Subtract { .. } => (
             left.minus(right),
             same()?.subtracted(&right_unit).map_err(Reason::Mismatch)?,
+            off_left + off_right,
         ),
         Expression::Multiply { .. } => (
             left.times(right),
             left_unit.times(&right_unit, 1).map_err(Reason::Mismatch)?,
+            size(left) * off_right + size(right) * off_left + off_left * off_right,
         ),
-        _ => (
-            left.divided_by(right),
-            left_unit.times(&right_unit, -1).map_err(Reason::Mismatch)?,
-        ),
+        _ => {
+            let value = left.divided_by(right);
+            let least = right.lower.abs().min(right.upper.abs());
+            let rounding = value.as_ref().map_or(0.0, |value| {
+                crate::rounding::of_quotient(size(*value), off_left, (least, off_right))
+            });
+            (
+                value,
+                left_unit.times(&right_unit, -1).map_err(Reason::Mismatch)?,
+                rounding,
+            )
+        }
     };
     Ok(Value::Number {
         value: value.map_err(interval_reason)?,
-        unit,
+        unit: carried(unit, rounding),
     })
+}
+
+/// How far the rounding of what `value` was measured from may move it: none
+/// where it was not.
+pub(super) fn off(value: Interval, unit: &Unit) -> f64 {
+    crate::comparison::Tolerance::measured(unit)
+        .rounding_of(value.lower.abs().max(value.upper.abs()))
+}
+
+/// `unit` of a value that is one of others of `units`: off by `rounding`, the
+/// most any of them is, where one states its own; by its dimension where none
+/// does.
+pub(super) fn stated_among<const N: usize>(unit: Unit, units: [&Unit; N], rounding: f64) -> Unit {
+    if units.iter().any(|unit| unit.stated_rounding().is_some()) {
+        carried(unit, rounding)
+    } else {
+        unit
+    }
+}
+
+/// `unit` of a value computed from measured ones, off by `rounding`; as it
+/// is where none was measured.
+pub(super) fn carried(unit: Unit, rounding: f64) -> Unit {
+    if unit.is_measured() {
+        unit.within(rounding)
+    } else {
+        unit
+    }
 }
 
 fn unary(expression: &Expression, value: Interval, unit: &Unit) -> Result<Value, Reason> {
@@ -1993,9 +2082,17 @@ fn unary(expression: &Expression, value: Interval, unit: &Unit) -> Result<Value,
             )))
         }
     };
-    let plain = |value: Interval| Value::Number {
+    let own = off(value, unit);
+    // A function turning a change of its argument into at most `slope`
+    // times as large a one.
+    let steep = |value: Interval, slope: f64| Value::Number {
         value,
-        unit: Unit::NONE.marked_with(unit),
+        unit: carried(Unit::NONE.marked_with(unit), own * slope),
+    };
+    // The tangent's slope at the steepest the argument may be.
+    let tangent = |value: Interval| {
+        let steepest = value.lower.abs().max(value.upper.abs()) + own;
+        steepest.mul_add(steepest, 1.0)
     };
     let same = |value: Interval| Value::Number {
         value,
@@ -2010,23 +2107,34 @@ fn unary(expression: &Expression, value: Interval, unit: &Unit) -> Result<Value,
             unit.logarithmic().map_err(Reason::Mismatch)?;
             same(value.abs())
         }
-        Expression::Sqrt { .. } => Value::Number {
-            value: value.sqrt().map_err(interval_reason)?,
-            unit: unit
+        Expression::Sqrt { .. } => {
+            let root = value.sqrt().map_err(interval_reason)?;
+            let unit = unit
                 .sqrt()
-                .ok_or_else(|| Reason::Mismatch(message!("{unit} has no square root", unit)))?,
-        },
+                .ok_or_else(|| Reason::Mismatch(message!("{unit} has no square root", unit)))?;
+            // √(v + r) − √v is at most √r, and at most r/√v.
+            let rounding = if root.lower > 0.0 {
+                (own / root.lower).min(own.sqrt())
+            } else {
+                own.sqrt()
+            };
+            Value::Number {
+                value: root,
+                unit: carried(unit, rounding),
+            }
+        }
         Expression::Sin { .. } => {
             angle()?;
-            plain(value.sin())
+            steep(value.sin(), 1.0)
         }
         Expression::Cos { .. } => {
             angle()?;
-            plain(value.cos())
+            steep(value.cos(), 1.0)
         }
         Expression::Tan { .. } => {
             angle()?;
-            plain(value.tan().map_err(interval_reason)?)
+            let ratio = value.tan().map_err(interval_reason)?;
+            steep(ratio, tangent(ratio))
         }
         Expression::ConvertSlope { from, to, .. } => {
             let expected = if *from == SlopeForm::Angle {
@@ -2043,17 +2151,24 @@ fn unary(expression: &Expression, value: Interval, unit: &Unit) -> Result<Value,
                 )));
             }
             let hundred = Interval::point(100.0);
-            let ratio = match from {
-                SlopeForm::Ratio => value,
-                SlopeForm::Percent => value.divided_by(hundred).map_err(interval_reason)?,
-                SlopeForm::Angle => value.tan().map_err(interval_reason)?,
+            let (ratio, slope) = match from {
+                SlopeForm::Ratio => (value, 1.0),
+                SlopeForm::Percent => (value.divided_by(hundred).map_err(interval_reason)?, 0.01),
+                SlopeForm::Angle => {
+                    let ratio = value.tan().map_err(interval_reason)?;
+                    (ratio, tangent(ratio))
+                }
             };
             match to {
-                SlopeForm::Ratio => plain(ratio),
-                SlopeForm::Percent => plain(ratio.times(hundred).map_err(interval_reason)?),
+                SlopeForm::Ratio => steep(ratio, slope),
+                SlopeForm::Percent => steep(
+                    ratio.times(hundred).map_err(interval_reason)?,
+                    100.0 * slope,
+                ),
+                // The arc tangent is nowhere steeper than its argument.
                 SlopeForm::Angle => Value::Number {
                     value: ratio.atan(),
-                    unit: Unit::RADIAN.marked_with(unit),
+                    unit: carried(Unit::RADIAN.marked_with(unit), own * slope),
                 },
             }
         }
@@ -2135,7 +2250,7 @@ fn decided(
     right: &Value,
     case_sensitive: bool,
 ) -> Result<bool, Reason> {
-    use crate::comparison::{self as shared, Pattern, TextOptions, Tolerance, Undecided};
+    use crate::comparison::{self as shared, Pattern, TextOptions, Undecided};
     use ExpressionComparison as C;
     let options = TextOptions::case(case_sensitive);
     let text = |value: &Value| match value {
@@ -2194,11 +2309,12 @@ fn decided(
                 )));
             }
             let unit = left_unit.compared(right_unit).map_err(Reason::Mismatch)?;
+            let values = [left_value, right_value].map(|value| (value.lower, value.upper));
             shared::numbers(
                 order,
-                (left_value.lower, left_value.upper),
-                (right_value.lower, right_value.upper),
-                &Tolerance::measured(&unit),
+                values[0],
+                values[1],
+                &shared::between(values, [left_unit, right_unit], &unit),
             )
             .map_err(|undecided| match undecided {
                 Undecided::Straddles => Reason::Straddles {

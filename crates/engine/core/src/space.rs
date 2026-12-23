@@ -622,6 +622,12 @@ impl UnallocatedShare {
     pub fn share(&self) -> (f64, f64) {
         (self.share.lower, self.share.upper)
     }
+    /// How far the rounding of the areas measured may move the share.
+    #[must_use]
+    pub fn rounding(&self) -> f64 {
+        let gross = self.gross_floor_area_square_metres;
+        crate::rounding::of_area_share((gross, gross))
+    }
 }
 
 /// Which horizontal caps a model actually has elements for.

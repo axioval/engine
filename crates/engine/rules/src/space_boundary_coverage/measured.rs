@@ -20,6 +20,7 @@
 use axioval_ir::wording::Listed as _;
 use std::sync::Arc;
 
+use axioval_engine::rounding::of_area_share;
 use axioval_engine::{
     BoundaryCoverage, BoundaryCoverageRequest, BoundaryCoverageServiceHandle, Citation,
     MeasuredMemo, MeasuredProvider, Measurement, NotEvaluatedReason, PropertyResolutionError,
@@ -200,7 +201,10 @@ fn value(
                 sources: Vec::new(),
             },
         ),
-        SHARE => plain(covered.share, None),
+        SHARE => {
+            let (share, citation) = plain(covered.share, None);
+            (share.within(of_area_share(covered.surface)), citation)
+        }
         SURFACE => plain(covered.surface, area),
         _ => plain(covered.uncovered, area),
     })

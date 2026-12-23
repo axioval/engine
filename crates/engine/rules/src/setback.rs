@@ -142,15 +142,15 @@ fn read(context: &RuleContext<'_>, name: &str, object: &ObjectId) -> Result<Read
     }
     .map_err(crate::selection::property_error)?;
     match read {
-        MeasuredRead::Value(PropertyValue::Quantity { value, .. }, evidence) => {
+        MeasuredRead::Value(PropertyValue::Quantity { value, .. }, evidence, _) => {
             let exact = evidence.as_ref().is_none_or(|evidence| evidence.exact);
             Ok(((value, value), exact, evidence))
         }
-        MeasuredRead::Value(PropertyValue::Measured { lower, upper, .. }, evidence) => {
+        MeasuredRead::Value(PropertyValue::Measured { lower, upper, .. }, evidence, _) => {
             let exact = evidence.as_ref().is_some_and(|evidence| evidence.exact);
             Ok(((lower, upper), exact, evidence))
         }
-        MeasuredRead::Value(other, _) => Err((
+        MeasuredRead::Value(other, ..) => Err((
             NotEvaluatedReason::InvalidEvidence,
             message!(
                 "`{name}` of {object} is no length: {other}",

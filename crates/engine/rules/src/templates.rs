@@ -1609,8 +1609,9 @@ struct Read {
     /// Whether a stated absence is read as `null` rather than found: the
     /// decision judges it (a truth judge).
     keep_null: bool,
-    /// How far the rounding of measured areas moves a ratio of them, in
-    /// place of the one its unit allows (#560).
+    /// How far the rounding of what each value was measured from may move
+    /// it, where the measurement states it (#561) or a ratio of measured
+    /// areas carries theirs (#560), in place of what its unit allows.
     roundings: Vec<(&'static str, f64)>,
 }
 
@@ -1790,12 +1791,10 @@ fn within(plan: &Plan<'_>, read: &Read, decision: &Decision) -> Option<Judged> {
         .collect();
     let carried = read.roundings.iter().find(|(name, _)| name == value);
     let rounding = carried.map_or_else(
-        || {
-            restated_unit(plan, value)
-                .as_ref()
-                .map_or_else(|| rounding_of(read, &names), Tolerance::measured)
+        || rounding_of(read, &names),
+        |(_, rounding)| {
+            Tolerance::measured(&axioval_engine::expression::Unit::NONE.within(*rounding))
         },
-        |(_, rounding)| Tolerance::new(*rounding, 0.0, None),
     );
     let minimum = match minimum {
         Some(terms) => Some(sum(terms)?),
@@ -1851,30 +1850,6 @@ fn stated_unit(
     }
     let (_, _, dimension) = crate::support::number_bounds(stated?)?;
     Some(Unit::of(dimension).of_measured())
-}
-
-/// The unit of the plan's value `name`, a length, area or volume measured
-/// from geometry and divided by one metre, square metre or cubic metre to be
-/// judged as a plain number: it is off by no more and no less for that, so
-/// its rounding goes by the dimension it had (#560).
-fn restated_unit(plan: &Plan<'_>, name: &str) -> Option<axioval_engine::expression::Unit> {
-    use axioval_engine::expression::{Unit, from_geometry};
-    let (_, expression) = plan.values().find(|(step, _)| step.name == name)?;
-    let Expression::Divide { left, right, .. } = expression else {
-        return None;
-    };
-    let Expression::Literal {
-        value: ScalarValue::Quantity { value, unit },
-        ..
-    } = right.as_ref()
-    else {
-        return None;
-    };
-    let read = measured_read(left)?;
-    let (one, dimension) = crate::support::si_quantity(*value, unit).ok()?;
-    #[allow(clippy::float_cmp)] // Any other divisor is a quotient.
-    (one == 1.0 && from_geometry(Some(axioval_ir::MEASURED_SET), read))
-        .then(|| Unit::of(Some(dimension)).of_measured())
 }
 
 /// Whether the plan's value `name` reads a property measured from geometry.
@@ -3284,7 +3259,13 @@ fn read_values<'v>(
         }
         let stated = property_read(expression)
             .and_then(|(set, name)| leaves.stated(set, name))
-            .map(|stated| stated.0);
+            .map(|stated| {
+                read.roundings.retain(|(known, _)| *known != step.name);
+                if let Some(rounding) = stated.1 {
+                    read.roundings.push((step.name, rounding));
+                }
+                stated.0
+            });
         let (was_stated, states_value) = (stated.is_some(), matches!(stated, Some(Some(_))));
         // Kept once, and read back where a kind is expected.
         if let Some(value) = stated {
@@ -3307,6 +3288,10 @@ fn read_values<'v>(
                     Ok(resolved) => {
                         read.evidence.truncate(before);
                         read.evidence.extend(resolved.evidence());
+                        read.roundings.retain(|(known, _)| *known != step.name);
+                        if let Some(rounding) = resolved.rounding() {
+                            read.roundings.push((step.name, rounding));
+                        }
                         read.stated.insert(step.name, resolved.value().cloned());
                         continue;
                     }
@@ -3772,7 +3757,13 @@ fn judge_object(
         let stated = read.stated.get(value).cloned().flatten();
         let measured = measured_unit(&read, &[value])
             .cloned()
-            .or_else(|| stated_unit(plan, value, stated.as_ref()));
+            .or_else(|| stated_unit(plan, value, stated.as_ref()))
+            .map(
+                |unit| match read.roundings.iter().find(|(name, _)| name == value) {
+                    Some((_, rounding)) => unit.within(*rounding),
+                    None => unit,
+                },
+            );
         let outcome = match comparison.holds(stated.as_ref(), measured.as_ref()) {
             Ok(true) => Outcome::Passed,
             Ok(false) => Outcome::finding(render(plan, &read, plan.form.fail), read.evidence),

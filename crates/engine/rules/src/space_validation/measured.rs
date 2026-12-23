@@ -319,7 +319,10 @@ fn value(
                     None,
                     evidence.exact,
                     evidence.locator.clone(),
-                ),
+                )
+                .within(axioval_engine::rounding::of_area_share(
+                    coverage.whole_bounds(),
+                )),
                 cited(coverage.elements().to_vec()),
             ))
         }
@@ -479,7 +482,21 @@ fn project_members(
                         ("storey", objects(vec![storey.clone()])),
                         (
                             "share",
-                            number(share.map(|share| share.share()), None, at("share")),
+                            share.map_or_else(
+                                || number(None, None, at("share")),
+                                |share| {
+                                    let (lower, upper) = share.share();
+                                    MemberValue::Measured(
+                                        Measurement::Value {
+                                            lower,
+                                            upper,
+                                            dimension: None,
+                                            locator: at("share"),
+                                        }
+                                        .within(share.rounding()),
+                                    )
+                                },
+                            ),
                         ),
                         (
                             "area",

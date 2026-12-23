@@ -150,14 +150,31 @@ pub(crate) fn area_column(id: &str) -> ReportColumn {
 pub(crate) struct Sum {
     pub(crate) lower: f64,
     pub(crate) upper: f64,
+    /// How far the rounding of the areas measured may move the sum: that of
+    /// each together, none of one a source states.
+    pub(crate) rounding: f64,
     pub(crate) evidence: Vec<Evidence>,
+}
+
+/// How far the rounding of an area measured as `upper` at most may move it.
+fn area_rounding(upper: f64) -> f64 {
+    let unit = Unit::of(Some(QuantityDimension::Area)).of_measured();
+    Tolerance::measured(&unit).rounding_of(upper)
 }
 
 impl Sum {
     pub(crate) fn add(&mut self, area: &PlanArea) {
         self.lower += area.lower_square_metres();
         self.upper += area.upper_square_metres();
+        self.rounding += area_rounding(area.upper_square_metres());
         self.evidence.push(area.evidence().clone());
+    }
+
+    /// Where the sum stands against its bounds, within its rounding.
+    #[cfg(feature = "parity-reference")]
+    pub(crate) fn judge(&self, minimum: Option<f64>, maximum: Option<f64>) -> Verdict {
+        let within = axioval_engine::rounding::within(self.rounding);
+        judge_measured(self.lower, self.upper, minimum, maximum, &within)
     }
 
     fn facades(context: &RuleContext<'_>, objects: &[ObjectId]) -> Result<Self, Unavailable> {
@@ -169,6 +186,7 @@ impl Sum {
                 .map_err(facade_unavailable)?;
             sum.lower += area.lower_square_metres();
             sum.upper += area.upper_square_metres();
+            sum.rounding += area_rounding(area.upper_square_metres());
             sum.evidence.push(area.evidence().clone());
         }
         Ok(sum)
@@ -231,6 +249,9 @@ impl Sum {
             };
             sum.lower += value;
             sum.upper += value;
+            if axioval_engine::expression::from_geometry(property.set, property.name) {
+                sum.rounding += resolved.rounding().unwrap_or_else(|| area_rounding(*value));
+            }
             sum.evidence.extend(resolved.evidence());
         }
         Ok(sum)
@@ -291,18 +312,6 @@ pub(crate) fn judge_area(
 ) -> Verdict {
     let area = Unit::of(Some(QuantityDimension::Area)).of_measured();
     judge_measured(lower, upper, minimum, maximum, &Tolerance::measured(&area))
-}
-
-/// [`judge_measured`] for a share of two measured areas.
-#[cfg(feature = "parity-reference")]
-pub(crate) fn judge_share(
-    lower: f64,
-    upper: f64,
-    minimum: Option<f64>,
-    maximum: Option<f64>,
-) -> Verdict {
-    let share = Unit::NONE.of_measured();
-    judge_measured(lower, upper, minimum, maximum, &Tolerance::measured(&share))
 }
 
 /// Whether a measured length is longer than another by more than its
@@ -567,6 +576,7 @@ pub(crate) fn member_areas(
         let area = own_area(context, measure, member)?;
         sum.lower += area.lower;
         sum.upper += area.upper;
+        sum.rounding += area.rounding;
         sum.evidence.extend(area.evidence);
     }
     sum.evidence.extend(reached.evidence);

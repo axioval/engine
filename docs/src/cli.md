@@ -101,7 +101,8 @@ axioval check --model building.ifc[:DISCIPLINE] [--model other.ifc[:DISCIPLINE] 
   [--summary [--top N]] [--bcf issues.bcfzip] [--xlsx report.xlsx] \
   [--icdd check.icdd [--icdd-publisher NAME] [--icdd-ontologies DIR]] \
   [--binary check.axb [--binary-meshes]] \
-  [--html report.html [--html-template template.html] [--html-title TEXT] [--html-date TEXT]] \
+  [--html report.html [--html-template template.html] [--html-title TEXT] [--html-date TEXT] \
+    [--html-not-evaluated full|folded|left-out]] \
   [--bcf-author NAME] [--bcf-date 2026-09-26T10:00:00Z] [--bcf-version 2.1|3.0] \
   [--bcf-subject-color HEX] [--bcf-related-color HEX] [--bcf-no-color] \
   [--bcf-isolate] [--bcf-section-box] [--bcf-frame-witness] [--bcf-snapshots]
@@ -773,7 +774,8 @@ models, rule packages and BCF issues; see [ICDD containers](#icdd-containers).
 
 `--xlsx` also writes a spreadsheet workbook (see
 [Spreadsheets](./sinks.md#spreadsheets)): a `Findings` sheet listing every
-finding and then every not-evaluated outcome, and one sheet per report
+finding and then every not-evaluated outcome, a `Not evaluated` sheet summing
+those up [by cause](./sinks.md#causes) when there are any, and one sheet per report
 table, such as each [takeoff](./capabilities.md#information-takeoff). Rules
 and objects have a column for their names beside the one for their ids, a
 rule's as its ruleset states it (in the language of `--locale` where it has
@@ -793,7 +795,10 @@ files with their SHA-256,
 then the summary, rules, categories, findings with their objects,
 evidence, locations and decisions, not-evaluated outcomes, stale decisions and report
 tables. Rules and objects are called by the same names as in the workbook,
-beside their ids. The style is inline and the page references nothing outside itself, laid
+beside their ids. What was not evaluated is summed up
+[by cause](./sinks.md#causes) ahead of its list. `--html-not-evaluated folded`
+folds the list away, so it is not printed, and `left-out` leaves it out and
+says so; the counts and causes stay. The style is inline and the page references nothing outside itself, laid
 out for print, so a browser's print dialog (or a headless browser's print
 to PDF) makes it a PDF. `--html-template` renders through a template file
 instead of the built-in one: HTML with placeholders such as `{{summary}}`,
@@ -1246,7 +1251,7 @@ axioval compare --base r1/model.ifc --revised r2/model.ifc \
   [--length-tolerance METRES] [--angle-tolerance DEGREES] \
   [--report result.json] [--summary [--top N]] [--bcf changes.bcfzip] [--xlsx report.xlsx] \
   [--icdd changes.icdd [--icdd-publisher NAME] [--icdd-ontologies DIR]] \
-  [--html report.html [--html-template template.html] [--html-title TEXT] [--html-date TEXT]] \
+  [--html report.html [--html-template template.html] [--html-title TEXT] [--html-date TEXT] [--html-not-evaluated MODE]] \
   [--bcf-author NAME] [--bcf-date 2026-09-26T10:00:00Z] [--bcf-version 2.1|3.0] \
   [--bcf-subject-color HEX] [--bcf-related-color HEX] [--bcf-no-color] \
   [--bcf-isolate] [--bcf-section-box] [--bcf-frame-witness] [--bcf-snapshots]

@@ -49,6 +49,7 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 // The IFC to Axiolid geometry bridge (`--geometry`), from the host layer.
 use axioval::ifc_geometry as geometry;
+use axioval::ifc_geometry::ModelDataCauses;
 
 use axioval::ir::wording::Locale;
 use axioval::{
@@ -63,8 +64,10 @@ use axioval::{
     ir::{
         DateTime, Decision, DecisionComment, DecisionStatus, Decisions, DefinitionPackage,
         Discipline, FindingId, ObjectId, Project, Report, RuleSetPackage, SourceId,
+        causes::Cause,
         contract::{LocalizedText, SourceField},
         names::{Names, ruleset_names},
+        wording::Recording,
     },
     xlsx,
 };
@@ -581,6 +584,28 @@ impl Locate {
     }
 }
 
+/// `--html-not-evaluated`.
+#[derive(Clone, Copy, Debug, Default, clap::ValueEnum)]
+enum OutcomeList {
+    /// Every outcome in a row.
+    #[default]
+    Full,
+    /// The same, folded: opened on demand, and printed only when open.
+    Folded,
+    /// Not at all: the report says so, and how many it leaves out.
+    LeftOut,
+}
+
+impl From<OutcomeList> for html::OutcomeList {
+    fn from(list: OutcomeList) -> Self {
+        match list {
+            OutcomeList::Full => Self::Full,
+            OutcomeList::Folded => Self::Folded,
+            OutcomeList::LeftOut => Self::LeftOut,
+        }
+    }
+}
+
 /// Where and how a result is written; shared by `check` and `compare`.
 ///
 /// `issues` are the outputs holding a BCF archive, which the `--bcf-…`
@@ -653,6 +678,10 @@ struct OutputArgs {
     /// `SOURCE_DATE_EPOCH` when set, else the report shows none.
     #[arg(long, value_name = "TEXT", requires = "html")]
     html_date: Option<String>,
+    /// How the HTML report lists the outcomes that were not evaluated. Their
+    /// counts, and the table of their causes, are always shown.
+    #[arg(long, value_enum, default_value_t, requires = "html")]
+    html_not_evaluated: OutcomeList,
     /// `--html-template`, parsed before the run by [`OutputArgs::prepare`].
     #[arg(skip)]
     template: Option<html::Template>,
@@ -669,6 +698,12 @@ impl OutputArgs {
     /// Whether meshed bodies are drawn or written, so every one is kept.
     fn keeps_meshes(&self) -> bool {
         self.bcf_view.snapshots || self.binary.binary_meshes
+    }
+
+    /// Whether an output people read sums up the outcomes by cause and calls
+    /// rules and objects by name.
+    pub(crate) fn sums_up(&self) -> bool {
+        self.html.is_some() || self.xlsx.is_some()
     }
 
     /// Whether a BCF archive is written, itself or in a container.
@@ -1433,7 +1468,7 @@ fn geometry_options(
 fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
     let mut clock = timings::Stopwatch::new(args.timings);
     args.output.prepare()?;
-    let recording = args.output.wording.record()?;
+    let recording = args.output.wording.record(args.output.sums_up())?;
     let translated = args
         .ids
         .as_deref()
@@ -1502,6 +1537,7 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
     // Model data the bridge found (no shape at all, a face whose boundary
     // crosses itself), once per object.
     if let Some(report) = meshed.as_mut() {
+        ran.model_data = ModelDataCauses::new(&report.model_data, session.snapshots());
         integrity.extend(model_data_records(std::mem::take(&mut report.model_data)));
     }
 
@@ -1531,6 +1567,7 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
         .transpose()?;
     ran.parts.add_models(&args.output.icdd, None, bytes);
     ran.name_objects(&args.output, &[&session], &output.report);
+    ran.sum_up(&args.output, &output.report, recording.as_ref())?;
     emit(
         &output,
         session.project(),
@@ -2157,6 +2194,10 @@ pub(crate) struct Ran {
     labels: BTreeMap<String, Vec<String>>,
     /// What the rules and objects are called, for `--html` and `--xlsx`.
     names: Names,
+    /// What the models are known to state wrongly.
+    pub(crate) model_data: ModelDataCauses,
+    /// Why outcomes were left open, for `--html` and `--xlsx`.
+    causes: Vec<Cause>,
     /// The rulesets the HTML cover lists.
     rulesets: Vec<html::Input>,
     /// What an ICDD container holds beside the result; empty without one.
@@ -2174,7 +2215,7 @@ impl Ran {
         sessions: &[&EvidenceSession],
         report: &Report,
     ) {
-        if args.html.is_none() && args.xlsx.is_none() {
+        if !args.sums_up() {
             return;
         }
         for session in sessions {
@@ -2188,6 +2229,19 @@ impl Ran {
                 .objects
                 .extend(ifc::object_names(session, objects.map(|object| &object.id)));
         }
+    }
+
+    /// Sums up why `report` left outcomes open, where an output shows it.
+    pub(crate) fn sum_up(
+        &mut self,
+        args: &OutputArgs,
+        report: &Report,
+        recording: Option<&Recording>,
+    ) -> Result<(), Box<dyn Error>> {
+        if args.sums_up() {
+            self.causes = args.wording.causes(report, recording, &self.model_data)?;
+        }
+        Ok(())
     }
 
     /// Adds the meshes of `report` a binary file is to hold; what snapshots
@@ -2212,6 +2266,8 @@ impl Ran {
                 rules: rule_names(rulesets, args.ids.is_some()),
                 ..Names::default()
             },
+            model_data: ModelDataCauses::default(),
+            causes: Vec::new(),
             rulesets: rulesets
                 .iter()
                 .filter(|_| args.ids.is_none())
@@ -2409,7 +2465,12 @@ pub(crate) fn emit(
     args: &OutputArgs,
 ) -> Result<(), Box<dyn Error>> {
     let json = serde_json::to_string_pretty(output)? + "\n";
-    let documents = documents(output, project, (ran.rulesets, &ran.names), args)?;
+    let documents = documents(
+        output,
+        project,
+        (ran.rulesets, &ran.names, ran.causes),
+        args,
+    )?;
     let binary = args.binary.build(output, ran.meshes)?;
     let archive = args
         .writes_issues()
@@ -2480,7 +2541,7 @@ type Document = (PathBuf, Vec<u8>);
 fn documents(
     output: &CheckOutput,
     project: &Project,
-    (rulesets, names): (Vec<html::Input>, &Names),
+    (rulesets, names, causes): (Vec<html::Input>, &Names, Vec<Cause>),
     args: &OutputArgs,
 ) -> Result<Vec<Document>, Box<dyn Error>> {
     let mut documents = Vec::new();
@@ -2488,6 +2549,7 @@ fn documents(
         let options = xlsx::Options {
             external_id_scheme: Some(bcf::IFC_GLOBAL_ID_SCHEME.to_owned()),
             names: names.clone(),
+            causes: causes.clone(),
             locale: args.wording.language(),
             ..xlsx::Options::new(i64::try_from(epoch_seconds()?)?)
         };
@@ -2509,6 +2571,8 @@ fn documents(
             },
             external_id_scheme: Some(bcf::IFC_GLOBAL_ID_SCHEME.to_owned()),
             names: names.clone(),
+            causes,
+            not_evaluated: args.html_not_evaluated.into(),
             inputs: html_inputs(output, rulesets),
             not_run: html_not_run(output),
             locale: args.wording.language(),

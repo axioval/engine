@@ -218,6 +218,7 @@ pub use cloud::{
     PointClouds,
 };
 pub use derived::{DEFAULT_TOLERANCE_METRES, DerivedMatch, MatchedBy, Matching, Unmatched};
+pub use model_data::ModelDataCauses;
 
 mod alignment;
 mod authored_faces;
@@ -228,6 +229,7 @@ mod derived;
 mod glazing;
 mod library;
 mod local_frame;
+mod model_data;
 mod outer_bound;
 mod proof;
 mod timings;

@@ -37,6 +37,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
+use axioval_ir::causes::{Cause, accounted};
 use axioval_ir::names::Names;
 use axioval_ir::wording::Locale;
 use axioval_ir::{
@@ -78,8 +79,9 @@ pub enum Slot {
     /// `{{findings}}`: every finding per rule, with its object, evidence,
     /// location and decision.
     Findings,
-    /// `{{not-evaluated}}`: every not-evaluated outcome per rule and why,
-    /// the parts of the check that did not run ([`Options::not_run`]) and
+    /// `{{not-evaluated}}`: the causes of what was not evaluated and what
+    /// each leaves open, then every such outcome per rule and why (see
+    /// [`Options::not_evaluated`]), the parts of the check that did not run ([`Options::not_run`]) and
     /// the superseded objects.
     NotEvaluated,
     /// `{{stale-decisions}}`: decisions naming no finding of this run.
@@ -299,6 +301,19 @@ pub struct NotRun {
     pub reasons: Vec<String>,
 }
 
+/// How the list of the outcomes not evaluated is shown.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum OutcomeList {
+    /// Every outcome in a row.
+    #[default]
+    Full,
+    /// The same, folded: a browser opens it on demand, and prints it only
+    /// when it is open.
+    Folded,
+    /// Not at all; the report says so, and how many outcomes it leaves out.
+    LeftOut,
+}
+
 /// What a report says about the run beyond its outcomes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Options {
@@ -317,6 +332,14 @@ pub struct Options {
     pub names: Names,
     /// The rulesets and supplied files of the run, listed on the cover.
     pub inputs: Vec<Input>,
+    /// What was not evaluated, by cause ([`axioval_ir::causes::causes`]):
+    /// the table ahead of the list. A host has the catalogue to tell a cause
+    /// by; without causes, or with ones that miss an outcome, the sink sums
+    /// up the report itself.
+    pub causes: Vec<Cause>,
+    /// How the list of the outcomes not evaluated is shown. Its counts and
+    /// causes are always shown.
+    pub not_evaluated: OutcomeList,
     /// The parts of the check that did not run. With any, the report never
     /// reads as passed.
     pub not_run: Vec<NotRun>,
@@ -337,6 +360,8 @@ impl Options {
             external_id_scheme: None,
             names: Names::default(),
             inputs: Vec::new(),
+            causes: Vec::new(),
+            not_evaluated: OutcomeList::Full,
             not_run: Vec::new(),
             locale: Locale::En,
         }
@@ -1077,6 +1102,91 @@ impl View<'_> {
                 html,
                 labels::say(self.options.locale, labels::NOT_EVALUATED_LEGEND),
             );
+            self.causes(html);
+            self.outcomes(html);
+        }
+        self.superseded(html);
+        html.push_str(END_SECTION);
+    }
+
+    /// The causes of the outcomes not evaluated, and what each leaves open.
+    fn causes(&self, html: &mut String) {
+        let say = |label| labels::say(self.options.locale, label);
+        let causes = accounted(self.report, &self.options.causes);
+        let known = causes.iter().any(|cause| cause.model_data);
+        let _ = writeln!(html, "<h3>{}</h3>", say(labels::BY_CAUSE));
+        legend(html, say(labels::BY_CAUSE_LEGEND));
+        if known {
+            legend(html, say(labels::MODEL_DATA_LEGEND));
+        }
+        html.push_str("<table class=\"fixed causes\">\n");
+        let mut columns = vec![
+            (say(labels::CAUSE), ""),
+            (say(labels::OUTCOMES), "number col-reason"),
+            (say(labels::OBJECTS), "number col-severity"),
+            (say(labels::RULES), "col-object"),
+        ];
+        if known {
+            columns.push((say(labels::MODEL_DATA), "col-reason"));
+        }
+        header(html, &columns);
+        for cause in &causes {
+            let rules: Vec<String> = cause
+                .rules
+                .iter()
+                .map(
+                    |rule| match self.options.names.rule(rule, self.options.locale) {
+                        Some(name) => format!(
+                            "<bdi class=\"name\">{}</bdi> <code class=\"muted\">{}</code>",
+                            escape(name),
+                            escape(rule)
+                        ),
+                        None => format!("<code>{}</code>", escape(rule)),
+                    },
+                )
+                .collect();
+            let _ = write!(
+                html,
+                "<tr><td>{}</td><td class=\"number\">{}</td><td class=\"number\">{}</td><td>{}</td>",
+                escape(&cause.text),
+                cause.outcomes,
+                cause.objects,
+                rules.join(", "),
+            );
+            if known {
+                let answer = if cause.model_data {
+                    say(labels::YES)
+                } else {
+                    ""
+                };
+                let _ = write!(html, "<td>{answer}</td>");
+            }
+            html.push_str("</tr>\n");
+        }
+        html.push_str(END_TABLE);
+    }
+
+    /// Every outcome not evaluated, by rule, as [`Options::not_evaluated`]
+    /// says.
+    fn outcomes(&self, html: &mut String) {
+        let outcomes = self.report.not_evaluated();
+        match self.options.not_evaluated {
+            OutcomeList::Full => {}
+            OutcomeList::Folded => {
+                let _ = writeln!(
+                    html,
+                    "<details>\n<summary>{}</summary>",
+                    labels::folded(self.options.locale, outcomes.len())
+                );
+            }
+            OutcomeList::LeftOut => {
+                let _ = writeln!(
+                    html,
+                    "<p class=\"left-out\">{}</p>",
+                    labels::left_out(self.options.locale, outcomes.len())
+                );
+                return;
+            }
         }
         let located = outcomes.iter().any(|outcome| outcome.location.is_some());
         let mut columns = vec![
@@ -1126,8 +1236,9 @@ impl View<'_> {
             }
             html.push_str(END_TABLE);
         }
-        self.superseded(html);
-        html.push_str(END_SECTION);
+        if self.options.not_evaluated == OutcomeList::Folded {
+            html.push_str("</details>\n");
+        }
     }
 
     /// The objects not evaluated on their own, with the one evaluated in

@@ -11,6 +11,8 @@ outcomes and report tables.
   `not evaluated` as a number's exactness), never zero or an empty string.
 - `Options::names` adds the columns `rule name` and `name`; without any name
   the columns are the ones before names, so a reader of them never breaks.
+- The `Not evaluated` sheet shows the causes `axioval_ir::causes` groups;
+  never group outcomes here. It is there only when something was left open.
 - Never collapse an interval: both bounds are written as numbers and the
   exactness column says `bounded`. Numbers are numeric cells, never text.
 - Deterministic: the caller supplies the creation time, sheet names derive

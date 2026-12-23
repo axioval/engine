@@ -4,6 +4,7 @@
 
 use std::io::{Cursor, Read as _};
 
+use axioval_ir::causes::Cause;
 use axioval_ir::contract::LocalizedText;
 use axioval_ir::names::Names;
 use axioval_ir::wording::Locale;
@@ -121,13 +122,13 @@ fn cell<'a>(sheet: &'a str, cell: &str) -> &'a str {
 }
 
 #[test]
-fn two_tables_write_three_sheets_with_numeric_cells() {
+fn two_tables_write_two_sheets_with_numeric_cells() {
     let bytes = export(&report(), &project(), &options()).unwrap();
     let workbook = entry(&bytes, "xl/workbook.xml");
-    for name in ["Findings", "takeoff", "levels"] {
+    for name in ["Findings", "Not evaluated", "takeoff", "levels"] {
         assert!(workbook.contains(&format!("name=\"{name}\"")), "{workbook}");
     }
-    assert_eq!(workbook.matches("<sheet ").count(), 3, "{workbook}");
+    assert_eq!(workbook.matches("<sheet ").count(), 4, "{workbook}");
 
     let strings = entry(&bytes, "xl/sharedStrings.xml");
     for text in [
@@ -145,7 +146,7 @@ fn two_tables_write_three_sheets_with_numeric_cells() {
     }
 
     // Row 3 is EG: scope, kind, GlobalId, storey, then count and area.
-    let takeoff = entry(&bytes, "xl/worksheets/sheet2.xml");
+    let takeoff = entry(&bytes, "xl/worksheets/sheet3.xml");
     assert_eq!(cell(&takeoff, "E3"), "<c r=\"E3\"><v>2</v></c>");
     assert_eq!(cell(&takeoff, "F3"), "<c r=\"F3\"><v>2</v></c>");
     // The interval keeps both bounds as numbers.
@@ -157,7 +158,7 @@ fn two_tables_write_three_sheets_with_numeric_cells() {
     assert!(cell(&takeoff, "J4").contains("t=\"s\""), "{takeoff}");
 
     // An unknown text value is a shaded blank, not an empty string.
-    let levels = entry(&bytes, "xl/worksheets/sheet3.xml");
+    let levels = entry(&bytes, "xl/worksheets/sheet4.xml");
     assert!(!cell(&levels, "D3").contains("<v>"), "{levels}");
     assert!(cell(&levels, "D3").contains(" s=\""), "{levels}");
     assert!(cell(&levels, "D4").contains("t=\"s\""), "{levels}");
@@ -216,6 +217,8 @@ fn row(bytes: &[u8], sheet: &str, row: u32) -> Vec<(String, String)> {
     cells
         .split("<c r=\"")
         .skip(1)
+        // A text is an index among the shared ones; a number is itself.
+        .filter(|cell| cell.contains("t=\"s\""))
         .filter_map(|cell| {
             let index: usize = cell.split("<v>").nth(1)?.split('<').next()?.parse().ok()?;
             let place = cell.split('"').next()?.trim_end_matches(char::is_numeric);
@@ -281,8 +284,8 @@ fn rules_and_objects_have_a_column_for_their_names() {
                 .iter()
                 .any(|(place, _)| place == "I")
         );
-        has("xl/worksheets/sheet3.xml", 2, "C", headings[3]);
-        has("xl/worksheets/sheet3.xml", 3, "C", "door &lt;1&gt;");
+        has("xl/worksheets/sheet4.xml", 2, "C", headings[3]);
+        has("xl/worksheets/sheet4.xml", 3, "C", "door &lt;1&gt;");
     }
     // Without names the columns are the ones there were before names.
     let bytes = bytes(Names::default(), Locale::En);
@@ -317,4 +320,81 @@ fn rules_and_objects_have_a_column_for_their_names() {
             "since the decision",
         ]
     );
+}
+
+#[test]
+fn what_was_not_evaluated_has_a_sheet_by_cause() {
+    const CAUSES: &str = "xl/worksheets/sheet2.xml";
+    let open = |n: u32, message: String| NotEvaluated {
+        message,
+        scope: wall(n).into(),
+        ..report().not_evaluated.remove(0)
+    };
+    let mut report = report();
+    report.not_evaluated = vec![
+        open(1, "no geometry".to_owned()),
+        open(1, "it lies 3 m away".to_owned()),
+        open(2, "it lies 4 m away".to_owned()),
+    ];
+    let bytes = export(&report, &project(), &options()).unwrap();
+    assert!(entry(&bytes, "xl/workbook.xml").contains("name=\"Not evaluated\""));
+    let texts = |bytes: &[u8], line| {
+        row(bytes, CAUSES, line)
+            .into_iter()
+            .map(|(place, text)| format!("{place} {text}"))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        texts(&bytes, 1),
+        [
+            "A cause",
+            "B outcomes",
+            "C objects",
+            "D rules",
+            "E model data",
+            "F code",
+            "G example",
+        ]
+    );
+    assert_eq!(
+        texts(&bytes, 2),
+        ["A it lies … m away", "D walls", "G it lies 3 m away"]
+    );
+    let sheet = entry(&bytes, CAUSES);
+    for (place, count) in [("B2", 2), ("C2", 2), ("B3", 1), ("C3", 1)] {
+        assert!(
+            cell(&sheet, place).ends_with(&format!("<v>{count}</v></c>")),
+            "{place}: {sheet}"
+        );
+    }
+    // The host's causes, where they account for every outcome.
+    let options = Options {
+        causes: vec![Cause {
+            text: "Modell <lose>".to_owned(),
+            code: Some("apart".to_owned()),
+            outcomes: 3,
+            objects: 2,
+            rules: ["walls".to_owned()].into(),
+            model_data: true,
+            first: 1,
+        }],
+        locale: Locale::De,
+        ..options()
+    };
+    let bytes = export(&report, &project(), &options).unwrap();
+    assert!(entry(&bytes, "xl/workbook.xml").contains("name=\"Nicht ausgewertet\""));
+    assert_eq!(
+        texts(&bytes, 2),
+        [
+            "A Modell &lt;lose&gt;",
+            "D walls",
+            "E ja",
+            "F apart",
+            "G it lies 3 m away",
+        ]
+    );
+    // A report that left nothing open has no such sheet.
+    report.not_evaluated.clear();
+    let bytes = export(&report, &project(), &options).unwrap();
+    assert!(!entry(&bytes, "xl/workbook.xml").contains("Nicht ausgewertet"));
 }

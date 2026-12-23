@@ -1234,7 +1234,7 @@
   "unknown-rule-definition": "unbekannte Regeldefinition `{value}`",
   "unless": "außer bei {unless}",
   "unmeasured": "nicht gemessen",
-  "unmeasured-obstacle-s-could-reach-it": "{obstacles} nicht {obstacles|vermessenes Hindernis könnte|vermessene Hindernisse könnten} hineinreichen: ",
+  "unmeasured-obstacle-s-could-reach-it": "{obstacles} nicht {obstacles|gemessenes Hindernis könnte|gemessene Hindernisse könnten} hineinreichen: {named}{more}",
   "unsupported-schema-version-for-supported": "nicht unterstützte Schemaversion `{version}` ({package_kind} `{package_id}`); unterstützt: {supported}",
   "used-by-rule": "{detail} (verwendet von Regel `{rule}`)",
   "value-2": "Wert `{value}`: {detail}",

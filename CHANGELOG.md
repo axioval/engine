@@ -80,6 +80,18 @@ All notable changes are documented here. This project follows Semantic Versionin
   before, and the JSON report is unchanged. **Breaking:** struct literals of
   the sinks' `Options` name `names`
   ([#570](https://github.com/axioval/engine/issues/570)).
+- HTML and spreadsheet reports sum up what was not evaluated by its cause,
+  the most frequent first: how many outcomes and objects a cause leaves open,
+  which rules, and whether it is a fact about the model data. Thousands of
+  outcomes come down to a few dozen causes; the counts add up to the outcomes
+  not evaluated. `--html-not-evaluated folded|left-out` folds the list of the
+  outcomes or leaves it out, and says so; by default it is as before. The
+  workbook gains the sheet `Not evaluated`. For hosts:
+  `axioval_ir::causes::causes`, `causes` in the options of both sinks,
+  `axioval_html::OutcomeList` and
+  `axioval_host_ifc_axiolid::ModelDataCauses`. **Breaking:** struct literals
+  of the sinks' `Options` name the new fields
+  ([#571](https://github.com/axioval/engine/issues/571)).
 - An object added to a revision or deleted from it no longer has every
   placement, clearance and circulation search measured again, only
   those it is near ([#549](https://github.com/axioval/engine/issues/549)).

@@ -10,6 +10,9 @@
 //!   not-evaluated outcome, in report order. A workbook that listed only
 //!   findings would read as "everything else passed" when it did not, so
 //!   every row states its `outcome` ([`FINDING`] or [`NOT_EVALUATED`]);
+//! - the [`CAUSES_SHEET`], when anything was not evaluated: one row per
+//!   cause, with how many outcomes and objects it leaves open, and which
+//!   rules;
 //! - one sheet per [report table](axioval_ir::ReportTable), in report
 //!   order (by rule, then table name).
 //!
@@ -39,6 +42,7 @@
 
 use std::collections::BTreeSet;
 
+use axioval_ir::causes::{Cause, accounted};
 use axioval_ir::names::Names;
 use axioval_ir::wording::Locale;
 use axioval_ir::{
@@ -52,6 +56,8 @@ use thiserror::Error;
 
 /// Name of the sheet listing findings and not-evaluated outcomes.
 pub const FINDINGS_SHEET: &str = "Findings";
+/// Name of the sheet summing up what was not evaluated by cause.
+pub const CAUSES_SHEET: &str = "Not evaluated";
 /// The `outcome` of a finding row.
 pub const FINDING: &str = "finding";
 /// The `outcome` of a not-evaluated row, and the exactness of an unknown
@@ -92,6 +98,11 @@ pub struct Options {
     /// `rule name` and `name` follow `rule` and `kind`, blank where nothing
     /// is named; without, the workbook has neither.
     pub names: Names,
+    /// What was not evaluated, by cause ([`axioval_ir::causes::causes`]),
+    /// for the [`CAUSES_SHEET`]. A host has the catalogue to tell a cause by;
+    /// without causes, or with ones that miss an outcome, the sink sums up
+    /// the report itself.
+    pub causes: Vec<Cause>,
     /// The workbook's title property.
     pub title: String,
     /// The language of the sheet name, the headings and the words the sink
@@ -109,6 +120,7 @@ impl Options {
             created,
             external_id_scheme: None,
             names: Names::default(),
+            causes: Vec::new(),
             title: "Check report".to_owned(),
             locale: Locale::En,
         }
@@ -138,8 +150,8 @@ impl Formats {
     }
 }
 
-/// Writes `report` as a workbook: the [`FINDINGS_SHEET`] and one sheet per
-/// report table.
+/// Writes `report` as a workbook: the [`FINDINGS_SHEET`], the
+/// [`CAUSES_SHEET`] and one sheet per report table.
 ///
 /// # Errors
 ///
@@ -160,7 +172,11 @@ pub fn export(
     );
     let formats = Formats::new();
     workbook.push_worksheet(findings_sheet(report, project, options, &formats)?);
-    let names = sheet_names_beside(report.tables(), say(options.locale, FINDINGS_SHEET));
+    if !report.not_evaluated().is_empty() {
+        workbook.push_worksheet(causes_sheet(report, options, &formats)?);
+    }
+    let taken = [FINDINGS_SHEET, CAUSES_SHEET].map(|name| say(options.locale, name));
+    let names = sheet_names_beside(report.tables(), taken);
     for (table, name) in report.tables().iter().zip(names) {
         workbook.push_worksheet(table_sheet(
             report, project, options, &formats, table, &name,
@@ -172,15 +188,15 @@ pub fn export(
 /// Sheet names for `tables`, in order: the table's name when no other table
 /// shares it, else its rule id and name, each made a valid sheet name and
 /// unique (case-insensitively, as spreadsheet applications compare them)
-/// among themselves and the [`FINDINGS_SHEET`].
+/// among themselves, the [`FINDINGS_SHEET`] and the [`CAUSES_SHEET`].
 #[must_use]
 pub fn sheet_names(tables: &[ReportTable]) -> Vec<String> {
-    sheet_names_beside(tables, FINDINGS_SHEET)
+    sheet_names_beside(tables, [FINDINGS_SHEET, CAUSES_SHEET])
 }
 
-/// [`sheet_names`] beside a findings sheet of the name `findings`.
-fn sheet_names_beside(tables: &[ReportTable], findings: &str) -> Vec<String> {
-    let mut taken: BTreeSet<String> = BTreeSet::from([findings.to_lowercase()]);
+/// [`sheet_names`] beside the sheets named `taken`.
+fn sheet_names_beside(tables: &[ReportTable], taken: [&str; 2]) -> Vec<String> {
+    let mut taken: BTreeSet<String> = taken.map(str::to_lowercase).into();
     tables
         .iter()
         .map(|table| {
@@ -286,6 +302,16 @@ fn say(locale: Locale, word: &'static str) -> &'static str {
 
 const GERMAN: &[(&str, &str)] = &[
     ("Findings", "Befunde"),
+    ("Not evaluated", "Nicht ausgewertet"),
+    ("cause", "Ursache"),
+    ("outcomes", "Ergebnisse"),
+    ("objects", "Objekte"),
+    ("rules", "Regeln"),
+    ("rule names", "Namen der Regeln"),
+    ("model data", "Modelldaten"),
+    ("yes", "ja"),
+    ("code", "Code"),
+    ("example", "Beispiel"),
     ("finding", "Befund"),
     ("not evaluated", "nicht ausgewertet"),
     ("exact", "exakt"),
@@ -382,6 +408,79 @@ fn findings_sheet(
         row += 1;
         let cells = not_evaluated_cells(report, project, options, outcome);
         write_cells(&mut sheet, row, &cells)?;
+    }
+    finish(&mut sheet, 0, row, header.len())?;
+    Ok(sheet)
+}
+
+/// `names` in one cell, as many as it holds; how many more there are is said.
+fn listed(names: &[&str]) -> String {
+    // Below the 32,767 characters of a cell, with room for the rest's count.
+    const LIMIT: usize = 32_000;
+    let mut text = String::new();
+    let mut length = 0;
+    for (index, name) in names.iter().enumerate() {
+        length += name.chars().count() + 2;
+        if length > LIMIT {
+            return format!("{text}, … (+{})", names.len() - index);
+        }
+        if index > 0 {
+            text.push_str(", ");
+        }
+        text.push_str(name);
+    }
+    text
+}
+
+/// What was not evaluated, one row per cause: what it is, how many outcomes
+/// and objects it leaves open as numbers, the rules, `yes` for a fact about
+/// the model data, the code of its message, and the message of its first
+/// outcome.
+fn causes_sheet(
+    report: &Report,
+    options: &Options,
+    formats: &Formats,
+) -> Result<Worksheet, ExportError> {
+    let mut sheet = Worksheet::new();
+    sheet.set_name(say(options.locale, CAUSES_SHEET))?;
+    let named = !options.names.is_empty();
+    let header: Vec<String> = ["cause", "outcomes", "objects", "rules"]
+        .into_iter()
+        .chain(named.then_some("rule names"))
+        .chain(["model data", "code", "example"])
+        .map(|text| say(options.locale, text).to_owned())
+        .collect();
+    text_row(&mut sheet, 0, &header, Some(&formats.header))?;
+    let mut row = 0;
+    for cause in accounted(report, &options.causes) {
+        row += 1;
+        optional(&mut sheet, row, 0, &cause.text)?;
+        for (column, count) in [(1, cause.outcomes), (2, cause.objects)] {
+            // A report holds far fewer than 2^53 outcomes.
+            #[allow(clippy::cast_precision_loss)]
+            sheet.write_number(row, column, count as f64)?;
+        }
+        let rules: Vec<&str> = cause.rules.iter().map(String::as_str).collect();
+        let mut texts = vec![listed(&rules)];
+        if named {
+            let called: Vec<&str> = rules
+                .iter()
+                .filter_map(|rule| options.names.rule(rule, options.locale))
+                .collect();
+            texts.push(listed(&called));
+        }
+        let model_data = if cause.model_data {
+            say(options.locale, "yes")
+        } else {
+            ""
+        };
+        texts.push(model_data.to_owned());
+        texts.push(cause.code.unwrap_or_default());
+        let first = report.not_evaluated().get(cause.first);
+        texts.push(first.map_or_else(String::new, |outcome| outcome.shown_message().to_owned()));
+        for (column, text) in (3u16..).zip(&texts) {
+            optional(&mut sheet, row, column, text)?;
+        }
     }
     finish(&mut sheet, 0, row, header.len())?;
     Ok(sheet)

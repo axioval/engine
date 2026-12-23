@@ -50,6 +50,7 @@ pub use decision::{
     DecisionStatus, Decisions, EvidenceCheck, FindingDecision,
 };
 
+pub mod causes;
 pub mod names;
 
 /// Distribution networks: ports, their flow directions and connections.

@@ -150,6 +150,42 @@ fn a_finding_exits_3_and_is_written_as_json_and_bcf() {
     assert!(stderr(&output).contains("1 finding(s), 0 not evaluated"));
 }
 
+/// Outcomes left open are summed up by cause, and their list is folded or
+/// left out when asked. The result states no wording nobody asked for.
+#[test]
+fn what_was_not_evaluated_is_summed_up_and_its_list_left_out_when_asked() {
+    let case = Case::new("html-causes");
+    let model = ifc("0000000000000000000002", false);
+    let page = case.path("report.html");
+    let run = |list: &[&str]| {
+        let arguments = [&["--html", page.to_str().unwrap()], list].concat();
+        // The definitions name no concept of this schema.
+        let output = case.check(&model, false, &arguments);
+        assert_eq!(output.status.code(), Some(4), "{}", stderr(&output));
+        let result = json(&output);
+        assert!(!result.to_string().contains("\"wording\""), "{result:#}");
+        std::fs::read_to_string(&page).unwrap()
+    };
+    let full = run(&[]);
+    let list = "<h3 id=\"not-evaluated:wall-reference-required\">";
+    assert!(full.contains("<table class=\"fixed causes\">"), "{full}");
+    assert!(full.contains(list) && !full.contains("<details>"), "{full}");
+    let folded = run(&["--html-not-evaluated", "folded"]);
+    assert!(
+        folded.contains(list) && folded.contains("<details>"),
+        "{folded}"
+    );
+    let left_out = run(&["--html-not-evaluated", "left-out"]);
+    assert!(
+        !left_out.contains(list) && left_out.contains("is left out of this report"),
+        "{left_out}"
+    );
+    assert!(
+        left_out.contains("<table class=\"fixed causes\">"),
+        "{left_out}"
+    );
+}
+
 /// The HTML report: one self-contained file through the built-in template,
 /// sections reordered by a custom one, and a template hiding the
 /// not-evaluated outcomes refused before anything is written.

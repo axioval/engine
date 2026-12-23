@@ -27,6 +27,11 @@ Self-contained HTML reports of a check run, rendered from a template.
   translate them, always show the id beside one, and write the same bytes as
   before without any. The style sheet is part of those bytes: a name is a
   `<bdi>`, which needs no rule of its own.
+- What was not evaluated is summed up by cause ahead of its list, by
+  `axioval_ir::causes` and nowhere else: never group outcomes here. Show the
+  causes and every count whatever `Options::not_evaluated` does to the list,
+  and take a host's causes only where they account for every outcome
+  (`causes::accounted`).
 - Inputs and digests are the host's words (`Options::inputs`); never
   compute a digest here.
 - Deterministic: the caller supplies the date; never read the clock.

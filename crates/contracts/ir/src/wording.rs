@@ -1454,6 +1454,11 @@ impl Catalogue {
         .map(|(code, text)| (code.as_str(), text.as_str()))
     }
 
+    /// The English pattern of `code`.
+    pub(crate) fn english(&self, code: &str) -> Option<&str> {
+        self.pattern(code, Locale::En)
+    }
+
     fn pattern(&self, code: &str, locale: Locale) -> Option<&str> {
         match locale {
             Locale::En => self.en.get(code),

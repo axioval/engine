@@ -179,6 +179,22 @@ fn authored(paths: &[&Path]) -> BTreeSet<String> {
     found
 }
 
+/// How many outcomes the causes `html` lists leave open, together.
+fn summed_up(html: &str) -> usize {
+    let Some((_, table)) = html.split_once("<table class=\"fixed causes\">") else {
+        return 0;
+    };
+    let table = table.split("</table>").next().unwrap();
+    table
+        .split("<tr><td>")
+        .skip(1)
+        .map(|row| {
+            let (_, count) = row.split_once("<td class=\"number\">").unwrap();
+            count.split('<').next().unwrap().parse::<usize>().unwrap()
+        })
+        .sum()
+}
+
 fn axioval(directory: &Path, arguments: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_axioval"))
         .current_dir(directory)
@@ -272,6 +288,12 @@ fn english(
         texts.push(String::from_utf8(output.stderr).unwrap());
     }
     let html = std::fs::read_to_string(directory.join("a.html")).unwrap();
+    let open = result.pointer("/report/not_evaluated").unwrap();
+    assert_eq!(
+        summed_up(&html),
+        open.as_array().unwrap().len(),
+        "{arguments:?}: the causes do not account for every outcome"
+    );
     texts.push(shown(&html));
     let authored = std::cell::LazyCell::new(|| {
         let mut authored = authored(inputs);

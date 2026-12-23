@@ -501,11 +501,14 @@ impl ModelRevision {
 
 impl std::fmt::Display for ModelRevision {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "sha256:{}", self.sha256)?;
-        if let Some(stated) = &self.stated {
-            write!(f, "{}", message!(" (revision `{stated}`)", stated))?;
+        let digest = format!("sha256:{}", self.sha256);
+        match &self.stated {
+            Some(stated) => {
+                let stated = message!(" (revision `{stated}`)", stated);
+                f.write_str(&axioval_ir::wording::concat(&[&digest, &stated]))
+            }
+            None => f.write_str(&digest),
         }
-        Ok(())
     }
 }
 

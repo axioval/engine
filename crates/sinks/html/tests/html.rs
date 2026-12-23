@@ -8,8 +8,10 @@
 use std::path::Path;
 
 use axioval_html::{
-    DEFAULT_TEMPLATE, Input, InputRole, NotRun, Options, Slot, Template, TemplateError, render,
+    DEFAULT_TEMPLATE, Input, InputRole, NotRun, Options, OutcomeList, Slot, Template,
+    TemplateError, render,
 };
+use axioval_ir::causes::Cause;
 use axioval_ir::contract::LocalizedText;
 use axioval_ir::names::Names;
 use axioval_ir::wording::Locale;
@@ -556,6 +558,16 @@ fn hostile_text_stays_text_everywhere() {
             rules: [("evil".to_owned(), LocalizedText::plain(EVIL))].into(),
             objects: [(id(), evil())].into(),
         },
+        causes: vec![Cause {
+            text: evil(),
+            code: None,
+            outcomes: 1,
+            objects: 1,
+            rules: ["evil".to_owned()].into(),
+            model_data: true,
+            first: 0,
+        }],
+        not_evaluated: OutcomeList::Folded,
         inputs: vec![Input {
             role: InputRole::Zones,
             name: evil(),
@@ -577,9 +589,9 @@ fn hostile_text_stays_text_everywhere() {
     at(&html, "{{tables}}\u{fffd}");
     // Every tag is one the sink or the template writes.
     let known = [
-        "!DOCTYPE", "a", "bdi", "body", "br", "code", "dd", "div", "dl", "dt", "em", "h1", "h2",
-        "h3", "head", "header", "html", "li", "main", "meta", "ol", "p", "section", "span",
-        "strong", "style", "table", "tbody", "td", "th", "thead", "title", "tr",
+        "!DOCTYPE", "a", "bdi", "body", "br", "code", "dd", "details", "div", "dl", "dt", "em",
+        "h1", "h2", "h3", "head", "header", "html", "li", "main", "meta", "ol", "p", "section",
+        "span", "strong", "style", "summary", "table", "tbody", "td", "th", "thead", "title", "tr",
     ];
     for tag in html.split('<').skip(1) {
         let name: String = tag
@@ -662,7 +674,7 @@ fn a_large_report_renders_in_linear_size() {
             html.len(),
             start.elapsed()
         );
-        assert_eq!(html.matches("<tr><td>").count(), count as usize + 40);
+        assert_eq!(html.matches("<tr><td>").count(), count as usize + 41);
         html.len()
     };
     let (small, large) = (render_of(3_000), render_of(30_000));
@@ -735,5 +747,129 @@ fn rules_and_objects_are_called_by_their_names_beside_their_ids() {
             "{html}"
         );
         assert!(!html.contains("<b>") && !html.contains("<i>"), "{html}");
+    }
+}
+
+/// Three outcomes of two rules: two walls apart from the first model, and
+/// one without a service.
+fn open_report() -> Report {
+    let open = |rule: &str, n, message: &str| NotEvaluated {
+        explanation: None,
+        wording: None,
+        rule_id: RuleId::new(rule).unwrap(),
+        scope: wall(n).into(),
+        reason: NotEvaluatedReason::IncompleteEvidence,
+        message: message.to_owned(),
+        location: None,
+    };
+    Report {
+        not_evaluated: vec![
+            open("doors", 1, "no <service>"),
+            open("walls", 1, "ifc:model.ifc/#1 lies 18.85 m away"),
+            open("doors", 2, "ifc:model.ifc/#2 lies 7 m away"),
+        ],
+        ..Report::default()
+    }
+}
+
+#[test]
+fn what_was_not_evaluated_is_summed_up_by_cause_ahead_of_its_list() {
+    let page = |options| render(&open_report(), &project(), &Template::default(), &options);
+    let html = page(options());
+    let row = |text: &str, outcomes: usize, objects: usize, rules: &str| {
+        format!(
+            "<tr><td>{text}</td><td class=\"number\">{outcomes}</td><td class=\"number\">{objects}</td><td>{rules}</td></tr>"
+        )
+    };
+    // The most frequent first, all of them ahead of the list.
+    let first = at(
+        &html,
+        &row(
+            "… lies … m away",
+            2,
+            2,
+            "<code>doors</code>, <code>walls</code>",
+        ),
+    );
+    let second = at(
+        &html,
+        &row("no &lt;service&gt;", 1, 1, "<code>doors</code>"),
+    );
+    assert!(first < second && second < at(&html, "<h3 id=\"not-evaluated:doors\">"));
+    assert!(!html.contains("Model data"), "{html}");
+    // The causes of the host, told in its words, where they miss nothing.
+    let cause = |outcomes| Cause {
+        text: "fernab & lose".to_owned(),
+        code: Some("apart".to_owned()),
+        outcomes,
+        objects: 2,
+        rules: ["walls".to_owned()].into(),
+        model_data: true,
+        first: 1,
+    };
+    let german = Options {
+        causes: vec![cause(3)],
+        names: names(),
+        locale: Locale::De,
+        ..options()
+    };
+    let html = page(german.clone());
+    at(&html, "<h3>Nach Ursache</h3>");
+    at(
+        &html,
+        "<th scope=\"col\" class=\"col-reason\">Modelldaten</th>",
+    );
+    at(
+        &html,
+        "<tr><td>fernab &amp; lose</td><td class=\"number\">3</td><td class=\"number\">2</td><td><bdi class=\"name\">Wände &amp; &lt;b&gt;Zargen&lt;/b&gt;</bdi> <code class=\"muted\">walls</code></td><td>ja</td></tr>",
+    );
+    let html = page(Options {
+        causes: vec![cause(2)],
+        ..german
+    });
+    assert!(!html.contains("fernab"), "{html}");
+    // Nothing is summed up where nothing was left open.
+    let html = render(
+        &Report::default(),
+        &project(),
+        &Template::default(),
+        &options(),
+    );
+    assert!(!html.contains("By cause"), "{html}");
+}
+
+#[test]
+fn the_list_of_outcomes_is_folded_or_left_out_only_when_asked() {
+    let page = |not_evaluated| {
+        let options = Options {
+            not_evaluated,
+            ..options()
+        };
+        render(&open_report(), &project(), &Template::default(), &options)
+    };
+    let full = page(OutcomeList::Full);
+    assert_eq!(full, page(OutcomeList::default()));
+    assert!(!full.contains("<details"), "{full}");
+    let folded = page(OutcomeList::Folded);
+    // The same list, closed.
+    assert_eq!(
+        folded
+            .replace(
+                "<details>\n<summary>All 3 outcome(s) by rule</summary>\n",
+                ""
+            )
+            .replace("</details>\n", ""),
+        full
+    );
+    let left_out = page(OutcomeList::LeftOut);
+    assert!(!left_out.contains("not-evaluated:doors"), "{left_out}");
+    at(
+        &left_out,
+        "The list of the 3 outcome(s) not evaluated is left out of this report.",
+    );
+    // The causes and every count stay.
+    for page in [&full, &folded, &left_out] {
+        at(page, "<td>… lies … m away</td>");
+        at(page, "Incomplete: nothing found, but 3");
     }
 }

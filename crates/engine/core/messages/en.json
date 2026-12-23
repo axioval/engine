@@ -1234,7 +1234,7 @@
   "unknown-rule-definition": "unknown rule definition `{value}`",
   "unless": "unless {unless}",
   "unmeasured": "unmeasured",
-  "unmeasured-obstacle-s-could-reach-it": "{obstacles} unmeasured obstacle(s) could reach it: ",
+  "unmeasured-obstacle-s-could-reach-it": "{obstacles} unmeasured obstacle(s) could reach it: {named}{more}",
   "unsupported-schema-version-for-supported": "unsupported schema version `{version}` for {package_kind} `{package_id}`; supported: {supported}",
   "used-by-rule": "{detail} (used by rule `{rule}`)",
   "value-2": "value `{value}`: {detail}",

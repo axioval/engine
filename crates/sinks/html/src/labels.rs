@@ -69,10 +69,40 @@ pub const NO_STALE: &str = "Every decision carried over names a finding of this 
 pub const NO_TABLE: &str = "No rule reported a table.";
 pub const RULES_LEGEND: &str = "This run recorded no rule statuses: a rule that reported nothing is not listed, and this report does not say whether it checked anything.";
 pub const NOT_EVALUATED_LEGEND: &str = "These were neither passed nor found: the run did not decide them, and the model has not passed them.";
+pub const BY_CAUSE: &str = "By cause";
+pub const BY_CAUSE_LEGEND: &str = "Every outcome counts under one cause: the innermost reason its message gives, whichever rule and object it left open. … stands for an object or a number that differs.";
+pub const MODEL_DATA_LEGEND: &str = "What is marked as model data is a fact about the model as it was written, for its author to put right.";
+pub const CAUSE: &str = "Cause";
+pub const OUTCOMES: &str = "Outcomes";
+pub const OBJECTS: &str = "Objects";
+pub const MODEL_DATA: &str = "Model data";
+pub const YES: &str = "yes";
 pub const NOT_RUN_LEGEND: &str =
     "These parts of the check did not run at all, so nothing in this report speaks for them.";
 pub const SUPERSEDED_LEGEND: &str = "These objects were not evaluated on their own: each was declared superseded by the object evaluated in its place.";
 pub const TABLES_LEGEND: &str = "A shaded value <em>a – b</em> is known only to lie between its bounds; <em>not evaluated</em> was not measured, and the rule's not-evaluated outcomes say why.";
+
+/// The heading a folded list of outcomes shows.
+pub fn folded(locale: Locale, outcomes: usize) -> String {
+    match locale {
+        Locale::En => format!("All {outcomes} outcome(s) by rule"),
+        Locale::De => format!("Alle Ergebnisse nach Regel ({outcomes})"),
+    }
+}
+
+/// What stands in place of a list of outcomes left out.
+pub fn left_out(locale: Locale, outcomes: usize) -> String {
+    match locale {
+        Locale::En => format!(
+            "The list of the {outcomes} outcome(s) not evaluated is left out of this report. \
+             They are counted above by cause: the check was incomplete."
+        ),
+        Locale::De => format!(
+            "Die Liste der nicht ausgewerteten Ergebnisse ({outcomes}) ist in diesem Bericht \
+             weggelassen. Sie sind oben nach Ursache gezählt: Die Prüfung war unvollständig."
+        ),
+    }
+}
 
 /// The overall status: findings fail the run, anything open leaves it
 /// incomplete, and both are always counted together.
@@ -243,6 +273,23 @@ pub fn say(locale: Locale, label: &'static str) -> &'static str {
 }
 
 const GERMAN: &[(&str, &str)] = &[
+    ("By cause", "Nach Ursache"),
+    (
+        BY_CAUSE_LEGEND,
+        "Jedes Ergebnis zählt unter einer Ursache: dem innersten Grund, den seine Meldung nennt, \
+         gleich welche Regel und welches Objekt er offen ließ. … steht für ein Objekt oder eine \
+         Zahl, in der sich die Meldungen unterscheiden.",
+    ),
+    (
+        MODEL_DATA_LEGEND,
+        "Was als Modelldaten gekennzeichnet ist, liegt am Modell, wie es geschrieben wurde, und \
+         ist von seinem Verfasser zu beheben.",
+    ),
+    ("Cause", "Ursache"),
+    ("Outcomes", "Ergebnisse"),
+    ("Objects", "Objekte"),
+    ("Model data", "Modelldaten"),
+    ("yes", "ja"),
     ("Summary", "Zusammenfassung"),
     ("Rules", "Regeln"),
     ("Categories", "Kategorien"),

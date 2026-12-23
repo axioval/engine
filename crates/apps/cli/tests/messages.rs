@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use axioval::ir::Report;
+use axioval::ir::causes::{Words, causes};
 use axioval::ir::wording::{
     Argument, Catalogue, CatalogueFiles, Locale, UNCATALOGUED, Wording, catalogued,
 };
@@ -645,6 +646,18 @@ fn check(case: &Path, model: &Path, arguments: &[&str]) -> Report {
     serde_json::from_value(output["report"].clone()).unwrap()
 }
 
+/// How many outcomes of `report` its causes leave open, together.
+fn summed_up(report: &Report, catalogue: Option<&Catalogue>) -> usize {
+    let words = catalogue.map(|catalogue| Words {
+        catalogue,
+        recording: None,
+        locale: Locale::De,
+    });
+    let causes = causes(report, words, |_| false);
+    assert!(causes.iter().all(|cause| !cause.text.is_empty()));
+    causes.iter().map(|cause| cause.outcomes).sum()
+}
+
 /// The English text and the wording of every outcome of `report` and of every
 /// step of its explanation, taken out of it.
 fn taken_wordings(report: &mut Report) -> Vec<(String, Option<Box<Wording>>)> {
@@ -761,6 +774,8 @@ fn every_message_of_the_public_reports_is_worded_from_its_structure() {
                     jobs.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
                 {
                     let mut worded = check(case, model, &["--locale", "de"]);
+                    let open = worded.not_evaluated.len();
+                    assert_eq!(summed_up(&worded, Some(&catalogue)), open);
                     for (message, wording) in &taken_wordings(&mut worded) {
                         messages.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                         let wording = wording.as_deref().expect("every outcome is worded");
@@ -797,6 +812,8 @@ fn every_message_of_the_public_reports_is_worded_from_its_structure() {
                                 .map(|words| format!("no code: {words:?} in {message:?}")),
                         );
                     }
+                    // Without its wordings by its texts.
+                    assert_eq!(summed_up(&worded, None), open);
                     // Asking for the wordings changes nothing else.
                     assert_eq!(worded, check(case, model, &[]), "{}", case.display());
                 }

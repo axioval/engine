@@ -8,6 +8,7 @@ use crate::door_leaves::{SweptDoor, tidy_swept};
 use crate::revision::Listing;
 use crate::services::reviewable_exact_evidence;
 use crate::{MetricPoint, MobilityProfile, ThresholdVerdict};
+use axioval_ir::wording::Listed as _;
 use axioval_ir::{Evidence, ObjectId};
 use std::sync::Arc;
 use thiserror::Error;
@@ -100,33 +101,22 @@ impl UnmeasuredObstacles {
 }
 impl std::fmt::Display for UnmeasuredObstacles {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "{}",
-            message!(
-                "{obstacles} unmeasured obstacle(s) could reach it: ",
-                obstacles = self.obstacles.len()
-            )
-        )?;
-        for (index, (object, reason)) in self
+        let named: Vec<String> = self
             .obstacles
             .iter()
             .take(NAMED_UNMEASURED_OBSTACLES)
-            .enumerate()
-        {
-            if index > 0 {
-                f.write_str(", ")?;
-            }
-            write!(f, "{}", message!("{object} ({reason})", object, reason))?;
-        }
-        let more = self
-            .obstacles
-            .len()
-            .saturating_sub(NAMED_UNMEASURED_OBSTACLES);
-        if more > 0 {
-            write!(f, "{}", message!(", +{more} more", more))?;
-        }
-        Ok(())
+            .map(|(object, reason)| message!("{object} ({reason})", object, reason))
+            .collect();
+        let more = match self.obstacles.len() - named.len() {
+            0 => String::new(),
+            more => message!(", +{more} more", more),
+        };
+        f.write_str(&message!(
+            "{obstacles} unmeasured obstacle(s) could reach it: {named}{more}",
+            obstacles = self.obstacles.len(),
+            named = named.listed(", "),
+            more
+        ))
     }
 }
 

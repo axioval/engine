@@ -34,7 +34,7 @@ impl Names {
 
     /// The name of the rule `id` in `locale`, a translation of a region of it
     /// (`de-AT`) included, else the one its author states without a language;
-    /// `None` when none is stated or it is blank.
+    /// `None` when none is stated, or it is blank or the id again.
     #[must_use]
     pub fn rule(&self, id: &str, locale: Locale) -> Option<&str> {
         let name = self.rules.get(id)?;
@@ -48,6 +48,7 @@ impl Names {
             }))
             .chain([&name.default])
             .find_map(|text| stated(text))
+            .filter(|name| *name != id)
     }
 
     /// The name of `object`; `None` when it has none or it is blank.
@@ -99,6 +100,7 @@ mod tests {
                 ("german".to_owned(), name("Türen", &[("en", "Doors")])),
                 ("blank".to_owned(), name("Doors", &[("de", " ")])),
                 ("none".to_owned(), name("", &[])),
+                ("id".to_owned(), name("id", &[])),
             ]),
             ..Names::default()
         };
@@ -108,6 +110,7 @@ mod tests {
         assert_eq!(called("german"), [Some("Doors"), Some("Türen")]);
         assert_eq!(called("blank"), [Some("Doors"), Some("Doors")]);
         assert_eq!(called("none"), [None, None]);
+        assert_eq!(called("id"), [None, None]);
         assert_eq!(called("unknown"), [None, None]);
     }
 }

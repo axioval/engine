@@ -393,8 +393,11 @@ then one per not-evaluated outcome, in report order, each stating its
 or reason, scope, the object's kind and (with `external_id_scheme`) its
 alias, categories, message, related objects, storeys, spaces, and the
 decision with its author, date, assignee, due date, priority, labels and
-whether the finding changed since. One sheet per [report
-table](./ir.md#tables) follows, in report order: named for the table, or
+whether the finding changed since. When anything was not evaluated, the
+sheet `Not evaluated` (`CAUSES_SHEET`) sums it up [by cause](#causes): the
+cause, how many outcomes and objects it leaves open, the rules, whether it is
+model data, the message code and the message of one such outcome. One sheet
+per [report table](./ir.md#tables) follows, in report order: named for the table, or
 for its rule and name when several tables share a name, made a valid and
 unique sheet name (`sheet_names`).
 
@@ -457,7 +460,7 @@ and the sink executes no code from a template or a rule package.
 | `{{rules}}` | per rule: status (from `Report::rules` when recorded), objects checked, findings, not-evaluated outcomes, tables |
 | `{{categories}}` | findings counted per rule and category path |
 | `{{findings}}` | per rule, every finding: severity, object (kind, name, alias, scope), categories and message, related objects, each evidence locator with its exactness, finding id, storeys and spaces, decision with its thread; the location and decision columns only when some finding has one |
-| `{{not-evaluated}}` | the parts of the check that did not run (`Options::not_run`) and why; per rule, every not-evaluated outcome: reason, object, message, location; the superseded objects |
+| `{{not-evaluated}}` | the parts of the check that did not run (`Options::not_run`) and why; the [causes](#causes) of what was not evaluated; per rule, every not-evaluated outcome: reason, object, message, location; the superseded objects |
 | `{{stale-decisions}}` | decisions naming no finding of this run |
 | `{{tables}}` | every report table: units in the header, an exact value, an interval as both bounds (`2.999999 – 3.000001`), an unknown one as `not evaluated` |
 
@@ -510,6 +513,39 @@ out of the check states it in `Options::not_run`, and the report reads
 `Incomplete` even when its outcomes are clean. Skipped rules and rules that
 selected no object are counted under the status, and a report without rule
 statuses says that rules reporting nothing are not listed.
+
+<a id="causes"></a>**Causes.** A check of a large model leaves thousands of
+outcomes open for a few dozen causes, so a table of them stands ahead of the
+list, the most frequent first: the cause, how many outcomes and objects it
+leaves open, and which rules. `axioval_ir::causes::causes` groups them, for
+every sink and host alike:
+
+- An outcome counts under the innermost message its own passes on, by its code.
+  `#7 has a body that was not measured: no shape representation` counts under
+  `no shape representation`, whichever rule and object it left open.
+- Objects and numbers do not tell causes apart; `…` stands for one that
+  differs.
+- An outcome whose text nobody noted counts by the text, ids and numbers taken
+  out.
+- A cause the host knows for a fact about the model data is marked as such.
+  `axioval_host_ifc_axiolid::ModelDataCauses` knows a product without a shape
+  representation, geometry invalid as written, a body authored open.
+- The counts add up to the outcomes that were not evaluated. A sink given
+  causes that miss one sums up the report itself.
+
+```rust,ignore
+let words = axioval_ir::causes::Words {
+    catalogue: &catalogue,        // tells a cause by itself, in `locale`
+    recording: Some(&recording),  // or none, for a report worded before
+    locale: Locale::De,
+};
+options.causes = axioval_ir::causes::causes(&report, Some(words), |blame| known.explain(blame));
+```
+
+`Options::not_evaluated` shows the list in full (the default), folded in a
+closed `<details>`, which a browser prints only when it is open, or not at
+all; then a sentence says so, and how many outcomes it leaves out. Counts and
+causes are always shown.
 
 **Self-contained and print-ready.** The style is inline, and nothing
 outside the file is referenced: no script, stylesheet, font or image. Every

@@ -912,7 +912,10 @@ fn unmeasured_obstacles_name_three_and_count_the_rest() {
         )
         .unwrap()
     };
+    // Noted as one message, so a report can word it in another language.
+    let recording = axioval_ir::wording::Recording::start();
     let three = many(3).to_string();
+    assert!(recording.knows(&three));
     assert!(
         three.starts_with("3 unmeasured obstacle(s) could reach it: "),
         "{three}"

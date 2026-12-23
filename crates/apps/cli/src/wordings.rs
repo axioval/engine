@@ -1,6 +1,9 @@
 //! The language and structure of a report's messages: `--locale` and
 //! `--wordings`.
 
+use axioval::ifc_geometry::ModelDataCauses;
+use axioval::ir::Report;
+use axioval::ir::causes::{Cause, Words, causes};
 use axioval::ir::message;
 use std::error::Error;
 use std::sync::OnceLock;
@@ -95,12 +98,34 @@ pub(crate) struct WordingArgs {
 }
 
 impl WordingArgs {
-    /// Notes what the run's messages say, where an argument asks for it, and
+    /// Notes what the run's messages say, where an argument asks for it or
+    /// an output sums up `causes` by them, and
     /// has the program speak the language asked for: held from before
     /// anything is read.
-    pub(crate) fn record(&self) -> Result<Option<Recording>, Box<dyn Error>> {
+    pub(crate) fn record(&self, causes: bool) -> Result<Option<Recording>, Box<dyn Error>> {
         speak(self.locale)?;
-        Ok((self.wordings || self.locale.is_some()).then(Recording::start))
+        Ok((self.asked() || causes).then(Recording::start))
+    }
+
+    /// Whether the result is to state what its messages say.
+    fn asked(&self) -> bool {
+        self.wordings || self.locale.is_some()
+    }
+
+    /// Why `report` left outcomes open, in the language asked for.
+    pub(crate) fn causes(
+        &self,
+        report: &Report,
+        recording: Option<&Recording>,
+        known: &ModelDataCauses,
+    ) -> Result<Vec<Cause>, Box<dyn Error>> {
+        let catalogue = catalogue()?;
+        let words = Words {
+            catalogue: &catalogue,
+            recording,
+            locale: self.language(),
+        };
+        Ok(causes(report, Some(words), |blame| known.explain(blame)))
     }
 
     /// The language what the outputs word themselves is in.
@@ -115,7 +140,7 @@ impl WordingArgs {
         output: &mut CheckOutput,
         recording: Option<&Recording>,
     ) -> Result<(), Box<dyn Error>> {
-        let Some(recording) = recording else {
+        let Some(recording) = recording.filter(|_| self.asked()) else {
             return Ok(());
         };
         let catalogue = catalogue()?;

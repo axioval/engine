@@ -363,6 +363,92 @@ The kernel gaps of #298 (rows 1, 5, 8 and the keyhole face sets) account
 for 5,787 outcomes, more than half. axiolid/kernel#269, #270 and #275 are
 scheduled for one release.
 
+### Seventh ranking
+
+The seventh ranking ran on 2026-12-23 on all 15 models, with
+`axiolid-mesh-compile` 0.3.54, after #548, #562, #563, #564 and #569. It
+recorded **2,228 outcomes and 588 unmeasured objects** under 51 causes, down
+from 10,858 and 707. 1,358 of the outcomes are model data; by the same labels
+the sixth had 1,348.
+
+| Rule capability | Sixth | Seventh |
+|---|---:|---:|
+| `space-validation` | 6,069 | 659 |
+| `free-floor-rectangle` | 1,741 | 87 |
+| `distance` | 1,313 | 60 |
+| `triangle-count` | 688 | 569 |
+| `clash` | 617 | 505 |
+| `space-boundary-coverage` | 140 | 130 |
+| `stair-geometry` | 112 | 100 |
+| `containment` | 100 | 53 |
+| `body-extent` | 59 | 57 |
+| `plan-area` | 19 | 8 |
+| **All** | **10,858** | **2,228** |
+
+**What closed the difference:** two runs in between show the steps.
+
+| Run | Outcomes | Unmeasured |
+|---|---:|---:|
+| Sixth ranking | 10,858 | 707 |
+| Before #562 | 4,819 | 802 |
+| With #562 and #563 | 3,923 | 588 |
+| Seventh ranking | 2,228 | 588 |
+
+- Up to the second run: the faces that found no ear, the outer rings that
+  overlap themselves and the curved surfaces without a certified bound (rows
+  1, 2, 5 and 8 of the sixth) are measured and leave no outcome. An open
+  obstacle below the band (row 7) is bounded by its vertices (#401).
+- A layer part an opening may only touch is measured (#562): 896 outcomes and
+  214 objects. #563 names what is not exact and closes nothing by itself.
+- An overlap is told from contact beside a body known within a bound (#564):
+  `space-validation` falls from 1,065 to 659.
+- An unmeasured body leaves open only what its certified box can reach (#569):
+  `distance` falls from 1,303 to 60, `free-floor-rectangle` from 133 to 87. The
+  one wall of row 12 had left 869 distances open.
+
+**Unmeasured objects:** they rose to 802 before they fell. Of the 250 new
+ones then, 222 were layer parts and their wholes: their faces had been taken as
+exact, and once declared within nanometres the cut test left them undecided.
+#562 measures nearly all of them. Against the sixth, 160 objects are now
+measured and 41 are new:
+
+- 15 have a planar face with no net area, which the mesh compiler skips and
+  certifies no bound for (m08, m12).
+- 13 are the parts and wholes of row 4 (m01).
+- 6 are parts their openings remove whole, model data (m15).
+- 7 have other causes, one to two objects each.
+
+**Changed findings:** `space-validation` judges a space as a whole, so one
+unknown neighbour held back everything found in it. With the spaces decided,
+its findings rise from 1,700 to 40,597, of which 39,393 lie on spaces open in
+the sixth. A slab that reaches no more than the tolerance into a space at its
+floor or ceiling is no longer a finding (#564).
+
+| # | Cause | Outcomes | Unmeasured | Models | Issue |
+|---|---|---:|---:|---:|---|
+| 1 | No shape representation (model data) | 771 | 467 | 5 | #219 |
+| 2 | A face warped off its plane is an operand of a boolean, and nothing bounds the result | 271 | 4 | 1 | — |
+| 3 | Openings remove the whole body (model data) | 228 | 64 | 1 | #310 |
+| 4 | Whether a whole's opening cuts a part is undecided: the volume they share is neither rounding nor surely more | 185 | 13 | 1 | #562 |
+| 5 | Planar face or authored polygon: outer ring crosses or folds back on itself (model data) | 115 | 22 | 6 | — |
+| 6 | Clash: neither body closed (model data) | 89 | 0 | 5 | #311 |
+| 7 | Stair in several pieces, or its last tread: more than one floor could be the one it starts from or leads to | 85 | 0 | 1 | — |
+| 8 | Space overlap: the plan overlay needs more than its memory budget | 76 | 0 | 2 | — |
+| 9 | Space boundaries on curved faces | 74 | 0 | 3 | — |
+| 10 | Space boundary narrower than can be measured (model data) | 54 | 0 | 2 | — |
+| 11 | Containment with an open surface (model data) | 52 | 0 | 2 | #312 |
+| 12 | Half-space bounded by a composite curve that does not close (model data) | 49 | 1 | 1 | #307 |
+| 13 | The boundary of a space known within a bound has no exact length | 47 | 0 | 2 | — |
+| 14 | Extrusion along its profile's plane | 32 | 1 | 1 | — |
+| 15 | Free floor: the plan overlay refuses a footprint whose edges cross | 23 | 0 | 1 | — |
+| 16 | Smaller causes | 77 | 16 | — | — |
+
+Rows 2, 4, 5 and 7 each join several of the 51 causes. Rows 1 and 3,
+model data, hold 531 of the 588 unmeasured objects. Rows 2 and 4 are 17 objects
+of one model and hold 456 of the 870 outcomes that are not model data.
+
+### Notes on earlier cases
+
 Cases 3 and 5 are resolved upstream (`axiolid-mesh-compile` 0.3.13). A
 warped authored face is now meshed, and the body is tessellated within
 the width of the slab the face's corners span about its fit plane, which

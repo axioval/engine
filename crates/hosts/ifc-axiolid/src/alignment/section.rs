@@ -64,6 +64,7 @@
 //! stretch and the reason, never clear. So a body crossing the envelope
 //! between two samples, however thin, is found or left possible.
 
+use crate::library::Worded as _;
 use std::collections::BTreeMap;
 
 use axiolid_evaluate::bound::curve_derivative_bounds3;
@@ -122,7 +123,7 @@ impl Centreline {
             message!(
                 "the centreline cannot be evaluated at {at} m ({error})",
                 at,
-                error
+                error = error.worded()
             )
         };
         let point = elevated_point(self.elevated(), at).map_err(unevaluated)?;
@@ -184,7 +185,7 @@ impl Centreline {
                         "no stretch of {locator} carries station {station} ({error})",
                         locator = self.locator,
                         station,
-                        error
+                        error = error.worded()
                     )));
                 }
             },

@@ -656,10 +656,15 @@ language, for a program that words messages itself:
 }
 ```
 
+The steps of an `explanation`, integrity records, geometry notes and the
+gaps of an IDS specification carry a `wording` too, and the notes on stderr
+and the listings of `axioval report` are German with `--locale de`.
+
 Codes are stable; a number is a decimal string, so its digits are those the
-text shows. Words of the model, of a package or of a library an adapter
-calls are `text` and stay as written, and an expression rule's own `message`
-has the code `authored`. A text without a code or without German is named on
+text shows. Words of the model or of a package are `text` and stay as
+written; the text of a library an adapter calls is `quoted`, shown in German
+as `„…“ (Meldung der Programmbibliothek)`; and an expression rule's own
+`message` has the code `authored`. A text without a code or without German is named on
 stderr and stays English. `axioval report --locale de` words a saved result
 that carries wordings. Without either option the output is unchanged.
 [ADR 0007](./adr-0007.md) records the design.

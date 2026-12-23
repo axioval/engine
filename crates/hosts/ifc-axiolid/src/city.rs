@@ -35,6 +35,7 @@
 //! of land occupy no material, so they are registered as voids are: measured
 //! where a rule names them, an obstacle to nothing.
 
+use crate::library::Worded as _;
 use std::collections::{BTreeMap, BTreeSet};
 
 use axiolid_core::Vec3;
@@ -899,10 +900,18 @@ fn compiled(
                 })
                 .collect(),
         }))
-        .map_err(|error| message!("its faces cannot be meshed: {error}", error))?;
-    let graph = builder
-        .finish(vec![node])
-        .map_err(|error| message!("its faces cannot be meshed: {error}", error))?;
+        .map_err(|error| {
+            message!(
+                "its faces cannot be meshed: {error}",
+                error = error.worded()
+            )
+        })?;
+    let graph = builder.finish(vec![node]).map_err(|error| {
+        message!(
+            "its faces cannot be meshed: {error}",
+            error = error.worded()
+        )
+    })?;
     compile(backend, &graph, node, reach)
 }
 

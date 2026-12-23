@@ -592,7 +592,7 @@ impl Declared {
                 message!(
                     "the fidelity of {object} is unknown: {error}",
                     object,
-                    error = format!("{:?}", error)
+                    error = axioval_ir::wording::debugged(&error)
                 )
             })
     }
@@ -1288,7 +1288,7 @@ impl Declared {
                 "{a} and {b} cannot be measured: {error}",
                 a,
                 b,
-                error = format!("{:?}", error)
+                error = axioval_ir::wording::debugged(&error)
             )
         })?;
         let measured = match proximity.measure_proximity(&request) {
@@ -1299,7 +1299,7 @@ impl Declared {
                     "whether {a} and {b} share volume is undecided: {error}",
                     a,
                     b,
-                    error = format!("{:?}", error)
+                    error = axioval_ir::wording::debugged(&error)
                 ));
             }
         };
@@ -1696,13 +1696,13 @@ fn inside(mesh: &TriMesh, point: Point3) -> Result<bool, String> {
     let winding = WindingMesh::prepare(mesh, tolerance()?).map_err(|error| {
         message!(
             "winding number unavailable: {error}",
-            error = format!("{:?}", error)
+            error = axioval_ir::wording::debugged(&error)
         )
     })?;
     let number = winding.winding_number(point).map_err(|error| {
         message!(
             "winding number unavailable: {error}",
-            error = format!("{:?}", error)
+            error = axioval_ir::wording::debugged(&error)
         )
     })?;
     Ok(number.value.abs() >= INSIDE_WINDING)
@@ -1715,7 +1715,7 @@ fn nearest_point(point: Point3, triangles: &[Triangle]) -> Result<Point3, String
         let candidate = closest_point_on_triangle(point, *triangle).map_err(|error| {
             message!(
                 "closest point unavailable: {error}",
-                error = format!("{:?}", error)
+                error = axioval_ir::wording::debugged(&error)
             )
         })?;
         let distance = (candidate - point).length_squared();
@@ -1745,7 +1745,7 @@ fn first_hit(
         let hit = intersect_triangle(&ray, *triangle, tolerance, index).map_err(|error| {
             message!(
                 "ray intersection unavailable: {error}",
-                error = format!("{:?}", error)
+                error = axioval_ir::wording::debugged(&error)
             )
         })?;
         if let Some(hit) = hit.filter(|hit| (0.0..=reach).contains(&hit.t)) {

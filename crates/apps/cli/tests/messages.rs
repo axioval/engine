@@ -24,14 +24,16 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use axioval::ir::Report;
-use axioval::ir::wording::{Argument, CatalogueFiles, Locale, UNCATALOGUED, catalogued};
+use axioval::ir::wording::{
+    Argument, Catalogue, CatalogueFiles, Locale, UNCATALOGUED, Wording, catalogued,
+};
 
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../..");
 const NOT_MESSAGES: &str = include_str!("messages/not-messages.json");
 /// The codes that need no German text yet. Keep it empty.
 const UNTRANSLATED: &str = include_str!("messages/untranslated.json");
 
-const CRATES: [(&str, CatalogueFiles); 10] = [
+const CRATES: [(&str, CatalogueFiles); 12] = [
     ("contracts/ir", axioval::ir::wording::MESSAGES),
     ("engine/core", axioval::engine::MESSAGES),
     ("engine/rules", axioval::rules::MESSAGES),
@@ -42,7 +44,21 @@ const CRATES: [(&str, CatalogueFiles); 10] = [
     ("sources/semantic/citygml", axioval::citygml::MESSAGES),
     ("sources/semantic/cityjson", axioval::cityjson::MESSAGES),
     ("sources/geometry/pointcloud", axioval::pointcloud::MESSAGES),
+    ("packages/ids", axioval_ids::MESSAGES),
+    ("apps/cli", OWN),
 ];
+
+/// The command line's own messages, which only its binary holds.
+const OWN: CatalogueFiles = CatalogueFiles {
+    owner: "axioval-cli",
+    en: include_str!("../messages/en.json"),
+    de: include_str!("../messages/de.json"),
+};
+
+/// The crates most of whose literals are no message (file formats, usage
+/// errors, generated definitions): only a `message!` needs an entry there,
+/// and the constants a report shows are entered by hand.
+const PATTERNS_ONLY: [&str; 2] = ["packages/ids", "apps/cli"];
 
 /// Sources without a message: the retired implementations parity compares
 /// with, the authoring catalogue (translated in place) and test helpers.
@@ -309,7 +325,11 @@ fn said(directory: &str) -> Said {
                 .is_some_and(|open| closed(code.as_bytes(), open + 1) > literal.start)
                 && !before.trim_end().ends_with("#[error(");
             if !(worded
-                || words && !attribute && !called(before, &PANICS) && !not_messages.contains(&text))
+                || !PATTERNS_ONLY.contains(&directory)
+                    && words
+                    && !attribute
+                    && !called(before, &PANICS)
+                    && !not_messages.contains(&text))
             {
                 continue;
             }
@@ -590,10 +610,7 @@ fn every_entry_is_translated_with_its_placeholders() {
 
 #[test]
 fn the_catalogues_of_all_crates_agree() {
-    let catalogue = axioval::messages().unwrap();
-    for (_, files) in CRATES {
-        assert!(!files.en.is_empty());
-    }
+    let catalogue = Catalogue::compile(&CRATES.map(|(_, files)| files)).unwrap();
     assert!(catalogue.texts(Locale::De).count() > 4000);
 }
 
@@ -628,13 +645,31 @@ fn check(case: &Path, model: &Path, arguments: &[&str]) -> Report {
     serde_json::from_value(output["report"].clone()).unwrap()
 }
 
-/// Texts of the public reports that are English words and stay so: errors of
-/// the libraries the adapters call, and a rule author's `message`.
-const NOT_OURS: [&str; 3] = [
-    "mesh is not suitable for requested raw measure",
-    "exact IFC unit resolution failed",
-    "is not agreed",
-];
+/// The English text and the wording of every outcome of `report` and of every
+/// step of its explanation, taken out of it.
+fn taken_wordings(report: &mut Report) -> Vec<(String, Option<Box<Wording>>)> {
+    let mut wordings = Vec::new();
+    let mut explanations = Vec::new();
+    for finding in &mut report.findings {
+        wordings.push((finding.message.clone(), finding.wording.take()));
+        explanations.extend(&mut finding.explanation);
+    }
+    for open in &mut report.not_evaluated {
+        wordings.push((open.message.clone(), open.wording.take()));
+        explanations.extend(&mut open.explanation);
+    }
+    for entry in explanations
+        .into_iter()
+        .flat_map(|explanation| &mut explanation.entries)
+    {
+        wordings.push((entry.describe(), entry.wording.take()));
+    }
+    wordings
+}
+
+/// Texts of the public reports that are English words and stay so: a rule
+/// author's `message`.
+const NOT_OURS: [&str; 1] = ["is not agreed"];
 
 /// The words among the arguments of the message `code` that no catalogue
 /// knows: a part of a message its site did not word as one. What stands
@@ -726,19 +761,9 @@ fn every_message_of_the_public_reports_is_worded_from_its_structure() {
                     jobs.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
                 {
                     let mut worded = check(case, model, &["--locale", "de"]);
-                    let wordings = worded
-                        .findings
-                        .iter_mut()
-                        .map(|finding| (&finding.message, finding.wording.take()))
-                        .chain(
-                            worded
-                                .not_evaluated
-                                .iter_mut()
-                                .map(|open| (&open.message, open.wording.take())),
-                        );
-                    for (message, wording) in wordings {
+                    for (message, wording) in &taken_wordings(&mut worded) {
                         messages.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                        let wording = wording.expect("every outcome is worded");
+                        let wording = wording.as_deref().expect("every outcome is worded");
                         let mut untranslated = BTreeSet::new();
                         let english = catalogue.text(
                             &wording.code,
@@ -752,7 +777,7 @@ fn every_message_of_the_public_reports_is_worded_from_its_structure() {
                             Locale::De,
                             &mut untranslated,
                         );
-                        assert_eq!(german, wording.translation.unwrap().message);
+                        assert_eq!(german, wording.translation.as_ref().unwrap().message);
                         let mut problems = problems.lock().unwrap();
                         if english != *message {
                             problems.insert(format!("worded {english:?}, not {message:?}"));

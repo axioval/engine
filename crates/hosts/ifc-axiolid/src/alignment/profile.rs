@@ -36,6 +36,7 @@
 //! stated. Values the law states at a seam (a segment's authored cant)
 //! are kept exact; values computed in floating point are widened outward.
 
+use crate::library::Worded as _;
 use std::f64::consts::PI;
 
 use axiolid_curve::{ChainPiece2, CurvatureLaw, Curve2, ElevationLaw};
@@ -149,7 +150,7 @@ impl Law<'_> {
                     message!(
                         "the vertical arc has no grade at {at} m ({error})",
                         at,
-                        error
+                        error = error.worded()
                     )
                 })?;
                 Ok(widen((grade, grade)))
@@ -342,7 +343,7 @@ fn cant(segment: &CantSegment, rail: f64, at: f64) -> Result<(f64, f64), String>
         message!(
             "cant segment {entity} cannot be read ({error})",
             entity = segment.entity,
-            error
+            error = error.worded()
         )
     })?;
     let value = rails.left - rails.right;
@@ -654,7 +655,7 @@ impl Centreline {
                 AlignmentError::Unavailable(message!(
                     "no station labels {at} m along it ({error})",
                     at,
-                    error
+                    error = error.worded()
                 ))
             }),
         }

@@ -91,7 +91,7 @@ fn unavailable(context: &str, error: impl std::fmt::Debug) -> FreeSpaceError {
     FreeSpaceError::Unavailable(message!(
         "{context}: {error}",
         context,
-        error = format!("{:?}", error)
+        error = axioval_ir::wording::debugged(&error)
     ))
 }
 

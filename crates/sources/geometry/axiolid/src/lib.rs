@@ -44,6 +44,8 @@ pub mod geometry;
 pub mod guard;
 mod height_above;
 pub mod leaf_glazing;
+#[cfg(test)]
+mod library;
 pub mod linear_quantity;
 pub mod metric_routing;
 mod placement;

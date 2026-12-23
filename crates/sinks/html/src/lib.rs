@@ -1374,7 +1374,7 @@ fn explanation(explanation: Option<&axioval_ir::Explanation>) -> String {
     };
     let mut html = String::from("<ol class=\"why\">");
     for step in explanation.deciding() {
-        let _ = write!(html, "<li>{}</li>", escape(&step.describe()));
+        let _ = write!(html, "<li>{}</li>", escape(&step.shown()));
     }
     html.push_str("</ol>");
     html

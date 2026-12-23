@@ -54,7 +54,7 @@ fn partitioning_name(partitioning: WindowPartitioning) -> Result<&'static str, D
 /// when the object is not a window.
 fn operation_error(error: &WindowOperationError) -> Option<DoorLeavesError> {
     use WindowOperationError as E;
-    let detail = format!("{error:?}");
+    let detail = axioval_ir::wording::debugged(&error);
     Some(match error {
         E::NotAWindow { .. } => return None,
         E::MissingPartitioningType { .. }

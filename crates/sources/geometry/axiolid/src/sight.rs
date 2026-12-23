@@ -432,7 +432,7 @@ impl<'g> Lookout<'g> {
             refusal => SightError::Unavailable(message!(
                 "the view of {target} cannot be assessed: {error}",
                 target,
-                error = format!("{:?}", refusal)
+                error = axioval_ir::wording::debugged(&refusal)
             )),
         }
     }
@@ -678,7 +678,7 @@ impl<'g> SightObstacles<'g> {
             Ok(_) => Ok(None),
             Err(error) => Err(SightError::InvalidRequest(message!(
                 "the sight line cannot be assessed: {error}",
-                error = format!("{:?}", error)
+                error = axioval_ir::wording::debugged(&error)
             ))),
         }
     }

@@ -64,6 +64,7 @@
 //! `IfcAlignmentHorizontal` and `IfcAlignmentVertical` segments as they
 //! state them, independently of its centreline.
 
+use crate::library::Worded as _;
 use std::collections::{BTreeMap, BTreeSet};
 
 use axiolid_curve::{ChainPiece2, CurvatureLaw, Curve2, Curve3, Elevated3, ElevationLaw};
@@ -153,7 +154,7 @@ pub(super) fn alignment_service(
             (Err(reason), _) | (_, Some(reason)) => Err(reason),
             (Ok(units), None) => world_transform(&source.model, units, entity)
                 .map(|placed| placed.origin)
-                .map_err(|error| error.to_string()),
+                .map_err(|error| error.worded()),
         };
         points.insert(id.clone(), point);
     }
@@ -196,8 +197,12 @@ impl Centreline {
         .opt_ref(super::OBJECT_PLACEMENT)
         .is_some()
         {
-            world_transform(model, units, alignment)
-                .map_err(|error| message!("its placement cannot be resolved ({error})", error))?
+            world_transform(model, units, alignment).map_err(|error| {
+                message!(
+                    "its placement cannot be resolved ({error})",
+                    error = error.worded()
+                )
+            })?
         } else {
             Transform::identity()
         };
@@ -220,7 +225,7 @@ impl Centreline {
                     |error| {
                         message!(
                             "it has no Axis curve, and its layouts compose no centreline ({error})",
-                            error
+                            error = error.worded()
                         )
                     },
                 )?,
@@ -240,7 +245,12 @@ impl Centreline {
         let length = match station_length3(&curve) {
             Ok(Some(length)) if length.is_finite() && length > 0.0 => length,
             Ok(_) => return Err("its centreline has no finite length".into()),
-            Err(error) => return Err(message!("its centreline has no length ({error})", error)),
+            Err(error) => {
+                return Err(message!(
+                    "its centreline has no length ({error})",
+                    error = error.worded()
+                ));
+            }
         };
         let breaks = continuity_breaks3(&curve, 2)
             .into_iter()
@@ -249,7 +259,10 @@ impl Centreline {
         let stationing = match Stationing::resolve(model, alignment, alignment_units) {
             Ok(stationing) if stationing.equations().is_empty() => Ok(None),
             Ok(stationing) => Ok(Some(stationing)),
-            Err(error) => Err(message!("its stationing cannot be read ({error})", error)),
+            Err(error) => Err(message!(
+                "its stationing cannot be read ({error})",
+                error = error.worded()
+            )),
         };
         let cant = match CantLayout::for_alignment(model, alignment, alignment_units) {
             Ok(layout) => Ok(Some(layout)),
@@ -257,7 +270,10 @@ impl Centreline {
                 rule: "the alignment nests no IfcAlignmentCant layout",
                 ..
             }) => Ok(None),
-            Err(error) => Err(message!("its cant cannot be read ({error})", error)),
+            Err(error) => Err(message!(
+                "its cant cannot be read ({error})",
+                error = error.worded()
+            )),
         };
         Ok(Self {
             curve,
@@ -322,7 +338,7 @@ fn axis_curve(
         {
             continue;
         }
-        let items = view.items().map_err(|error| error.to_string())?;
+        let items = view.items().map_err(|error| error.worded())?;
         let [item] = items.as_slice() else {
             return Err(message!(
                 "its Axis representation {representation} holds {items} items, not one curve",
@@ -351,14 +367,14 @@ fn lower_curve(
                 message!(
                     "its axis curve {item} cannot be lowered ({error})",
                     item,
-                    error
+                    error = error.worded()
                 )
             })?;
     let lowered = session.finish(root).map_err(|error| {
         message!(
             "its axis curve {item} cannot be lowered ({error})",
             item,
-            error
+            error = error.worded()
         )
     })?;
     match lowered.graph.get(lowered.root) {
@@ -466,7 +482,7 @@ impl Probe<'_> {
             Refusal::Unavailable(message!(
                 "the centreline cannot be evaluated at {at} m ({error})",
                 at,
-                error
+                error = error.worded()
             ))
         };
         let point = elevated_point(self.elevated, at).map_err(unevaluated)?;
@@ -731,7 +747,7 @@ fn stations(stationing: Option<&Stationing>, (a, b): (f64, f64)) -> Result<(f64,
             message!(
                 "no station labels {distance} m along it ({error})",
                 distance,
-                error
+                error = error.worded()
             )
         })
     };
@@ -906,7 +922,7 @@ fn gradient(law: &ElevationLaw, stretch: (f64, f64)) -> Result<(f64, f64), Strin
                     message!(
                         "the vertical arc has no grade at {distance} m ({error})",
                         distance,
-                        error
+                        error = error.worded()
                     )
                 })
             };
@@ -946,7 +962,7 @@ fn cant(layout: &CantLayout, (a, b): (f64, f64)) -> Result<(f64, f64), String> {
                     message!(
                         "cant segment {entity} cannot be read ({error})",
                         entity = segment.entity,
-                        error
+                        error = error.worded()
                     )
                 })?;
             left = Some(hull(left, (rails.left, rails.left)));

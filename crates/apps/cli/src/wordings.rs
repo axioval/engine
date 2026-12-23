@@ -1,10 +1,79 @@
 //! The language and structure of a report's messages: `--locale` and
 //! `--wordings`.
 
+use axioval::ir::message;
 use std::error::Error;
+use std::sync::OnceLock;
 
-use axioval::ir::Report;
-use axioval::ir::wording::{Gaps, Locale, Recording};
+use axioval::ir::wording::{Catalogue, CatalogueFiles, Gaps, Locale, Recording, Wording};
+
+use crate::digest::CheckOutput;
+
+/// The command line's own messages.
+const MESSAGES: CatalogueFiles = CatalogueFiles {
+    owner: "axioval-cli",
+    en: include_str!("../messages/en.json"),
+    de: include_str!("../messages/de.json"),
+};
+
+/// Every catalogue the command line words a result with: the facade's, and
+/// those of the IDS translation and of the command line itself.
+fn catalogue() -> Result<Catalogue, Box<dyn Error>> {
+    let mut files = axioval::message_files();
+    files.extend([axioval_ids::MESSAGES, MESSAGES]);
+    Ok(Catalogue::compile(&files)?)
+}
+
+/// What the command line itself says in another language, set once.
+struct Speech {
+    locale: Locale,
+    catalogue: Catalogue,
+    recording: Recording,
+}
+
+static SPEECH: OnceLock<Speech> = OnceLock::new();
+
+/// Has [`said`] and [`tell`] speak `locale` from here on.
+fn speak(locale: Option<Locale>) -> Result<(), Box<dyn Error>> {
+    if let Some(locale) = locale.filter(|locale| *locale != Locale::En)
+        && SPEECH.get().is_none()
+    {
+        let speech = Speech {
+            locale,
+            catalogue: catalogue()?,
+            recording: Recording::start(),
+        };
+        // Lost only to another thread setting the same.
+        let _ = SPEECH.set(speech);
+    }
+    Ok(())
+}
+
+/// `text`, a message of this program, in the language asked for.
+pub(crate) fn said(text: String) -> String {
+    let Some(speech) = SPEECH.get() else {
+        return text;
+    };
+    let mut gaps = Gaps::default();
+    speech
+        .catalogue
+        .word(&speech.recording, &text, Some(speech.locale), &mut gaps)
+        .translation
+        .map_or(text, |translation| translation.message)
+}
+
+/// Prints `text`, a message of this program, on stderr in the language
+/// asked for.
+pub(crate) fn tell(text: String) {
+    eprintln!("{}", said(text));
+}
+
+/// `english`, or its translation where `wording` holds one.
+pub(crate) fn shown<'a>(english: &'a str, wording: Option<&'a Wording>) -> &'a str {
+    wording
+        .and_then(|wording| wording.translation.as_ref())
+        .map_or(english, |translation| &translation.message)
+}
 
 /// The most missing texts named on stderr.
 const NAMED: usize = 10;
@@ -26,10 +95,12 @@ pub(crate) struct WordingArgs {
 }
 
 impl WordingArgs {
-    /// Notes what the run's messages say, where an argument asks for it:
-    /// held from before anything is read.
-    pub(crate) fn record(&self) -> Option<Recording> {
-        (self.wordings || self.locale.is_some()).then(Recording::start)
+    /// Notes what the run's messages say, where an argument asks for it, and
+    /// has the program speak the language asked for: held from before
+    /// anything is read.
+    pub(crate) fn record(&self) -> Result<Option<Recording>, Box<dyn Error>> {
+        speak(self.locale)?;
+        Ok((self.wordings || self.locale.is_some()).then(Recording::start))
     }
 
     /// The language what the outputs word themselves is in.
@@ -37,53 +108,73 @@ impl WordingArgs {
         self.locale.unwrap_or(Locale::En)
     }
 
-    /// Words `report` as asked, telling on stderr which texts stay English.
+    /// Words `output` as asked, its report and what it states beside it,
+    /// telling on stderr which texts stay English.
     pub(crate) fn word(
         &self,
-        report: &mut Report,
+        output: &mut CheckOutput,
         recording: Option<&Recording>,
     ) -> Result<(), Box<dyn Error>> {
-        if let Some(recording) = recording {
-            let gaps = report.word(recording, &axioval::messages()?, self.locale);
-            tell(&gaps, self.locale);
+        let Some(recording) = recording else {
+            return Ok(());
+        };
+        let catalogue = catalogue()?;
+        let mut gaps = output.report.word(recording, &catalogue, self.locale);
+        for (english, wording) in output.wordings() {
+            *wording = Some(catalogue.word(recording, &english, self.locale, &mut gaps));
         }
+        missing(&gaps, self.locale);
         Ok(())
     }
 }
 
-/// Words a saved `report` in `locale`, from the wordings its check wrote.
-pub(crate) fn translate(report: &mut Report, locale: Locale) -> Result<(), Box<dyn Error>> {
-    let (unworded, gaps) = report.translate(&axioval::messages()?, locale);
-    if unworded && locale != Locale::En {
-        eprintln!(
-            "warning: the result does not state what its messages say, so they stay English; \
-             check with --wordings or --locale"
-        );
+/// Words a saved result in `locale`, from the wordings its check wrote.
+pub(crate) fn translate(output: &mut CheckOutput, locale: Locale) -> Result<(), Box<dyn Error>> {
+    speak(Some(locale))?;
+    let catalogue = catalogue()?;
+    let (mut unworded, mut gaps) = output.report.translate(&catalogue, locale);
+    for (_, wording) in output.wordings() {
+        match wording {
+            Some(wording) => catalogue.translate(wording, locale, &mut gaps.untranslated),
+            None => unworded = true,
+        }
     }
-    tell(&gaps, Some(locale));
+    if unworded && locale != Locale::En {
+        tell(message!(
+            "warning: the result does not state what its messages say, so they stay English; check with --wordings or --locale"
+        ));
+    }
+    missing(&gaps, Some(locale));
     Ok(())
 }
 
-fn tell(gaps: &Gaps, locale: Option<Locale>) {
+fn missing(gaps: &Gaps, locale: Option<Locale>) {
     let list = |what: String, texts: &std::collections::BTreeSet<String>| {
         if texts.is_empty() {
             return;
         }
-        eprintln!("warning: {} {what}", texts.len());
+        eprintln!("{}", said(what));
         for text in texts.iter().take(NAMED) {
             eprintln!("  {text}");
         }
         if texts.len() > NAMED {
-            eprintln!("  and {} more", texts.len() - NAMED);
+            tell(message!("  and {more} more", more = texts.len() - NAMED));
         }
     };
     list(
-        "message(s) have no code, so they are stated as English text:".to_owned(),
+        message!(
+            "warning: {count} message(s) have no code, so they are stated as English text:",
+            count = gaps.uncatalogued.len()
+        ),
         &gaps.uncatalogued,
     );
     if let Some(locale) = locale {
         list(
-            format!("message(s) have no text in `{locale}` and stay English, by code:"),
+            message!(
+                "warning: {count} message(s) have no text in `{locale}` and stay English, by code:",
+                count = gaps.untranslated.len(),
+                locale
+            ),
             &gaps.untranslated,
         );
     }

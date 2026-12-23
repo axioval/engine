@@ -44,7 +44,7 @@ pub(crate) fn tolerance() -> Result<axiolid_core::Tolerance, FreeSpaceError> {
     axiolid_core::Tolerance::new(1.0e-9, 1.0e-9).map_err(|error| {
         FreeSpaceError::Unavailable(message!(
             "tolerance: {error}",
-            error = format!("{:?}", error)
+            error = axioval_ir::wording::debugged(&error)
         ))
     })
 }
@@ -684,7 +684,7 @@ impl Measuring {
         let region_error = |e| {
             FreeSpaceError::Unavailable(message!(
                 "bracketed footprint: {e}",
-                e = format!("{:?}", e)
+                e = axioval_ir::wording::debugged(&e)
             ))
         };
         // The greatest excess of a fast morphology result, kept as each is
@@ -1709,8 +1709,12 @@ impl FreeSpaceService for AxiolidFreeSpaceService {
             MorphologyMode::Exact,
             Some(&mut taken),
         )?;
-        let fail =
-            |e| FreeSpaceError::Unavailable(message!("free floor: {e}", e = format!("{:?}", e)));
+        let fail = |e| {
+            FreeSpaceError::Unavailable(message!(
+                "free floor: {e}",
+                e = axioval_ir::wording::debugged(&e)
+            ))
+        };
         let less = |scope: &Region, obstacles: &Region| {
             if obstacles.is_empty() {
                 Ok(scope.clone())
@@ -1825,7 +1829,7 @@ impl FreeSpaceService for AxiolidFreeSpaceService {
         .map_err(|error| {
             FreeSpaceError::Unavailable(message!(
                 "overlay: {error}",
-                error = format!("{:?}", error)
+                error = axioval_ir::wording::debugged(&error)
             ))
         })?;
         let total: f64 = scope_union.polygons.iter().map(polygon_area).sum();
@@ -1867,7 +1871,7 @@ impl FreeSpaceService for AxiolidFreeSpaceService {
             .map_err(|error| {
                 FreeSpaceError::Unavailable(message!(
                     "overlay: {error}",
-                    error = format!("{:?}", error)
+                    error = axioval_ir::wording::debugged(&error)
                 ))
             })?;
             // Clip to the scope: an obstacle extending past the room does not
@@ -1888,7 +1892,7 @@ impl FreeSpaceService for AxiolidFreeSpaceService {
             .map_err(|error| {
                 FreeSpaceError::Unavailable(message!(
                     "overlay: {error}",
-                    error = format!("{:?}", error)
+                    error = axioval_ir::wording::debugged(&error)
                 ))
             })?
             .polygons

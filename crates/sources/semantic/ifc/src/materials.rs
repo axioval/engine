@@ -26,6 +26,7 @@
 //! cannot be stated by the file, so its property is absent; an entity the
 //! release cannot instantiate is refused like any malformed material.
 
+use crate::library::Worded as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -571,8 +572,8 @@ fn wrong(holder: EntityId, target: EntityId, expected: &str) -> PropertyResoluti
 fn refusal(error: MaterialError) -> PropertyResolutionError {
     match error {
         MaterialError::AmbiguousAssignment { .. } | MaterialError::AmbiguousType { .. } => {
-            PropertyResolutionError::Conflicting(error.to_string())
+            PropertyResolutionError::Conflicting(error.worded())
         }
-        _ => PropertyResolutionError::Incomplete(error.to_string()),
+        _ => PropertyResolutionError::Incomplete(error.worded()),
     }
 }

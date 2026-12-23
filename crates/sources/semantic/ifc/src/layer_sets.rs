@@ -17,6 +17,7 @@
 //! refused by name, never read as layers. Two assignments at one level are
 //! a conflict.
 
+use crate::library::Worded as _;
 use std::sync::Arc;
 
 use axioval_engine::{
@@ -244,8 +245,8 @@ fn stated<T>(value: Result<Option<T>, MaterialError>) -> Result<Option<T>, Mater
 fn refusal(error: MaterialError) -> MaterialLayerError {
     match error {
         MaterialError::AmbiguousAssignment { .. } | MaterialError::AmbiguousType { .. } => {
-            MaterialLayerError::Conflicting(error.to_string())
+            MaterialLayerError::Conflicting(error.worded())
         }
-        _ => MaterialLayerError::Unreadable(error.to_string()),
+        _ => MaterialLayerError::Unreadable(error.worded()),
     }
 }

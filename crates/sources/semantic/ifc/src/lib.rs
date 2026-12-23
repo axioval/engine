@@ -33,6 +33,8 @@ mod integrity;
 mod layer_sets;
 mod layers;
 mod levels;
+
+mod library;
 mod materials;
 mod measure;
 mod metadata;

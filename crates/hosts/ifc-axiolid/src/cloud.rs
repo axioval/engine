@@ -291,7 +291,9 @@ impl Opened {
                     record.refused = Some(why.clone());
                     return Ok((refused(why), records));
                 }
-                Err(error) => return Err(message!("{name}: {error}", name = record.name, error)),
+                Err(error) => {
+                    return Err(message!("{name}: {error}", name = record.name, error));
+                }
             };
             record.skipped = tally.skipped;
             record.kept = builder.kept() - before;

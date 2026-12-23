@@ -335,7 +335,7 @@ fn refined(space: &ObjectId, region: &[Polygon]) -> Result<Skeleton, PlanSpanErr
             PlanSpanError::Unavailable(message!(
                 "the skeleton of {space} cannot be built: {error}",
                 space,
-                error = format!("{:?}", error)
+                error = axioval_ir::wording::debugged(&error)
             ))
         })?;
         let narrowest = 2.0

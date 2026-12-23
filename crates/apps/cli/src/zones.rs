@@ -5,6 +5,7 @@
 //! each file's reference system and coordinates are compared with each
 //! model's (#319).
 
+use axioval::ir::message;
 use std::error::Error;
 use std::fs;
 use std::path::PathBuf;
@@ -96,13 +97,15 @@ pub(crate) fn supply(
     let mut records = Vec::new();
     for arg in args {
         let path = &arg.path;
-        let refuse = |detail: String| format!("--zones {}: {detail}", path.display());
+        let refuse =
+            |detail: String| message!("--zones {path}: {detail}", path = path.display(), detail);
         let size = fs::metadata(path)
             .map_err(|error| refuse(error.to_string()))?
             .len();
         if size > ZONE_FILE_LIMIT_BYTES {
-            return Err(refuse(format!(
-                "the file is larger than {ZONE_FILE_LIMIT_BYTES} bytes"
+            return Err(refuse(message!(
+                "the file is larger than {ZONE_FILE_LIMIT_BYTES} bytes",
+                ZONE_FILE_LIMIT_BYTES
             ))
             .into());
         }
@@ -141,6 +144,7 @@ fn unsupplied(plan: &ExecutionPlan) -> Vec<IntegrityRecord> {
     let supplied = plan.context_zones();
     if !supplied.is_supplied() && reads.any {
         return vec![IntegrityRecord {
+            wording: None,
             code: "zones-not-supplied".into(),
             severity: "warning".into(),
             message: "the rules read context zones (parcels, zoning areas, building lines) \
@@ -155,12 +159,10 @@ fn unsupplied(plan: &ExecutionPlan) -> Vec<IntegrityRecord> {
         .iter()
         .filter(|id| supplied.is_supplied() && supplied.zone(id).is_none())
         .map(|id| IntegrityRecord {
+            wording: None,
             code: "zone-not-supplied".into(),
             severity: "warning".into(),
-            message: format!(
-                "the rules read context zone `{id}`, which no `--zones` file states; every \
-                 value reading it is not evaluated"
-            ),
+            message: message!("the rules read context zone `{id}`, which no `--zones` file states; every value reading it is not evaluated", id),
             locator: format!("{ZONE_LOCATOR_PREFIX};id={id}"),
         });
     let kinds = reads
@@ -168,13 +170,10 @@ fn unsupplied(plan: &ExecutionPlan) -> Vec<IntegrityRecord> {
         .iter()
         .filter(|kind| supplied.is_supplied() && supplied.of_kind(kind).next().is_none())
         .map(|kind| IntegrityRecord {
+            wording: None,
             code: "zone-kind-not-supplied".into(),
             severity: "warning".into(),
-            message: format!(
-                "the rules read the zone of kind `{kind}` an object stands in, and no \
-                 `--zones` file states a zone of that kind; every value reading one is not \
-                 evaluated"
-            ),
+            message: message!("the rules read the zone of kind `{kind}` an object stands in, and no `--zones` file states a zone of that kind; every value reading one is not evaluated", kind),
             locator: format!("{ZONE_LOCATOR_PREFIX};stands_in={kind}"),
         });
     ids.chain(kinds).collect()
@@ -242,7 +241,10 @@ pub(crate) fn check_placements(
                     .coordinate_system(source)
                     .map(Some)
                     .map_err(|error| {
-                        format!("the model's coordinate system cannot be read: {error}")
+                        message!(
+                            "the model's coordinate system cannot be read: {error}",
+                            error
+                        )
                     }),
                 (ZoneReference::Map(_), None) => {
                     Err("no coordinate-system service states the model's".to_owned())
@@ -264,13 +266,10 @@ pub(crate) fn check_placements(
             match placed {
                 Err(why) => {
                     warnings.push(IntegrityRecord {
+                        wording: None,
                         code: "zone-reference-mismatch".into(),
                         severity: "warning".into(),
-                        message: format!(
-                            "the zones of {} cannot be placed in the coordinates of {source}: \
-                             {why}; every value reading one of them there is not evaluated",
-                            record.file
-                        ),
+                        message: message!("the zones of {file} cannot be placed in the coordinates of {source}: {why}; every value reading one of them there is not evaluated", file = record.file, source, why),
                         locator: format!("{ZONE_LOCATOR_PREFIX};sha256={}", record.sha256),
                     });
                     entry.reason = Some(why);
@@ -286,14 +285,10 @@ pub(crate) fn check_placements(
                             "apart".clone_into(&mut entry.coordinates);
                             entry.gap_metres = Some(gap);
                             warnings.push(IntegrityRecord {
+                                wording: None,
                                 code: "zones-apart-from-model".into(),
                                 severity: "warning".into(),
-                                message: format!(
-                                    "the zones of {} lie {gap:.1} m apart from every body of \
-                                     {source} once placed in its coordinates: their \
-                                     coordinates or the model's georeferencing do not match",
-                                    record.file
-                                ),
+                                message: message!("the zones of {file} lie {gap:.1} m apart from every body of {source} once placed in its coordinates: their coordinates or the model's georeferencing do not match", file = record.file, gap, source),
                                 locator: format!("{ZONE_LOCATOR_PREFIX};sha256={}", record.sha256),
                             });
                         } else {

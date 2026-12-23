@@ -122,6 +122,20 @@
 //! as the `ids` export profile of `axioval-export`, whose comparator judges
 //! what "gives the rule again" means.
 
+// `message!`, the wording of every message, in scope throughout.
+#[macro_use(message)]
+extern crate axioval_ir;
+
+/// This crate's message catalogue, for a host to compile
+/// ([`axioval_ir::wording::Catalogue`]).
+pub const MESSAGES: axioval_ir::wording::CatalogueFiles = axioval_ir::wording::CatalogueFiles {
+    owner: "axioval-ids",
+    en: include_str!("../messages/en.json"),
+    de: include_str!("../messages/de.json"),
+};
+
+use axioval_ir::wording::Listed as _;
+use axioval_ir::wording::Verbatim;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
@@ -221,16 +235,14 @@ impl Options {
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum OptionsError {
     /// The package id is not `scheme:name` with a lower-case scheme.
-    #[error("package id {0:?} is not a qualified id such as `ids:fire-safety`")]
+    #[error("{}", message!("package id {value} is not a qualified id such as `ids:fire-safety`", value = format!("{:?}", _0)))]
     PackageId(String),
     /// The version is not `major.minor.patch`.
-    #[error("version {0:?} is not a semantic version such as `1.0.0`")]
+    #[error("{}", message!("version {value} is not a semantic version such as `1.0.0`", value = format!("{:?}", _0)))]
     Version(String),
     /// The prefilter selects by the outcome of the named rule, which only
     /// the translation itself defines.
-    #[error(
-        "the prefilter selects by the outcome of rule {0:?}; a prefilter selects objects by what the model states, never by a rule"
-    )]
+    #[error("{}", message!("the prefilter selects by the outcome of rule {value}; a prefilter selects objects by what the model states, never by a rule", value = format!("{:?}", _0)))]
     FilterRuleOutcome(String),
 }
 
@@ -316,7 +328,11 @@ impl Gap {
 
 impl fmt::Display for Gap {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", self.part, self.reason)
+        write!(
+            f,
+            "{}",
+            message!("{part}: {reason}", part = self.part, reason = self.reason)
+        )
     }
 }
 
@@ -344,8 +360,12 @@ impl fmt::Display for Part {
         match self {
             Part::Releases => f.write_str("ifcVersion"),
             Part::Occurrence => f.write_str("applicability occurrence"),
-            Part::Applicability { facet } => write!(f, "applicability facet {facet}"),
-            Part::Requirement { facet } => write!(f, "requirement facet {facet}"),
+            Part::Applicability { facet } => {
+                write!(f, "{}", message!("applicability facet {facet}", facet))
+            }
+            Part::Requirement { facet } => {
+                write!(f, "{}", message!("requirement facet {facet}", facet))
+            }
         }
     }
 }
@@ -416,7 +436,7 @@ impl fmt::Display for Reason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Reason::UnsupportedRelease(release) => {
-                write!(f, "{release} has no type system an adapter declares")
+                write!(f, "{}", message!("{release} has no type system an adapter declares", release))
             }
             Reason::NoSupportedRelease => f.write_str("no listed IFC release is supported"),
             Reason::EmptyApplicability => f.write_str("the applicability has no facets"),
@@ -424,44 +444,32 @@ impl fmt::Display for Reason {
                 "an applicability without an entity facet also covers resources, which a model session does not check",
             ),
             Reason::UnknownEntity(entity) => {
-                write!(f, "no IFC release IDS names defines an entity {entity}")
+                write!(f, "{}", message!("no IFC release IDS names defines an entity {entity}", entity))
             }
-            Reason::NotAnObject(entity) => write!(
-                f,
-                "{entity} is neither an IfcObject occurrence, an IfcContext nor an IfcTypeObject, so no part-of relation reaches it"
-            ),
+            Reason::NotAnObject(entity) => write!(f, "{}", message!("{entity} is neither an IfcObject occurrence, an IfcContext nor an IfcTypeObject, so no part-of relation reaches it", entity)),
             Reason::EntityCase(name) => {
-                write!(
-                    f,
-                    "entity name {name:?} is not upper case, which IDS never matches"
-                )
+                write!(f, "{}", message!("entity name {name} is not upper case, which IDS never matches", name = format!("{:?}", name)))
             }
             Reason::Restriction => f.write_str(
                 "a name restriction with facets other than an enumeration and patterns is not translated",
             ),
             Reason::RestrictionFacet(facet) => {
-                write!(f, "no capability applies the restriction facet {facet} here")
+                write!(f, "{}", message!("no capability applies the restriction facet {facet} here", facet))
             }
             Reason::EmptyRestriction => f.write_str("a restriction without facets"),
             Reason::Pattern { pattern, why } => {
-                write!(f, "pattern {pattern:?} cannot be translated exactly: {why}")
+                write!(f, "{}", message!("pattern {pattern} cannot be translated exactly: {why}", pattern = format!("{:?}", pattern), why))
             }
             Reason::AttributeType {
                 attribute,
                 declared,
-            } => write!(
-                f,
-                "attribute {attribute} is declared {declared}, which a selector cannot compare as IDS does"
-            ),
-            Reason::AttributeCase(name) => write!(
-                f,
-                "attribute name {name:?} differs from the schema's in case, which IDS never matches"
-            ),
+            } => write!(f, "{}", message!("attribute {attribute} is declared {declared}, which a selector cannot compare as IDS does", attribute, declared)),
+            Reason::AttributeCase(name) => write!(f, "{}", message!("attribute name {name} differs from the schema's in case, which IDS never matches", name = format!("{:?}", name))),
             Reason::AttributeNameRestriction => f.write_str(
                 "an attribute name restriction translates only as a required check without a value",
             ),
             Reason::ValueLiteral(literal) => {
-                write!(f, "value {literal:?} cannot be compared exactly by a selector")
+                write!(f, "{}", message!("value {literal} cannot be compared exactly by a selector", literal = format!("{:?}", literal)))
             }
             Reason::ProhibitedRequirements => f.write_str(
                 "a prohibited specification takes no requirements; IDS declares them invalid",
@@ -503,12 +511,15 @@ impl Invalid {
 
 impl fmt::Display for Invalid {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let errors: Vec<String> = self.errors().map(ToString::to_string).collect();
+        let errors: Vec<String> = self.errors().map(axioval_ir::wording::quoted).collect();
         write!(
             f,
-            "the IDS document cannot work as written: {} audit error(s): {}",
-            errors.len(),
-            errors.join("; ")
+            "{}",
+            message!(
+                "the IDS document cannot work as written: {errors} audit error(s): {findings}",
+                errors = errors.len(),
+                findings = errors.listed("; ")
+            )
         )
     }
 }
@@ -633,7 +644,11 @@ fn translate_parts(
                     Ok(fragment) => (SPECIFICATION_ANNOTATION.to_owned(), fragment),
                     Err(unwritable) => (
                         UNWRITABLE_ANNOTATION.to_owned(),
-                        format!("{}: {}", unwritable.location, unwritable.why),
+                        message!(
+                            "{location}: {why}",
+                            location = unwritable.location,
+                            why = unwritable.why
+                        ),
                     ),
                 }]),
             });
@@ -1102,7 +1117,7 @@ impl<'o> Writer<'o> {
                 Ok(Some(conformance(
                     selector,
                     occurrence,
-                    &format!("is {}", shown_entity(entity)),
+                    &message!("is {entity}", entity = shown_entity(entity)),
                 )))
             }
             Facet::Classification(classification) => {
@@ -1116,10 +1131,10 @@ impl<'o> Writer<'o> {
                     // meaning.
                     return Ok(None);
                 }
-                let shown = format!(
-                    "is part of {} through {}",
-                    shown_entity(&part_of.entity),
-                    part_of.relation.map_or("any relation", Relation::as_str)
+                let shown = message!(
+                    "is part of {entity} through {relation}",
+                    entity = shown_entity(&part_of.entity),
+                    relation = part_of.relation.map_or("any relation", Relation::as_str)
                 );
                 Ok(Some(conformance(selector, occurrence, &shown)))
             }
@@ -1178,14 +1193,14 @@ impl<'o> Writer<'o> {
             return Ok(Some(Check::Capability {
                 kind: Kind::Value,
                 title: Kind::Value.title(
-                    &format!("a material named {}", shown_value(value)),
+                    &message!("a material named {value}", value = shown_value(value)),
                     optional,
                 ),
                 parameters,
             }));
         };
         let holds = match &material.value {
-            Some(value) => format!("has a material named {}", shown_value(value)),
+            Some(value) => message!("has a material named {value}", value = shown_value(value)),
             None => "has a material".to_owned(),
         };
         if occurrence == Occurrence::Optional {
@@ -1202,7 +1217,10 @@ impl<'o> Writer<'o> {
             return Ok(Some(conformance(
                 selector,
                 occurrence,
-                &format!("has no material or one named {}", shown_value(value)),
+                &message!(
+                    "has no material or one named {value}",
+                    value = shown_value(value)
+                ),
             )));
         }
         Ok(Some(conformance(selector, occurrence, &holds)))
@@ -1241,7 +1259,7 @@ impl<'o> Writer<'o> {
                 return Ok(Some(Check::Rows {
                     kind: Kind::Present,
                     rows: vec![pattern_row(&sets, &names, &[("requirement", "required")])],
-                    title: format!("{shown} is required"),
+                    title: message!("{shown} is required", shown),
                 }));
             }
             (None, false, None) => Kind::Required,
@@ -1315,7 +1333,7 @@ impl<'o> Writer<'o> {
         Check::Rows {
             kind: Kind::Forbidden,
             rows,
-            title: format!("{shown} must not hold a value"),
+            title: message!("{shown} must not hold a value", shown),
         }
     }
 
@@ -1335,11 +1353,11 @@ impl<'o> Writer<'o> {
             return Ok(Some(conformance(
                 selector,
                 occurrence,
-                &format!("has a value in {}", shown_value(&attribute.name)),
+                &message!("has a value in {name}", name = shown_value(&attribute.name)),
             )));
         };
         attribute_case(name, scope)?;
-        let subject = format!("attribute {name}");
+        let subject = message!("attribute {name}", name);
         let optional = occurrence == Occurrence::Optional;
         let mut parameters = BTreeMap::new();
         let kind = match (&attribute.value, occurrence) {
@@ -1355,7 +1373,7 @@ impl<'o> Writer<'o> {
                 return Ok(Some(Check::Rows {
                     kind: Kind::Forbidden,
                     rows: vec![row],
-                    title: format!("{subject} must not hold a value"),
+                    title: message!("{subject} must not hold a value", subject),
                 }));
             }
             (Some(value), Occurrence::Prohibited) => {
@@ -1377,7 +1395,7 @@ impl<'o> Writer<'o> {
                 return Ok(Some(conformance(
                     selector,
                     occurrence,
-                    &format!("has {subject} {}", shown_value(value)),
+                    &message!("has {subject} {value}", subject, value = shown_value(value)),
                 )));
             }
             (Some(value), Occurrence::Required | Occurrence::Optional) => {
@@ -1667,14 +1685,18 @@ impl<'o> Writer<'o> {
             operands,
             label: None,
         };
-        let subject = format!("attribute {name}");
+        let subject = message!("attribute {name}", name);
         let (requirement, title) = if occurrence == Occurrence::Prohibited {
             (
                 Expression::Not {
                     operand: Box::new(holds),
                     label: None,
                 },
-                format!("prohibited: has {subject} {}", shown_value(value)),
+                message!(
+                    "prohibited: has {subject} {value}",
+                    subject,
+                    value = shown_value(value)
+                ),
             )
         } else {
             (holds, Kind::Value.title(&subject, false))
@@ -1904,9 +1926,7 @@ impl<'o> Writer<'o> {
                 PropertyDefinition {
                     id: id.clone(),
                     name: LocalizedText::plain(name),
-                    description: Some(LocalizedText::plain(format!(
-                        "{set}.{name}. IDS states no value kind for a presence check; `string` is nominal."
-                    ))),
+                    description: Some(LocalizedText::plain(format!("{set}.{name}. IDS states no value kind for a presence check; `string` is nominal."))),
                     value_kind: PropertyValueKind::String,
                     unit_dimension: None,
                     external_names: names(releases, name),
@@ -1927,9 +1947,7 @@ impl<'o> Writer<'o> {
                 PropertyDefinition {
                     id: id.clone(),
                     name: LocalizedText::plain(name),
-                    description: Some(LocalizedText::plain(format!(
-                        "{name}, read in a reserved set. IDS states no value kind; `string` is nominal."
-                    ))),
+                    description: Some(LocalizedText::plain(format!("{name}, read in a reserved set. IDS states no value kind; `string` is nominal."))),
                     value_kind: PropertyValueKind::String,
                     unit_dimension: None,
                     external_names: names(releases, name),
@@ -1952,9 +1970,7 @@ impl<'o> Writer<'o> {
                 PropertyDefinition {
                     id: id.clone(),
                     name: LocalizedText::plain(name),
-                    description: Some(LocalizedText::plain(format!(
-                        "{name}, read in a reserved set, an integer as every applicable class declares it."
-                    ))),
+                    description: Some(LocalizedText::plain(format!("{name}, read in a reserved set, an integer as every applicable class declares it."))),
                     value_kind: PropertyValueKind::Integer,
                     unit_dimension: None,
                     external_names: names(releases, name),
@@ -2063,10 +2079,17 @@ impl Check {
                 let title = match (minimum, maximum) {
                     (_, Some(0)) => "no applicable object may exist".to_owned(),
                     (minimum, None) => {
-                        format!("at least {} applicable object(s)", minimum.unwrap_or(0))
+                        message!(
+                            "at least {minimum} applicable object(s)",
+                            minimum = minimum.unwrap_or(0)
+                        )
                     }
                     (minimum, Some(maximum)) => {
-                        format!("{} to {maximum} applicable objects", minimum.unwrap_or(0))
+                        message!(
+                            "{minimum} to {maximum} applicable objects",
+                            minimum = minimum.unwrap_or(0),
+                            maximum
+                        )
                     }
                 };
                 (Kind::Count, title, parameters)
@@ -2112,50 +2135,55 @@ fn passed(id: &str) -> Selector {
 fn breaking(holds: &str) -> Check {
     Check::Conforms {
         requirement: not(Selector::All),
-        title: format!("prohibited: {holds}"),
-        message: format!("{holds}, which IDS prohibits"),
+        title: message!("prohibited: {holds}", holds),
+        message: message!("{holds}, which IDS prohibits", holds),
     }
 }
 
 /// What a facet states of an object, as required.
 fn holds(facet: &Facet) -> String {
     match facet {
-        Facet::Entity(entity) => format!("is {}", shown_entity(entity)),
+        Facet::Entity(entity) => message!("is {entity}", entity = shown_entity(entity)),
         Facet::Attribute(attribute) => match &attribute.value {
-            Some(value) => format!(
-                "has attribute {} {}",
-                shown_value(&attribute.name),
-                shown_value(value)
+            Some(value) => message!(
+                "has attribute {name} {value}",
+                name = shown_value(&attribute.name),
+                value = shown_value(value)
             ),
-            None => format!("has attribute {}", shown_value(&attribute.name)),
+            None => message!("has attribute {name}", name = shown_value(&attribute.name)),
         },
         Facet::Property(property) => {
-            let mut shown = format!(
-                "has {}.{}",
-                shown_value(&property.property_set),
-                shown_value(&property.base_name)
+            let mut shown = message!(
+                "has {property_set}.{base_name}",
+                property_set = shown_value(&property.property_set),
+                base_name = shown_value(&property.base_name)
             );
             if let Some(data_type) = &property.data_type {
-                shown.push_str(" of type ");
-                shown.push_str(data_type);
+                shown = message!(
+                    "{shown} of type {data_type}",
+                    shown,
+                    data_type = Verbatim(data_type)
+                );
             }
             if let Some(value) = &property.value {
-                shown.push_str(" = ");
-                shown.push_str(&shown_value(value));
+                shown = message!("{shown} = {value}", shown, value = shown_value(value));
             }
             shown
         }
         Facet::Classification(classification) => {
-            format!("is classified {}", shown_classification(classification))
+            message!(
+                "is classified {classification}",
+                classification = shown_classification(classification)
+            )
         }
         Facet::Material(material) => match &material.value {
-            Some(value) => format!("has a material named {}", shown_value(value)),
+            Some(value) => message!("has a material named {value}", value = shown_value(value)),
             None => "has a material".to_owned(),
         },
-        Facet::PartOf(part_of) => format!(
-            "is part of {} through {}",
-            shown_entity(&part_of.entity),
-            part_of.relation.map_or("any relation", Relation::as_str)
+        Facet::PartOf(part_of) => message!(
+            "is part of {entity} through {relation}",
+            entity = shown_entity(&part_of.entity),
+            relation = part_of.relation.map_or("any relation", Relation::as_str)
         ),
     }
 }
@@ -2167,13 +2195,13 @@ fn conformance(selector: Selector, occurrence: Occurrence, holds: &str) -> Check
     match occurrence {
         Occurrence::Prohibited => Check::Conforms {
             requirement: not(selector),
-            title: format!("prohibited: {holds}"),
-            message: format!("{holds}, which IDS prohibits"),
+            title: message!("prohibited: {holds}", holds),
+            message: message!("{holds}, which IDS prohibits", holds),
         },
         Occurrence::Required | Occurrence::Optional => Check::Conforms {
             requirement: selector,
-            title: format!("required: {holds}"),
-            message: format!("does not meet the IDS requirement that it {holds}"),
+            title: message!("required: {holds}", holds),
+            message: message!("does not meet the IDS requirement that it {holds}", holds),
         },
     }
 }
@@ -2302,10 +2330,12 @@ impl Kind {
     /// The title of a property or attribute check on `subject`.
     fn title(self, subject: &str, optional: bool) -> String {
         match self {
-            Kind::Required => format!("{subject} is required"),
-            Kind::DataType => format!("{subject} is required with a declared type"),
-            Kind::Value if optional => format!("{subject}, where present, meets its constraints"),
-            _ => format!("{subject} meets its constraints"),
+            Kind::Required => message!("{subject} is required", subject),
+            Kind::DataType => message!("{subject} is required with a declared type", subject),
+            Kind::Value if optional => {
+                message!("{subject}, where present, meets its constraints", subject)
+            }
+            _ => message!("{subject} meets its constraints", subject),
         }
     }
 }
@@ -2881,7 +2911,7 @@ fn compiled(patterns: &[String]) -> Result<Vec<Regex>, Reason> {
             let translated = translated(pattern)?;
             Regex::new(&format!(r"\A(?:{translated})\z")).map_err(|error| Reason::Pattern {
                 pattern: pattern.clone(),
-                why: error.to_string(),
+                why: axioval_ir::wording::quoted(&error),
             })
         })
         .collect()
@@ -3543,9 +3573,9 @@ fn classification_check(
     }
     let shown = shown_classification(classification);
     let title = match occurrence {
-        Occurrence::Required => format!("required: is classified {shown}"),
-        Occurrence::Optional => format!("where classified at all: is classified {shown}"),
-        Occurrence::Prohibited => format!("prohibited: is classified {shown}"),
+        Occurrence::Required => message!("required: is classified {shown}", shown),
+        Occurrence::Optional => message!("where classified at all: is classified {shown}", shown),
+        Occurrence::Prohibited => message!("prohibited: is classified {shown}", shown),
     };
     Ok(Check::Capability {
         kind: Kind::Classification,
@@ -3657,7 +3687,10 @@ fn shown_value(value: &Value) -> String {
             restriction.enumeration[0].clone()
         }
         Value::Restriction(restriction) if !restriction.enumeration.is_empty() => {
-            format!("one of {}", restriction.enumeration.join(", "))
+            message!(
+                "one of {enumeration}",
+                enumeration = restriction.enumeration.listed(", ")
+            )
         }
         Value::Restriction(restriction) if !restriction.patterns.is_empty() => {
             format!("/{}/", restriction.patterns.join("|"))
@@ -3669,21 +3702,25 @@ fn shown_value(value: &Value) -> String {
 /// An entity facet as its author wrote it: `entity IFCWALL with predefined
 /// type SHEAR`.
 fn shown_entity(entity: &Entity) -> String {
-    let name = format!("entity {}", shown_value(&entity.name));
+    let name = message!("entity {name}", name = shown_value(&entity.name));
     match &entity.predefined_type {
-        Some(predefined) => format!("{name} with predefined type {}", shown_value(predefined)),
+        Some(predefined) => message!(
+            "{name} with predefined type {predefined}",
+            name,
+            predefined = shown_value(predefined)
+        ),
         None => name,
     }
 }
 
 fn shown_classification(classification: &Classification) -> String {
     match &classification.value {
-        Some(value) => format!(
-            "{} in {}",
-            shown_value(value),
-            shown_value(&classification.system)
+        Some(value) => message!(
+            "{value} in {system}",
+            value = shown_value(value),
+            system = shown_value(&classification.system)
         ),
-        None => format!("in {}", shown_value(&classification.system)),
+        None => message!("in {system}", system = shown_value(&classification.system)),
     }
 }
 

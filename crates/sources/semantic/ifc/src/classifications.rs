@@ -15,6 +15,7 @@
 //! for every resource object, and a malformed one refuses every resource
 //! object's answer, never an object's.
 
+use crate::library::Worded as _;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -108,7 +109,7 @@ impl ClassificationService for IfcClassificationService {
         // than the session's, it would read with that release's table:
         // refused, never answered from another release's schema.
         let bound = classification_schema(&self.model)
-            .map_err(|error| ClassificationError::Unreadable(error.to_string()))?;
+            .map_err(|error| ClassificationError::Unreadable(error.worded()))?;
         if bound != self.release.version {
             return Err(ClassificationError::Unreadable(message!(
                 "the IFC classification library reads this {label} model as {bound}, so its classifications are not read exactly",
@@ -118,13 +119,13 @@ impl ClassificationService for IfcClassificationService {
         }
         let effective = ClassificationView::new(&self.model)
             .effective_classifications(id)
-            .map_err(|error| ClassificationError::Unreadable(error.to_string()))?;
+            .map_err(|error| ClassificationError::Unreadable(error.worded()))?;
         let mut items = Vec::new();
         for assignment in effective.occurrence.iter().chain(&effective.inherited) {
             items.push(
                 assignment
                     .relating_classification_id()
-                    .map_err(|error| ClassificationError::Unreadable(error.to_string()))?,
+                    .map_err(|error| ClassificationError::Unreadable(error.worded()))?,
             );
         }
         let entity = self
@@ -160,7 +161,7 @@ fn resource_index(
         for relationship in view.external_reference_relationships() {
             let relationship = view
                 .external_reference_relationship(relationship.id())
-                .map_err(|error| error.to_string())?;
+                .map_err(|error| error.worded())?;
             let reference = relationship
                 .relating_reference()
                 .map_err(|error| error.to_string())?;
@@ -180,12 +181,10 @@ fn resource_index(
     }
     let materials = MaterialView::new(model);
     for relationship in materials.classification_relationships() {
-        let material = relationship
-            .material_id()
-            .map_err(|error| error.to_string())?;
+        let material = relationship.material_id().map_err(|error| error.worded())?;
         let items = relationship
             .classification_ids()
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| error.worded())?;
         index.entry(material).or_default().extend(items);
     }
     Ok(index)
@@ -200,7 +199,7 @@ fn resolve_item(model: &Model, item: EntityId) -> Result<ClassificationAssignmen
     if entity.is_type("IFCCLASSIFICATIONREFERENCE") {
         let hierarchy = view
             .hierarchy_from(item, Budget::DEFAULT)
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| error.worded())?;
         let codes = hierarchy
             .references
             .iter()
@@ -225,7 +224,7 @@ fn resolve_item(model: &Model, item: EntityId) -> Result<ClassificationAssignmen
             .find(|system| system.id() == item)
             .ok_or_else(|| message!("classification {item} cannot be read", item))?
             .name()
-            .map_err(|error| error.to_string())?
+            .map_err(|error| error.worded())?
             .to_owned();
         return Ok(ClassificationAssignment {
             system: Some(system),
@@ -235,9 +234,7 @@ fn resolve_item(model: &Model, item: EntityId) -> Result<ClassificationAssignmen
     if entity.is_type("IFCCLASSIFICATIONNOTATION") {
         // IFC2X3 notations carry facet values but no link to their system,
         // so a system-qualified selector cannot decide them.
-        let values = view
-            .notation_values(item)
-            .map_err(|error| error.to_string())?;
+        let values = view.notation_values(item).map_err(|error| error.worded())?;
         return Ok(ClassificationAssignment {
             system: None,
             codes: vec![Some(values.concat())],

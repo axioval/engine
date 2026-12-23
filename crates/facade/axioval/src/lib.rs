@@ -83,7 +83,14 @@ pub fn catalogue(
 /// When two crates give one code different texts, which the message gate
 /// excludes.
 pub fn messages() -> Result<ir::wording::Catalogue, ir::wording::CatalogueError> {
-    ir::wording::Catalogue::compile(&[
+    ir::wording::Catalogue::compile(&message_files())
+}
+
+/// The catalogue files [`messages`] compiles, for a host with messages of
+/// its own to compile beside them.
+#[must_use]
+pub fn message_files() -> Vec<ir::wording::CatalogueFiles> {
+    vec![
         ir::wording::MESSAGES,
         engine::MESSAGES,
         rules::MESSAGES,
@@ -101,5 +108,5 @@ pub fn messages() -> Result<ir::wording::Catalogue, ir::wording::CatalogueError>
         cityjson::MESSAGES,
         #[cfg(feature = "pointcloud")]
         pointcloud::MESSAGES,
-    ])
+    ]
 }

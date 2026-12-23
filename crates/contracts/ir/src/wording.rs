@@ -109,7 +109,7 @@ impl FromStr for Locale {
 }
 
 /// One argument of a [`Wording`].
-#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum Argument {
     /// A number with the digits the English text shows, a decimal point
@@ -131,6 +131,9 @@ pub enum Argument {
     /// Words of the model, of a package or of a host, or a name the engine
     /// gives a parameter: never translated.
     Text { text: String },
+    /// What a library the engine calls says, in that library's words: a
+    /// translation quotes it and says so.
+    Quoted { text: String },
     /// A message within the message, such as the cause of a refusal.
     Message(Message),
     /// Several arguments, `separator` between them.
@@ -142,7 +145,7 @@ pub enum Argument {
 
 /// A code of the catalogues and the arguments its placeholders take, by
 /// name.
-#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Message {
     pub code: String,
@@ -166,7 +169,7 @@ impl Message {
 
 /// What an outcome's message says: its code and arguments, and its text in
 /// the language a host asked for.
-#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Wording {
     /// The pattern's stable code in the catalogues.
@@ -180,7 +183,7 @@ pub struct Wording {
 }
 
 /// A message's text in one language.
-#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Translation {
     pub locale: Locale,
@@ -243,6 +246,8 @@ pub enum Raw {
     /// A text that may be a message itself, looked up when a report is
     /// worded.
     Loose(String),
+    /// What a library's error says, read by [`Catalogue::foreign`].
+    Foreign(String),
     List(Vec<Raw>, String),
 }
 
@@ -250,7 +255,7 @@ impl Raw {
     fn english(&self) -> String {
         match self {
             Self::Known(argument) => simple(argument, Locale::En),
-            Self::Loose(text) => text.clone(),
+            Self::Loose(text) | Self::Foreign(text) => text.clone(),
             Self::List(items, separator) => items
                 .iter()
                 .map(Self::english)
@@ -266,7 +271,8 @@ pub trait Shown {
     fn shown_as(&self, precision: Option<usize>) -> Raw;
 }
 
-/// Finds how a value is noted: as [`Shown`] states, or by its text. An
+/// Finds how a value is noted: as [`Shown`] states, or by its text, the
+/// error of a library as [`Quoted`]. An
 /// implementation detail of [`message!`](crate::message).
 #[doc(hidden)]
 pub struct Probe<'a, T: ?Sized>(pub &'a T);
@@ -286,11 +292,29 @@ pub trait ByDisplay {
 }
 impl<T: Display + ?Sized> ByDisplay for Probe<'_, T> {
     fn raw(&self, precision: Option<usize>) -> Raw {
-        Raw::Loose(match precision {
+        let text = match precision {
             Some(places) => format!("{:.places$}", self.0),
             None => self.0.to_string(),
-        })
+        };
+        if foreign::<T>() {
+            Raw::Foreign(text)
+        } else {
+            Raw::Loose(text)
+        }
     }
+}
+
+/// Whether `T` is an error of a library, by its name: its text is that
+/// library's, not one of ours.
+fn foreign<T: ?Sized>() -> bool {
+    let name = std::any::type_name::<T>().trim_start_matches('&');
+    let (path, last) = name
+        .split('<')
+        .next()
+        .unwrap_or(name)
+        .rsplit_once("::")
+        .unwrap_or(("", name));
+    last.contains("Error") && !path.starts_with("axioval")
 }
 
 fn number(value: String, unit: Option<&str>) -> Raw {
@@ -360,6 +384,58 @@ impl<T: Display> Shown for Verbatim<T> {
             text: self.0.to_string(),
         })
     }
+}
+
+/// What a library says within a message, such as the geometry kernel's own
+/// error, noted as quoted: for an error whose variants are not worded here.
+#[derive(Clone, Copy, Debug)]
+pub struct Quoted<T>(pub T);
+
+impl<T: Display> Display for Quoted<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+impl<T: Display> Shown for Quoted<T> {
+    fn shown_as(&self, _: Option<usize>) -> Raw {
+        Raw::Known(Argument::Quoted {
+            text: self.0.to_string(),
+        })
+    }
+}
+
+/// The text of a library's `error`, noted as [`Quoted`]: what the
+/// catalogues have no words for.
+pub fn quoted(error: &(impl Display + ?Sized)) -> String {
+    shown(Argument::Quoted {
+        text: error.to_string(),
+    })
+}
+
+/// A library's `error` by its `Debug` text, `NonFinitePoint` or
+/// `UnknownPrefix { unit: #3 }`: the catalogue may name the variant, as an
+/// entry of that text, and what else it says is quoted.
+pub fn debugged(error: &(impl fmt::Debug + ?Sized)) -> String {
+    let text = format!("{error:?}");
+    if recording() {
+        note(text.clone(), Note::Value(Raw::Foreign(text.clone())));
+    }
+    text
+}
+
+/// The text of a library's `error`, whose variants `words` says in the
+/// library's own words by [`message!`](crate::message). The text is always
+/// the library's: where `words` says anything else, as after an update of the
+/// library, it is noted as [`Quoted`].
+pub fn library(error: &(impl Display + ?Sized), words: impl FnOnce() -> String) -> String {
+    let text = error.to_string();
+    if recording() && words() != text {
+        note(
+            text.clone(),
+            Note::Value(Raw::Known(Argument::Quoted { text: text.clone() })),
+        );
+    }
+    text
 }
 
 /// Words a number, an interval or another value of a message, noted while a
@@ -436,14 +512,13 @@ pub fn interval(lower: impl Display, upper: impl Display, unit: Option<&str>) ->
     })
 }
 
-/// A rule author's own words as a message, noted as such ([`AUTHORED`]).
+/// A rule author's own words as a message, noted as such ([`AUTHORED`])
+/// unless the engine worded them, as it does the rules it translates from
+/// another format.
 #[must_use]
 pub fn authored(text: String) -> String {
     if recording() {
-        note(
-            text.clone(),
-            Note::Value(Raw::Known(Argument::Text { text: text.clone() })),
-        );
+        note(text.clone(), Note::Authored);
     }
     text
 }
@@ -601,6 +676,8 @@ fn pattern_argument(arguments: &[(&str, Raw)]) -> String {
 enum Note {
     Value(Raw),
     Pattern(String, Vec<(String, Raw)>),
+    /// By a rule's author.
+    Authored,
 }
 
 impl Note {
@@ -614,6 +691,7 @@ impl Note {
                 1,
                 usize::MAX - pieces(pattern).iter().map(Piece::literal).sum::<usize>(),
             ),
+            Self::Authored => (2, 0),
         };
         match rank(self).cmp(&rank(other)) {
             std::cmp::Ordering::Less => true,
@@ -976,6 +1054,10 @@ fn simple(argument: &Argument, locale: Locale) -> String {
         }
         Argument::Object { object } => written(object),
         Argument::Text { text } => text.clone(),
+        Argument::Quoted { text } => match locale {
+            Locale::En => text.clone(),
+            Locale::De => format!("„{text}“ (Meldung der Programmbibliothek)"),
+        },
         Argument::Message(message) => message.code.clone(),
         Argument::List { items, separator } => items
             .iter()
@@ -1171,12 +1253,7 @@ impl Catalogue {
     fn read(&self, notes: &Notes, english: &str, gaps: &mut Gaps) -> Message {
         match self.look_up(notes, english, usize::MAX, gaps) {
             Argument::Message(message) => message,
-            Argument::Text { .. }
-                if matches!(
-                    notes.get(english),
-                    Some(Note::Value(Raw::Known(Argument::Text { .. })))
-                ) =>
-            {
+            Argument::Text { .. } if matches!(notes.get(english), Some(Note::Authored)) => {
                 Message::of_text(AUTHORED, english)
             }
             Argument::Text { .. } => {
@@ -1211,7 +1288,8 @@ impl Catalogue {
                     }
                     gaps.uncatalogued.insert(pattern.clone());
                 }
-                None => {}
+                // A constant of the catalogue may stand there too.
+                Some(Note::Authored) | None => {}
             }
         }
         // A constant text needs no note.
@@ -1230,6 +1308,10 @@ impl Catalogue {
         match raw {
             Raw::Known(argument) => argument.clone(),
             Raw::Loose(text) => self.look_up(notes, text, within, gaps),
+            Raw::Foreign(text) => match self.look_up(notes, text, within, gaps) {
+                Argument::Text { text } => self.foreign(notes, &text, gaps),
+                known => known,
+            },
             Raw::List(items, separator) => Argument::List {
                 items: items
                     .iter()
@@ -1237,6 +1319,69 @@ impl Catalogue {
                     .collect(),
                 separator: separator.clone(),
             },
+        }
+    }
+}
+
+impl Catalogue {
+    /// The `Debug` text of a library's error, or of one of ours: its variant
+    /// by the catalogue's entry of that name, a payload in parentheses read
+    /// alike, and anything else quoted.
+    fn foreign(&self, notes: &Notes, text: &str, gaps: &mut Gaps) -> Argument {
+        let quoted = |text: &str| Argument::Quoted {
+            text: text.to_owned(),
+        };
+        let end = text
+            .find(|next: char| !next.is_ascii_alphanumeric())
+            .unwrap_or(text.len());
+        let (name, rest) = text.split_at(end);
+        let Some(code) = self
+            .code(name)
+            .filter(|_| name.starts_with(|first: char| first.is_ascii_uppercase()))
+        else {
+            return quoted(text);
+        };
+        let variant = Argument::Message(Message {
+            code: code.to_owned(),
+            arguments: BTreeMap::new(),
+        });
+        let words = |text: &str| Argument::Text {
+            text: text.to_owned(),
+        };
+        let within = rest
+            .strip_prefix('(')
+            .and_then(|rest| rest.strip_suffix(')'));
+        let mut items = vec![variant];
+        match (rest, within) {
+            ("", _) => return items.remove(0),
+            (_, Some(within)) => {
+                // A text without anything escaped is the text itself.
+                let said = within
+                    .strip_prefix('"')
+                    .and_then(|rest| rest.strip_suffix('"'))
+                    .filter(|said| !said.contains(['\\', '"']));
+                match said {
+                    Some(said) => items.extend([
+                        words("(\""),
+                        match self.look_up(notes, said, text.len(), gaps) {
+                            Argument::Text { text } => quoted(&text),
+                            known => known,
+                        },
+                        words("\")"),
+                    ]),
+                    None => {
+                        items.extend([words("("), self.foreign(notes, within, gaps), words(")")]);
+                    }
+                }
+            }
+            _ => {
+                let payload = rest.trim_start();
+                items.extend([words(&rest[..rest.len() - payload.len()]), quoted(payload)]);
+            }
+        }
+        Argument::List {
+            items,
+            separator: String::new(),
         }
     }
 }
@@ -1263,44 +1408,110 @@ impl Gaps {
     }
 }
 
+impl Catalogue {
+    /// What `english` says, from what `recording` noted, with its text in
+    /// `locale` where one is given; what the catalogue lacked is added to
+    /// `gaps`. For a text beside a report, as [`Report::word`] words those
+    /// of one.
+    pub fn word(
+        &self,
+        recording: &Recording,
+        english: &str,
+        locale: Option<Locale>,
+        gaps: &mut Gaps,
+    ) -> Wording {
+        let Recording(()) = recording;
+        let notes = notes();
+        self.worded(
+            notes.as_ref().unwrap_or(&Notes::new()),
+            english,
+            locale,
+            gaps,
+        )
+    }
+
+    fn worded(
+        &self,
+        notes: &Notes,
+        english: &str,
+        locale: Option<Locale>,
+        gaps: &mut Gaps,
+    ) -> Wording {
+        let Message { code, arguments } = self.read(notes, english, gaps);
+        let mut wording = Wording {
+            code,
+            arguments,
+            translation: None,
+        };
+        if let Some(locale) = locale {
+            self.translate(&mut wording, locale, &mut gaps.untranslated);
+        }
+        wording
+    }
+
+    /// Gives `wording` its text in `locale`; a code without one there is
+    /// worded in English and added to `untranslated`.
+    pub fn translate(
+        &self,
+        wording: &mut Wording,
+        locale: Locale,
+        untranslated: &mut BTreeSet<String>,
+    ) {
+        wording.translation = Some(Translation {
+            locale,
+            message: self.text(&wording.code, &wording.arguments, locale, untranslated),
+        });
+    }
+}
+
 impl Report {
+    /// The wordings of every outcome and of every step of its explanation,
+    /// each with its English text.
+    fn wordings(&mut self) -> impl Iterator<Item = (String, &mut Option<Box<Wording>>)> {
+        type Outcome<'a> = (
+            &'a String,
+            &'a mut Option<Box<Wording>>,
+            &'a mut Option<crate::Explanation>,
+        );
+        let findings = self
+            .findings
+            .iter_mut()
+            .map(|of| -> Outcome<'_> { (&of.message, &mut of.wording, &mut of.explanation) });
+        let open = self
+            .not_evaluated
+            .iter_mut()
+            .map(|of| -> Outcome<'_> { (&of.message, &mut of.wording, &mut of.explanation) });
+        findings
+            .chain(open)
+            .flat_map(|(message, wording, explanation)| {
+                let steps = explanation
+                    .iter_mut()
+                    .flat_map(|explanation| &mut explanation.entries)
+                    .map(|entry| (entry.describe(), &mut entry.wording));
+                std::iter::once((message.clone(), wording)).chain(steps)
+            })
+    }
+
     /// Words every outcome that has a [`Wording`] in `locale`: a report read
     /// back, worded by the check that wrote it. Answers whether any outcome
     /// lacks a wording and so stays English, beside the gaps.
     pub fn translate(&mut self, catalogue: &Catalogue, locale: Locale) -> (bool, Gaps) {
         let mut gaps = Gaps::default();
         let mut unworded = false;
-        let wordings = self
-            .findings
-            .iter_mut()
-            .map(|finding| &mut finding.wording)
-            .chain(
-                self.not_evaluated
-                    .iter_mut()
-                    .map(|outcome| &mut outcome.wording),
-            );
-        for wording in wordings {
-            let Some(wording) = wording else {
-                unworded = true;
-                continue;
-            };
-            wording.translation = Some(Translation {
-                locale,
-                message: catalogue.text(
-                    &wording.code,
-                    &wording.arguments,
-                    locale,
-                    &mut gaps.untranslated,
-                ),
-            });
+        for (_, wording) in self.wordings() {
+            match wording {
+                Some(wording) => catalogue.translate(wording, locale, &mut gaps.untranslated),
+                None => unworded = true,
+            }
         }
         (unworded, gaps)
     }
 
-    /// Gives every finding and not-evaluated outcome its [`Wording`], from
-    /// what `recording` noted, its text in `locale` too where one is given.
-    /// The `message` of each stays the English text, which identities and
-    /// decisions are kept by.
+    /// Gives every finding and not-evaluated outcome its [`Wording`], and
+    /// every step of an expression's explanation, from what `recording`
+    /// noted, its text in `locale` too where one is given. The `message` of
+    /// each stays the English text, which identities and decisions are kept
+    /// by.
     ///
     /// Word a report last, once nothing changes its messages any more.
     /// Answers what the catalogues lacked: such a part stays English.
@@ -1311,30 +1522,17 @@ impl Report {
         locale: Option<Locale>,
     ) -> Gaps {
         let Recording(()) = recording;
+        let mut gaps = Gaps::default();
+        // Describing a step notes it, so every text is taken before the
+        // notes are read.
+        let texts: Vec<_> = self.wordings().collect();
         let notes = notes();
         let empty = Notes::new();
         let notes = notes.as_ref().unwrap_or(&empty);
-        let mut gaps = Gaps::default();
-        let messages = self
-            .findings
-            .iter_mut()
-            .map(|finding| (&finding.message, &mut finding.wording))
-            .chain(
-                self.not_evaluated
-                    .iter_mut()
-                    .map(|outcome| (&outcome.message, &mut outcome.wording)),
-            );
-        for (message, wording) in messages {
-            let Message { code, arguments } = catalogue.read(notes, message, &mut gaps);
-            let translation = locale.map(|locale| Translation {
-                locale,
-                message: catalogue.text(&code, &arguments, locale, &mut gaps.untranslated),
-            });
-            *wording = Some(Box::new(Wording {
-                code,
-                arguments,
-                translation,
-            }));
+        for (english, wording) in texts {
+            *wording = Some(Box::new(
+                catalogue.worded(notes, &english, locale, &mut gaps),
+            ));
         }
         gaps
     }
@@ -1347,8 +1545,8 @@ mod tests {
 
     const FILES: CatalogueFiles = CatalogueFiles {
         owner: "test",
-        en: r#"{"above": "{height} m above {floor}: {why}", "why-open": "no floor", "within": "{length} within {count} object(s)", "and": " and ", "value": "{value}"}"#,
-        de: r#"{"above": "{height} m über {floor}: {why}", "why-open": "keine Decke", "within": "{length} bei {count} {count|Objekt|Objekten}", "and": " und "}"#,
+        en: r#"{"above": "{height} m above {floor}: {why}", "why-open": "no floor", "within": "{length} within {count} object(s)", "and": " and ", "value": "{value}", "flat": "NotFlat"}"#,
+        de: r#"{"above": "{height} m über {floor}: {why}", "why-open": "keine Decke", "within": "{length} bei {count} {count|Objekt|Objekten}", "and": " und ", "value": "{value}", "flat": "nicht eben"}"#,
     };
 
     fn report(messages: &[String]) -> Report {
@@ -1425,6 +1623,74 @@ mod tests {
             ]
         );
         assert!(gaps.is_empty() || gaps.untranslated == BTreeSet::from(["value".to_owned()]));
+    }
+
+    #[test]
+    fn a_library_is_quoted_and_an_engine_text_is_no_authors() {
+        let recording = Recording::start();
+        let above = crate::message!(
+            "{height} m above {floor}: {why}",
+            height = 2,
+            floor = Verbatim("slab"),
+            why = Quoted("no luck")
+        );
+        // A rule translated from another format: its message is ours.
+        let ours = authored("no floor".to_owned());
+        let (texts, gaps) = worded(&[above, ours], &recording);
+        assert_eq!(
+            texts,
+            [
+                "2 m über slab: „no luck“ (Meldung der Programmbibliothek)",
+                "keine Decke"
+            ]
+        );
+        assert!(gaps.is_empty());
+    }
+
+    #[test]
+    fn a_librarys_variants_are_named_and_the_rest_is_quoted() {
+        let recording = Recording::start();
+        let said = |text: &str| {
+            crate::message!(
+                "{height} m above {floor}: {why}",
+                height = 2,
+                floor = Verbatim("slab"),
+                why = {
+                    note(text.to_owned(), Note::Value(Raw::Foreign(text.to_owned())));
+                    text
+                }
+            )
+        };
+        let texts = [
+            "NotFlat",
+            "NotFlat { by: 3 }",
+            "NotFlat(NotFlat)",
+            "NotFlat(\"no floor\")",
+            "Odd(1)",
+        ];
+        let (texts, gaps) = worded(&texts.map(said), &recording);
+        let why: Vec<&str> = texts
+            .iter()
+            .map(|text| text.split_once(": ").unwrap().1)
+            .collect();
+        assert_eq!(
+            why,
+            [
+                "nicht eben",
+                "nicht eben „{ by: 3 }“ (Meldung der Programmbibliothek)",
+                "nicht eben(nicht eben)",
+                "nicht eben(\"keine Decke\")",
+                "„Odd(1)“ (Meldung der Programmbibliothek)",
+            ]
+        );
+        assert!(gaps.is_empty());
+        // A library that changed its words is quoted, never misquoted.
+        let text = library("new words", || "old words".to_owned());
+        assert_eq!(text, "new words");
+        assert_eq!(
+            worded(&[text], &recording).0,
+            ["„new words“ (Meldung der Programmbibliothek)"]
+        );
     }
 
     #[test]

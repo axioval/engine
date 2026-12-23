@@ -258,7 +258,7 @@ fn measure(
     let tolerance = Tolerance::new(1e-9, 1e-9).map_err(|error| {
         BoundaryCoverageError::Unavailable(message!(
             "tolerance: {error}",
-            error = format!("{:?}", error)
+            error = axioval_ir::wording::debugged(&error)
         ))
     })?;
     let mut planes = face_planes(body);

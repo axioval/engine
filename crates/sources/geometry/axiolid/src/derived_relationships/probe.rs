@@ -201,7 +201,7 @@ fn near(
             .map_err(|error| {
                 message!(
                     "closest point unavailable: {error}",
-                    error = format!("{:?}", error)
+                    error = axioval_ir::wording::debugged(&error)
                 )
             })
     };

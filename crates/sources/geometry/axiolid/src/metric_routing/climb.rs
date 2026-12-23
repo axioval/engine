@@ -1097,7 +1097,7 @@ impl Routing {
                         return Err(message!(
                             "the farthest point of {region_id} could not be bracketed: {error}",
                             region_id,
-                            error = format!("{:?}", error)
+                            error = axioval_ir::wording::debugged(&error)
                         ));
                     }
                 }

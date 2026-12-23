@@ -11,6 +11,9 @@
 //! wholly checked. Every gap is reported with its specification, and the
 //! check can then never exit 0.
 
+use crate::wordings::{said, tell};
+use axioval::ir::message;
+use axioval::ir::wording::Verbatim;
 use std::{error::Error, fs, path::Path};
 
 use axioval::ir::{DefinitionPackage, RuleSetPackage, contract::Selector};
@@ -99,13 +102,16 @@ pub(crate) fn load(path: &Path, filter: Option<&Path>) -> Result<Translated, Box
             let findings: Vec<String> = invalid
                 .findings
                 .iter()
-                .map(|finding| format!("\nids:   {}", IdsAuditFinding::from(finding)))
+                .map(|finding| {
+                    let finding = IdsAuditFinding::from(finding).to_string();
+                    format!("\nids:   {}", said(finding))
+                })
                 .collect();
-            format!(
-                "{}: the IDS document cannot work as written, so nothing is checked:{}",
-                shown(),
-                findings.concat()
-            )
+            let refused = said(message!(
+                "{document}: the IDS document cannot work as written, so nothing is checked:",
+                document = Verbatim(shown())
+            ));
+            format!("{refused}{}", findings.concat())
         }
         TranslateError::Options(error) => format!("{}: {error}", shown()),
     })?;
@@ -135,6 +141,7 @@ pub(crate) fn load(path: &Path, filter: Option<&Path>) -> Result<Translated, Box
             name: outcome.name,
             rules,
             gaps,
+            wordings: Vec::new(),
         });
     }
     let record = IdsRecord {
@@ -146,7 +153,11 @@ pub(crate) fn load(path: &Path, filter: Option<&Path>) -> Result<Translated, Box
         warnings,
     };
     for warning in &record.warnings {
-        eprintln!("ids: {}: audit {warning}", record.document);
+        tell(message!(
+            "ids: {document}: audit {warning}",
+            document = Verbatim(&record.document),
+            warning = warning.to_string()
+        ));
     }
     report_gaps(&record);
     Ok(Translated {
@@ -164,20 +175,23 @@ fn report_gaps(record: &IdsRecord) {
             continue;
         }
         skipped += 1;
-        eprintln!(
-            "ids: {}: specification {} {:?} is not checked:",
-            record.document, specification.number, specification.name
-        );
+        tell(message!(
+            "ids: {document}: specification {number} {name} is not checked:",
+            document = Verbatim(&record.document),
+            number = specification.number,
+            name = Verbatim(format!("{:?}", specification.name))
+        ));
         for gap in &specification.gaps {
-            eprintln!("ids:   {gap}");
+            eprintln!("ids:   {}", said(gap.clone()));
         }
     }
     if skipped > 0 {
-        eprintln!(
-            "ids: {}: {skipped} of {} specification(s) not checked",
-            record.document,
-            record.specifications.len()
-        );
+        tell(message!(
+            "ids: {document}: {skipped} of {count} specification(s) not checked",
+            document = Verbatim(&record.document),
+            skipped,
+            count = record.specifications.len()
+        ));
     }
 }
 

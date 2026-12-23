@@ -90,7 +90,7 @@ impl Map {
                 .map_err(|error| {
                     message!(
                         "the nearest target was not found: {error}",
-                        error = format!("{:?}", error)
+                        error = axioval_ir::wording::debugged(&error)
                     )
                 }),
         }
@@ -143,7 +143,7 @@ fn reached(
         .map_err(|error| {
             message!(
                 "the nearest target was not found: {error}",
-                error = format!("{:?}", error)
+                error = axioval_ir::wording::debugged(&error)
             )
         })
 }
@@ -162,7 +162,7 @@ pub(super) fn describe(error: MapError) -> String {
     match error {
         MapError::CostCrossing { .. } => message!(
             "the costed footprints cannot be weighed: one crosses another or runs along a narrow portal's mid-line ({error})",
-            error = format!("{:?}", error)
+            error = axioval_ir::wording::debugged(&error)
         ),
         other => message!(
             "the distance map could not be built: {other}",
@@ -484,7 +484,7 @@ impl Routing {
                     message!(
                         "the walk forced through {through} could not be bracketed: {error}",
                         through = request.through(),
-                        error = format!("{:?}", error)
+                        error = axioval_ir::wording::debugged(&error)
                     )
                 })?;
             cells += walk.cells;

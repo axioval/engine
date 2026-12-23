@@ -26,6 +26,7 @@
 //! `Count` stays absent. A part with neither a body nor parts, or whose body
 //! is refused, refuses them all by its name.
 
+use crate::library::Worded as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -374,7 +375,7 @@ fn units(model: &Model) -> Result<Units, String> {
         Err(error) => Err(message!(
             "the project {measure} unit cannot be resolved exactly: {error}",
             measure,
-            error
+            error = error.worded()
         )),
     };
     let length = scale("IFCLENGTHMEASURE")?;
@@ -404,7 +405,7 @@ fn geometry_error(error: GeometryError, angle: Option<&str>) -> PropertyResoluti
         }
         GeometryError::Unsupported { .. } => PropertyResolutionError::Unavailable(message!(
             "the body cannot be described: {error}",
-            error
+            error = error.worded()
         )),
         other => PropertyResolutionError::Incomplete(message!(
             "the body cannot be described: {other}",
@@ -1026,9 +1027,12 @@ fn write_outline(writer: &mut Writer<'_>, profile: EntityId, voids: usize) {
         }
         Err(error) => {
             let error = match error {
-                GeometryError::Unsupported { .. } => PropertyResolutionError::Unavailable(
-                    message!("the outline cannot be stated as vertices: {error}", error),
-                ),
+                GeometryError::Unsupported { .. } => {
+                    PropertyResolutionError::Unavailable(message!(
+                        "the outline cannot be stated as vertices: {error}",
+                        error = error.worded()
+                    ))
+                }
                 other => PropertyResolutionError::Incomplete(message!(
                     "the outline cannot be read: {other}",
                     other

@@ -12,6 +12,7 @@
 //!
 //! Exit status is part of the automation contract; see [`Outcome`].
 
+use axioval::ir::message;
 use std::{
     collections::{BTreeMap, BTreeSet},
     error::Error,
@@ -1289,6 +1290,7 @@ pub(crate) fn model_data_records(found: Vec<geometry::ModelData>) -> Vec<Integri
     found
         .into_iter()
         .map(|note| IntegrityRecord {
+            wording: None,
             code: note.code.to_owned(),
             severity: "warning".to_owned(),
             message: note.message,
@@ -1319,7 +1321,11 @@ fn geometry_record(report: geometry::GeometryReport) -> digest::GeometryRecord {
         unmeasured: report
             .unmeasured
             .into_iter()
-            .map(|(object, reason)| digest::Unmeasured { object, reason })
+            .map(|(object, reason)| digest::Unmeasured {
+                object,
+                reason,
+                wording: None,
+            })
             .collect(),
         openings_taken_as_applied: report
             .applied_openings
@@ -1426,7 +1432,7 @@ fn geometry_options(
 fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
     let mut clock = timings::Stopwatch::new(args.timings);
     args.output.prepare()?;
-    let recording = args.output.wording.record();
+    let recording = args.output.wording.record()?;
     let translated = args
         .ids
         .as_deref()
@@ -1489,7 +1495,6 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
         result.apply_decisions(&imported.decisions)?;
         unmatched = imported.unmatched.into_iter().map(Into::into).collect();
     }
-    args.output.wording.word(&mut result, recording.as_ref())?;
     let mut integrity = integrity(&session)?;
     integrity.extend(relation_records(unknown_pairs));
     integrity.append(&mut supplied.unsupplied);
@@ -1512,6 +1517,7 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
     if let Some(translated) = translated {
         output = output.with_ids(translated.record);
     }
+    args.output.wording.word(&mut output, recording.as_ref())?;
     let bounds = args
         .geometry
         .then(|| match demand {
@@ -1601,16 +1607,18 @@ fn checked(
         Checked::Kept(kept) => return Ok((*kept, demand)),
         Checked::Reached(why) => why,
     };
-    eprintln!(
-        "note: a rule asked for geometry the check had left out ({why}); \
-         meshing every object and checking again"
-    );
+    wordings::tell(message!(
+        "note: a rule asked for geometry the check had left out ({why}); meshing every object and checking again",
+        why
+    ));
     let (session, bytes) = sources(&args.models)?;
     let session = with_disciplines(session, args);
     let every = GeometryDemand::Everything;
     match run_check(args, (runtime, clock), plan, (session, &bytes), &every)? {
         Checked::Kept(kept) => Ok((*kept, every)),
-        Checked::Reached(why) => Err(format!("geometry: every object meshed, yet {why}").into()),
+        Checked::Reached(why) => {
+            Err(message!("geometry: every object meshed, yet {why}", why).into())
+        }
     }
 }
 
@@ -2041,14 +2049,10 @@ fn unsupplied_catalogues(plan: &ExecutionPlan) -> Vec<IntegrityRecord> {
         .into_iter()
         .filter(|catalogue| plan.supplied_catalogue(&catalogue.id).is_none())
         .map(|catalogue| IntegrityRecord {
+            wording: None,
             code: "catalogue-not-supplied".into(),
             severity: "warning".into(),
-            message: format!(
-                "catalogue `{}` takes its entries at check time, and none were supplied \
-                 (`--catalogue {}=FILE`); every object whose expression reads it is not \
-                 evaluated",
-                catalogue.id, catalogue.id
-            ),
+            message: message!("catalogue `{id}` takes its entries at check time, and none were supplied (`--catalogue {id}=FILE`); every object whose expression reads it is not evaluated", id = catalogue.id),
             locator: format!(
                 "{};id={}",
                 axioval::engine::CATALOGUE_LOCATOR_PREFIX,
@@ -2070,13 +2074,10 @@ fn unsupplied_relations(plan: &ExecutionPlan) -> Vec<IntegrityRecord> {
             ) && plan.supplied_pairs(&relation.id).is_none()
         })
         .map(|relation| IntegrityRecord {
+            wording: None,
             code: "relation-pairs-not-supplied".into(),
             severity: "warning".into(),
-            message: format!(
-                "relation `{}` takes its pairs at check time, and none were supplied \
-                 (`--relations {}=FILE`); every rule walking it is not evaluated",
-                relation.id, relation.id
-            ),
+            message: message!("relation `{id}` takes its pairs at check time, and none were supplied (`--relations {id}=FILE`); every rule walking it is not evaluated", id = relation.id),
             locator: format!(
                 "{}{}:pairs",
                 axioval::engine::RELATION_RELATIONSHIP_PREFIX,
@@ -2093,11 +2094,15 @@ fn relation_records(unknown: Vec<axioval::engine::UnknownRelationObject>) -> Vec
     unknown
         .into_iter()
         .map(|unknown| IntegrityRecord {
+            wording: None,
             code: "relation-object-unknown".into(),
             severity: "warning".into(),
-            message: format!(
-                "relation `{}` row {} `{}`: {}",
-                unknown.relation, unknown.row, unknown.end, unknown.detail
+            message: message!(
+                "relation `{relation}` row {row} `{end}`: {detail}",
+                relation = unknown.relation,
+                row = unknown.row,
+                end = unknown.end,
+                detail = unknown.detail
             ),
             locator: format!(
                 "{}{}:pairs#row={}",
@@ -2253,7 +2258,7 @@ fn html_not_run(output: &CheckOutput) -> Vec<html::NotRun> {
         .filter(|specification| !specification.gaps.is_empty())
         .map(|specification| html::NotRun {
             name: format!("{}. {}", specification.number, specification.name),
-            reasons: specification.gaps.clone(),
+            reasons: specification.shown_gaps().map(str::to_owned).collect(),
         })
         .collect()
 }
@@ -2324,10 +2329,10 @@ fn issues(
             &bcf_snapshot::Renderer::new(meshes),
         )?;
         if !export.unrendered.is_empty() {
-            eprintln!(
-                "warning: {} BCF viewpoint subject(s) have no mesh; their viewpoints have no snapshot",
-                export.unrendered.len()
-            );
+            wordings::tell(message!(
+                "warning: {unrendered} BCF viewpoint subject(s) have no mesh; their viewpoints have no snapshot",
+                unrendered = export.unrendered.len()
+            ));
         }
         export
     } else {
@@ -2371,7 +2376,7 @@ pub(crate) fn emit(
                 (&json, &issues.bytes, &issues.date),
                 &documents,
             )
-            .map_err(|error| format!("{}: {error}", path.display()))?;
+            .map_err(|error| message!("{path}: {error}", path = path.display(), error))?;
             Some((path, bytes, unlinked))
         }
         _ => None,
@@ -2401,10 +2406,10 @@ pub(crate) fn emit(
     if let Some((path, bytes, unlinked)) = &container {
         write(path, bytes)?;
         if *unlinked > 0 {
-            eprintln!(
-                "warning: {unlinked} object(s) have no valid unique GlobalId; the ICDD container \
-                 links their findings to the model alone"
-            );
+            wordings::tell(message!(
+                "warning: {unlinked} object(s) have no valid unique GlobalId; the ICDD container links their findings to the model alone",
+                unlinked
+            ));
         }
     }
     for (path, bytes) in documents.iter().chain(&binary) {
@@ -2469,7 +2474,7 @@ fn documents(
 fn report(args: ReportArgs) -> Result<(), Box<dyn Error>> {
     let mut output = load_result(&args.result)?;
     if let Some(locale) = args.locale {
-        wordings::translate(&mut output.report, locale)?;
+        wordings::translate(&mut output, locale)?;
     }
     if args.csv {
         print!("{}", table_csv(&output, &args)?);
@@ -2503,7 +2508,7 @@ fn report(args: ReportArgs) -> Result<(), Box<dyn Error>> {
         if args.json {
             serde_json::to_string_pretty(&listing)? + "\n"
         } else {
-            digest::render_listing(&listing)
+            digest::render_listing(&listing, args.locale.unwrap_or(Locale::En))
         }
     } else {
         let summary = digest::summarize(&output, args.top, Some(&path));
@@ -2563,22 +2568,22 @@ fn table_csv(output: &CheckOutput, args: &ReportArgs) -> Result<String, Box<dyn 
 /// whose word.
 fn note_frames(geometry: &digest::GeometryRecord) {
     for source in &geometry.declared_frame_sources {
-        eprintln!(
-            "note: {source} is measured in the first model's frame as declared \
-             (--declare-shared-frame), not as its coordinate system states"
-        );
+        wordings::tell(message!(
+            "note: {source} is measured in the first model's frame as declared (--declare-shared-frame), not as its coordinate system states",
+            source
+        ));
     }
     for placed in &geometry.placed_sources {
-        eprintln!(
-            "note: {} is placed beside {} in EPSG:{}{}",
-            placed.source,
-            placed.reference,
-            placed.plan_system,
-            placed
+        wordings::tell(message!(
+            "note: {source} is placed beside {reference} in EPSG:{plan_system}{why}",
+            source = placed.source,
+            reference = placed.reference,
+            plan_system = placed.plan_system,
+            why = placed
                 .heights
                 .as_ref()
-                .map_or_else(String::new, |why| format!("; heights: {why}"))
-        );
+                .map_or_else(String::new, |why| message!("; heights: {why}", why))
+        ));
     }
 }
 
@@ -2586,92 +2591,112 @@ fn note_frames(geometry: &digest::GeometryRecord) {
 /// states the counts, so with one only what it cannot show is repeated.
 fn warn(output: &CheckOutput, summarized: bool, unanchored: &[&ObjectId], unframed: &[&ObjectId]) {
     if !output.unmatched_topics.is_empty() {
-        eprintln!(
-            "warning: {} BCF topic(s) decided no current finding; see the result's unmatched_topics",
-            output.unmatched_topics.len()
-        );
+        wordings::tell(message!(
+            "warning: {unmatched_topics} BCF topic(s) decided no current finding; see the result's unmatched_topics",
+            unmatched_topics = output.unmatched_topics.len()
+        ));
     }
     if summarized {
         // The summary already groups integrity issues and states the counts;
         // one line each would repeat it at the size it exists to avoid.
         if !unanchored.is_empty() {
-            eprintln!(
-                "warning: {} object(s) have no valid unique GlobalId; their BCF topics select no component",
-                unanchored.len()
-            );
+            wordings::tell(message!(
+                "warning: {unanchored} object(s) have no valid unique GlobalId; their BCF topics select no component",
+                unanchored = unanchored.len()
+            ));
         }
         if !unframed.is_empty() {
-            eprintln!(
-                "warning: {} object(s) have no measured bounds; their BCF viewpoints have no camera",
-                unframed.len()
-            );
+            wordings::tell(message!(
+                "warning: {unframed} object(s) have no measured bounds; their BCF viewpoints have no camera",
+                unframed = unframed.len()
+            ));
         }
     } else {
         for record in &output.integrity {
-            eprintln!("{}: {}: {}", record.severity, record.code, record.message);
+            wordings::tell(message!(
+                "{severity}: {code}: {record}",
+                severity = record.severity,
+                code = record.code,
+                record = record.shown()
+            ));
         }
         for object in unanchored {
-            eprintln!(
-                "warning: {object} has no valid unique GlobalId; its BCF topic selects no component"
-            );
+            wordings::tell(message!(
+                "warning: {object} has no valid unique GlobalId; its BCF topic selects no component",
+                object
+            ));
         }
         for object in unframed {
-            eprintln!("warning: {object} has no measured bounds; its BCF viewpoint has no camera");
+            wordings::tell(message!(
+                "warning: {object} has no measured bounds; its BCF viewpoint has no camera",
+                object
+            ));
         }
         if let Some(geometry) = &output.geometry {
-            eprintln!(
-                "geometry: {} exact, {} tessellated, {} without body, {} unmeasured, \
-                 {} with an exact boundary{}{}{}{}",
-                geometry.exact,
-                geometry.tessellated,
-                geometry.no_body,
-                geometry.unmeasured.len(),
-                geometry.exact_boundaries,
-                if geometry.not_meshed == 0 {
-                    String::new()
-                } else {
-                    format!(
-                        ", {} not meshed (no rule asks about them)",
-                        geometry.not_meshed
-                    )
-                },
-                if geometry.composed == 0 {
-                    String::new()
-                } else {
-                    format!(", {} measured through their parts", geometry.composed)
-                },
-                if geometry.openings_taken_as_applied.is_empty() {
-                    String::new()
-                } else {
-                    format!(
-                        ", {} opening(s) taken as already applied",
-                        geometry.openings_taken_as_applied.len()
-                    )
-                },
-                match geometry
-                    .whole_openings
-                    .iter()
-                    .filter(|opening| !opening.subtracted_from.is_empty())
-                    .count()
-                {
-                    0 => String::new(),
-                    count => format!(", {count} opening(s) of wholes subtracted from their parts"),
-                }
-            );
-            note_frames(geometry);
-            for unmeasured in &geometry.unmeasured {
-                eprintln!(
-                    "warning: {} was not meshed: {}",
-                    unmeasured.object, unmeasured.reason
-                );
-            }
+            warn_of_geometry(geometry);
         }
-        eprintln!(
-            "{} finding(s), {} not evaluated, {} integrity issue(s)",
-            output.report.findings().len(),
-            output.report.not_evaluated().len(),
-            output.integrity.len()
-        );
+        wordings::tell(message!(
+            "{findings} finding(s), {not_evaluated} not evaluated, {integrity} integrity issue(s)",
+            findings = output.report.findings().len(),
+            not_evaluated = output.report.not_evaluated().len(),
+            integrity = output.integrity.len()
+        ));
+    }
+}
+
+/// What `--geometry` measured, and each object it could not, for stderr.
+fn warn_of_geometry(geometry: &digest::GeometryRecord) {
+    wordings::tell(message!(
+        "geometry: {exact} exact, {tessellated} tessellated, {no_body} without body, {unmeasured} unmeasured, {exact_boundaries} with an exact boundary{not_meshed}{composed}{openings_taken_as_applied}{subtracted}",
+        exact = geometry.exact,
+        tessellated = geometry.tessellated,
+        no_body = geometry.no_body,
+        unmeasured = geometry.unmeasured.len(),
+        exact_boundaries = geometry.exact_boundaries,
+        not_meshed = if geometry.not_meshed == 0 {
+            String::new()
+        } else {
+            message!(
+                ", {not_meshed} not meshed (no rule asks about them)",
+                not_meshed = geometry.not_meshed
+            )
+        },
+        composed = if geometry.composed == 0 {
+            String::new()
+        } else {
+            message!(
+                ", {composed} measured through their parts",
+                composed = geometry.composed
+            )
+        },
+        openings_taken_as_applied = if geometry.openings_taken_as_applied.is_empty() {
+            String::new()
+        } else {
+            message!(
+                ", {openings_taken_as_applied} opening(s) taken as already applied",
+                openings_taken_as_applied = geometry.openings_taken_as_applied.len()
+            )
+        },
+        subtracted = match geometry
+            .whole_openings
+            .iter()
+            .filter(|opening| !opening.subtracted_from.is_empty())
+            .count()
+        {
+            0 => String::new(),
+            count => message!(
+                ", {count} opening(s) of wholes subtracted from their parts",
+                count
+            ),
+        }
+    ));
+    note_frames(geometry);
+    for unmeasured in &geometry.unmeasured {
+        wordings::tell(message!(
+            "warning: {object} was not meshed: {reason}",
+            object = unmeasured.object,
+            reason = unmeasured.shown()
+        ));
     }
 }
 
@@ -2810,6 +2835,7 @@ pub(crate) fn integrity(session: &EvidenceSession) -> Result<Vec<IntegrityRecord
     for snapshot in session.snapshots() {
         for issue in service.issues(snapshot.source())? {
             records.push(IntegrityRecord {
+                wording: None,
                 code: issue.code,
                 severity: match issue.severity {
                     IntegritySeverity::Warning => "warning",

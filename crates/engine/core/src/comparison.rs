@@ -583,7 +583,7 @@ pub fn pattern(kind: Pattern, source: &str, case_sensitive: bool) -> Result<Rege
     RegexBuilder::new(&anchored)
         .case_insensitive(!case_sensitive)
         .build()
-        .map_err(|error| PatternError::Compile(error.to_string()))
+        .map_err(|error| PatternError::Compile(axioval_ir::wording::quoted(&error)))
 }
 
 /// The order of two dates or date-times; `None` when either is neither.

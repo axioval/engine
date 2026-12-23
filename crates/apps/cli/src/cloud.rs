@@ -7,6 +7,7 @@
 //! geometry bridge reads them (`geometry::PointClouds`), and only for rules
 //! that compare something with a scan.
 
+use axioval::ir::message;
 use std::path::PathBuf;
 
 use axioval::engine::{ExecutionPlan, POINT_CLOUD_LOCATOR_PREFIX, reads_point_clouds};
@@ -57,7 +58,7 @@ pub(crate) fn reach_arg(value: &str) -> Result<f64, String> {
         .parse::<f64>()
         .ok()
         .filter(|reach| reach.is_finite() && *reach > 0.0)
-        .ok_or_else(|| format!("`{value}` is no positive length in metres"))
+        .ok_or_else(|| message!("`{value}` is no positive length in metres", value))
 }
 
 /// `options` with the clouds `args` name, held against the check's memory
@@ -103,6 +104,7 @@ fn name(cloud: &PointCloudArg) -> String {
 
 fn warning(code: &str, message: String, locator: String) -> IntegrityRecord {
     IntegrityRecord {
+        wording: None,
         code: code.into(),
         severity: "warning".into(),
         message,
@@ -143,11 +145,7 @@ pub(crate) fn refused(geometry: &GeometryRecord) -> Vec<IntegrityRecord> {
             let why = record.refused.as_ref()?;
             Some(warning(
                 "point-cloud-not-compared",
-                format!(
-                    "`{}` was not compared with, so every value read against the scan is not \
-                     evaluated: {why}",
-                    record.file
-                ),
+                message!("`{file}` was not compared with, so every value read against the scan is not evaluated: {why}", file = record.file, why),
                 format!("{POINT_CLOUD_LOCATOR_PREFIX};sha256={}", record.sha256),
             ))
         })

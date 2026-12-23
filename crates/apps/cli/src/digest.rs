@@ -15,6 +15,10 @@
 //!
 //! Both end with the exact command for the next step.
 
+use crate::wordings::{said, shown};
+use axioval::ir::message;
+use axioval::ir::wording::Listed as _;
+use axioval::ir::wording::{Verbatim, Wording, concat};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
@@ -250,6 +254,9 @@ pub struct IdsAuditFinding {
     pub ifc_version: Option<String>,
     /// Why.
     pub message: String,
+    /// What it says, when the check was asked (`--wordings`, `--locale`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wording: Option<Wording>,
 }
 
 impl From<&axioval_ids::AuditFinding> for IdsAuditFinding {
@@ -260,25 +267,29 @@ impl From<&axioval_ids::AuditFinding> for IdsAuditFinding {
             severity: finding.severity().to_string(),
             path: finding.path.clone(),
             ifc_version: finding.ifc_version.map(|version| version.to_string()),
-            message: finding.message.clone(),
+            message: axioval::ir::wording::quoted(&finding.message),
+            wording: None,
         }
     }
 }
 
 impl std::fmt::Display for IdsAuditFinding {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "{} [{}] specification {}",
-            self.severity, self.code, self.specification
-        )?;
+        let mut place = String::new();
         if !self.path.is_empty() {
-            write!(f, " at {}", self.path)?;
+            place = message!(" at {path}", path = Verbatim(&self.path));
         }
         if let Some(version) = &self.ifc_version {
-            write!(f, " ({version})")?;
+            place = concat(&[&place, &format!(" ({version})")]);
         }
-        write!(f, ": {}", self.message)
+        f.write_str(&message!(
+            "{severity} [{code}] specification {specification}{place}: {message}",
+            severity = self.severity,
+            code = Verbatim(&self.code),
+            specification = self.specification,
+            place,
+            message = self.message
+        ))
     }
 }
 
@@ -296,6 +307,20 @@ pub struct IdsSpecification {
     /// specification with any gap runs none of its rules.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub gaps: Vec<String>,
+    /// What each gap says, in the gaps' order, when the check was asked
+    /// (`--wordings`, `--locale`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wordings: Vec<Option<Wording>>,
+}
+
+impl IdsSpecification {
+    /// The gaps in the language asked for, or else in English.
+    pub fn shown_gaps(&self) -> impl Iterator<Item = &str> {
+        self.gaps
+            .iter()
+            .enumerate()
+            .map(|(at, gap)| shown(gap, self.wordings.get(at).and_then(Option::as_ref)))
+    }
 }
 
 /// One checked source: its discipline, declared or assigned by
@@ -619,6 +644,16 @@ fn is_zero(count: &usize) -> bool {
 pub struct Unmeasured {
     pub object: ObjectId,
     pub reason: String,
+    /// What it says, when the check was asked (`--wordings`, `--locale`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wording: Option<Wording>,
+}
+
+impl Unmeasured {
+    /// The reason in the language asked for, or else in English.
+    pub fn shown(&self) -> &str {
+        shown(&self.reason, self.wording.as_ref())
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -627,6 +662,16 @@ pub struct IntegrityRecord {
     pub severity: String,
     pub message: String,
     pub locator: String,
+    /// What it says, when the check was asked (`--wordings`, `--locale`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wording: Option<Wording>,
+}
+
+impl IntegrityRecord {
+    /// The message in the language asked for, or else in English.
+    pub fn shown(&self) -> &str {
+        shown(&self.message, self.wording.as_ref())
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -637,6 +682,38 @@ pub struct ObjectInfo {
 }
 
 impl CheckOutput {
+    /// Every text the result states beside its report, with where its
+    /// wording goes.
+    pub fn wordings(&mut self) -> impl Iterator<Item = (String, &mut Option<Wording>)> {
+        let integrity = self
+            .integrity
+            .iter_mut()
+            .map(|record| (record.message.clone(), &mut record.wording));
+        let unmeasured = self
+            .geometry
+            .iter_mut()
+            .flat_map(|geometry| &mut geometry.unmeasured)
+            .map(|unmeasured| (unmeasured.reason.clone(), &mut unmeasured.wording));
+        let (specifications, warnings) = match &mut self.ids {
+            Some(ids) => (&mut ids.specifications[..], &mut ids.warnings[..]),
+            None => (&mut [][..], &mut [][..]),
+        };
+        let gaps = specifications.iter_mut().flat_map(|specification| {
+            specification
+                .wordings
+                .resize(specification.gaps.len(), None);
+            specification
+                .gaps
+                .iter()
+                .cloned()
+                .zip(&mut specification.wordings)
+        });
+        let audited = warnings
+            .iter_mut()
+            .map(|warning| (warning.message.clone(), &mut warning.wording));
+        integrity.chain(unmeasured).chain(gaps).chain(audited)
+    }
+
     pub fn new(
         report: Report,
         integrity: Vec<IntegrityRecord>,
@@ -819,8 +896,11 @@ impl CheckOutput {
     fn subject(&self, scope: &Scope, qualify: bool) -> String {
         match scope {
             Scope::Object(id) => self.describe(id, qualify),
-            Scope::Source(source) => format!("source {}", source.document),
-            Scope::Project => "project".to_owned(),
+            Scope::Source(source) => said(message!(
+                "source {document}",
+                document = Verbatim(&source.document)
+            )),
+            Scope::Project => said("project".to_owned()),
         }
     }
 
@@ -895,8 +975,13 @@ fn location_text(location: &Location, qualify: bool) -> String {
             place.id.local_id.clone()
         };
         match &place.name {
-            Some(name) => format!("{kind} {name} ({id})"),
-            None => format!("{kind} {id}"),
+            Some(name) => said(message!(
+                "{kind} {name} ({id})",
+                kind,
+                name = Verbatim(name),
+                id = Verbatim(&id)
+            )),
+            None => said(message!("{kind} {id}", kind, id = Verbatim(&id))),
         }
     };
     let mut parts: Vec<String> = location
@@ -906,12 +991,12 @@ fn location_text(location: &Location, qualify: bool) -> String {
         .chain(location.spaces.iter().map(|space| place("space", space)))
         .collect();
     if parts.is_empty() {
-        parts.push("no storey or space".to_owned());
+        parts.push(said("no storey or space".to_owned()));
     }
     if let Some(why) = &location.unresolved {
-        parts.push(format!("unresolved: {why}"));
+        parts.push(said(message!("unresolved: {why}", why)));
     }
-    parts.join("; ")
+    parts.listed("; ")
 }
 
 /// The storeys and spaces of a location.
@@ -941,11 +1026,18 @@ fn column_text(column: &ReportColumn) -> String {
 /// table's group columns first.
 fn columns_text(table: &ReportTable) -> String {
     let columns: Vec<String> = table.columns().iter().map(column_text).collect();
-    let columns = format!("columns: {}", columns.join(", "));
+    let columns = said(message!(
+        "columns: {columns}",
+        columns = Verbatim(columns.join(", "))
+    ));
     if table.group_by().is_empty() {
         columns
     } else {
-        format!("grouped by {}; {columns}", table.group_by().join(", "))
+        said(message!(
+            "grouped by {group_by}; {columns}",
+            group_by = Verbatim(table.group_by().join(", ")),
+            columns = Verbatim(columns)
+        ))
     }
 }
 
@@ -1035,7 +1127,7 @@ fn row_text(table: &ReportTable, values: &[ReportValue]) -> String {
                 .map(|unit| format!(" {unit}"))
                 .unwrap_or_default();
             let text = match value {
-                ReportValue::Unknown => "unknown".to_owned(),
+                ReportValue::Unknown => said("unknown".to_owned()),
                 ReportValue::Exact { value } => format!("{}{unit}", decimal(*value)),
                 ReportValue::Interval { lower, upper } => {
                     format!("{}..{}{unit}", decimal(*lower), decimal(*upper))
@@ -1045,7 +1137,7 @@ fn row_text(table: &ReportTable, values: &[ReportValue]) -> String {
             format!("{} {text}", column.id)
         })
         .collect::<Vec<_>>()
-        .join(" · ")
+        .listed(" · ")
 }
 
 /// Entries sharing a rule (or integrity code) and a severity (or reason).
@@ -1169,10 +1261,13 @@ fn decision_counts(report: &Report) -> Option<DecisionCounts> {
 
 /// An unmatched topic's title, and what could not be read of it.
 fn unmatched_message(topic: &UnmatchedTopicRecord) -> String {
-    let title = topic.title.as_deref().unwrap_or("(untitled topic)");
+    let title = topic
+        .title
+        .clone()
+        .unwrap_or_else(|| said("(untitled topic)".to_owned()));
     match &topic.detail {
         Some(detail) => format!("{title}: {detail}"),
-        None => title.to_owned(),
+        None => title,
     }
 }
 
@@ -1181,7 +1276,13 @@ fn unmatched_message(topic: &UnmatchedTopicRecord) -> String {
 fn stale_subject(decision: &Decision) -> (String, String) {
     match &decision.basis {
         Some(basis) => (basis.rule_id.to_string(), basis.message.clone()),
-        None => ("-".to_owned(), format!("finding {}", decision.finding)),
+        None => (
+            "-".to_owned(),
+            said(message!(
+                "finding {finding}",
+                finding = Verbatim(decision.finding)
+            )),
+        ),
     }
 }
 
@@ -1194,16 +1295,28 @@ fn decision_text(
     date: &axioval::ir::DateTime,
     comments: &[DecisionComment],
 ) -> String {
-    let mut text = format!("{} by {author} on {date}", status.as_str());
+    let mut text = said(message!(
+        "{status} by {author} on {date}",
+        status = status.as_str(),
+        author = Verbatim(author),
+        date = Verbatim(date)
+    ));
     if let Some(latest) = comments.last() {
-        let said = latest.text.trim();
+        let words = latest.text.trim();
         if latest.author == author {
-            let _ = write!(text, ": {said}");
+            text.push_str(&said(message!(": {said}", said = Verbatim(words))));
         } else {
-            let _ = write!(text, ": {}: {said}", latest.author);
+            text.push_str(&said(message!(
+                ": {author}: {said}",
+                author = Verbatim(&latest.author),
+                said = Verbatim(words)
+            )));
         }
         if comments.len() > 1 {
-            let _ = write!(text, " (+{} earlier comment(s))", comments.len() - 1);
+            text.push_str(&said(message!(
+                " (+{comments} earlier comment(s))",
+                comments = comments.len() - 1
+            )));
         }
     }
     text
@@ -1219,16 +1332,25 @@ fn review_text(
 ) -> String {
     let mut text = String::new();
     if let Some(assignee) = assigned_to {
-        let _ = write!(text, "; assigned to {assignee}");
+        text.push_str(&said(message!(
+            "; assigned to {assignee}",
+            assignee = Verbatim(assignee)
+        )));
     }
     if let Some(due) = due_date {
-        let _ = write!(text, "; due {due}");
+        text.push_str(&said(message!("; due {due}", due = Verbatim(due))));
     }
     if let Some(priority) = priority {
-        let _ = write!(text, "; priority {priority}");
+        text.push_str(&said(message!(
+            "; priority {priority}",
+            priority = Verbatim(priority)
+        )));
     }
     if !labels.is_empty() {
-        let _ = write!(text, "; labels {}", labels.join(", "));
+        text.push_str(&said(message!(
+            "; labels {labels}",
+            labels = Verbatim(labels.join(", "))
+        )));
     }
     text
 }
@@ -1248,14 +1370,26 @@ fn carried_text(decision: &FindingDecision) -> String {
     ));
     match decision.evidence {
         EvidenceCheck::Unchanged => {}
-        EvidenceCheck::Unknown => text.push_str(" (changes unknown: no basis recorded)"),
+        EvidenceCheck::Unknown => {
+            text.push_str(&said(" (changes unknown: no basis recorded)".to_owned()));
+        }
         EvidenceCheck::Changed => {
             let changes: Vec<String> = decision
                 .changes
                 .iter()
-                .map(|c| format!("{} {} -> {}", c.facet.as_str(), c.decided, c.now))
+                .map(|c| {
+                    message!(
+                        "{facet} {decided} -> {now}",
+                        facet = c.facet.as_str(),
+                        decided = c.decided,
+                        now = c.now
+                    )
+                })
                 .collect();
-            let _ = write!(text, " (changed since: {})", changes.join("; "));
+            text.push_str(&said(message!(
+                " (changed since: {changes})",
+                changes = changes.listed("; ")
+            )));
         }
     }
     text
@@ -1532,22 +1666,22 @@ fn tally(output: &CheckOutput) -> BTreeMap<(Section, String, String), Tally> {
                 record.severity.clone(),
             ))
             .or_default()
-            .add(&record.message, None);
+            .add(record.shown(), None);
     }
     for unmeasured in output.geometry.iter().flat_map(|g| &g.unmeasured) {
         // Grouped by the kind of failure, the text before any detail.
         let class = unmeasured
-            .reason
+            .shown()
             .split(':')
             .next()
-            .unwrap_or(&unmeasured.reason)
+            .unwrap_or_default()
             .trim()
             .to_owned();
         tallies
             .entry((Section::Geometry, class, "unmeasured".to_owned()))
             .or_default()
             .add(
-                &unmeasured.reason,
+                unmeasured.shown(),
                 Some(output.describe(&unmeasured.object, qualify)),
             );
     }
@@ -1639,9 +1773,10 @@ pub fn summarize(output: &CheckOutput, top: usize, saved: Option<&str>) -> Summa
         } else {
             "check"
         };
-        next.push(format!(
-            "some rules lack an evidence service; if they are geometric, rerun `axioval {command}` with --geometry"
-        ));
+        next.push(said(message!(
+            "some rules lack an evidence service; if they are geometric, rerun `axioval {command}` with --geometry",
+            command
+        )));
     }
     Summary {
         status: status(&output.report),
@@ -1682,7 +1817,9 @@ fn next_steps(
         return if groups.is_empty() {
             vec![]
         } else {
-            vec!["rerun with --report <file> to list entries with `axioval report`".into()]
+            vec![said(
+                "rerun with --report <file> to list entries with `axioval report`".to_owned(),
+            )]
         };
     };
     let quoted = shell_quote(path);
@@ -1838,6 +1975,15 @@ const GERMAN: &[(&str, &str)] = &[
     ("more", "weitere"),
     ("group(s)", "Gruppe(n)"),
     ("next", "weiter"),
+    ("id", "Kennung"),
+    ("decision", "Entscheidung"),
+    ("related", "weitere Objekte"),
+    ("location", "Ort"),
+    ("evidence", "Nachweis"),
+    ("no matching entries", "keine passenden Einträge"),
+    ("no-finding", "ohne Befund"),
+    ("no-guid", "ohne GUID"),
+    ("unreadable", "nicht lesbar"),
     ("not-evaluated", "nicht ausgewertet"),
     ("integrity", "Datenintegrität"),
     ("tables", "Tabellen"),
@@ -2237,7 +2383,7 @@ pub fn list(
             scope: None,
             related: vec![],
             location: None,
-            message: record.message.trim().to_owned(),
+            message: record.shown().trim().to_owned(),
             evidence: if evidence {
                 vec![record.locator.clone()]
             } else {
@@ -2266,7 +2412,7 @@ pub fn list(
             scope: None,
             related: vec![],
             location: None,
-            message: u.reason.clone(),
+            message: u.shown().to_owned(),
             evidence: vec![],
         }));
     }
@@ -2449,7 +2595,7 @@ fn finding_entry(output: &CheckOutput, finding: &Finding, qualify: bool, evidenc
                 .evidence
                 .iter()
                 .map(|e| {
-                    let exactness = if e.exact { "exact" } else { "inexact" };
+                    let exactness = said(if e.exact { "exact" } else { "inexact" }.to_owned());
                     format!("{} ({exactness})", e.locator)
                 })
                 .collect()
@@ -2479,14 +2625,14 @@ fn not_evaluated_entry(output: &CheckOutput, outcome: &NotEvaluated, qualify: bo
     }
 }
 
-pub fn render_listing(listing: &Listing) -> String {
+pub fn render_listing(listing: &Listing, locale: Locale) -> String {
     let mut out = String::new();
     for entry in &listing.entries {
         let _ = write!(
             out,
             "[{}] {} {}",
-            entry.section.label(),
-            entry.level,
+            say(locale, entry.section.label()),
+            say_text(locale, &entry.level),
             entry.key
         );
         if let Some(object) = &entry.object {
@@ -2497,34 +2643,42 @@ pub fn render_listing(listing: &Listing) -> String {
         }
         let _ = writeln!(out, "\n    {}", entry.message);
         if let Some(id) = &entry.id {
-            let _ = writeln!(out, "    id: {id}");
+            let _ = writeln!(out, "    {}: {id}", say(locale, "id"));
         }
         if let Some(decision) = &entry.decision {
-            let _ = writeln!(out, "    decision: {decision}");
+            let _ = writeln!(out, "    {}: {decision}", say(locale, "decision"));
         }
         if !entry.related.is_empty() {
-            let _ = writeln!(out, "    related: {}", entry.related.join("; "));
+            let _ = writeln!(
+                out,
+                "    {}: {}",
+                say(locale, "related"),
+                entry.related.join("; ")
+            );
         }
         if let Some(location) = &entry.location {
-            let _ = writeln!(out, "    location: {location}");
+            let _ = writeln!(out, "    {}: {location}", say(locale, "location"));
         }
         for evidence in &entry.evidence {
-            let _ = writeln!(out, "    evidence: {evidence}");
+            let _ = writeln!(out, "    {}: {evidence}", say(locale, "evidence"));
         }
     }
     if listing.total == 0 {
-        out.push_str("no matching entries\n");
+        let _ = writeln!(out, "{}", say(locale, "no matching entries"));
     } else {
         let _ = writeln!(
             out,
-            "showing {}–{} of {}",
-            listing.offset + 1,
-            listing.offset + listing.entries.len(),
-            listing.total
+            "{}",
+            said(message!(
+                "showing {first}–{last} of {total}",
+                first = listing.offset + 1,
+                last = listing.offset + listing.entries.len(),
+                total = listing.total
+            ))
         );
     }
     if let Some(next) = &listing.next {
-        let _ = writeln!(out, "next: {next}");
+        let _ = writeln!(out, "{}: {next}", say(locale, "next"));
     }
     out
 }

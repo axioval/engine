@@ -11,6 +11,7 @@
 //! whose elevation cannot be read, or a storey aggregated twice is refused,
 //! never guessed.
 
+use crate::library::Worded as _;
 use std::collections::BTreeMap;
 use std::sync::{Mutex, OnceLock};
 
@@ -100,7 +101,7 @@ fn index(release: Release, model: &Model) -> Result<Index, String> {
         Err(error) => {
             return Err(message!(
                 "the project length unit cannot be resolved exactly: {error}",
-                error
+                error = error.worded()
             ));
         }
     };
@@ -128,7 +129,7 @@ fn index(release: Release, model: &Model) -> Result<Index, String> {
                 .lock()
                 .map_err(|_| "placement cache lock is poisoned".to_owned())?
                 .world_transform(model, *placement)
-                .map_err(|error| error.to_string())?;
+                .map_err(|error| error.worded())?;
             let up = transform.basis[2];
             if up[0].abs() > 1e-12 || up[1].abs() > 1e-12 || (up[2] - 1.0).abs() > 1e-12 {
                 return Err(message!("storey {storey}'s placement is tilted", storey));

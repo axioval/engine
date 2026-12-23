@@ -114,15 +114,15 @@ pub fn is_ifc_zip(bytes: &[u8]) -> bool {
 /// be decompressed.
 pub fn read_ifc_zip(bytes: &[u8]) -> Result<IfcZipMember, IfcZipError> {
     let mut archive = zip::ZipArchive::new(Cursor::new(bytes))
-        .map_err(|error| IfcZipError::Archive(error.to_string()))?;
+        .map_err(|error| IfcZipError::Archive(axioval_ir::wording::quoted(&error)))?;
     let mut models = Vec::new();
     for index in 0..archive.len() {
         let file = archive
             .by_index_raw(index)
-            .map_err(|error| IfcZipError::Archive(error.to_string()))?;
+            .map_err(|error| IfcZipError::Archive(axioval_ir::wording::quoted(&error)))?;
         let name = file
             .name()
-            .map_err(|error| IfcZipError::Archive(error.to_string()))?
+            .map_err(|error| IfcZipError::Archive(axioval_ir::wording::quoted(&error)))?
             .into_owned();
         if !is_safe(&name) || file.enclosed_name().is_none() || file.is_symlink() {
             return Err(IfcZipError::UnsafePath(name));
@@ -152,10 +152,10 @@ pub fn read_ifc_zip(bytes: &[u8]) -> Result<IfcZipMember, IfcZipError> {
     };
     let mut file = archive
         .by_index(index)
-        .map_err(|error| member(error.to_string()))?;
+        .map_err(|error| member(axioval_ir::wording::quoted(&error)))?;
     let mut content = Vec::new();
     file.read_to_end(&mut content)
-        .map_err(|error| member(error.to_string()))?;
+        .map_err(|error| member(axioval_ir::wording::quoted(&error)))?;
     drop(file);
     Ok(IfcZipMember {
         name,

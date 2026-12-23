@@ -206,7 +206,7 @@ impl SceneKey {
         .map_err(|error| {
             FreeSpaceError::Unavailable(message!(
                 "tolerance: {error}",
-                error = format!("{:?}", error)
+                error = axioval_ir::wording::debugged(&error)
             ))
         })
     }

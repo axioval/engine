@@ -75,7 +75,7 @@ pub(super) fn near(
         let closest = closest_point_on_triangle(point, *triangle).map_err(|error| {
             message!(
                 "closest point unavailable: {error}",
-                error = format!("{:?}", error)
+                error = axioval_ir::wording::debugged(&error)
             )
         })?;
         let off = (closest - point).length();

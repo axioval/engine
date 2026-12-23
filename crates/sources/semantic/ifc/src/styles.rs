@@ -21,6 +21,7 @@
 //! refused, never guessed. Several direct `IfcStyledItem`s on one item are a
 //! conflict.
 
+use crate::library::Worded as _;
 use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -60,7 +61,7 @@ pub(crate) struct Surfaces {
 }
 
 fn malformed(error: &StyleError) -> String {
-    error.to_string()
+    error.worded()
 }
 
 /// Replaces IFC2X3 `IfcPresentationStyleAssignment` wrappers by their styles.
@@ -240,7 +241,7 @@ fn surfaces(
     styles: &[EntityId],
 ) -> Result<Vec<Surface>, PropertyResolutionError> {
     let view = StyleView::new(model, schema);
-    let refuse = |error: StyleError| PropertyResolutionError::Incomplete(error.to_string());
+    let refuse = |error: StyleError| PropertyResolutionError::Incomplete(error.worded());
     let mut out = Vec::new();
     for &style in styles {
         let entity = model.get(style).ok_or_else(|| {

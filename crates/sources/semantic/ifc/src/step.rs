@@ -10,6 +10,7 @@
 //! ([`crate::REAL_WITHOUT_DECIMAL_POINT`]). It is never accepted silently.
 //! A token that is not a number (`1E`, `1EE2`) is still a parse error.
 
+use crate::library::Worded as _;
 use std::ops::Range;
 
 use ifc_model::{Codec, Model};
@@ -37,7 +38,7 @@ pub(crate) struct RealWithoutPoint {
 pub(crate) fn read(bytes: &[u8]) -> Result<(Model, Vec<RealWithoutPoint>), IfcSessionError> {
     let model = StepCodec::with_options(ParseOptions::strict().accept_real_without_point(true))
         .read_bytes(bytes)
-        .map_err(|error| IfcSessionError::Parse(error.to_string()))?;
+        .map_err(|error| IfcSessionError::Parse(error.worded()))?;
     if model.diagnostics().is_empty() {
         return Ok((model, Vec::new()));
     }

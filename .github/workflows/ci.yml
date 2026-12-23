@@ -115,6 +115,10 @@ jobs:
         run: |
           AXIOVAL_PARITY_MODELS="$HOME/.cache/axioval/parity-models" \
             cargo test -p axioval-cli --test parity --test determinism -- --ignored --nocapture
+      - name: Hold the messages of the public reports to their catalogues
+        run: |
+          AXIOVAL_PARITY_MODELS="$HOME/.cache/axioval/parity-models" \
+            cargo test -p axioval-cli --test messages --test german -- --ignored
 
   # Each capability rebuilt as a template timed and weighed against the
   # implementation it replaced, on a generated fixture and the public models

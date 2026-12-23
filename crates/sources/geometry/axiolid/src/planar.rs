@@ -71,7 +71,7 @@ impl PlanarRefusal {
     /// with its counts.
     pub(crate) fn described(&self) -> String {
         match self {
-            Self::Overlay(error) => format!("{error:?}"),
+            Self::Overlay(error) => axioval_ir::wording::debugged(&error),
             other => other.to_string(),
         }
     }

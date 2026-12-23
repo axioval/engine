@@ -8,6 +8,8 @@
 //! computed on another revision, or stating no provenance, is an integrity
 //! warning, and reading it is not evaluated.
 
+use axioval::ir::message;
+use axioval::ir::wording::Listed as _;
 use std::error::Error;
 use std::fs;
 use std::path::Path;
@@ -44,9 +46,10 @@ pub(crate) fn supply_revisions(
     }
     for (model, (name, stated)) in args.models.iter().zip(names.iter().zip(stated)) {
         let shown = model.path.display();
-        let bytes = fs::read(&model.path).map_err(|error| format!("{shown}: {error}"))?;
-        let revision =
-            ModelRevision::of_bytes(&bytes, stated).map_err(|why| format!("{shown}: {why}"))?;
+        let bytes =
+            fs::read(&model.path).map_err(|error| message!("{shown}: {error}", shown, error))?;
+        let revision = ModelRevision::of_bytes(&bytes, stated)
+            .map_err(|why| message!("{shown}: {why}", shown, why))?;
         // The source a model was read as is named by its file name, an
         // archive's by the archive and its member.
         let member = format!("{name}/");
@@ -64,7 +67,12 @@ pub(crate) fn supply_revisions(
 fn file_name(path: &Path) -> Result<&str, String> {
     path.file_name()
         .and_then(|name| name.to_str())
-        .ok_or_else(|| format!("{}: model path has no UTF-8 file name", path.display()))
+        .ok_or_else(|| {
+            message!(
+                "{path}: model path has no UTF-8 file name",
+                path = path.display()
+            )
+        })
 }
 
 /// The revision each `--model-revision` states, per model in `documents`'
@@ -86,22 +94,24 @@ fn stated_revisions(
             Some(named) => named,
             None if documents.len() == 1 => (0, argument.as_str()),
             None => {
-                return Err(format!(
-                    "--model-revision {argument}: name the model as DOCUMENT=REVISION, DOCUMENT \
-                     one of {}",
-                    documents.join(", ")
+                return Err(message!(
+                    "--model-revision {argument}: name the model as DOCUMENT=REVISION, DOCUMENT one of {documents}",
+                    argument,
+                    documents = documents.listed(", ")
                 ));
             }
         };
         if revision.trim().is_empty() {
-            return Err(format!(
-                "--model-revision {argument}: the revision is blank"
+            return Err(message!(
+                "--model-revision {argument}: the revision is blank",
+                argument
             ));
         }
         if stated[index].replace(revision.trim().to_owned()).is_some() {
-            return Err(format!(
-                "--model-revision {argument}: the revision of {} is stated twice",
-                documents[index]
+            return Err(message!(
+                "--model-revision {argument}: the revision of {index} is stated twice",
+                argument,
+                index = documents[index]
             ));
         }
     }
@@ -123,9 +133,10 @@ fn record(result: &StaleResult) -> IntegrityRecord {
         )
     };
     IntegrityRecord {
+        wording: None,
         code: code.into(),
         severity: "warning".into(),
-        message: format!("{}; {consequence}", result.why),
+        message: message!("{why}; {consequence}", why = result.why, consequence),
         locator: format!(
             "{CATALOGUE_LOCATOR_PREFIX};id={}#entry={}",
             result.catalogue, result.key

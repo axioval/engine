@@ -1433,5 +1433,5 @@ fn pattern(operator: ExpressionComparison, text: &str, case_sensitive: bool) -> 
         .case_insensitive(!case_sensitive)
         .build()
         .map(drop)
-        .map_err(|error| error.to_string())
+        .map_err(|error| axioval_ir::wording::quoted(&error))
 }

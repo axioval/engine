@@ -451,7 +451,7 @@ impl Bounds {
         let polygons = planar::plan_footprint(&footprint.soup, tolerance)
             .map_err(|error| error.described())?;
         let region = |polygons: Vec<Polygon>| {
-            Region::new(polygons, tolerance).map_err(|error| format!("{error:?}"))
+            Region::new(polygons, tolerance).map_err(|error| axioval_ir::wording::debugged(&error))
         };
         let (inner, outer) = if footprint.deviation > 0.0 {
             let [inner, outer] = planar::bracket(&polygons, footprint.deviation, tolerance)
@@ -819,7 +819,12 @@ fn disc(centre: Point2, radius: f64, inner: bool, tolerance: Tolerance) -> Resul
         }],
         tolerance,
     )
-    .map_err(|error| message!("the range's disc: {error}", error = format!("{:?}", error)))
+    .map_err(|error| {
+        message!(
+            "the range's disc: {error}",
+            error = axioval_ir::wording::debugged(&error)
+        )
+    })
 }
 
 /// How much farther, in metres, a free region is shrunk or grown where its
@@ -841,7 +846,7 @@ fn seen(
         Ok(seen) => return Ok(seen),
         Err(error) => message!(
             "the view from the centre: {error}",
-            error = format!("{:?}", error)
+            error = axioval_ir::wording::debugged(&error)
         ),
     };
     for by in STEPS {
@@ -896,7 +901,7 @@ fn travel(
     let map = distance_map(free.polygons(), &[], &[centre]).map_err(|error| {
         message!(
             "the travel distances from the centre: {error}",
-            error = format!("{:?}", error)
+            error = axioval_ir::wording::debugged(&error)
         )
     })?;
     let mut cells = BinaryHeap::new();

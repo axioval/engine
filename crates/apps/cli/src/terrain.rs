@@ -7,6 +7,7 @@
 //! their stated map conversions map onto. Every file is read before any
 //! model, and one that cannot be read stops the check.
 
+use axioval::ir::message;
 use std::{error::Error, fs, path::PathBuf, sync::Arc};
 
 use axioval::engine::{
@@ -101,12 +102,10 @@ pub(crate) fn read_terrains(
         .into_iter()
         .filter(|kind| !supplied.contains(kind))
         .map(|kind| IntegrityRecord {
+            wording: None,
             code: "terrain-not-supplied".into(),
             severity: "warning".into(),
-            message: format!(
-                "the rules measure heights above the {kind} terrain, and none was supplied \
-                 (`--terrain {kind}@ACCURACY=FILE`); every such value is not evaluated"
-            ),
+            message: message!("the rules measure heights above the {kind} terrain, and none was supplied (`--terrain {kind}@ACCURACY=FILE`); every such value is not evaluated", kind),
             locator: format!("{TERRAIN_LOCATOR_PREFIX};kind={kind}"),
         })
         .collect();
@@ -124,19 +123,27 @@ pub(crate) fn read_terrains(
     let mut records = Vec::new();
     for arg in args {
         let shown = arg.path.display();
-        let refuse = |detail: String| format!("--terrain {}={shown}: {detail}", arg.kind);
+        let refuse = |detail: String| {
+            message!(
+                "--terrain {kind}={shown}: {detail}",
+                kind = arg.kind,
+                shown,
+                detail
+            )
+        };
         if surfaces
             .iter()
             .any(|surface: &TerrainSurface| surface.kind() == arg.kind)
         {
-            return Err(refuse(format!("a second {} terrain", arg.kind)).into());
+            return Err(refuse(message!("a second {kind} terrain", kind = arg.kind)).into());
         }
         let size = fs::metadata(&arg.path)
             .map_err(|error| refuse(error.to_string()))?
             .len();
         if size > TERRAIN_FILE_LIMIT_BYTES {
-            return Err(refuse(format!(
-                "the file is larger than {TERRAIN_FILE_LIMIT_BYTES} bytes"
+            return Err(refuse(message!(
+                "the file is larger than {TERRAIN_FILE_LIMIT_BYTES} bytes",
+                TERRAIN_FILE_LIMIT_BYTES
             ))
             .into());
         }

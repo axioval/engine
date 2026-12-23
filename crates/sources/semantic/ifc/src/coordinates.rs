@@ -40,6 +40,7 @@
 //! nothing, so contexts may differ in it. IFC2X3 has no map conversion, so
 //! its files state none.
 
+use crate::library::Worded as _;
 use axioval_ir::wording::Listed as _;
 use std::sync::Arc;
 
@@ -185,7 +186,7 @@ impl IfcCoordinateSystem {
             .get(id)
             .ok_or_else(|| CoordinateSystemError::Unreadable(message!("{id} is missing", id)))?;
         let transform = axis_placement_transform(&self.model, id, entity)
-            .map_err(|error| CoordinateSystemError::Unsupported(error.to_string()))?;
+            .map_err(|error| CoordinateSystemError::Unsupported(error.worded()))?;
         frame(transform.origin, transform.basis, self.metres()?)
     }
 
@@ -200,7 +201,7 @@ impl IfcCoordinateSystem {
             )),
             Err(error) => Err(CoordinateSystemError::Unreadable(message!(
                 "the project length unit cannot be resolved exactly: {error}",
-                error
+                error = error.worded()
             ))),
         }
     }
@@ -261,7 +262,7 @@ impl IfcCoordinateSystem {
         }
         let transform = PlacementResolver::new()
             .world_transform(&self.model, placement)
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| error.worded())?;
         let metres = self.metres().map_err(|error| error.to_string())?;
         frame(transform.origin, transform.basis, metres)
             .map_err(|error| message!("{id}'s placement: {error}", id, error))
@@ -280,7 +281,7 @@ impl IfcCoordinateSystem {
             .ok_or_else(|| CoordinateSystemError::Unreadable(message!("{id} is missing", id)))?;
         let ratios = Direction::new(id, entity)
             .ratios()
-            .map_err(|error| CoordinateSystemError::Unreadable(error.to_string()))?;
+            .map_err(|error| CoordinateSystemError::Unreadable(error.worded()))?;
         match ratios.as_slice() {
             [x, y] | [x, y, _] => Ok(Some([*x, *y])),
             _ => Err(CoordinateSystemError::Unreadable(message!(
@@ -434,10 +435,14 @@ fn refused(error: &GeorefError) -> CoordinateSystemError {
     match error {
         GeorefError::UnsupportedOperation { .. }
         | GeorefError::CoordinateMeasureMismatch { .. }
-        | GeorefError::UnsupportedSchema { .. } => {
-            CoordinateSystemError::Unsupported(message!("map conversion: {error}", error))
-        }
-        _ => CoordinateSystemError::Unreadable(message!("map conversion: {error}", error)),
+        | GeorefError::UnsupportedSchema { .. } => CoordinateSystemError::Unsupported(message!(
+            "map conversion: {error}",
+            error = error.worded()
+        )),
+        _ => CoordinateSystemError::Unreadable(message!(
+            "map conversion: {error}",
+            error = error.worded()
+        )),
     }
 }
 

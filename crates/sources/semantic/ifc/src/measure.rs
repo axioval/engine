@@ -9,6 +9,7 @@
 //! level is stated in decibels, no scale of a base unit: its assigned unit is
 //! read from the model here ([`decibels`]).
 
+use crate::library::Worded as _;
 use axioval_engine::PropertyResolutionError;
 use axioval_ir::{PropertyValue, QuantityDimension};
 use ifc_model::{Entity, EntityId, Model, RecordDamage, Value};
@@ -64,7 +65,7 @@ pub(crate) fn si_value(
             return Err(PropertyResolutionError::Incomplete(message!(
                 "the unit of a {measure_type} cannot be resolved exactly: {error}",
                 measure_type,
-                error
+                error = error.worded()
             )));
         }
     };
@@ -113,7 +114,7 @@ fn decibels(model: &Model, measure_type: &str, unit: Option<EntityId>) -> Result
         None => match exact_project_unit(model, unit_type) {
             Ok(unit) => (unit, "the project's unit"),
             Err(ExactUnitError::NoProjectUnit { .. }) => return Ok(()),
-            Err(error) => return Err(error.to_string()),
+            Err(error) => return Err(error.worded()),
         },
     };
     is_decibel(model, unit, unit_type)

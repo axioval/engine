@@ -537,7 +537,12 @@ fn snapped_union(
     }
     Err(refusal.map_or_else(
         || "no snapping tolerance".to_owned(),
-        |error| message!("plan Union failed: {error}", error = format!("{:?}", error)),
+        |error| {
+            message!(
+                "plan Union failed: {error}",
+                error = axioval_ir::wording::debugged(&error)
+            )
+        },
     ))
 }
 

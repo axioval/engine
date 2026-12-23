@@ -72,6 +72,9 @@ check_test() {
   # into a cache and runs this in its own job.
   if [[ -n "${AXIOVAL_PARITY_MODELS:-}" ]]; then
     cargo test -p axioval-cli --test parity --test determinism -- --ignored --nocapture
+    # Every message of those reports from its catalogue, and no English in a
+    # German one (docs/src/contributing.md, "Messages").
+    cargo test -p axioval-cli --test messages --test german -- --ignored
   fi
   # Parity of expression rewrites on private models, likewise opt-in.
   if [[ -n "${AXIOVAL_PARITY_CASES:-}" ]]; then

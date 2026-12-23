@@ -92,6 +92,15 @@ macro. Error types word their variants alike:
 of the model or of a package that stand without backticks in
 `wording::Verbatim`.
 
+The errors of a library an adapter calls are worded by variant, where the
+library has variants: the adapter's `library.rs` says each one in the
+library's own words (`error.worded()`), and `wording::debugged` names an
+error by its `Debug` text, whose variant has an entry (`ZeroArea`: „Ring
+ohne Fläche“). Where a library gives only a text, a German message quotes it
+and says whose it is: `„invalid header“ (Meldung der Programmbibliothek)`.
+`message!` does so by itself for an argument whose type is a library's
+error; an error passed on as text goes through `wording::quoted`.
+
 Code written with `format!`, or rebased from before the catalogues, is
 converted and catalogued with
 
@@ -111,21 +120,26 @@ instead, so the code stays. A literal of several words that is no message
 (an evidence locator, a cache key) goes into
 `crates/apps/cli/tests/messages/not-messages.json`.
 
+In `axioval-ids` and the command line, most literals are no message (usage
+errors, file formats, generated definitions). There only a `message!` needs
+an entry, the script leaves the files alone, and a constant text that a
+report shows is entered by hand. The command line prints its notes with
+`wordings::tell` and puts texts into a result with `wordings::said`.
+
 A new crate whose texts can reach a report takes a catalogue of its own:
 `messages/en.json` and `de.json`, `pub const MESSAGES`, `#[macro_use(message)]
 extern crate axioval_ir;`, a line in `axioval::messages()` and one in the
 gate's `CRATES`. The adapters of city models and point clouds have one,
 since why a file states no body or no point becomes why a rule is not
 evaluated. Crates whose errors only stop a command have none: `axioval-mcs`,
-`axioval-ids`, `axioval-icdd`, `axioval-binary`, the codecs and the sinks.
+`axioval-icdd`, `axioval-binary`, the codecs and the sinks.
 
 What stays English in a German report:
 
-- errors of the libraries adapters call (the geometry kernel, unit
-  resolution, the readers of files), an argument of kind `text`;
-- the steps of an expression rule's `explanation`;
-- integrity records, and why a specification of an IDS document did not run;
-- the labels of `axioval report` listings, unlike those of the summary;
+- the text of a library where it is quoted as such, codes, and words of the
+  model or of a package;
+- the errors that end a command before it checks anything (a file that
+  cannot be read, a wrong option), unlike an IDS document its audit refuses;
 - a BCF topic's type, priority, status and labels, on purpose: other tools
   filter by them and an import reads them back;
 - a rule author's own `message`, on purpose.
@@ -140,3 +154,9 @@ What the message gate does not see:
   it where a public report says it;
 - a name of the model that stands unquoted, is not `Verbatim` and equals a
   catalogued word: it would be translated.
+
+`crates/apps/cli/tests/german.rs` looks for common English words in what a
+German check prints: on both streams, in the HTML report and in the
+listings of the saved result, over an IDS document of every facet, and with
+the public models (`AXIOVAL_PARITY_MODELS`, `IDS_TEST_CASES`) over every
+parity case and IDS test case.

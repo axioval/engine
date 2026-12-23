@@ -844,6 +844,7 @@ impl Evaluation {
                     room -= 1;
                 }
                 Some(ExplanationEntry {
+                    wording: None,
                     deciding,
                     ..step.clone()
                 })
@@ -982,6 +983,7 @@ impl Evaluator<'_> {
             (Err(why), _) => (None, Some(why.reason.to_string())),
         };
         self.trace.push(ExplanationEntry {
+            wording: None,
             path: path.to_owned(),
             kind: expression.kind().to_owned(),
             label: expression.label().map(str::to_owned),

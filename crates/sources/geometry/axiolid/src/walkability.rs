@@ -486,7 +486,7 @@ fn united(rings: &[Ring], t: Tolerance) -> Result<Region, String> {
     let footprint = |error: &dyn std::fmt::Debug| {
         FreeSpaceError::Unavailable(message!(
             "footprint: {error}",
-            error = format!("{:?}", error)
+            error = axioval_ir::wording::debugged(&error)
         ))
         .to_string()
     };

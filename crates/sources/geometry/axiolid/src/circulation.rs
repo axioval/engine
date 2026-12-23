@@ -134,7 +134,8 @@ const MOST_SAMPLES: f64 = 4_000.0;
 
 /// The skeleton of `polygon` at `spacing`, or why the kernel refused it.
 fn piece_skeleton(polygon: &Polygon, spacing: f64) -> Result<Skeleton, String> {
-    skeleton(std::slice::from_ref(polygon), spacing, PRUNE).map_err(|error| format!("{error:?}"))
+    skeleton(std::slice::from_ref(polygon), spacing, PRUNE)
+        .map_err(|error| axioval_ir::wording::debugged(&error))
 }
 
 /// The connected parts of a skeleton with at least one edge.
@@ -165,7 +166,7 @@ fn unavailable(context: &str, error: impl std::fmt::Debug) -> FreeSpaceError {
     FreeSpaceError::Unavailable(message!(
         "{context}: {error}",
         context,
-        error = format!("{:?}", error)
+        error = axioval_ir::wording::debugged(&error)
     ))
 }
 

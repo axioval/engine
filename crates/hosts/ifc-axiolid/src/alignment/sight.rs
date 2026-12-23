@@ -52,6 +52,7 @@
 //! Terrain is a body like any other here: it is read only where it is
 //! selected among the obstacles.
 
+use crate::library::Worded as _;
 use axiolid_curve::ElevationLaw;
 use axiolid_evaluate::elevation_height;
 use axioval_axiolid::SightObstacles;
@@ -140,7 +141,7 @@ impl Look<'_> {
             message!(
                 "the gradient line cannot be evaluated at {at} m ({error})",
                 at,
-                error
+                error = error.worded()
             )
         })?;
         Ok((height, slack(self.centreline.length.max(height.abs()))))
@@ -418,7 +419,7 @@ impl IfcAlignmentService {
             unavailable(message!(
                 "the gradient line cannot be evaluated at {start} m ({error})",
                 start,
-                error
+                error = error.worded()
             ))
         })?;
         let eye = centreline

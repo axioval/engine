@@ -21,6 +21,7 @@
 //! glazing reader (its styles and materials, indexed) stays with the
 //! service: an index of the model, read once.
 
+use crate::library::Worded as _;
 use std::any::TypeId;
 use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
@@ -85,7 +86,12 @@ impl Readers {
         }
         let units = parsed.units()?;
         let Some(description) = ifc_geometry::body_description(&parsed.model, units, entity)
-            .map_err(|error| message!("the body cannot be described: {error}", error))?
+            .map_err(|error| {
+                message!(
+                    "the body cannot be described: {error}",
+                    error = error.worded()
+                )
+            })?
         else {
             return Ok(None);
         };
@@ -97,10 +103,18 @@ impl Readers {
             let mut lowering = session(&parsed.model, units);
             let node = lower_representation_item(&mut lowering, item.item, item.item_world)
                 .map_err(|error| {
-                    message!("item {label} cannot be lowered: {error}", label, error)
+                    message!(
+                        "item {label} cannot be lowered: {error}",
+                        label,
+                        error = error.worded()
+                    )
                 })?;
             let lowered = lowering.finish(node).map_err(|error| {
-                message!("item {label} cannot be lowered: {error}", label, error)
+                message!(
+                    "item {label} cannot be lowered: {error}",
+                    label,
+                    error = error.worded()
+                )
             })?;
             let (mesh, fit) = match compile(&backend, &lowered.graph, lowered.root, reach) {
                 Ok(compiled) => compiled,

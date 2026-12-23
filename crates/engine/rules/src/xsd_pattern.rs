@@ -26,7 +26,8 @@ const NOT_WORD_CLASS: &str = r"[\p{P}\p{Z}\p{C}]";
 /// or of the syntax error.
 pub(crate) fn compile(pattern: &str) -> Result<Regex, String> {
     let translated = translate(pattern)?;
-    Regex::new(&format!(r"\A(?:{translated})\z")).map_err(|error| error.to_string())
+    Regex::new(&format!(r"\A(?:{translated})\z"))
+        .map_err(|error| axioval_ir::wording::quoted(&error))
 }
 
 /// Translates an XML Schema pattern into `regex` syntax with the same meaning.
@@ -113,7 +114,7 @@ pub fn translate(pattern: &str) -> Result<String, String> {
     if in_class {
         return Err("unterminated character class".into());
     }
-    Regex::new(&format!(r"\A(?:{out})\z")).map_err(|error| error.to_string())?;
+    Regex::new(&format!(r"\A(?:{out})\z")).map_err(|error| axioval_ir::wording::quoted(&error))?;
     Ok(out)
 }
 

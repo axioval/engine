@@ -1,6 +1,7 @@
 //! Explanations of an expression's verdict, carried by the findings and
 //! not-evaluated outcomes of expression rules.
 
+use crate::wording::Verbatim;
 use serde::{Deserialize, Serialize};
 
 /// The most entries an explanation keeps besides its deciding path, which it
@@ -40,6 +41,11 @@ pub struct ExplanationEntry {
     /// failed or was not evaluated, its ancestors and its operands.
     #[serde(default, skip_serializing_if = "is_false")]
     pub deciding: bool,
+    /// What [`ExplanationEntry::describe`] says, by code and arguments, and
+    /// its text in another language, when the host asked
+    /// ([`crate::Report::word`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wording: Option<Box<crate::wording::Wording>>,
 }
 
 impl Explanation {
@@ -50,14 +56,35 @@ impl Explanation {
 }
 
 impl ExplanationEntry {
+    /// The entry as [`ExplanationEntry::describe`] says, in the language the
+    /// host asked for, or else in English.
+    #[must_use]
+    pub fn shown(&self) -> String {
+        self.wording
+            .as_ref()
+            .and_then(|wording| wording.translation.as_ref())
+            .map_or_else(
+                || self.describe(),
+                |translation| translation.message.clone(),
+            )
+    }
+
     /// The entry as a reviewer reads it: its label or path and kind, and
     /// its value or why it was not evaluated, `requirement.and[1]
     /// (compare) = false`.
     #[must_use]
     pub fn describe(&self) -> String {
         let name = match &self.label {
-            Some(label) => message!("{label} ({path})", label, path = self.path),
-            None => message!("{path} ({kind})", path = self.path, kind = self.kind),
+            Some(label) => message!(
+                "{label} ({path})",
+                label = Verbatim(label),
+                path = Verbatim(&self.path)
+            ),
+            None => message!(
+                "{path} ({kind})",
+                path = Verbatim(&self.path),
+                kind = Verbatim(&self.kind)
+            ),
         };
         match (&self.value, &self.not_evaluated) {
             (Some(value), _) => message!("{name} = {value}", name, value),

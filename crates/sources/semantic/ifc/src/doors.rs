@@ -14,6 +14,7 @@
 //! project length unit. Like the panels, the occurrence's own lining set
 //! governs, else its type's; several are refused.
 
+use crate::library::Worded as _;
 use axioval_engine::{
     DoorLeaf, DoorLeaves, DoorLeavesError, HingeSide, LeafMotion, LeafPosition, MetricDirection,
     SwingSector, UnplacedLeaf,
@@ -57,7 +58,7 @@ fn operation_name(operation: DoorOperationType) -> Result<&'static str, DoorLeav
 /// Why the upstream derivation refused, in the contract's terms.
 fn operation_error(object: &ObjectId, error: &DoorOperationError) -> DoorLeavesError {
     use DoorOperationError as E;
-    let detail = format!("{error:?}");
+    let detail = axioval_ir::wording::debugged(&error);
     match error {
         E::NotADoor { .. } => DoorLeavesError::NotADoor(object.clone()),
         E::MissingOperationType { .. }
@@ -81,7 +82,7 @@ fn operation_error(object: &ObjectId, error: &DoorOperationError) -> DoorLeavesE
 fn property_error(error: &ExactPropertyError) -> DoorLeavesError {
     DoorLeavesError::Unreadable(message!(
         "a door property cannot be read exactly: {error}",
-        error
+        error = error.worded()
     ))
 }
 
@@ -124,7 +125,7 @@ fn length(
             "the unit of {entity}.{attribute} cannot be resolved exactly: {error}",
             entity = set.entity,
             attribute,
-            error
+            error = error.worded()
         ))
     })?;
     if unit.dimensions != [1, 0, 0, 0, 0, 0, 0] || unit.offset != 0.0 {
@@ -258,7 +259,7 @@ fn overall_width(model: &Model, schema: &Schema, door: EntityId) -> Result<f64, 
     let unit = exact_unit(model, "IFCPOSITIVELENGTHMEASURE", None).map_err(|error| {
         unreadable(&message!(
             "has a unit that cannot be resolved exactly: {error}",
-            error
+            error = error.worded()
         ))
     })?;
     if unit.dimensions != [1, 0, 0, 0, 0, 0, 0] || unit.offset != 0.0 {
@@ -405,7 +406,7 @@ pub(crate) fn door_leaves(
                 fingerprint,
                 door,
                 (id, set),
-                format!("{error:?}"),
+                axioval_ir::wording::debugged(&error),
             ));
         }
         Err(error) => return Err(operation_error(door, &error)),

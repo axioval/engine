@@ -1,3 +1,4 @@
+use crate::library::Worded as _;
 use std::fmt::Write as _;
 use std::sync::{Arc, OnceLock};
 
@@ -908,13 +909,13 @@ fn map_resolution_error(error: &ExactPropertyError) -> PropertyResolutionError {
         | ExactPropertyError::InvalidOccurrenceTarget { .. }
         | ExactPropertyError::InvalidTypeTarget { .. }
         | ExactPropertyError::ComplexCycle { .. } => {
-            PropertyResolutionError::Incomplete(error.to_string())
+            PropertyResolutionError::Incomplete(error.worded())
         }
         ExactPropertyError::MultipleTypeAssignments { .. }
         | ExactPropertyError::DuplicateMatchingSets { .. }
         | ExactPropertyError::DuplicateMatchingProperties { .. }
         | ExactPropertyError::InconsistentValues { .. } => {
-            PropertyResolutionError::Conflicting(error.to_string())
+            PropertyResolutionError::Conflicting(error.worded())
         }
         // Neither an occurrence nor a type object (a resource, a
         // relationship): refused, never read as absent.
@@ -931,7 +932,7 @@ fn map_resolution_error(error: &ExactPropertyError) -> PropertyResolutionError {
         | ExactPropertyError::NonFiniteReal { .. } => PropertyResolutionError::InexactEvidence,
         // `ComplexTooDeep` and `ComplexBudgetExceeded` (a complex nested
         // beyond what the library follows) among them.
-        _ => PropertyResolutionError::Unavailable(error.to_string()),
+        _ => PropertyResolutionError::Unavailable(error.worded()),
     }
 }
 

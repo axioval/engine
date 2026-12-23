@@ -154,6 +154,7 @@ pub const MESSAGES: axioval_ir::wording::CatalogueFiles = axioval_ir::wording::C
     de: include_str!("../messages/de.json"),
 };
 
+use crate::library::Worded as _;
 use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
@@ -225,6 +226,7 @@ mod city;
 mod cloud;
 mod derived;
 mod glazing;
+mod library;
 mod local_frame;
 mod outer_bound;
 mod timings;
@@ -1071,7 +1073,7 @@ fn relative_to(
             message!(
                 "its PlacementRelTo {relative} cannot be resolved ({error})",
                 relative,
-                error
+                error = error.worded()
             )
         })?
         .to_metres(units);
@@ -1147,7 +1149,7 @@ fn curve_frame(
         for &(product, representation) in owners {
             let placement = ifc_geometry::product_world_transform(model, units, product)
                 .map_err(|error| {
-                    message!("the placement of {product}, which holds its basis curve {curve}, cannot be resolved ({error})", product, curve, error)
+                    message!("the placement of {product}, which holds its basis curve {curve}, cannot be resolved ({error})", product, curve, error = error.worded())
                 })?;
             let frame = context_frame(model, units, representation).ok_or_else(|| {
                 message!("the context of {representation}, which holds its basis curve {curve}, cannot be read", representation, curve)
@@ -1361,8 +1363,12 @@ fn parse(
             axioval_ifc::read_ifc_step(bytes).map_err(|error| error.to_string())
         }
         .map_err(|error| message!("{document}: {error}", document = source.document, error))?;
-        let units = ifc_geometry::units::resolve(&model)
-            .map_err(|error| message!("its model's units cannot be resolved: {error}", error));
+        let units = ifc_geometry::units::resolve(&model).map_err(|error| {
+            message!(
+                "its model's units cannot be resolved: {error}",
+                error = error.worded()
+            )
+        });
         let net = net_options(snapshot.schema());
         // Nothing is placed in a source whose units do not resolve, so
         // there is no linear placement to scan.
@@ -3448,7 +3454,7 @@ fn shared_volume_cut(
         Err(error) => {
             return Cut::Undecided(message!(
                 "they cannot be measured: {error}",
-                error = format!("{:?}", error)
+                error = axioval_ir::wording::debugged(&error)
             ));
         }
     };
@@ -4065,7 +4071,7 @@ fn storey_height(source: &Parsed, entity: EntityId) -> Height {
         .refusal(&source.model, entity)
         .map_or_else(|| Ok(()), Err)
         .and_then(|()| source.units())
-        .and_then(|units| world_transform(&source.model, units, entity).map_err(|e| e.to_string()))
+        .and_then(|units| world_transform(&source.model, units, entity).map_err(|e| e.worded()))
         .and_then(|frame| {
             let up = frame.basis[2];
             if up[0].abs() > 1e-12 || up[1].abs() > 1e-12 || (up[2] - 1.0).abs() > 1e-12 {
@@ -4372,7 +4378,7 @@ fn boundary_surface(
         Err(anomaly) => {
             return Err(message!(
                 "unreadable connection geometry: {anomaly}",
-                anomaly = format!("{:?}", anomaly)
+                anomaly = axioval_ir::wording::debugged(&anomaly)
             ));
         }
     };
@@ -4380,8 +4386,8 @@ fn boundary_surface(
     let reach = entity_id(space).map_or(0.0, |space| chain::placement_reach(model, units, space));
     let mut session = session(model, units);
     let root = lower_connection_surface(&mut session, connection, frame)
-        .map_err(|error| error.to_string())?;
-    let lowered = session.finish(root).map_err(|error| error.to_string())?;
+        .map_err(|error| error.worded())?;
+    let lowered = session.finish(root).map_err(|error| error.worded())?;
     compile(backend, &lowered.graph, lowered.root, reach)
 }
 
@@ -5108,7 +5114,7 @@ fn compilation_refused(error: &GeomError) -> String {
             linear = TOLERANCE.linear(),
             resource
         ),
-        error => message!("mesh compilation refused: {error}", error),
+        error => message!("mesh compilation refused: {error}", error = error.worded()),
     }
 }
 
@@ -5135,8 +5141,8 @@ fn space_frame(
         CACHED_POSITIONS,
     ) {
         Ok(Some(frame)) => Ok(frame),
-        Ok(None) => world_transform(model, units, entity).map_err(|error| error.to_string()),
-        Err(error) => Err(error.to_string()),
+        Ok(None) => world_transform(model, units, entity).map_err(|error| error.worded()),
+        Err(error) => Err(error.worded()),
     }
 }
 
@@ -5173,7 +5179,7 @@ fn applied(host: &ObjectId, body: Option<Body>) -> Meshed {
             return Err(message!(
                 "the opening {opening} is taken as already applied for a reason this bridge does not know: {reason}",
                 opening,
-                reason = format!("{:?}", taken.reason)
+                reason = axioval_ir::wording::debugged(&taken.reason)
             ));
         };
         let opening = ObjectId::new(host.source.clone(), opening).map_err(|error| {
@@ -5217,7 +5223,7 @@ fn colour_meshes(
             Ok(resolver) => {
                 resolvers.insert(source, resolver);
             }
-            Err(error) => unreadable.push((source, error.to_string())),
+            Err(error) => unreadable.push((source, axioval_ir::wording::quoted(&error))),
         }
     }
     for (id, mesh) in meshes {
@@ -5230,7 +5236,7 @@ fn colour_meshes(
                 transparency: colour.transparency,
             }),
             Err(error) => {
-                refused.push((id.clone(), error.to_string()));
+                refused.push((id.clone(), axioval_ir::wording::quoted(&error)));
                 None
             }
         };
@@ -5371,8 +5377,7 @@ fn mesh_less(
     }
     let net_options = net;
     let mut session = session(model, units);
-    let Some(net) =
-        lower_product_net_with(&mut session, product, net).map_err(|e| e.to_string())?
+    let Some(net) = lower_product_net_with(&mut session, product, net).map_err(|e| e.worded())?
     else {
         return if openings.is_empty() {
             Ok(None)
@@ -5387,7 +5392,7 @@ fn mesh_less(
                 message!(
                     "the opening #{opening}: {error}",
                     opening = opening.0,
-                    error
+                    error = error.worded()
                 )
             })?
             .ok_or_else(|| {
@@ -5409,11 +5414,11 @@ fn mesh_less(
                 message!(
                     "the opening #{opening} cannot be subtracted: {error}",
                     opening = opening.0,
-                    error
+                    error = error.worded()
                 )
             })?;
     }
-    let lowered = session.finish(root).map_err(|e| e.to_string())?;
+    let lowered = session.finish(root).map_err(|e| e.worded())?;
     let reach = std::iter::once(&product)
         .chain(openings)
         .map(|object| chain::placement_reach(model, units, *object))
@@ -5744,8 +5749,8 @@ fn reference_void(
             .ok_or_else(|| message!("the representation {shape} does not exist", shape))?,
     )
     .representations()
-    .map_err(|error| error.to_string())?;
-    let placement = world_transform(model, units, opening).map_err(|error| error.to_string())?;
+    .map_err(|error| error.worded())?;
+    let placement = world_transform(model, units, opening).map_err(|error| error.worded())?;
     let mut session = session(model, units);
     let mut roots = Vec::new();
     for id in representations {
@@ -5764,10 +5769,10 @@ fn reference_void(
         let frame = context_frame(model, units, id)
             .ok_or_else(|| message!("the context of the representation {id} is unreadable", id))?
             .compose(&placement);
-        for item in representation.items().map_err(|error| error.to_string())? {
+        for item in representation.items().map_err(|error| error.worded())? {
             roots.push(
                 lower_representation_item(&mut session, item, frame)
-                    .map_err(|error| error.to_string())?,
+                    .map_err(|error| error.worded())?,
             );
         }
     }
@@ -5776,9 +5781,9 @@ fn reference_void(
         [root] => *root,
         _ => session
             .node_for(opening, GeometryNode::Collection(roots))
-            .map_err(|error| error.to_string())?,
+            .map_err(|error| error.worded())?,
     };
-    let lowered = session.finish(root).map_err(|error| error.to_string())?;
+    let lowered = session.finish(root).map_err(|error| error.worded())?;
     let reach = chain::placement_reach(model, units, opening);
     let (mesh, fit) = compile(backend, &lowered.graph, lowered.root, reach)?;
     // A void is a solid: the audit, never the label, says it is closed.

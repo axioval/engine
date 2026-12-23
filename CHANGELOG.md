@@ -53,6 +53,17 @@ All notable changes are documented here. This project follows Semantic Versionin
   `--locale` and `--wordings` as the first did, reused answers and kept
   plans included
   ([#409](https://github.com/axioval/engine/issues/409)).
+- A check with `--locale de` is German throughout: the steps of
+  explanations, integrity records, geometry notes, what an IDS document left
+  unchecked and why, the listings of `axioval report` and the notes on
+  stderr, beside the messages. The errors of the libraries adapters call are
+  worded by variant, or quoted as the library's. With `--locale` or
+  `--wordings` the JSON result states a `wording` for these too; without,
+  it is unchanged. New for hosts: `Argument::Quoted`, `wording::quoted`,
+  `debugged` and `library`, `ExplanationEntry::shown`,
+  `axioval::message_files` and `axioval_ids::MESSAGES`. **Breaking:**
+  struct literals of `ExplanationEntry` name `wording`
+  ([#550](https://github.com/axioval/engine/issues/550)).
 - `check --timings` names the subject a long rule is on: a rule running for
   10 seconds, 20, 40 and so on prints the object it is judging and since
   when, and an object that took 10 seconds or more its own time, so a slow

@@ -718,7 +718,7 @@ fn explain(
     description.extend(
         explanation
             .deciding()
-            .map(|step| format!("- {}", step.describe())),
+            .map(|step| format!("- {}", step.shown())),
     );
 }
 

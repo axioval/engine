@@ -14,6 +14,7 @@
 //! end curvature, so its ends are unread. Stations are labelled through
 //! the alignment's station equations, as positions are.
 
+use crate::library::Worded as _;
 use axioval_engine::{
     AlignmentElement, AlignmentElementKind, AlignmentElements, AlignmentElementsRequest,
     AlignmentError, AlignmentInterval, AlignmentLayout, ElementEnd,
@@ -76,7 +77,7 @@ fn horizontal(
     layout: EntityId,
     units: AlignmentUnits,
 ) -> Result<Vec<Read>, String> {
-    let view = AlignmentView::for_model(&source.model).map_err(|error| error.to_string())?;
+    let view = AlignmentView::for_model(&source.model).map_err(|error| error.worded())?;
     let ids = view
         .layout_segments(layout)
         .map_err(|error| error.to_string())?;
@@ -84,8 +85,13 @@ fn horizontal(
     let mut out = Vec::with_capacity(count);
     let mut at = (0.0, 0.0);
     for (index, id) in ids.into_iter().enumerate() {
-        let segment = read_horizontal_segment(&source.model, id, units)
-            .map_err(|error| message!("segment {id} cannot be read ({error})", id, error))?;
+        let segment = read_horizontal_segment(&source.model, id, units).map_err(|error| {
+            message!(
+                "segment {id} cannot be read ({error})",
+                id,
+                error = error.worded()
+            )
+        })?;
         if segment.segment_length == 0.0 && index + 1 == count && index > 0 {
             break;
         }
@@ -149,7 +155,7 @@ fn horizontal(
 
 fn vertical(source: &Parsed, layout: EntityId, units: AlignmentUnits) -> Result<Vec<Read>, String> {
     let resolved =
-        VerticalLayout::resolve(&source.model, layout, units).map_err(|error| error.to_string())?;
+        VerticalLayout::resolve(&source.model, layout, units).map_err(|error| error.worded())?;
     let segments = resolved.segments();
     let count = segments.len();
     let mut out = Vec::with_capacity(count);
@@ -281,11 +287,19 @@ impl Layouts {
         let stationing = match Stationing::resolve(&source.model, alignment, units) {
             Ok(stationing) if stationing.equations().is_empty() => Ok(None),
             Ok(stationing) => Ok(Some(stationing)),
-            Err(error) => Err(message!("its stationing cannot be read ({error})", error)),
+            Err(error) => Err(message!(
+                "its stationing cannot be read ({error})",
+                error = error.worded()
+            )),
         };
         let hierarchy = AlignmentView::for_model(&source.model)
             .and_then(|view| view.hierarchy(alignment))
-            .map_err(|error| message!("its layouts cannot be read ({error})", error));
+            .map_err(|error| {
+                message!(
+                    "its layouts cannot be read ({error})",
+                    error = error.worded()
+                )
+            });
         let layout = |which: AlignmentLayout| -> Result<(String, Vec<AlignmentElement>), String> {
             let hierarchy = hierarchy.as_ref().map_err(Clone::clone)?;
             let stationing = stationing.as_ref().map_err(Clone::clone)?;
@@ -300,7 +314,7 @@ impl Layouts {
                     message!(
                         "its {which} layout cannot be read ({error})",
                         which = which.name(),
-                        error
+                        error = error.worded()
                     )
                 })?
                 .ok_or_else(|| message!("it nests no {which} layout", which = which.name()))?;

@@ -20,6 +20,7 @@
 //! The same service answers a door's leaves (`crate::doors`) and a window's
 //! panels (`crate::windows`), cached per object.
 
+use crate::library::Worded as _;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
@@ -63,7 +64,7 @@ impl IfcObjectFrames {
             Ok(_) => Err("the project length unit has no positive finite scale".into()),
             Err(error) => Err(message!(
                 "the project length unit cannot be resolved exactly: {error}",
-                error
+                error = error.worded()
             )),
         };
         Self {
@@ -163,8 +164,8 @@ impl IfcObjectFrames {
 
 fn geometry_error(error: GeometryError) -> ObjectFrameError {
     match error {
-        GeometryError::Unsupported { .. } => ObjectFrameError::Unsupported(error.to_string()),
-        other => ObjectFrameError::Unreadable(other.to_string()),
+        GeometryError::Unsupported { .. } => ObjectFrameError::Unsupported(error.worded()),
+        other => ObjectFrameError::Unreadable(other.worded()),
     }
 }
 

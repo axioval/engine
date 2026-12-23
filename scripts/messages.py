@@ -53,6 +53,8 @@ SKIPPED = (
     "/measured/members",
     "ir/src/measured/domain.rs",
 )
+# Converted by hand, for most of their texts are no message.
+BY_HAND = ("/packages/ids/src/", "/apps/cli/src/")
 TOKEN = re.compile(
     r"//[^\n]*"
     r"|/\*.*?\*/"
@@ -280,7 +282,7 @@ def main(argv: list[str]) -> int:
     not_messages = set(json.loads(NOT_MESSAGES.read_text(encoding="utf-8")))
     changes = 0
     for path in files or catalogued():
-        if any(part in path.as_posix() for part in SKIPPED):
+        if any(part in path.as_posix() for part in (*SKIPPED, *BY_HAND)):
             continue
         source = path.read_text(encoding="utf-8")
         home = "crate" if "contracts/ir/src" in path.as_posix() else "axioval_ir"

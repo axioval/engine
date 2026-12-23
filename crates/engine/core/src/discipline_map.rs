@@ -77,7 +77,9 @@ impl DisciplineRule {
             ));
         }
         let regex = wildcard_regex(&pattern)
-            .and_then(|translated| Regex::new(&translated).map_err(|error| error.to_string()))
+            .and_then(|translated| {
+                Regex::new(&translated).map_err(|error| axioval_ir::wording::quoted(&error))
+            })
             .map_err(|message| DisciplineMapError::InvalidPattern(pattern.clone(), message))?;
         Ok(Self {
             field,

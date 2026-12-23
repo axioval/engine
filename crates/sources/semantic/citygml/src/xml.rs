@@ -221,7 +221,9 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Document, Refusal> {
     let mut stack: Vec<Node> = Vec::new();
     let mut root: Option<Node> = None;
     loop {
-        let event = reader.read_event().map_err(|error| error.to_string())?;
+        let event = reader
+            .read_event()
+            .map_err(|error| axioval_ir::wording::quoted(&error))?;
         let (start, empty) = match event {
             Event::Start(start) => (start, false),
             Event::Empty(start) => (start, true),
@@ -285,7 +287,10 @@ fn characters(event: &Event<'_>) -> Result<Option<String>, String> {
         Event::Text(text) => Some(text.xml_content(XmlVersion::Implicit1_0).into_owned()),
         Event::CData(data) => Some(data.xml_content(XmlVersion::Implicit1_0).into_owned()),
         Event::GeneralRef(reference) => {
-            if let Some(character) = reference.resolve_char_ref().map_err(|e| e.to_string())? {
+            if let Some(character) = reference
+                .resolve_char_ref()
+                .map_err(|e| axioval_ir::wording::quoted(&e))?
+            {
                 Some(character.to_string())
             } else {
                 let name = reference.xml_content(XmlVersion::Implicit1_0);
@@ -307,7 +312,8 @@ fn open(
     names: &mut HashSet<Arc<str>>,
     version: &mut Option<String>,
 ) -> Result<Node, Refusal> {
-    let malformed = |error: &dyn std::fmt::Display| Refusal::Malformed(error.to_string());
+    let malformed =
+        |error: &dyn std::fmt::Display| Refusal::Malformed(axioval_ir::wording::quoted(error));
     let (namespace, local) = reader.resolver().resolve_element(start.name());
     let space = match namespace {
         ResolveResult::Bound(uri) => match city_namespace(uri.0) {

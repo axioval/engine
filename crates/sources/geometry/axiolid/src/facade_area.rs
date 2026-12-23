@@ -638,7 +638,7 @@ impl AxiolidFacadeAreaService {
                     FacadeAreaError::Unavailable(message!(
                         "winding number of {body} unavailable: {error}",
                         body = body.id,
-                        error = format!("{:?}", error)
+                        error = axioval_ir::wording::debugged(&error)
                     ))
                 })
             })
@@ -1159,7 +1159,7 @@ fn covered(
             FacadeAreaError::Unavailable(message!(
                 "winding number of {body} unavailable: {error}",
                 body = body.id,
-                error = format!("{:?}", error)
+                error = axioval_ir::wording::debugged(&error)
             ))
         })?;
         if number.value.abs() >= INSIDE_WINDING {
@@ -1211,7 +1211,7 @@ fn first_met_at(
             let hit = intersect_triangle(&ray, *triangle, tolerance, index).map_err(|error| {
                 FacadeAreaError::Unavailable(message!(
                     "ray intersection unavailable: {error}",
-                    error = format!("{:?}", error)
+                    error = axioval_ir::wording::debugged(&error)
                 ))
             })?;
             let Some(t) = hit.map(|hit| hit.t).filter(|t| (0.0..=reach).contains(t)) else {

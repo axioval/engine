@@ -89,14 +89,15 @@ fn bounded(bytes: &[u8]) -> Result<(), IfcSessionError> {
     loop {
         match reader
             .read_event_into(&mut buffer)
-            .map_err(|error| refused(error.to_string()))?
+            .map_err(|error| refused(axioval_ir::wording::quoted(&error)))?
         {
             Event::Eof => return Ok(()),
             Event::Start(element) | Event::Empty(element) => {
                 let mut attributes = 0_usize;
                 let mut namespaces = 0_usize;
                 for attribute in element.attributes().with_checks(false) {
-                    let attribute = attribute.map_err(|error| refused(error.to_string()))?;
+                    let attribute =
+                        attribute.map_err(|error| refused(axioval_ir::wording::quoted(&error)))?;
                     attributes += 1;
                     let key = attribute.key.as_ref();
                     if key == "xmlns" || key.starts_with("xmlns:") {
@@ -143,7 +144,7 @@ fn layout(bytes: &[u8]) -> Result<Layout, IfcSessionError> {
     let (namespace, root) = loop {
         match reader
             .read_resolved_event_into(&mut buffer)
-            .map_err(|error| refused(error.to_string()))?
+            .map_err(|error| refused(axioval_ir::wording::quoted(&error)))?
         {
             (namespace, Event::Start(element) | Event::Empty(element)) => {
                 let namespace = match namespace {
@@ -165,11 +166,11 @@ fn layout(bytes: &[u8]) -> Result<Layout, IfcSessionError> {
     }
     let mut schema = None;
     for attribute in root.attributes() {
-        let attribute = attribute.map_err(|error| refused(error.to_string()))?;
+        let attribute = attribute.map_err(|error| refused(axioval_ir::wording::quoted(&error)))?;
         if attribute.key.as_ref() == "schema" {
             let value = attribute
                 .normalized_value(quick_xml::XmlVersion::Implicit1_0)
-                .map_err(|error| refused(error.to_string()))?;
+                .map_err(|error| refused(axioval_ir::wording::quoted(&error)))?;
             schema = Some(value.into_owned());
         }
     }
@@ -208,7 +209,8 @@ fn read(bytes: &[u8]) -> Result<(Release, Model), IfcSessionError> {
         Layout::Native(release) => (release, XmlCodec::with_schema(shared(release))),
         Layout::Xsd(release, profile) => (release, XmlCodec::xsd(shared(release), profile)),
     };
-    let read = ifc_xml::reader::read(&codec, bytes).map_err(|error| refused(error.to_string()))?;
+    let read = ifc_xml::reader::read(&codec, bytes)
+        .map_err(|error| refused(axioval_ir::wording::quoted(&error)))?;
     if !read.diagnostics().is_empty() {
         return Err(IfcSessionError::IncompleteModel {
             diagnostics: read.diagnostics().len(),

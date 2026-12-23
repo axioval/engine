@@ -37,6 +37,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
+use axioval_ir::names::Names;
 use axioval_ir::wording::Locale;
 use axioval_ir::{
     DecisionStatus, Evidence, EvidenceCheck, Finding, FindingDecision, Location, NotEvaluated,
@@ -310,6 +311,10 @@ pub struct Options {
     /// source adapter attaches): when set, every object is shown with its
     /// alias in it.
     pub external_id_scheme: Option<String>,
+    /// What people call the rules and objects. A name stands ahead of its
+    /// id, escaped, as the host states it; without one the id stands alone,
+    /// as in a report without names.
+    pub names: Names,
     /// The rulesets and supplied files of the run, listed on the cover.
     pub inputs: Vec<Input>,
     /// The parts of the check that did not run. With any, the report never
@@ -330,6 +335,7 @@ impl Options {
             title: "Check report".to_owned(),
             date: date.into(),
             external_id_scheme: None,
+            names: Names::default(),
             inputs: Vec::new(),
             not_run: Vec::new(),
             locale: Locale::En,
@@ -431,17 +437,6 @@ fn empty(html: &mut String, text: &str) {
 
 fn legend(html: &mut String, text: &str) {
     let _ = writeln!(html, "<p class=\"legend\">{text}</p>");
-}
-
-/// A rule's heading, the target of the rules table's links.
-fn rule_heading(locale: Locale, html: &mut String, slot: Slot, rule: &str) {
-    let _ = writeln!(
-        html,
-        "<h3 id=\"{}\">{} <code>{}</code></h3>",
-        anchor(slot.name(), &[rule]),
-        labels::say(locale, labels::RULE),
-        escape(rule)
-    );
 }
 
 /// Entries by rule, in report order within each.
@@ -797,8 +792,8 @@ impl View<'_> {
             };
             let _ = writeln!(
                 html,
-                "<tr><td><code>{}</code></td><td class=\"{class}\">{status}</td><td class=\"number\">{checked}</td><td class=\"number\">{}</td><td class=\"{open}\">{}</td><td class=\"number\">{}</td></tr>",
-                escape(rule),
+                "<tr><td>{}</td><td class=\"{class}\">{status}</td><td class=\"number\">{checked}</td><td class=\"number\">{}</td><td class=\"{open}\">{}</td><td class=\"number\">{}</td></tr>",
+                self.rule(rule),
                 count.findings,
                 count.not_evaluated,
                 count.tables,
@@ -839,8 +834,8 @@ impl View<'_> {
         for ((rule, categories), count) in &counts {
             let _ = writeln!(
                 html,
-                "<tr><td><code>{}</code></td><td>{}</td><td class=\"number\">{count}</td></tr>",
-                escape(rule),
+                "<tr><td>{}</td><td>{}</td><td class=\"number\">{count}</td></tr>",
+                self.rule(rule),
                 escape(&categories.join(" / ")),
             );
         }
@@ -848,17 +843,60 @@ impl View<'_> {
         html.push_str(END_SECTION);
     }
 
-    /// The scope, headed by the kind and alias of its object when it names
-    /// one.
+    /// A rule's heading, the target of the rules table's links: its name,
+    /// where it has one, and its id.
+    fn rule_heading(&self, html: &mut String, slot: Slot, rule: &str) {
+        let locale = self.options.locale;
+        let _ = write!(
+            html,
+            "<h3 id=\"{}\">{} ",
+            anchor(slot.name(), &[rule]),
+            labels::say(locale, labels::RULE),
+        );
+        let _ = match self.options.names.rule(rule, locale) {
+            Some(name) => writeln!(
+                html,
+                "<bdi class=\"name\">{}</bdi> <code class=\"muted\">{}</code></h3>",
+                escape(name),
+                escape(rule)
+            ),
+            None => writeln!(html, "<code>{}</code></h3>", escape(rule)),
+        };
+    }
+
+    /// A rule in a table's cell: its name, where it has one, over its id.
+    fn rule(&self, rule: &str) -> String {
+        match self.options.names.rule(rule, self.options.locale) {
+            Some(name) => format!(
+                "<bdi class=\"name\">{}</bdi><br><code class=\"muted\">{}</code>",
+                escape(name),
+                escape(rule)
+            ),
+            None => format!("<code>{}</code>", escape(rule)),
+        }
+    }
+
+    /// The scope, headed by the kind, name and alias of its object when it
+    /// names one.
     fn subject(&self, scope: &Scope) -> String {
         let id = escape(&scope.to_string());
-        let Some(object) = scope
+        let object = scope
             .object()
-            .and_then(|id| self.report.object(self.project, id))
-        else {
-            return format!("<code>{id}</code>");
+            .and_then(|id| self.report.object(self.project, id));
+        let name = scope
+            .object()
+            .and_then(|id| self.options.names.object(id))
+            .map(|name| format!("<bdi class=\"name\">{}</bdi>", escape(name)));
+        let Some(object) = object else {
+            return match name {
+                Some(name) => format!("{name}<br><code class=\"muted\">{id}</code>"),
+                None => format!("<code>{id}</code>"),
+            };
         };
         let mut html = format!("<span class=\"kind\">{}</span>", escape(&object.kind));
+        if let Some(name) = name {
+            let _ = write!(html, " {name}");
+        }
         if let Some(alias) = self
             .options
             .external_id_scheme
@@ -916,7 +954,7 @@ impl View<'_> {
             ));
         }
         for (rule, findings) in by_rule(findings, |finding| finding.rule_id.to_string()) {
-            rule_heading(self.options.locale, html, Slot::Findings, &rule);
+            self.rule_heading(html, Slot::Findings, &rule);
             html.push_str("<table class=\"fixed\">\n");
             header(html, &columns);
             for (number, finding) in findings {
@@ -1065,7 +1103,7 @@ impl View<'_> {
         for (rule, outcomes) in by_rule(outcomes, |outcome: &NotEvaluated| {
             outcome.rule_id.to_string()
         }) {
-            rule_heading(self.options.locale, html, Slot::NotEvaluated, &rule);
+            self.rule_heading(html, Slot::NotEvaluated, &rule);
             html.push_str("<table class=\"fixed\">\n");
             header(html, &columns);
             for (number, outcome) in outcomes {
@@ -1187,10 +1225,18 @@ impl View<'_> {
 
     fn table(&self, html: &mut String, table: &ReportTable) {
         let rule = table.rule_id().to_string();
+        let name = self.options.names.rule(&rule, self.options.locale);
         let _ = writeln!(
             html,
-            "<h3 id=\"{}\"><code>{}</code> · {}</h3>",
+            "<h3 id=\"{}\">{}<code{}>{}</code> · {}</h3>",
             anchor("table", &[&rule, table.name()]),
+            name.map(|name| format!("<bdi class=\"name\">{}</bdi> ", escape(name)))
+                .unwrap_or_default(),
+            if name.is_some() {
+                " class=\"muted\""
+            } else {
+                ""
+            },
             escape(&rule),
             escape(table.name()),
         );

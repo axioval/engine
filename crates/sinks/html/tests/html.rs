@@ -10,6 +10,9 @@ use std::path::Path;
 use axioval_html::{
     DEFAULT_TEMPLATE, Input, InputRole, NotRun, Options, Slot, Template, TemplateError, render,
 };
+use axioval_ir::contract::LocalizedText;
+use axioval_ir::names::Names;
+use axioval_ir::wording::Locale;
 use axioval_ir::{
     DateTime, Evidence, ExternalId, Finding, Location, NotEvaluated, NotEvaluatedReason, Object,
     ObjectId, Place, Project, QuantityDimension, Report, ReportColumn, ReportTable, ReportValue,
@@ -549,6 +552,10 @@ fn hostile_text_stays_text_everywhere() {
         title: evil(),
         date: evil(),
         external_id_scheme: Some("ifc-globalid".to_owned()),
+        names: Names {
+            rules: [("evil".to_owned(), LocalizedText::plain(EVIL))].into(),
+            objects: [(id(), evil())].into(),
+        },
         inputs: vec![Input {
             role: InputRole::Zones,
             name: evil(),
@@ -570,9 +577,9 @@ fn hostile_text_stays_text_everywhere() {
     at(&html, "{{tables}}\u{fffd}");
     // Every tag is one the sink or the template writes.
     let known = [
-        "!DOCTYPE", "a", "body", "br", "code", "dd", "div", "dl", "dt", "em", "h1", "h2", "h3",
-        "head", "header", "html", "li", "main", "meta", "ol", "p", "section", "span", "strong",
-        "style", "table", "tbody", "td", "th", "thead", "title", "tr",
+        "!DOCTYPE", "a", "bdi", "body", "br", "code", "dd", "div", "dl", "dt", "em", "h1", "h2",
+        "h3", "head", "header", "html", "li", "main", "meta", "ol", "p", "section", "span",
+        "strong", "style", "table", "tbody", "td", "th", "thead", "title", "tr",
     ];
     for tag in html.split('<').skip(1) {
         let name: String = tag
@@ -660,4 +667,73 @@ fn a_large_report_renders_in_linear_size() {
     };
     let (small, large) = (render_of(3_000), render_of(30_000));
     assert!(large < small * 11, "{small} then {large}");
+}
+
+/// The rule `walls` named in English and German, `doors` without a language,
+/// and two walls, one like a tag and one like a word of the catalogues.
+fn names() -> Names {
+    let walls = LocalizedText {
+        default: "Walls & <b>linings</b>".to_owned(),
+        translations: [("de".to_owned(), "Wände & <b>Zargen</b>".to_owned())].into(),
+    };
+    Names {
+        rules: [
+            ("walls".to_owned(), walls),
+            ("doors".to_owned(), LocalizedText::plain("Door sizes")),
+        ]
+        .into(),
+        objects: [
+            (wall(1), "<i>W-12</i>".to_owned()),
+            (wall(2), "door".to_owned()),
+        ]
+        .into(),
+    }
+}
+
+#[test]
+fn rules_and_objects_are_called_by_their_names_beside_their_ids() {
+    let page = |locale| {
+        let options = Options {
+            names: names(),
+            locale,
+            ..options()
+        };
+        render(&report(), &project(), &Template::default(), &options)
+    };
+    for (locale, rule, walls) in [
+        (Locale::En, "Rule", "Walls &amp; &lt;b&gt;linings&lt;/b&gt;"),
+        (Locale::De, "Regel", "Wände &amp; &lt;b&gt;Zargen&lt;/b&gt;"),
+    ] {
+        let html = page(locale);
+        at(
+            &html,
+            &format!(
+                "<h3 id=\"findings:walls\">{rule} <bdi class=\"name\">{walls}</bdi> <code class=\"muted\">walls</code></h3>"
+            ),
+        );
+        // The rules and the categories.
+        let cell = format!(
+            "<tr><td><bdi class=\"name\">{walls}</bdi><br><code class=\"muted\">walls</code></td>"
+        );
+        assert_eq!(html.matches(&cell).count(), 2, "{html}");
+        at(
+            &html,
+            &format!(
+                "<bdi class=\"name\">{walls}</bdi> <code class=\"muted\">walls</code> · takeoff</h3>"
+            ),
+        );
+        // A name without the language is shown as it is stated.
+        at(&html, "<bdi class=\"name\">Door sizes</bdi>");
+        at(
+            &html,
+            "<span class=\"kind\">IfcWall</span> <bdi class=\"name\">&lt;i&gt;W-12&lt;/i&gt;</bdi> <code>0000000000000000000001</code><br><code class=\"muted\">ifc:model.ifc/#1</code>",
+        );
+        // An object's name is never translated: once related, once open.
+        assert_eq!(
+            html.matches("<bdi class=\"name\">door</bdi>").count(),
+            2,
+            "{html}"
+        );
+        assert!(!html.contains("<b>") && !html.contains("<i>"), "{html}");
+    }
 }

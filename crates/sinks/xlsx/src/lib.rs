@@ -39,10 +39,11 @@
 
 use std::collections::BTreeSet;
 
+use axioval_ir::names::Names;
 use axioval_ir::wording::Locale;
 use axioval_ir::{
     EvidenceCheck, Finding, Location, NotEvaluated, NotEvaluatedReason, ObjectId, Project, Report,
-    ReportColumn, ReportColumnKind, ReportTable, ReportValue, Scope, Severity,
+    ReportColumn, ReportColumnKind, ReportTable, ReportValue, RuleId, Scope, Severity,
 };
 use rust_xlsxwriter::{
     Color, DocProperties, ExcelDateTime, Format, FormatPattern, Workbook, Worksheet, XlsxError,
@@ -87,6 +88,10 @@ pub struct Options {
     /// source adapter attaches): when set, every object column is followed
     /// by one stating each object's alias in it, headed by the scheme.
     pub external_id_scheme: Option<String>,
+    /// What people call the rules and objects. With any, the columns
+    /// `rule name` and `name` follow `rule` and `kind`, blank where nothing
+    /// is named; without, the workbook has neither.
+    pub names: Names,
     /// The workbook's title property.
     pub title: String,
     /// The language of the sheet name, the headings and the words the sink
@@ -103,6 +108,7 @@ impl Options {
         Self {
             created,
             external_id_scheme: None,
+            names: Names::default(),
             title: "Check report".to_owned(),
             locale: Locale::En,
         }
@@ -287,6 +293,8 @@ const GERMAN: &[(&str, &str)] = &[
     ("outcome", "Ergebnis"),
     ("id", "Kennung"),
     ("rule", "Regel"),
+    ("rule name", "Name der Regel"),
+    ("name", "Name"),
     ("severity", "Schweregrad"),
     ("reason", "Grund"),
     ("scope", "Geltungsbereich"),
@@ -336,14 +344,14 @@ fn findings_sheet(
 ) -> Result<Worksheet, ExportError> {
     let mut sheet = Worksheet::new();
     sheet.set_name(say(options.locale, FINDINGS_SHEET))?;
-    let mut header: Vec<String> = [
-        "outcome", "id", "rule", "severity", "reason", "scope", "kind",
-    ]
-    .map(|text| say(options.locale, text).to_owned())
-    .to_vec();
-    if let Some(scheme) = &options.external_id_scheme {
-        header.push(scheme.clone());
-    }
+    let named = !options.names.is_empty();
+    let mut header: Vec<String> = ["outcome", "id", "rule"]
+        .into_iter()
+        .chain(named.then_some("rule name"))
+        .chain(["severity", "reason"])
+        .map(|text| say(options.locale, text).to_owned())
+        .collect();
+    header.extend(subject_header(options));
     header.extend(
         [
             "categories",
@@ -386,13 +394,43 @@ fn write_cells(sheet: &mut Worksheet, row: u32, cells: &[String]) -> Result<(), 
     Ok(())
 }
 
-/// The scope, kind and (with a scheme) external id of an outcome's subject.
+/// The headings of what [`subject`] states.
+fn subject_header(options: &Options) -> Vec<String> {
+    let named = !options.names.is_empty();
+    let mut header: Vec<String> = ["scope", "kind"]
+        .into_iter()
+        .chain(named.then_some("name"))
+        .map(|text| say(options.locale, text).to_owned())
+        .collect();
+    header.extend(options.external_id_scheme.clone());
+    header
+}
+
+/// The id of an outcome's rule and, where anything is named, its name.
+fn rule(options: &Options, rule: &RuleId) -> Vec<String> {
+    let id = rule.to_string();
+    let name = (!options.names.is_empty()).then(|| {
+        options
+            .names
+            .rule(&id, options.locale)
+            .unwrap_or_default()
+            .to_owned()
+    });
+    std::iter::once(id).chain(name).collect()
+}
+
+/// The scope, kind, name (where anything is named) and (with a scheme)
+/// external id of an outcome's subject.
 fn subject(report: &Report, project: &Project, options: &Options, scope: &Scope) -> Vec<String> {
     let object = scope.object().and_then(|id| report.object(project, id));
     let mut cells = vec![
         scope.to_string(),
         object.map(|object| object.kind.clone()).unwrap_or_default(),
     ];
+    if !options.names.is_empty() {
+        let name = scope.object().and_then(|id| options.names.object(id));
+        cells.push(name.unwrap_or_default().to_owned());
+    }
     if let Some(scheme) = &options.external_id_scheme {
         cells.push(
             object
@@ -464,10 +502,10 @@ fn finding_cells(
     let mut cells = vec![
         say(options.locale, FINDING).to_owned(),
         finding.id.map(|id| id.to_string()).unwrap_or_default(),
-        finding.rule_id.to_string(),
-        say(options.locale, severity(&finding.severity)).to_owned(),
-        String::new(),
     ];
+    cells.extend(rule(options, &finding.rule_id));
+    cells.push(say(options.locale, severity(&finding.severity)).to_owned());
+    cells.push(String::new());
     cells.extend(subject(report, project, options, &finding.scope));
     cells.push(finding.categories.join(" / "));
     cells.push(finding.shown_message().to_owned());
@@ -507,13 +545,10 @@ fn not_evaluated_cells(
     options: &Options,
     outcome: &NotEvaluated,
 ) -> Vec<String> {
-    let mut cells = vec![
-        say(options.locale, NOT_EVALUATED).to_owned(),
-        String::new(),
-        outcome.rule_id.to_string(),
-        String::new(),
-        say(options.locale, reason(&outcome.reason)).to_owned(),
-    ];
+    let mut cells = vec![say(options.locale, NOT_EVALUATED).to_owned(), String::new()];
+    cells.extend(rule(options, &outcome.rule_id));
+    cells.push(String::new());
+    cells.push(say(options.locale, reason(&outcome.reason)).to_owned());
     cells.extend(subject(report, project, options, &outcome.scope));
     cells.push(String::new());
     cells.push(outcome.shown_message().to_owned());
@@ -538,6 +573,23 @@ fn column_header(locale: Locale, column: &ReportColumn) -> Vec<String> {
     ]
 }
 
+/// What a table sheet's first row says: its rule, by name too where it has
+/// one, and the table.
+fn table_title(options: &Options, table: &ReportTable) -> String {
+    let id = table.rule_id().to_string();
+    let rule = match options.names.rule(&id, options.locale) {
+        Some(name) => format!("{name} ({id})"),
+        None => id,
+    };
+    let table = table.name();
+    match options.locale {
+        Locale::En => format!("Rule {rule} · table {table} · shaded cells were not evaluated"),
+        Locale::De => {
+            format!("Regel {rule} · Tabelle {table} · schattierte Zellen wurden nicht ausgewertet")
+        }
+    }
+}
+
 fn table_sheet(
     report: &Report,
     project: &Project,
@@ -548,29 +600,8 @@ fn table_sheet(
 ) -> Result<Worksheet, ExportError> {
     let mut sheet = Worksheet::new();
     sheet.set_name(name)?;
-    sheet.write_string_with_format(
-        0,
-        0,
-        match options.locale {
-            Locale::En => format!(
-                "Rule {} · table {} · shaded cells were not evaluated",
-                table.rule_id(),
-                table.name()
-            ),
-            Locale::De => format!(
-                "Regel {} · Tabelle {} · schattierte Zellen wurden nicht ausgewertet",
-                table.rule_id(),
-                table.name()
-            ),
-        },
-        &formats.title,
-    )?;
-    let mut header = ["scope", "kind"]
-        .map(|text| say(options.locale, text).to_owned())
-        .to_vec();
-    if let Some(scheme) = &options.external_id_scheme {
-        header.push(scheme.clone());
-    }
+    sheet.write_string_with_format(0, 0, table_title(options, table), &formats.title)?;
+    let mut header = subject_header(options);
     header.extend(table.group_by().iter().cloned());
     for column in table.columns() {
         header.extend(column_header(options.locale, column));

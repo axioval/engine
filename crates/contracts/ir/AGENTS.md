@@ -166,6 +166,9 @@ Keep this crate serializable and deterministic. It must not depend on a source f
   serialize as before. An explanation keeps its deciding path whole and at
   most `MAX_EXPLANATION_ENTRIES` other steps, in evaluation order; never
   sort or drop deciding steps.
+- `names.rs` holds what people call rules and objects (`Names`), handed to
+  the sinks beside the report. Never put a name on `Report`, an outcome or
+  `Object`: it is presentation, and a host may know a better one.
 - `network.rs` holds the source-neutral distribution network an adapter
   states (`DistributionNetwork`: ports with their elements and
   `FlowDirection`, port connections, completeness evidence). It records

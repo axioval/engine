@@ -398,6 +398,12 @@ table](./ir.md#tables) follows, in report order: named for the table, or
 for its rule and name when several tables share a name, made a valid and
 unique sheet name (`sheet_names`).
 
+**Names.** `Options::names` (`axioval_ir::names::Names`, shared with the
+HTML sink) says what people call each rule, by rule id, and each object. With
+any, the columns `rule name` and `name` follow `rule` and `kind`, on the table
+sheets too, blank where nothing is named; without, the workbook has neither
+column.
+
 **Table cells.** A table sheet's first row names the rule and the table,
 the second is the header, frozen and filtered. The scope, the kind and
 alias of its object and the group columns come first, then every column:
@@ -450,7 +456,7 @@ and the sink executes no code from a template or a rule package.
 | `{{summary}}` | findings by severity, not-evaluated outcomes, rules, tables, decisions and stale decisions, counted |
 | `{{rules}}` | per rule: status (from `Report::rules` when recorded), objects checked, findings, not-evaluated outcomes, tables |
 | `{{categories}}` | findings counted per rule and category path |
-| `{{findings}}` | per rule, every finding: severity, object (kind, alias, scope), categories and message, related objects, each evidence locator with its exactness, finding id, storeys and spaces, decision with its thread; the location and decision columns only when some finding has one |
+| `{{findings}}` | per rule, every finding: severity, object (kind, name, alias, scope), categories and message, related objects, each evidence locator with its exactness, finding id, storeys and spaces, decision with its thread; the location and decision columns only when some finding has one |
 | `{{not-evaluated}}` | the parts of the check that did not run (`Options::not_run`) and why; per rule, every not-evaluated outcome: reason, object, message, location; the superseded objects |
 | `{{stale-decisions}}` | decisions naming no finding of this run |
 | `{{tables}}` | every report table: units in the header, an exact value, an interval as both bounds (`2.999999 – 3.000001`), an unknown one as `not evaluated` |
@@ -478,6 +484,25 @@ A logo as an image is inline SVG or a `data:` URI. The sink copies a
 template's literal text unchanged, so what else that text references or
 runs is its author's responsibility; the built-in template also carries a
 content security policy that lets a browser load nothing and run nothing.
+
+**Names.** `Options::names` says what people call the rules and objects. A
+rule's heading, the rules and categories tables and the headings of the
+report tables then show its name with the id beside it, and an object its
+kind, name, alias and id. Without names the page is as it was.
+
+```rust,ignore
+let names = axioval_ir::names::Names {
+    // As the ruleset states them, with their translations.
+    rules: axioval_ir::names::ruleset_names(&ruleset),
+    // As the model states them; a host may put better ones in their place.
+    objects: axioval_ifc::object_names(&session, session.project().objects().map(|o| &o.id)),
+};
+```
+
+A rule is named in `Options::locale` where its name has that language, else
+as its author states it without one. Names are escaped and never translated.
+The JSON report states ids only: a name is presentation. With several rulesets
+the host qualifies the rule ids by package, as the report does.
 
 **Never a pass by omission.** The status line counts not-evaluated
 outcomes and parts not run beside the findings. A host that left something

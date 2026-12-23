@@ -9,6 +9,8 @@ outcomes and report tables.
 - Fail closed: not-evaluated outcomes are rows of the `Findings` sheet,
   never left out, and an unknown table value is a shaded blank (with
   `not evaluated` as a number's exactness), never zero or an empty string.
+- `Options::names` adds the columns `rule name` and `name`; without any name
+  the columns are the ones before names, so a reader of them never breaks.
 - Never collapse an interval: both bounds are written as numbers and the
   exactness column says `bounded`. Numbers are numeric cells, never text.
 - Deterministic: the caller supplies the creation time, sheet names derive

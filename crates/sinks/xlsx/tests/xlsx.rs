@@ -4,6 +4,9 @@
 
 use std::io::{Cursor, Read as _};
 
+use axioval_ir::contract::LocalizedText;
+use axioval_ir::names::Names;
+use axioval_ir::wording::Locale;
 use axioval_ir::{
     ExternalId, Finding, NotEvaluated, NotEvaluatedReason, Object, ObjectId, Project,
     QuantityDimension, Report, ReportColumn, ReportTable, ReportValue, RuleId, Scope, Severity,
@@ -194,4 +197,124 @@ fn tables_sharing_a_name_are_told_apart_by_rule() {
         .unwrap(),
     ]);
     assert_eq!(names, ["walls takeoff", "doors takeoff", "findings (2)"]);
+}
+
+/// The texts of the cells of `row` in `sheet`, a blank one left out.
+fn row(bytes: &[u8], sheet: &str, row: u32) -> Vec<(String, String)> {
+    let strings = entry(bytes, "xl/sharedStrings.xml");
+    let strings: Vec<&str> = strings
+        .split("<si>")
+        .skip(1)
+        .map(|item| {
+            let text = &item[item.find("<t").unwrap()..];
+            &text[text.find('>').unwrap() + 1..text.find("</t>").unwrap()]
+        })
+        .collect();
+    let sheet = entry(bytes, sheet);
+    let start = sheet.find(&format!("<row r=\"{row}\"")).unwrap();
+    let cells = &sheet[start..start + sheet[start..].find("</row>").unwrap()];
+    cells
+        .split("<c r=\"")
+        .skip(1)
+        .filter_map(|cell| {
+            let index: usize = cell.split("<v>").nth(1)?.split('<').next()?.parse().ok()?;
+            let place = cell.split('"').next()?.trim_end_matches(char::is_numeric);
+            Some((place.to_owned(), strings[index].to_owned()))
+        })
+        .collect()
+}
+
+const FINDINGS: &str = "xl/worksheets/sheet1.xml";
+
+#[test]
+fn rules_and_objects_have_a_column_for_their_names() {
+    let bytes = |names: Names, locale| {
+        let options = Options {
+            names,
+            locale,
+            ..options()
+        };
+        export(&report(), &project(), &options).unwrap()
+    };
+    let names = Names {
+        rules: [(
+            "walls".to_owned(),
+            LocalizedText {
+                default: "Walls & <b>".to_owned(),
+                translations: [("de".to_owned(), "Wände & <b>".to_owned())].into(),
+            },
+        )]
+        .into(),
+        objects: [(wall(1), "door <1>".to_owned())].into(),
+    };
+    for (locale, walls, headings) in [
+        (
+            Locale::En,
+            "Walls &amp; &lt;b&gt;",
+            ["rule", "rule name", "kind", "name"],
+        ),
+        (
+            Locale::De,
+            "Wände &amp; &lt;b&gt;",
+            ["Regel", "Name der Regel", "Art", "Name"],
+        ),
+    ] {
+        let bytes = bytes(names.clone(), locale);
+        let has = |sheet: &str, line: u32, place: &str, text: &str| {
+            let cells = row(&bytes, sheet, line);
+            assert!(
+                cells.contains(&(place.to_owned(), text.to_owned())),
+                "{place}{line} {text}: {cells:?}"
+            );
+        };
+        for (place, heading) in ["C", "D", "H", "I"].into_iter().zip(headings) {
+            has(FINDINGS, 1, place, heading);
+        }
+        has(FINDINGS, 2, "C", "walls");
+        has(FINDINGS, 2, "D", walls);
+        has(FINDINGS, 2, "H", "IfcWall");
+        has(FINDINGS, 2, "I", "door &lt;1&gt;");
+        has(FINDINGS, 2, "J", "0000000000000000000001");
+        // The wall that was not evaluated has no name.
+        assert!(
+            !row(&bytes, FINDINGS, 3)
+                .iter()
+                .any(|(place, _)| place == "I")
+        );
+        has("xl/worksheets/sheet3.xml", 2, "C", headings[3]);
+        has("xl/worksheets/sheet3.xml", 3, "C", "door &lt;1&gt;");
+    }
+    // Without names the columns are the ones there were before names.
+    let bytes = bytes(Names::default(), Locale::En);
+    let headings: Vec<String> = row(&bytes, FINDINGS, 1)
+        .into_iter()
+        .map(|(_, heading)| heading)
+        .collect();
+    assert_eq!(
+        headings,
+        [
+            "outcome",
+            "id",
+            "rule",
+            "severity",
+            "reason",
+            "scope",
+            "kind",
+            "ifc-globalid",
+            "categories",
+            "message",
+            "related",
+            "storeys",
+            "spaces",
+            "location unresolved",
+            "decision",
+            "decided by",
+            "decided at",
+            "assigned to",
+            "due",
+            "priority",
+            "labels",
+            "since the decision",
+        ]
+    );
 }

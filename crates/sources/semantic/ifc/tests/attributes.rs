@@ -5,7 +5,7 @@ use axioval_engine::{
     EvidenceSession, PropertyRequest, PropertyResolution, PropertyResolutionError,
     PropertyResolutionServiceHandle,
 };
-use axioval_ifc::import_ifc_session;
+use axioval_ifc::{import_ifc_session, object_names};
 use axioval_ir::{ATTRIBUTE_SET, ObjectId, PropertyValue, SourceId, TYPE_ATTRIBUTE_SET};
 
 const DATA: &str = "\
@@ -145,4 +145,29 @@ fn property_sets_named_like_attributes_are_untouched() {
             .resolve(&request),
         Ok(PropertyResolution::Absent(_))
     ));
+}
+
+#[test]
+fn the_objects_are_called_by_their_names() {
+    let session = session();
+    let names = object_names(
+        &session,
+        session.project().objects().map(|object| &object.id),
+    );
+    let called: Vec<(&str, &str)> = names
+        .iter()
+        .map(|(object, name)| (object.local_id.as_str(), name.as_str()))
+        .collect();
+    // #10 states no name.
+    assert_eq!(
+        called,
+        [
+            ("#1", "101"),
+            ("#2", "OFFICE"),
+            ("#4", "EG"),
+            ("#5", "W1"),
+            ("#6", "WT-A"),
+            ("#7", "WT-B"),
+        ]
+    );
 }

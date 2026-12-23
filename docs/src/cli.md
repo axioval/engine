@@ -774,7 +774,10 @@ models, rule packages and BCF issues; see [ICDD containers](#icdd-containers).
 `--xlsx` also writes a spreadsheet workbook (see
 [Spreadsheets](./sinks.md#spreadsheets)): a `Findings` sheet listing every
 finding and then every not-evaluated outcome, and one sheet per report
-table, such as each [takeoff](./capabilities.md#information-takeoff). A
+table, such as each [takeoff](./capabilities.md#information-takeoff). Rules
+and objects have a column for their names beside the one for their ids, a
+rule's as its ruleset states it (in the language of `--locale` where it has
+it), an object's as the model does. A
 table's numbers are numeric cells in the unit its header names
 (`sum_footprint lower [m²]`), an interval is its two bounds, and an
 `exactness` column beside each number says `exact`, `bounded` or `not
@@ -789,7 +792,8 @@ status, the sources, the rulesets with their versions and the supplied
 files with their SHA-256,
 then the summary, rules, categories, findings with their objects,
 evidence, locations and decisions, not-evaluated outcomes, stale decisions and report
-tables. Its style is inline and it references nothing outside itself, laid
+tables. Rules and objects are called by the same names as in the workbook,
+beside their ids. The style is inline and the page references nothing outside itself, laid
 out for print, so a browser's print dialog (or a headless browser's print
 to PDF) makes it a PDF. `--html-template` renders through a template file
 instead of the built-in one: HTML with placeholders such as `{{summary}}`,

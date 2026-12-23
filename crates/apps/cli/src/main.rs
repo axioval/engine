@@ -63,7 +63,8 @@ use axioval::{
     ir::{
         DateTime, Decision, DecisionComment, DecisionStatus, Decisions, DefinitionPackage,
         Discipline, FindingId, ObjectId, Project, Report, RuleSetPackage, SourceId,
-        contract::SourceField,
+        contract::{LocalizedText, SourceField},
+        names::{Names, ruleset_names},
     },
     xlsx,
 };
@@ -1529,6 +1530,7 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
         })
         .transpose()?;
     ran.parts.add_models(&args.output.icdd, None, bytes);
+    ran.name_objects(&args.output, &[&session], &output.report);
     emit(
         &output,
         session.project(),
@@ -2114,29 +2116,47 @@ fn relation_records(unknown: Vec<axioval::engine::UnknownRelationObject>) -> Vec
         .collect()
 }
 
-/// The BCF labels of every rule: folder path and tags, keyed by rule id as
-/// the report names it, qualified by package when several rulesets run.
-fn rule_labels(rulesets: &[RuleSetPackage]) -> BTreeMap<String, Vec<String>> {
+/// What `of` says of the rules of each ruleset, keyed by rule id as the
+/// report names it, qualified by package when several rulesets run.
+fn by_rule<T>(
+    rulesets: &[RuleSetPackage],
+    of: impl Fn(&RuleSetPackage) -> BTreeMap<String, T>,
+) -> BTreeMap<String, T> {
     let qualify = rulesets.len() > 1;
-    let mut labels = BTreeMap::new();
+    let mut found = BTreeMap::new();
     for ruleset in rulesets {
-        for (rule, own) in bcf::ruleset_labels(ruleset) {
+        for (rule, own) in of(ruleset) {
             let rule = if qualify {
                 format!("{}{QUALIFIED_RULE_SEPARATOR}{rule}", ruleset.package.id)
             } else {
                 rule
             };
-            labels.insert(rule, own);
+            found.insert(rule, own);
         }
     }
-    labels
+    found
+}
+
+/// The names of the rules of `rulesets`. Those translated from an IDS
+/// document (`worded`) are this program's words, so they are named in the
+/// language asked for.
+fn rule_names(rulesets: &[RuleSetPackage], worded: bool) -> BTreeMap<String, LocalizedText> {
+    let mut names = by_rule(rulesets, ruleset_names);
+    if worded {
+        for name in names.values_mut() {
+            name.default = wordings::said(std::mem::take(&mut name.default));
+        }
+    }
+    names
 }
 
 /// What the outputs say of the rulesets a run took.
 #[derive(Default)]
 pub(crate) struct Ran {
-    /// The BCF labels of every rule (see [`rule_labels`]).
+    /// The BCF labels of every rule: folder path and tags.
     labels: BTreeMap<String, Vec<String>>,
+    /// What the rules and objects are called, for `--html` and `--xlsx`.
+    names: Names,
     /// The rulesets the HTML cover lists.
     rulesets: Vec<html::Input>,
     /// What an ICDD container holds beside the result; empty without one.
@@ -2146,6 +2166,30 @@ pub(crate) struct Ran {
 }
 
 impl Ran {
+    /// Reads what the models of `sessions` call the objects `report` was
+    /// computed over, where an output shows them.
+    pub(crate) fn name_objects(
+        &mut self,
+        args: &OutputArgs,
+        sessions: &[&EvidenceSession],
+        report: &Report,
+    ) {
+        if args.html.is_none() && args.xlsx.is_none() {
+            return;
+        }
+        for session in sessions {
+            // A resource, such as a material, is in no project.
+            let resources = report.resources.iter().filter(|resource| {
+                let source = &resource.id.source;
+                session.snapshots().any(|held| held.source() == source)
+            });
+            let objects = session.project().objects().chain(resources);
+            self.names
+                .objects
+                .extend(ifc::object_names(session, objects.map(|object| &object.id)));
+        }
+    }
+
     /// Adds the meshes of `report` a binary file is to hold; what snapshots
     /// are drawn from stays in it.
     pub(crate) fn keep_meshes(&mut self, args: &OutputArgs, report: &mut geometry::GeometryReport) {
@@ -2163,7 +2207,11 @@ impl Ran {
         rulesets: &[RuleSetPackage],
     ) -> Result<Self, Box<dyn Error>> {
         Ok(Self {
-            labels: rule_labels(rulesets),
+            labels: by_rule(rulesets, bcf::ruleset_labels),
+            names: Names {
+                rules: rule_names(rulesets, args.ids.is_some()),
+                ..Names::default()
+            },
             rulesets: rulesets
                 .iter()
                 .filter(|_| args.ids.is_none())
@@ -2361,7 +2409,7 @@ pub(crate) fn emit(
     args: &OutputArgs,
 ) -> Result<(), Box<dyn Error>> {
     let json = serde_json::to_string_pretty(output)? + "\n";
-    let documents = documents(output, project, ran.rulesets, args)?;
+    let documents = documents(output, project, (ran.rulesets, &ran.names), args)?;
     let binary = args.binary.build(output, ran.meshes)?;
     let archive = args
         .writes_issues()
@@ -2432,13 +2480,14 @@ type Document = (PathBuf, Vec<u8>);
 fn documents(
     output: &CheckOutput,
     project: &Project,
-    rulesets: Vec<html::Input>,
+    (rulesets, names): (Vec<html::Input>, &Names),
     args: &OutputArgs,
 ) -> Result<Vec<Document>, Box<dyn Error>> {
     let mut documents = Vec::new();
     if let Some(path) = &args.xlsx {
         let options = xlsx::Options {
             external_id_scheme: Some(bcf::IFC_GLOBAL_ID_SCHEME.to_owned()),
+            names: names.clone(),
             locale: args.wording.language(),
             ..xlsx::Options::new(i64::try_from(epoch_seconds()?)?)
         };
@@ -2459,6 +2508,7 @@ fn documents(
                 (_, title) => title.to_owned(),
             },
             external_id_scheme: Some(bcf::IFC_GLOBAL_ID_SCHEME.to_owned()),
+            names: names.clone(),
             inputs: html_inputs(output, rulesets),
             not_run: html_not_run(output),
             locale: args.wording.language(),

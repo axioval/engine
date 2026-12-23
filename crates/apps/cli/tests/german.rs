@@ -531,12 +531,24 @@ fn translated_names(directory: &Path, arguments: &[String], model: &Path) -> Res
         let _ = std::fs::remove_dir_all(directory);
         std::fs::create_dir_all(directory).unwrap();
         std::fs::write(directory.join("model.ifc"), renamed(&source, word)).unwrap();
-        let check = ["check", "--locale", "de", "--model", "model.ifc"];
+        let check = [
+            "check",
+            "--locale",
+            "de",
+            "--model",
+            "model.ifc",
+            "--html",
+            "a.html",
+        ];
         let output = axioval(directory, &[&check[..], &arguments].concat());
         let mut texts = Vec::new();
         // Nothing where an audit refused the IDS document.
         if output.status.code() != Some(1) {
             translations(&serde_json::from_slice(&output.stdout).unwrap(), &mut texts);
+            // What the page calls the rules and objects.
+            let html = std::fs::read_to_string(directory.join("a.html")).unwrap();
+            let names = html.split("<bdi class=\"name\">").skip(1);
+            texts.extend(names.map(|name| name.split("</bdi>").next().unwrap().to_owned()));
         }
         texts
     });

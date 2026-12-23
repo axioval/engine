@@ -253,6 +253,7 @@ pub fn compare(mut args: CompareArgs) -> Result<Outcome, Box<dyn Error>> {
     for (side, models) in [("base", base_bytes), ("revised", revised_bytes)] {
         ran.parts.add_models(&args.output.icdd, Some(side), models);
     }
+    ran.name_objects(&args.output, &[&base, &revised], &output.report);
     emit(&output, &project, (bounds, bodies), ran, &args.output)?;
     Ok(Outcome::of(&output.report))
 }

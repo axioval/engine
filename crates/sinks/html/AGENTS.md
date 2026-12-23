@@ -23,6 +23,10 @@ Self-contained HTML reports of a check run, rendered from a template.
   Superseded objects are listed under the not-evaluated outcomes.
 - Every word the sink writes is in `src/labels.rs`, so a translation
   touches nothing else. Never inline a label in the rendering code.
+- Names are the host's words too (`Options::names`): escape them, never
+  translate them, always show the id beside one, and write the same bytes as
+  before without any. The style sheet is part of those bytes: a name is a
+  `<bdi>`, which needs no rule of its own.
 - Inputs and digests are the host's words (`Options::inputs`); never
   compute a digest here.
 - Deterministic: the caller supplies the date; never read the clock.

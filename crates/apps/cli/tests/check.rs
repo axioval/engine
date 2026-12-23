@@ -152,7 +152,10 @@ fn a_finding_exits_3_and_is_written_as_json_and_bcf() {
 #[test]
 fn a_finding_is_written_as_an_html_report_from_a_template() {
     let case = Case::new("html-report");
-    let model = ifc("0000000000000000000002", false);
+    let model = ifc("0000000000000000000002", false).replace(
+        "('0000000000000000000002',$,$",
+        "('0000000000000000000002',$,'Wall <W-2>'",
+    );
     let page = case.path("report.html");
     let output = case.check(
         &model,
@@ -170,12 +173,15 @@ fn a_finding_is_written_as_an_html_report_from_a_template() {
     assert!(html.contains("<title>Walls &lt;A&gt;</title>"), "{html}");
     assert!(html.contains("2026-09-26T10:00:00Z"), "{html}");
     assert!(html.contains("Not passed: 1 finding(s)"), "{html}");
+    // The rule and the wall by their names beside their ids.
     assert!(
-        html.contains("<code>wall-reference-required</code>"),
+        html.contains("Rule <bdi class=\"name\">Walls require a reference</bdi> <code class=\"muted\">wall-reference-required</code>"),
         "{html}"
     );
     assert!(
-        html.contains("<code>0000000000000000000002</code>"),
+        html.contains(
+            "<bdi class=\"name\">Wall &lt;W-2&gt;</bdi> <code>0000000000000000000002</code>"
+        ),
         "{html}"
     );
     for external in ["http://", "https://", "<script", "<link"] {
@@ -25122,14 +25128,14 @@ fn two_takeoff_tables_are_written_as_a_workbook_of_three_sheets() {
     }
     let strings = zip_entry(&bytes, "xl/sharedStrings.xml");
     assert!(strings.contains("sum_footprint lower [m²]"), "{strings}");
-    // Row 3 is storey EG: scope, kind, GlobalId, storey, then the count's
+    // Row 3 is storey EG: scope, kind, name, GlobalId, storey, then the count's
     // bounds as numbers and the footprint's.
     let takeoff = zip_entry(&bytes, "xl/worksheets/sheet3.xml");
-    assert!(takeoff.contains("<c r=\"E3\"><v>1</v></c>"), "{takeoff}");
-    assert!(takeoff.contains("<c r=\"H3\"><v>"), "{takeoff}");
+    assert!(takeoff.contains("<c r=\"F3\"><v>1</v></c>"), "{takeoff}");
     assert!(takeoff.contains("<c r=\"I3\"><v>"), "{takeoff}");
+    assert!(takeoff.contains("<c r=\"J3\"><v>"), "{takeoff}");
     let count = zip_entry(&bytes, "xl/worksheets/sheet2.xml");
-    assert!(count.contains("<c r=\"E3\"><v>1</v></c>"), "{count}");
+    assert!(count.contains("<c r=\"F3\"><v>1</v></c>"), "{count}");
     // Created at SOURCE_DATE_EPOCH: a second run writes the same bytes.
     assert_eq!(run().status.code(), Some(0));
     assert_eq!(std::fs::read(&workbook).unwrap(), bytes);

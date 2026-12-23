@@ -38,6 +38,7 @@ mod library;
 mod materials;
 mod measure;
 mod metadata;
+mod names;
 mod network;
 mod relationships;
 mod release;
@@ -57,6 +58,7 @@ pub use integrity::{
     ABSENT_REQUIRED_END, CONTAINED_TWICE, DUPLICATE_GLOBAL_ID, INVALID_GLOBAL_ID,
     MALFORMED_RELATIONSHIP, REAL_WITHOUT_DECIMAL_POINT, ZONE_MEMBER_NOT_SPATIAL,
 };
+pub use names::object_names;
 pub use release::{IFC2X3_TYPE_SYSTEM, IFC4_TYPE_SYSTEM, IFC4X3_TYPE_SYSTEM};
 pub use step::read_ifc_step;
 pub use xml::{IFC_XML_EXTENSION, import_ifc_xml_session, is_ifc_xml, read_ifc_xml};

@@ -70,6 +70,16 @@ All notable changes are documented here. This project follows Semantic Versionin
   rule is told from a stuck one. New for hosts:
   `Runtime::with_subject_observer` and `progress::subject`
   ([#515](https://github.com/axioval/engine/issues/515)).
+- HTML and spreadsheet reports call rules and objects by their names, with
+  the ids beside them. `axioval check` takes a rule's name from its ruleset,
+  in the language of `--locale` where it has that language, and an object's
+  from the model; `compare` names the objects. The workbook gains the
+  columns `rule name` and `name`. For hosts: `axioval_ir::names::Names` in
+  the new `names` option of both sinks, `ruleset_names` and
+  `axioval_ifc::object_names`; without names both write the same bytes as
+  before, and the JSON report is unchanged. **Breaking:** struct literals of
+  the sinks' `Options` name `names`
+  ([#570](https://github.com/axioval/engine/issues/570)).
 - An object added to a revision or deleted from it no longer has every
   placement, clearance and circulation search measured again, only
   those it is near ([#549](https://github.com/axioval/engine/issues/549)).

@@ -12,9 +12,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use axioval_engine::{
-    CandidatePair, CapabilityEvaluation, CompiledRule, GeometryFidelity, NotEvaluatedReason,
-    ObjectBounds, ProximityError, ProximityProjection, ProximityServiceHandle, RuleContext,
-    projected_candidate_pairs,
+    Bounds3, CandidatePair, CapabilityEvaluation, CompiledRule, GeometryFidelity,
+    NotEvaluatedReason, ObjectBounds, ProximityError, ProximityProjection, ProximityServiceHandle,
+    RuleContext, projected_candidate_pairs,
 };
 use axioval_ir::contract::{ParameterValue, Selector};
 use axioval_ir::{Object, ObjectId, Severity};
@@ -52,6 +52,9 @@ pub(crate) struct Prepared<'a> {
     pub(crate) counterparts: BTreeSet<ObjectId>,
     /// Selected counterparts whose extent could not be read.
     pub(crate) unmeasurable_counterparts: BTreeSet<ObjectId>,
+    /// Of those, the ones a certified box places, with the subjects whose
+    /// boxes it may come within the margin of; the rest may be anywhere.
+    pub(crate) placed: BTreeMap<ObjectId, BTreeSet<ObjectId>>,
     pub(crate) pairs: Vec<CandidatePair>,
     pub(crate) unevaluated: Unevaluated,
 }
@@ -251,6 +254,19 @@ pub(crate) fn prepare_among<'a>(
         }
     }
 
+    let placed = placed(
+        service,
+        subjects
+            .iter()
+            .filter_map(|object| bounds.get(&object.id))
+            .collect(),
+        counterparts
+            .iter()
+            .map(|object| &object.id)
+            .filter(|object| unmeasurable.contains(*object))
+            .collect(),
+        (margin, projection),
+    );
     let group = |objects: &[&Object]| -> Vec<ObjectBounds> {
         objects
             .iter()
@@ -293,9 +309,49 @@ pub(crate) fn prepare_among<'a>(
             .filter(|object| unmeasurable.contains(&object.id))
             .map(|object| object.id.clone())
             .collect(),
+        placed,
         pairs,
         unevaluated,
     })
+}
+
+/// Which of `subjects` each of the `unmeasured` counterparts may come within
+/// `margin` of, for those the service places in certified boxes (#569): the
+/// broad phase over its boxes, as over a measured body's. The body lies in
+/// their union, so it is farther than the margin from every other subject. A
+/// counterpart without a box, or a search that fails, is left out: it may be
+/// anywhere.
+fn placed(
+    service: &ProximityServiceHandle,
+    subjects: Vec<&ObjectBounds>,
+    unmeasured: BTreeSet<&ObjectId>,
+    (margin, projection): (f64, ProximityProjection),
+) -> BTreeMap<ObjectId, BTreeSet<ObjectId>> {
+    let mut by_id: BTreeMap<&ObjectId, ObjectBounds> = BTreeMap::new();
+    for subject in subjects {
+        by_id.insert(subject.object(), subject.clone());
+    }
+    let subjects: Vec<ObjectBounds> = by_id.into_values().collect();
+    let mut placed = BTreeMap::new();
+    for counterpart in unmeasured {
+        let Ok(boxes) = service.enclosing_boxes(counterpart) else {
+            continue;
+        };
+        let near = |bounds: Bounds3| {
+            let bounds =
+                ObjectBounds::try_new(counterpart.clone(), bounds, GeometryFidelity::Exact);
+            projected_candidate_pairs(&subjects, &[bounds.ok()?], projection, margin).ok()
+        };
+        let reached: Option<Vec<_>> = boxes.into_iter().map(near).collect();
+        if let Some(reached) = reached {
+            let subjects = reached.into_iter().flatten();
+            placed.insert(
+                counterpart.clone(),
+                subjects.map(|pair| pair.subject().clone()).collect(),
+            );
+        }
+    }
+    placed
 }
 
 /// Human-readable suffix for measurements on tessellated geometry.

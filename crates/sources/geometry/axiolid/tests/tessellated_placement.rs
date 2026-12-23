@@ -726,6 +726,56 @@ fn an_unmeasured_obstacle_is_a_possible_obstacle_within_its_enclosure() {
     }));
 }
 
+/// A whole that could not be composed lies within its parts' bodies and the
+/// enclosures of those unmeasured (#569): it is a possible obstacle there and
+/// nowhere else, though its box fills the room. A part with neither, or an
+/// open one, leaves it without an enclosure.
+#[test]
+fn an_unmeasured_whole_is_a_possible_obstacle_within_its_parts() {
+    // Two layers along two walls of a 3 m room, the second cut by an opening
+    // nobody could subtract.
+    let west = || prisms(&[rect(0.0, 0.2, 0.0, 3.0)], 0.0, 3.0);
+    let south = |thick: f64| prisms(&[rect(0.0, 3.0, 0.0, thick)], 0.0, 3.0);
+    let parts = [id("west"), id("south"), id("opening")];
+    let of_parts = |g: AxiolidGeometry, thick: f64| {
+        g.with_mesh(id("west"), west())
+            .with_no_body(id("opening"))
+            .with_unmeasured(id("south"), "refused")
+            .with_unmeasured_enclosure(id("south"), south(thick), Some(0.001), None)
+    };
+    let whole = |side: f64, thick: f64| {
+        room_with(side, |g| {
+            let g = of_parts(g, thick).with_unmeasured(id("whole"), "its part is unmeasured");
+            let (mesh, deviation) = g.parts_enclosure(&parts).expect("both parts are bounded");
+            assert_eq!(deviation, Some(0.001));
+            g.with_unmeasured_enclosure(id("whole"), mesh, deviation, None)
+        })
+    };
+    let square = || rectangle(1.0, 1.0, Some((1.0, 0.0)));
+    let locator = found(place(whole(3.0, 0.2), "room", square(), &["whole"]));
+    assert!(
+        locator.contains(":bounded-not-measured=cad:model/whole"),
+        "{locator}"
+    );
+    // A second layer that may fill all but half a metre leaves it open.
+    let why = bounded(place(whole(3.0, 2.5), "room", square(), &["whole"]));
+    assert!(why.contains("cad:model/whole"), "{why}");
+
+    let geometry = of_parts(AxiolidGeometry::new(), 0.2);
+    assert_eq!(
+        geometry.parts_enclosure(&[id("west"), id("opening")]),
+        Some((west(), None))
+    );
+    assert_eq!(geometry.parts_enclosure(&[id("opening")]), None);
+    assert_eq!(geometry.parts_enclosure(&[id("west"), id("nobody")]), None);
+    let bare = geometry
+        .clone()
+        .with_unmeasured(id("bare"), "nothing known");
+    assert_eq!(bare.parts_enclosure(&[id("west"), id("bare")]), None);
+    let open = geometry.with_mesh(id("tray"), open_box(0.1, 0.7, 0.1, 0.8, 0.0, 0.9));
+    assert_eq!(open.parts_enclosure(&[id("west"), id("tray")]), None);
+}
+
 /// An unmeasured obstacle nothing bounds is reported before any band
 /// footprint is built, so another obstacle whose band the overlay refuses
 /// cannot mask it.

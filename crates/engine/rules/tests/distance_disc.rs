@@ -26,9 +26,12 @@ const CAPABILITY: &str = "axioval:capability.distance";
 /// same distances; a missing radius is the template's alone.
 static HELD: common::Held = common::Held(&Distance, &axioval_rules::reference::Distance);
 
-/// Plan boxes per object, their distance to a point measured exactly.
+type PlanBox = ([f64; 2], [f64; 2]);
+
+/// Plan boxes per object, their distance to a point measured exactly; and
+/// those that surely hold an object that is not measured.
 #[derive(Default)]
-struct Boxes(BTreeMap<String, ([f64; 2], [f64; 2])>);
+struct Boxes(BTreeMap<String, PlanBox>, BTreeMap<String, Vec<PlanBox>>);
 
 impl ProximityService for Boxes {
     fn bounds(&self, object: &ObjectId) -> Result<ObjectBounds, ProximityError> {
@@ -41,6 +44,16 @@ impl ProximityService for Boxes {
             Bounds3::try_new([low[0], low[1], 0.0], [high[0], high[1], 1.0])?,
             GeometryFidelity::Exact,
         )
+    }
+
+    fn enclosing_boxes(&self, object: &ObjectId) -> Result<Vec<Bounds3>, ProximityError> {
+        match self.1.get(&object.local_id) {
+            Some(boxes) => boxes
+                .iter()
+                .map(|(low, high)| Bounds3::try_new([low[0], low[1], 0.0], [high[0], high[1], 1.0]))
+                .collect(),
+            None => Ok(vec![self.bounds(object)?.enclosing()]),
+        }
     }
 
     fn measure_proximity(&self, _: &ProximityRequest) -> Result<ProximityEvidence, ProximityError> {
@@ -110,11 +123,14 @@ fn site() -> (Model, Doors, Boxes) {
             1.0,
             None,
         );
-    let boxes = Boxes(BTreeMap::from([
-        ("near".to_owned(), ([12.0, -1.0], [14.0, 1.0])),
-        ("under".to_owned(), ([4.0, -1.0], [6.0, 1.0])),
-        ("far".to_owned(), ([90.0, -1.0], [91.0, 1.0])),
-    ]));
+    let boxes = Boxes(
+        BTreeMap::from([
+            ("near".to_owned(), ([12.0, -1.0], [14.0, 1.0])),
+            ("under".to_owned(), ([4.0, -1.0], [6.0, 1.0])),
+            ("far".to_owned(), ([90.0, -1.0], [91.0, 1.0])),
+        ]),
+        BTreeMap::new(),
+    );
     (model, frames, boxes)
 }
 
@@ -124,13 +140,21 @@ fn run_with(
     counterparts: &str,
     parameters: Vec<(&str, ParameterValue)>,
 ) -> CapabilityEvaluation {
+    run_in(site(), capability, (subjects, counterparts), parameters)
+}
+
+fn run_in(
+    (model, frames, boxes): (Model, Doors, Boxes),
+    capability: &dyn RuleCapability,
+    (subjects, counterparts): (&str, &str),
+    parameters: Vec<(&str, ParameterValue)>,
+) -> CapabilityEvaluation {
     let mut all = vec![
         ("counterparts", selector(kind(counterparts))),
         ("projection", string("horizontal")),
         ("mode", string("none_closer_than")),
     ];
     all.extend(parameters);
-    let (model, frames, boxes) = site();
     let (proximity, frames) = (Arc::new(boxes), frames.handle());
     model.evaluate_measured(
         capability,
@@ -197,6 +221,37 @@ fn containers_keep_clear_of_the_circle_a_jib_sweeps() {
             .contains("/under at horizontal distance 0.0000 m"),
         "{found:?}"
     );
+}
+
+/// A shed that cannot be measured leaves the crane open only where a box it
+/// surely lies in comes within the minimum of the jib's circle (#569).
+#[test]
+fn an_unmeasured_body_matters_to_a_disc_only_where_its_box_reaches() {
+    let (reached, clear) = (([11.0, -1.0], [12.0, 1.0]), ([30.0, -30.0], [31.0, -29.0]));
+    for (boxes, open) in [
+        (Some(vec![clear]), false),
+        (Some(vec![reached]), true),
+        (Some(vec![clear, reached]), true),
+        (None, true),
+    ] {
+        let (model, frames, mut plan) = site();
+        if let Some(boxes) = boxes.clone() {
+            plan.1.insert("shed".into(), boxes);
+        }
+        let outcome = run_in(
+            (model.object("shed", "shed"), frames, plan),
+            &HELD,
+            ("crane", "shed"),
+            at_least(2.5, disc("subject")),
+        );
+        assert!(findings(&outcome).is_empty(), "{outcome:#?}");
+        let left: Vec<String> = unevaluated(&outcome)
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+        assert_eq!(left.contains(&"a".to_owned()), open, "{boxes:?}: {left:?}");
+        assert!(left.contains(&"shed".to_owned()), "{left:?}");
+    }
 }
 
 #[test]

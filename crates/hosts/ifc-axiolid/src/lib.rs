@@ -2306,14 +2306,15 @@ impl Composer<'_> {
             }
         }
         if let Some(reason) = self.openings.refused.get(whole).cloned() {
-            // Cutting only takes material away, so its parts' boxes still
-            // bound it.
+            // Cutting only takes material away, so its parts' boxes and
+            // bodies still bound it.
             let bound = self.geometry.parts_bounds(&parts);
             self.unmeasured(
                 whole,
                 message!("no body representation of its own, and {reason}", reason),
                 bound,
             );
+            self.enclose(whole, &parts);
             return;
         }
         match self.geometry.compose(&parts) {
@@ -2362,7 +2363,18 @@ impl Composer<'_> {
                     message!("no body representation of its own, and {error}", error),
                     bound,
                 );
+                self.enclose(whole, &parts);
             }
+        }
+    }
+
+    /// Encloses `whole`, unmeasured, in its parts' bodies, those before an
+    /// opening that could not be subtracted included (#569).
+    fn enclose(&mut self, whole: &ObjectId, parts: &[ObjectId]) {
+        if let Some((mesh, deviation)) = self.geometry.parts_enclosure(parts) {
+            let geometry = std::mem::take(&mut self.geometry);
+            self.geometry =
+                geometry.with_unmeasured_enclosure(whole.clone(), mesh, deviation, None);
         }
     }
 

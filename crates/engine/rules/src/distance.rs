@@ -69,8 +69,8 @@ use std::sync::LazyLock;
 
 use axioval_engine::template::Template;
 use axioval_engine::{
-    CandidatePair, CapabilityEvaluation, CompiledRule, ConvexPlanRegion, CounterpartSurface,
-    GeometryFidelity, LineDistanceRequest, LineProjection, NotEvaluatedReason,
+    Bounds3, CandidatePair, CapabilityEvaluation, CompiledRule, ConvexPlanRegion,
+    CounterpartSurface, GeometryFidelity, LineDistanceRequest, LineProjection, NotEvaluatedReason,
     ObjectFrameServiceHandle, ParameterDescriptor, ParameterType, PointBox,
     ProjectedDistanceEvidence, ProximityProjection, ProximityRequest, ProximityServiceHandle,
     RegionDistanceRequest, RuleCapability, RuleContext, SubjectSurface, VerticalDirection,
@@ -1077,6 +1077,7 @@ pub(crate) struct Bodies {
     unmeasurable_subjects: BTreeSet<ObjectId>,
     counterparts: BTreeSet<ObjectId>,
     unmeasurable_counterparts: BTreeSet<ObjectId>,
+    placed: BTreeMap<ObjectId, BTreeSet<ObjectId>>,
     pairs: Vec<CandidatePair>,
     unevaluated: Unevaluated,
 }
@@ -1089,6 +1090,7 @@ impl From<Prepared<'_>> for Bodies {
             unmeasurable_subjects: prepared.unmeasurable_subjects,
             counterparts: prepared.counterparts,
             unmeasurable_counterparts: prepared.unmeasurable_counterparts,
+            placed: prepared.placed,
             pairs: prepared.pairs,
             unevaluated: prepared.unevaluated,
         }
@@ -1096,16 +1098,19 @@ impl From<Prepared<'_>> for Bodies {
 }
 
 /// The counterparts whose extent could not be read, as candidates of
-/// `subject`, in scope or undecided.
+/// `subject`, in scope or undecided, but for those `beyond` tells surely
+/// farther than the margin, where no counterpart matters (#569). A box only
+/// rules one out: within reach it is no less undecided, whatever it holds.
 fn unmeasurable(
     counterparts: &BTreeSet<ObjectId>,
+    beyond: impl Fn(&ObjectId) -> bool,
     scope: &mut Scope<'_, '_>,
     subject: &ObjectId,
     subject_containers: &BTreeSet<ObjectId>,
 ) -> Vec<Candidate> {
     counterparts
         .iter()
-        .filter(|counterpart| *counterpart != subject)
+        .filter(|counterpart| *counterpart != subject && !beyond(counterpart))
         .filter_map(|counterpart| {
             let in_scope = scope.shares(subject_containers, counterpart);
             (in_scope != Ok(false)).then(|| Candidate {
@@ -1169,6 +1174,11 @@ impl Bodies {
         }
         let unmeasurable = unmeasurable(
             &self.unmeasurable_counterparts,
+            |counterpart| {
+                self.placed
+                    .get(counterpart)
+                    .is_some_and(|subjects| !subjects.contains(subject))
+            },
             scope,
             subject,
             subject_containers,
@@ -1272,6 +1282,9 @@ impl Extent {
     }
 }
 
+/// A box in plan, its lowest and highest corner.
+type PlanBox = ([f64; 2], [f64; 2]);
+
 /// Subjects and counterparts measured by door swings or discs on at least
 /// one side, with their extents read.
 pub(crate) struct Swings {
@@ -1284,6 +1297,9 @@ pub(crate) struct Swings {
     counterparts: Vec<ObjectId>,
     extents: BTreeMap<(ObjectId, Side), Extent>,
     unmeasurable_counterparts: BTreeSet<ObjectId>,
+    /// The plan boxes that surely hold those of them measured by a body the
+    /// service places; the rest may be anywhere.
+    placed: BTreeMap<ObjectId, Vec<PlanBox>>,
     unevaluated: Unevaluated,
     margin: f64,
     sides: (Side, Side),
@@ -1369,6 +1385,20 @@ impl Swings {
         // failed only there; one failing as a counterpart is unmeasurable.
         kept.1
             .retain(|object| !unmeasurable_counterparts.contains(object));
+        let placed = match (&declared.sides.1, proximity) {
+            (Side::Body, Some(service)) => unmeasurable_counterparts
+                .iter()
+                .filter_map(|object| {
+                    let boxes = service.enclosing_boxes(object).ok()?;
+                    let plan = |bounds: Bounds3| {
+                        let (min, max) = (bounds.min(), bounds.max());
+                        ([min[0], min[1]], [max[0], max[1]])
+                    };
+                    Some((object.clone(), boxes.into_iter().map(plan).collect()))
+                })
+                .collect(),
+            _ => BTreeMap::new(),
+        };
         // A subject whose extent was read once, kept, is measurable.
         kept.0
             .retain(|object| !unmeasurable_subjects.contains(object));
@@ -1380,6 +1410,7 @@ impl Swings {
             counterparts: kept.1,
             extents,
             unmeasurable_counterparts,
+            placed,
             unevaluated,
             margin: declared.margin(),
             sides: declared.sides.clone(),
@@ -1565,6 +1596,12 @@ impl Swings {
         }
         let unmeasurable = unmeasurable(
             &self.unmeasurable_counterparts,
+            |counterpart| {
+                from.zip(self.placed.get(counterpart))
+                    .is_some_and(|(from, boxes)| {
+                        boxes.iter().all(|to| box_gap(from, *to) > self.margin)
+                    })
+            },
             scope,
             subject,
             subject_containers,

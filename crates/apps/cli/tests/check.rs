@@ -3304,6 +3304,94 @@ fn with_geometry_a_whole_whose_opening_cannot_be_decided_is_unmeasured_naming_it
     );
 }
 
+/// A wall left unmeasured by one layer leaves only what its layers can reach
+/// open (#569): a pipe eight metres off keeps its distance, though the wall is
+/// no less unmeasured; one beside it is not evaluated, nor is any for a
+/// maximum the wall may satisfy.
+#[test]
+fn with_geometry_an_unmeasured_wall_leaves_open_only_what_its_layers_reach() {
+    let case = Case::new("geometry-unmeasured-wall-reach");
+    let pipe = "IFCPIPESEGMENT('GID',$,$,$,$,PL,REP,$,$)";
+    // Layer #19 stands wholly within the doorway: no body is left of it.
+    let model = [
+        (
+            "#15=IFCRECTANGLEPROFILEDEF(.AREA.,$,#14,4.00,0.10)",
+            "#15=IFCRECTANGLEPROFILEDEF(.AREA.,$,#14,0.20,0.10)".to_owned(),
+        ),
+        (
+            "#16=IFCEXTRUDEDAREASOLID(#15,#2,#4,3.00)",
+            "#16=IFCEXTRUDEDAREASOLID(#15,#2,#4,1.00)".to_owned(),
+        ),
+        (
+            "#10=IFCCARTESIANPOINT((0.,0.,0.00))",
+            "#10=IFCCARTESIANPOINT((0.,0.,0.50))".to_owned(),
+        ),
+        (
+            "#100=IFCWALL",
+            format!(
+                "{}{}#100=IFCWALL",
+                placed_box(110, [12.0, 0.0, 1.0], [0.2, 1.0, 0.2], pipe),
+                placed_box(120, [4.3, 0.0, 1.0], [0.2, 1.0, 0.2], pipe),
+            ),
+        ),
+    ]
+    .iter()
+    .fold(
+        voided_layered_wall(false, DOOR_OPENING),
+        |model, (written, instead)| {
+            assert_eq!(model.matches(written).count(), 1, "{written}");
+            model.replace(written, instead)
+        },
+    );
+    let open = |bound: (&str, f64)| {
+        let (output, result) = case.geometry_rule(
+            &model,
+            &[("pipe", "IfcPipeSegment"), ("wall", "IfcWall")],
+            "axioval:capability.distance",
+            &registry_signature("axioval:capability.distance"),
+            entity("pipe"),
+            json!({
+                "counterparts": {"type": "selector", "value": entity("wall")},
+                bound.0: {"type": "number", "value": bound.1},
+            }),
+        );
+        assert!(
+            finding_messages(&result)
+                .iter()
+                .all(|(id, _)| id == "#119" && bound.0 == "maximum_metres"),
+            "{}{result:#}",
+            stderr(&output)
+        );
+        let open: std::collections::BTreeSet<String> = result["report"]["not_evaluated"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|outcome| {
+                outcome["object_id"]["local_id"]
+                    .as_str()
+                    .unwrap()
+                    .to_owned()
+            })
+            .collect();
+        (open, finding_messages(&result).len())
+    };
+    let ids = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect();
+    // Pipe #129 lies 0.2 m beside the wall, #49 and #59 in it.
+    assert_eq!(
+        open(("minimum_metres", 0.5)),
+        (ids(&["#100", "#49", "#59", "#129"]), 0)
+    );
+    assert_eq!(
+        open(("minimum_metres", 0.1)),
+        (ids(&["#100", "#49", "#59"]), 0)
+    );
+    // Within half a metre of the wall: #119 surely is not.
+    assert_eq!(
+        open(("maximum_metres", 0.5)),
+        (ids(&["#100", "#49", "#59", "#129"]), 1)
+    );
+}
+
 /// Exporters often write a REAL without its decimal point (`1E-05`). The
 /// model is read, semantically and for geometry, with every such token
 /// reported as an integrity warning; nothing is skipped.

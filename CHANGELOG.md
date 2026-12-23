@@ -439,6 +439,14 @@ All notable changes are documented here. This project follows Semantic Versionin
   evaluated as `resource_limit`, with the budget named. New:
   `MetricRoutingError::OverBudget`, **breaking** for code matching the error
   exhaustively ([#546](https://github.com/axioval/engine/issues/546)).
+- `distance`, its measured value and the counts within a reach leave out an
+  unmeasured counterpart whose certified box lies beyond the reach: one wall
+  that could not be cut left every column of a model not evaluated. Within
+  reach, or without a box, it keeps the outcome open as before, also as the
+  nearest that a maximum asks for. A whole that could not be composed is
+  enclosed in its parts' bodies, so the free-floor search judges beside it.
+  New: `AxiolidGeometry::parts_enclosure`
+  ([#569](https://github.com/axioval/engine/issues/569)).
 - `space-validation` and `intersection_count` tell an overlap from contact
   beside a body known only within a deviation: a wall flush with a space, its
   faces warped by nanometres or its curves meshed within 1 mm, left every such

@@ -1229,7 +1229,9 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   `parts_bounds` lists the boxes of a whole's parts that could not be
   composed (mesh boxes grown by deviation, declared boxes), `parts_bound`
   the hull around them; both are `None` when any part is unbounded:
-  never skip an unbounded part.
+  never skip an unbounded part. `parts_enclosure` puts the parts' closed
+  bodies and enclosures side by side for `with_unmeasured_enclosure` (#569),
+  `None` when one has neither or is open.
 - A geometry set may hold several sources. Evidence about one object (contact,
   proximity, facade area, vertical and directional extent, triangle count, shelf
   length, clear height, derived relationships, a walkability passage, a

@@ -236,6 +236,11 @@
         "bottom"
       ]
     },
+    "distance::among::enclosing_boxes": {
+      "count": 1,
+      "searchOnly": "candidate-filter",
+      "reason": "the boxes that surely hold an unmeasured body only rule it out where they lie beyond the reach"
+    },
     "distance::candidates::measure_distance": {
       "count": 1,
       "providedBy": [
@@ -594,6 +599,11 @@
         "rectangle_side",
         "skew"
       ]
+    },
+    "pairs::placed::enclosing_boxes": {
+      "count": 1,
+      "searchOnly": "candidate-filter",
+      "reason": "the boxes that surely hold an unmeasured body only rule it out where they lie beyond the reach"
     },
     "pairs::prepare_among::bounds": {
       "count": 1,

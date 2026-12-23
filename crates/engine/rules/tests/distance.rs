@@ -36,6 +36,8 @@ struct Stub {
     /// `(subject, counterpart)` -> which lies inside the other in space;
     /// neither by default.
     enclosures: BTreeMap<(String, String), Enclosure>,
+    /// Unit boxes at `(x, z)` that surely hold an object without geometry.
+    placed: BTreeMap<String, Vec<(f64, f64)>>,
 }
 
 fn tessellated() -> GeometryFidelity {
@@ -55,6 +57,11 @@ impl Stub {
     fn without_geometry(mut self, local: &str) -> Self {
         self.boxes.insert(local.into(), None);
         self
+    }
+    /// No geometry, but certified to lie in unit boxes at `(x, z)`.
+    fn placed(mut self, local: &str, boxes: &[(f64, f64)]) -> Self {
+        self.placed.insert(local.into(), boxes.to_vec());
+        self.without_geometry(local)
     }
     fn distance(mut self, a: &str, b: &str, projection: &str, interval: (f64, f64)) -> Self {
         self.distances
@@ -84,6 +91,16 @@ impl ProximityService for Stub {
             Bounds3::try_new([x, 0.0, z], [x + 1.0, 1.0, z + 1.0])?,
             fidelity,
         )
+    }
+
+    fn enclosing_boxes(&self, object: &ObjectId) -> Result<Vec<Bounds3>, ProximityError> {
+        match self.placed.get(&object.local_id) {
+            Some(boxes) => boxes
+                .iter()
+                .map(|(x, z)| Bounds3::try_new([*x, 0.0, *z], [x + 1.0, 1.0, z + 1.0]))
+                .collect(),
+            None => Ok(vec![self.bounds(object)?.enclosing()]),
+        }
     }
 
     fn measure_proximity(&self, _: &ProximityRequest) -> Result<ProximityEvidence, ProximityError> {
@@ -300,6 +317,116 @@ fn an_unmeasured_counterpart_counts_as_unknown() {
 
     let outcome = run(model(), stub(), at_least(3, 1.0));
     assert!(only_finding(&outcome).message.contains("2 counterpart(s)"));
+}
+
+/// A box an unmeasured counterpart surely lies in only rules it out (#569):
+/// beyond the reach the pipe is judged by the others, within it the pipe is
+/// open, however the rule asks, and so it is without a box. The counterpart
+/// itself stays not evaluated.
+#[test]
+fn an_unmeasured_counterpart_matters_only_where_its_box_reaches() {
+    // The pipe spans 0..1 and `near` lies 1.5 m off it.
+    let stub = |boxes: Option<&[(f64, f64)]>| {
+        let stub = Stub::default()
+            .at("pipe", 0.0, 0.0)
+            .at("near", 2.5, 0.0)
+            .at("far", 40.0, 0.0)
+            .distance("pipe", "near", "Minimum3d", (1.5, 1.5))
+            .distance("pipe", "near", "Horizontal", (1.5, 1.5));
+        match boxes {
+            Some(boxes) => stub.placed("mid", boxes),
+            None => stub.without_geometry("mid"),
+        }
+    };
+    let horizontal = |mut parameters: Vec<(&'static str, ParameterValue)>| {
+        parameters.push(("projection", string("horizontal")));
+        parameters
+    };
+    let minimum = || vec![("minimum_metres", number(1.0))];
+    let none_closer = || {
+        vec![
+            ("mode", string("none_closer_than")),
+            ("minimum_metres", number(1.0)),
+        ]
+    };
+    // No counterpart within a metre: `near` is not, `mid` might be.
+    let maximum = || vec![("maximum_metres", number(1.0))];
+    for (name, parameters, findings, boxes, open) in [
+        ("least, far", minimum(), 0, Some(&[(4.0, 0.0)][..]), false),
+        ("least, near", minimum(), 0, Some(&[(1.5, 0.0)]), true),
+        ("least, anywhere", minimum(), 0, None, true),
+        (
+            "least, one of two",
+            minimum(),
+            0,
+            Some(&[(9.0, 0.0), (1.5, 0.0)]),
+            true,
+        ),
+        (
+            "least, both far",
+            minimum(),
+            0,
+            Some(&[(9.0, 0.0), (-4.0, 0.0)]),
+            false,
+        ),
+        (
+            "none closer, far",
+            none_closer(),
+            0,
+            Some(&[(4.0, 0.0)]),
+            false,
+        ),
+        (
+            "none closer, near",
+            none_closer(),
+            0,
+            Some(&[(1.5, 0.0)]),
+            true,
+        ),
+        // Beyond the maximum nothing is near enough; within it the box alone
+        // satisfies nothing, though its body could be the nearest.
+        ("most, far", maximum(), 1, Some(&[(4.0, 0.0)]), false),
+        ("most, near", maximum(), 0, Some(&[(1.5, 0.0)]), true),
+        ("most, touching", maximum(), 0, Some(&[(0.5, 0.0)]), true),
+        ("most, anywhere", maximum(), 0, None, true),
+        (
+            "count, far",
+            at_least(1, 1.0),
+            1,
+            Some(&[(4.0, 0.0)]),
+            false,
+        ),
+        (
+            "count, near",
+            at_least(1, 1.0),
+            0,
+            Some(&[(1.5, 0.0)]),
+            true,
+        ),
+        // Ten metres up, it is far in space and near in plan.
+        ("least, above", minimum(), 0, Some(&[(1.5, 10.0)]), false),
+        (
+            "plan, above",
+            horizontal(minimum()),
+            0,
+            Some(&[(1.5, 10.0)]),
+            true,
+        ),
+        (
+            "plan, far",
+            horizontal(minimum()),
+            0,
+            Some(&[(4.0, 0.0)]),
+            false,
+        ),
+    ] {
+        let outcome = run(model(), stub(boxes), parameters);
+        assert_eq!(outcome.findings().len(), findings, "{name}");
+        let mut objects: Vec<String> = reasons(&outcome).into_iter().map(|(o, _)| o).collect();
+        objects.sort();
+        let expected: &[&str] = if open { &["mid", "pipe"] } else { &["mid"] };
+        assert_eq!(objects, expected, "{name}");
+    }
 }
 
 #[test]

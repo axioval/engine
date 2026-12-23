@@ -1843,7 +1843,8 @@ measurements the body could reach. A bound may be several boxes: the
 body lies within their union, and a measurement is refused only where
 one of them reaches. A whole whose parts could not be composed is
 bounded by its parts: the boxes of the measured ones and the boxes of the
-unmeasured ones, each kept apart (#358), so a space between two parts of
+unmeasured ones, each kept apart (#358), and by the closed bodies of the one
+and the enclosures of the other (#569), so a space between two parts of
 a long railing is not refused by the box spanning both; one part with no
 bound leaves the whole without one. Otherwise a product that states a `Box`
 representation (`IfcBoundingBox` items) is bounded by that box: its eight
@@ -1872,7 +1873,10 @@ measured through its parts is measured and needs no bound. A space
 measurement no bound can reach is evaluated; one a bound reaches is not
 evaluated and names the product. Without a bound, or with one that cannot
 be read, the product may be anywhere and refuses every space measurement
-it could change.
+it could change. A distance rule reads the same boxes: an unmeasured
+counterpart farther than the rule's reach by its boxes is left out, as the
+broad phase leaves out a measured one, and one within reach, or without a
+box, leaves the subject not evaluated (#569).
 
 The free-space service is also told a closed solid an unmeasured body lies
 within, its enclosure (#401), which a free-floor search takes as a possible
@@ -1884,7 +1888,9 @@ gross body before its openings, else the subject of an authored difference,
 placed by the transform above it (its deviation scaled by the placement's
 largest stretch), between the elevations the net body's construction
 certifies. A part a whole's opening cannot be subtracted from is enclosed
-in its body before that opening. Anything else has no enclosure. Since
+in its body before that opening, and a whole that could not be composed in
+its parts' closed bodies and enclosures together, where each has one (#569).
+Anything else has no enclosure. Since
 axiolid-mesh-compile 0.3.27 a curved wall whose opening or niche is flush
 with its curved face (a niche on the inner face, an opening through the
 whole thickness, or one a unit in the last place off it) is no longer

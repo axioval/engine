@@ -1537,6 +1537,48 @@ impl AxiolidGeometry {
         (!boxes.is_empty()).then_some(boxes)
     }
 
+    /// The closed solid a whole whose body is the union of `parts` but could
+    /// not be composed lies within, and its chord deviation, `None` when exact
+    /// (#569): each meshed part's body and each unmeasured part's enclosure
+    /// ([`Self::with_unmeasured_enclosure`]), side by side as a composed
+    /// body's are, within the largest deviation of theirs. A bodiless part adds
+    /// nothing.
+    ///
+    /// `None` when any part has neither, has an open mesh or an invalid
+    /// deviation, or none occupies material. Hand the result to
+    /// [`Self::with_unmeasured_enclosure`] for the whole.
+    #[must_use]
+    pub fn parts_enclosure(&self, parts: &[ObjectId]) -> Option<(TriMesh, Option<f64>)> {
+        let tolerance = axiolid_core::Tolerance::new(1.0e-9, 1.0e-9).ok()?;
+        let (mut positions, mut indices) = (Vec::new(), Vec::new());
+        let mut deviation = 0.0_f64;
+        for part in parts {
+            self.ask(part);
+            let (mesh, d) = if let Some(mesh) = self.data.meshes.get(part) {
+                (mesh, self.deviation(part)?)
+            } else if let Some(enclosure) = self.enclosure(part) {
+                (&enclosure.mesh, enclosure.deviation)
+            } else if self.data.bodiless.contains(part) {
+                continue;
+            } else {
+                return None;
+            };
+            if !axiolid_mesh::audit_mesh(mesh, tolerance).is_closed_two_manifold() {
+                return None;
+            }
+            let offset = u32::try_from(positions.len()).ok()?;
+            positions.extend(mesh.positions.iter().copied());
+            for index in &mesh.indices {
+                indices.push(index.checked_add(offset)?);
+            }
+            deviation = deviation.max(d);
+        }
+        (!indices.is_empty()).then(|| {
+            let deviation = (deviation > 0.0).then_some(deviation);
+            (TriMesh::new(positions, indices), deviation)
+        })
+    }
+
     /// Registers a whole with no body of its own, measured as the union of
     /// its parts ([`Self::compose`]): its mesh, exactness, exact body and
     /// vertical bounds are the union's, and its identity stays its own.

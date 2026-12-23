@@ -2505,6 +2505,9 @@ fn distinct(mut points: Vec<Point3>) -> Vec<Point3> {
             .unwrap_or(std::cmp::Ordering::Equal)
     });
     points.dedup_by(|a, b| a.to_array().map(f64::to_bits) == b.to_array().map(f64::to_bits));
+    // Kept with a body's index: triangles share most of their points, so the
+    // room asked for is about three times what is left.
+    points.shrink_to_fit();
     points
 }
 
@@ -3509,6 +3512,11 @@ mod tests {
             assert_eq!(points, once);
         }
         assert_eq!(vertices(&post).len(), 8);
+        // What is kept takes the room it needs, no more.
+        for kept in [&post.indexed.corners, &post.indexed.samples] {
+            let kept = kept.get().unwrap();
+            assert_eq!(kept.capacity(), kept.len());
+        }
     }
 
     /// An overlay refusal reaches the outcome with the overlay's own error,

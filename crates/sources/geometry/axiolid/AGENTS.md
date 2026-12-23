@@ -1445,3 +1445,13 @@ instead. `tests/left_out.rs` pins it.
   Services without a `content`
   (derived relationships, envelope membership, glazing, triangle counts,
   vertical extents) are measured again in every run.
+
+## Time limits in tests (#576)
+
+A test never holds its work against the wall clock, which grows with whatever
+else the machine runs. Count steps where there are any (`Work::spent`,
+`thinning`); otherwise take the time a core worked from
+`tests/support/processor_time.rs`: `Work` for the test's own thread, `output`
+for a child process with all its threads, the only one of the two that sees
+work handed to other threads. The command line's tests take it from here by
+path. Take the shortcut out once to see the test fail.

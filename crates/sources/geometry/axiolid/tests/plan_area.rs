@@ -1,10 +1,16 @@
 //! Plan footprint and overlap areas over real Axiolid geometry.
 
+#[path = "support/processor_time.rs"]
+mod processor_time;
+
+use std::time::Duration;
+
 use axiolid_core::Point3;
 use axiolid_mesh::TriMesh;
 use axioval_axiolid::{AxiolidGeometry, AxiolidPlanAreaService};
 use axioval_engine::{PlanAreaError, PlanAreaService};
 use axioval_ir::{ObjectId, SourceId};
+use processor_time::Work;
 
 fn source() -> SourceId {
     SourceId::new("cad", "model").expect("valid source")
@@ -373,7 +379,7 @@ fn a_finely_faceted_beam_is_measured_over_its_united_footprints() {
             .with_mesh(id("beam"), bar(facets, 0.1, 6.0, 0.0, 0.0))
             .with_mesh(id("cover"), bar(facets, 0.1, 6.0, 0.15, 0.0)),
     );
-    let started = std::time::Instant::now();
+    let work = Work::started();
     let area = areas
         .measure_uncovered_area(&id("beam"), &[id("cover")], 0.02)
         .unwrap();
@@ -389,7 +395,8 @@ fn a_finely_faceted_beam_is_measured_over_its_united_footprints() {
     );
     assert!(!area.is_exact());
     assert!(area.evidence().locator.ends_with(";united"), "{area:?}");
-    assert!(started.elapsed().as_secs() < 60, "{:?}", started.elapsed());
+    // 8 s in a test build, 45 s where the triangles are overlaid.
+    work.spent().assert_within(Duration::from_secs(30));
     // A beam of fewer facets is measured triangle by triangle, exactly:
     // since #433 one of 128 too, which was past the edge-pair budget.
     for facets in [16, 128] {
@@ -444,7 +451,7 @@ fn crossing_combs_past_the_overlay_budget_are_refused_by_name() {
             .with_mesh(id("rows"), comb(600, true))
             .with_mesh(id("columns"), comb(600, false)),
     );
-    let started = std::time::Instant::now();
+    let work = Work::started();
     // Each comb alone is measured.
     assert!(areas.measure_footprint(&id("rows")).is_ok());
     let refused = areas.measure_uncovered_area(&id("rows"), &[id("columns")], 0.01);
@@ -459,5 +466,6 @@ fn crossing_combs_past_the_overlay_budget_are_refused_by_name() {
             ),
         "{reason}"
     );
-    assert!(started.elapsed().as_secs() < 60, "{:?}", started.elapsed());
+    // 6 s in a test build, refused at the first charge past the budget.
+    work.spent().assert_within(Duration::from_secs(30));
 }

@@ -2824,7 +2824,6 @@ mod tests {
     #[test]
     fn a_hall_crowded_with_tessellated_tables_is_refused_within_the_budget() {
         let scene = crowded(20.0, 40, 128);
-        let start = std::time::Instant::now();
         for search in [
             any_rectangle(&scene, 1.8, 1.8),
             fixed_rectangle(&scene, 1.8, 1.8, Axis::at(0.3)),
@@ -2841,8 +2840,9 @@ mod tests {
                 "{why}"
             );
         }
-        // Only the clear floor was built: no arrangement of the erosion.
-        assert!(start.elapsed().as_secs() < 30, "{:?}", start.elapsed());
+        // Only the clear floor was built, under a thousandth of a step's
+        // budget: no arrangement of the erosion.
+        assert!(scene.work.spent() < 1_000, "{}", scene.work.spent());
         assert!(scene.found.borrow().is_empty());
     }
 

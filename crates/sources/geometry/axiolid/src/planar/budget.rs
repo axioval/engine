@@ -431,9 +431,15 @@ pub(crate) fn fast_disc_cost(
 /// tooth a time, in time growing with their square (14 s for a room of
 /// 10,000 corners, #455).
 fn thinned(points: &[Point2], within: f64) -> Option<axiolid_overlay::Ring> {
+    thinning(points, within).0
+}
+
+/// [`thinned`], and how many corners it looked at, each as often as a chord
+/// spanned it: about their number times how often the spans are halved.
+fn thinning(points: &[Point2], within: f64) -> (Option<axiolid_overlay::Ring>, usize) {
     let n = points.len();
     if n < 3 {
-        return None;
+        return (None, 0);
     }
     // How far `p` lies along the chord from `a` to `b`, and off its line.
     let place = |a: Point2, b: Point2, p: Point2| {
@@ -459,7 +465,9 @@ fn thinned(points: &[Point2], within: f64) -> Option<axiolid_overlay::Ring> {
     keep[far] = true;
     // Spans of the ring, as indices from `start` to `end` going round.
     let mut spans = vec![(0, far), (far, n)];
+    let mut looked = 0;
     while let Some((start, end)) = spans.pop() {
+        looked += end - start - 1;
         let (a, b) = (points[start], points[end % n]);
         let middle = usize::midpoint(start, end);
         let mut most = (0.0_f64, 0_usize);
@@ -488,7 +496,8 @@ fn thinned(points: &[Point2], within: f64) -> Option<axiolid_overlay::Ring> {
         .filter(|(_, keep)| **keep)
         .map(|(point, _)| *point)
         .collect();
-    (kept.len() >= 3).then_some(axiolid_overlay::Ring { points: kept })
+    let ring = (kept.len() >= 3).then_some(axiolid_overlay::Ring { points: kept });
+    (ring, looked)
 }
 
 /// The relative difference below which [`thinned`] takes two corners as
@@ -1104,10 +1113,12 @@ mod tests {
             .collect();
         points.push(Point2::new(1.0, 1.0));
         points.push(Point2::new(0.0, 1.0));
-        let start = std::time::Instant::now();
-        let kept = super::thinned(&points, 1.0e-3).unwrap().points.len();
+        let (ring, looked) = super::thinning(&points, 1.0e-3);
+        let kept = ring.unwrap().points.len();
         assert!(kept > 99_000, "{kept}");
-        assert!(start.elapsed().as_secs() < 10, "{:?}", start.elapsed());
+        // Halved, 100,000 corners are down to one after 17 spans; one at a
+        // time they are looked at 5 billion times.
+        assert!(looked < 40 * points.len(), "{looked}");
         // Within the budget the whole wall is one edge.
         assert!(super::thinned(&points, 0.06).unwrap().points.len() < 10);
     }

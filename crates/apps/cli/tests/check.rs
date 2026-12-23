@@ -4,10 +4,14 @@
 //! asserts the status first.
 #![allow(missing_docs)]
 
+#[path = "../../../sources/geometry/axiolid/tests/support/processor_time.rs"]
+mod processor_time;
+
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::time::Duration;
 
 use axioval::ifc::{IFC2X3_TYPE_SYSTEM, IFC4_TYPE_SYSTEM, IFC4X3_TYPE_SYSTEM};
 use serde_json::{Value, json};
@@ -9074,12 +9078,39 @@ impl Case {
         &self,
         models: &[&str],
         types: &[(&str, &str)],
-        (capability, signature): (&str, &Value),
+        capability: (&str, &Value),
         applicability: Value,
         parameters: Value,
         extra: &Value,
         args: &[&str],
     ) -> (Output, Value) {
+        let (output, result, ()) = self.geometry_rule_through(
+            |command| (command.output().unwrap(), ()),
+            models,
+            types,
+            capability,
+            applicability,
+            parameters,
+            extra,
+            args,
+        );
+        (output, result)
+    }
+
+    /// As [`Case::geometry_rule_with`], the check run by `run`, with what
+    /// else that tells of it.
+    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+    fn geometry_rule_through<T>(
+        &self,
+        run: impl FnOnce(&mut Command) -> (Output, T),
+        models: &[&str],
+        types: &[(&str, &str)],
+        (capability, signature): (&str, &Value),
+        applicability: Value,
+        parameters: Value,
+        extra: &Value,
+        args: &[&str],
+    ) -> (Output, Value, T) {
         let definitions = self.definitions(true);
         let mut definitions: Value =
             serde_json::from_str(&std::fs::read_to_string(definitions).unwrap()).unwrap();
@@ -9229,20 +9260,19 @@ impl Case {
         for model in models {
             command.arg("--model").arg(model);
         }
-        let output = command
+        command
             .arg("--definitions")
             .arg(definitions)
             .arg("--ruleset")
             .arg(ruleset)
             .args(["--geometry", "--report", saved.to_str().unwrap()])
-            .args(args)
-            .output()
-            .unwrap();
+            .args(args);
+        let (output, told) = run(&mut command);
         let result = std::fs::read_to_string(&saved)
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or(Value::Null);
-        (output, result)
+        (output, result, told)
     }
 }
 
@@ -12518,8 +12548,8 @@ fn with_geometry_a_coverage_past_the_overlay_budget_is_refused_and_other_rules_r
             entity("wall"), {"kind": "discipline", "value": discipline},
         ]})
     };
-    let started = std::time::Instant::now();
-    let (output, result) = case.geometry_rule_with(
+    let (output, result, spent) = case.geometry_rule_through(
+        processor_time::output,
         &["arch.ifc:architecture", "struct.ifc:structure"],
         &[],
         (
@@ -12537,7 +12567,8 @@ fn with_geometry_a_coverage_past_the_overlay_budget_is_refused_and_other_rules_r
         &[],
     );
     assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
-    assert!(started.elapsed().as_secs() < 300, "{:?}", started.elapsed());
+    // 10 s in a test build, all threads together.
+    spent.assert_within(Duration::from_secs(60));
     // The fixture's rule finds both walls without a reference.
     let mut referenced: Vec<String> = result["report"]["findings"]
         .as_array()
@@ -12576,7 +12607,7 @@ fn with_geometry_a_coverage_past_the_overlay_budget_is_refused_and_other_rules_r
         assert!(
             message.contains(
                 "the plan overlay was not built: its subdivision needs more than the \
-                 overlay memory budget of"
+                 overlay memory budget of 1.0 GiB"
             ),
             "{message}"
         );
@@ -30580,21 +30611,19 @@ fn counts_over_federated_models_keep_their_report_in_bounded_time() {
     }
     federated_counts_definitions(&case);
     federated_counts_ruleset(&case);
-    let started = std::time::Instant::now();
-    let output = Command::new(env!("CARGO_BIN_EXE_axioval"))
-        .current_dir(&case.dir)
-        .arg("check")
-        .args(["--model", "arch.ifc:architecture"])
-        .args(["--model", "structure.ifc:structure"])
-        .args(["--model", "mep.ifc:mep"])
-        .args(["--model", "electrical.ifc:electrical"])
-        .args(["--definitions", "definitions.json"])
-        .args(["--ruleset", "ruleset.json"])
-        .args(["--threads", "1", "--report", "report.json"])
-        .env("SOURCE_DATE_EPOCH", "1790416800")
-        .output()
-        .unwrap();
-    let elapsed = started.elapsed();
+    let (output, spent) = processor_time::output(
+        Command::new(env!("CARGO_BIN_EXE_axioval"))
+            .current_dir(&case.dir)
+            .arg("check")
+            .args(["--model", "arch.ifc:architecture"])
+            .args(["--model", "structure.ifc:structure"])
+            .args(["--model", "mep.ifc:mep"])
+            .args(["--model", "electrical.ifc:electrical"])
+            .args(["--definitions", "definitions.json"])
+            .args(["--ruleset", "ruleset.json"])
+            .args(["--threads", "1", "--report", "report.json"])
+            .env("SOURCE_DATE_EPOCH", "1790416800"),
+    );
     assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
     let report = std::fs::read_to_string(case.path("report.json")).unwrap();
     let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/federated-counts.json");
@@ -30609,9 +30638,8 @@ fn counts_over_federated_models_keep_their_report_in_bounded_time() {
     );
     // Before #429 each object's `related` selector copied the project
     // through every layer of the relationship service: 16 s in release,
-    // longer in a test build. Shared universes take under a second in a
-    // test build; the bound leaves room for a loaded machine.
-    assert!(elapsed < std::time::Duration::from_secs(15), "{elapsed:?}");
+    // a minute in a test build. Shared universes take 1.5 s there.
+    spent.assert_within(Duration::from_secs(15));
 }
 
 /// One generated IFC4 model `name` for the escape-route walks of #428: a
@@ -30866,21 +30894,19 @@ fn escape_routes_over_repeated_steps_keep_their_report_in_bounded_time() {
             ),
         ],
     );
-    let started = std::time::Instant::now();
-    let output = Command::new(env!("CARGO_BIN_EXE_axioval"))
-        .current_dir(&case.dir)
-        .arg("check")
-        .args(["--model", "arch.ifc:architecture"])
-        .args(["--model", "structure.ifc:structure"])
-        .args(["--model", "mep.ifc:mep"])
-        .args(["--model", "electrical.ifc:electrical"])
-        .args(["--definitions", "definitions.json"])
-        .args(["--ruleset", "ruleset.json"])
-        .args(["--geometry", "--threads", "1", "--report", "report.json"])
-        .env("SOURCE_DATE_EPOCH", "1790416800")
-        .output()
-        .unwrap();
-    let elapsed = started.elapsed();
+    let (output, spent) = processor_time::output(
+        Command::new(env!("CARGO_BIN_EXE_axioval"))
+            .current_dir(&case.dir)
+            .arg("check")
+            .args(["--model", "arch.ifc:architecture"])
+            .args(["--model", "structure.ifc:structure"])
+            .args(["--model", "mep.ifc:mep"])
+            .args(["--model", "electrical.ifc:electrical"])
+            .args(["--definitions", "definitions.json"])
+            .args(["--ruleset", "ruleset.json"])
+            .args(["--geometry", "--threads", "1", "--report", "report.json"])
+            .env("SOURCE_DATE_EPOCH", "1790416800"),
+    );
     assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
     let report = std::fs::read_to_string(case.path("report.json")).unwrap();
     let parsed: Value = serde_json::from_str(&report).unwrap();
@@ -30919,10 +30945,9 @@ fn escape_routes_over_repeated_steps_keep_their_report_in_bounded_time() {
         golden.display()
     );
     // Before #428 the repeated step took a minute in release. Each chain is
-    // now asked once per relationship and object at most: seconds in a test
-    // build. The bound leaves room for a machine under heavy load, where
-    // this run has taken 50 s, and still catches the old minutes.
-    assert!(elapsed < std::time::Duration::from_secs(120), "{elapsed:?}");
+    // now asked once per relationship and object at most: 13 s in a test
+    // build, where asking each from every object takes ten minutes.
+    spent.assert_within(Duration::from_secs(120));
 }
 
 /// Room #19 (x 0..3, y 0..3, 3 m high) with wardrobe #39 along its north

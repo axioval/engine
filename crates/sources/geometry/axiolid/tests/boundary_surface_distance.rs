@@ -9,8 +9,12 @@
 //! nothing. A turned copy, which the kernel closes only at first order,
 //! stops at the adapter's split cap with a sound interval.
 
+#[path = "support/processor_time.rs"]
+mod processor_time;
+
 use std::f64::consts::{PI, TAU};
 use std::sync::Arc;
+use std::time::Duration;
 
 use axiolid_construct::boolean_exact::{ArcPrism, boolean_arc_prisms_exact};
 use axiolid_core::{BooleanOperator, Point2, Point3, Tolerance};
@@ -22,7 +26,7 @@ use axioval_engine::{
     SurfaceDistanceRequest,
 };
 use axioval_ir::{ObjectId, SourceId};
-use std::time::{Duration, Instant};
+use processor_time::Work;
 
 const RADIUS: f64 = 0.2;
 const SIDES: u32 = 16;
@@ -215,9 +219,9 @@ fn a_turned_copy_stops_at_the_split_cap_with_a_sound_interval() {
     let angle = 0.01;
     let before = session(&base("#1"), [0.0, 0.0], Some(exact_square(0.0)));
     let after = session(&revised("#9"), [0.0, 0.0], Some(exact_square(angle)));
-    let started = Instant::now();
+    let work = Work::started();
     let measured = measure(&before, &after, 1e-9).unwrap();
-    let elapsed = started.elapsed();
+    let spent = work.spent();
     assert_eq!(measured.basis(), SurfaceBasis::ExactBoundary);
     // A corner, 0.2 m out on both axes, turns out of the other square's
     // side by `0.2 (sin θ + cos θ - 1)`; nothing strays further.
@@ -233,7 +237,8 @@ fn a_turned_copy_stops_at_the_split_cap_with_a_sound_interval() {
         distance.upper_metres() - distance.lower_metres() > 1e-3,
         "{distance:?}"
     );
-    assert!(elapsed < Duration::from_secs(60), "{elapsed:?}");
+    // 0.1 s in a test build, 4 s over the kernel's own split budget.
+    spent.assert_within(Duration::from_secs(2));
 }
 
 /// A boundary this kernel cannot read is no boundary: the mesh distance

@@ -174,7 +174,7 @@ fn plane([first, second, third]: &Triangle) -> Option<(f64, f64, f64)> {
 }
 
 /// A triangle's plan, counter-clockwise.
-fn plan_of(triangle: &Triangle) -> Plan {
+pub(crate) fn plan_of(triangle: &Triangle) -> Plan {
     let mut points: Plan = triangle.iter().map(|point| (point.x, point.y)).collect();
     let [(ax, ay), (bx, by), (cx, cy)] = [points[0], points[1], points[2]];
     if (bx - ax).mul_add(cy - ay, -((by - ay) * (cx - ax))) < 0.0 {

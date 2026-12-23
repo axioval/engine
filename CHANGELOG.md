@@ -256,6 +256,16 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- **Breaking:** the contact of `slab-contact`, `contact_area` and
+  `contact_share` is the plan area where the two facing sides lie within
+  `maximum_gap_metres` of each other vertically and reach at most
+  `maximum_intersection_metres` into each other. A counterpart coming that near
+  anywhere counted with all it covers in plan: a slab touching along one edge
+  or resting on one step was wholly in contact, and the intersection was not
+  read. A spot over two counterparts counts once, and a beam in a pocket of a
+  wall lies on the wall. Bodies with triangles without area, whose contact was
+  unavailable, are measured, and finely triangulated ones in a second instead
+  of minutes ([#567](https://github.com/axioval/engine/issues/567)).
 - **Breaking:** `slab-contact` and `contact_share` divide the contact by the
   subject's area in plan, that of its upper or lower side, instead of its whole
   surface with top, bottom and edges. A solid slab wholly on its supports has a

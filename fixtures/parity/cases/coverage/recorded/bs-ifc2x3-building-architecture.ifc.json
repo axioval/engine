@@ -26,16 +26,16 @@
     {
       "evidence": [
         {
-          "exact": false,
-          "locator": "axioval:measured/contact_gap;with=@counterparts;side=@contact_side;gap=@maximum_gap_metres;intersection=@maximum_intersection_metres;polygon=@minimum_polygon_area_square_metres: axiolid:contact:#555:coordinates-rounded-within=9.0e-7m",
+          "exact": true,
+          "locator": "axioval:measured/contact_gap;with=@counterparts;side=@contact_side;gap=@maximum_gap_metres;intersection=@maximum_intersection_metres;polygon=@minimum_polygon_area_square_metres: axiolid:contact:#555",
           "source": {
             "document": "bs-ifc2x3-building-architecture.ifc",
             "system": "ifc-step"
           }
         },
         {
-          "exact": false,
-          "locator": "axioval:measured/contact_share;with=@counterparts;side=@contact_side;gap=@maximum_gap_metres;intersection=@maximum_intersection_metres;polygon=@minimum_polygon_area_square_metres: axiolid:contact:#555:coordinates-rounded-within=9.0e-7m",
+          "exact": true,
+          "locator": "axioval:measured/contact_share;with=@counterparts;side=@contact_side;gap=@maximum_gap_metres;intersection=@maximum_intersection_metres;polygon=@minimum_polygon_area_square_metres: axiolid:contact:#555",
           "source": {
             "document": "bs-ifc2x3-building-architecture.ifc",
             "system": "ifc-step"

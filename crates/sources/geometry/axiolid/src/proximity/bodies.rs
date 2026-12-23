@@ -14,8 +14,9 @@ use std::sync::Arc;
 use axiolid_core::Tolerance;
 use axiolid_mesh::{TriMesh, audit_mesh};
 use axioval_engine::{
-    Bounds3, DerivationError, DerivationKind, DerivationStore, DerivationVersion,
-    DerivedRelationshipServiceHandle, Inputs, Precision, ProximityError, ProximityServiceHandle,
+    Bounds3, ContactServiceHandle, DerivationError, DerivationKind, DerivationStore,
+    DerivationVersion, DerivedRelationshipServiceHandle, Inputs, Precision, ProximityError,
+    ProximityServiceHandle,
 };
 use axioval_ir::ObjectId;
 
@@ -176,12 +177,14 @@ impl DerivationKind for IndexedBodies {
         Some(derivations::keep_bytes())
     }
 
-    /// Bodies are indexed for the proximity service's pairs, and for the
-    /// relationships derived from geometry, which measure through it.
+    /// Bodies are indexed for the proximity service's pairs, for the
+    /// relationships derived from geometry, which measure through it, and
+    /// for the contacts.
     fn read_through() -> Option<Vec<TypeId>> {
         Some(vec![
             TypeId::of::<ProximityServiceHandle>(),
             TypeId::of::<DerivedRelationshipServiceHandle>(),
+            TypeId::of::<ContactServiceHandle>(),
         ])
     }
 }

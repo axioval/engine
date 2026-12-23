@@ -307,7 +307,7 @@ fn nearest(
 
 /// The height of a triangle's plane over `(x, y)`; `None` when it stands
 /// edge-on in plan.
-fn height_at(triangle: &Triangle, px: f64, py: f64) -> Option<f64> {
+pub(crate) fn height_at(triangle: &Triangle, px: f64, py: f64) -> Option<f64> {
     let [first, second, third] = triangle;
     let normal = (*second - *first).cross(*third - *first);
     if normal.z.abs() <= f64::EPSILON {

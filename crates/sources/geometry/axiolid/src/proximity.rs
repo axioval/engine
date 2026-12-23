@@ -147,7 +147,7 @@ use crate::exact_boundary::ExactBody;
 use crate::geometry::{AxiolidGeometry, Triangle};
 use crate::planar::{BoundedOverlap, bounded_plan_overlap, plan_overlap_area, polygon_area};
 
-mod bodies;
+pub(crate) mod bodies;
 mod enclosure;
 mod kept;
 pub(crate) mod plan;

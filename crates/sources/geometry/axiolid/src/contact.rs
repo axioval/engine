@@ -5,9 +5,11 @@
 //!
 //! The contact is measured in plan, as the overlap of two footprints, and so
 //! is the whole it is a share of: the footprint of the subject, which is what
-//! its faces looking to either side cover (#565). Everything a touching
-//! counterpart covers in plan counts, also where a step or a slope of the
-//! underside lifts it off.
+//! its faces looking to either side cover (#565). Only the part of plan counts
+//! where the subject's side and the counterpart's facing one lie no farther
+//! apart than the maximum gap, measured vertically, and reach no farther into
+//! each other than the maximum intersection (#567, `facing`); what several
+//! counterparts lie beneath counts once.
 //!
 //! The engine's [`ContactService`] is source-neutral, so nothing here may
 //! assume IFC: subjects arrive as `ObjectId`s and their geometry is supplied
@@ -35,15 +37,27 @@
 //! distance is positive but no more than both bodies' rounding, or a
 //! counterpart misses the requested side by no more than that.
 
-use axiolid_measure::{closest_points_on_triangles, surface_properties};
+use std::sync::Arc;
+
+use axiolid_measure::surface_properties;
 use axiolid_mesh::TriMesh;
-use axioval_engine::{ContactError, ContactEvidence, ContactRequest, ContactService, ContactSide};
+use axioval_engine::rounding::{LENGTH, of_area_share};
+use axioval_engine::{
+    Bounds3, ContactError, ContactEvidence, ContactRequest, ContactService, ContactSide,
+    ProximityError,
+};
 use axioval_ir::{Evidence, ObjectId};
 
 use crate::geometry::{AxiolidGeometry, Triangle, triangles};
 use crate::plan_area::{band, rounded, settled_overlap};
-use crate::planar::{PlanarRefusal, measured_footprint, measured_overlap_area};
+use crate::planar::{PlanarRefusal, measured_footprint};
+use crate::proximity::bodies::{self, BodyKey, IndexedBody};
+use crate::proximity::nearest_pair;
 use crate::walking_surface::coordinate_rounding;
+
+mod facing;
+
+use facing::{Looking, Meeting, Piece, overlapping, united};
 
 /// Tolerance used for mesh-health auditing when measuring areas.
 ///
@@ -71,11 +85,14 @@ impl AxiolidContactService {
 ///
 /// Compares the extreme coordinates rather than centroids: a large slab
 /// centred below a small subject can still rest on top of it, and a centroid
-/// test would wrongly reject that.
-fn ahead(subject: &[Triangle], candidate: &[Triangle], side: ContactSide) -> Option<f64> {
+/// test would wrongly reject that. It says which counterparts the nearest
+/// distance is of, and on which side an open surface lies, whose faces look
+/// both ways; a solid's faces tell that themselves, so a beam in a pocket of
+/// a wall lies on the wall however high the wall reaches beside it.
+fn ahead(subject: &Bounds3, candidate: &Bounds3, side: ContactSide) -> f64 {
     match side {
-        ContactSide::Above => Some(extreme(candidate, f64::max)? - extreme(subject, f64::max)?),
-        ContactSide::Below => Some(extreme(subject, f64::min)? - extreme(candidate, f64::min)?),
+        ContactSide::Above => candidate.max()[2] - subject.max()[2],
+        ContactSide::Below => subject.min()[2] - candidate.min()[2],
     }
 }
 
@@ -126,6 +143,41 @@ fn outline(soup: &[Triangle], tolerance: axiolid_core::Tolerance) -> Outline {
     }
 }
 
+/// The footprint of a subject known within a deviation, its contact's whole.
+struct Whole {
+    /// The point of its own it is measured about.
+    origin: [f64; 2],
+    area: (f64, f64),
+    along: f64,
+    wider: f64,
+}
+
+impl Whole {
+    fn of(
+        subject: &ObjectId,
+        mesh: &TriMesh,
+        deviation: f64,
+        tolerance: axiolid_core::Tolerance,
+    ) -> Result<Self, ContactError> {
+        let soup = triangles(mesh);
+        let first = soup.first().ok_or(ContactError::UncheckableOrientation)?[0];
+        let origin = [first.x.floor(), first.y.floor()];
+        audited(subject, &local_mesh(mesh, origin), tolerance)?;
+        let Outline { area, along, wider } = outline(&local(soup, origin), tolerance);
+        let area = area.map_err(|refused| no_footprint(subject, &refused))?;
+        let area = widened(area, along, deviation + wider);
+        if area.0 <= 0.0 {
+            return Err(no_side(subject));
+        }
+        Ok(Self {
+            origin,
+            area,
+            along,
+            wider,
+        })
+    }
+}
+
 /// See [`outline`].
 struct Outline {
     area: Result<f64, PlanarRefusal>,
@@ -150,32 +202,29 @@ fn local_mesh(mesh: &TriMesh, origin: [f64; 2]) -> TriMesh {
     near
 }
 
-/// The extreme z coordinate of a triangle set under `pick`.
-fn extreme(triangles: &[Triangle], pick: fn(f64, f64) -> f64) -> Option<f64> {
-    triangles.iter().flatten().map(|point| point.z).reduce(pick)
+/// The indexed body of `object`, or why it has none.
+fn indexed(
+    geometry: &AxiolidGeometry,
+    object: &ObjectId,
+) -> Result<Arc<IndexedBody>, ContactError> {
+    bodies::indexed(&BodyKey::new(geometry, object, false)).map_err(|error| unmeasured(&error))
 }
 
-/// Nearest separation between two triangle sets.
-///
-/// Contact AREA is measured separately in plan by `planar_contact_area`;
-/// this pass answers only "how close do they come", which is a 3D question.
-fn nearest_separation(
-    subject: &[Triangle],
-    counterpart: &[Triangle],
-) -> Result<Option<f64>, ContactError> {
-    let mut nearest: Option<f64> = None;
-    for subject_triangle in subject {
-        for counterpart_triangle in counterpart {
-            let pair = closest_points_on_triangles(*subject_triangle, *counterpart_triangle)
-                .map_err(|_| ContactError::Unavailable)?;
-            let distance = pair.distance_squared.sqrt();
-            if !distance.is_finite() {
-                return Err(ContactError::Unavailable);
-            }
-            nearest = Some(nearest.map_or(distance, |current: f64| current.min(distance)));
-        }
+fn unmeasured(error: &ProximityError) -> ContactError {
+    match error {
+        ProximityError::Unmeasured(why) => ContactError::Unmeasured(why.clone()),
+        _ => ContactError::Unavailable,
     }
-    Ok(nearest)
+}
+
+/// How near a counterpart must come to touch at all: sides within the gap of
+/// each other, or within the intersection of passing through each other, are
+/// no farther apart than the larger.
+fn reach(request: &ContactRequest) -> f64 {
+    let tolerance = request.tolerance();
+    tolerance
+        .maximum_gap_metres()
+        .max(tolerance.maximum_intersection_metres())
 }
 
 /// Why the plan overlap of two bodies was not measured.
@@ -223,6 +272,266 @@ fn no_side(object: &ObjectId) -> ContactError {
     ))
 }
 
+/// Whether the rounding of the coordinates, `rounding` for both bodies, could
+/// decide whether a piece of one clearance is in contact: it lies that near a
+/// limit, and not at it.
+fn undecided(piece: &Piece, (into, gap): (f64, f64), rounding: f64) -> bool {
+    let (least, greatest) = piece.clearance();
+    greatest - least <= rounding
+        && [-into, gap].into_iter().any(|limit| {
+            let off = (least - limit).abs().max((greatest - limit).abs());
+            off > LENGTH && off <= rounding
+        })
+}
+
+/// Where two exact bodies' sides are in contact, as their coordinates state.
+struct Strictly {
+    area: f64,
+    /// The area the rounding of a length may add or take, where sides at an
+    /// angle pass a limit.
+    open: f64,
+    soup: Vec<Triangle>,
+}
+
+/// Where the `sides` of the subject and a counterpart are in contact; `None`
+/// where the rounding of the coordinates, `rounding` for both, may decide it.
+fn strictly(
+    request: &ContactRequest,
+    [faces, back]: [&Looking; 2],
+    rounding: f64,
+    tolerance: axiolid_core::Tolerance,
+) -> Result<Option<Strictly>, PlanarRefusal> {
+    let limits = (
+        request.tolerance().maximum_intersection_metres(),
+        request.tolerance().maximum_gap_metres(),
+    );
+    // A clearance met but for the rounding of a length meets its limit.
+    let within = (-limits.0 - LENGTH, limits.1 + LENGTH);
+    let meeting = Meeting::of(
+        faces,
+        back,
+        request.side(),
+        limits,
+        rounding.max(LENGTH),
+        [0.0, 0.0],
+    );
+    let pieces = &meeting.pieces;
+    if pieces
+        .iter()
+        .any(|piece| undecided(piece, limits, rounding))
+    {
+        return Ok(None);
+    }
+    let open = pieces
+        .iter()
+        .map(|piece| {
+            piece.area_within((within.0 - LENGTH, within.1 + LENGTH))
+                - piece.area_within((within.0 + LENGTH, within.1 - LENGTH))
+        })
+        .sum();
+    let soup = meeting.within(tolerance, |_| within);
+    let area = if meeting.lies_within(request.side(), within) {
+        meeting.overlap(tolerance)?
+    } else if soup.is_empty() {
+        0.0
+    } else {
+        let region = united(soup.clone(), tolerance)?;
+        if region.rounding > 0.0 {
+            return Ok(None);
+        }
+        region.area
+    };
+    Ok(Some(Strictly { area, open, soup }))
+}
+
+/// The part of plan where two bodies' sides are in contact, or may be.
+struct Shared {
+    area: f64,
+    /// The length of the outline the clearance's limits and steps cut, beside
+    /// the bodies' own outlines.
+    along: f64,
+    /// How far settling its corners may have moved it.
+    settled: f64,
+    soup: Vec<Triangle>,
+}
+
+/// How the sides of a subject and a counterpart that are known within
+/// `deviations` are measured.
+struct Sides<'a> {
+    request: &'a ContactRequest,
+    deviations: [f64; 2],
+    tolerance: axiolid_core::Tolerance,
+    origin: [f64; 2],
+}
+
+impl Sides<'_> {
+    /// The clearances surely in contact and those possibly, of faces so
+    /// steep whose own clearance is `(low, high)`.
+    ///
+    /// A plane moved by `d` in any direction moves its height at a place by
+    /// `d (1 + s)` at the most, `s` its steepness. Coordinates that rounded
+    /// cannot state a gap finer than their rounding, so none finer is asked
+    /// of two faces level to each other within it: meant to touch, they are
+    /// measured within it of each other, never at zero. Faces at an angle
+    /// pass the limit along a line, which that would move.
+    fn bands(&self, steepness: [f64; 2], (low, high): (f64, f64)) -> [(f64, f64); 2] {
+        let moved = |most: f64| {
+            self.deviations
+                .iter()
+                .zip(steepness)
+                .map(|(deviation, steep)| deviation * (1.0 + steep.min(most)))
+                .sum::<f64>()
+        };
+        let off = moved(f64::INFINITY);
+        let finest = if high - low <= 2.0 * off {
+            2.0 * moved(1.0)
+        } else {
+            0.0
+        };
+        let limits = self.request.tolerance();
+        let (into, gap) = (
+            limits.maximum_intersection_metres(),
+            limits.maximum_gap_metres(),
+        );
+        [
+            (off - into.max(finest), gap.max(finest) - off),
+            (-into - off, gap + off),
+        ]
+    }
+
+    /// Where the sides are surely in contact, and where they may be.
+    fn shared(&self, faces: &Looking, back: &Looking) -> Result<[Shared; 2], PlanarRefusal> {
+        let side = self.request.side();
+        let limits = self.request.tolerance();
+        let meeting = Meeting::of(
+            faces,
+            back,
+            side,
+            (
+                limits.maximum_intersection_metres(),
+                limits.maximum_gap_metres(),
+            ),
+            self.deviations.iter().sum(),
+            self.origin,
+        );
+        let soups = [0, 1].map(|which| {
+            meeting.within(self.tolerance, |piece| {
+                self.bands(piece.steepness, piece.clearance())[which]
+            })
+        });
+        // All in contact: the faces' own corners state the region, and only
+        // the bodies' outlines bound it.
+        if let Some((clearance, steepness)) = meeting.span(side)
+            && holds(self.bands(steepness, clearance)[0], clearance)
+        {
+            let (own, theirs) = meeting.faces();
+            let measured = match meeting.overlap(self.tolerance) {
+                Ok(area) => Some((area, 0.0)),
+                Err(refused) if refused.is_budget() => return Err(refused),
+                Err(_) => settled_overlap(own, theirs).ok().flatten(),
+            };
+            if let Some((area, settled)) = measured {
+                return Ok(soups.map(|soup| Shared {
+                    area,
+                    along: 0.0,
+                    settled,
+                    soup,
+                }));
+            }
+        }
+        let [sure, possible] = soups.map(|soup| {
+            if soup.is_empty() {
+                return Ok(Shared {
+                    area: 0.0,
+                    along: 0.0,
+                    settled: 0.0,
+                    soup,
+                });
+            }
+            united(soup.clone(), self.tolerance).map(|region| Shared {
+                area: region.area,
+                along: region.perimeter,
+                settled: 2.0 * region.rounding,
+                soup,
+            })
+        });
+        Ok([sure?, possible?])
+    }
+}
+
+/// The evidence of a contact of bodies known within `widest` metres.
+fn rounded_within(subject: &ObjectId, widest: f64) -> Evidence {
+    Evidence {
+        source: subject.source.clone(),
+        locator: format!(
+            "axiolid:contact:{}:coordinates-rounded-within={widest:.1e}m",
+            subject.local_id
+        ),
+        exact: false,
+        witness: None,
+    }
+}
+
+/// The nearer of two distances known within bounds.
+fn nearer_of(so_far: Option<(f64, f64)>, near: (f64, f64)) -> (f64, f64) {
+    so_far.map_or(near, |so_far| (so_far.0.min(near.0), so_far.1.min(near.1)))
+}
+
+/// Whether the interval `band` holds `(low, high)`.
+fn holds(band: (f64, f64), (low, high): (f64, f64)) -> bool {
+    band.0 <= low && high <= band.1
+}
+
+/// The regions several counterparts are in contact over, each with how far
+/// its area may be off.
+#[derive(Default)]
+struct Regions {
+    soups: Vec<Vec<Triangle>>,
+    areas: Vec<f64>,
+    slacks: Vec<f64>,
+}
+
+impl Regions {
+    fn push(&mut self, region: &Shared, slack: f64) {
+        self.soups.push(region.soup.clone());
+        self.areas.push(region.area);
+        self.slacks.push(slack);
+    }
+
+    /// The area of their union where two may share a spot, which counts
+    /// once, and what the settling adds to its slack; `None` where the
+    /// overlay refuses it.
+    fn union(&self, tolerance: axiolid_core::Tolerance) -> Option<(f64, f64)> {
+        if !overlapping(&self.soups) {
+            return Some((self.areas.iter().sum(), 0.0));
+        }
+        let region = united(self.soups.concat(), tolerance).ok()?;
+        Some((region.area, band(region.perimeter, 2.0 * region.rounding)))
+    }
+
+    /// The least area they cover together: at least that of the largest.
+    fn least(&self, tolerance: axiolid_core::Tolerance) -> f64 {
+        let largest = self
+            .areas
+            .iter()
+            .zip(&self.slacks)
+            .map(|(area, slack)| area - slack)
+            .fold(0.0, f64::max);
+        self.union(tolerance).map_or(largest, |(area, settled)| {
+            largest.max(area - settled - self.slacks.iter().sum::<f64>())
+        })
+    }
+
+    /// The most they cover together: at most what each covers, added.
+    fn greatest(&self, tolerance: axiolid_core::Tolerance) -> f64 {
+        let slack = self.slacks.iter().sum::<f64>();
+        let added = self.areas.iter().sum::<f64>();
+        self.union(tolerance)
+            .map_or(added, |(area, settled)| added.min(area + settled))
+            + slack
+    }
+}
+
 impl AxiolidContactService {
     /// The deviation of a body that is its shape but for the rounding of its
     /// coordinates; zero for an exact one, and for a chord approximation,
@@ -258,99 +567,91 @@ impl AxiolidContactService {
         let tolerance =
             axiolid_core::Tolerance::new(AUDIT_LINEAR_TOLERANCE, AUDIT_ANGULAR_TOLERANCE)
                 .map_err(|_| ContactError::Unavailable)?;
-        let subject = triangles(subject_mesh);
-        let first = subject
-            .first()
-            .ok_or(ContactError::UncheckableOrientation)?[0];
-        let origin = [first.x.floor(), first.y.floor()];
-        let subject = local(subject, origin);
-        audited(
-            request.subject(),
-            &local_mesh(subject_mesh, origin),
-            tolerance,
-        )?;
         let own = rounded(request.subject(), subject_mesh);
-        let Outline {
-            area,
+        let Whole {
+            origin,
+            area: whole,
             along: subject_outline,
             wider: subject_wider,
-        } = outline(&subject, tolerance);
-        let area = area.map_err(|refused| no_footprint(request.subject(), &refused))?;
-        let whole = widened(area, subject_outline, own + subject_wider);
-        if whole.0 <= 0.0 {
-            return Err(no_side(request.subject()));
-        }
+        } = Whole::of(request.subject(), subject_mesh, own, tolerance)?;
 
-        let gap = request.tolerance().maximum_gap_metres();
+        let body = indexed(&self.geometry, request.subject())?;
+        let faces = Looking::new(body.clone(), request.side() == ContactSide::Above, own);
         let least_polygon = request.tolerance().minimum_polygon_area_square_metres();
         let mut nearest: Option<(f64, f64)> = None;
         let mut widest = own;
-        let mut contact = (0.0, 0.0);
+        let mut surely = Regions::default();
+        let mut possibly = Regions::default();
         let mut touching = Vec::new();
         for (id, mesh) in counterparts {
-            let candidate = local(triangles(mesh), origin);
             let other = rounded(id, mesh);
             widest = widest.max(other);
             let deviation = own + other;
-            let Some(ahead) = ahead(&subject, &candidate, request.side()) else {
-                continue;
-            };
-            if ahead < -deviation {
+            let candidate = indexed(&self.geometry, id)?;
+            let beside = ahead(&body.soup.bounds, &candidate.soup.bounds, request.side());
+            let beyond = beside >= -deviation;
+            if !(beyond || body.solid && candidate.solid) {
                 continue;
             }
-            let Some(distance) = nearest_separation(&subject, &candidate)? else {
+            // One farther off than the nearest so far, and than any contact,
+            // changes neither.
+            let apart = body.soup.bounds.gap(&candidate.soup.bounds) - deviation;
+            if apart > reach(request)
+                && !(beyond && nearest.is_none_or(|(least, _)| apart <= least))
+            {
                 continue;
-            };
+            }
+            let (distance, _) =
+                nearest_pair(&body.soup, &candidate.soup).map_err(|error| unmeasured(&error))?;
             let near = ((distance - deviation).max(0.0), distance + deviation);
-            nearest =
-                Some(nearest.map_or(near, |so_far| (so_far.0.min(near.0), so_far.1.min(near.1))));
-            if distance - deviation > gap {
+            let nearer = |so_far: Option<(f64, f64)>| Some(nearer_of(so_far, near));
+            if beyond {
+                nearest = nearer(nearest);
+            }
+            if distance - deviation > reach(request) {
                 continue;
             }
-            // Whatever they share is bounded by parts of their outlines.
-            let candidate_outline = outline(&candidate, tolerance);
-            let along = subject_outline + candidate_outline.along;
-            let (shared, settled) = match measured_overlap_area(&subject, &candidate, tolerance) {
-                Ok(shared) => (shared, 0.0),
-                Err(refused) => settled_overlap(&subject, &candidate)
-                    .ok()
-                    .flatten()
-                    .ok_or_else(|| no_overlap(request.subject(), id, &refused))?,
+            let back = Looking::new(candidate, request.side() == ContactSide::Below, other);
+            let sides = Sides {
+                request,
+                deviations: [own, other],
+                tolerance,
+                origin,
             };
-            let area = widened(
-                shared,
-                along,
-                deviation + settled + subject_wider + candidate_outline.wider,
-            );
-            if area.1 >= least_polygon {
-                contact.1 += area.1;
+            let [sure, may] = &sides
+                .shared(&faces, &back)
+                .map_err(|refused| no_overlap(request.subject(), id, &refused))?;
+            // The sides shared lie along both bodies' outlines, and along
+            // what the band and the steps of either side cut.
+            let candidate_outline = outline(&local(triangles(mesh), origin), tolerance);
+            let slack = |region: &Shared| {
+                band(
+                    subject_outline + candidate_outline.along + region.along,
+                    deviation + region.settled + subject_wider + candidate_outline.wider,
+                )
+            };
+            if may.area + slack(may) >= least_polygon {
+                possibly.push(may, slack(may));
             }
-            // Coordinates that rounded cannot state a gap finer than their
-            // rounding, so none finer is asked of them: two faces meant to
-            // touch are measured within it of each other, never at zero.
-            let touches = distance + deviation <= gap.max(2.0 * deviation);
-            if touches && area.0 >= least_polygon {
-                contact.0 += area.0;
+            let least = sure.area - slack(sure);
+            if least > 0.0 && least >= least_polygon {
+                nearest = nearer(nearest);
+                surely.push(sure, slack(sure));
                 touching.push((*id).clone());
             }
         }
+        let contact = (
+            surely.least(tolerance).min(whole.0),
+            possibly.greatest(tolerance).min(whole.1),
+        );
         self.refuse_curved_near(request, nearest.map_or(f64::INFINITY, |(_, most)| most))?;
         ContactEvidence::try_bounded(
             request.clone(),
             whole,
-            (contact.0.min(whole.0), contact.1.min(whole.1)),
+            (contact.0.min(contact.1), contact.1),
             nearest,
             touching,
-            Evidence {
-                source: request.subject().source.clone(),
-                locator: format!(
-                    "axiolid:contact:{}:coordinates-rounded-within={:.1e}m",
-                    request.subject().local_id,
-                    widest
-                ),
-                exact: false,
-                witness: None,
-            },
+            rounded_within(request.subject(), widest),
         )
     }
 
@@ -479,58 +780,83 @@ impl AxiolidContactService {
         };
         let own = coordinate_rounding(subject_mesh.positions.iter());
 
+        let body = indexed(&self.geometry, request.subject())?;
+        let faces = Looking::new(body.clone(), request.side() == ContactSide::Above, 0.0);
         let mut nearest: Option<f64> = None;
+        let mut open = 0.0;
+        let mut regions = Vec::new();
         let mut contact_area = 0.0;
         let mut touching = Vec::new();
         for (candidate_id, candidate_mesh) in counterparts {
-            let candidate = triangles(candidate_mesh);
-            let Some(ahead) = ahead(&subject, &candidate, request.side()) else {
-                continue;
-            };
+            let candidate = indexed(&self.geometry, candidate_id)?;
+            let ahead = ahead(&body.soup.bounds, &candidate.soup.bounds, request.side());
             let rounding = own + coordinate_rounding(candidate_mesh.positions.iter());
             // Ties count as on-side: a slab resting exactly on a wall top
             // shares the boundary height, which is precisely the contact case.
-            if ahead < 0.0 {
-                if ahead >= -rounding {
-                    return Ok(None);
-                }
-                continue;
-            }
-            let pair_nearest = nearest_separation(&subject, &candidate)?;
-            if pair_nearest.is_some_and(|distance| distance > 0.0 && distance <= rounding) {
+            if (-rounding..0.0).contains(&ahead) {
                 return Ok(None);
             }
-            if let Some(distance) = pair_nearest {
-                nearest = Some(nearest.map_or(distance, |current: f64| current.min(distance)));
-            }
-            // Only a counterpart within the gap tolerance is touching at all;
-            // beyond it, plan overlap is just something passing overhead.
-            let within_gap =
-                pair_nearest.is_some_and(|d| d <= request.tolerance().maximum_gap_metres());
-            if !within_gap {
+            let beyond = ahead >= 0.0;
+            if !(beyond || body.solid && candidate.solid) {
                 continue;
             }
-            // Measured in plan: how much of the face is covered seen from
-            // above. Counting triangles that come near would take one
-            // spanning the whole face as covered by whatever touches a part.
-            let pair_area = match measured_overlap_area(&subject, &candidate, tolerance) {
-                Ok(area) => area,
+            // One farther off than the nearest so far, and than any contact,
+            // changes neither.
+            let apart = body.soup.bounds.gap(&candidate.soup.bounds);
+            if apart > reach(request) && !(beyond && nearest.is_none_or(|nearest| apart <= nearest))
+            {
+                continue;
+            }
+            let (distance, _) =
+                nearest_pair(&body.soup, &candidate.soup).map_err(|error| unmeasured(&error))?;
+            let nearer =
+                |so_far: Option<f64>| Some(so_far.map_or(distance, |so_far| so_far.min(distance)));
+            if beyond {
+                if distance > 0.0 && distance <= rounding {
+                    return Ok(None);
+                }
+                nearest = nearer(nearest);
+            }
+            // Only a counterpart that near is touching at all; beyond it,
+            // plan overlap is just something passing overhead.
+            if distance > reach(request) + LENGTH {
+                continue;
+            }
+            let back = Looking::new(candidate, request.side() == ContactSide::Below, 0.0);
+            let shared = match strictly(request, [&faces, &back], rounding, tolerance) {
+                Ok(Some(shared)) => shared,
                 Err(refused) if refused.is_budget() => {
                     return Err(no_overlap(request.subject(), candidate_id, &refused));
                 }
-                Err(_) => return Ok(None),
+                Ok(None) | Err(_) => return Ok(None),
             };
-            if pair_area >= request.tolerance().minimum_polygon_area_square_metres() {
+            open += shared.open;
+            let pair_area = shared.area;
+            if pair_area > 0.0
+                && pair_area >= request.tolerance().minimum_polygon_area_square_metres()
+            {
+                nearest = nearer(nearest);
                 contact_area += pair_area;
+                regions.push(shared.soup);
                 touching.push((*candidate_id).clone());
             }
+        }
+        // A sloping side leaves the clearance's limit along a line, which the
+        // rounding of a length moves by that over the slope.
+        if open > whole * of_area_share((whole, whole)) {
+            return Ok(None);
         }
 
         self.refuse_curved_near(request, nearest.unwrap_or(f64::INFINITY))?;
 
-        // Independent counterparts may each touch overlapping triangles, so the
-        // summed area can exceed the footprint. Clamp rather than reject: its
-        // own area is the true upper bound of how much of it can be covered.
+        // Two counterparts beneath one spot support it once.
+        if overlapping(&regions) {
+            match united(regions.concat(), tolerance) {
+                Ok(region) if region.rounding == 0.0 => contact_area = region.area,
+                _ => return Ok(None),
+            }
+        }
+        // The overlays round apart from each other.
         let contact_area = contact_area.min(whole);
 
         ContactEvidence::try_new(

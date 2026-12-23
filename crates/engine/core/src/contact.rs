@@ -335,7 +335,11 @@ pub trait ContactService: Send + Sync + 'static {
         None
     }
     /// How much of the subject's side looking to the requested side, its area
-    /// in plan, is in contact with the candidates.
+    /// in plan, is in contact with the candidates: where a candidate's side
+    /// facing it lies no farther off than the maximum gap, measured
+    /// vertically, and neither reaches farther into the other than the
+    /// maximum intersection (#567). A spot over several candidates counts
+    /// once.
     // gate: measures area, length, number
     fn measure_contact(&self, request: &ContactRequest) -> Result<ContactEvidence, ContactError>;
 }

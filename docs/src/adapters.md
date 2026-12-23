@@ -695,9 +695,15 @@ measurements refuse while one exists that could affect them, and
 free-space checks refuse it as an obstacle. Treating an unmeasured slab as
 absent would make a wall above it look unsupported, exactly.
 
-The contact of a body is its overlap in plan with what touches it, and the area
-it is a share of is the body's own footprint, which its faces looking up, or
-down, cover (#565). An upright sheet has none and refuses.
+The contact of a body is where, in plan, one of its faces looking to the side
+asked and one of a counterpart's looking back lie within the request's gap of
+each other, measured vertically, and reach no farther into each other than its
+intersection (#567). Each pair of facing triangles has a clearance linear over
+the plan both cover, so the part within both limits is cut out exactly, and the
+union of the parts counts a spot once. The area it is a share of is the body's
+own footprint, which its faces looking up, or down, cover (#565); an upright
+sheet has none and refuses. An open surface has no outside, so its faces look
+both ways, and it lies on the side asked where it reaches beyond the subject.
 
 A refused contact, footprint or proximity measurement names its cause: the
 object without a measured body and the host's reason, the curved body whose
@@ -710,7 +716,10 @@ a contact (#510). It is measured as written first; where the overlay refuses
 faces that near, where the nearest distance is positive but within both
 bodies' rounding to single precision, or where a counterpart misses the side
 asked by no more than that, it is measured within bounds that hold the
-contact meant, never as exact. Ends no farther apart than the rounding are
+contact meant, never as exact: the least area lies within the limits whatever
+the deviations, the greatest may. So is a side sloping against its counterpart
+where the rounding of a length moves the line at which it leaves the limits by
+more than the share is judged to. Ends no farther apart than the rounding are
 level, and a level counterpart is on the side asked.
 
 A bodiless object may carry a **void** (`with_void`,

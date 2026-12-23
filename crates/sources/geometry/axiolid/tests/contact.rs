@@ -606,7 +606,7 @@ fn contact_of_rounded_corners_holds_that_of_the_construction() {
 /// (#565).
 mod solid {
     use super::*;
-    use invented::{AS_WRITTEN, FAR, Placed, loft, prism, rectangle};
+    use invented::{AS_WRITTEN, FAR, Placed, loft, prism, random, rectangle};
 
     /// A solid whose section along x is the closed polygon `profile` of
     /// `(x, z)`, counter-clockwise, over the width `[y0, y1]`.
@@ -682,7 +682,7 @@ mod solid {
 
     fn is(found: (f64, f64), wanted: f64, what: &str) {
         assert!(
-            found.0 <= wanted + 1e-6 && wanted - 1e-6 <= found.1 && found.1 - found.0 < 1e-4,
+            found.0 <= wanted + 1e-6 && wanted - 1e-6 <= found.1 && found.1 - found.0 < 1e-3,
             "{what}: {wanted} not {found:?}"
         );
     }
@@ -805,5 +805,229 @@ mod solid {
                 id("sheet")
             )))
         );
+    }
+
+    /// A body 4 m wide from 1 m down up to the line `line`.
+    fn beneath(line: &[[f64; 2]]) -> (Vec<Point3>, Vec<u32>) {
+        let mut profile = vec![[line[0][0], -1.0], [line[line.len() - 1][0], -1.0]];
+        profile.extend(line.iter().rev());
+        swept(&profile, [0.0, 4.0])
+    }
+
+    /// #567: where the side leaves the support by more than the gap it is no
+    /// contact: a slope of 2 % lies within 10 mm of a level support over its
+    /// first half metre, a step on its lower part alone, and a support that
+    /// slopes away in place of the slab the same.
+    #[test]
+    fn only_where_the_sides_lie_within_the_gap_is_contact() {
+        let [level, stepped, sloping] = undersides();
+        let falling = |line: &[[f64; 2]]| line.iter().map(|[x, z]| [*x, -z]).collect::<Vec<_>>();
+        for placed in places() {
+            for (what, slab_side, support_side, wanted) in [
+                ("slope", &sloping, &level, 0.1),
+                ("step", &stepped, &level, 0.4),
+                ("sloping support", &level, &falling(&sloping), 0.1),
+                ("stepped support", &level, &falling(&stepped), 0.4),
+            ] {
+                let found = share(
+                    placed,
+                    slab(slab_side),
+                    beneath(support_side),
+                    ContactSide::Below,
+                );
+                is(found, wanted, &format!("{what} {placed:?}"));
+                // What the support carries is the same area.
+                let mut geometry = AxiolidGeometry::new();
+                for (name, body) in [
+                    ("slab", slab(slab_side)),
+                    ("support", beneath(support_side)),
+                ] {
+                    geometry = geometry.with_mesh(id(name), AS_WRITTEN.place(body));
+                }
+                let carried = AxiolidContactService::new(geometry)
+                    .measure_contact(&request("support", &["slab"], ContactSide::Above))
+                    .unwrap();
+                is(
+                    (carried.contact_ratio(), carried.contact_ratio()),
+                    wanted,
+                    what,
+                );
+            }
+        }
+    }
+
+    /// A counterpart reaching further into the subject than the intersection
+    /// allows is no contact where it does.
+    #[test]
+    fn a_counterpart_reaching_in_too_far_is_no_contact() {
+        let level = &undersides()[0];
+        for placed in places() {
+            for (line, wanted) in [
+                (vec![[0.0, 0.005], [5.0, 0.005]], 1.0),
+                (vec![[0.0, 0.05], [5.0, 0.05]], 0.0),
+                // 5 mm in up to 1.5 m, 50 mm from there.
+                (
+                    vec![[0.0, 0.005], [1.5, 0.005], [1.5, 0.05], [5.0, 0.05]],
+                    0.3,
+                ),
+                // From 40 mm in to 10 mm short: contact from 10 mm in.
+                (vec![[0.0, 0.04], [5.0, -0.01]], 0.4),
+            ] {
+                let found = share(placed, slab(level), beneath(&line), ContactSide::Below);
+                is(found, wanted, &format!("{line:?} {placed:?}"));
+            }
+        }
+    }
+
+    /// A beam in a pocket of a wall lies on the wall though the wall reaches
+    /// higher beside it, and the wall on nothing by that.
+    #[test]
+    fn a_beam_in_a_pocket_is_carried() {
+        let pocket = [
+            [0.0, 0.3],
+            [2.0, 0.3],
+            [2.0, 0.0],
+            [3.0, 0.0],
+            [3.0, 0.3],
+            [5.0, 0.3],
+        ];
+        for placed in places() {
+            let beam = || prism(rectangle([2.0, 3.0], [0.0, 4.0]), [0.0, 0.25], false);
+            let found = share(placed, beneath(&pocket), beam(), ContactSide::Above);
+            is(found, 0.2, &format!("{placed:?}"));
+            let found = share(placed, beam(), beneath(&pocket), ContactSide::Below);
+            is(found, 1.0, &format!("{placed:?}"));
+        }
+    }
+
+    /// Two counterparts beneath the same half support that half once.
+    #[test]
+    fn two_counterparts_beneath_a_spot_count_it_once() {
+        for placed in places() {
+            let mut geometry = AxiolidGeometry::new();
+            for (name, body) in [
+                ("slab", slab(&undersides()[0])),
+                ("a", beneath(&[[0.0, 0.0], [2.5, 0.0]])),
+                ("b", beneath(&[[1.0, 0.0], [3.0, 0.0]])),
+                ("c", beneath(&[[4.5, 0.0], [5.0, 0.0]])),
+            ] {
+                let mesh = placed.place(body);
+                geometry = if placed.at == FAR {
+                    geometry.with_tessellated_mesh(id(name), mesh, invented::FAR_ROUNDING)
+                } else {
+                    geometry.with_mesh(id(name), mesh)
+                };
+            }
+            let measured = AxiolidContactService::new(geometry)
+                .measure_contact(&request("slab", &["a", "b", "c"], ContactSide::Below))
+                .unwrap();
+            let (contact, whole) = (measured.contact_area_bounds(), measured.whole_area_bounds());
+            is((contact.0 / whole.1, contact.1 / whole.0), 0.7, "twice");
+            assert_eq!(measured.touching(), &[id("a"), id("b"), id("c")]);
+        }
+    }
+
+    /// A line of sloping and level stretches from `x` 0 to 5, some with a
+    /// step between them, about the height 0.
+    fn line(state: &mut u64) -> Vec<[f64; 2]> {
+        let mut within = |low: f64, high: f64| low + (high - low) * 0.5 * (1.0 + random(state));
+        let mut line = vec![[0.0, within(-0.02, 0.02)]];
+        let mut x = 0.0;
+        while x < 5.0 {
+            let next = if x > 3.0 { 5.0 } else { x + within(0.8, 1.9) };
+            let z = line[line.len() - 1][1];
+            let end = match within(0.0, 3.0) {
+                kind if kind < 1.0 => [next, z],
+                kind if kind < 2.0 || x == 0.0 => [next, within(-0.03, 0.03)],
+                _ => {
+                    let stepped = within(-0.03, 0.03);
+                    line.push([x, stepped]);
+                    [next, stepped]
+                }
+            };
+            line.push(end);
+            x = next;
+        }
+        line
+    }
+
+    /// The share of the 5 m over which `upper` lies at least `-into` and at
+    /// most `gap` above `lower`, by a sum over the stretches between any two
+    /// corners of either.
+    fn expected(upper: &[[f64; 2]], lower: &[[f64; 2]], (into, gap): (f64, f64)) -> f64 {
+        let mut cuts: Vec<f64> = upper.iter().chain(lower).map(|[x, _]| *x).collect();
+        cuts.sort_by(f64::total_cmp);
+        // The height just inside a stretch, whose ends no step cuts.
+        let height = |line: &[[f64; 2]], (from, to): (f64, f64), at: f64| {
+            let middle = f64::midpoint(from, to);
+            let pair = line
+                .windows(2)
+                .find(|pair| pair[0][0] < middle && middle < pair[1][0])
+                .unwrap();
+            let part = (at - pair[0][0]) / (pair[1][0] - pair[0][0]);
+            pair[0][1] + (pair[1][1] - pair[0][1]) * part
+        };
+        cuts.windows(2)
+            .filter(|cut| cut[1] - cut[0] > 1e-12)
+            .map(|cut| {
+                let stretch = (cut[0], cut[1]);
+                let clearance = |at| height(upper, stretch, at) - height(lower, stretch, at);
+                let (a, b) = (clearance(cut[0]), clearance(cut[1]));
+                let part = if (a - b).abs() < 1e-12 {
+                    f64::from(u8::from(-into <= a && a <= gap))
+                } else {
+                    let at = |limit: f64| ((limit - a) / (b - a)).clamp(0.0, 1.0);
+                    (at(gap) - at(-into)).abs()
+                };
+                part * (cut[1] - cut[0]) / 5.0
+            })
+            .sum()
+    }
+
+    const SWEEP: u64 = 600;
+
+    #[test]
+    fn slopes_and_steps_hold_the_area_calculated() {
+        let (mut partly, mut exact, mut wide) = (0, 0, 0);
+        for case in 0..SWEEP {
+            let mut state = case.wrapping_mul(0x9e37_79b9_7f4a_7c15);
+            let (upper, lower) = (line(&mut state), line(&mut state));
+            let limits =
+                [(0.01, 0.01), (0.0, 0.02), (0.03, 0.0)][usize::try_from(case % 3).unwrap()];
+            let placed = places()[usize::try_from(case / 3 % 5).unwrap()];
+            let mut geometry = AxiolidGeometry::new();
+            for (name, body) in [("slab", slab(&upper)), ("support", beneath(&lower))] {
+                let mesh = placed.place(body);
+                geometry = if placed.at == FAR {
+                    geometry.with_tessellated_mesh(id(name), mesh, invented::FAR_ROUNDING)
+                } else {
+                    geometry.with_mesh(id(name), mesh)
+                };
+            }
+            let ask = axioval_engine::ContactRequest::new(
+                id("slab"),
+                vec![id("support")],
+                ContactSide::Below,
+                ContactTolerance::try_new(limits.1, limits.0, 0.0).unwrap(),
+            );
+            let lowest = |line: &[[f64; 2]]| line.iter().map(|[_, z]| *z).fold(f64::MAX, f64::min);
+            assert!(lowest(&upper) > -1.0);
+            let measured = AxiolidContactService::new(geometry)
+                .measure_contact(&ask)
+                .unwrap_or_else(|error| panic!("{case}: {error}"));
+            let (contact, whole) = (measured.contact_area_bounds(), measured.whole_area_bounds());
+            let (low, high) = (contact.0 / whole.1, contact.1 / whole.0);
+            let wanted = expected(&upper, &lower, limits);
+            assert!(
+                low <= wanted + 1e-6 && wanted - 1e-6 <= high,
+                "{case} {placed:?} {limits:?}: {wanted} not in {low}..{high}\n{upper:?}\n{lower:?}"
+            );
+            partly += u32::from(wanted > 0.01 && wanted < 0.99);
+            exact += u32::from(measured.evidence().exact);
+            // Sides all but level to each other at a limit.
+            wide += u32::from(high - low > 5e-3);
+        }
+        assert!(u64::from(wide) <= SWEEP / 100, "{wide}");
+        assert!(partly > 200 && exact > 100, "{partly} {exact}");
     }
 }

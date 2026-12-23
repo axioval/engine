@@ -423,6 +423,9 @@ unknown neighbour held back everything found in it. With the spaces decided,
 its findings rise from 1,700 to 40,597, of which 39,393 lie on spaces open in
 the sixth. A slab that reaches no more than the tolerance into a space at its
 floor or ceiling is no longer a finding (#564).
+On m13, 28 pairs of railing parts are new hard clashes, and real: 22 were
+missed until a body was measured as inside another by each of its items (#542),
+6 waited for a body the mesh compiler refused before 0.3.15.
 
 | # | Cause | Outcomes | Unmeasured | Models | Issue |
 |---|---|---:|---:|---:|---|

@@ -295,7 +295,9 @@ All notable changes are documented here. This project follows Semantic Versionin
 - What the items of one body share with one another is measured once for all
   the bodies it is paired with, not again for each: a clash rule over bodies
   of many overlapping items spent most of its time there. A body's own volume,
-  and a mesh the volume kernel refuses, are read once too. No outcome changes.
+  and a mesh the volume kernel refuses, are read once too, and a point of a
+  body shared by several of its triangles is tried once for the depth it
+  reaches into another. No outcome changes.
 - A slope, an angle or a ratio carries the rounding of the lengths it was
   computed from instead of a share of its value. With coordinates written to
   nine decimals, `ramp-geometry` reported runs drawn exactly at a

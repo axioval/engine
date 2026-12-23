@@ -2107,7 +2107,12 @@ fn sample_points(body: &Body<'_>, other: &Body<'_>) -> Result<Samples, Proximity
         interior.push(centroid_sum / corners);
         interior.extend(chord_midpoints(body, tolerance)?);
     }
-    Ok(Samples { surface, interior })
+    // Triangles share their corners and edges, and a point costs a distance
+    // and maybe a winding number over the other body.
+    Ok(Samples {
+        surface: distinct(surface),
+        interior,
+    })
 }
 
 /// Midpoints of the chords through `body` along its largest triangle's
@@ -2458,7 +2463,11 @@ fn volume_band(body: &Body<'_>, deviation: f64) -> f64 {
 
 /// Every distinct vertex the body's triangles use.
 pub(crate) fn vertices(body: &Body<'_>) -> Vec<Point3> {
-    let mut points: Vec<Point3> = body.soup.items.iter().flatten().copied().collect();
+    distinct(body.soup.items.iter().flatten().copied().collect())
+}
+
+/// The points in order, each once.
+fn distinct(mut points: Vec<Point3>) -> Vec<Point3> {
     points.sort_by(|a, b| {
         a.to_array()
             .partial_cmp(&b.to_array())
@@ -3429,6 +3438,42 @@ mod tests {
 
     fn id(local: &str) -> ObjectId {
         ObjectId::new(SourceId::new("cad", "m").unwrap(), local).unwrap()
+    }
+
+    /// The points tried for a depth are each tried once, though a box's
+    /// corners are shared by up to six triangles and its edges by two.
+    #[test]
+    fn a_body_s_shared_corners_and_edges_are_sampled_once() {
+        let cuboid = |[x0, y0, z0]: [f64; 3], [x1, y1, z1]: [f64; 3]| {
+            let points = [z0, z1]
+                .iter()
+                .flat_map(|z| {
+                    [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(|[x, y]| Point3::new(x, y, *z))
+                })
+                .collect();
+            let indices = vec![
+                0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2,
+                7, 6, 3, 0, 4, 3, 4, 7,
+            ];
+            TriMesh::new(points, indices)
+        };
+        let service = AxiolidProximityService::new(
+            AxiolidGeometry::new()
+                .with_mesh(id("post"), cuboid([0.0; 3], [1.0, 1.0, 4.0]))
+                .with_mesh(id("plate"), cuboid([-1.0, -1.0, 1.0], [2.0, 2.0, 2.0])),
+        );
+        let (post, plate) = (
+            service.body(&id("post")).unwrap(),
+            service.body(&id("plate")).unwrap(),
+        );
+        let points = sample_points(&post, &plate).unwrap().surface;
+        let mut once = points.clone();
+        once.dedup();
+        assert_eq!(points, once);
+        assert!(points.len() < 7 * post.soup.items.len(), "{}", points.len());
+        // The corners each triangle has, its middle, and the edges cut.
+        assert!(points.contains(&Point3::new(0.0, 0.0, 0.0)));
+        assert!(points.contains(&Point3::new(0.0, 0.0, 1.5)));
     }
 
     /// An overlay refusal reaches the outcome with the overlay's own error,

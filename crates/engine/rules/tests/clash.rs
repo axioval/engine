@@ -28,6 +28,9 @@ fn oid(local: &str) -> ObjectId {
 struct Pair {
     separation: f64,
     penetration: Option<f64>,
+    /// The depth's upper end, the witnessed depth where none is given; an
+    /// infinite one is not shown.
+    upper: Option<f64>,
     containment: Option<BodyContainment>,
     /// Hausdorff distance bounds; distinct bodies by default.
     hausdorff: Option<(f64, f64)>,
@@ -42,6 +45,7 @@ fn apart(separation: f64) -> Pair {
     Pair {
         separation,
         penetration: Some(0.0),
+        upper: None,
         containment: None,
         hausdorff: Some((separation.max(1.0), separation.max(1.0))),
         extents: None,
@@ -53,6 +57,7 @@ fn overlapping(depth: f64) -> Pair {
     Pair {
         separation: 0.0,
         penetration: Some(depth),
+        upper: None,
         containment: None,
         hausdorff: Some((1.0, 1.0)),
         extents: None,
@@ -61,6 +66,12 @@ fn overlapping(depth: f64) -> Pair {
     }
 }
 impl Pair {
+    fn at_most(self, upper: f64) -> Self {
+        Self {
+            upper: Some(upper),
+            ..self
+        }
+    }
     fn hausdorff(self, lower: f64, upper: f64) -> Self {
         Self {
             hausdorff: Some((lower, upper)),
@@ -180,6 +191,12 @@ impl ProximityService for Stub {
                 witness: None,
             },
         )?;
+        let measured = match pair.penetration {
+            Some(depth) if pair.upper != Some(f64::INFINITY) => {
+                measured.with_penetration_bound(pair.upper.unwrap_or(depth))?
+            }
+            _ => measured,
+        };
         let measured = match pair.certified {
             Some((lower, upper)) => measured
                 .with_certified_separation(LengthInterval::try_new(lower, upper).unwrap())?,
@@ -356,6 +373,63 @@ fn touching_within_tolerance_is_not_a_clash() {
     assert!(outcome.not_evaluated_outcomes().is_empty());
 }
 
+/// A pair passes only where nothing it shares lies deeper than the tolerance
+/// (#572): a witnessed depth within it alone leaves the pair open, naming both
+/// ends. One beyond it is a clash whatever its upper end.
+#[test]
+fn a_pair_passes_only_where_its_depth_is_bounded() {
+    for (pair, found) in [
+        (overlapping(0.004), 0),
+        (overlapping(0.004).at_most(0.01), 0),
+        (overlapping(0.02).at_most(0.15), 1),
+        (overlapping(0.02).at_most(f64::INFINITY), 1),
+        (apart(0.3).at_most(f64::INFINITY), 0),
+    ] {
+        let stub = Stub::default()
+            .object("pipe", 0.0)
+            .object("wall", 0.99)
+            .object("far-wall", 50.0)
+            .pair("pipe", "wall", pair);
+        let outcome = run(
+            &Clash,
+            &pipes_and_walls(),
+            stub,
+            &clash(&[("penetration_tolerance_metres", 0.01)]),
+        );
+        assert_eq!(outcome.findings().len(), found);
+        assert!(outcome.not_evaluated_outcomes().is_empty());
+    }
+    for (pair, words) in [
+        (
+            overlapping(0.004).at_most(0.15),
+            "lies between 0.0040 m and 0.1500 m",
+        ),
+        (
+            overlapping(0.0).at_most(f64::INFINITY),
+            "is at least 0.0000 m and nothing bounds it",
+        ),
+    ] {
+        let stub = Stub::default()
+            .object("pipe", 0.0)
+            .object("wall", 0.99)
+            .object("far-wall", 50.0)
+            .pair("pipe", "wall", pair);
+        let rule = clash(&[("penetration_tolerance_metres", 0.01)]);
+        let outcome = run(&Clash, &pipes_and_walls(), stub, &rule);
+        assert!(outcome.findings().is_empty());
+        let [open] = outcome.not_evaluated_outcomes() else {
+            panic!("one open pair: {:?}", outcome.not_evaluated_outcomes());
+        };
+        assert!(
+            open.message()
+                .contains("by more than the tolerance 0.0100 m")
+                && open.message().contains(words),
+            "{}",
+            open.message()
+        );
+    }
+}
+
 /// No class and no grade rests on the last digits of a measure: at its limit
 /// within a nanometre, on either side, every pair is judged as at it, and one
 /// farther off as what it is. The certified interval of a clearance is no
@@ -462,6 +536,7 @@ fn a_body_inside_another_clashes_although_the_surfaces_are_apart() {
             Pair {
                 separation: 0.2,
                 penetration: Some(0.3),
+                upper: None,
                 containment: Some(BodyContainment::SubjectInsideCounterpart),
                 hausdorff: Some((0.2, 1.0)),
                 extents: None,
@@ -498,6 +573,7 @@ fn a_part_of_a_body_inside_another_is_an_intersection() {
                 Pair {
                     separation: 0.2,
                     penetration: Some(0.3),
+                    upper: None,
                     containment: Some(containment),
                     hausdorff: Some((0.2, 1.0)),
                     extents: None,
@@ -603,6 +679,7 @@ fn meeting_surfaces_without_a_penetration_measurement_are_not_evaluated() {
             Pair {
                 separation: 0.0,
                 penetration: None,
+                upper: None,
                 containment: None,
                 hausdorff: Some((0.5, 0.5)),
                 extents: None,
@@ -1193,6 +1270,7 @@ fn containment_has_its_own_switch() {
     let inside = Pair {
         separation: 0.2,
         penetration: Some(0.3),
+        upper: None,
         containment: Some(BodyContainment::SubjectInsideCounterpart),
         hausdorff: Some((0.2, 1.0)),
         extents: None,
@@ -1308,12 +1386,25 @@ mod generated {
             ]),
             proptest::option::of((0.0..0.002f64, 0.0..0.001f64)),
             proptest::option::of((0.0..0.1f64, 0.0..0.02f64)),
+            proptest::option::of(prop_oneof![Just(f64::INFINITY), 0.0..0.1f64]),
         )
             .prop_map(
-                |(separation, penetration, containment, hausdorff, extents, volume, certified)| {
+                |(
+                    separation,
+                    penetration,
+                    containment,
+                    hausdorff,
+                    extents,
+                    volume,
+                    certified,
+                    beyond,
+                )| {
                     Pair {
                         separation,
                         penetration,
+                        upper: penetration
+                            .zip(beyond)
+                            .map(|(depth, beyond)| depth + beyond),
                         containment,
                         hausdorff: hausdorff.map(|(low, wide)| interval(separation + low, wide)),
                         extents: extents.map(|axes| axes.map(|(low, wide)| interval(low, wide))),

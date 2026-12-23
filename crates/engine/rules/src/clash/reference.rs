@@ -13,10 +13,10 @@ use axioval_engine::{
 };
 use axioval_ir::{Evidence, Finding, ObjectId, QuantityDimension, Scope, Severity};
 
-use super::measured::CaseJudge;
+use super::measured::{CaseJudge, depth_words, depths, measure_against};
 use super::{
     Class, Exclusions, Holds, Profile, declaration, described, described_volume, exceeds,
-    excluded_words, measure,
+    excluded_words,
 };
 use crate::clash_cases::{Cases, Excuse};
 use crate::clash_groups::{Context, GroupBy, GroupKeys, Grouping, Key};
@@ -118,19 +118,20 @@ impl Profile {
         let whole = measured
             .containment()
             .filter(|containment| containment.is_whole());
-        match (whole, measured.penetration_metres()) {
+        let deep = depths(measured).map(|depths| {
+            exceeds(
+                depths,
+                self.penetration_tolerance,
+                QuantityDimension::Length,
+            )
+        });
+        match (whole, deep) {
             (Some(held), _) if held.of_subject() => {
                 containment(format!("lies wholly inside {counterpart}{note}"))
             }
             (Some(_), _) => containment(format!("wholly contains {counterpart}{note}")),
-            (None, Some(depth))
-                if exceeds(
-                    (depth, depth),
-                    self.penetration_tolerance,
-                    QuantityDimension::Length,
-                ) == Holds::Yes =>
-            {
-                self.intersection(measured, counterpart, (depth, note), excused)
+            (None, Some(deep)) if deep != Holds::No => {
+                self.intersection(measured, counterpart, (deep, note), excused)
             }
             (None, None) if measured.separation_metres() == 0.0 => Outcome::Open(
                 NotEvaluatedReason::IncompleteEvidence,
@@ -149,9 +150,11 @@ impl Profile {
         &self,
         measured: &ProximityEvidence,
         counterpart: &ObjectId,
-        (depth, note): (f64, &str),
+        (deep, note): (Holds, &str),
         excused: Excused<'_>,
     ) -> Outcome {
+        let depths = depths(measured).unwrap_or_default();
+        let depth = depths.0;
         let extents = measured.overlap_extents();
         let reaches = |tolerance: f64, interval: Option<axioval_engine::LengthInterval>| {
             if tolerance == 0.0 {
@@ -165,14 +168,15 @@ impl Profile {
                 )
             })
         };
-        let holds = reaches(
-            self.horizontal_tolerance,
-            extents.map(|extents| extents.horizontal()),
-        )
-        .and(reaches(
-            self.vertical_tolerance,
-            extents.map(|extents| extents.vertical()),
-        ));
+        let holds = deep
+            .and(reaches(
+                self.horizontal_tolerance,
+                extents.map(|extents| extents.horizontal()),
+            ))
+            .and(reaches(
+                self.vertical_tolerance,
+                extents.map(|extents| extents.vertical()),
+            ));
         let shared = measured.intersection_volume().map(|volume| volume.shared());
         let holds = holds.and(if self.volume_tolerance == 0.0 {
             Holds::Yes
@@ -226,10 +230,18 @@ impl Profile {
             Holds::Unknown => Outcome::either(
                 reported(),
                 self.clearance(measured, counterpart, note),
-                format!(
-                    "whether the intersection with {counterpart} exceeds the horizontal tolerance {:.4} m, the vertical tolerance {:.4} m and the volume tolerance {:.6} m³{case} cannot be decided{reach}{note}",
-                    self.horizontal_tolerance, self.vertical_tolerance, self.volume_tolerance
-                ),
+                if deep == Holds::Unknown {
+                    format!(
+                        "whether it reaches into {counterpart} by more than the tolerance {:.4} m cannot be decided: {}{case}{reach}{note}",
+                        self.penetration_tolerance,
+                        depth_words(depths)
+                    )
+                } else {
+                    format!(
+                        "whether the intersection with {counterpart} exceeds the horizontal tolerance {:.4} m, the vertical tolerance {:.4} m and the volume tolerance {:.6} m³{case} cannot be decided{reach}{note}",
+                        self.horizontal_tolerance, self.vertical_tolerance, self.volume_tolerance
+                    )
+                },
             ),
         }
     }
@@ -696,7 +708,8 @@ impl RuleCapability for Clash {
             if matches!(exclusion, Ok(Some(_))) {
                 continue;
             }
-            let measured = match measure(prepared.service, subject, counterpart) {
+            let limit = Some(declared.profile.penetration_tolerance);
+            let measured = match measure_against(prepared.service, (subject, counterpart), limit) {
                 Ok(measured) => measured,
                 Err((reason, message)) => {
                     recorder.unevaluated.push(subject.clone(), reason, message);
@@ -891,7 +904,8 @@ impl RuleCapability for ClashMatrix {
             if !cell.profile.checks_anything() {
                 continue;
             }
-            let measured = match measure(prepared.service, subject, counterpart) {
+            let limit = Some(cell.profile.penetration_tolerance);
+            let measured = match measure_against(prepared.service, (subject, counterpart), limit) {
                 Ok(measured) => measured,
                 Err((reason, message)) => {
                     recorder.unevaluated.push(subject.clone(), reason, message);

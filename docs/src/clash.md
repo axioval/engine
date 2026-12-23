@@ -88,6 +88,27 @@ explicit in the contract:
   has an inside. A sheet entering a wall is measured against the wall, since a
   surface has no volume of its own. Two open surfaces report `None` rather
   than zero.
+- **A pair passes only where its depth is bounded.** The witnessed depth is
+  that of the points tried, so a deeper spot between them would pass unseen. The
+  clash rules therefore ask the service about their tolerance
+  (`ProximityRequest::with_penetration_limit`), and it answers an upper end of
+  the depth (`penetration_upper_metres`, #572). A pair whose upper end is within
+  the tolerance passes, one witnessed beyond it is a clash, and one between is
+  not evaluated and names both ends. A service that states no upper end leaves
+  every pair open that is not surely apart. An overlap thin along some direction
+  bounds nothing: a plate through a wall shares a region as thin as itself, deep
+  in the wall. The Axiolid adapter bounds the depth in two steps:
+  - along the axes and the normals of both bodies' greatest faces, a shared
+    point leaves a body no later than at the whole body's end;
+  - else everything straight above or below a face within the tolerance is taken
+    out of the region the ranges leave. What is left over and holds both bodies
+    is a deeper witness; what holds one alone shares nothing. It is halved up to
+    a budget, past which the pair stays open.
+
+  Bodies known within a deviation are held to the tolerance less both
+  deviations, so one meeting it that closely is open. A face between two items of
+  one body, a micrometre apart or less, is no surface of it: a pipe's end is as
+  deep in a wall of thin layers as it reaches, not as it is from the next joint.
 - **A limit is met within the rounding.** The capabilities compare a depth, a
   separation, an extent, a surface distance or a shared volume with its limit
   as every measured value is compared (see

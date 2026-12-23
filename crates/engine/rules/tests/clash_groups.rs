@@ -76,6 +76,7 @@ impl ProximityService for Stub {
             GeometryFidelity::Exact,
             Evidence::exact(source(), format!("proximity:{a}:{b}")),
         )?
+        .with_penetration_bound(0.05)?
         .with_hausdorff(LengthInterval::try_new(1.0, 1.0).unwrap())?
         .with_overlap_extents(OverlapExtents::new(along_x, along_y, along_z))
     }

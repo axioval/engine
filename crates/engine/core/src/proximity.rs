@@ -454,6 +454,9 @@ pub struct ProximityRequest {
     counterpart: ObjectId,
     projection: ProximityProjection,
     plan_overlap: bool,
+    /// The bits of the limit in metres, finite and not negative, so that
+    /// they order as the limits do.
+    penetration_limit: Option<u64>,
 }
 
 impl ProximityRequest {
@@ -479,6 +482,7 @@ impl ProximityRequest {
             counterpart,
             projection,
             plan_overlap: false,
+            penetration_limit: None,
         })
     }
     /// The same request, asking also for the plan overlap of the two
@@ -492,6 +496,26 @@ impl ProximityRequest {
             plan_overlap: true,
             ..self
         }
+    }
+    /// The same request, asking also to show whether the bodies reach into
+    /// one another by more than `metres`
+    /// ([`ProximityEvidence::penetration_upper_metres`], #572). The witnessed
+    /// depth says only how deep they surely do; a proof that nothing lies
+    /// deeper costs, so it is made against the one limit asked, and only where
+    /// no cheaper bound is within it. A limit that is not finite or negative
+    /// asks nothing.
+    #[must_use]
+    pub fn with_penetration_limit(self, metres: f64) -> Self {
+        Self {
+            penetration_limit: (metres.is_finite() && metres >= 0.0)
+                .then(|| metres.abs().to_bits()),
+            ..self
+        }
+    }
+    /// The depth the request asks to be bounded against, in metres
+    /// ([`Self::with_penetration_limit`]).
+    pub fn penetration_limit(&self) -> Option<f64> {
+        self.penetration_limit.map(f64::from_bits)
     }
     /// Whether the request asks for the plan overlap ([`Self::with_plan_overlap`]).
     pub fn asks_plan_overlap(&self) -> bool {
@@ -1283,6 +1307,7 @@ pub struct ProximityEvidence {
     request: ProximityRequest,
     separation_metres: f64,
     penetration_metres: Option<f64>,
+    penetration_bound: Option<f64>,
     plan_overlap_square_metres: Option<f64>,
     containment: Option<BodyContainment>,
     overlap_extents: Option<OverlapExtents>,
@@ -1347,6 +1372,7 @@ impl ProximityEvidence {
             request,
             separation_metres,
             penetration_metres,
+            penetration_bound: None,
             plan_overlap_square_metres,
             containment,
             overlap_extents: None,
@@ -1380,6 +1406,19 @@ impl ProximityEvidence {
             LengthInterval::try_new(lower, upper)
                 .map_err(|_| ProximityError::InvalidMeasurement)?,
         );
+        Ok(self)
+    }
+
+    /// Adds a depth no point the true bodies share lies deeper than, in
+    /// metres.
+    ///
+    /// Refused without a witnessed depth (two open surfaces reach into
+    /// nothing), or below it.
+    pub fn with_penetration_bound(mut self, upper: f64) -> Result<Self, ProximityError> {
+        if !upper.is_finite() || self.penetration_metres.is_none_or(|lower| upper < lower) {
+            return Err(ProximityError::InvalidMeasurement);
+        }
+        self.penetration_bound = Some(upper);
         Ok(self)
     }
 
@@ -1527,6 +1566,17 @@ impl ProximityEvidence {
     /// Witnessed interpenetration depth, a lower bound on the true depth.
     pub fn penetration_metres(&self) -> Option<f64> {
         self.penetration_metres
+    }
+    /// An upper bound on the true depth, in metres: no shared point lies
+    /// deeper. Zero for bodies surely apart; infinite where the service shows
+    /// none, `None` where no depth was measured. A pair is shown not to reach
+    /// into one another by more than a limit only where this is within it.
+    pub fn penetration_upper_metres(&self) -> Option<f64> {
+        let lower = self.penetration_metres?;
+        if self.containment.is_none() && self.separation_interval_metres().0 > 0.0 {
+            return Some(lower);
+        }
+        Some(self.penetration_bound.unwrap_or(f64::INFINITY))
     }
     /// Area of the two footprints' overlap; `None` when it was not measured.
     pub fn plan_overlap_square_metres(&self) -> Option<f64> {
@@ -2898,8 +2948,8 @@ crate::renamed::named! {
     struct OverlapAlongRequest { subject, counterpart, directions }
     struct ProjectedDistanceEvidence { request, lower_metres, upper_metres, enclosure, fidelity, evidence }
     enum ProximityError { Unavailable, Unmeasured(value), Refused(value), NoBody, InvalidMeasurement, EvidenceFidelityMismatch, SameObject, UnsupportedProjection, OverBudget { budget } }
-    struct ProximityEvidence { request, separation_metres, penetration_metres, plan_overlap_square_metres, containment, overlap_extents, hausdorff, volume, certified_separation, fidelity, evidence }
-    struct ProximityRequest { subject, counterpart, projection, plan_overlap }
+    struct ProximityEvidence { request, separation_metres, penetration_metres, penetration_bound, plan_overlap_square_metres, containment, overlap_extents, hausdorff, volume, certified_separation, fidelity, evidence }
+    struct ProximityRequest { subject, counterpart, projection, plan_overlap, penetration_limit }
     struct RegionDistanceEvidence { request, lower_metres, upper_metres, fidelity, evidence }
     struct RegionDistanceRequest { region, counterpart }
 }

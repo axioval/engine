@@ -21,6 +21,7 @@ use axioval_engine::{
 };
 use axioval_ir::ObjectId;
 
+use super::depth::Surfaces;
 use super::enclosure::Pieces;
 use super::zero_area::Surface;
 use super::{ANGULAR_TOLERANCE, Indexed, LINEAR_TOLERANCE, triangle_box};
@@ -50,6 +51,10 @@ pub(crate) struct IndexedBody {
     /// and edges' midpoints, each once, sorted when a pair first asks.
     pub(super) corners: OnceLock<Vec<Point3>>,
     pub(super) samples: OnceLock<Vec<Point3>>,
+    /// The normals of its greatest faces, read when a pair first asks.
+    pub(super) normals: OnceLock<Vec<[f64; 3]>>,
+    /// Which of its faces are its surface, each read when a pair first asks.
+    pub(super) surfaces: Surfaces,
 }
 
 /// Everything a body's index is built from (#439): the geometry (by
@@ -148,6 +153,8 @@ impl BodyKey {
             enclosed: OnceLock::new(),
             corners: OnceLock::new(),
             samples: OnceLock::new(),
+            normals: OnceLock::new(),
+            surfaces: Surfaces::default(),
         }))
     }
 }
@@ -155,8 +162,9 @@ impl BodyKey {
 /// What an indexed triangle takes: its corners, its box, its share of the
 /// hierarchy, its place in a piece, and its share of the points sorted of a
 /// closed surface (a middle, one and a half midpoints and a corner; a corner
-/// is half a triangle's, kept twice).
-const TRIANGLE_BYTES: usize = 72 + 48 + 64 + 8 + 84;
+/// is half a triangle's, kept twice), and itself as a face of the surface, where
+/// a pair asked for it.
+const TRIANGLE_BYTES: usize = 72 + 48 + 64 + 8 + 84 + 312;
 
 /// The derivation kind of indexed bodies.
 pub(crate) struct IndexedBodies;

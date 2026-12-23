@@ -73,6 +73,7 @@ impl ProximityService for Stub {
             GeometryFidelity::Exact,
             Evidence::exact(source(), "proximity"),
         )?
+        .with_penetration_bound(0.05)?
         .with_hausdorff(LengthInterval::try_new(pair.hausdorff.0, pair.hausdorff.1).unwrap())?;
         let measured = match pair.extents {
             Some(axes) => {

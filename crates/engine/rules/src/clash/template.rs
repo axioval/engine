@@ -231,6 +231,7 @@ fn classes(matrix: bool) -> Vec<PairClass> {
             "wholly contains {counterpart}{note}",
             "",
         ),
+        // A pair whose depth is bounded on neither side of the tolerance.
         PairClass {
             excused: Some(PairTest::Truth {
                 field: "excused",
@@ -239,6 +240,54 @@ fn classes(matrix: bool) -> Vec<PairClass> {
             ..class(
                 "intersection",
                 vec![
+                    PairTest::Stated {
+                        field: "depth_open",
+                        stated: true,
+                    },
+                    compare(
+                        "penetration",
+                        PairOrder::Above,
+                        tolerance("penetration_tolerance", matrix),
+                        false,
+                    ),
+                    compare(
+                        "horizontal",
+                        PairOrder::Above,
+                        tolerance("horizontal_tolerance", matrix),
+                        true,
+                    ),
+                    compare(
+                        "vertical",
+                        PairOrder::Above,
+                        tolerance("vertical_tolerance", matrix),
+                        true,
+                    ),
+                    compare(
+                        "shared_volume",
+                        PairOrder::Above,
+                        tolerance("volume_tolerance", matrix),
+                        true,
+                    ),
+                ],
+                Some("report_intersections"),
+                "hard clash with {counterpart}: penetration {penetration:fixed4} m exceeds \
+                 tolerance {penetration_tolerance_words} m{reach}{note}",
+                "whether it reaches into {counterpart} by more than the tolerance \
+                 {penetration_tolerance_words} m cannot be decided: {depth_open}{excuse}{reach}{note}",
+            )
+        },
+        PairClass {
+            excused: Some(PairTest::Truth {
+                field: "excused",
+                value: true,
+            }),
+            ..class(
+                "intersection",
+                vec![
+                    PairTest::Stated {
+                        field: "depth_open",
+                        stated: false,
+                    },
                     compare(
                         "penetration",
                         PairOrder::Above,

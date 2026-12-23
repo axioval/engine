@@ -209,6 +209,7 @@ impl ProximityService for Boxes {
                 format!("proximity:{}:{}", request.subject(), request.counterpart()),
             ),
         )?
+        .with_penetration_bound((-gap).max(0.0))?
         .with_hausdorff(LengthInterval::try_new(1.0, 1.0).unwrap())
     }
 }

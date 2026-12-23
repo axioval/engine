@@ -150,6 +150,7 @@ use crate::geometry::{AxiolidGeometry, Triangle};
 use crate::planar::{BoundedOverlap, bounded_plan_overlap, plan_overlap_area, polygon_area};
 
 pub(crate) mod bodies;
+mod depth;
 mod enclosure;
 mod kept;
 pub(crate) mod plan;
@@ -859,13 +860,18 @@ impl AxiolidProximityService {
             Some(Deepest {
                 into_counterpart,
                 point,
+                leaving,
             }) => {
                 let (inside, other) = if into_counterpart {
                     (request.subject(), bodies.1)
                 } else {
                     (request.counterpart(), bodies.0)
                 };
-                let Some(leaving) = nearest_surface_point(point, other)? else {
+                let leaving = match leaving {
+                    Some(leaving) => Some(leaving),
+                    None => nearest_surface_point(point, other)?,
+                };
+                let Some(leaving) = leaving else {
                     return Ok(None);
                 };
                 let deep = self.witness_point(request, inside, point)?;
@@ -1241,6 +1247,13 @@ impl Body<'_> {
             .indexed
             .enclosed
             .get_or_init(|| enclosed_volume(self.mesh))
+    }
+
+    /// The normals of its `most` greatest faces.
+    fn normals(&self, most: usize) -> &[[f64; 3]] {
+        self.indexed
+            .normals
+            .get_or_init(|| depth::face_normals(&self.soup.items, most))
     }
 
     /// The body's winding number, taken without its zero-area triangles.
@@ -2335,6 +2348,8 @@ struct Deepest {
     /// Whether the point is the subject's, inside the counterpart.
     into_counterpart: bool,
     point: Point3,
+    /// Where it is nearest to the surface it reaches through, where known.
+    leaving: Option<Point3>,
 }
 
 /// Witnessed penetration between two bodies, with the deepest witnessed
@@ -2362,6 +2377,7 @@ fn penetration(
             point.map(|point| Deepest {
                 into_counterpart,
                 point,
+                leaving: None,
             }),
         )
     };
@@ -2395,6 +2411,73 @@ fn penetration(
         into_counterpart
     };
     Ok(Some((depth, point)))
+}
+
+/// What bounds a pair's depth from above, and a deeper witness found on the
+/// way.
+struct Bounded {
+    /// No point the true bodies share lies deeper; `None` where nothing shows
+    /// any end.
+    upper: Option<f64>,
+    deeper: Option<(f64, Deepest)>,
+}
+
+/// An upper end of the depth of a pair not surely apart, witnessed `lower`
+/// deep, sought against `limit` ([`depth`]).
+///
+/// The meshes stand for true bodies within `deviations` of them. A point both
+/// true bodies share lies within its own body's deviation of a point of that
+/// body's mesh, which is either no deeper in the other mesh than shown there,
+/// or outside it. So the true depth is at most what the meshes show and both
+/// deviations, or the one's and twice the other's.
+fn penetration_bound(
+    (subject, counterpart): (&Body<'_>, &Body<'_>),
+    deviations: (f64, f64),
+    (lower, limit): (f64, f64),
+) -> Result<Bounded, ProximityError> {
+    let (ends, region) = depth::range_bound((subject, counterpart), deviations, limit);
+    let upper = ends[0].max(ends[1]).max(lower);
+    let bounded = |upper: f64| Bounded {
+        upper: Some(upper),
+        deeper: None,
+    };
+    if lower > limit + LINEAR_TOLERANCE || upper <= limit {
+        return Ok(bounded(upper));
+    }
+    let deviation = deviations.0 + deviations.1;
+    let shown = limit - deviation;
+    if shown < deviations.0.max(deviations.1) {
+        return Ok(bounded(upper));
+    }
+    for (body, into, end, into_counterpart) in [
+        (counterpart, subject, ends[0], false),
+        (subject, counterpart, ends[1], true),
+    ] {
+        if end <= limit {
+            continue;
+        }
+        match depth::prove(body, into, &region, shown)? {
+            depth::Proof::Within => {}
+            depth::Proof::Open => return Ok(bounded(upper)),
+            depth::Proof::Deeper { point, leaving } => {
+                let depth = point.distance(leaving);
+                // Between the limit less the deviations and the limit nothing
+                // is decided.
+                return Ok(Bounded {
+                    upper: Some(upper.max(depth)),
+                    deeper: (depth > lower).then_some((
+                        depth,
+                        Deepest {
+                            into_counterpart,
+                            point,
+                            leaving: Some(leaving),
+                        },
+                    )),
+                });
+            }
+        }
+    }
+    Ok(bounded(limit.max(lower)))
 }
 
 /// The certified volume two closed bodies share, with their own volumes,
@@ -3123,6 +3206,7 @@ impl ProximityService for AxiolidProximityService {
             .unwrap_or(boundary))
     }
 
+    #[allow(clippy::too_many_lines)] // One evidence, built step by step.
     fn measure_proximity(
         &self,
         request: &ProximityRequest,
@@ -3152,11 +3236,28 @@ impl ProximityService for AxiolidProximityService {
             (&subject, &counterpart),
             separation,
         )?;
+        let disjoint = separation > 0.0 && containment.is_none();
         let (penetration, deepest) =
             penetration(&subject, &counterpart, separation, containment)?.unzip();
-        let deepest = deepest.flatten();
+        let mut deepest = deepest.flatten();
         let subject_fidelity = self.fidelity(request.subject())?;
         let counterpart_fidelity = self.fidelity(request.counterpart())?;
+        let mut penetration = penetration;
+        let mut bound = None;
+        let deviations = (
+            subject_fidelity.deviation_metres(),
+            counterpart_fidelity.deviation_metres(),
+        );
+        if disjoint {
+            // The true bodies share no more than their deviations let them.
+            bound = penetration.map(|depth| depth + 2.0 * (deviations.0 + deviations.1));
+        } else if let (Some(depth), Some(limit)) = (penetration, request.penetration_limit()) {
+            let bounded = penetration_bound((&subject, &counterpart), deviations, (depth, limit))?;
+            if let Some((deeper, at)) = bounded.deeper {
+                (penetration, deepest) = (Some(deeper), Some(at));
+            }
+            bound = bounded.upper;
+        }
         let (extents, boxes) = match penetration {
             Some(_) => {
                 let (extents, boxes) = overlap_extents(
@@ -3177,7 +3278,6 @@ impl ProximityService for AxiolidProximityService {
             deepest.filter(|_| penetration.is_some_and(|depth| depth > 0.0)),
             boxes,
         )?;
-        let disjoint = separation > 0.0 && containment.is_none();
         let volume = self.pair_volume(request, (&subject, &counterpart), disjoint)?;
         let deviation = fidelity.deviation_metres();
         let (lower, upper) = hausdorff(&subject, &counterpart)?;
@@ -3219,6 +3319,10 @@ impl ProximityService for AxiolidProximityService {
                 LengthInterval::try_new(lower, upper)
                     .map_err(|_| ProximityError::InvalidMeasurement)?,
             )?,
+            None => measured,
+        };
+        let measured = match bound {
+            Some(upper) => measured.with_penetration_bound(upper)?,
             None => measured,
         };
         let measured = measured.with_hausdorff(hausdorff)?;

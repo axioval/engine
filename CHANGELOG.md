@@ -570,6 +570,16 @@ All notable changes are documented here. This project follows Semantic Versionin
   rounding past a whole number. A search for neighbours within a limit reaches
   4 nm past it. `scripts/architecture.py` refuses a new bare comparison
   ([#369](https://github.com/axioval/engine/issues/369)).
+- `clash` and `clash-matrix` pass a pair only where no shared point is shown to
+  lie deeper than the tolerance. The depth was that of the points tried, and a
+  pair passed where none of them hit the deep spot: 128 of 1,815 invented pairs
+  a little too deep. Such a pair is a clash now, and one whose depth lies
+  between what is witnessed and what is bounded is not evaluated and names both
+  ends. **Breaking** for other proximity services: without
+  `ProximityEvidence::with_penetration_bound` every pair that is not surely apart
+  stays open. New: `ProximityRequest::with_penetration_limit`,
+  `penetration_limit`, `ProximityEvidence::penetration_upper_metres`
+  ([#572](https://github.com/axioval/engine/issues/572)).
 - A door's clear width stated in millimetres passes a body of the same width: a
   width that lost its last digit when scaled to metres was too narrow for the
   walkability and routing services

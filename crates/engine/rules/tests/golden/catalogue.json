@@ -7348,6 +7348,80 @@
                   "name": "intersection",
                   "holds": [
                     {
+                      "kind": "stated",
+                      "field": "depth_open",
+                      "stated": true
+                    },
+                    {
+                      "kind": "compare",
+                      "value": "penetration",
+                      "order": "above",
+                      "bound": {
+                        "kind": "operand",
+                        "value": {
+                          "kind": "parameter",
+                          "name": "penetration_tolerance_metres"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "compare",
+                      "value": "horizontal",
+                      "order": "above",
+                      "bound": {
+                        "kind": "operand",
+                        "value": {
+                          "kind": "parameter",
+                          "name": "horizontal_tolerance_metres"
+                        }
+                      },
+                      "zero": true
+                    },
+                    {
+                      "kind": "compare",
+                      "value": "vertical",
+                      "order": "above",
+                      "bound": {
+                        "kind": "operand",
+                        "value": {
+                          "kind": "parameter",
+                          "name": "vertical_tolerance_metres"
+                        }
+                      },
+                      "zero": true
+                    },
+                    {
+                      "kind": "compare",
+                      "value": "shared_volume",
+                      "order": "above",
+                      "bound": {
+                        "kind": "operand",
+                        "value": {
+                          "kind": "parameter",
+                          "name": "volume_tolerance_cubic_metres"
+                        }
+                      },
+                      "zero": true
+                    }
+                  ],
+                  "excused": {
+                    "kind": "truth",
+                    "field": "excused",
+                    "value": true
+                  },
+                  "reported": "report_intersections",
+                  "fail": "hard clash with {counterpart}: penetration {penetration:fixed4} m exceeds tolerance {penetration_tolerance_words} m{reach}{note}",
+                  "undecided": "whether it reaches into {counterpart} by more than the tolerance {penetration_tolerance_words} m cannot be decided: {depth_open}{excuse}{reach}{note}"
+                },
+                {
+                  "name": "intersection",
+                  "holds": [
+                    {
+                      "kind": "stated",
+                      "field": "depth_open",
+                      "stated": false
+                    },
+                    {
                       "kind": "compare",
                       "value": "penetration",
                       "order": "above",
@@ -7688,6 +7762,85 @@
                     "kind": "and",
                     "operands": [
                       {
+                        "kind": "isDefined",
+                        "operand": {
+                          "kind": "property",
+                          "propertySet": "axioval:member",
+                          "property": "depth_open"
+                        }
+                      },
+                      {
+                        "kind": "compare",
+                        "operator": "greaterThan",
+                        "left": {
+                          "kind": "property",
+                          "propertySet": "axioval:member",
+                          "property": "penetration"
+                        },
+                        "right": {
+                          "kind": "parameter",
+                          "name": "penetration_tolerance_metres"
+                        }
+                      },
+                      {
+                        "kind": "compare",
+                        "operator": "greaterThan",
+                        "left": {
+                          "kind": "property",
+                          "propertySet": "axioval:member",
+                          "property": "horizontal"
+                        },
+                        "right": {
+                          "kind": "parameter",
+                          "name": "horizontal_tolerance_metres"
+                        }
+                      },
+                      {
+                        "kind": "compare",
+                        "operator": "greaterThan",
+                        "left": {
+                          "kind": "property",
+                          "propertySet": "axioval:member",
+                          "property": "vertical"
+                        },
+                        "right": {
+                          "kind": "parameter",
+                          "name": "vertical_tolerance_metres"
+                        }
+                      },
+                      {
+                        "kind": "compare",
+                        "operator": "greaterThan",
+                        "left": {
+                          "kind": "property",
+                          "propertySet": "axioval:member",
+                          "property": "shared_volume"
+                        },
+                        "right": {
+                          "kind": "parameter",
+                          "name": "volume_tolerance_cubic_metres"
+                        }
+                      },
+                      {
+                        "kind": "property",
+                        "propertySet": "axioval:member",
+                        "property": "report_intersections"
+                      }
+                    ],
+                    "label": "intersection"
+                  },
+                  {
+                    "kind": "and",
+                    "operands": [
+                      {
+                        "kind": "isUndefined",
+                        "operand": {
+                          "kind": "property",
+                          "propertySet": "axioval:member",
+                          "property": "depth_open"
+                        }
+                      },
+                      {
                         "kind": "compare",
                         "operator": "greaterThan",
                         "left": {
@@ -7914,6 +8067,151 @@
                             "inputs": {
                               "operands": {
                                 "blocks": [
+                                  {
+                                    "type": "expression.isDefined",
+                                    "inputs": {
+                                      "operand": {
+                                        "block": {
+                                          "type": "expression.property",
+                                          "fields": {
+                                            "property": "depth_open",
+                                            "propertySet": "axioval:member"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "expression.compare",
+                                    "fields": {
+                                      "operator": "greaterThan"
+                                    },
+                                    "inputs": {
+                                      "left": {
+                                        "block": {
+                                          "type": "expression.property",
+                                          "fields": {
+                                            "property": "penetration",
+                                            "propertySet": "axioval:member"
+                                          }
+                                        }
+                                      },
+                                      "right": {
+                                        "block": {
+                                          "type": "expression.parameter",
+                                          "fields": {
+                                            "name": "penetration_tolerance_metres"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "expression.compare",
+                                    "fields": {
+                                      "operator": "greaterThan"
+                                    },
+                                    "inputs": {
+                                      "left": {
+                                        "block": {
+                                          "type": "expression.property",
+                                          "fields": {
+                                            "property": "horizontal",
+                                            "propertySet": "axioval:member"
+                                          }
+                                        }
+                                      },
+                                      "right": {
+                                        "block": {
+                                          "type": "expression.parameter",
+                                          "fields": {
+                                            "name": "horizontal_tolerance_metres"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "expression.compare",
+                                    "fields": {
+                                      "operator": "greaterThan"
+                                    },
+                                    "inputs": {
+                                      "left": {
+                                        "block": {
+                                          "type": "expression.property",
+                                          "fields": {
+                                            "property": "vertical",
+                                            "propertySet": "axioval:member"
+                                          }
+                                        }
+                                      },
+                                      "right": {
+                                        "block": {
+                                          "type": "expression.parameter",
+                                          "fields": {
+                                            "name": "vertical_tolerance_metres"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "expression.compare",
+                                    "fields": {
+                                      "operator": "greaterThan"
+                                    },
+                                    "inputs": {
+                                      "left": {
+                                        "block": {
+                                          "type": "expression.property",
+                                          "fields": {
+                                            "property": "shared_volume",
+                                            "propertySet": "axioval:member"
+                                          }
+                                        }
+                                      },
+                                      "right": {
+                                        "block": {
+                                          "type": "expression.parameter",
+                                          "fields": {
+                                            "name": "volume_tolerance_cubic_metres"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "expression.property",
+                                    "fields": {
+                                      "property": "report_intersections",
+                                      "propertySet": "axioval:member"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "type": "expression.and",
+                            "label": "intersection",
+                            "inputs": {
+                              "operands": {
+                                "blocks": [
+                                  {
+                                    "type": "expression.isUndefined",
+                                    "inputs": {
+                                      "operand": {
+                                        "block": {
+                                          "type": "expression.property",
+                                          "fields": {
+                                            "property": "depth_open",
+                                            "propertySet": "axioval:member"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
                                   {
                                     "type": "expression.compare",
                                     "fields": {
@@ -8797,6 +9095,80 @@
                   "name": "intersection",
                   "holds": [
                     {
+                      "kind": "stated",
+                      "field": "depth_open",
+                      "stated": true
+                    },
+                    {
+                      "kind": "compare",
+                      "value": "penetration",
+                      "order": "above",
+                      "bound": {
+                        "kind": "operand",
+                        "value": {
+                          "kind": "value",
+                          "name": "penetration_tolerance"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "compare",
+                      "value": "horizontal",
+                      "order": "above",
+                      "bound": {
+                        "kind": "operand",
+                        "value": {
+                          "kind": "value",
+                          "name": "horizontal_tolerance"
+                        }
+                      },
+                      "zero": true
+                    },
+                    {
+                      "kind": "compare",
+                      "value": "vertical",
+                      "order": "above",
+                      "bound": {
+                        "kind": "operand",
+                        "value": {
+                          "kind": "value",
+                          "name": "vertical_tolerance"
+                        }
+                      },
+                      "zero": true
+                    },
+                    {
+                      "kind": "compare",
+                      "value": "shared_volume",
+                      "order": "above",
+                      "bound": {
+                        "kind": "operand",
+                        "value": {
+                          "kind": "value",
+                          "name": "volume_tolerance"
+                        }
+                      },
+                      "zero": true
+                    }
+                  ],
+                  "excused": {
+                    "kind": "truth",
+                    "field": "excused",
+                    "value": true
+                  },
+                  "reported": "report_intersections",
+                  "fail": "hard clash with {counterpart}: penetration {penetration:fixed4} m exceeds tolerance {penetration_tolerance_words} m{reach}{note}",
+                  "undecided": "whether it reaches into {counterpart} by more than the tolerance {penetration_tolerance_words} m cannot be decided: {depth_open}{excuse}{reach}{note}"
+                },
+                {
+                  "name": "intersection",
+                  "holds": [
+                    {
+                      "kind": "stated",
+                      "field": "depth_open",
+                      "stated": false
+                    },
+                    {
                       "kind": "compare",
                       "value": "penetration",
                       "order": "above",
@@ -9151,6 +9523,89 @@
                     "kind": "and",
                     "operands": [
                       {
+                        "kind": "isDefined",
+                        "operand": {
+                          "kind": "property",
+                          "propertySet": "axioval:member",
+                          "property": "depth_open"
+                        }
+                      },
+                      {
+                        "kind": "compare",
+                        "operator": "greaterThan",
+                        "left": {
+                          "kind": "property",
+                          "propertySet": "axioval:member",
+                          "property": "penetration"
+                        },
+                        "right": {
+                          "kind": "property",
+                          "propertySet": "axioval:member",
+                          "property": "penetration_tolerance"
+                        }
+                      },
+                      {
+                        "kind": "compare",
+                        "operator": "greaterThan",
+                        "left": {
+                          "kind": "property",
+                          "propertySet": "axioval:member",
+                          "property": "horizontal"
+                        },
+                        "right": {
+                          "kind": "property",
+                          "propertySet": "axioval:member",
+                          "property": "horizontal_tolerance"
+                        }
+                      },
+                      {
+                        "kind": "compare",
+                        "operator": "greaterThan",
+                        "left": {
+                          "kind": "property",
+                          "propertySet": "axioval:member",
+                          "property": "vertical"
+                        },
+                        "right": {
+                          "kind": "property",
+                          "propertySet": "axioval:member",
+                          "property": "vertical_tolerance"
+                        }
+                      },
+                      {
+                        "kind": "compare",
+                        "operator": "greaterThan",
+                        "left": {
+                          "kind": "property",
+                          "propertySet": "axioval:member",
+                          "property": "shared_volume"
+                        },
+                        "right": {
+                          "kind": "property",
+                          "propertySet": "axioval:member",
+                          "property": "volume_tolerance"
+                        }
+                      },
+                      {
+                        "kind": "property",
+                        "propertySet": "axioval:member",
+                        "property": "report_intersections"
+                      }
+                    ],
+                    "label": "intersection"
+                  },
+                  {
+                    "kind": "and",
+                    "operands": [
+                      {
+                        "kind": "isUndefined",
+                        "operand": {
+                          "kind": "property",
+                          "propertySet": "axioval:member",
+                          "property": "depth_open"
+                        }
+                      },
+                      {
                         "kind": "compare",
                         "operator": "greaterThan",
                         "left": {
@@ -9401,6 +9856,155 @@
                             "inputs": {
                               "operands": {
                                 "blocks": [
+                                  {
+                                    "type": "expression.isDefined",
+                                    "inputs": {
+                                      "operand": {
+                                        "block": {
+                                          "type": "expression.property",
+                                          "fields": {
+                                            "property": "depth_open",
+                                            "propertySet": "axioval:member"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "expression.compare",
+                                    "fields": {
+                                      "operator": "greaterThan"
+                                    },
+                                    "inputs": {
+                                      "left": {
+                                        "block": {
+                                          "type": "expression.property",
+                                          "fields": {
+                                            "property": "penetration",
+                                            "propertySet": "axioval:member"
+                                          }
+                                        }
+                                      },
+                                      "right": {
+                                        "block": {
+                                          "type": "expression.property",
+                                          "fields": {
+                                            "property": "penetration_tolerance",
+                                            "propertySet": "axioval:member"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "expression.compare",
+                                    "fields": {
+                                      "operator": "greaterThan"
+                                    },
+                                    "inputs": {
+                                      "left": {
+                                        "block": {
+                                          "type": "expression.property",
+                                          "fields": {
+                                            "property": "horizontal",
+                                            "propertySet": "axioval:member"
+                                          }
+                                        }
+                                      },
+                                      "right": {
+                                        "block": {
+                                          "type": "expression.property",
+                                          "fields": {
+                                            "property": "horizontal_tolerance",
+                                            "propertySet": "axioval:member"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "expression.compare",
+                                    "fields": {
+                                      "operator": "greaterThan"
+                                    },
+                                    "inputs": {
+                                      "left": {
+                                        "block": {
+                                          "type": "expression.property",
+                                          "fields": {
+                                            "property": "vertical",
+                                            "propertySet": "axioval:member"
+                                          }
+                                        }
+                                      },
+                                      "right": {
+                                        "block": {
+                                          "type": "expression.property",
+                                          "fields": {
+                                            "property": "vertical_tolerance",
+                                            "propertySet": "axioval:member"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "expression.compare",
+                                    "fields": {
+                                      "operator": "greaterThan"
+                                    },
+                                    "inputs": {
+                                      "left": {
+                                        "block": {
+                                          "type": "expression.property",
+                                          "fields": {
+                                            "property": "shared_volume",
+                                            "propertySet": "axioval:member"
+                                          }
+                                        }
+                                      },
+                                      "right": {
+                                        "block": {
+                                          "type": "expression.property",
+                                          "fields": {
+                                            "property": "volume_tolerance",
+                                            "propertySet": "axioval:member"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "expression.property",
+                                    "fields": {
+                                      "property": "report_intersections",
+                                      "propertySet": "axioval:member"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "type": "expression.and",
+                            "label": "intersection",
+                            "inputs": {
+                              "operands": {
+                                "blocks": [
+                                  {
+                                    "type": "expression.isUndefined",
+                                    "inputs": {
+                                      "operand": {
+                                        "block": {
+                                          "type": "expression.property",
+                                          "fields": {
+                                            "property": "depth_open",
+                                            "propertySet": "axioval:member"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
                                   {
                                     "type": "expression.compare",
                                     "fields": {
@@ -94681,11 +95285,37 @@
           "help": [
             {
               "language": "en",
-              "text": "How deep one body surely reaches into the other; none where neither is a closed solid."
+              "text": "How deep one body reaches into the other, an interval where the tolerance lies between what is witnessed and what is bounded, else as deep as witnessed; none where neither is a closed solid."
             },
             {
               "language": "de",
-              "text": "Wie tief ein Körper sicher in den anderen reicht; keine, wo keiner ein geschlossener Volumenkörper ist."
+              "text": "Wie tief ein Körper in den anderen reicht, ein Intervall, wo die Toleranz zwischen der bezeugten und der begrenzten Tiefe liegt, sonst die bezeugte; keine, wo keiner ein geschlossener Volumenkörper ist."
+            }
+          ]
+        },
+        {
+          "name": "depth_open",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Depth left open"
+            },
+            {
+              "language": "de",
+              "text": "Offene Tiefe"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Between which depths the pair lies, where the tolerance is between them; none elsewhere."
+            },
+            {
+              "language": "de",
+              "text": "Zwischen welchen Tiefen das Paar liegt, wo die Toleranz dazwischen liegt; sonst keine."
             }
           ]
         },
@@ -96200,11 +96830,37 @@
           "help": [
             {
               "language": "en",
-              "text": "How deep one body surely reaches into the other; none where neither is a closed solid."
+              "text": "How deep one body reaches into the other, an interval where the tolerance lies between what is witnessed and what is bounded, else as deep as witnessed; none where neither is a closed solid."
             },
             {
               "language": "de",
-              "text": "Wie tief ein Körper sicher in den anderen reicht; keine, wo keiner ein geschlossener Volumenkörper ist."
+              "text": "Wie tief ein Körper in den anderen reicht, ein Intervall, wo die Toleranz zwischen der bezeugten und der begrenzten Tiefe liegt, sonst die bezeugte; keine, wo keiner ein geschlossener Volumenkörper ist."
+            }
+          ]
+        },
+        {
+          "name": "depth_open",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Depth left open"
+            },
+            {
+              "language": "de",
+              "text": "Offene Tiefe"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Between which depths the pair lies, where the tolerance is between them; none elsewhere."
+            },
+            {
+              "language": "de",
+              "text": "Zwischen welchen Tiefen das Paar liegt, wo die Toleranz dazwischen liegt; sonst keine."
             }
           ]
         },

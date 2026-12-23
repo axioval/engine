@@ -1151,6 +1151,15 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   Kernel refusals of the measurement are `ProximityError::Refused` with
   the kernel's reason (`volume_refusal`, `ray_refusal`); keep
   `Unavailable` for an object without a readable mesh.
+- `src/proximity/depth.rs` bounds a pair's depth from above (#572): the ranges of
+  both whole bodies along the axes and their faces' normals, else the faces, whose
+  prisms (cut to the face, never to its plane) are taken out of the region left.
+  An overlap thin along a direction bounds nothing. A joint between items is no
+  surface: `Items` tells a body's items by edges two triangles share, since items
+  that touch at a corner share vertices, and `show` reads what lies a micrometre
+  off each side of a face. Kept in `IndexedBody`, once per body. Every change
+  there runs both sweeps of `tests/penetration_bound.rs`; a face wrongly taken for
+  surface passes a clash, one not shown only leaves it open.
 - `src/face_distance.rs` answers `measure_face_distance` for the proximity
   service. Face classes come from outward normals (outward by the host's
   signed volume); a triangle within `CLASS_TOLERANCE` of 45° refuses the

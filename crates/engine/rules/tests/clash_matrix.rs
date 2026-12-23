@@ -82,6 +82,7 @@ impl ProximityService for Stub {
             GeometryFidelity::Exact,
             Evidence::exact(source(), format!("proximity:{a}:{b}")),
         )?
+        .with_penetration_bound(depth)?
         .with_hausdorff(LengthInterval::try_new(1.0, 1.0).unwrap())
     }
 }

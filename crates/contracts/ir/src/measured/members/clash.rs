@@ -320,10 +320,23 @@ const FIELDS: &[MemberField] = &[
         LENGTH,
         &en_de("Penetration", "Eindringtiefe"),
         &en_de(
-            "How deep one body surely reaches into the other; none where neither is a closed \
-             solid.",
-            "Wie tief ein Körper sicher in den anderen reicht; keine, wo keiner ein \
-             geschlossener Volumenkörper ist.",
+            "How deep one body reaches into the other, an interval where the tolerance lies \
+             between what is witnessed and what is bounded, else as deep as witnessed; none \
+             where neither is a closed solid.",
+            "Wie tief ein Körper in den anderen reicht, ein Intervall, wo die Toleranz zwischen \
+             der bezeugten und der begrenzten Tiefe liegt, sonst die bezeugte; keine, wo keiner \
+             ein geschlossener Volumenkörper ist.",
+        ),
+    ),
+    field(
+        "depth_open",
+        TEXT,
+        &en_de("Depth left open", "Offene Tiefe"),
+        &en_de(
+            "Between which depths the pair lies, where the tolerance is between them; none \
+             elsewhere.",
+            "Zwischen welchen Tiefen das Paar liegt, wo die Toleranz dazwischen liegt; sonst \
+             keine.",
         ),
     ),
     field(

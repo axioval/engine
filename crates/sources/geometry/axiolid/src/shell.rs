@@ -32,7 +32,7 @@ fn key(mesh: &TriMesh, index: usize) -> [u64; 3] {
 /// Each triangle's corners as vertex numbers, positions with equal
 /// coordinates sharing one number. `None` when an index addresses no
 /// position or a position is not finite: such a mesh bounds nothing.
-fn welded_corners(mesh: &TriMesh) -> Option<Vec<[u32; 3]>> {
+pub(crate) fn welded_corners(mesh: &TriMesh) -> Option<Vec<[u32; 3]>> {
     let count = mesh.position_count();
     let mut numbers: BTreeMap<[u64; 3], u32> = BTreeMap::new();
     let mut vertex = Vec::with_capacity(count);

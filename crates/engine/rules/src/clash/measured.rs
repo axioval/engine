@@ -87,7 +87,21 @@ pub(crate) fn measure(
     subject: &ObjectId,
     counterpart: &ObjectId,
 ) -> Result<ProximityEvidence, Unavailable> {
+    measure_against(service, (subject, counterpart), None)
+}
+
+/// [`measure`], asking whether the pair reaches in deeper than `tolerance`
+/// where one is stated: only a depth bounded within it passes (#572).
+pub(crate) fn measure_against(
+    service: &ProximityServiceHandle,
+    (subject, counterpart): (&ObjectId, &ObjectId),
+    tolerance: Option<f64>,
+) -> Result<ProximityEvidence, Unavailable> {
     ProximityRequest::try_new(subject.clone(), counterpart.clone())
+        .map(|request| match tolerance {
+            Some(tolerance) => request.with_penetration_limit(tolerance),
+            None => request,
+        })
         .and_then(|request| service.measure_proximity(&request))
         .and_then(|measured| {
             // A measurement of another pair answers a different question.
@@ -272,6 +286,31 @@ fn number((lower, upper): (f64, f64), dimension: QuantityDimension, locator: &st
     })
 }
 
+/// The ends of how deep the pair reaches into one another; `None` where no
+/// depth was measured.
+pub(crate) fn depths(measured: &ProximityEvidence) -> Option<(f64, f64)> {
+    Some((
+        measured.penetration_metres()?,
+        measured.penetration_upper_metres()?,
+    ))
+}
+
+/// Between which depths an open pair lies.
+pub(crate) fn depth_words((lower, upper): (f64, f64)) -> String {
+    if upper.is_finite() {
+        message!(
+            "the depth lies between {lower:.4} m and {upper:.4} m",
+            lower,
+            upper
+        )
+    } else {
+        message!(
+            "the depth is at least {lower:.4} m and nothing bounds it",
+            lower
+        )
+    }
+}
+
 fn unmeasured() -> MemberValue {
     MemberValue::Undecided {
         why: "unmeasured".into(),
@@ -396,11 +435,24 @@ impl Judging<'_, '_> {
         if let Some(certified) = measured.certified_separation() {
             fields.insert("certified", length(Some(certified), locator));
         }
-        if let Some(depth) = measured.penetration_metres() {
+        let depths = depths(measured);
+        let deep = depths.map_or(Holds::No, |depths| {
+            exceeds(
+                depths,
+                profile.penetration_tolerance,
+                QuantityDimension::Length,
+            )
+        });
+        if let Some((lower, upper)) = depths {
+            // The upper end is told only where it leaves the pair open.
+            let upper = if deep == Holds::Unknown { upper } else { lower };
             fields.insert(
                 "penetration",
-                number((depth, depth), QuantityDimension::Length, locator),
+                number((lower, upper), QuantityDimension::Length, locator),
             );
+            if deep == Holds::Unknown {
+                fields.insert("depth_open", text(depth_words((lower, upper))));
+            }
         }
         match measured.containment() {
             Some(BodyContainment::SubjectInsideCounterpart) => {
@@ -507,13 +559,7 @@ impl Judging<'_, '_> {
         let penetrating = !measured
             .containment()
             .is_some_and(BodyContainment::is_whole)
-            && measured.penetration_metres().is_some_and(|depth| {
-                exceeds(
-                    (depth, depth),
-                    profile.penetration_tolerance,
-                    QuantityDimension::Length,
-                ) == Holds::Yes
-            });
+            && deep != Holds::No;
         let excuse = if penetrating && profile.report.intersection && !self.cases.is_empty() {
             self.judge.excuses(self.service, subject, counterpart)
         } else {
@@ -618,7 +664,8 @@ fn clash_pairs(
         if matches!(excluded, Ok(Some(_))) {
             continue;
         }
-        let measured = match measure(service, subject, counterpart) {
+        let limit = Some(declared.profile.penetration_tolerance);
+        let measured = match measure_against(service, (subject, counterpart), limit) {
             Ok(measured) => measured,
             Err((reason, message)) => {
                 members.open(subject, &reason, message);
@@ -786,7 +833,8 @@ fn matrix_pairs(
         if !covering.profile.checks_anything() {
             continue;
         }
-        let measured = match measure(service, subject, counterpart) {
+        let limit = Some(covering.profile.penetration_tolerance);
+        let measured = match measure_against(service, (subject, counterpart), limit) {
             Ok(measured) => measured,
             Err((reason, message)) => {
                 members.open(subject, &reason, message);

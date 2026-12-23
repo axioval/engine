@@ -153,7 +153,11 @@ What the message gate does not see:
   each part has its entry, but the whole is not known. The same test finds
   it where a public report says it;
 - a name of the model that stands unquoted, is not `Verbatim` and equals a
-  catalogued word: it would be translated.
+  catalogued word: it would be translated. Its type does not tell, since a
+  message worded before it is a string too. `german.rs` checks every public
+  case twice instead, with each name of the model the word `door` and with
+  it a word no catalogue has, and fails where the messages differ; a name no
+  public report says is not covered.
 
 `crates/apps/cli/tests/german.rs` looks for common English words in what a
 German check prints: on both streams, in the HTML report and in the

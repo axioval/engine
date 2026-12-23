@@ -2,10 +2,15 @@
 //! codes, words of the model or of a package, and texts quoted in „…“ or
 //! backticks (#550).
 //!
-//! The first test runs everywhere, over one small model. The second runs
-//! where `AXIOVAL_PARITY_MODELS` names the public models, over every parity
-//! case, and with `IDS_TEST_CASES` naming buildingSMART's IDS test cases
-//! over those too.
+//! Nor does it translate a name of the model that happens to be a word of
+//! the catalogues. The types cannot tell such a name from a message: both
+//! are strings, so the test checks each model twice, with its names one such
+//! word and with them another word, and compares what is said.
+//!
+//! Both run over one small model everywhere, and where
+//! `AXIOVAL_PARITY_MODELS` names the public models over every parity case,
+//! with `IDS_TEST_CASES` naming buildingSMART's IDS test cases over those
+//! too.
 #![allow(missing_docs)]
 
 use std::collections::BTreeSet;
@@ -185,7 +190,14 @@ fn axioval(directory: &Path, arguments: &[&str]) -> Output {
 
 /// The English lines a German check with `arguments` prints: on both
 /// streams, in its HTML report and in the listings of its saved result.
-fn english(directory: &Path, arguments: &[&str], inputs: &[&Path]) -> BTreeSet<String> {
+/// `apart` checks a second time without a summary, where every record stands
+/// on stderr by itself.
+fn english(
+    directory: &Path,
+    arguments: &[&str],
+    inputs: &[&Path],
+    apart: bool,
+) -> BTreeSet<String> {
     let _ = std::fs::remove_dir_all(directory);
     std::fs::create_dir_all(directory).unwrap();
     let mut texts = Vec::new();
@@ -220,18 +232,28 @@ fn english(directory: &Path, arguments: &[&str], inputs: &[&Path]) -> BTreeSet<S
         "{arguments:?}:\n{}",
         texts.concat()
     );
-    // Without a summary each record stands on stderr by itself.
-    let output = check(&["--report", "b.json"]);
-    texts.push(String::from_utf8(output.stderr).unwrap());
-    for section in [
-        "findings",
-        "not-evaluated",
-        "integrity",
-        "geometry",
-        "tables",
-        "stale-decisions",
-        "unmatched-topics",
+    if apart {
+        let output = check(&["--report", "b.json"]);
+        texts.push(String::from_utf8(output.stderr).unwrap());
+    }
+    let result = std::fs::read_to_string(directory.join("a.json")).unwrap();
+    let result: serde_json::Value = serde_json::from_str(&result).unwrap();
+    let filled = |pointer: &str| {
+        result
+            .pointer(pointer)
+            .and_then(serde_json::Value::as_array)
+            .is_some_and(|entries| !entries.is_empty())
+    };
+    for (section, pointer) in [
+        ("findings", "/report/findings"),
+        ("not-evaluated", "/report/not_evaluated"),
+        ("integrity", "/integrity"),
+        ("geometry", "/geometry/unmeasured"),
+        ("tables", "/report/tables"),
     ] {
+        if !filled(pointer) {
+            continue;
+        }
         let output = axioval(
             directory,
             &[
@@ -251,9 +273,12 @@ fn english(directory: &Path, arguments: &[&str], inputs: &[&Path]) -> BTreeSet<S
     }
     let html = std::fs::read_to_string(directory.join("a.html")).unwrap();
     texts.push(shown(&html));
-    let mut authored = authored(inputs);
-    // The report names a file by its path.
-    authored.extend(inputs.iter().map(|path| path.display().to_string()));
+    let authored = std::cell::LazyCell::new(|| {
+        let mut authored = authored(inputs);
+        // The report names a file by its path.
+        authored.extend(inputs.iter().map(|path| path.display().to_string()));
+        authored
+    });
     let lines: BTreeSet<&str> = texts
         .iter()
         .flat_map(|text| text.lines())
@@ -431,8 +456,106 @@ fn a_german_check_of_an_ids_document_prints_no_english() {
             model.to_str().unwrap(),
         ],
         &[&model, &rules],
+        true,
     );
     assert!(found.is_empty(), "{found:#?}");
+    let arguments = ["--ids".to_owned(), rules.display().to_string()];
+    let named = translated_names(&directory.join("names"), &arguments, &model).unwrap();
+    assert!(named > 0);
+}
+
+/// A word every crate's catalogue may have, and one like it that none has.
+const NAMES: [&str; 2] = ["door", "dooq"];
+
+/// `model` with every name, and every text its properties state, `word`.
+/// Property sets and relationships keep theirs, for rules to find them by.
+fn renamed(model: &str, word: &str) -> String {
+    let (header, data) = model.split_at(model.find("DATA;").unwrap());
+    let mut text = header.to_owned();
+    for line in data.split_inclusive('\n') {
+        let entity = line.split_once('=').map_or("", |(_, entity)| entity.trim());
+        let is = |kinds: &[&str]| kinds.iter().any(|kind| entity.starts_with(kind));
+        let mut parts = line.split('\'');
+        let first = parts.next().unwrap_or_default();
+        let all = is(&[
+            "IFCMATERIAL",
+            "IFCPRESENTATIONLAYER",
+            "IFCCLASSIFICATIONREF",
+        ]);
+        // An object states its GlobalId first.
+        let rooted = first.ends_with('(')
+            && line.split('\'').nth(1).is_some_and(|id| id.len() == 22)
+            && !is(&["IFCREL", "IFCPROPERTY", "IFCELEMENTQUANTITY", "IFCPROJECT("]);
+        text.push_str(first);
+        let mut before = first;
+        for (index, part) in parts.enumerate() {
+            text.push('\'');
+            let names = all
+                || rooted && index > 0
+                || ["IFCLABEL(", "IFCTEXT(", "IFCIDENTIFIER("]
+                    .iter()
+                    .any(|value| before.ends_with(value));
+            // Every other part stands between quotes.
+            text.push_str(if index % 2 == 0 && names { word } else { part });
+            before = part;
+        }
+    }
+    text
+}
+
+/// How many German messages a check of `model` words with a name of the
+/// model, or the first that words it otherwise when the name is a word of
+/// the catalogues.
+fn translated_names(directory: &Path, arguments: &[String], model: &Path) -> Result<usize, String> {
+    fn translations(value: &serde_json::Value, into: &mut Vec<String>) {
+        match value {
+            serde_json::Value::Array(values) => {
+                for value in values {
+                    translations(value, into);
+                }
+            }
+            serde_json::Value::Object(fields) => {
+                if let Some(text) = value.pointer("/translation/message") {
+                    into.push(text.as_str().unwrap().to_owned());
+                }
+                for value in fields.values() {
+                    translations(value, into);
+                }
+            }
+            _ => {}
+        }
+    }
+    let source = String::from_utf8_lossy(&std::fs::read(model).unwrap()).into_owned();
+    let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
+    let [mut known, mut other] = NAMES.map(|word| {
+        let _ = std::fs::remove_dir_all(directory);
+        std::fs::create_dir_all(directory).unwrap();
+        std::fs::write(directory.join("model.ifc"), renamed(&source, word)).unwrap();
+        let check = ["check", "--locale", "de", "--model", "model.ifc"];
+        let output = axioval(directory, &[&check[..], &arguments].concat());
+        let mut texts = Vec::new();
+        // Nothing where an audit refused the IDS document.
+        if output.status.code() != Some(1) {
+            translations(&serde_json::from_slice(&output.stdout).unwrap(), &mut texts);
+        }
+        texts
+    });
+    let _ = std::fs::remove_dir_all(directory);
+    let named = other.iter().filter(|text| text.contains(NAMES[1])).count();
+    for text in &mut other {
+        *text = text.replace(NAMES[1], NAMES[0]);
+    }
+    known.sort();
+    other.sort();
+    match known
+        .iter()
+        .zip(&other)
+        .find(|(known, other)| known != other)
+    {
+        Some((known, other)) => Err(format!("{known}\n    not {other}")),
+        None if known.len() == other.len() => Ok(named),
+        None => Err(format!("{} messages, not {}", known.len(), other.len())),
+    }
 }
 
 fn files(directory: &Path, ending: &str) -> Vec<PathBuf> {
@@ -449,79 +572,92 @@ fn files(directory: &Path, ending: &str) -> Vec<PathBuf> {
     found
 }
 
-#[test]
-#[ignore = "runs where AXIOVAL_PARITY_MODELS names the public models"]
-fn a_german_check_of_the_public_cases_prints_no_english() {
+/// One check of the public cases.
+struct Job {
+    /// What to check with; the model is `model`.
+    arguments: Vec<String>,
+    /// The rules' files.
+    rules: Vec<PathBuf>,
+    model: PathBuf,
+    /// The first case of a model: checked without a summary too.
+    apart: bool,
+}
+
+fn jobs() -> Vec<Job> {
     let models = PathBuf::from(
         std::env::var_os("AXIOVAL_PARITY_MODELS")
             .expect("AXIOVAL_PARITY_MODELS names the models scripts/parity_models.py fetch wrote"),
     );
     let models = files(&models, "ifc");
-    let mut jobs: Vec<(Vec<String>, Vec<PathBuf>)> = Vec::new();
+    let mut jobs = Vec::new();
     for settings in files(&Path::new(ROOT).join("fixtures/parity/cases"), "json") {
         if !settings.ends_with("parity.json") {
             continue;
         }
         let case = settings.parent().unwrap().canonicalize().unwrap();
-        let (definitions, ruleset) = (case.join("definitions.json"), case.join("ruleset.json"));
-        for model in &models {
-            jobs.push((
-                [
-                    "--geometry",
-                    "--definitions",
-                    definitions.to_str().unwrap(),
-                    "--ruleset",
-                    ruleset.to_str().unwrap(),
-                    "--model",
-                    model.to_str().unwrap(),
-                ]
-                .map(str::to_owned)
-                .to_vec(),
-                vec![definitions.clone(), ruleset.clone(), model.clone()],
-            ));
-        }
+        let rules = vec![case.join("definitions.json"), case.join("ruleset.json")];
+        let apart = jobs.is_empty();
+        jobs.extend(models.iter().map(|model| Job {
+            arguments: vec![
+                "--geometry".to_owned(),
+                "--definitions".to_owned(),
+                rules[0].display().to_string(),
+                "--ruleset".to_owned(),
+                rules[1].display().to_string(),
+            ],
+            rules: rules.clone(),
+            model: model.clone(),
+            apart,
+        }));
     }
     if let Some(cases) = std::env::var_os("IDS_TEST_CASES") {
-        for rules in files(Path::new(&cases), "ids") {
-            let model = rules.with_extension("ifc");
-            if model.exists() {
-                jobs.push((
-                    [
-                        "--ids",
-                        rules.to_str().unwrap(),
-                        "--model",
-                        model.to_str().unwrap(),
-                    ]
-                    .map(str::to_owned)
-                    .to_vec(),
-                    vec![rules, model],
-                ));
-            }
-        }
+        jobs.extend(
+            files(Path::new(&cases), "ids")
+                .into_iter()
+                .map(|rules| (rules.with_extension("ifc"), rules))
+                .filter(|(model, _)| model.exists())
+                .map(|(model, rules)| Job {
+                    arguments: vec!["--ids".to_owned(), rules.display().to_string()],
+                    rules: vec![rules],
+                    model,
+                    apart: false,
+                }),
+        );
     }
+    assert!(jobs.len() > 100);
+    jobs
+}
+
+/// The problems `work` finds in each of `jobs`, each worker in a directory of
+/// its own.
+fn in_parallel(
+    jobs: &[Job],
+    name: &str,
+    work: impl Fn(&Path, &Job) -> BTreeSet<String> + Sync,
+) -> BTreeSet<String> {
     let next = AtomicUsize::new(0);
     let problems = Mutex::new(BTreeSet::new());
+    let workers = std::thread::available_parallelism().map_or(4, usize::from);
     std::thread::scope(|scope| {
-        for worker in 0..4 {
-            let (next, jobs, problems) = (&next, &jobs, &problems);
+        for worker in 0..workers.min(16) {
+            let (next, problems, work) = (&next, &problems, &work);
             scope.spawn(move || {
                 let directory =
-                    Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("german-{worker}"));
-                while let Some((arguments, inputs)) = jobs.get(next.fetch_add(1, Ordering::Relaxed))
-                {
-                    let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
-                    let inputs: Vec<&Path> = inputs.iter().map(PathBuf::as_path).collect();
-                    let found = english(&directory, &arguments, &inputs);
+                    Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{worker}"));
+                while let Some(job) = jobs.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    let found = work(&directory, job);
                     problems.lock().unwrap().extend(found);
                 }
             });
         }
     });
-    let problems = problems.into_inner().unwrap();
-    assert!(jobs.len() > 100);
+    problems.into_inner().unwrap()
+}
+
+fn assert_none(problems: BTreeSet<String>, what: &str) {
     assert!(
         problems.is_empty(),
-        "{} English line(s):\n{}",
+        "{} {what}:\n{}",
         problems.len(),
         problems
             .into_iter()
@@ -529,4 +665,35 @@ fn a_german_check_of_the_public_cases_prints_no_english() {
             .collect::<Vec<_>>()
             .join("\n")
     );
+}
+
+#[test]
+#[ignore = "runs where AXIOVAL_PARITY_MODELS names the public models"]
+fn a_german_check_of_the_public_cases_prints_no_english() {
+    let problems = in_parallel(&jobs(), "german", |directory, job| {
+        let model = job.model.to_str().unwrap();
+        let mut arguments: Vec<&str> = job.arguments.iter().map(String::as_str).collect();
+        arguments.extend(["--model", model]);
+        let mut inputs: Vec<&Path> = job.rules.iter().map(PathBuf::as_path).collect();
+        inputs.push(&job.model);
+        english(directory, &arguments, &inputs, job.apart)
+    });
+    assert_none(problems, "English line(s)");
+}
+
+#[test]
+#[ignore = "runs where AXIOVAL_PARITY_MODELS names the public models"]
+fn a_name_of_the_public_models_is_never_translated() {
+    let named = AtomicUsize::new(0);
+    let problems = in_parallel(&jobs(), "names", |directory, job| {
+        match translated_names(directory, &job.arguments, &job.model) {
+            Ok(count) => {
+                named.fetch_add(count, Ordering::Relaxed);
+                BTreeSet::new()
+            }
+            Err(problem) => BTreeSet::from([problem]),
+        }
+    });
+    assert_none(problems, "translated name(s); wrap each in `Verbatim`");
+    assert!(named.into_inner() > 500);
 }

@@ -32,6 +32,10 @@ Self-contained HTML reports of a check run, rendered from a template.
   causes and every count whatever `Options::not_evaluated` does to the list,
   and take a host's causes only where they account for every outcome
   (`causes::accounted`).
+- A finding may cite thousands of objects and pieces of evidence, and as many
+  findings may cite them: list `Options::cited` and count the rest, the
+  evidence that is not exact among it, and put nothing together that is not
+  shown. What is about the subject itself is listed first.
 - Inputs and digests are the host's words (`Options::inputs`); never
   compute a digest here.
 - Deterministic: the caller supplies the date; never read the clock.

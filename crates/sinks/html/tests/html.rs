@@ -567,6 +567,7 @@ fn hostile_text_stays_text_everywhere() {
             model_data: true,
             first: 0,
         }],
+        cited: 20,
         not_evaluated: OutcomeList::Folded,
         inputs: vec![Input {
             role: InputRole::Zones,
@@ -872,4 +873,86 @@ fn the_list_of_outcomes_is_folded_or_left_out_only_when_asked() {
         at(page, "<td>… lies … m away</td>");
         at(page, "Incomplete: nothing found, but 3");
     }
+}
+
+/// A value `shared` walls state: a finding for each of the last few walls,
+/// citing all the others and a piece of evidence for every one.
+fn repeated(shared: u32) -> (Report, Project) {
+    let evidence: Vec<Evidence> = (1..=shared)
+        .map(|n| {
+            let locator = format!("ifc:sha256:ab:attribute:#{n}:Name");
+            let mut evidence = Evidence::exact(wall(n).source, locator);
+            evidence.exact = n != 30;
+            evidence
+        })
+        .collect();
+    let findings = (shared - 7..=shared)
+        .map(|n| {
+            let mut finding = Finding::new(
+                RuleId::new("unique").unwrap(),
+                wall(n),
+                Severity::Error,
+                "`Same` is also used by others",
+            )
+            .with_related((1..=shared).filter(|other| *other != n).map(wall));
+            finding.evidence.clone_from(&evidence);
+            finding
+        })
+        .collect();
+    let project = Project::new(
+        (1..=shared)
+            .map(|n| Object::new(wall(n), "IfcWall"))
+            .collect(),
+    )
+    .unwrap();
+    (
+        Report {
+            findings,
+            ..Report::default()
+        },
+        project,
+    )
+}
+
+#[test]
+fn a_finding_lists_the_first_objects_and_evidence_it_cites_and_counts_the_rest() {
+    let page = |shared, options: &Options| {
+        let (report, project) = repeated(shared);
+        render(&report, &project, &Template::default(), options)
+    };
+    let html = page(3_000, &options());
+    let first = &html[at(&html, "<tr><td>1</td>")..];
+    let first = &first[..at(first, "</tr>")];
+    // Itself and 20 others.
+    assert_eq!(first.matches("class=\"kind\"").count(), 21, "{first}");
+    at(first, "</code><br>and 2979 more</p>");
+    // The evidence of the subject itself is among what is listed.
+    assert_eq!(first.matches("ifc:sha256:ab:").count(), 20, "{first}");
+    at(
+        first,
+        ":#2993:Name</code> (exact)<br>and 2980 more, 1 of them not exact</p>",
+    );
+    assert!(!first.contains("#30:"), "{first}");
+    // Ten times the objects make the ids longer and nothing else.
+    let few = page(300, &options());
+    assert!(
+        html.len() < few.len() + 1_000,
+        "{} {}",
+        few.len(),
+        html.len()
+    );
+    let german = page(
+        300,
+        &Options {
+            cited: 2,
+            locale: Locale::De,
+            ..options()
+        },
+    );
+    at(&german, "<br>und 297 weitere</p>");
+    at(&german, "<br>und 298 weitere, davon 1 nicht exakt</p>");
+    // As many as the limit are listed as they always were.
+    let (report, project) = repeated(20);
+    let all = render(&report, &project, &Template::default(), &options());
+    assert!(!all.contains(" more"), "{all}");
 }

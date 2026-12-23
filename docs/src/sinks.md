@@ -423,9 +423,11 @@ string, so a value stated as empty is told apart from one not evaluated.
 
 **Deterministic.** The caller supplies the creation time; nothing reads
 the clock and the archive's entries carry a fixed date, so identical input
-writes identical bytes for a given build. Excel's limits are kept, not
-worked around: a sheet over a million rows or a text over 32 767
-characters refuses the export (`ExportError::Write`) rather than truncate.
+writes identical bytes for a given build. A sheet over a million rows refuses the
+export (`ExportError::Write`). A text over the 32 767 characters of a cell
+is cut and ends with how many it leaves out, `… (+1204 characters)`; the JSON
+result holds it whole. A finding lists the first 20 objects it relates its
+subject to (`Options::cited`), then `and 1711 more`.
 
 ## HTML reports
 
@@ -554,7 +556,11 @@ as U+FFFD. The built-in style lays the
 report out on numbered A4 pages for print: the cover on its own page, the
 findings, not-evaluated outcomes and tables each starting a page, table
 headers repeated and rows kept whole. The page is written in time and size
-linear in the report: 30,000 outcomes make about 7 MB.
+linear in the outcomes: 30,000 make about 7 MB. A finding lists the first 20
+related objects and pieces of evidence it cites (`Options::cited`), those of
+the subject itself first, and counts the rest: `and 1711 more, 2 of them not
+exact`. Without that, a value shared by 1,700 objects makes 1,700 findings
+citing 1,700 objects each. The JSON result holds them all.
 
 **Language.** The sink's own words are English, all in one module
 (`labels.rs`); a report's texts are copied as stated.

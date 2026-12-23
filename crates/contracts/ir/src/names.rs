@@ -11,6 +11,12 @@ use crate::ObjectId;
 use crate::contract::{LocalizedText, RuleFolder, RuleSetPackage};
 use crate::wording::Locale;
 
+/// How many of the objects a finding cites a sink for people lists unless its
+/// host says otherwise; it counts the rest. Findings of one value shared by
+/// thousands of objects cite all the others each, so listing every one makes
+/// a page that grows with their square. The report itself holds them all.
+pub const CITED: usize = 20;
+
 /// The names of rules and objects, for the sinks' options. Empty by default:
 /// a sink given none writes what it wrote before names existed.
 ///

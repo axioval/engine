@@ -40,10 +40,11 @@
 //! archive's entries carry a fixed date, so identical input writes
 //! identical bytes for a given build.
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use axioval_ir::causes::{Cause, accounted};
-use axioval_ir::names::Names;
+use axioval_ir::names::{CITED, Names};
 use axioval_ir::wording::Locale;
 use axioval_ir::{
     EvidenceCheck, Finding, Location, NotEvaluated, NotEvaluatedReason, ObjectId, Project, Report,
@@ -70,6 +71,8 @@ pub const BOUNDED: &str = "bounded";
 
 /// Excel's limit on the length of a sheet name, in characters.
 const SHEET_NAME_LIMIT: usize = 31;
+/// The most UTF-16 code units a cell holds.
+const CELL_LIMIT: usize = 32_767;
 /// The widest column fitting the contents may make, in pixels.
 const MAX_COLUMN_PIXELS: u32 = 480;
 
@@ -79,8 +82,7 @@ pub enum ExportError {
     /// The creation time is outside the range a workbook can state.
     #[error("creation time {0} s is outside 1900-01-01 to 9999-12-31")]
     Created(i64),
-    /// The writer refused the workbook: more rows than a sheet holds, a
-    /// text longer than a cell holds.
+    /// The writer refused the workbook: more rows than a sheet holds.
     #[error("{0}")]
     Write(#[from] XlsxError),
 }
@@ -103,6 +105,9 @@ pub struct Options {
     /// without causes, or with ones that miss an outcome, the sink sums up
     /// the report itself.
     pub causes: Vec<Cause>,
+    /// How many of the objects a finding relates its subject to are listed
+    /// ([`CITED`] by default); the rest is counted. The JSON report holds all.
+    pub cited: usize,
     /// The workbook's title property.
     pub title: String,
     /// The language of the sheet name, the headings and the words the sink
@@ -121,6 +126,7 @@ impl Options {
             external_id_scheme: None,
             names: Names::default(),
             causes: Vec::new(),
+            cited: CITED,
             title: "Check report".to_owned(),
             locale: Locale::En,
         }
@@ -249,14 +255,39 @@ fn sanitize(name: &str) -> String {
     name
 }
 
+/// `text` as a cell holds it: a longer one is cut, and says how many
+/// characters it leaves out.
+fn fitting(locale: Locale, text: &str) -> Cow<'_, str> {
+    // Room for the note.
+    const ROOM: usize = 60;
+    if text.len() <= CELL_LIMIT || text.encode_utf16().count() <= CELL_LIMIT {
+        return Cow::Borrowed(text);
+    }
+    let mut units = 0;
+    let end = text
+        .char_indices()
+        .find(|(_, next)| {
+            units += next.len_utf16();
+            units > CELL_LIMIT - ROOM
+        })
+        .map_or(text.len(), |(at, _)| at);
+    let more = text[end..].chars().count();
+    Cow::Owned(match locale {
+        Locale::En => format!("{}… (+{more} characters)", &text[..end]),
+        Locale::De => format!("{}… (+{more} Zeichen)", &text[..end]),
+    })
+}
+
 /// Writes one row of text cells starting at column 0.
 fn text_row(
+    locale: Locale,
     sheet: &mut Worksheet,
     row: u32,
     cells: &[String],
     format: Option<&Format>,
 ) -> Result<(), XlsxError> {
     for (column, text) in (0u16..).zip(cells) {
+        let text = fitting(locale, text);
         match format {
             Some(format) => sheet.write_string_with_format(row, column, text, format)?,
             None => sheet.write_string(row, column, text)?,
@@ -266,9 +297,15 @@ fn text_row(
 }
 
 /// Writes `text` unless it is empty, so an absent value stays a blank cell.
-fn optional(sheet: &mut Worksheet, row: u32, column: u16, text: &str) -> Result<(), XlsxError> {
+fn optional(
+    locale: Locale,
+    sheet: &mut Worksheet,
+    row: u32,
+    column: u16,
+    text: &str,
+) -> Result<(), XlsxError> {
     if !text.is_empty() {
-        sheet.write_string(row, column, text)?;
+        sheet.write_string(row, column, fitting(locale, text))?;
     }
     Ok(())
 }
@@ -397,39 +434,26 @@ fn findings_sheet(
         ]
         .map(|text| say(options.locale, text).to_owned()),
     );
-    text_row(&mut sheet, 0, &header, Some(&formats.header))?;
+    text_row(
+        options.locale,
+        &mut sheet,
+        0,
+        &header,
+        Some(&formats.header),
+    )?;
     let mut row = 0;
     for finding in report.findings() {
         row += 1;
         let cells = finding_cells(report, project, options, finding);
-        write_cells(&mut sheet, row, &cells)?;
+        write_cells(options.locale, &mut sheet, row, &cells)?;
     }
     for outcome in report.not_evaluated() {
         row += 1;
         let cells = not_evaluated_cells(report, project, options, outcome);
-        write_cells(&mut sheet, row, &cells)?;
+        write_cells(options.locale, &mut sheet, row, &cells)?;
     }
     finish(&mut sheet, 0, row, header.len())?;
     Ok(sheet)
-}
-
-/// `names` in one cell, as many as it holds; how many more there are is said.
-fn listed(names: &[&str]) -> String {
-    // Below the 32,767 characters of a cell, with room for the rest's count.
-    const LIMIT: usize = 32_000;
-    let mut text = String::new();
-    let mut length = 0;
-    for (index, name) in names.iter().enumerate() {
-        length += name.chars().count() + 2;
-        if length > LIMIT {
-            return format!("{text}, … (+{})", names.len() - index);
-        }
-        if index > 0 {
-            text.push_str(", ");
-        }
-        text.push_str(name);
-    }
-    text
 }
 
 /// What was not evaluated, one row per cause: what it is, how many outcomes
@@ -450,24 +474,30 @@ fn causes_sheet(
         .chain(["model data", "code", "example"])
         .map(|text| say(options.locale, text).to_owned())
         .collect();
-    text_row(&mut sheet, 0, &header, Some(&formats.header))?;
+    text_row(
+        options.locale,
+        &mut sheet,
+        0,
+        &header,
+        Some(&formats.header),
+    )?;
     let mut row = 0;
     for cause in accounted(report, &options.causes) {
         row += 1;
-        optional(&mut sheet, row, 0, &cause.text)?;
+        optional(options.locale, &mut sheet, row, 0, &cause.text)?;
         for (column, count) in [(1, cause.outcomes), (2, cause.objects)] {
             // A report holds far fewer than 2^53 outcomes.
             #[allow(clippy::cast_precision_loss)]
             sheet.write_number(row, column, count as f64)?;
         }
         let rules: Vec<&str> = cause.rules.iter().map(String::as_str).collect();
-        let mut texts = vec![listed(&rules)];
+        let mut texts = vec![rules.join(", ")];
         if named {
             let called: Vec<&str> = rules
                 .iter()
                 .filter_map(|rule| options.names.rule(rule, options.locale))
                 .collect();
-            texts.push(listed(&called));
+            texts.push(called.join(", "));
         }
         let model_data = if cause.model_data {
             say(options.locale, "yes")
@@ -479,16 +509,21 @@ fn causes_sheet(
         let first = report.not_evaluated().get(cause.first);
         texts.push(first.map_or_else(String::new, |outcome| outcome.shown_message().to_owned()));
         for (column, text) in (3u16..).zip(&texts) {
-            optional(&mut sheet, row, column, text)?;
+            optional(options.locale, &mut sheet, row, column, text)?;
         }
     }
     finish(&mut sheet, 0, row, header.len())?;
     Ok(sheet)
 }
 
-fn write_cells(sheet: &mut Worksheet, row: u32, cells: &[String]) -> Result<(), XlsxError> {
+fn write_cells(
+    locale: Locale,
+    sheet: &mut Worksheet,
+    row: u32,
+    cells: &[String],
+) -> Result<(), XlsxError> {
     for (column, text) in (0u16..).zip(cells) {
-        optional(sheet, row, column, text)?;
+        optional(locale, sheet, row, column, text)?;
     }
     Ok(())
 }
@@ -541,12 +576,22 @@ fn subject(report: &Report, project: &Project, options: &Options, scope: &Scope)
     cells
 }
 
-/// Object ids joined by `, `.
-fn objects(ids: &[ObjectId]) -> String {
-    ids.iter()
+/// The first [`Options::cited`] ids joined by `, `, and how many more there
+/// are.
+fn objects(options: &Options, ids: &[ObjectId]) -> String {
+    let mut shown: Vec<String> = ids
+        .iter()
+        .take(options.cited)
         .map(ToString::to_string)
-        .collect::<Vec<_>>()
-        .join(", ")
+        .collect();
+    let more = ids.len().saturating_sub(options.cited);
+    if more > 0 {
+        shown.push(match options.locale {
+            Locale::En => format!("and {more} more"),
+            Locale::De => format!("und {more} weitere"),
+        });
+    }
+    shown.join(", ")
 }
 
 /// The storeys, the spaces (each by name, else by id) and why the location
@@ -608,7 +653,7 @@ fn finding_cells(
     cells.extend(subject(report, project, options, &finding.scope));
     cells.push(finding.categories.join(" / "));
     cells.push(finding.shown_message().to_owned());
-    cells.push(objects(&finding.related));
+    cells.push(objects(options, &finding.related));
     cells.extend(location(finding.location.as_ref()));
     match &finding.decision {
         Some(decision) => cells.extend([
@@ -699,13 +744,24 @@ fn table_sheet(
 ) -> Result<Worksheet, ExportError> {
     let mut sheet = Worksheet::new();
     sheet.set_name(name)?;
-    sheet.write_string_with_format(0, 0, table_title(options, table), &formats.title)?;
+    sheet.write_string_with_format(
+        0,
+        0,
+        fitting(options.locale, &table_title(options, table)),
+        &formats.title,
+    )?;
     let mut header = subject_header(options);
     header.extend(table.group_by().iter().cloned());
     for column in table.columns() {
         header.extend(column_header(options.locale, column));
     }
-    text_row(&mut sheet, 1, &header, Some(&formats.header))?;
+    text_row(
+        options.locale,
+        &mut sheet,
+        1,
+        &header,
+        Some(&formats.header),
+    )?;
     let mut row = 1;
     for table_row in table.rows() {
         row += 1;
@@ -713,14 +769,14 @@ fn table_sheet(
         let mut cells = subject(report, project, options, table_row.scope());
         cells.extend(table_row.group().iter().cloned());
         for text in &cells {
-            optional(&mut sheet, row, column, text)?;
+            optional(options.locale, &mut sheet, row, column, text)?;
             column += 1;
         }
         for (declared, value) in table.columns().iter().zip(table_row.values()) {
             let numeric = declared.kind != ReportColumnKind::Text;
             match value {
                 ReportValue::Text { value } => {
-                    sheet.write_string(row, column, value)?;
+                    sheet.write_string(row, column, fitting(options.locale, value))?;
                     column += 1;
                 }
                 ReportValue::Exact { value } => {

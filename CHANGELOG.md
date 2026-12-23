@@ -92,6 +92,15 @@ All notable changes are documented here. This project follows Semantic Versionin
   `axioval_host_ifc_axiolid::ModelDataCauses`. **Breaking:** struct literals
   of the sinks' `Options` name the new fields
   ([#571](https://github.com/axioval/engine/issues/571)).
+- HTML and spreadsheet reports list the first 20 objects and pieces of
+  evidence a finding cites and count the rest (`and 1711 more`), the ones of
+  the subject itself first; `--cited N` and `Options::cited` of both sinks
+  change the limit. A value shared by 1,700 objects no longer makes a page of
+  more than a gigabyte. A finding citing more than 20 reads differently than
+  before, also without names; the JSON result holds them all. A text longer
+  than a cell holds is cut and says so, where it failed the whole workbook
+  before. **Breaking:** struct literals of the sinks' `Options` name `cited`
+  ([#577](https://github.com/axioval/engine/issues/577)).
 - An object added to a revision or deleted from it no longer has every
   placement, clearance and circulation search measured again, only
   those it is near ([#549](https://github.com/axioval/engine/issues/549)).

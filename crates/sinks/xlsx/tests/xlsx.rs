@@ -398,3 +398,60 @@ fn what_was_not_evaluated_has_a_sheet_by_cause() {
     let bytes = export(&report, &project(), &options).unwrap();
     assert!(!entry(&bytes, "xl/workbook.xml").contains("Nicht ausgewertet"));
 }
+
+#[test]
+fn a_cell_holds_what_fits_and_says_what_it_leaves_out() {
+    let mut report = report();
+    // Every character two UTF-16 units, as Excel counts them.
+    let long = "\u{1f6aa}".repeat(40_000);
+    report.findings[0].message.clone_from(&long);
+    report.findings[0].related = (2..5_002).map(wall).collect();
+    report.findings[0].categories = vec!["x".repeat(32_767)];
+    report.not_evaluated[0].message = "y".repeat(32_768);
+    report.tables[1] = {
+        let mut levels = ReportTable::new(
+            RuleId::new("storeys").unwrap(),
+            "levels",
+            vec![ReportColumn::text("name")],
+        )
+        .unwrap();
+        levels
+            .push_row(wall(1), vec![ReportValue::text(long.clone())])
+            .unwrap();
+        levels
+    };
+    let at = |bytes: &[u8], line, place: &str| {
+        row(bytes, FINDINGS, line)
+            .into_iter()
+            .find(|(at, _)| at == place)
+            .unwrap_or_else(|| panic!("no {place}{line}"))
+            .1
+    };
+    let written = export(&report, &project(), &options()).unwrap();
+    // The longest text a cell holds is whole.
+    assert_eq!(at(&written, 2, "I").len(), 32_767);
+    let message = at(&written, 2, "J");
+    assert!(message.encode_utf16().count() <= 32_767);
+    let shown = message.matches('\u{1f6aa}').count();
+    assert!(
+        message.ends_with(&format!("\u{1f6aa}… (+{} characters)", 40_000 - shown)),
+        "{shown}"
+    );
+    assert!(shown > 16_000, "{shown}");
+    assert!(at(&written, 3, "J").ends_with(" characters)"));
+    // The first objects, and how many more.
+    let related = at(&written, 2, "K");
+    assert!(
+        related.starts_with("ifc:model.ifc/#2, ")
+            && related.ends_with("ifc:model.ifc/#21, and 4980 more"),
+        "{related}"
+    );
+    let german = Options {
+        cited: 1,
+        locale: Locale::De,
+        ..options()
+    };
+    let written = export(&report, &project(), &german).unwrap();
+    assert_eq!(at(&written, 2, "K"), "ifc:model.ifc/#2, und 4999 weitere");
+    assert!(at(&written, 2, "J").ends_with(" Zeichen)"));
+}

@@ -18,7 +18,10 @@ outcomes and report tables.
 - Deterministic: the caller supplies the creation time, sheet names derive
   from the report alone (`sheet_names`), rows follow report order. Never
   read the clock here.
-- Spreadsheet limits refuse the export (`ExportError::Write`); never
-  truncate a text or drop rows to fit.
+- A text longer than a cell holds is cut and says how many characters it
+  leaves out (`fitting`): one long message must not cost the whole workbook.
+  Write every text cell through it. A finding lists `Options::cited` related
+  objects and counts the rest. Rows are never dropped: too many for a sheet
+  refuse the export (`ExportError::Write`).
 - Run `cargo test -p axioval-xlsx`; `tests/xlsx.rs` reads the cells back
   from the archive's XML.

@@ -82,6 +82,17 @@ pub const NOT_RUN_LEGEND: &str =
 pub const SUPERSEDED_LEGEND: &str = "These objects were not evaluated on their own: each was declared superseded by the object evaluated in its place.";
 pub const TABLES_LEGEND: &str = "A shaded value <em>a – b</em> is known only to lie between its bounds; <em>not evaluated</em> was not measured, and the rule's not-evaluated outcomes say why.";
 
+/// How many cited objects or pieces of evidence are not listed, and how many
+/// of them are not exact.
+pub fn more(locale: Locale, more: usize, inexact: usize) -> String {
+    match (locale, inexact) {
+        (Locale::En, 0) => format!("and {more} more"),
+        (Locale::En, _) => format!("and {more} more, {inexact} of them not exact"),
+        (Locale::De, 0) => format!("und {more} weitere"),
+        (Locale::De, _) => format!("und {more} weitere, davon {inexact} nicht exakt"),
+    }
+}
+
 /// The heading a folded list of outcomes shows.
 pub fn folded(locale: Locale, outcomes: usize) -> String {
     match locale {

@@ -66,7 +66,7 @@ use axioval::{
         Discipline, FindingId, ObjectId, Project, Report, RuleSetPackage, SourceId,
         causes::Cause,
         contract::{LocalizedText, SourceField},
-        names::{Names, ruleset_names},
+        names::{CITED, Names, ruleset_names},
         wording::Recording,
     },
     xlsx,
@@ -678,6 +678,11 @@ struct OutputArgs {
     /// `SOURCE_DATE_EPOCH` when set, else the report shows none.
     #[arg(long, value_name = "TEXT", requires = "html")]
     html_date: Option<String>,
+    /// How many of the objects a finding relates its subject to, and of its
+    /// pieces of evidence, `--html` and `--xlsx` list; the rest is counted.
+    /// The JSON result holds all of them.
+    #[arg(long, value_name = "N", default_value_t = CITED)]
+    cited: usize,
     /// How the HTML report lists the outcomes that were not evaluated. Their
     /// counts, and the table of their causes, are always shown.
     #[arg(long, value_enum, default_value_t, requires = "html")]
@@ -2550,6 +2555,7 @@ fn documents(
             external_id_scheme: Some(bcf::IFC_GLOBAL_ID_SCHEME.to_owned()),
             names: names.clone(),
             causes: causes.clone(),
+            cited: args.cited,
             locale: args.wording.language(),
             ..xlsx::Options::new(i64::try_from(epoch_seconds()?)?)
         };
@@ -2572,6 +2578,7 @@ fn documents(
             external_id_scheme: Some(bcf::IFC_GLOBAL_ID_SCHEME.to_owned()),
             names: names.clone(),
             causes,
+            cited: args.cited,
             not_evaluated: args.html_not_evaluated.into(),
             inputs: html_inputs(output, rulesets),
             not_run: html_not_run(output),

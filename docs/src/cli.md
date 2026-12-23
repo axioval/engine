@@ -98,7 +98,7 @@ axioval check --model building.ifc[:DISCIPLINE] [--model other.ifc[:DISCIPLINE] 
   [--memory-budget SIZE] \
   [--report result.json] \
   [--decisions decisions.json | --decisions-from reviewed.bcfzip] \
-  [--summary [--top N]] [--bcf issues.bcfzip] [--xlsx report.xlsx] \
+  [--summary [--top N]] [--bcf issues.bcfzip] [--xlsx report.xlsx] [--cited N] \
   [--icdd check.icdd [--icdd-publisher NAME] [--icdd-ontologies DIR]] \
   [--binary check.axb [--binary-meshes]] \
   [--html report.html [--html-template template.html] [--html-title TEXT] [--html-date TEXT] \
@@ -798,8 +798,10 @@ tables. Rules and objects are called by the same names as in the workbook,
 beside their ids. What was not evaluated is summed up
 [by cause](./sinks.md#causes) ahead of its list. `--html-not-evaluated folded`
 folds the list away, so it is not printed, and `left-out` leaves it out and
-says so; the counts and causes stay. The style is inline and the page references nothing outside itself, laid
-out for print, so a browser's print dialog (or a headless browser's print
+says so; the counts and causes stay. Both list the first 20 objects and
+pieces of evidence a finding cites and count the rest; `--cited N` changes the
+number. The style is inline and the page references nothing outside itself,
+laid out for print, so a browser's print dialog (or a headless browser's print
 to PDF) makes it a PDF. `--html-template` renders through a template file
 instead of the built-in one: HTML with placeholders such as `{{summary}}`,
 substituted and never run. A template that names an unknown placeholder,
@@ -1249,7 +1251,7 @@ axioval compare --base r1/model.ifc --revised r2/model.ifc \
   [--property SET.NAME ...] [--property-set SET ...] [--all-property-sets] \
   [--geometry [--geometry-mode bounds|mesh] [--no-exact-boundaries]] [--timestamps] \
   [--length-tolerance METRES] [--angle-tolerance DEGREES] \
-  [--report result.json] [--summary [--top N]] [--bcf changes.bcfzip] [--xlsx report.xlsx] \
+  [--report result.json] [--summary [--top N]] [--bcf changes.bcfzip] [--xlsx report.xlsx] [--cited N] \
   [--icdd changes.icdd [--icdd-publisher NAME] [--icdd-ontologies DIR]] \
   [--html report.html [--html-template template.html] [--html-title TEXT] [--html-date TEXT] [--html-not-evaluated MODE]] \
   [--bcf-author NAME] [--bcf-date 2026-09-26T10:00:00Z] [--bcf-version 2.1|3.0] \

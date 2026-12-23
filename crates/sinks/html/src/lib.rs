@@ -38,7 +38,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use axioval_ir::causes::{Cause, accounted};
-use axioval_ir::names::Names;
+use axioval_ir::names::{CITED, Names};
 use axioval_ir::wording::Locale;
 use axioval_ir::{
     DecisionStatus, Evidence, EvidenceCheck, Finding, FindingDecision, Location, NotEvaluated,
@@ -337,6 +337,10 @@ pub struct Options {
     /// by; without causes, or with ones that miss an outcome, the sink sums
     /// up the report itself.
     pub causes: Vec<Cause>,
+    /// How many of the related objects, and of the pieces of evidence, a
+    /// finding cites are listed ([`CITED`] by default). The rest is counted,
+    /// and the evidence that is not exact among it. The JSON report holds all.
+    pub cited: usize,
     /// How the list of the outcomes not evaluated is shown. Its counts and
     /// causes are always shown.
     pub not_evaluated: OutcomeList,
@@ -361,6 +365,7 @@ impl Options {
             names: Names::default(),
             inputs: Vec::new(),
             causes: Vec::new(),
+            cited: CITED,
             not_evaluated: OutcomeList::Full,
             not_run: Vec::new(),
             locale: Locale::En,
@@ -1031,8 +1036,12 @@ impl View<'_> {
                 "<p class=\"note\">{}:",
                 labels::say(self.options.locale, labels::RELATED)
             );
-            for id in &finding.related {
+            for id in finding.related.iter().take(self.options.cited) {
                 let _ = write!(html, "<br>{}", self.object(id));
+            }
+            let more = finding.related.len().saturating_sub(self.options.cited);
+            if more > 0 {
+                let _ = write!(html, "<br>{}", labels::more(self.options.locale, more, 0));
             }
             html.push_str("</p>");
         }
@@ -1040,7 +1049,8 @@ impl View<'_> {
             self.options.locale,
             html,
             &finding.evidence,
-            finding.scope.source(),
+            &finding.scope,
+            self.options.cited,
         );
         if let Some(id) = &finding.id {
             let _ = write!(
@@ -1391,18 +1401,52 @@ impl View<'_> {
     }
 }
 
-/// Where the evidence lies and whether it is exact; its source is named
-/// when it is not the subject's own.
-fn evidence(locale: Locale, html: &mut String, evidence: &[Evidence], subject: Option<&SourceId>) {
+/// Whether `locator` names the object of the local id `local`: as a word of
+/// its own, so `#12` is not in `#123`.
+fn names_object(locator: &str, local: &str) -> bool {
+    let runs_on = |next: Option<char>| next.is_some_and(char::is_alphanumeric);
+    !local.is_empty()
+        && locator.match_indices(local).any(|(at, found)| {
+            !runs_on(locator[..at].chars().next_back())
+                && !runs_on(locator[at + found.len()..].chars().next())
+        })
+}
+
+/// The `limit` pieces of `evidence` to list, in their order: those about the
+/// subject itself before any other.
+fn listed<'a>(evidence: &'a [Evidence], scope: &Scope, limit: usize) -> Vec<&'a Evidence> {
+    if evidence.len() <= limit {
+        return evidence.iter().collect();
+    }
+    let own = |entry: &Evidence| {
+        scope.object().is_some_and(|object| {
+            object.source == entry.source && names_object(&entry.locator, &object.local_id)
+        })
+    };
+    let (own, others): (Vec<_>, Vec<_>) = (0..evidence.len()).partition(|at| own(&evidence[*at]));
+    let mut kept: Vec<usize> = own.into_iter().chain(others).take(limit).collect();
+    kept.sort_unstable();
+    kept.into_iter().map(|at| &evidence[at]).collect()
+}
+
+/// Where the evidence lies and whether it is exact, `limit` pieces of it; its
+/// source is named when it is not the subject's own.
+fn evidence(locale: Locale, html: &mut String, evidence: &[Evidence], scope: &Scope, limit: usize) {
     if evidence.is_empty() {
         return;
     }
+    let subject = scope.source();
+    let listed = listed(evidence, scope, limit);
+    let inexact =
+        |entries: &mut dyn Iterator<Item = &Evidence>| entries.filter(|entry| !entry.exact).count();
+    let more = evidence.len() - listed.len();
+    let more_inexact = inexact(&mut evidence.iter()) - inexact(&mut listed.iter().copied());
     let _ = write!(
         html,
         "<p class=\"note\">{}:",
         labels::say(locale, labels::EVIDENCE)
     );
-    for entry in evidence {
+    for entry in listed {
         html.push_str("<br>");
         if subject != Some(&entry.source) {
             let _ = write!(html, "<code>{}</code> ", escape(&entry.source.to_string()));
@@ -1417,6 +1461,9 @@ fn evidence(locale: Locale, html: &mut String, evidence: &[Evidence], subject: O
             "<code>{}</code> ({exactness})",
             escape(&entry.locator)
         );
+    }
+    if more > 0 {
+        let _ = write!(html, "<br>{}", labels::more(locale, more, more_inexact));
     }
     html.push_str("</p>");
 }

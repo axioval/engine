@@ -3065,7 +3065,9 @@ pub(crate) fn write(path: &Path, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
 
 /// Writes `bytes` to `path` whole or not at all: beside it first, then in its
 /// place. A link is followed, a file replaced keeps its permissions, and what
-/// is no file, such as a pipe, is written to.
+/// is no file, such as a pipe, is written to. Where the folder takes no other
+/// file, or this one may not be replaced, as one mounted into a container on
+/// its own, a file that is there and may be written is overwritten.
 fn replace(path: &Path, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
     let held = fs::metadata(path).ok();
     if held.as_ref().is_some_and(|held| !held.is_file()) {
@@ -3076,6 +3078,31 @@ fn replace(path: &Path, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
         // Renaming would replace a file nobody may write.
         fs::OpenOptions::new().write(true).open(&target)?;
     }
+    match put_in_place(&target, bytes, held.as_ref().map(fs::Metadata::permissions)) {
+        // Any other error, a full disk say, would also cost the old content.
+        Err(error)
+            if held.is_some()
+                && matches!(
+                    error.kind(),
+                    ErrorKind::PermissionDenied
+                        | ErrorKind::ReadOnlyFilesystem
+                        | ErrorKind::ResourceBusy
+                        | ErrorKind::CrossesDevices
+                ) =>
+        {
+            Ok(fs::write(&target, bytes)?)
+        }
+        written => Ok(written?),
+    }
+}
+
+/// Writes `bytes` to a new file beside `target`, with `permissions` where
+/// given, and renames it to `target`. Leaves no other file behind.
+fn put_in_place(
+    target: &Path,
+    bytes: &[u8],
+    permissions: Option<fs::Permissions>,
+) -> std::io::Result<()> {
     let mut attempt = 0_u32;
     let (beside, mut file) = loop {
         let name = format!(".axioval-{}-{attempt}.part", std::process::id());
@@ -3083,20 +3110,20 @@ fn replace(path: &Path, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
         match fs::File::create_new(&beside) {
             Ok(file) => break (beside, file),
             Err(error) if error.kind() == ErrorKind::AlreadyExists && attempt < 100 => attempt += 1,
-            Err(error) => return Err(error.into()),
+            Err(error) => return Err(error),
         }
     };
     let written = std::io::Write::write_all(&mut file, bytes)
-        .and_then(|()| held.map_or(Ok(()), |held| file.set_permissions(held.permissions())))
+        .and_then(|()| permissions.map_or(Ok(()), |held| file.set_permissions(held)))
         .and_then(|()| {
             drop(file);
-            fs::rename(&beside, &target)
+            fs::rename(&beside, target)
         });
     if written.is_err() {
         // The error of the output is the one to name.
         let _ = fs::remove_file(&beside);
     }
-    Ok(written?)
+    written
 }
 
 /// UTC `xs:dateTime` of `SOURCE_DATE_EPOCH` when set, else of now.

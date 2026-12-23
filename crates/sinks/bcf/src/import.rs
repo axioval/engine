@@ -125,8 +125,29 @@ pub fn import(
     project: &Project,
     rule_labels: &BTreeMap<String, Vec<String>>,
 ) -> Result<Import, ImportError> {
-    let archive = openbim_bcf::read_slice_with(bytes, IMPORT_LIMITS)?;
-    import_topics(archive.topics(), report, project, rule_labels)
+    match openbim_bcf::read_slice_with(bytes, IMPORT_LIMITS) {
+        Ok(archive) => import_topics(archive.topics(), report, project, rule_labels),
+        Err(BcfError::NoTopics) if is_without_topics(bytes) => {
+            import_topics([], report, project, rule_labels)
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// Whether `bytes`, in which the reader found no topic, are a BCF archive
+/// that holds none, as the export writes for a check that found nothing: it
+/// states its version and has no markup the reader could not take.
+fn is_without_topics(bytes: &[u8]) -> bool {
+    let Ok(archive) = zip::ZipArchive::new(std::io::Cursor::new(bytes)) else {
+        return false;
+    };
+    let names: Result<Vec<_>, _> = archive.file_names().collect();
+    names.is_ok_and(|names| {
+        names.iter().any(|name| name == "bcf.version")
+            && !names
+                .iter()
+                .any(|name| name.to_lowercase().ends_with("markup.bcf"))
+    })
 }
 
 /// Maps BCF topics onto decisions about `report`'s findings.

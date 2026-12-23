@@ -22998,6 +22998,72 @@ fn a_target_that_cannot_be_written_keeps_no_other_from_being_written() {
     );
 }
 
+/// #582: a check that finds nothing ends well with `--bcf`, and leaves no
+/// earlier archive under that name.
+#[test]
+fn a_check_without_findings_writes_an_archive_without_topics() {
+    let case = Case::new("bcf-clean");
+    let bcf = case.path("issues.bcfzip");
+    let run = |reference: bool, version: &str| {
+        case.check(
+            &ifc("0000000000000000000002", reference),
+            true,
+            &["--bcf", bcf.to_str().unwrap(), "--bcf-version", version],
+        )
+    };
+    assert_eq!(run(false, "2.1").status.code(), Some(3));
+    assert_eq!(bcf_topic_count(&bcf), 1);
+    for version in ["2.1", "3.0"] {
+        let output = run(true, version);
+        assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+        assert_eq!(bcf_topic_count(&bcf), 0);
+    }
+    // Read back, it decides nothing.
+    let output = case.check(
+        &ifc("0000000000000000000002", false),
+        true,
+        &["--decisions-from", bcf.to_str().unwrap()],
+    );
+    assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
+}
+
+/// #582: a writable file in a folder that takes no other is overwritten in
+/// place, and keeps its content where the output is refused.
+#[cfg(unix)]
+#[test]
+fn a_file_in_a_folder_that_takes_no_other_is_overwritten() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let case = Case::new("closed-folder");
+    let folder = case.path("closed");
+    std::fs::create_dir_all(&folder).unwrap();
+    let (report, bcf) = (folder.join("r.json"), folder.join("r.bcfzip"));
+    std::fs::write(&report, "earlier").unwrap();
+    std::fs::write(&bcf, "earlier").unwrap();
+    let set = |mode| {
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    set(0o555);
+    let output = case.check(
+        &ifc("0000000000000000000002", false),
+        true,
+        &[
+            "--report",
+            report.to_str().unwrap(),
+            "--bcf",
+            bcf.to_str().unwrap(),
+            "--bcf-version",
+            "3.0",
+        ],
+    );
+    // So that the folder can be removed again, whatever failed.
+    set(0o755);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    let result: Value = serde_json::from_slice(&std::fs::read(&report).unwrap()).unwrap();
+    assert_eq!(finding_ids(&result), ["#2"]);
+    assert_eq!(std::fs::read_to_string(&bcf).unwrap(), "earlier");
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 2);
+}
+
 /// A file that may not be written stays as it is, and one behind a link is
 /// written where it lies.
 #[cfg(unix)]

@@ -488,15 +488,51 @@ pub trait SnapshotRenderer {
 }
 
 impl Export {
-    /// Writes the document as `.bcfzip` bytes.
+    /// Writes the document as `.bcfzip` bytes. A report without entries
+    /// gives an archive without topics: a check that found nothing.
     ///
     /// # Errors
     ///
     /// Returns [`ExportError::Write`] when the writer refuses the document,
     /// e.g. a date that is not an `xs:dateTime` or two identical entries.
     pub fn to_bytes(&self) -> Result<Vec<u8>, ExportError> {
+        if self.document.topics.is_empty() {
+            return without_topics(self.document.version);
+        }
         Ok(write::to_vec(&self.document)?)
     }
+}
+
+/// An archive without topics, which the writer refuses although both versions
+/// allow it: a folder for each topic, so none, and in the root `bcf.version`
+/// and, in 3.0, `extensions.xml`, all of whose lists are optional.
+fn without_topics(version: TargetVersion) -> Result<Vec<u8>, ExportError> {
+    const DECLARATION: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+    let entries: &[(&str, &str)] = match version {
+        TargetVersion::V2_1 => &[(
+            "bcf.version",
+            "<Version VersionId=\"2.1\"><DetailedVersion>2.1</DetailedVersion></Version>\n",
+        )],
+        TargetVersion::V3_0 => &[
+            ("bcf.version", "<Version VersionId=\"3.0\"/>\n"),
+            ("extensions.xml", "<Extensions/>\n"),
+        ],
+    };
+    // Nothing varies between runs: no time, no compression.
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Stored)
+        .last_modified_time(zip::DateTime::default())
+        .unix_permissions(0o644);
+    let refused = |error: zip::result::ZipError| WriteError::Zip {
+        detail: error.to_string(),
+    };
+    let mut archive = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (name, text) in entries {
+        archive.start_file(*name, options).map_err(refused)?;
+        std::io::Write::write_all(&mut archive, format!("{DECLARATION}{text}").as_bytes())
+            .map_err(WriteError::Io)?;
+    }
+    Ok(archive.finish().map_err(refused)?.into_inner())
 }
 
 /// Maps `report`, computed over `project`, onto a BCF document of

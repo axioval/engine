@@ -3,7 +3,10 @@
 BCF 2.1 and 3.0 issue archives from a `Report` and the `Project` it was computed over, and
 review decisions read back from them (`src/import.rs`).
 
-- Depends on `axioval-ir` and `openbim-bcf` only. Never the engine, never a
+- Depends on `axioval-ir` and `openbim-bcf` only (and `zip`, for the archive
+  without topics: `openbim-bcf` 0.7 refuses to write or read one, though
+  both versions allow it; drop `without_topics` and `is_without_topics` when
+  it no longer does). Never the engine, never a
   source adapter, not even as a dev-dependency: a dev-dependency on an
   unpublished sibling breaks workspace package verification. The facade's
   `tests/ifc_bcf.rs` pins `IFC_GLOBAL_ID_SCHEME` to the adapter's

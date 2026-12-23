@@ -1041,9 +1041,11 @@ other from being written: stderr names each file that is not written and why,
 and the command ends with status 1, whatever the check found. A container
 (`--icdd`) that would hold a refused output is refused with it. Each file is
 written beside its target and then put in its place, so none is left
-half-written and an earlier one stays when the new one fails; its folder has to
-take a new file. A link is followed, a file replaced keeps its permissions, and
-a pipe or device is written to.
+half-written and an earlier one stays when the new one is refused. A link is
+followed, a file replaced keeps its permissions, and a pipe or device is written
+to. Where the folder takes no new file, or the file may not be replaced, as one
+mounted into a container on its own, an existing file that may be written is
+overwritten in place; only then can a failing disk leave part of it.
 
 ### Exit status
 

@@ -340,6 +340,13 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- A check that finds nothing ends with status 0 when `--bcf` or `--icdd` is
+  asked for, where the BCF writer refused an archive without topics and the
+  command ended with status 1. It writes a valid archive without topics, over an
+  earlier one of that name, and `--decisions-from` reads one as deciding
+  nothing. A writable output file in a folder that takes no new file, such as
+  one mounted into a container on its own, is overwritten in place
+  ([#582](https://github.com/axioval/engine/issues/582)).
 - `check` and `compare` write every output that can be written, the JSON
   result first. A BCF archive that was refused, or a target in a missing
   folder, lost all the others and with them the result of the whole check. Each

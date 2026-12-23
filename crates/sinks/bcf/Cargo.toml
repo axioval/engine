@@ -18,6 +18,8 @@ axioval-ir.workspace = true
 openbim-bcf.workspace = true
 thiserror.workspace = true
 uuid.workspace = true
+# The archive without topics, which the writer refuses.
+zip.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true

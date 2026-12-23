@@ -60,6 +60,12 @@ with tables writes the same archive as one without.
 findings reads as "everything else passed". `Options::include_not_evaluated`
 turns them off explicitly.
 
+**A report without entries is an archive without topics**, so a check that
+found nothing replaces an earlier archive under the same name. Both versions
+allow it: a BCF file holds one folder for each topic, and in its root
+`bcf.version` and, in 3.0, `extensions.xml`. [Import](#import) reads it as
+deciding nothing.
+
 **Components are selected by GlobalId**, read from the `ifc-globalid` alias the
 IFC adapter attaches. The subject comes first, then related objects. An
 object without the alias cannot be selected: its topic is still written, and

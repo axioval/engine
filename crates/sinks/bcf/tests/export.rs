@@ -1574,3 +1574,42 @@ fn an_archive_of_a_shared_value_grows_with_its_findings() {
     let (some, twice) = (written(300), written(600));
     assert!(twice < some * 21 / 10, "{some} {twice}");
 }
+
+/// #582: a check that found nothing writes an archive without topics, which
+/// both versions allow, and which reads back as deciding nothing.
+#[test]
+fn a_report_without_entries_is_an_archive_without_topics() {
+    let project = model("a.ifc", 1);
+    let clean = Report::default();
+    for (version, files) in [
+        (axioval_bcf::Version::V2_1, &["bcf.version"][..]),
+        (
+            axioval_bcf::Version::V3_0,
+            &["bcf.version", "extensions.xml"][..],
+        ),
+    ] {
+        let options = Options {
+            version,
+            ..options()
+        };
+        let export = export(&clean, &project, &options).unwrap();
+        let bytes = export.to_bytes().unwrap();
+        assert_eq!(bytes, export.to_bytes().unwrap());
+        let archive = zip::ZipArchive::new(Cursor::new(&bytes)).unwrap();
+        let names: Vec<_> = archive.file_names().map(Result::unwrap).collect();
+        assert_eq!(names, files);
+        let read =
+            axioval_bcf::import(&bytes, &clean, &project, &std::collections::BTreeMap::new())
+                .unwrap();
+        assert!(read.decisions.decisions().is_empty() && read.unmatched.is_empty());
+    }
+    // Any other archive without a topic is none of ours to accept.
+    let mut other = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    other
+        .start_file("readme.txt", zip::write::SimpleFileOptions::default())
+        .unwrap();
+    let other = other.finish().unwrap().into_inner();
+    assert!(
+        axioval_bcf::import(&other, &clean, &project, &std::collections::BTreeMap::new()).is_err()
+    );
+}

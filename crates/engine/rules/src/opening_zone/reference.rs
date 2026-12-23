@@ -11,10 +11,11 @@ use axioval_engine::{
 use axioval_ir::{Evidence, Finding, Object, ObjectId};
 
 use super::dimensions::{Applied, Verdict};
-use super::face::{Host, ROUNDING};
+use super::face::Host;
 use super::supports::{Decided, Opening, Supports, SupportsRead};
 use super::{
-    Clearance, Config, Judge, Placed, Section, list, misses, reaches, stated, stated_clear,
+    Clearance, Config, Judge, Placed, Section, exceeds, keeps, list, misses, reaches, stated,
+    stated_clear,
 };
 use crate::counts::Population;
 use crate::level_spacing::metres;
@@ -377,7 +378,7 @@ impl Judge<'_, '_> {
                 continue;
             }
             // A lower bound over the maximum may be farther still.
-            if distance.0 > maximum + ROUNDING {
+            if exceeds(distance, maximum) {
                 findings.push((
                     format!(
                         "opening is {} from {edge} of its host {}; at most {} allowed",
@@ -387,7 +388,7 @@ impl Judge<'_, '_> {
                     ),
                     Some(Deviation::above(maximum, distance.0, distance.1)),
                 ));
-            } else if distance.1 > maximum + ROUNDING {
+            } else if !keeps(distance, maximum) {
                 open.push(edge);
             }
         }

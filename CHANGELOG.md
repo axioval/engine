@@ -248,6 +248,11 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- `opening-zone` counts the rounding of placed coordinates once: a distance
+  meets a bound within the 2 nm of every measured length, not within a
+  nanometre more. An opening surely 2.09 nm short of a required distance is a
+  finding, which was not evaluated
+  ([#556](https://github.com/axioval/engine/issues/556)).
 - The surface distance between two exactly meshed bodies is taken between the
   meshes where that between their exact boundaries comes back wider: a wall
   moved by less than a micrometre was known to lie only within 0.16 m of its

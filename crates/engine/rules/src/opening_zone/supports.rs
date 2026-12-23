@@ -12,8 +12,8 @@ use axioval_engine::{
 use axioval_ir::contract::Selector;
 use axioval_ir::{Evidence, Object, ObjectId};
 
-use super::distance;
-use super::face::{Axis, Extent, FaceAxes, Host, ROUNDING, Solid, Span, gap, separation};
+use super::face::{Axis, Extent, FaceAxes, Host, Solid, Span, gap, separation};
+use super::{distance, exceeds, keeps, misses, reaches};
 use crate::counts::Population;
 use crate::level_spacing::{metres, shown};
 use crate::solid_distance::SolidDistance;
@@ -421,7 +421,7 @@ impl<'r, 'c> Supports<'r, 'c> {
         let mut check = |check: Check<'_>| decided.push(check.decide(&found, &measured));
         let host_id = &opening.host.local_id;
         if let Some(required) = self.config.required(host, axes) {
-            let (low, high) = (required.low - ROUNDING, required.high - ROUNDING);
+            let (low, high) = (required.low, required.high);
             let text = &required.text;
             check(Check {
                 required: text.clone(),
@@ -433,9 +433,12 @@ impl<'r, 'c> Supports<'r, 'c> {
                 },
                 near: &|footprint| {
                     let near = gap(opening.length.inner, footprint.length.inner);
-                    (near < low).then_some(near)
+                    misses((near, near), low).then_some(near)
                 },
-                clear: &|footprint| gap(opening.length.outer, footprint.length.outer) >= high,
+                clear: &|footprint| {
+                    let clear = gap(opening.length.outer, footprint.length.outer);
+                    reaches((clear, clear), high)
+                },
                 message: &|member, near, footprint| {
                     let bound = if footprint.length.is_exact() && opening.length.is_exact() {
                         ""
@@ -455,7 +458,6 @@ impl<'r, 'c> Supports<'r, 'c> {
             });
         }
         if let Some(required) = self.config.clearance {
-            let limit = required - ROUNDING;
             let (inner, outer) = (
                 [opening.length.inner, opening.height.inner],
                 [opening.length.outer, opening.height.outer],
@@ -466,9 +468,12 @@ impl<'r, 'c> Supports<'r, 'c> {
                 bounds: "the shapes are known only within bounds",
                 near: &|footprint| {
                     let near = separation(inner, footprint.inner?);
-                    (opening.exact && near < limit).then_some(near)
+                    (opening.exact && misses((near, near), required)).then_some(near)
                 },
-                clear: &|footprint| separation(outer, footprint.outer()) >= limit,
+                clear: &|footprint| {
+                    let clear = separation(outer, footprint.outer());
+                    reaches((clear, clear), required)
+                },
                 message: &|member, near, footprint| {
                     let exact =
                         opening_exact && footprint.length.is_exact() && footprint.height.is_exact();
@@ -580,11 +585,11 @@ fn contact(
     candidate: &ObjectId,
     tolerance: f64,
 ) -> Contact {
-    let limit = tolerance + ROUNDING;
     match service.bounds(candidate) {
         Err(ProximityError::NoBody) => return Contact::Apart,
         Ok(bounds) => {
-            if host_bounds.is_some_and(|host| host.enclosing().gap(&bounds.enclosing()) > limit) {
+            let gap = host_bounds.map(|host| host.enclosing().gap(&bounds.enclosing()));
+            if gap.is_some_and(|gap| exceeds((gap, gap), tolerance)) {
                 return Contact::Apart;
             }
         }
@@ -595,10 +600,10 @@ fn contact(
     };
     match service.measure_distance(&request) {
         Ok(measured) => {
-            let (lower, upper) = SolidDistance::of_solids(&measured).interval();
-            if upper <= limit {
+            let distance = SolidDistance::of_solids(&measured).interval();
+            if keeps(distance, tolerance) {
                 Contact::Touching(measured.evidence().clone())
-            } else if lower > limit {
+            } else if exceeds(distance, tolerance) {
                 Contact::Apart
             } else {
                 Contact::Undecided

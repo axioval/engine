@@ -31918,8 +31918,7 @@
                           }
                         ],
                         "allowance": {
-                          "kind": "fixed",
-                          "value": 1e-9
+                          "kind": "none"
                         },
                         "grade": true,
                         "null": {
@@ -31986,8 +31985,7 @@
                           }
                         ],
                         "allowance": {
-                          "kind": "fixed",
-                          "value": 1e-9
+                          "kind": "none"
                         },
                         "grade": true,
                         "null": {
@@ -32028,8 +32026,7 @@
                           }
                         ],
                         "allowance": {
-                          "kind": "fixed",
-                          "value": 1e-9
+                          "kind": "none"
                         },
                         "grade": true,
                         "null": {
@@ -32080,8 +32077,7 @@
                           }
                         ],
                         "allowance": {
-                          "kind": "fixed",
-                          "value": 1e-9
+                          "kind": "none"
                         },
                         "grade": true,
                         "null": {
@@ -32143,8 +32139,7 @@
                           }
                         ],
                         "allowance": {
-                          "kind": "fixed",
-                          "value": 1e-9
+                          "kind": "none"
                         },
                         "grade": true,
                         "null": {
@@ -32251,8 +32246,7 @@
                           }
                         ],
                         "allowance": {
-                          "kind": "fixed",
-                          "value": 1e-9
+                          "kind": "none"
                         },
                         "grade": true,
                         "null": {
@@ -122503,11 +122497,11 @@
           "help": [
             {
               "language": "en",
-              "text": "The row's tolerance with the rounding of placements."
+              "text": "The row's tolerance; the rounding of placements is allowed beyond it."
             },
             {
               "language": "de",
-              "text": "Die Toleranz der Zeile mit der Rundung der Lagen."
+              "text": "Die Toleranz der Zeile; die Rundung der Lagen ist darüber hinaus erlaubt."
             }
           ]
         },

@@ -44,8 +44,8 @@ use axioval_ir::{Evidence, Object, ObjectId, QuantityDimension};
 use super::dimensions::{Applied, Selections};
 use super::supports::{Decided, Opening, Supports, SupportsRead};
 use super::{
-    Bodies, Config, Host, Judge, Placed, Placement, ROUNDING, Section, Span, list, misses, stated,
-    stated_clear,
+    Bodies, Config, Host, Judge, Placed, Placement, Section, Span, exceeds, keeps, list, misses,
+    stated, stated_clear,
 };
 use crate::counts::Population;
 use crate::level_spacing::metres;
@@ -477,7 +477,7 @@ impl Judge<'_, '_> {
             fields.insert(value, length(clear, locator));
             fields.insert(shown, text(stated(clear)));
             fields.insert(named, text(name));
-            if clear.0 <= maximum + ROUNDING && clear.1 > maximum + ROUNDING {
+            if !keeps(clear, maximum) && !exceeds(clear, maximum) {
                 open.push(name);
             }
         }
@@ -590,7 +590,7 @@ impl Judge<'_, '_> {
                             fields.insert(name, length((bound, bound), locator));
                         }
                     }
-                    let slack = dimension.tolerance + ROUNDING;
+                    let slack = dimension.tolerance;
                     fields.insert("slack", length((slack, slack), locator));
                     fields.insert("words", text(measure.words));
                     fields.insert(

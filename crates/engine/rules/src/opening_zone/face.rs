@@ -14,7 +14,9 @@ mod plate;
 
 pub(crate) use plate::{Face, read_face};
 
-/// How far composed placements may be off in binary arithmetic.
+/// How far composed placements may be off in binary arithmetic: where two
+/// positions are read as one, or a cell of area as none. A distance is judged
+/// within the rounding of measured lengths instead (`super::reaches`).
 pub(crate) const ROUNDING: f64 = 1e-9;
 
 /// How far an opening may reach past its host's face and still lie flush

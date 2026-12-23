@@ -12,8 +12,6 @@ use axioval_engine::template::{
 };
 use serde_json::json;
 
-use super::ROUNDING;
-
 /// The list's arguments: the rule's declaration, and the openings it
 /// selects.
 const CHECKS: &str = concat!(
@@ -116,8 +114,10 @@ fn range(
     }
 }
 
-/// The rounding allowance every distance is judged within.
-const ROUNDED: Allowance = Allowance::Fixed { value: ROUNDING };
+/// No allowance of the capability's own: every range allows the rounding of
+/// the placed coordinates a distance is measured from (#369), and a second
+/// one would count it twice (#556).
+const OWN: Allowance = Allowance::None;
 
 /// The largest distance from one of the far edges: a finding where it is
 /// surely farther, its doubt reported with the other edge's (`far_open`).
@@ -129,7 +129,7 @@ fn far(value: &'static str, fail: &'static str) -> ItemTest {
             "maximum",
             Bound::Operand(Operand::Parameter("edge_distance_maximum")),
         ),
-        ROUNDED,
+        OWN,
         fail,
         "",
     );
@@ -160,7 +160,7 @@ fn checks() -> Vec<ItemCheck> {
             words: "",
         }],
         Vec::new(),
-        ROUNDED,
+        OWN,
         "opening {edge_words} of its host {host}; {required} clear required",
         "its distance from an edge of its host {host}'s outline may be under {required}: {bounds}",
     );
@@ -172,7 +172,7 @@ fn checks() -> Vec<ItemCheck> {
             Bound::Operand(Operand::Parameter("end_distance")),
         ),
         Vec::new(),
-        ROUNDED,
+        OWN,
         "opening is {end_shown} from an end of its host {host}; {end_distance:length} required",
         "its distance from an end of its host {host}'s outline may be under \
          {end_distance:length}: {bounds}",
@@ -187,7 +187,7 @@ fn checks() -> Vec<ItemCheck> {
             Bound::Operand(Operand::Parameter("opening_spacing")),
         ),
         Vec::new(),
-        ROUNDED,
+        OWN,
         "opening is {words} clear of another opening in its host {host}; \
          {opening_spacing:length} required",
         "",
@@ -197,7 +197,7 @@ fn checks() -> Vec<ItemCheck> {
         "zone",
         bound("needed", Bound::Operand(Operand::Value("needed"))),
         Vec::new(),
-        ROUNDED,
+        OWN,
         "{words}",
         "{words}",
     );

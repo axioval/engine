@@ -10,6 +10,8 @@ use axioval_ir::{Object, ObjectId, QuantityDimension};
 
 use super::face::{Extent, FaceAxes, Host, ROUNDING, Span, gap};
 use super::{Judge, Placed, Section, least, list, stated, stated_clear};
+#[cfg(feature = "parity-reference")]
+use super::{exceeds, keeps, misses, reaches};
 use crate::counts::Population;
 use crate::level_spacing::metres;
 use crate::support::table::Row;
@@ -300,21 +302,22 @@ impl Bound {
     /// bound; the deviation is measured from the bound as declared.
     #[cfg(feature = "parity-reference")]
     pub(super) fn judge(self, (lower, upper): Span, tolerance: f64) -> Verdict {
-        let slack = tolerance + ROUNDING;
         let (minimum, maximum) = self.limits();
         let required = self.required(tolerance);
         if let Some(minimum) = minimum
-            && upper < minimum - slack
+            && misses((lower, upper), minimum - tolerance)
         {
             return Verdict::Misses(required, Deviation::below(minimum, lower, upper));
         }
         if let Some(maximum) = maximum
-            && lower > maximum + slack
+            && exceeds((lower, upper), maximum + tolerance)
         {
             return Verdict::Misses(required, Deviation::above(maximum, lower, upper));
         }
-        let above_minimum = minimum.is_none_or(|minimum| lower >= minimum - slack);
-        let below_maximum = maximum.is_none_or(|maximum| upper <= maximum + slack);
+        let above_minimum =
+            minimum.is_none_or(|minimum| reaches((lower, upper), minimum - tolerance));
+        let below_maximum =
+            maximum.is_none_or(|maximum| keeps((lower, upper), maximum + tolerance));
         if above_minimum && below_maximum {
             Verdict::Holds
         } else {

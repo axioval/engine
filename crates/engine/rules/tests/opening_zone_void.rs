@@ -1394,6 +1394,40 @@ fn a_hosts_axes_that_are_not_certain_are_refused() {
     assert!(unevaluated(&told).is_empty(), "{:?}", open(&told));
 }
 
+/// #556: a distance meets its bound within the 2 nm two placed surfaces may
+/// be off, counted once: 1.5 nm short is met, 2.5 nm short is not, whether the
+/// bound is an end distance, an edge distance, a spacing or a row of
+/// `dimensions`. The template and its reference are held to each other.
+#[test]
+fn a_distance_is_judged_within_the_rounding_of_two_surfaces_once() {
+    let ends = [("end_distance", metres(END))];
+    let edges = [("edge_distance", metres(EDGE))];
+    let spacing = [("opening_spacing", metres(SPACING))];
+    for (short, found) in [(0.0, 0), (1.5e-9, 0), (2.5e-9, 1), (1e-3, 1)] {
+        let near_end = [rectangle((END - short, 1.5), (1.0, 2.0))];
+        let near_edge = [rectangle((1.0, 1.5), (EDGE - short, 2.0))];
+        let near_other = [
+            rectangle((1.0, 1.5), (1.0, 2.0)),
+            rectangle((1.5 + SPACING - short, 2.4), (1.0, 2.0)),
+        ];
+        for (prisms, extra, each) in [
+            (&near_end[..], &ends[..], 1),
+            (&near_edge[..], &edges[..], 1),
+            (&near_other[..], &spacing[..], 2),
+        ] {
+            let [extruded, _] = both(HERE, false, prisms, extra);
+            assert_eq!(
+                sorted(&extruded).len(),
+                found * each,
+                "{} {short}: {:?}",
+                extra[0].0,
+                sorted(&extruded)
+            );
+            assert!(unevaluated(&extruded).is_empty(), "{:?}", open(&extruded));
+        }
+    }
+}
+
 /// Walls of random openings as face sets, cut or not: what is decided
 /// agrees with the extrusions and with the invented sizes.
 #[test]

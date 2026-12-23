@@ -6803,8 +6803,8 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                 LENGTH,
                 &en_de("Tolerance", "Toleranz"),
                 &en_de(
-                    "The row's tolerance with the rounding of placements.",
-                    "Die Toleranz der Zeile mit der Rundung der Lagen.",
+                    "The row's tolerance; the rounding of placements is allowed beyond it.",
+                    "Die Toleranz der Zeile; die Rundung der Lagen ist darüber hinaus erlaubt.",
                 ),
             ),
             field(

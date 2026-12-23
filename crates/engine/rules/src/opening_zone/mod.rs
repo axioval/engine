@@ -17,6 +17,7 @@ use axioval_ir::{Evidence, Object, ObjectId, QuantityDimension};
 use crate::body_facts::BodyFacts;
 use crate::counts::Population;
 use crate::level_spacing::{metres, shown};
+use crate::plan_area::{Verdict, judge_length};
 use crate::support::{Parameters, Traversal, Unavailable, invalid};
 
 mod dimensions;
@@ -583,14 +584,41 @@ fn stated_clear((lower, upper): Span) -> String {
     stated((lower.max(0.0), upper.max(0.0)))
 }
 
-/// Whether a distance surely reaches `required`, within the rounding.
+/// Whether a distance surely reaches `required`.
+///
+/// This, [`misses`], [`keeps`] and [`exceeds`] allow the rounding every
+/// measured length is judged within, once (#369, #556): 2 nm, a nanometre for
+/// the surface at either end. The template's ranges allow the same, so
+/// neither adds one of its own.
 fn reaches(distance: Span, required: f64) -> bool {
-    distance.0 >= required - ROUNDING
+    matches!(
+        judge_length(distance.0, distance.1, Some(required), None),
+        Verdict::Pass
+    )
 }
 
 /// Whether a distance surely falls short of `required`.
 fn misses(distance: Span, required: f64) -> bool {
-    distance.1 < required - ROUNDING
+    matches!(
+        judge_length(distance.0, distance.1, Some(required), None),
+        Verdict::Fail(_)
+    )
+}
+
+/// Whether a distance is surely no more than `allowed`.
+fn keeps(distance: Span, allowed: f64) -> bool {
+    matches!(
+        judge_length(distance.0, distance.1, None, Some(allowed)),
+        Verdict::Pass
+    )
+}
+
+/// Whether a distance is surely more than `allowed`.
+fn exceeds(distance: Span, allowed: f64) -> bool {
+    matches!(
+        judge_length(distance.0, distance.1, None, Some(allowed)),
+        Verdict::Fail(_)
+    )
 }
 
 /// The lesser of two distances.

@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc b7e00809fc2e1a93dc58d94a6f10128622fda95cf99dcfa3554ca3abbd6f1bf2 # shrinks to spaces = [Some(((7.32, 7.32), (7.82, 7.82))), Some(((3.69, 3.6999999999999997), (7.109999999999999, 7.129999999999999)))], area = (0.0, 0.0), width = (0.0, 0.0), rows = [[("minimum_width_metres", 0.0)]], tolerance = Some(19)
+cc 14b6efab8b9b7158c38ab3736dda24e4b754a0268ab806880ee050ae4a71bf60 # shrinks to spaces = [Some(((2.24, 2.24), (2.74, 2.74))), Some(((1.0, 1.0), (1.5, 1.5))), Some(((0.0, 0.0), (0.98, 1.0)))], area = (0.95, 0.95), width = (0.0, 0.0), rows = [[("minimum_area_square_metres", 0.0)]], tolerance = None

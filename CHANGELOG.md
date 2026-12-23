@@ -248,6 +248,13 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- `light-well` cites a gap between two spaces as exact evidence only where
+  every space of the well is measured exactly: that no other space lies
+  between them rests on them all. A well as high as a row of `requirements`
+  reaches, but for the last digits of its elevations, takes that row instead
+  of the next. The reference its template is held to judges gaps and widths
+  within that rounding too, which made its generated test fail now and then
+  ([#553](https://github.com/axioval/engine/issues/553)).
 - `unique-value` no longer reads a value known only within bounds by its text:
   two objects both measured to 2.9 to 3.1 m were duplicates, and overlapping
   bounds distinct. Bounds lying apart are distinct; else the objects are not

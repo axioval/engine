@@ -358,6 +358,10 @@ impl PlanMeasures {
     /// Each pair of consecutive spaces of the well, bottom to top, with the
     /// gap from the lower one's top to the upper one's bottom, as
     /// `light-well` subtracts them.
+    ///
+    /// That two spaces follow one another, with no other between them, rests
+    /// on the extent of every space of the well: an item is exact only where
+    /// all of them are, though its gap may be measured exactly (#553).
     fn well_gaps(
         call: &MeasuredCall,
         object: &ObjectId,
@@ -367,6 +371,7 @@ impl PlanMeasures {
         let members = MemberValue::Objects {
             objects: well.sorted(),
         };
+        let stack_exact = well.extents.iter().all(|member| member.evidence().exact);
         Ok(well
             .extents
             .windows(2)
@@ -378,7 +383,7 @@ impl PlanMeasures {
                 let exact = below.evidence().exact && above.evidence().exact;
                 MeasuredMember {
                     certain: true,
-                    exact,
+                    exact: stack_exact,
                     fields: BTreeMap::from([
                         (
                             "gap",

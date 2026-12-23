@@ -118,11 +118,24 @@ fn evaluate(
     section: (Span, Span),
     tolerance: Option<f64>,
 ) -> axioval_engine::CapabilityEvaluation {
+    let members: Vec<(&str, Span, Span)> = members
+        .iter()
+        .map(|(local, bottom, top)| (*local, point(*bottom), point(*top)))
+        .collect();
+    evaluate_within(&members, section, tolerance)
+}
+
+/// [`evaluate`] of spaces whose bottoms and tops are known within bounds.
+fn evaluate_within(
+    members: &[(&str, Span, Span)],
+    section: (Span, Span),
+    tolerance: Option<f64>,
+) -> axioval_engine::CapabilityEvaluation {
     let mut model = Model::default().object("well", "zone");
     let mut extents = BTreeMap::new();
     for (local, bottom, top) in members {
         model = model.object(local, "space").edge("groups", "well", local);
-        extents.insert(id(local), ((*bottom, *bottom), (*top, *top)));
+        extents.insert(id(local), (*bottom, *top));
     }
     let service = Arc::new(Well { extents, section });
     let mut parameters = vec![
@@ -226,6 +239,71 @@ fn a_vertical_gap_or_no_shared_section_breaks_contiguity() {
             "the 3 stacked spaces share no plan section, so the well is not contiguous".to_owned()
         )]
     );
+}
+
+/// #553: a gap of 0.19 to 0.21 m may be exactly the 0.19 m allowed, though
+/// 7.32 less 7.13 is a little more in binary: nothing is surely too wide.
+/// Exact, the gap meets the tolerance, and one a centimetre wider does not.
+#[test]
+fn a_gap_at_the_tolerance_but_for_the_last_digits_is_no_wider() {
+    let well = |lower_top: Span| {
+        evaluate_within(
+            &[
+                ("low", (3.69, 3.7), lower_top),
+                ("high", point(7.32), point(7.82)),
+            ],
+            (point(9.0), point(2.8)),
+            Some(0.19),
+        )
+    };
+    let open = well((7.11, 7.13));
+    assert!(findings(&open).is_empty(), "{:?}", findings(&open));
+    assert_eq!(
+        messages(&open),
+        ["the gap between test:model/low and test:model/high is between 0.19 m and 0.21 m"]
+    );
+    let met = well(point(7.13));
+    assert!(findings(&met).is_empty() && met.not_evaluated_outcomes().is_empty());
+    assert_eq!(findings(&well(point(7.12))).len(), 1);
+}
+
+/// #553: that two spaces follow one another rests on every space of the
+/// well, so a gap between two exactly measured ones is cited as exact only
+/// where the others are exact too.
+#[test]
+fn a_gap_is_as_exact_as_the_whole_stack() {
+    for (top, exact) in [((0.98, 1.0), false), ((1.0, 1.0), true)] {
+        let outcome = evaluate_within(
+            &[
+                ("a", point(0.0), top),
+                ("b", point(1.0), point(1.5)),
+                ("c", point(2.24), point(2.74)),
+            ],
+            (point(9.0), point(2.8)),
+            None,
+        );
+        let [gap] = outcome.findings() else {
+            panic!("{:?}", outcome.findings());
+        };
+        assert!(
+            gap.message.contains("starts 0.74 m above"),
+            "{}",
+            gap.message
+        );
+        assert_eq!(gap.evidence.iter().all(|cited| cited.exact), exact);
+    }
+}
+
+/// A well 7 m high but for the last digits falls in the row up to 7 m
+/// (#369): 8.3 less 1.3 is a little more in binary.
+#[test]
+fn a_height_at_a_row_s_limit_but_for_the_last_digits_is_within_it() {
+    let section = (point(5.0), point(2.0));
+    let outcome = evaluate(&[("a", 1.3, 8.3)], section, None);
+    assert!(findings(&outcome).is_empty(), "{:?}", findings(&outcome));
+    assert!(outcome.not_evaluated_outcomes().is_empty());
+    let outcome = evaluate(&[("a", 1.3, 8.31)], section, None);
+    assert_eq!(findings(&outcome).len(), 2);
 }
 
 #[test]

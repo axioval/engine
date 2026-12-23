@@ -24,6 +24,7 @@
 
 use std::sync::LazyLock;
 
+use axioval_engine::comparison::{Order, numbers};
 use axioval_engine::template::Template;
 use axioval_engine::{
     CapabilityEvaluation, ColumnKind, CompiledRule, NotEvaluatedReason, ParameterDescriptor,
@@ -35,6 +36,7 @@ use axioval_ir::contract::{ParameterValue, TableRow};
 pub(crate) mod reference;
 mod template;
 
+use crate::plan_area::length_rounding;
 use crate::support::table::{Row, RowTest};
 use crate::support::{Unavailable, invalid};
 
@@ -117,13 +119,22 @@ impl Requirement {
         Ok(requirement)
     }
 
-    /// Whether a well `[low, high]` high falls in this row's range.
+    /// Whether a well `[low, high]` high falls in this row's range: one as
+    /// high as the row reaches but for the last digits of its elevations does
+    /// (#369).
     pub(crate) fn holds(&self, low: f64, high: f64) -> RowTest {
-        match self.up_to {
-            None => RowTest::Match(0),
-            Some(bound) if high <= bound => RowTest::Match(0),
-            Some(bound) if low > bound => RowTest::NoMatch,
-            Some(_) => RowTest::Undecided,
+        let Some(bound) = self.up_to else {
+            return RowTest::Match(0);
+        };
+        match numbers(
+            Order::LessOrEqual,
+            (low, high),
+            (bound, bound),
+            &length_rounding(),
+        ) {
+            Ok(true) => RowTest::Match(0),
+            Ok(false) => RowTest::NoMatch,
+            Err(_) => RowTest::Undecided,
         }
     }
 }

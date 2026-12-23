@@ -11,7 +11,7 @@ use axioval_ir::{Evidence, Object};
 
 use super::{Requirement, section_unavailable};
 use crate::level_spacing::{extent, extents, shown};
-use crate::plan_area::{Verdict, judge_area as judge};
+use crate::plan_area::{Verdict, judge_area, judge_length};
 use crate::selection::select_objects;
 use crate::support::table::{Matched, RowSelection, match_rows};
 use crate::support::{Parameters, Traversal, Unavailable, finding, invalid};
@@ -213,25 +213,24 @@ fn contiguity(
         let (below, above) = (&pair[0], &pair[1]);
         let low = above.bottom().lower_metres() - below.top().upper_metres();
         let high = above.bottom().upper_metres() - below.top().lower_metres();
-        if high <= tolerance {
-            continue;
-        }
         let gap = shown(low.max(0.0), high.max(0.0));
-        if low > tolerance {
-            judged.findings.push((
+        // A gap at the tolerance but for the last digits of the elevations is
+        // no wider than it (#369, #553).
+        match judge_length(low, high, None, Some(tolerance)) {
+            Verdict::Pass => {}
+            Verdict::Fail(_) => judged.findings.push((
                 format!(
                     "{} starts {gap} above the top of {}, so the well is not contiguous",
                     above.object(),
                     below.object()
                 ),
                 evidence.to_vec(),
-            ));
-        } else {
-            judged.undecided.push(format!(
+            )),
+            Verdict::Undecided(_) => judged.undecided.push(format!(
                 "the gap between {} and {} is {gap}",
                 below.object(),
                 above.object()
-            ));
+            )),
         }
     }
 }
@@ -260,7 +259,12 @@ fn dimensions(
                 format!("between {} and {} m²", round(low), round(high))
             }
         };
-        match judge(low, high, minimum, None) {
+        let verdict = if unit == "m" {
+            judge_length(low, high, minimum, None)
+        } else {
+            judge_area(low, high, minimum, None)
+        };
+        match verdict {
             Verdict::Pass => {}
             Verdict::Fail(bound) => judged.findings.push((
                 format!(

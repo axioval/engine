@@ -333,6 +333,14 @@ All notable changes are documented here. This project follows Semantic Versionin
   evaluated as `resource_limit`, with the budget named. New:
   `MetricRoutingError::OverBudget`, **breaking** for code matching the error
   exhaustively ([#546](https://github.com/axioval/engine/issues/546)).
+- The mesh of a planar boolean, such as a wall less its openings, is proven to
+  be the boolean before it counts as exact. Nothing checked it, so material
+  left in a cut or a missing part was measured as exact. A mesh that is not
+  proven is declared within the mesh compiler's own report or refused by
+  name. A skin up to a nanometre thick that an opening leaves across a doorway
+  by starting that much inside the wall's face is taken out, and a layer of
+  which only such a skin is left counts as removed by its openings
+  ([#548](https://github.com/axioval/engine/issues/548)).
 - A mesh is measured only where the compiler certifies its deviation both
   ways, not just that the body lies near the mesh. A disk swept along an
   ellipse, a B-spline or an elevated or banked curve, and one mitred beside

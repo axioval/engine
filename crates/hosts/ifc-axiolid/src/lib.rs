@@ -229,6 +229,7 @@ mod glazing;
 mod library;
 mod local_frame;
 mod outer_bound;
+mod proof;
 mod timings;
 mod warped;
 
@@ -4578,22 +4579,27 @@ fn compile_unplaced(
             });
     }
     if planar(graph, root, &mut NODE_BUDGET.clone()) {
-        // A planar boolean is compiled without a report too: the compiler
-        // may snap its operands onto each other by up to the tolerance
-        // (axiolid/kernel#276), but only its deviation report says by how
-        // much, and that report measures every emitted boolean against
-        // the exact compiler's result, which tripled the 76 MB model's
-        // meshing time (95 s to 310 s, #306). The moves it makes there are
-        // rounding (an opening exported a few 1e-15 m short of its host's
-        // face); a snap up to the tolerance stays undeclared here.
+        // A planar boolean is compiled without a report too, which would
+        // measure it against the exact compiler's result and tripled the
+        // 76 MB model's meshing time (95 s to 310 s, #306). That the mesh is
+        // the boolean is proven instead (`proof`, #548), up to the rounding
+        // the compiler may snap its operands onto each other by
+        // (axiolid/kernel#276); only one that is not is asked a report for.
         if !leaves.outside_boolean {
             let mesh = backend
                 .compile_mesh(graph, root, &options)
                 .map_err(|error| compilation_refused(&error))?;
+            let (mesh, fit) = match unproven(backend, graph, root, &options, &mesh) {
+                None => (mesh, Fit::Exact),
+                Some(why) => match without_skins(backend, graph, root, &options) {
+                    Some(mesh) => (mesh, Fit::Exact),
+                    None => reported(backend, graph, root, &options, why)?,
+                },
+            };
             if mesh.triangle_count() == 0 {
                 return Err(NO_TRIANGLES.into());
             }
-            return Ok((mesh, Certified::Fit(Fit::Exact)));
+            return Ok((mesh, Certified::Fit(fit)));
         }
         // Planar but for warped faces, which only the report finds, as it
         // finds operands the compiler snapped onto each other (#276). Its
@@ -4647,6 +4653,132 @@ fn compile_unplaced(
         },
     };
     Ok((mesh, certified))
+}
+
+/// The booleans `mesh`, compiled from the planar body `root`, is not proven
+/// to be ([`proof::is_boolean`]), by the first's reason; `None` when it is
+/// proven or has none. A body of several members is the members' meshes side
+/// by side, so each boolean among them is compiled and proven alone.
+fn unproven(
+    backend: &Compiler,
+    graph: &GeometryGraph,
+    root: NodeId,
+    options: &ExecutionOptions,
+    mesh: &axiolid_mesh::TriMesh,
+) -> Option<proof::Unproven> {
+    /// The booleans outside any other, and the number of members.
+    fn members(
+        graph: &GeometryGraph,
+        id: NodeId,
+        budget: &mut usize,
+        booleans: &mut Vec<NodeId>,
+    ) -> Option<usize> {
+        *budget = budget.checked_sub(1)?;
+        match graph.get(id) {
+            Some(GeometryNode::Instance(instance)) => {
+                members(graph, instance.source, budget, booleans)
+            }
+            Some(GeometryNode::Collection(children)) => children
+                .iter()
+                .map(|child| members(graph, *child, budget, booleans))
+                .sum(),
+            Some(GeometryNode::SolidOperation(SolidOperation::Boolean { .. })) => {
+                booleans.push(id);
+                Some(1)
+            }
+            _ => Some(1),
+        }
+    }
+    let mut booleans = Vec::new();
+    match members(graph, root, &mut NODE_BUDGET.clone(), &mut booleans) {
+        None => Some(proof::Unproven::Budget),
+        Some(_) if booleans.is_empty() => None,
+        Some(1) => proof::is_boolean(backend, graph, root, options, mesh).err(),
+        Some(_) => booleans.into_iter().find_map(|boolean| {
+            let Ok(alone) = backend.compile_mesh(graph, boolean, options) else {
+                return Some(proof::Unproven::Operand);
+            };
+            proof::is_boolean(backend, graph, boolean, options, &alone).err()
+        }),
+    }
+}
+
+/// The boolean `root` where a mesh of it is not proven for skins thinner
+/// than rounding, compiled again so that it has none and proven; `None`
+/// where that does not prove it either.
+///
+/// Composed storey placements leave an opening up to some 1e-12 m short of
+/// the face it opens in (#306), and the compiler moves an operand onto
+/// another's face only within 16 epsilons of the coordinates the result is
+/// placed at (axiolid/kernel#312). Placed 2^18 m away and brought back that
+/// is 0.93 nm, within [`ON_SURFACE`], for 0.03 nm of rounding. How it came
+/// about does not matter: the proof is against the operands as they are.
+fn without_skins(
+    backend: &Compiler,
+    graph: &GeometryGraph,
+    root: NodeId,
+    options: &ExecutionOptions,
+) -> Option<axiolid_mesh::TriMesh> {
+    let away = axiolid_core::Vec3::splat(f64::from(1 << 18));
+    let far = || {
+        let mut copy = FacetedCopy::new(backend, graph, options);
+        let source = copy.node(root)?;
+        let mut builder = copy.builder;
+        let placed = builder
+            .push(GeometryNode::Instance(axiolid_model::Instance {
+                source,
+                transform: Transform3::from_translation(away),
+            }))
+            .ok()?;
+        let graph = builder.finish(vec![placed]).ok()?;
+        let mut mesh = backend.compile_mesh(&graph, placed, options).ok()?;
+        for point in &mut mesh.positions {
+            *point -= away;
+        }
+        Some(mesh)
+    };
+    let proven = |mesh: &axiolid_mesh::TriMesh| {
+        proof::is_boolean(backend, graph, root, options, mesh).is_ok()
+    };
+    // Or nothing but skins is left of it.
+    far()
+        .filter(proven)
+        .or_else(|| Some(axiolid_mesh::TriMesh::new(Vec::new(), Vec::new())).filter(proven))
+}
+
+/// Why a planar boolean's mesh is refused.
+fn not_its_boolean(why: proof::Unproven) -> String {
+    message!(
+        "its mesh is not shown to be the boolean it is authored as: {why}",
+        why = why.words()
+    )
+}
+
+/// A planar body whose mesh is not proven to be its boolean, as the
+/// compiler's report measures it against the exact compiler's result: within
+/// the width certified both ways, exact where that is rounding, refused where
+/// there is none.
+fn reported(
+    backend: &Compiler,
+    graph: &GeometryGraph,
+    root: NodeId,
+    options: &ExecutionOptions,
+    why: proof::Unproven,
+) -> Result<(axiolid_mesh::TriMesh, Fit), String> {
+    let meshed = faceted_as_meshes(backend, graph, root, options);
+    let (graph, root) = meshed
+        .as_ref()
+        .map_or((graph, root), |(graph, root)| (graph, *root));
+    let (outcome, report) = backend
+        .compile_mesh_with_deviation(graph, root, options)
+        .map_err(|error| compilation_refused(&error))?;
+    let width = report.two_sided.ok_or_else(|| not_its_boolean(why))?;
+    let fit = if width > ON_SURFACE {
+        Fit::Within(width)
+    } else {
+        Fit::Exact
+    };
+    Ok((outcome.mesh, fit))
 }
 
 /// Why a report's body is not declared within a width.
@@ -4798,15 +4930,7 @@ fn faceted_as_meshes(
     root: NodeId,
     options: &ExecutionOptions,
 ) -> Option<(GeometryGraph, NodeId)> {
-    let mut copy = FacetedCopy {
-        backend,
-        graph,
-        options,
-        builder: GeometryGraphBuilder::new(),
-        copied: BTreeMap::new(),
-        replaced: false,
-        budget: NODE_BUDGET,
-    };
+    let mut copy = FacetedCopy::new(backend, graph, options);
     let root = copy.node(root)?;
     let graph = copy.builder.finish(vec![root]).ok()?;
     copy.replaced.then_some((graph, root))
@@ -4822,7 +4946,19 @@ struct FacetedCopy<'a> {
     budget: usize,
 }
 
-impl FacetedCopy<'_> {
+impl<'a> FacetedCopy<'a> {
+    fn new(backend: &'a Compiler, graph: &'a GeometryGraph, options: &'a ExecutionOptions) -> Self {
+        Self {
+            backend,
+            graph,
+            options,
+            builder: GeometryGraphBuilder::new(),
+            copied: BTreeMap::new(),
+            replaced: false,
+            budget: NODE_BUDGET,
+        }
+    }
+
     fn node(&mut self, id: NodeId) -> Option<NodeId> {
         if let Some(copied) = self.copied.get(&id.index()) {
             return Some(*copied);

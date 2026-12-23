@@ -347,23 +347,35 @@ impl Roots<'_> {
             };
         }
         let pattern = self.words.catalogue.english(&message.code);
-        let after_colon = |name: &str| {
+        // Where the placeholder of `name` stands, with nothing but a part of
+        // the same kind behind it: whether `before` accepts what stands ahead.
+        let stands = |name: &str, before: fn(&str) -> bool| {
             pattern.is_some_and(|pattern| {
                 pattern
                     .split_once(&format!("{{{name}}}"))
-                    .is_some_and(|(before, after)| {
-                        (before.is_empty() || before.ends_with(": "))
-                            && (after.is_empty() || after.starts_with([';', '{']))
+                    .is_some_and(|(ahead, after)| {
+                        before(ahead) && (after.is_empty() || after.starts_with([';', '{']))
                     })
             })
         };
-        let causes: Vec<&Message> = message
-            .arguments
-            .iter()
-            .filter(|(name, _)| WHY.contains(&name.as_str()) || after_colon(name))
-            .filter_map(|(_, argument)| sentences(argument))
-            .flatten()
-            .collect();
+        let causes_at = |holds: &dyn Fn(&str) -> bool| -> Vec<&Message> {
+            message
+                .arguments
+                .iter()
+                .filter(|(name, _)| holds(name))
+                .filter_map(|(_, argument)| sentences(argument))
+                .flatten()
+                .collect()
+        };
+        // What opens the text is the cause only where nothing is stated as
+        // one: `is 6.6 m wide; 7 m, if the bound applies to it: …` opens with
+        // what was measured.
+        let mut causes = causes_at(&|name| {
+            WHY.contains(&name) || stands(name, |ahead: &str| ahead.ends_with(": "))
+        });
+        if causes.is_empty() {
+            causes = causes_at(&|name| stands(name, str::is_empty));
+        }
         if !causes.is_empty() {
             return causes;
         }
@@ -692,7 +704,9 @@ mod tests {
             "note": " (within {deviation} m)", "left": "{count} obstacle(s) may stand anywhere",
             "view": "{share} of it is in view{notes}", "notes": "; {note}",
             "route": "no route to {object} is proven", "causes": ": {causes}", "value": "{value}",
-            "kernel": "the kernel refused {object}{reason}"}"#,
+            "kernel": "the kernel refused {object}{reason}",
+            "wide": "is {width} m wide", "bay": "{measured}; {bound} m, if the bound applies to it: {applies}",
+            "open": "{open}; the longest measured is {longest} m"}"#,
         de: r#"{"apart": "das System von {object} liegt {distance} m vom ersten entfernt",
             "proximity": "der Abstand ist nicht verfügbar: {value}; das Paar wurde nicht geprüft",
             "body": "{object} hat einen nicht gemessenen Körper: {reason}",
@@ -703,7 +717,9 @@ mod tests {
             "note": " (auf {deviation} m)", "left": "{count} Hindernisse können überall stehen",
             "view": "{share} davon sind sichtbar{notes}", "notes": "; {note}",
             "route": "kein Weg nach {object} ist nachgewiesen", "causes": ": {causes}", "value": "{value}",
-            "kernel": "der Rechenkern hat {object} abgelehnt{reason}"}"#,
+            "kernel": "der Rechenkern hat {object} abgelehnt{reason}",
+            "wide": "ist {width} m breit", "bay": "{measured}; {bound} m, falls die Grenze gilt: {applies}",
+            "open": "{open}; die längste gemessene ist {longest} m"}"#,
     };
 
     fn object(n: u32) -> ObjectId {
@@ -904,6 +920,45 @@ mod tests {
                 ),
                 ("no shape representation", 2, 2, 2),
             ]
+        );
+    }
+
+    /// What opens a text is its cause only where the text states none after a
+    /// colon: what was measured is none.
+    #[test]
+    fn what_was_measured_is_no_cause_beside_a_stated_one() {
+        let recording = Recording::start();
+        let catalogue = Catalogue::compile(&[FILES]).unwrap();
+        let shapeless = || "no shape representation".to_owned();
+        let report = report(vec![
+            (
+                "bays",
+                object(1).into(),
+                crate::message!(
+                    "{measured}; {bound} m, if the bound applies to it: {applies}",
+                    measured = crate::message!("is {width} m wide", width = 2.4),
+                    bound = 2.5,
+                    applies = shapeless()
+                ),
+            ),
+            (
+                "routes",
+                object(2).into(),
+                crate::message!(
+                    "{open}; the longest measured is {longest} m",
+                    open = shapeless(),
+                    longest = 12.5
+                ),
+            ),
+        ]);
+        let words = Words {
+            catalogue: &catalogue,
+            recording: Some(&recording),
+            locale: Locale::En,
+        };
+        assert_eq!(
+            told(&causes(&report, Some(words), |_| false)),
+            [("no shape representation", 2, 2, 2)]
         );
     }
 

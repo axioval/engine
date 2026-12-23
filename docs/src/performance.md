@@ -1442,6 +1442,40 @@ One walking query may take 4 billion steps,
 one obstacle's edge or map vertex read each, counted like the views' above,
 whatever was kept; a space past it is not evaluated, with the budget named.
 
+### Accessible routes
+
+`accessible-route` took about 230 s for 120 spaces
+([#552](https://github.com/axioval/engine/issues/552)). The walkability
+snapshot is taken once per rule, but:
+
+- **Judging was most of it.** Every destination asked for a route from every
+  start, and each question built both passage graphs over region names and
+  worded each passage's judgement again. The snapshot now holds its graph by
+  numbers, and a passage is judged once per rule, again only for a route
+  whose start or destination lies in one of its regions.
+- **A corridor's doors were compared pairwise**, both zones of every pair
+  dilated again. Each door face's zone is built once, and faces whose zones'
+  boxes lie apart are not compared.
+- **Every walk from a surface's hub eroded its free floor again.** The
+  erosion and one distance map from the hub serve all its doors that have no
+  swing of their own there.
+
+Release, one thread, the machine loaded by other builds; reports are
+identical on 38 invented buildings, seven rules each, the two large ones with
+the slowest rule alone:
+
+| Rule and model | Before | After |
+|---|---:|---:|
+| routes through doors, 24 spaces | 3.1 s | 1.0 s |
+| the same, 120 spaces on four storeys | 228 to 236 s | 7 s |
+
+The proofs of one snapshot's walks may take 4 billion steps together,
+counted as the walks' above. Past them no walk is tried: a destination whose
+route was proven by then is reachable, one no body can reach is a finding,
+and any other is not evaluated, its reason naming the budget
+(`resource_limit` where trying every walk would prove a route). Width bounds
+and separations are measured as ever.
+
 ## Checking a revision again
 
 A host keeping measurements between runs

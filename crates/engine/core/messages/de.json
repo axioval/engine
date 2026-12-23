@@ -694,6 +694,7 @@
   "none": "keine",
   "not-a-regular-file": "keine reguläre Datei",
   "not-equal": "ungleich",
+  "not-every-walk-was-tried-together-they-take": "es wurden nicht alle Wege versucht: zusammen überschreiten sie das Wegebudget von {budget} Schritten",
   "not-json": "kein JSON: {error}",
   "nothing-selected-stands-above": "darüber steht nichts Ausgewähltes: {locator}",
   "null": "ohne Wert",

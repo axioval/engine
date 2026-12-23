@@ -91,11 +91,12 @@ use axioval_ir::{Evidence, ObjectId, SourceId};
 use crate::geometry::{AxiolidGeometry, triangles};
 use crate::planar::projected_polygons;
 use crate::walkable::{
-    BoundedObstacle, Clearance, Floor, MARGIN, ON_SURFACE, Obstacle, Plan, PortalFacts,
-    PortalFrame, REACH, ROUTE_BUDGET, Side, body, bounded_obstacles_of, bounded_obstructions,
-    contains, corridor, crosses_mid_line, floor, intersect, join, meets_barrier, mid_line,
-    mid_line_barriers, obstacles_of, obstruction, plan_gap, polygon, segment_cover, separated,
-    sides, standing_points, subtract, touching, trapezoids, union, witness_through,
+    BoundedObstacle, Clearance, EROSION_STEPS, Floor, MARGIN, ON_SURFACE, Obstacle, Plan,
+    PortalFacts, PortalFrame, REACH, ROUTE_BUDGET, SWEEP_STEPS, Side, body, bounded_obstacles_of,
+    bounded_obstructions, contains, corridor, crosses_mid_line, floor, intersect, join,
+    meets_barrier, mid_line, mid_line_barriers, obstacles_of, obstruction, plan_gap, polygon,
+    segment_cover, separated, sides, standing_points, subtract, touching, trapezoids, union,
+    witness_through,
 };
 
 use self::kept::{Against, Free};
@@ -119,14 +120,6 @@ const APPROACH_ROUNDING: f64 = 1e-9;
 /// check keeps counted as if built (#546). A query is refused past it by
 /// name. Every room of a level of 24 took under 1 % of it.
 const WALK_STEPS: u64 = 4_000_000_000;
-
-/// What proving one sweep takes per edge of the region it stays in, in
-/// steps.
-const SWEEP_STEPS: u64 = 40;
-
-/// What eroding a region takes per edge, in steps: each is grown to a
-/// rectangle and a 64-gon, all united.
-const EROSION_STEPS: u64 = 20_000;
 
 /// The work of one query, counted against [`WALK_STEPS`].
 pub(crate) struct Walks {

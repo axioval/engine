@@ -769,6 +769,10 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   compares random buildings with their exact reading, and the exact reading
   with a walk on a grid; run both ignored long sweeps after changing any of
   this.
+  Every proof of a walk goes through `Proofs` (`walks`, `sweeps`), whose
+  budget is counted alike whatever was kept; an unproven passage takes its
+  `doubt`. Never hold a width bound, a zone or a separation to it: leaving
+  one out would change what is possible.
 - `src/metric_routing.rs` implements `MetricRoutingService` on the origin's
   level. A single-pair route treats an unmeasured obstacle the host bounds
   as a possible obstacle (#430, `bounded_obstacles`, the snapshot's

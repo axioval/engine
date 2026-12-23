@@ -297,6 +297,15 @@ All notable changes are documented here. This project follows Semantic Versionin
   `overlaps` and `open_key`, and for `Decision::Consistent`, whose
   `consistent` is boxed
   ([#551](https://github.com/axioval/engine/issues/551)).
+- `accessible-route` judges each passage once per rule and compares each
+  door's reach once, with the same outcomes: 120 spaces take 7 s, where they
+  took 230 s. The proofs of a rule's walks take at most 4 billion steps,
+  counted and never timed; past them a destination neither proven reachable
+  nor cut off is not evaluated, with the budget named: `resource_limit` where
+  only untried walks keep a route from being proven. New:
+  `VerifiedWalkablePassage::with_untried_walk`, `is_untried` and
+  `WalkabilitySnapshot::awaits_untried_walks`
+  ([#552](https://github.com/axioval/engine/issues/552)).
 - `property-predicate` judges a value known only within bounds, such as an
   area measured on a tessellated body: it passes or is a finding where the
   whole interval lies on one side of the target, and is not evaluated where it

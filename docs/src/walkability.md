@@ -139,6 +139,11 @@ counts, and a stated width bounds even an opening's void from above.
   body over the stretch between. Nothing shows that a room is
   open towards the slab beyond its edge, so a walk between the two is proven
   only within the room.
+- **Budget.** The proofs of a snapshot's walks take at most 4 billion steps
+  together, counted and never timed. Past them no walk is tried: its passage
+  is possible at most, marked untried, and its doubt names the budget; widths, separations and
+  what was proven before stand
+  ([Accessible routes](./performance.md#accessible-routes)).
 - **Regions.** `surface:{id}` per surface and `portal:{id}:-`,
   `portal:{id}:+` per entrance, mapped to their objects. Each surface stands
   for a hub where the body provably fits; each portal face for the landing

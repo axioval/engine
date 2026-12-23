@@ -69,6 +69,14 @@
 //! `surface:{id}#{k}` naming one of the group's pieces, and the portals
 //! standing on a slab are cut out of it: a body passes them only as portals.
 //!
+//! # Work
+//!
+//! The proofs of one snapshot's walks share a budget of `PROOF_STEPS`,
+//! counted and never timed (`Proofs`): past it no walk is tried, so its
+//! passage is possible at most and says why, while every width bound and
+//! separation is measured as ever. A route proven by then stays proven, one
+//! no body takes stays blocked, and only the others are left open.
+//!
 //! # Undecided surfaces
 //!
 //! A surface whose floor is not known exactly (`undecided`, #514) is one
@@ -79,6 +87,7 @@
 mod shared;
 mod undecided;
 
+use std::cell::{Cell, OnceCell};
 use std::collections::{BTreeMap, BTreeSet};
 
 use axiolid_core::{Point2, Tolerance};
@@ -98,11 +107,12 @@ use crate::free_space::swept_rings;
 use crate::geometry::AxiolidGeometry;
 use crate::planar::{self, Morphology, PlanarRefusal};
 use crate::walkable::{
-    Blocker, Bounds2, Clearance, Floor, MARGIN, ON_SURFACE, Obstacle, Plan, PortalFacts,
-    PortalFrame, REACH, Side, UNBOUNDED, band_limits, bounded_obstacles, bounded_obstructions,
-    centroid, closest, contains, corridor, entry, grown, inner_point, intersect, join, landing,
-    mid_line_width, obstruction, obstructions, plan_gap, plan_rectangle, polygon, sides, subtract,
-    sweep, sweep_inside, touching, trapezoids, union, within, witness,
+    Blocker, Bounds2, Clearance, EROSION_STEPS, Floor, MARGIN, ON_SURFACE, Obstacle, Plan,
+    PortalFacts, PortalFrame, REACH, ROUTE_BUDGET, SWEEP_STEPS, Side, UNBOUNDED, band_limits,
+    bounded_obstacles, bounded_obstructions, bounds_gap, centroid, closest, contains, corridor,
+    entry, grown, inner_point, intersect, join, landing, mid_line_width, obstruction, obstructions,
+    plan_gap, plan_rectangle, polygon, region_bounds, sides, subtract, sweep, sweep_inside,
+    touching, trapezoids, union, within, witness, witness_erosion,
 };
 use crate::walking_surface::LANDING_REACH;
 
@@ -193,6 +203,7 @@ impl AxiolidWalkabilityService {
 
 /// What a request's connectors are measured against.
 struct Scene<'s> {
+    proofs: &'s Proofs,
     floors: &'s [Floor],
     grounds: &'s [Ground],
     hubs: &'s [Option<Point2>],
@@ -209,6 +220,8 @@ struct Climbed {
     pair: (usize, usize),
     lower: f64,
     upper: f64,
+    /// Whether only the budget kept it from being tried.
+    untried: bool,
     note: String,
 }
 
@@ -272,6 +285,8 @@ struct Ground {
     cuts: Plan,
     /// `plain` less every swept sector's circumscribed polygon.
     free: Plan,
+    /// What the walks through `free` are proposed with, built once.
+    tracks: OnceCell<Option<Tracks>>,
     /// What the obstacles occupy in the band over the floor grown by the
     /// surface gap, nothing tolerated: a gap to another surface is no
     /// boundary.
@@ -372,6 +387,7 @@ impl Ground {
         }
         let mut ground = Self {
             free: plain.clone(),
+            tracks: OnceCell::new(),
             plain,
             wide,
             cuts,
@@ -424,12 +440,64 @@ impl Ground {
         subtract(&self.plain, &self.swings_but(Some(door))?)
     }
 
+    /// Whether a walk of a disc of `radius`, the request's, is proven from
+    /// `hub` to `point`, clear of every swing but `door`'s.
+    ///
+    /// Without a swing of the door's own that is a walk through `free`, whose
+    /// erosion and distance map from the hub every portal of the surface
+    /// shares: a corridor's many doors would erode it again each (#552).
+    fn reaches(
+        &self,
+        door: &ObjectId,
+        (hub, point): (Point2, Point2),
+        radius: f64,
+        proofs: &Proofs,
+    ) -> Result<bool, String> {
+        if !self.swing_of(door).is_empty() {
+            return Ok(proofs.walks(&self.past(door)?, hub, point, radius));
+        }
+        if !proofs.sweeps(&self.free, 2) {
+            return Ok(false);
+        }
+        if stands(&self.free, &[hub, point], radius) {
+            return Ok(true);
+        }
+        let Some(tracks) = self.tracks.get_or_init(|| {
+            proofs.map(&self.free);
+            Tracks::new(&self.free, hub, radius)
+        }) else {
+            return Ok(proofs.walks(&self.free, hub, point, radius));
+        };
+        Ok(match tracks.map.nearest(point) {
+            Ok(Err(_)) => false,
+            Ok(Ok(reach)) if stands(&self.free, &reach.route.polyline, radius) => true,
+            // The one search may find another walk as long.
+            _ => proofs.walks(&self.free, hub, point, radius),
+        })
+    }
+
     /// The circumscribed polygons of `door`'s own sectors here.
     fn swing_of(&self, door: &ObjectId) -> &[Polygon] {
         self.swings
             .iter()
             .find(|(swung, _, _)| swung == door)
             .map_or(&[], |(_, _, outer)| outer.as_slice())
+    }
+}
+
+/// The walks from a surface's hub through its free region, eroded as a
+/// single walk's is ([`witness_erosion`]).
+struct Tracks {
+    map: axiolid_route::DistanceMap,
+}
+
+impl Tracks {
+    /// `None` where no map can be built.
+    fn new(free: &Plan, hub: Point2, radius: f64) -> Option<Self> {
+        let eroded = witness_erosion(free, radius).ok()?;
+        axiolid_route::distance_map_within(eroded.polygons(), &[], &[hub], ROUTE_BUDGET)
+            .ok()
+            .map(|map| Self { map })
     }
 }
 
@@ -852,22 +920,20 @@ impl Parts {
     }
 
     /// The pieces a body entering through a portal may reach, by index,
-    /// region name and whether it may: every piece within reach of the
-    /// portal's zone, and the hub's piece unless floor too narrow for the
+    /// region name and whether it may: every piece within reach of `zone`,
+    /// the portal's ([`Self::zone`]), and the hub's piece unless floor too narrow for the
     /// body joins it to one of those (a stretch then says where), so a
     /// separation is a passage too narrow rather than a missing one. With
     /// them the zone, when the surface is split.
     fn near(
         &self,
         id: &ObjectId,
-        half: Option<&Plan>,
-        swing: &[Polygon],
-        radius: f64,
+        zone: impl FnOnce() -> Result<Region, String>,
     ) -> Result<(Vec<Reach>, Option<Region>), String> {
         let Self::Split(split) = self else {
             return Ok((vec![(0, surface_region(id), true)], None));
         };
-        let zone = Self::zone(half, swing, radius)?;
+        let zone = zone()?;
         if split.pieces.is_empty() {
             return Ok((vec![(0, surface_region(id), false)], Some(zone)));
         }
@@ -940,22 +1006,32 @@ impl Parts {
     }
 
     /// Whether a body may pass from one portal to another without standing
-    /// wholly on this surface: their zones meet.
-    fn faces_near(
+    /// wholly on this surface: their zones ([`Self::zone`]) meet.
+    fn faces_near<'z>(
         &self,
-        (a_half, a_swing): (&Plan, &[Polygon]),
-        (b_half, b_swing): (&Plan, &[Polygon]),
-        radius: f64,
+        a: impl FnOnce() -> Result<&'z Region, String>,
+        b: impl FnOnce() -> Result<&'z Region, String>,
     ) -> Result<bool, String> {
         if matches!(self, Self::Whole) {
             return Ok(false);
         }
+        let (a, b) = (a()?, b()?);
+        if apart(a, b) {
+            return Ok(false);
+        }
         let t = crate::free_space::tolerance().map_err(|error| error.to_string())?;
-        let a = Self::zone(Some(a_half), a_swing, radius)?;
-        let b = Self::zone(Some(b_half), b_swing, radius)?;
-        Ok(!planar::intersection(&a, &b, t)
+        Ok(!planar::intersection(a, b, t)
             .map_err(overlay_error("portal zone"))?
             .is_empty())
+    }
+}
+
+/// Whether the boxes around two regions lie apart by more than rounding, so
+/// that the regions share nothing.
+fn apart(a: &Region, b: &Region) -> bool {
+    match (region_bounds(&plan_of(a)), region_bounds(&plan_of(b))) {
+        (Some(a), Some(b)) => bounds_gap(&a, &b) > ON_SURFACE,
+        _ => true,
     }
 }
 
@@ -989,8 +1065,14 @@ fn bridge(
 }
 
 impl AxiolidWalkabilityService {
+    /// The snapshot, its proofs held to `budget` steps.
     #[allow(clippy::too_many_lines)]
-    fn build(&self, request: &WalkabilityRequest) -> Result<WalkabilitySnapshot, String> {
+    fn build(
+        &self,
+        request: &WalkabilityRequest,
+        budget: u64,
+    ) -> Result<WalkabilitySnapshot, String> {
+        let proofs = Proofs::new(budget);
         if request.includes_motion_envelopes() {
             return Err("moving envelopes (door swings) are not measured".into());
         }
@@ -1308,6 +1390,21 @@ impl AxiolidWalkabilityService {
             .filter_map(|(index, slot, shape)| Some((index, slot, shape?)))
             .map(|(index, slot, shape)| Ok((index, slot, union(vec![shape])?)))
             .collect::<Result<_, String>>()?;
+        // Each half's zone on its own side's floor, built when first needed:
+        // a corridor's every two doors compare theirs (#552).
+        let kept: Vec<OnceCell<Region>> = halves.iter().map(|_| OnceCell::new()).collect();
+        let own_zone = |at: usize| -> Result<&Region, String> {
+            if let Some(zone) = kept[at].get() {
+                return Ok(zone);
+            }
+            let (index, slot, half) = &halves[at];
+            let portal = &portals[*index];
+            let swing = portal.sides[*slot].as_ref().map_or(&[][..], |side| {
+                grounds[side.floor].swing_of(&portal.frame.id)
+            });
+            let zone = Parts::zone(Some(half), swing, radius)?;
+            Ok(kept[at].get_or_init(|| zone))
+        };
         let reached: Vec<Polygon> = halves
             .iter()
             .flat_map(|(.., half)| half.polygons().iter().cloned())
@@ -1427,17 +1524,21 @@ impl AxiolidWalkabilityService {
                 let Some(side) = side else { continue };
                 let floor = &floors[side.floor];
                 let ground = &grounds[side.floor];
-                let proven = match (hubs[side.floor], landings[index][slot]) {
-                    (Some(hub), Some(point)) => walks(&ground.past(id)?, hub, point, radius),
-                    _ => false,
+                let (proven, untried) = match (hubs[side.floor], landings[index][slot]) {
+                    (Some(hub), Some(point)) => {
+                        proofs.ask(|| ground.reaches(id, (hub, point), radius, &proofs))?
+                    }
+                    _ => (false, false),
                 };
                 let face = face_region(id, slot);
                 let half = halves
                     .iter()
-                    .find(|(at, s, _)| *at == index && *s == slot)
-                    .map(|(_, _, half)| half);
+                    .position(|(at, s, _)| *at == index && *s == slot);
                 let split = &parts[side.floor];
-                let (near, zone) = split.near(&floor.id, half, ground.swing_of(id), radius)?;
+                let (near, zone) = split.near(&floor.id, || match half {
+                    Some(at) => own_zone(at).cloned(),
+                    None => Parts::zone(None, ground.swing_of(id), radius),
+                })?;
                 // Nowhere in front of the face does the body fit: the
                 // stretch there says why.
                 let stranded = match &zone {
@@ -1454,6 +1555,7 @@ impl AxiolidWalkabilityService {
                 for (piece, name, meets) in near {
                     let definite = proven && piece == split.hub_piece();
                     let open = definite || meets;
+                    let untried = untried && piece == split.hub_piece();
                     let mut spoke = passage(
                         &floor.id,
                         name,
@@ -1475,6 +1577,9 @@ impl AxiolidWalkabilityService {
                             }
                         ),
                     )?;
+                    if untried {
+                        spoke = spoke.with_untried_walk(budget);
+                    }
                     if let (Some(stretch), false) = (&stranded, open) {
                         spoke = spoke
                             .with_stretch(stretch.clone())
@@ -1494,34 +1599,37 @@ impl AxiolidWalkabilityService {
             if let Some(stated) = request.stated_clear_width(id) {
                 upper = upper.min(stated);
             }
-            let proven = match mid_points[index] {
-                Some((_, mid))
-                    if portal.clearance.admits(required)
-                        && required <= upper
-                        && !portal.contested.contains(&true) =>
-                {
-                    let ends: Vec<Option<Point2>> = (0..2)
-                        .map(|slot| match &portal.sides[slot] {
-                            Some(_) => landings[index][slot],
-                            None => Some(mid),
-                        })
-                        .collect();
-                    match (ends[0], ends[1]) {
-                        (Some(start), Some(end)) => {
-                            let mut local = portal.corridor.clone();
-                            for side in portal.sides.iter().flatten() {
-                                let ground = &grounds[side.floor];
-                                local = subtract(&local, &ground.swings_but(Some(id))?)?;
-                                local = join(&local, &ground.past(id)?)?;
+            let (proven, untried) = proofs.ask(|| {
+                Ok(match mid_points[index] {
+                    Some((_, mid))
+                        if portal.clearance.admits(required)
+                            && required <= upper
+                            && !portal.contested.contains(&true) =>
+                    {
+                        let ends: Vec<Option<Point2>> = (0..2)
+                            .map(|slot| match &portal.sides[slot] {
+                                Some(_) => landings[index][slot],
+                                None => Some(mid),
+                            })
+                            .collect();
+                        match (ends[0], ends[1]) {
+                            (Some(start), Some(end)) => {
+                                let mut local = portal.corridor.clone();
+                                for side in portal.sides.iter().flatten() {
+                                    let ground = &grounds[side.floor];
+                                    local = subtract(&local, &ground.swings_but(Some(id))?)?;
+                                    local = join(&local, &ground.past(id)?)?;
+                                }
+                                proofs.sweeps(&local, 1)
+                                    && stands(&local, &[start, mid, end], radius)
                             }
-                            stands(&local, &[start, mid, end], radius)
+                            _ => false,
                         }
-                        _ => false,
                     }
-                }
-                _ => false,
-            };
-            crossings.push((index, proven, upper));
+                    _ => false,
+                })
+            })?;
+            crossings.push((index, (proven, untried), upper));
         }
 
         // Surfaces touching surfaces, or across a gap within the surface
@@ -1529,31 +1637,33 @@ impl AxiolidWalkabilityService {
         // less what any obstacle occupies there.
         for &(a, b, bridged) in &touches {
             let (first, second) = (&floors[a], &floors[b]);
-            let proven = match (hubs[a], hubs[b]) {
-                // Nothing shows that a room opens onto the slab beyond its
-                // edge: the walk is proven only without leaving the room.
-                (Some(from), Some(to)) if first.solid != second.solid => {
-                    let domain = intersect(&grounds[a].free, &grounds[b].free)?;
-                    level_apart(first, second)
-                        <= step.map_or(LANDING_REACH, |step| step + ON_SURFACE)
-                        && walks(&domain, from, to, radius)
-                }
-                (Some(from), Some(to))
-                    if step.is_some()
-                        || !first.solid
-                        || level_with(first, (second.z0, second.base, second.z0)) =>
-                {
-                    let mut domain = join(&grounds[a].free, &grounds[b].free)?;
-                    if bridged {
-                        domain = join(
-                            &domain,
-                            &bridge(first, second, &grounds[a], &grounds[b], gap)?,
-                        )?;
+            let (proven, untried) = proofs.ask(|| {
+                Ok(match (hubs[a], hubs[b]) {
+                    // Nothing shows that a room opens onto the slab beyond its
+                    // edge: the walk is proven only without leaving the room.
+                    (Some(from), Some(to)) if first.solid != second.solid => {
+                        let domain = intersect(&grounds[a].free, &grounds[b].free)?;
+                        level_apart(first, second)
+                            <= step.map_or(LANDING_REACH, |step| step + ON_SURFACE)
+                            && proofs.walks(&domain, from, to, radius)
                     }
-                    walks(&domain, from, to, radius)
-                }
-                _ => false,
-            };
+                    (Some(from), Some(to))
+                        if step.is_some()
+                            || !first.solid
+                            || level_with(first, (second.z0, second.base, second.z0)) =>
+                    {
+                        let mut domain = join(&grounds[a].free, &grounds[b].free)?;
+                        if bridged {
+                            domain = join(
+                                &domain,
+                                &bridge(first, second, &grounds[a], &grounds[b], gap)?,
+                            )?;
+                        }
+                        proofs.walks(&domain, from, to, radius)
+                    }
+                    _ => false,
+                })
+            })?;
             // Why two floors are not joined for certain, in words that name
             // each slab once however many rooms stand on it.
             let room = |slab: &Floor| {
@@ -1580,7 +1690,8 @@ impl AxiolidWalkabilityService {
             };
             let (one, other) = (&parts[a], &parts[b]);
             for (i, j) in one.shared(other) {
-                let proven = proven && i == one.hub_piece() && j == other.hub_piece();
+                let hubs = i == one.hub_piece() && j == other.hub_piece();
+                let (proven, untried) = (proven && hubs, untried && hubs);
                 let mut touch = passage(
                     &first.id,
                     one.name(&first.id, i),
@@ -1606,6 +1717,9 @@ impl AxiolidWalkabilityService {
                 }
                 if let (false, Some(doubt)) = (proven, &doubt) {
                     touch = touch.with_doubt(doubt.clone());
+                }
+                if untried {
+                    touch = touch.with_untried_walk(budget);
                 }
                 passages.push(touch);
             }
@@ -1872,12 +1986,7 @@ impl AxiolidWalkabilityService {
                 }
                 let near = match (&a.sides[*a_slot], &b.sides[*b_slot]) {
                     (Some(first), Some(second)) if first.floor == second.floor => {
-                        let ground = &grounds[first.floor];
-                        parts[first.floor].faces_near(
-                            (a_half, ground.swing_of(&a.frame.id)),
-                            (b_half, ground.swing_of(&b.frame.id)),
-                            radius,
-                        )?
+                        parts[first.floor].faces_near(|| own_zone(i), || own_zone(j))?
                     }
                     // Read from the decided surfaces alone, a contested face
                     // may open onto the floor the other one does.
@@ -1937,7 +2046,7 @@ impl AxiolidWalkabilityService {
         }
 
         // Crossings, once it is known which floors each face opens onto.
-        for (index, proven, mut upper) in crossings {
+        for (index, (proven, untried), mut upper) in crossings {
             let portal = &portals[index];
             let (frame, id) = (&portal.frame, &portal.frame.id);
             let across = Faced::across(&faces[index], &floors);
@@ -1959,6 +2068,9 @@ impl AxiolidWalkabilityService {
                     across.map_or_else(String::new, |(one, other)| step_text(one, other))
                 ),
             )?;
+            if untried {
+                crossing = crossing.with_untried_walk(budget);
+            }
             if let Some((one, other)) = across
                 && let Some(step) = step_between(one, other)?
             {
@@ -1984,6 +2096,7 @@ impl AxiolidWalkabilityService {
             .cloned()
             .collect();
         let scene = Scene {
+            proofs: &proofs,
             floors: &floors,
             grounds: &grounds,
             hubs: &hubs,
@@ -2085,23 +2198,25 @@ impl AxiolidWalkabilityService {
                         .flat_map(|p| exits[j].iter().map(move |q| (*p, *q)));
                     for (p, q) in pairs {
                         let (first, second) = (&floors[*a].id, &floors[*b].id);
-                        passages.push(
-                            passage(
+                        let mut climb = passage(
+                            connector.object(),
+                            parts[*a].name(first, p),
+                            parts[*b].name(second, q),
+                            None,
+                            if (p, q) == hubs { lower } else { 0.0 },
+                            upper,
+                            format!(
+                                "connector:{}:{}:{first}<->{second}:{note}",
+                                connector.kind().as_str(),
                                 connector.object(),
-                                parts[*a].name(first, p),
-                                parts[*b].name(second, q),
-                                None,
-                                if (p, q) == hubs { lower } else { 0.0 },
-                                upper,
-                                format!(
-                                    "connector:{}:{}:{first}<->{second}:{note}",
-                                    connector.kind().as_str(),
-                                    connector.object(),
-                                ),
-                            )?
-                            .with_connector((*connector).clone())
-                            .map_err(|e| e.to_string())?,
-                        );
+                            ),
+                        )?
+                        .with_connector((*connector).clone())
+                        .map_err(|e| e.to_string())?;
+                        if (p, q) == hubs && found.is_some_and(|climb| climb.untried) {
+                            climb = climb.with_untried_walk(budget);
+                        }
+                        passages.push(climb);
                     }
                 }
             }
@@ -2231,13 +2346,16 @@ impl AxiolidWalkabilityService {
             required,
             height,
         );
-        let swept = match (hubs[below], hubs[above]) {
-            (Some(from), Some(to)) => {
-                walks(&grounds[below].free, from, landings[0], radius)
-                    && walks(&grounds[above].free, landings[1], to, radius)
-            }
-            _ => false,
-        };
+        let (swept, untried) = scene.proofs.ask(|| {
+            Ok(match (hubs[below], hubs[above]) {
+                (Some(from), Some(to)) => {
+                    let proofs = scene.proofs;
+                    proofs.walks(&grounds[below].free, from, landings[0], radius)
+                        && proofs.walks(&grounds[above].free, landings[1], to, radius)
+                }
+                _ => false,
+            })
+        })?;
         // A slab or an undecided surface over the flight may lower its
         // headroom. The flight's own body often reaches into the slab it
         // ends at, so neither refuses the climb, only keeps it from being
@@ -2276,6 +2394,7 @@ impl AxiolidWalkabilityService {
             pair: (below, above),
             lower,
             upper,
+            untried: untried && clear && passable == Passable::Proven,
             note: note(state, swept),
         }];
         // The same flight joins whatever else holds its landings, no wider.
@@ -2291,6 +2410,7 @@ impl AxiolidWalkabilityService {
                         pair: (a, b),
                         lower: 0.0,
                         upper,
+                        untried: false,
                         note: note(state, false),
                     });
                 }
@@ -2335,18 +2455,30 @@ impl AxiolidWalkabilityService {
                 if !served(*a) || !served(*b) {
                     continue;
                 }
-                let proven = match (hubs[*a], hubs[*b]) {
-                    (Some(from), Some(to)) => {
-                        stands(&car, &[from], radius) && walks(&grounds[*b].free, from, to, radius)
-                    }
-                    _ => false,
-                };
+                let (proven, untried) = scene.proofs.ask(|| {
+                    Ok(match (hubs[*a], hubs[*b]) {
+                        (Some(from), Some(to)) => {
+                            stands(&car, &[from], radius)
+                                && scene.proofs.walks(&grounds[*b].free, from, to, radius)
+                        }
+                        _ => false,
+                    })
+                })?;
                 if proven {
                     rides.push(Climbed {
                         pair: (*a, *b),
                         lower: 2.0 * radius,
                         upper: UNBOUNDED,
+                        untried: false,
                         note: "ride=proven".to_owned(),
+                    });
+                } else if untried {
+                    rides.push(Climbed {
+                        pair: (*a, *b),
+                        lower: 0.0,
+                        upper: UNBOUNDED,
+                        untried,
+                        note: "climb=unmeasured".to_owned(),
                     });
                 }
             }
@@ -2466,6 +2598,67 @@ fn stands(domain: &Plan, path: &[Point2], radius: f64) -> bool {
 /// proven, as [`stands`].
 fn walks(domain: &Plan, from: Point2, to: Point2, radius: f64) -> bool {
     witness(domain, from, to, radius).is_ok_and(|path| path.is_some())
+}
+
+/// The steps the proofs of one snapshot may take together, as metric routing
+/// counts its walks': one edge of a free region compared with a sweep, or
+/// one pair of vertices with one edge in a visibility graph, whatever was
+/// kept (#552). A level of 120 spaces took under 1 % of it.
+const PROOF_STEPS: u64 = 4_000_000_000;
+
+/// The work of one snapshot's proofs.
+struct Proofs {
+    taken: Cell<u64>,
+    budget: u64,
+    /// Whether a proof was left untried since last asked.
+    cut: Cell<bool>,
+}
+
+impl Proofs {
+    fn new(budget: u64) -> Self {
+        Self {
+            taken: Cell::new(0),
+            budget,
+            cut: Cell::new(false),
+        }
+    }
+
+    /// Counts `steps`; whether they were left. Where not, the proof about to
+    /// take them is not tried.
+    fn take(&self, steps: u64) -> bool {
+        self.taken.set(self.taken.get().saturating_add(steps));
+        let left = self.taken.get() <= self.budget;
+        if !left {
+            self.cut.set(true);
+        }
+        left
+    }
+
+    fn sweeps(&self, domain: &Plan, sweeps: u64) -> bool {
+        self.take((domain.edges() as u64).saturating_mul(sweeps * SWEEP_STEPS))
+    }
+
+    /// Counts a domain's erosion and a visibility graph over it.
+    fn map(&self, domain: &Plan) -> bool {
+        let edges = domain.edges() as u64;
+        self.take(
+            edges
+                .saturating_mul(EROSION_STEPS)
+                .saturating_add(edges.saturating_pow(3)),
+        )
+    }
+
+    /// [`walks`], or `false` past the budget.
+    fn walks(&self, domain: &Plan, from: Point2, to: Point2, radius: f64) -> bool {
+        self.sweeps(domain, 2) && self.map(domain) && walks(domain, from, to, radius)
+    }
+
+    /// What `prove` proves, and whether it was left untried for the budget.
+    fn ask(&self, prove: impl FnOnce() -> Result<bool, String>) -> Result<(bool, bool), String> {
+        self.cut.set(false);
+        let proven = prove()?;
+        Ok((proven, !proven && self.cut.take()))
+    }
 }
 
 /// How far apart the levels of two floors lie, in metres.
@@ -2655,7 +2848,7 @@ impl WalkabilityService for AxiolidWalkabilityService {
         &self,
         request: &WalkabilityRequest,
     ) -> Result<WalkabilitySnapshot, WalkabilityError> {
-        self.build(request).map_err(unavailable)
+        self.build(request, PROOF_STEPS).map_err(unavailable)
     }
 }
 
@@ -2693,5 +2886,175 @@ mod budget_tests {
                 "{refused}"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod proof_tests {
+    use super::*;
+
+    fn id(local: &str) -> ObjectId {
+        ObjectId::new(SourceId::new("cad", "m").unwrap(), local).unwrap()
+    }
+
+    fn cuboid([x0, y0, z0]: [f64; 3], [x1, y1, z1]: [f64; 3]) -> TriMesh {
+        let points = [z0, z1]
+            .iter()
+            .flat_map(|z| {
+                [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+                    .map(|[x, y]| axiolid_core::Point3::new(x, y, *z))
+            })
+            .collect();
+        TriMesh::new(
+            points,
+            vec![
+                0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2,
+                7, 6, 3, 0, 4, 3, 4, 7,
+            ],
+        )
+    }
+
+    /// A corridor 2 m wide with `rooms` rooms along it, each behind a door
+    /// 1 m wide and stated clear, and pillars standing in the corridor.
+    fn hall(rooms: u32) -> (AxiolidWalkabilityService, WalkabilityRequest) {
+        let long = 4.0 * f64::from(rooms);
+        let mut geometry =
+            AxiolidGeometry::new().with_mesh(id("hall"), cuboid([0.0; 3], [long, 2.0, 3.0]));
+        let (mut surfaces, mut doors, mut pillars) = (vec![id("hall")], Vec::new(), Vec::new());
+        for room in 0..rooms {
+            let x = 4.0 * f64::from(room);
+            let names = ["room", "door", "pillar"].map(|name| id(&format!("{name}{room:02}")));
+            let [space, door, pillar] = names;
+            geometry = geometry
+                .with_mesh(
+                    space.clone(),
+                    cuboid([x + 0.1, 2.2, 0.0], [x + 3.9, 6.0, 3.0]),
+                )
+                .with_mesh(
+                    door.clone(),
+                    cuboid([x + 1.0, 2.0, 0.0], [x + 2.0, 2.2, 2.1]),
+                )
+                .with_mesh(
+                    pillar.clone(),
+                    cuboid([x + 2.8, 0.8, 0.0], [x + 3.0, 1.0, 3.0]),
+                );
+            surfaces.push(space);
+            doors.push(door);
+            pillars.push(pillar);
+        }
+        let service = doors.iter().fold(
+            AxiolidWalkabilityService::new(geometry, SourceId::new("cad", "m").unwrap()),
+            |service, door| service.with_clear_width(door.clone(), 1.0),
+        );
+        let service = surfaces
+            .iter()
+            .cloned()
+            .fold(service, AxiolidWalkabilityService::with_volume);
+        let band = LengthInterval::try_new(0.02, 2.0).unwrap();
+        let request =
+            WalkabilityRequest::try_new(surfaces, doors, pillars, 0.7, Some(band), true, false)
+                .unwrap();
+        (service, request)
+    }
+
+    /// Past the budget no walk is proven, and that passage says why; what no
+    /// body passes, and what was proven before, is as without a budget.
+    #[test]
+    fn walks_past_the_budget_are_left_open_and_everything_else_stands() {
+        let (service, request) = hall(6);
+        let whole = service.build(&request, PROOF_STEPS).unwrap();
+        let proven = |snapshot: &WalkabilitySnapshot| {
+            snapshot
+                .passages()
+                .iter()
+                .filter(|passage| passage.clear_width().lower_metres() > 0.0)
+                .count()
+        };
+        // Two spokes and a crossing for each door.
+        assert_eq!(proven(&whole), 18);
+        assert!(whole.passages().iter().all(|one| one.doubt().is_none()));
+        let mut counts = Vec::new();
+        for budget in [0, 3_000, 6_000, 12_000, 20_000, 1_000_000_000] {
+            let held = service.build(&request, budget).unwrap();
+            assert_eq!(held, service.build(&request, budget).unwrap());
+            assert_eq!(held.passages().len(), whole.passages().len());
+            for (one, other) in held.passages().iter().zip(whole.passages()) {
+                assert_eq!(one.endpoints(), other.endpoints());
+                let (width, full) = (one.clear_width(), other.clear_width());
+                assert_eq!(
+                    width.upper_metres().to_bits(),
+                    full.upper_metres().to_bits()
+                );
+                if width != full {
+                    assert!(width.lower_metres() <= 0.0 && one.is_untried());
+                    assert!(one.doubt().unwrap().contains("walking budget"));
+                }
+            }
+            counts.push(proven(&held));
+        }
+        assert!(counts.is_sorted(), "{counts:?}");
+        assert_eq!((counts[0], counts[5]), (0, 18), "{counts:?}");
+        assert!(
+            counts.iter().any(|count| 0 < *count && *count < 18),
+            "{counts:?}"
+        );
+    }
+
+    /// Every walk from the hub over the kept map is proven where a walk
+    /// searched for alone is, and not elsewhere (#552).
+    #[test]
+    fn walks_over_the_kept_map_are_proven_as_each_alone() {
+        let proofs = Proofs::new(u64::MAX);
+        let (mut found, mut missed) = (0, 0);
+        for gap in [0.69, 0.72] {
+            // Baffles from alternate sides, each leaving `gap`.
+            let mut free = union(
+                polygon(vec![
+                    Point2::new(0.0, 0.0),
+                    Point2::new(12.0, 0.0),
+                    Point2::new(12.0, 3.0),
+                    Point2::new(0.0, 3.0),
+                ])
+                .into_iter()
+                .collect(),
+            )
+            .unwrap();
+            for baffle in 1..5_u32 {
+                let x = 2.4 * f64::from(baffle);
+                let (low, high) = if baffle % 2 == 0 {
+                    (0.0, 3.0 - gap)
+                } else {
+                    (gap, 3.0)
+                };
+                let wall = polygon(vec![
+                    Point2::new(x, low),
+                    Point2::new(x + 0.1, low),
+                    Point2::new(x + 0.1, high),
+                    Point2::new(x, high),
+                ]);
+                free = subtract(&free, &union(wall.into_iter().collect()).unwrap()).unwrap();
+            }
+            let ground = Ground {
+                plain: free.clone(),
+                wide: free.clone(),
+                cuts: Plan::empty(),
+                free: free.clone(),
+                tracks: OnceCell::new(),
+                raw: Plan::empty(),
+                sure: Vec::new(),
+                swings: Vec::new(),
+            };
+            let hub = Point2::new(0.8, 1.5);
+            for step in 0..7_u32 {
+                let point = Point2::new(0.4 + 1.8 * f64::from(step), 1.5);
+                let kept = ground
+                    .reaches(&id("door"), (hub, point), 0.35, &proofs)
+                    .unwrap();
+                assert_eq!(kept, walks(&free, hub, point, 0.35), "{gap} {point:?}");
+                found += usize::from(kept);
+                missed += usize::from(!kept);
+            }
+        }
+        assert!(found >= 5 && missed >= 5, "{found} {missed}");
     }
 }

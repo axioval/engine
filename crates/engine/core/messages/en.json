@@ -694,6 +694,7 @@
   "none": "none",
   "not-a-regular-file": "not a regular file",
   "not-equal": "not_equal",
+  "not-every-walk-was-tried-together-they-take": "not every walk was tried: together they take more than the walking budget of {budget} steps",
   "not-json": "not JSON: {error}",
   "nothing-selected-stands-above": "nothing selected stands above: {locator}",
   "null": "null",

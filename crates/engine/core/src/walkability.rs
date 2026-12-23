@@ -1,6 +1,7 @@
 //! Source-neutral walkable-region topology and service contracts.
 use crate::door_leaves::{SweptDoor, tidy_swept};
 use crate::{LengthInterval, ServiceRegistry, ServiceRegistryError};
+use axioval_ir::message;
 use axioval_ir::{Evidence, ObjectId};
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
@@ -477,6 +478,7 @@ pub struct VerifiedWalkablePassage {
     connector: Option<VerticalConnector>,
     stretch: Option<WalkableStretch>,
     doubt: Option<String>,
+    untried: bool,
     step: Option<WalkableRise>,
     clear_width: LengthInterval,
     evidence: Evidence,
@@ -505,6 +507,7 @@ impl VerifiedWalkablePassage {
             connector: None,
             stretch: None,
             doubt: None,
+            untried: false,
             step: None,
             clear_width,
             evidence,
@@ -552,6 +555,22 @@ impl VerifiedWalkablePassage {
         self.doubt = Some(reason.into());
         self
     }
+    /// Says that the walk proving this passage was not tried, because the
+    /// snapshot's walks had taken their `budget` of counted steps. Its
+    /// [doubt](Self::doubt) names the budget.
+    #[must_use]
+    pub fn with_untried_walk(mut self, budget: u64) -> Self {
+        self.untried = true;
+        self.with_doubt(message!(
+            "not every walk was tried: together they take more than the walking budget of {budget} steps",
+            budget
+        ))
+    }
+    /// Whether only its budget kept the backend from trying to prove this
+    /// passage ([`Self::with_untried_walk`]).
+    pub fn is_untried(&self) -> bool {
+        self.untried
+    }
     /// States the step between the floors this passage joins.
     #[must_use]
     pub fn with_step(mut self, step: WalkableRise) -> Self {
@@ -592,7 +611,14 @@ pub struct WalkabilitySnapshot {
     request: WalkabilityRequest,
     regions: Vec<WalkabilityRegion>,
     passages: Vec<VerifiedWalkablePassage>,
-    object_regions: BTreeMap<ObjectId, Vec<WalkabilityRegionId>>,
+    /// Per object, the numbers of its regions among `regions`, ascending.
+    object_regions: BTreeMap<ObjectId, Vec<usize>>,
+    /// Per passage, the numbers of the regions it joins.
+    ends: Vec<(usize, usize)>,
+    /// Per region, the regions passages join to it, ascending, each with the
+    /// passage's number: a rule asks for many routes, each a search over
+    /// numbers (#552).
+    beside: Vec<Vec<(usize, usize)>>,
     evidence: Evidence,
     possible_obstacles: Vec<ObjectId>,
     undecided_surfaces: BTreeMap<ObjectId, String>,
@@ -686,24 +712,42 @@ impl WalkabilitySnapshot {
         {
             return Err(WalkabilityError::DuplicatePassage);
         }
-        let mut object_regions: BTreeMap<ObjectId, Vec<WalkabilityRegionId>> = BTreeMap::new();
-        for region in &regions {
+        let mut object_regions: BTreeMap<ObjectId, Vec<usize>> = BTreeMap::new();
+        for (number, region) in regions.iter().enumerate() {
             for object in &region.objects {
                 object_regions
                     .entry(object.clone())
                     .or_default()
-                    .push(region.id.clone());
+                    .push(number);
             }
         }
         for mapped in object_regions.values_mut() {
-            mapped.sort();
             mapped.dedup();
+        }
+        let number = |id: &WalkabilityRegionId| {
+            regions
+                .binary_search_by(|region| region.id.cmp(id))
+                .map_err(|_| WalkabilityError::UnknownRegion)
+        };
+        let ends = passages
+            .iter()
+            .map(|passage| Ok((number(&passage.a)?, number(&passage.b)?)))
+            .collect::<Result<Vec<_>, WalkabilityError>>()?;
+        let mut beside: Vec<Vec<(usize, usize)>> = vec![Vec::new(); regions.len()];
+        for (passage, (a, b)) in ends.iter().enumerate() {
+            beside[*a].push((*b, passage));
+            beside[*b].push((*a, passage));
+        }
+        for joined in &mut beside {
+            joined.sort_unstable();
         }
         Ok(Self {
             request,
             regions,
             passages,
             object_regions,
+            ends,
+            beside,
             evidence,
             possible_obstacles: Vec::new(),
             undecided_surfaces: BTreeMap::new(),
@@ -792,7 +836,7 @@ impl WalkabilitySnapshot {
         let reached = self.reach(starts, |edge| self.usable(edge, true, &admit));
         // The graph is undirected, so the goal lies in the reached part or
         // no route between the two exists at all.
-        if !goals.iter().any(|goal| reached.contains(goal)) {
+        if !goals.iter().any(|goal| reached[*goal]) {
             return Ok(Vec::new());
         }
         Ok(self
@@ -801,7 +845,7 @@ impl WalkabilitySnapshot {
             .filter(|surface| {
                 self.object_regions
                     .get(*surface)
-                    .is_some_and(|regions| regions.iter().any(|region| reached.contains(region)))
+                    .is_some_and(|regions| regions.iter().any(|region| reached[*region]))
             })
             .collect())
     }
@@ -824,18 +868,18 @@ impl WalkabilitySnapshot {
             return Ok(BTreeSet::new());
         }
         let reached = self.reach(starts, |edge| self.usable(edge, true, &admit));
-        if !goals.iter().any(|goal| reached.contains(goal)) {
+        if !goals.iter().any(|goal| reached[*goal]) {
             return Ok(BTreeSet::new());
         }
         Ok(self
             .passages
             .iter()
-            .filter(|edge| {
-                reached.contains(&edge.a)
-                    && self.usable(edge, true, &admit)
-                    && !self.usable(edge, false, &admit)
+            .zip(&self.ends)
+            .filter_map(|(edge, (a, _))| Some((edge, *a, edge.doubt()?)))
+            .filter(|(edge, a, _)| {
+                reached[*a] && self.usable(edge, true, &admit) && !self.usable(edge, false, &admit)
             })
-            .filter_map(VerifiedWalkablePassage::doubt)
+            .map(|(_, _, doubt)| doubt)
             .collect())
     }
     pub fn request(&self) -> &WalkabilityRequest {
@@ -902,14 +946,44 @@ impl WalkabilitySnapshot {
         admit: impl Fn(&VerifiedWalkablePassage) -> PassageAdmission,
     ) -> Result<WalkabilityRouteOutcome, WalkabilityError> {
         let (starts, goals) = self.endpoints(from, to)?;
-        if let Some(path) = self.path(starts, goals, false, &admit) {
+        if let Some(path) = self.path(starts, goals, |edge| self.usable(edge, false, &admit)) {
             return Ok(WalkabilityRouteOutcome::Reachable(path));
         }
-        if self.path(starts, goals, true, &admit).is_some() {
+        if self
+            .path(starts, goals, |edge| self.usable(edge, true, &admit))
+            .is_some()
+        {
             Ok(WalkabilityRouteOutcome::Indeterminate)
         } else {
             Ok(WalkabilityRouteOutcome::Unreachable)
         }
+    }
+    /// Whether a route from `from` to `to` would be proven if every walk
+    /// left [untried](VerifiedWalkablePassage::is_untried) for the backend's
+    /// budget were: nothing but the budget leaves such a route open.
+    ///
+    /// # Errors
+    ///
+    /// [`WalkabilityError::ObjectUnavailable`] when an endpoint is mapped to
+    /// no region.
+    pub fn awaits_untried_walks(
+        &self,
+        from: &ObjectId,
+        to: &ObjectId,
+        admit: impl Fn(&VerifiedWalkablePassage) -> PassageAdmission,
+    ) -> Result<bool, WalkabilityError> {
+        let (starts, goals) = self.endpoints(from, to)?;
+        if !self.passages.iter().any(|passage| passage.untried) {
+            return Ok(false);
+        }
+        let proven = self.path(starts, goals, |edge| self.usable(edge, false, &admit));
+        let hoped = |edge: &VerifiedWalkablePassage| {
+            self.usable(edge, false, &admit)
+                || edge.untried
+                    && edge.clear_width.upper_metres() >= self.request.minimum_width
+                    && admit(edge) == PassageAdmission::Admitted
+        };
+        Ok(proven.is_none() && self.path(starts, goals, hoped).is_some())
     }
     /// The passages that block every route from `from` to `to`: those
     /// leaving the regions the possible graph reaches from `from` (too
@@ -935,37 +1009,41 @@ impl WalkabilitySnapshot {
     ) -> Result<Vec<&VerifiedWalkablePassage>, WalkabilityError> {
         let (starts, goals) = self.endpoints(from, to)?;
         let reached = self.reach(starts, |edge| self.usable(edge, true, &admit));
-        if goals.iter().any(|goal| reached.contains(goal)) {
+        if goals.iter().any(|goal| reached[*goal]) {
             return Ok(Vec::new());
         }
         // Regions the goal reaches, ignoring widths and admission, without
         // passing through the reached side: a block behind another
         // reached region is not this goal's.
-        let graph = self.graph(|_| true);
-        let mut leads_to_goal: BTreeSet<WalkabilityRegionId> = goals.iter().cloned().collect();
-        let mut queue: VecDeque<WalkabilityRegionId> = leads_to_goal.iter().cloned().collect();
+        let mut leads_to_goal = vec![false; self.regions.len()];
+        let mut queue: VecDeque<usize> = goals.iter().copied().collect();
+        for goal in goals {
+            leads_to_goal[*goal] = true;
+        }
         while let Some(node) = queue.pop_front() {
-            for next in graph.get(&node).into_iter().flatten() {
-                if !reached.contains(next) && leads_to_goal.insert(next.clone()) {
-                    queue.push_back(next.clone());
+            for (next, _) in &self.beside[node] {
+                if !reached[*next] && !leads_to_goal[*next] {
+                    leads_to_goal[*next] = true;
+                    queue.push_back(*next);
                 }
             }
         }
         Ok(self
             .passages
             .iter()
-            .filter(|edge| {
-                let (a, b) = (reached.contains(&edge.a), reached.contains(&edge.b));
-                (a && !b && leads_to_goal.contains(&edge.b))
-                    || (b && !a && leads_to_goal.contains(&edge.a))
+            .zip(&self.ends)
+            .filter(|(_, (a, b))| {
+                reached[*a] && !reached[*b] && leads_to_goal[*b]
+                    || reached[*b] && !reached[*a] && leads_to_goal[*a]
             })
+            .map(|(edge, _)| edge)
             .collect())
     }
     fn endpoints(
         &self,
         from: &ObjectId,
         to: &ObjectId,
-    ) -> Result<(&[WalkabilityRegionId], &[WalkabilityRegionId]), WalkabilityError> {
+    ) -> Result<(&[usize], &[usize]), WalkabilityError> {
         let starts = self
             .object_regions
             .get(from)
@@ -990,77 +1068,55 @@ impl WalkabilitySnapshot {
             edge.clear_width.lower_metres() >= minimum && admit(edge) == PassageAdmission::Admitted
         }
     }
-    /// Every region reachable from `starts` through passages `keep` keeps.
+    /// Per region, whether passages `keep` keeps lead to it from `starts`.
     fn reach(
         &self,
-        starts: &[WalkabilityRegionId],
+        starts: &[usize],
         keep: impl Fn(&VerifiedWalkablePassage) -> bool,
-    ) -> BTreeSet<WalkabilityRegionId> {
-        let graph = self.graph(keep);
-        let mut seen: BTreeSet<WalkabilityRegionId> = starts.iter().cloned().collect();
-        let mut queue: VecDeque<WalkabilityRegionId> = seen.iter().cloned().collect();
+    ) -> Vec<bool> {
+        let mut seen = vec![false; self.regions.len()];
+        let mut queue: VecDeque<usize> = starts.iter().copied().collect();
+        for start in starts {
+            seen[*start] = true;
+        }
         while let Some(node) = queue.pop_front() {
-            for next in graph.get(&node).into_iter().flatten() {
-                if seen.insert(next.clone()) {
-                    queue.push_back(next.clone());
+            for (next, passage) in &self.beside[node] {
+                if !seen[*next] && keep(&self.passages[*passage]) {
+                    seen[*next] = true;
+                    queue.push_back(*next);
                 }
             }
         }
         seen
     }
-    fn graph(
-        &self,
-        keep: impl Fn(&VerifiedWalkablePassage) -> bool,
-    ) -> BTreeMap<WalkabilityRegionId, Vec<WalkabilityRegionId>> {
-        let mut graph: BTreeMap<WalkabilityRegionId, Vec<WalkabilityRegionId>> = BTreeMap::new();
-        for edge in self.passages.iter().filter(|edge| keep(edge)) {
-            graph
-                .entry(edge.a.clone())
-                .or_default()
-                .push(edge.b.clone());
-            graph
-                .entry(edge.b.clone())
-                .or_default()
-                .push(edge.a.clone());
-        }
-        for neighbors in graph.values_mut() {
-            neighbors.sort();
-            neighbors.dedup();
-        }
-        graph
-    }
+    /// The regions of a route through passages `keep` keeps with the fewest
+    /// of them, the first such by its regions' order.
     fn path(
         &self,
-        starts: &[WalkabilityRegionId],
-        goals: &[WalkabilityRegionId],
-        possible: bool,
-        admit: &impl Fn(&VerifiedWalkablePassage) -> PassageAdmission,
+        starts: &[usize],
+        goals: &[usize],
+        keep: impl Fn(&VerifiedWalkablePassage) -> bool,
     ) -> Option<Vec<WalkabilityRegionId>> {
-        let graph = self.graph(|edge| self.usable(edge, possible, admit));
-        let goal_set: BTreeSet<_> = goals.iter().cloned().collect();
-        let mut queue = VecDeque::new();
-        let mut parent: BTreeMap<WalkabilityRegionId, Option<WalkabilityRegionId>> =
-            BTreeMap::new();
+        let mut parent: Vec<Option<Option<usize>>> = vec![None; self.regions.len()];
+        let mut queue: VecDeque<usize> = starts.iter().copied().collect();
         for start in starts {
-            if parent.insert(start.clone(), None).is_none() {
-                queue.push_back(start.clone());
-            }
+            parent[*start] = Some(None);
         }
         while let Some(node) = queue.pop_front() {
-            if goal_set.contains(&node) {
-                let mut path = vec![node.clone()];
+            if goals.contains(&node) {
+                let mut path = vec![self.regions[node].id.clone()];
                 let mut cursor = node;
-                while let Some(Some(prev)) = parent.get(&cursor) {
-                    path.push(prev.clone());
-                    cursor = prev.clone();
+                while let Some(Some(previous)) = parent[cursor] {
+                    path.push(self.regions[previous].id.clone());
+                    cursor = previous;
                 }
                 path.reverse();
                 return Some(path);
             }
-            for next in graph.get(&node).into_iter().flatten() {
-                if !parent.contains_key(next) {
-                    parent.insert(next.clone(), Some(node.clone()));
-                    queue.push_back(next.clone());
+            for (next, passage) in &self.beside[node] {
+                if parent[*next].is_none() && keep(&self.passages[*passage]) {
+                    parent[*next] = Some(Some(node));
+                    queue.push_back(*next);
                 }
             }
         }

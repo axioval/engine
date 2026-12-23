@@ -50,13 +50,20 @@ type Edge = (
 /// its local id, and the given passages; it keeps the last request.
 struct Graph {
     edges: Vec<Edge>,
+    /// The passages whose walk the budget left untried.
+    untried: Vec<(&'static str, &'static str)>,
     seen: Mutex<Option<WalkabilityRequest>>,
 }
 
 impl Graph {
     fn new(edges: Vec<Edge>) -> Arc<Self> {
+        Self::cut_short(edges, Vec::new())
+    }
+
+    fn cut_short(edges: Vec<Edge>, untried: Vec<(&'static str, &'static str)>) -> Arc<Self> {
         Arc::new(Self {
             edges,
+            untried,
             seen: Mutex::new(None),
         })
     }
@@ -94,6 +101,9 @@ impl WalkabilityService for Graph {
                     VerticalConnectorKind::Stair
                 };
                 passage = passage.with_connector(VerticalConnector::new(id(stair), kind))?;
+            }
+            if self.untried.contains(&(a, b)) {
+                passage = passage.with_untried_walk(9);
             }
             passages.push(passage);
         }
@@ -213,6 +223,50 @@ fn a_proven_route_passes_and_a_stairs_only_room_is_found() {
     assert_eq!(request.stated_clear_width(&id("door")), Some(0.85));
     assert!(request.traverses_verified_portals());
     assert_eq!(request.elevation_band(), None);
+}
+
+/// A room only the backend's budget keeps from being proven reachable is a
+/// limit, whether the walk or the start's own crossing was left untried; one
+/// that would stay open with every walk tried lacks evidence. Both name the
+/// budget (#552).
+#[test]
+fn a_route_left_open_by_the_budget_alone_is_a_resource_limit() {
+    let reason = |edges: Vec<Edge>, untried, start: &'static str| {
+        let outcome = run(
+            model().value("door", "Access", "ClearWidth", metres(0.85)),
+            &Graph::cut_short(edges, untried),
+            vec![("start_selector", selector(kind(start)))],
+        );
+        let of_b = outcome
+            .not_evaluated_outcomes()
+            .iter()
+            .find(|open| open.object_id() == Some(&id("b")))
+            .unwrap_or_else(|| panic!("{outcome:#?}"));
+        assert!(
+            of_b.message().contains("walking budget of 9 steps"),
+            "{of_b:#?}"
+        );
+        of_b.reason().clone()
+    };
+    let spoke = ("a", "door", None, None, 0.0, OPEN);
+    let crossing = |lower| ("door", "b", Some("door"), None, lower, 0.85);
+    assert_eq!(
+        reason(vec![spoke, crossing(0.8)], vec![("a", "door")], "lobby"),
+        NotEvaluatedReason::ResourceLimit
+    );
+    assert_eq!(
+        reason(
+            vec![spoke, crossing(0.0)],
+            vec![("a", "door"), ("door", "b")],
+            "door"
+        ),
+        NotEvaluatedReason::ResourceLimit
+    );
+    // The crossing was tried and not proven.
+    assert_eq!(
+        reason(vec![spoke, crossing(0.0)], vec![("a", "door")], "lobby"),
+        NotEvaluatedReason::IncompleteEvidence
+    );
 }
 
 #[test]

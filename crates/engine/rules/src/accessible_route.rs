@@ -52,8 +52,9 @@ mod template;
 pub(crate) use measured::RouteMeasures;
 
 use axioval_ir::wording::Listed as _;
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::LazyLock;
+use std::sync::{LazyLock, OnceLock};
 
 use axioval_engine::template::Template;
 
@@ -61,9 +62,8 @@ use axioval_engine::{
     CapabilityEvaluation, CompiledRule, LengthInterval, MeasuredInterval, NotEvaluatedReason,
     ParameterDescriptor, ParameterType, PassageAdmission, RuleCapability, RuleContext, SlopedRun,
     StretchLimit, SweptDoor, TreadFlightRequest, VerifiedWalkablePassage, VerticalConnector,
-    VerticalConnectorKind, WalkabilityError, WalkabilityRegionId, WalkabilityRequest,
-    WalkabilityRouteOutcome, WalkabilityServiceHandle, WalkabilitySnapshot, WalkableStretch,
-    WalkingSurfaceServiceHandle,
+    VerticalConnectorKind, WalkabilityError, WalkabilityRequest, WalkabilityRouteOutcome,
+    WalkabilityServiceHandle, WalkabilitySnapshot, WalkableStretch, WalkingSurfaceServiceHandle,
 };
 use axioval_ir::contract::Selector;
 use axioval_ir::measured::MeasuredSelection;
@@ -292,6 +292,7 @@ fn bound<'a>(
 pub(crate) struct Walked {
     scene: Scene,
     snapshot: WalkabilitySnapshot,
+    passed: OnceLock<Passed>,
 }
 
 /// The scene and snapshot of `declared` for `destinations`, as the
@@ -315,7 +316,11 @@ fn walked(
             message!("no walkability snapshot: {error}", error),
         )
     })?;
-    Ok(Walked { scene, snapshot })
+    Ok(Walked {
+        scene,
+        snapshot,
+        passed: OnceLock::new(),
+    })
 }
 
 impl Walked {
@@ -329,12 +334,9 @@ impl Walked {
             declared,
             scene: &self.scene,
             snapshot: &self.snapshot,
-            regions: self
-                .snapshot
-                .regions()
-                .iter()
-                .map(|region| (region.id(), region.objects()))
-                .collect(),
+            passed: self
+                .passed
+                .get_or_init(|| Passed::new(declared, &self.scene, &self.snapshot)),
         }
     }
 }
@@ -676,6 +678,7 @@ fn read_width(context: &RuleContext<'_>, object: &Object, property: PropertyRef<
 }
 
 /// Why one element stops or may stop a route.
+#[derive(Clone)]
 struct Judgement {
     admission: PassageAdmission,
     element: Option<ObjectId>,
@@ -726,28 +729,86 @@ struct Judge<'a> {
     declared: &'a Declaration<'a>,
     scene: &'a Scene,
     snapshot: &'a WalkabilitySnapshot,
-    regions: BTreeMap<&'a WalkabilityRegionId, &'a [ObjectId]>,
+    passed: &'a Passed,
+}
+
+/// What is judged once of a snapshot's passages for every start and
+/// destination of the rule (#552).
+struct Passed {
+    /// Per passage, its judgement between two ends it does not touch.
+    judged: Vec<Judgement>,
+    /// Per passage, the objects of its regions that only an end of a route
+    /// among them may cross: judged again for a route from or to one.
+    ends: Vec<Vec<ObjectId>>,
+    /// Each portal's crossings, by their numbers.
+    crossings: BTreeMap<ObjectId, Vec<usize>>,
 }
 
 fn metres(value: f64) -> String {
     shown(value, value)
 }
 
-impl Judge<'_> {
-    /// Whether a route between `from` and `to` may use `passage`.
+/// The objects of the regions `passage` joins.
+fn joined<'s>(
+    snapshot: &'s WalkabilitySnapshot,
+    passage: &VerifiedWalkablePassage,
+) -> Vec<&'s ObjectId> {
+    let (a, b) = passage.endpoints();
+    let regions = snapshot.regions();
+    [a, b]
+        .into_iter()
+        .filter_map(|id| regions.binary_search_by(|region| region.id().cmp(id)).ok())
+        .flat_map(|region| regions[region].objects())
+        .collect()
+}
+
+impl Passed {
+    fn new(declared: &Declaration<'_>, scene: &Scene, snapshot: &WalkabilitySnapshot) -> Self {
+        let judging = Judging { declared, scene };
+        let mut passed = Self {
+            judged: Vec::with_capacity(snapshot.passages().len()),
+            ends: Vec::with_capacity(snapshot.passages().len()),
+            crossings: BTreeMap::new(),
+        };
+        for (number, passage) in snapshot.passages().iter().enumerate() {
+            let objects = joined(snapshot, passage);
+            passed.judged.push(judging.judge(passage, &objects, None));
+            let refused = |object: &&ObjectId| {
+                judging.transit(object, None).admission != PassageAdmission::Admitted
+            };
+            passed
+                .ends
+                .push(objects.into_iter().filter(refused).cloned().collect());
+            if let Some(portal) = passage.portal() {
+                passed
+                    .crossings
+                    .entry(portal.clone())
+                    .or_default()
+                    .push(number);
+            }
+        }
+        passed
+    }
+}
+
+/// How the scene of a rule stands to one passage.
+struct Judging<'a> {
+    declared: &'a Declaration<'a>,
+    scene: &'a Scene,
+}
+
+impl Judging<'_> {
+    /// Whether a route between `ends` may use `passage`, which joins the
+    /// regions of `objects`.
     fn judge(
         &self,
         passage: &VerifiedWalkablePassage,
-        from: &ObjectId,
-        to: &ObjectId,
+        objects: &[&ObjectId],
+        ends: Option<(&ObjectId, &ObjectId)>,
     ) -> Judgement {
-        let (a, b) = passage.endpoints();
         let mut judged = self.step(passage);
-        for object in [a, b]
-            .into_iter()
-            .flat_map(|region| self.regions.get(region).copied().unwrap_or_default())
-        {
-            judged = judged.worst(self.transit(object, from, to));
+        for object in objects {
+            judged = judged.worst(self.transit(object, ends));
         }
         if let Some(portal) = passage.portal() {
             judged = judged.worst(self.portal(portal, passage));
@@ -785,11 +846,10 @@ impl Judge<'_> {
         }
     }
 
-    /// Whether a route may cross `object`'s region.
-    fn transit(&self, object: &ObjectId, from: &ObjectId, to: &ObjectId) -> Judgement {
+    /// Whether a route between `ends` may cross `object`'s region.
+    fn transit(&self, object: &ObjectId, ends: Option<(&ObjectId, &ObjectId)>) -> Judgement {
         let scene = self.scene;
-        if object == from
-            || object == to
+        if ends.is_some_and(|(from, to)| object == from || object == to)
             || scene.route.decided.contains(object)
             || scene.portals.decided.contains(object)
         {
@@ -1006,24 +1066,62 @@ impl Judge<'_> {
         }
         result
     }
+}
+
+impl Judge<'_> {
+    fn judging(&self) -> Judging<'_> {
+        Judging {
+            declared: self.declared,
+            scene: self.scene,
+        }
+    }
+
+    /// Whether a route between `from` and `to` may use `passage`, one of the
+    /// snapshot's.
+    fn judge(
+        &self,
+        passage: &VerifiedWalkablePassage,
+        from: &ObjectId,
+        to: &ObjectId,
+    ) -> Cow<'_, Judgement> {
+        if let Some(number) = self.snapshot.passages().element_offset(passage)
+            && !self.passed.ends[number]
+                .iter()
+                .any(|object| object == from || object == to)
+        {
+            return Cow::Borrowed(&self.passed.judged[number]);
+        }
+        let objects = joined(self.snapshot, passage);
+        Cow::Owned(self.judging().judge(passage, &objects, Some((from, to))))
+    }
 
     /// How an endpoint that is itself a portal stands: its own crossing is
     /// not on the route between its faces, so it is judged here.
-    fn endpoint(&self, object: &ObjectId, from: &ObjectId, to: &ObjectId) -> Judgement {
+    ///
+    /// With `hoped`, a crossing whose walk was left untried for the budget
+    /// counts as proven.
+    fn endpoint(
+        &self,
+        object: &ObjectId,
+        (from, to): (&ObjectId, &ObjectId),
+        hoped: bool,
+    ) -> Judgement {
         if !self.scene.portals.contains(object) {
             return Judgement::admitted();
         }
         let crossings: Vec<&VerifiedWalkablePassage> = self
-            .snapshot
-            .passages()
-            .iter()
-            .filter(|passage| passage.portal() == Some(object))
+            .passed
+            .crossings
+            .get(object)
+            .into_iter()
+            .flatten()
+            .map(|number| &self.snapshot.passages()[*number])
             .collect();
         let width = self.declared.width;
         let mut judged = Judgement::admitted();
         for crossing in &crossings {
             let bound = crossing.clear_width();
-            let step = self.step(crossing);
+            let step = self.judging().step(crossing);
             let own = if step.admission == PassageAdmission::Refused {
                 step
             } else if bound.upper_metres() < width {
@@ -1040,7 +1138,7 @@ impl Judge<'_> {
                     stairs_only: false,
                     others: Vec::new(),
                 }
-            } else if bound.lower_metres() < width {
+            } else if bound.lower_metres() < width && !(hoped && crossing.is_untried()) {
                 Judgement {
                     admission: PassageAdmission::Undecided,
                     element: Some(object.clone()),
@@ -1055,7 +1153,9 @@ impl Judge<'_> {
             } else {
                 Judgement::admitted()
             };
-            judged = judged.worst(own).worst(self.judge(crossing, from, to));
+            judged = judged
+                .worst(own)
+                .worst(self.judge(crossing, from, to).into_owned());
         }
         if crossings.is_empty() {
             judged = Judgement {
@@ -1076,6 +1176,8 @@ impl Judge<'_> {
         let mut blocked: Vec<Judgement> = Vec::new();
         let mut undecided: BTreeSet<String> = BTreeSet::new();
         let mut open = false;
+        let mut told = false;
+        let mut limited = false;
         let mut spacing_reason = NotEvaluatedReason::IncompleteEvidence;
         let mut spacing_open: BTreeSet<String> = BTreeSet::new();
         let mut crowded = Vec::new();
@@ -1094,8 +1196,8 @@ impl Judge<'_> {
             );
         for (start, why) in starts {
             let ends = self
-                .endpoint(start, start, destination)
-                .worst(self.endpoint(destination, start, destination));
+                .endpoint(start, (start, destination), false)
+                .worst(self.endpoint(destination, (start, destination), false));
             if ends.admission == PassageAdmission::Refused {
                 blocked.push(ends);
                 continue;
@@ -1135,6 +1237,7 @@ impl Judge<'_> {
                     WalkabilityRouteOutcome::Reachable(_) | WalkabilityRouteOutcome::Indeterminate,
                 ) => {
                     open = true;
+                    limited |= why.is_none() && self.awaits_walks(start, destination, admit);
                     undecided.extend(
                         self.snapshot
                             .doubts_between(start, destination, admit)
@@ -1153,12 +1256,19 @@ impl Judge<'_> {
                     if let Some(reason) = ends.reason {
                         undecided.insert(reason);
                     }
-                    for passage in self.snapshot.passages() {
+                    // A passage no end of a route changes the judgement of
+                    // is judged alike from every start.
+                    let first = !std::mem::replace(&mut told, true);
+                    for (passage, ends) in self.snapshot.passages().iter().zip(&self.passed.ends) {
+                        if !first && ends.is_empty() {
+                            continue;
+                        }
                         let judged = self.judge(passage, start, destination);
                         if judged.admission == PassageAdmission::Undecided
-                            && let Some(reason) = judged.reason
+                            && let Some(reason) = &judged.reason
+                            && !undecided.contains(reason)
                         {
-                            undecided.insert(reason);
+                            undecided.insert(reason.clone());
                         }
                     }
                 }
@@ -1222,7 +1332,14 @@ impl Judge<'_> {
                     ),
                 );
             }
-            return Verdict::Undecided(NotEvaluatedReason::IncompleteEvidence, message);
+            // The budget alone keeps a route from being proven: a limit, not
+            // missing evidence.
+            let reason = if limited {
+                NotEvaluatedReason::ResourceLimit
+            } else {
+                NotEvaluatedReason::IncompleteEvidence
+            };
+            return Verdict::Undecided(reason, message);
         }
         if !spacing_open.is_empty() {
             spacing_open.extend(self.unread(&unread));
@@ -1239,6 +1356,25 @@ impl Judge<'_> {
             return Verdict::Crowded(crowded);
         }
         Verdict::Blocked(blocked)
+    }
+
+    /// Whether a route from `start` to `destination` would be proven if every
+    /// walk left untried for the backend's budget were.
+    fn awaits_walks(
+        &self,
+        start: &ObjectId,
+        destination: &ObjectId,
+        admit: impl Fn(&VerifiedWalkablePassage) -> PassageAdmission,
+    ) -> bool {
+        let ends = (start, destination);
+        self.snapshot
+            .awaits_untried_walks(start, destination, admit)
+            .unwrap_or(false)
+            && self
+                .endpoint(start, ends, true)
+                .worst(self.endpoint(destination, ends, true))
+                .admission
+                == PassageAdmission::Admitted
     }
 
     /// Adds to `found` the surfaces a route from `start` to `destination`
@@ -1314,7 +1450,7 @@ impl Judge<'_> {
     ) -> Judgement {
         let judged = self.judge(passage, from, to);
         if judged.admission == PassageAdmission::Refused {
-            return judged;
+            return judged.into_owned();
         }
         if let Some(stretch) = passage.stretch() {
             return Judgement {

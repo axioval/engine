@@ -79,6 +79,14 @@ fn circumscribed_sides(radius: f64) -> u32 {
 /// measured, only its existence.
 pub(crate) const UNBOUNDED: f64 = f64::MAX;
 
+/// What proving one sweep takes per edge of the region it stays in, in the
+/// steps walks are budgeted by (#546).
+pub(crate) const SWEEP_STEPS: u64 = 40;
+
+/// What eroding a region takes per edge, in steps: each is grown to a
+/// rectangle and a 64-gon, all united.
+pub(crate) const EROSION_STEPS: u64 = 20_000;
+
 /// Vertices a visibility-graph route may use before it is refused.
 pub(crate) const ROUTE_BUDGET: usize = axiolid_route::MAX_VERTICES;
 
@@ -1086,7 +1094,7 @@ pub(crate) fn bounded_obstructions(
     Ok(found)
 }
 
-fn bounds_gap(a: &Bounds2, b: &Bounds2) -> f64 {
+pub(crate) fn bounds_gap(a: &Bounds2, b: &Bounds2) -> f64 {
     (0..2)
         .map(|axis| {
             let gap = (b.0[axis] - a.1[axis]).max(a.0[axis] - b.1[axis]).max(0.0);

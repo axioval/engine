@@ -292,6 +292,9 @@ All notable changes are documented here. This project follows Semantic Versionin
   `rounding` (left out of JSON where none is stated), and `Value::from_read`
   takes it
   ([#561](https://github.com/axioval/engine/issues/561)).
+- What the items of one body share with one another is measured once for all
+  the bodies it is paired with, not again for each: a clash rule over bodies
+  of many overlapping items spent most of its time there. No outcome changes.
 - A slope, an angle or a ratio carries the rounding of the lengths it was
   computed from instead of a share of its value. With coordinates written to
   nine decimals, `ramp-geometry` reported runs drawn exactly at a

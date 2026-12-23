@@ -47,13 +47,13 @@ use axiolid_core::Point3;
 use axiolid_inspect::{OverlapError, enclosed_volume, intersection_volume};
 use axiolid_mesh::{TriMesh, audit_mesh};
 use std::ops::Deref;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use super::tolerance;
 
 mod shared;
 
-pub(crate) use shared::shared_union;
+pub(crate) use shared::{Among, Union, shared_union};
 
 /// A relative margin on sums of certified bounds, so their rounding never
 /// tightens them.
@@ -75,6 +75,7 @@ pub(crate) struct Shells {
     list: Vec<Shell>,
     nested: OnceLock<bool>,
     volume: OnceLock<Option<(f64, f64)>>,
+    among: Arc<Among>,
 }
 
 impl Deref for Shells {
@@ -93,7 +94,15 @@ impl Shells {
 
     /// The volume of their union ([`enclosed`]).
     pub(crate) fn enclosed(&self) -> Option<(f64, f64)> {
-        *self.volume.get_or_init(|| enclosed(&self.list))
+        *self.volume.get_or_init(|| enclosed(&self.union()))
+    }
+
+    /// The shells as a union, with what they share kept beside them.
+    pub(crate) fn union(&self) -> Union<'_> {
+        Union {
+            solids: self.solids(),
+            among: self.among.clone(),
+        }
     }
 
     pub(crate) fn solids(&self) -> Vec<Solid<'_>> {
@@ -131,11 +140,6 @@ impl Shell {
         self.mesh.positions.len() * std::mem::size_of::<axiolid_core::Point3>()
             + self.mesh.indices.len() * std::mem::size_of::<u32>()
             + std::mem::size_of::<Self>()
-    }
-
-    /// Whether its box and `other`'s lie apart.
-    fn apart(&self, other: &Self) -> bool {
-        (0..3).any(|axis| self.max[axis] < other.min[axis] || other.max[axis] < self.min[axis])
     }
 
     /// Its certified `(lower, upper)` enclosed volume.
@@ -232,6 +236,7 @@ pub(crate) fn shells(mesh: &TriMesh) -> Option<Shells> {
         list,
         nested: OnceLock::new(),
         volume: OnceLock::new(),
+        among: Arc::default(),
     })
 }
 
@@ -336,16 +341,16 @@ pub(crate) fn union_bounds(
     ((sum.0 - overlaps - margin).max(largest).min(upper), upper)
 }
 
-/// The volume of the union of `shells`, bounded through what every two of
-/// them share. `None` where the kernel refuses a pair.
-fn enclosed(shells: &[Shell]) -> Option<(f64, f64)> {
-    let volumes: Vec<(f64, f64)> = shells.iter().map(|shell| shell.volume).collect();
+/// The volume of a body's union, bounded through what every two of its items
+/// share. `None` where the kernel refuses a pair.
+fn enclosed(body: &Union<'_>) -> Option<(f64, f64)> {
+    let solids = &body.solids;
+    let volumes: Vec<(f64, f64)> = solids.iter().map(|solid| solid.volume).collect();
     let mut shared = Vec::new();
-    for (index, first) in shells.iter().enumerate() {
-        for (second, other) in shells.iter().enumerate().skip(index + 1) {
+    for (index, first) in solids.iter().enumerate() {
+        for (second, other) in solids.iter().enumerate().skip(index + 1) {
             if !first.apart(other) {
-                let volume = shared_volume(&first.mesh, &other.mesh).ok()?;
-                shared.push((index, second, volume));
+                shared.push((index, second, body.among.overlap(solids, index, second)?));
             }
         }
     }

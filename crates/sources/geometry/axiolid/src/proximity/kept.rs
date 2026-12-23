@@ -105,21 +105,31 @@ impl VolumeKey {
         }
     }
 
-    /// The volume of the whole's pieces, measured by the view the key
-    /// names.
-    pub(crate) fn measure(&self) -> Volume {
+    /// The whole, its pieces' volume measured by the view the key names.
+    pub(crate) fn measure(&self) -> Whole {
         let view = AxiolidProximityService {
             geometry: self.geometry.0.clone(),
             voids: self.voids,
             plan: false,
         };
-        view.pieces_volume(&self.geometry.0.pieces(&self.object))
+        Whole {
+            volume: view.pieces_volume(&self.geometry.0.pieces(&self.object)),
+            among: Arc::default(),
+        }
     }
 }
 
+/// What is measured of a whole for every pair it is in: the volume of its
+/// pieces' union, and what two of its items share, each pair of them when
+/// first asked.
+pub(crate) struct Whole {
+    pub(crate) volume: Volume,
+    pub(crate) among: Arc<shells::Among>,
+}
+
 /// The derivation kind of wholes' enclosed volumes through their parts
-/// (`union_volume`): every pair the whole is in reads it, and it costs a
-/// mesh boolean per two of its pieces.
+/// (`union_volume`), and what their items share: every pair the whole is in
+/// reads them, and they cost a mesh boolean per two of its pieces.
 pub(crate) struct UnionVolumes;
 
 impl DerivationKind for UnionVolumes {
@@ -139,10 +149,10 @@ impl DerivationKind for UnionVolumes {
     );
     type Key = VolumeKey;
     /// A volume the kernel refuses is refused alike for every pair.
-    type Value = Volume;
+    type Value = Arc<Whole>;
 
     fn build(key: &VolumeKey, _: &Inputs<'_>) -> Result<Self::Value, DerivationError> {
-        Ok(key.measure())
+        Ok(Arc::new(key.measure()))
     }
 
     fn precision(key: &VolumeKey) -> Option<Precision> {
@@ -150,7 +160,7 @@ impl DerivationKind for UnionVolumes {
     }
 
     fn size_hint(_: &Self::Value) -> Option<usize> {
-        Some(std::mem::size_of::<Volume>() + std::mem::size_of::<VolumeKey>())
+        Some(std::mem::size_of::<Whole>() + std::mem::size_of::<VolumeKey>())
     }
 
     fn keep_bytes() -> Option<u64> {
@@ -226,8 +236,8 @@ mod tests {
         )
     }
 
-    fn volume(value: &Volume) -> String {
-        match value {
+    fn volume(value: &Arc<Whole>) -> String {
+        match &value.volume {
             Ok((lower, upper)) => format!("[{lower:.9}, {upper:.9}]"),
             Err(error) => format!("refused: {error:?}"),
         }

@@ -24,6 +24,7 @@
 //! four solids do, and at least nothing.
 
 use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use axiolid_core::Point3;
 use axiolid_inspect::enclosed_volume;
@@ -43,9 +44,53 @@ const MOST_FACES: usize = 64;
 /// How far a corner may lie from a plane and be on it, in metres.
 const ON_PLANE: f64 = 1e-10;
 
+/// The closed solids one body is the union of, with what they share with one
+/// another.
+pub(crate) struct Union<'a> {
+    pub(crate) solids: Vec<Solid<'a>>,
+    pub(crate) among: Arc<Among>,
+}
+
+/// What two items of one body share, each pair measured once, when first
+/// asked, for every body its body is paired with. An index names an item of
+/// the body the value is kept for.
+#[derive(Debug, Default)]
+pub(crate) struct Among(Mutex<BTreeMap<(usize, usize), Arc<Pair>>>);
+
+#[derive(Debug, Default)]
+struct Pair {
+    overlap: OnceLock<Option<Bounds>>,
+    built: OnceLock<Option<Built>>,
+}
+
+impl Among {
+    fn pair(&self, one: usize, other: usize) -> Arc<Pair> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .entry((one.min(other), one.max(other)))
+            .or_default()
+            .clone()
+    }
+
+    /// The volume two of the body's `solids` share; `None` where the kernel
+    /// refuses them.
+    pub(super) fn overlap(&self, solids: &[Solid<'_>], one: usize, other: usize) -> Option<Bounds> {
+        let (first, second) = (&solids[one.min(other)], &solids[one.max(other)]);
+        if first.apart(second) {
+            return Some((0.0, 0.0));
+        }
+        *self
+            .pair(one, other)
+            .overlap
+            .get_or_init(|| shared_volume(first.mesh, second.mesh).ok())
+    }
+}
+
 /// The volume the unions of `first` and of `second` share, certified.
 /// `None` where the kernel refuses a pair.
-pub(crate) fn shared_union(first: &[Solid<'_>], second: &[Solid<'_>]) -> Option<Bounds> {
+pub(crate) fn shared_union(one: &Union<'_>, other: &Union<'_>) -> Option<Bounds> {
+    let (first, second) = (one.solids.as_slice(), other.solids.as_slice());
     let mut pieces: Vec<(usize, usize, Bounds)> = Vec::new();
     for (i, one) in first.iter().enumerate() {
         for (j, other) in second.iter().enumerate() {
@@ -61,7 +106,7 @@ pub(crate) fn shared_union(first: &[Solid<'_>], second: &[Solid<'_>]) -> Option<
         let sum: f64 = volumes.iter().map(|volume| volume.1).sum();
         return Some((largest, sum * (1.0 + SUM_MARGIN)));
     }
-    let mut sides = [Side::new(first), Side::new(second)];
+    let sides = [Side(one), Side(other)];
     let mut shared = Vec::new();
     for (n, &(i, j, one)) in pieces.iter().enumerate() {
         for (m, &(k, l, other)) in pieces.iter().enumerate().skip(n + 1) {
@@ -84,56 +129,35 @@ pub(crate) fn shared_union(first: &[Solid<'_>], second: &[Solid<'_>]) -> Option<
     Some(union_bounds(&volumes, &shared))
 }
 
-/// The items of one body, with what two of them share.
-struct Side<'a> {
-    solids: &'a [Solid<'a>],
-    overlaps: BTreeMap<(usize, usize), Bounds>,
-    built: BTreeMap<(usize, usize), Option<Built>>,
-}
+/// The items of one of the two bodies.
+struct Side<'a>(&'a Union<'a>);
 
 /// The common part of two items as built, and how far it is off: the volume
 /// it has beyond them and the volume of theirs it leaves out, at most.
+#[derive(Debug)]
 struct Built {
     mesh: TriMesh,
     beyond: f64,
     missing: f64,
 }
 
-impl<'a> Side<'a> {
-    fn new(solids: &'a [Solid<'a>]) -> Self {
-        Self {
-            solids,
-            overlaps: BTreeMap::new(),
-            built: BTreeMap::new(),
-        }
-    }
-
+impl Side<'_> {
     /// The volume two of the items share.
-    fn overlap(&mut self, one: usize, other: usize) -> Option<Bounds> {
-        let key = (one.min(other), one.max(other));
-        if let Some(known) = self.overlaps.get(&key) {
-            return Some(*known);
-        }
-        let (one, other) = (&self.solids[key.0], &self.solids[key.1]);
-        let volume = if one.apart(other) {
-            (0.0, 0.0)
-        } else {
-            shared_volume(one.mesh, other.mesh).ok()?
-        };
-        self.overlaps.insert(key, volume);
-        Some(volume)
+    fn overlap(&self, one: usize, other: usize) -> Option<Bounds> {
+        self.0.among.overlap(&self.0.solids, one, other)
     }
 
     /// The volume two items share with `solid` in common, each given with
     /// what it shares with `solid` alone.
     fn with(
-        &mut self,
+        &self,
         solid: &Solid<'_>,
         (one, first): (usize, Bounds),
         (other, second): (usize, Bounds),
     ) -> Option<Bounds> {
         let both = self.overlap(one, other)?;
-        let (y, z) = (self.solids[one].volume, self.solids[other].volume);
+        let solids = &self.0.solids;
+        let (y, z) = (solids[one].volume, solids[other].volume);
         let upper = first.1.min(second.1).min(both.1);
         let lower = [
             first.0 + both.0 - y.1,
@@ -148,12 +172,10 @@ impl<'a> Side<'a> {
         if upper - lower <= WIDE_VOLUME {
             return Some((lower.min(upper), upper));
         }
-        let key = (one.min(other), one.max(other));
-        let solids = self.solids;
-        let built = self
+        let pair = self.0.among.pair(one, other);
+        let built = pair
             .built
-            .entry(key)
-            .or_insert_with(|| Built::new(&solids[key.0], &solids[key.1], both));
+            .get_or_init(|| Built::new(&solids[one.min(other)], &solids[one.max(other)], both));
         let Some(measured) = built
             .as_ref()
             .and_then(|built| Some((built, shared_volume(&built.mesh, solid.mesh).ok()?)))
@@ -365,4 +387,74 @@ fn clipped(faces: &[Vec<Point>], (normal, level): Plane) -> Option<Vec<Vec<Point
     cap.sort_by(|a, b| angle(a).total_cmp(&angle(b)));
     kept.push(cap);
     Some(kept)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::proximity::shells::shells;
+
+    /// Closed boxes side by side in one mesh.
+    fn boxes(all: &[([f64; 3], [f64; 3])]) -> TriMesh {
+        let (mut positions, mut indices) = (Vec::new(), Vec::new());
+        for ([x0, y0, z0], [x1, y1, z1]) in all {
+            let first = u32::try_from(positions.len()).unwrap();
+            for z in [z0, z1] {
+                positions.extend(
+                    [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(|[x, y]| Point3::new(*x, *y, *z)),
+                );
+            }
+            indices.extend(
+                [
+                    0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3,
+                    7, 2, 7, 6, 3, 0, 4, 3, 4, 7,
+                ]
+                .map(|index: u32| index + first),
+            );
+        }
+        TriMesh::new(positions, indices)
+    }
+
+    /// What a body's items share is measured for the first body it is paired
+    /// with and read for every other, with the bounds each pair has alone.
+    #[test]
+    fn a_body_s_items_are_compared_once_for_all_its_pairs() {
+        // Three items running into one another, a fourth apart.
+        let body = boxes(&[
+            ([0.0, 0.0, 0.0], [2.0, 1.0, 1.0]),
+            ([1.5, 0.25, 0.25], [4.0, 0.75, 1.5]),
+            ([1.0, 0.5, 0.5], [3.0, 2.0, 1.25]),
+            ([9.0, 9.0, 0.0], [10.0, 10.0, 1.0]),
+        ]);
+        let kept = shells(&body).unwrap();
+        let measured = || {
+            let pairs = kept.union().among.0.lock().unwrap().clone();
+            pairs
+                .into_iter()
+                .filter(|(_, pair)| pair.overlap.get().is_some())
+                .map(|(key, _)| key)
+                .collect::<Vec<_>>()
+        };
+        let mut counts = Vec::new();
+        for step in 0..6_u32 {
+            let x = 0.5 * f64::from(step);
+            let other = boxes(&[
+                ([x, 0.125, 0.125], [x + 1.75, 0.875, 0.875]),
+                ([x + 0.5, 0.375, 0.0], [x + 1.0, 1.5, 2.0]),
+            ]);
+            let other = shells(&other).unwrap();
+            let bounds = shared_union(&kept.union(), &other.union()).unwrap();
+            let alone = shells(&body).unwrap();
+            assert_eq!(
+                bounds,
+                shared_union(&alone.union(), &other.union()).unwrap()
+            );
+            assert!(bounds.0 > 0.0 && bounds.0 <= bounds.1);
+            counts.push(measured());
+        }
+        assert_eq!(counts.last().unwrap(), &[(0, 1), (0, 2), (1, 2)]);
+        // The body's own volume reads the same.
+        kept.enclosed().unwrap();
+        assert_eq!(&measured(), counts.last().unwrap());
+    }
 }

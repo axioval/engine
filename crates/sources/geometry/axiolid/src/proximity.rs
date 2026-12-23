@@ -337,8 +337,8 @@ impl AxiolidProximityService {
             .any(|shells| shells.nested());
         let by_items = || {
             shells::shared_union(
-                &solids(own.as_deref(), &one)?,
-                &solids(others.as_deref(), &other)?,
+                &union_of(own.as_deref(), &one)?,
+                &union_of(others.as_deref(), &other)?,
             )
         };
         let shared = if nested {
@@ -367,12 +367,16 @@ impl AxiolidProximityService {
         if let [single] = pieces.as_slice() {
             return self.piece_volume(single);
         }
-        // The check's, measured once for every pair the whole is in.
+        self.whole(object)?.volume.clone()
+    }
+
+    /// What a whole of several pieces is measured to be: the check's,
+    /// measured once for every pair the whole is in.
+    fn whole(&self, object: &ObjectId) -> Result<Arc<kept::Whole>, ProximityError> {
         let key = kept::VolumeKey::new(&self.geometry, object, self.voids);
         axioval_engine::DerivationStore::derive_current::<kept::UnionVolumes>(&key)
-            .map_err(|_| ProximityError::Unavailable)?
-            .as_ref()
-            .clone()
+            .map(|whole| whole.as_ref().clone())
+            .map_err(|_| ProximityError::Unavailable)
     }
 
     /// The enclosed volume of the union of several pieces (`union_volume`).
@@ -418,7 +422,7 @@ impl AxiolidProximityService {
             let [Some(one), Some(other)] = sides else {
                 return None;
             };
-            let (lower, upper) = shells::shared_union(&one.solids()?, &other.solids()?)?;
+            let (lower, upper) = shells::shared_union(&one.union()?, &other.union()?)?;
             let band = one.band + other.band;
             ((lower - band).max(0.0), upper + band)
         };
@@ -443,11 +447,16 @@ impl AxiolidProximityService {
 
     /// The closed items a whole measured through its parts is made of.
     fn items<'a>(&'a self, object: &'a ObjectId) -> Option<Items<'a>> {
+        let pieces = self.geometry.pieces(object);
         let mut items = Items {
             bodies: Vec::new(),
             band: 0.0,
+            among: None,
         };
-        for piece in self.geometry.pieces(object) {
+        if pieces.len() > 1 {
+            items.among = Some(self.whole(object).ok()?.among.clone());
+        }
+        for piece in pieces {
             let body = self.body(piece).ok()?;
             if !body.solid {
                 return None;
@@ -483,21 +492,21 @@ impl AxiolidProximityService {
         if split.0.is_none() && split.1.is_none() {
             return None;
         }
-        let one = solids(split.0.as_deref(), subject)?;
-        let other = solids(split.1.as_deref(), counterpart)?;
+        let one = union_of(split.0.as_deref(), subject)?;
+        let other = union_of(split.1.as_deref(), counterpart)?;
         let volume = |shells: Option<&shells::Shells>, solids: &[shells::Solid<'_>]| match shells {
             Some(shells) => shells.enclosed(),
             None => solids.first().map(|solid| solid.volume),
         };
-        let own = volume(split.0.as_deref(), &one)?;
-        let others = volume(split.1.as_deref(), &other)?;
+        let own = volume(split.0.as_deref(), &one.solids)?;
+        let others = volume(split.1.as_deref(), &other.solids)?;
         let (mut lower, mut upper) = if disjoint {
             (0.0, 0.0)
         } else {
             shells::shared_union(&one, &other)?
         };
         let exact = subject_deviation == 0.0 && counterpart_deviation == 0.0;
-        let outside = match (one.as_slice(), other.as_slice()) {
+        let outside = match (one.solids.as_slice(), other.solids.as_slice()) {
             (items, [single]) if exact && split.1.is_none() => {
                 Some((shells::outside(items, single, disjoint)?, own, true))
             }
@@ -1216,34 +1225,46 @@ impl Body<'_> {
 struct Items<'a> {
     bodies: Vec<(Body<'a>, Option<Arc<shells::Shells>>)>,
     band: f64,
+    /// What the items of a whole of several pieces share with one another.
+    among: Option<Arc<shells::Among>>,
 }
 
 impl Items<'_> {
-    fn solids(&self) -> Option<Vec<shells::Solid<'_>>> {
-        let mut all = Vec::new();
+    fn union(&self) -> Option<shells::Union<'_>> {
+        let Some(among) = &self.among else {
+            let (body, shells) = self.bodies.first()?;
+            return union_of(shells.as_deref(), body);
+        };
+        let mut solids = Vec::new();
         for (body, shells) in &self.bodies {
-            all.extend(solids(shells.as_deref(), body)?);
+            solids.extend(union_of(shells.as_deref(), body)?.solids);
         }
-        Some(all)
+        Some(shells::Union {
+            solids,
+            among: among.clone(),
+        })
     }
 }
 
 /// The closed solids a body is the union of: its `shells`, else its mesh.
 /// `None` where the kernel refuses that mesh.
-fn solids<'a>(
+fn union_of<'a>(
     shells: Option<&'a shells::Shells>,
     body: &'a Body<'_>,
-) -> Option<Vec<shells::Solid<'a>>> {
+) -> Option<shells::Union<'a>> {
     if let Some(shells) = shells {
-        return Some(shells.solids());
+        return Some(shells.union());
     }
     let volume = enclosed_volume(body.mesh).ok()?;
-    Some(vec![shells::Solid {
-        mesh: body.mesh,
-        volume: (volume.lower, volume.upper),
-        min: body.soup.bounds.min(),
-        max: body.soup.bounds.max(),
-    }])
+    Some(shells::Union {
+        solids: vec![shells::Solid {
+            mesh: body.mesh,
+            volume: (volume.lower, volume.upper),
+            min: body.soup.bounds.min(),
+            max: body.soup.bounds.max(),
+        }],
+        among: Arc::default(),
+    })
 }
 
 /// Why a body has no volume to measure.

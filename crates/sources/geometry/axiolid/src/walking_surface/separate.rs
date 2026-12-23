@@ -22,7 +22,12 @@
 //! **The first riser** starts at the floor under the lowest tread: the
 //! uppermost slab surface there, or the floor of a space reaching up from
 //! it, no more than [`STEP`] below. A lower slab counts only where the upper
-//! one leaves it open. Floors that disagree refuse. Without any, the
+//! one leaves it open. Where they disagree, the highest is the one if the
+//! stair's foot stands on it ([`stood_on`], #574): nothing of the stair
+//! reaches the others, on which it would float, and they lie less than
+//! [`STEP`] below, too close for anyone to stand under it. A slab beside the
+//! edge of a raised floor, or the floor of the space the raised floor stands
+//! in, is such a one. Other floors that disagree refuse. Without any, the
 //! elevation of the stair's storey is taken, within the same reach, and the
 //! evidence says so.
 
@@ -47,6 +52,11 @@ const WALKABLE: f64 = 0.15;
 /// The widest the edge of a stringer, riser board or rail may be, in metres,
 /// and the widest gap in plan between one tread and the next.
 pub(super) const EDGE: f64 = 0.10;
+
+/// How far a floor may lie from what stands on it or meets it and still be a
+/// finish one of the two is modelled without, in metres: a lip people walk
+/// over.
+pub(super) const FINISH: f64 = 0.02;
 
 /// The highest step anyone takes: a surface farther above another is not the
 /// next one, whatever lies between them.
@@ -332,10 +342,14 @@ impl<'a> Separate<'a> {
                     object_2 = sloped.object
                 )));
             }
-            if let Some(other) = found.iter().find(|other| {
-                let slack = first.slack + other.slack;
-                other.low - slack > first.high || first.low - slack > other.high
-            }) {
+            let apart = |a: &Surface, b: &Surface| {
+                let slack = a.slack + b.slack;
+                b.low - slack > a.high || a.low - slack > b.high
+            };
+            if let Some(other) = found.iter().find(|other| apart(first, other)) {
+                if let Some(floor) = stood_on(solid, &found, apart)? {
+                    return Ok(floor);
+                }
                 return Err(unsupported(message!(
                     "{object} is in several pieces, and more than one floor lies under its lowest tread: {object_2} at {high:.3} m and {object_3} at {high_2:.3} m",
                     object,
@@ -840,6 +854,93 @@ pub(super) fn surfaces(
         }
     }
     found
+}
+
+/// The highest of `found`, floors less than a step below a tread, where the
+/// foot of the stair stands on it, with how the evidence cites it and a floor
+/// below that it passes over (#574); `None` where the foot stands on none, or
+/// on another.
+///
+/// The foot is the lowest point of the stair's body, within a finish
+/// ([`FINISH`]) of the floor and within [`EDGE`] of it in plan.
+fn stood_on(
+    solid: &Solid<'_>,
+    found: &[Surface],
+    apart: impl Fn(&Surface, &Surface) -> bool,
+) -> Result<Option<(ElevationInterval, String)>, WalkingSurfaceError> {
+    let Some(highest) = found.iter().max_by(|a, b| a.high.total_cmp(&b.high)) else {
+        return Ok(None);
+    };
+    let floor: Vec<&Surface> = found
+        .iter()
+        .filter(|other| !apart(highest, other))
+        .collect();
+    let (low, high) = floor
+        .iter()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), s| {
+            (low.min(s.low), high.max(s.high))
+        });
+    let foot = solid
+        .soup
+        .iter()
+        .flatten()
+        .map(|p| p.z)
+        .fold(f64::INFINITY, f64::min);
+    if foot - solid.deviation < low - FINISH || foot + solid.deviation > high + FINISH {
+        return Ok(None);
+    }
+    let lowest = solid
+        .soup
+        .iter()
+        .flatten()
+        .filter(|p| p.z <= high + FINISH)
+        .any(|p| floor.iter().any(|s| within([p.x, p.y], &s.plan, EDGE)));
+    let below = found.iter().find(|other| apart(highest, other));
+    Ok(match below {
+        Some(below) if lowest => Some((
+            interval((low, high))?,
+            locator!(
+                "floor:{object};over:{object_2}",
+                object = highest.object,
+                object_2 = below.object
+            ),
+        )),
+        _ => None,
+    })
+}
+
+/// Whether a plan point lies in a convex counter-clockwise polygon or within
+/// `reach` of it.
+fn within(point: Plan, polygon: &[Plan], reach: f64) -> bool {
+    let sides = || (0..polygon.len()).map(|i| (polygon[i], polygon[(i + 1) % polygon.len()]));
+    let inside = sides()
+        .all(|(a, b)| (b[0] - a[0]) * (point[1] - a[1]) - (b[1] - a[1]) * (point[0] - a[0]) >= 0.0);
+    inside
+        || sides().any(|(a, b)| {
+            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+            let (x, y) = (point[0] - a[0], point[1] - a[1]);
+            let length = dx * dx + dy * dy;
+            let share = if length > 0.0 {
+                ((x * dx + y * dy) / length).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            (x - share * dx).hypot(y - share * dy) <= reach
+        })
+}
+
+/// Whether `lower` lies under `upper` in plan but for less than a joint
+/// ([`OPENING`]) across [`EDGE`]: nothing of it shows that a foot could step
+/// on.
+pub(super) fn hidden(lower: &Surface, upper: &[&Surface]) -> bool {
+    let mut rest = vec![lower.plan.clone()];
+    for cover in upper {
+        rest = rest
+            .into_iter()
+            .flat_map(|piece| less(piece, &cover.plan))
+            .collect();
+    }
+    rest.iter().map(|piece| area(piece)).sum::<f64>() < OPENING * EDGE
 }
 
 /// The surfaces seen looking down on the convex plan pieces `region`: from

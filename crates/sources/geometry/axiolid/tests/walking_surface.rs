@@ -2610,6 +2610,137 @@ fn the_first_riser_starts_at_the_floor_the_stair_stands_on() {
     );
 }
 
+/// #574: a stair whose foot stands on a floor raised 0.2 m over a slab starts
+/// from it, whether the raised floor covers its first tread or ends under it,
+/// with the slab, or the floor of the room the raised floor lies in, showing
+/// beside its edge.
+#[test]
+fn a_stair_standing_on_a_raised_floor_starts_from_it() {
+    // Three treads and a post down to the raised floor at 0.
+    let stair = || {
+        let treads = three_treads();
+        let post = cuboid([0.0, 0.0, 0.0], [0.05, 1.0, 0.1]);
+        let count = u32::try_from(treads.positions.len()).unwrap();
+        let mut positions = treads.positions.clone();
+        positions.extend(post.positions.iter().copied());
+        let mut indices = treads.indices.clone();
+        indices.extend(post.indices.iter().map(|index| index + count));
+        TriMesh::new(positions, indices)
+    };
+    let stairs = |edge: f64, raised: f64, slab: Option<f64>, room: Option<f64>| {
+        let mut geometry = AxiolidGeometry::new()
+            .with_mesh(id("stair"), stair())
+            .with_mesh(
+                id("raised"),
+                cuboid([-1.0, -1.0, raised - 0.03], [edge, 2.0, raised]),
+            );
+        let mut slabs = vec!["raised"];
+        if let Some(top) = slab {
+            geometry =
+                geometry.with_mesh(id("slab"), cuboid([-1.0, -1.0, top - 0.2], [3.0, 2.0, top]));
+            slabs.push("slab");
+        }
+        if let Some(floor) = room {
+            geometry = geometry.with_mesh(id("room"), cuboid([-1.0, -1.0, floor], [3.0, 2.0, 2.6]));
+        }
+        let mut stairs = service(geometry);
+        for slab in slabs {
+            stairs = stairs.with_slab(id(slab));
+        }
+        if room.is_some() {
+            stairs = stairs.with_space(id("room"));
+        }
+        stairs
+    };
+    for (edge, slab, room, over) in [
+        (3.0, None, Some(-0.2), "room"),
+        (0.1, Some(-0.2), None, "slab"),
+        (0.1, None, Some(-0.2), "room"),
+        (0.1, Some(-0.2), Some(-0.2), "slab"),
+    ] {
+        let (riser, from) = first(&stairs(edge, 0.0, slab, room)).unwrap();
+        assert!(holds(riser, 0.17), "{riser:?}");
+        assert_eq!(from, format!("floor:{};over:{}", id("raised"), id(over)));
+    }
+    // Its foot on the slab, the raised floor beside it under its first tread:
+    // either may be the one.
+    for raised in [0.05, 0.1] {
+        let error = first(&stairs(0.1, raised, Some(0.0), None)).unwrap_err();
+        assert!(error.contains("more than one floor"), "{error}");
+    }
+    // Its foot between the two.
+    let error = first(&stairs(0.1, 0.06, Some(-0.06), None)).unwrap_err();
+    assert!(error.contains("more than one floor"), "{error}");
+    // On the slab where the raised floor ends before it.
+    let (_, from) = first(&stairs(-0.2, 0.2, Some(0.0), Some(0.0))).unwrap();
+    assert_eq!(from, format!("floor:{}", id("slab")));
+}
+
+/// #574: a flight climbing to a floor raised over a slab leads to it where
+/// its own riser arrives there, though the slab, or the floor of the room
+/// around, meets its last tread under it.
+#[test]
+fn a_flight_climbs_to_the_raised_floor_its_riser_arrives_at() {
+    for whole in [true, false] {
+        let room = |floor: f64| ("room", ([-1.0, -1.0, floor], [4.0, 2.2, 3.5]));
+        let raised = |rise: f64| {
+            (
+                "raised",
+                ([1.4, -1.0, 0.82 + rise], [4.0, 2.2, 0.85 + rise]),
+            )
+        };
+        for (slabs, rooms, over) in [
+            (vec![raised(0.17)], vec![room(0.83)], "room"),
+            (vec![raised(0.17)], vec![room(0.85)], "room"),
+        ] {
+            let flight = arrival(&led(whole, 5, &slabs, &rooms, HERE));
+            assert_eq!(*flight.arrival(), Arrival::Floor(id("raised")));
+            assert_eq!(flight.risers().len(), 6);
+            assert!(holds(*flight.risers().last().unwrap(), 0.17));
+            assert!(
+                flight.evidence().locator.ends_with(&format!(
+                    ":last-riser-to=floor:{};over:{}",
+                    id("raised"),
+                    id(over)
+                )),
+                "{}",
+                flight.evidence().locator
+            );
+        }
+        let open = |slabs: &[(&'static str, Block)], rooms: &[(&'static str, Block)]| {
+            let flight = arrival(&led(whole, 5, slabs, rooms, HERE));
+            assert!(
+                flight
+                    .open_end()
+                    .is_some_and(|why| why.contains("more than one floor")),
+                "{flight:?}"
+            );
+        };
+        // No riser of the flight's: a platform on the floor it ends at.
+        open(&[raised(0.30)], &[room(0.85)]);
+        // The lower floor shows beside the raised one beyond the last tread.
+        open(
+            &[
+                ("raised", ([1.4, -1.0, 0.99], [4.0, 0.6, 1.02])),
+                ("low", ([1.4, -1.0, 0.6], [4.0, 2.2, 0.85])),
+            ],
+            &[],
+        );
+        // It ends on the slab, the raised floor beside it.
+        let flight = arrival(&led(
+            whole,
+            5,
+            &[
+                ("slab", upper(0.0, 0.0)),
+                ("raised", ([1.4, 1.2, 0.99], [4.0, 2.2, 1.02])),
+            ],
+            &[],
+            HERE,
+        ));
+        assert_eq!(*flight.arrival(), Arrival::Shown);
+    }
+}
+
 #[test]
 fn a_first_riser_with_no_one_floor_is_refused() {
     let refused = |stairs: AxiolidWalkingSurfaceService, why: &str| {

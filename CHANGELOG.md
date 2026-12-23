@@ -303,6 +303,11 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- `stair-geometry` tells a floor raised over a slab from the slab, and from the
+  floor of the space they are in: a stair starts from the raised floor its body
+  stands on, and a flight leads to the one that a riser as high as its own
+  climbs to with the others hidden under it. Both were left open as more than
+  one floor ([#574](https://github.com/axioval/engine/issues/574)).
 - A plan footprint is united from half the faces of each closed piece of a
   body, those looking up or those looking down, which cover the same on their
   own; a piece with an open edge keeps them all. The overlay of a finely

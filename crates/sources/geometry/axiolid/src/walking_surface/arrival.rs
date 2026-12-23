@@ -23,7 +23,13 @@
 //! step, and the rise is known only up to that floor. Two floors a step above
 //! that far apart are one, its elevation known only between them.
 //!
-//! Floors that disagree by more, one lying beside the tread only, one between its
+//! Two floors farther apart are told where one more riser as high as the
+//! flight's own climbs to the highest, and the others lie under it beyond the
+//! back edge (#574): no one steps onto a floor hidden under
+//! another, less than a step ([`HIGHEST_RISER`]) below it. That is a floor
+//! raised over a slab, with the slab or the floor of the space they lie in.
+//!
+//! Other floors that disagree by more, one lying beside the tread only, one between its
 //! level and a step ([`LEAST_STEP`]), a sloping one and one that may lie
 //! there but was not measured leave the last riser **open**
 //! ([`Arrival::Open`]): the flight keeps every tread, going and width it
@@ -44,7 +50,9 @@ use axioval_engine::{
 };
 use axioval_ir::{Evidence, ObjectId};
 
-use super::separate::{EDGE, Floors, OPENING, Surface, apart, clip_box, covers, plan, uppermost};
+use super::separate::{
+    EDGE, FINISH, Floors, OPENING, Surface, apart, clip_box, covers, hidden, plan, uppermost,
+};
 use super::{PlanFrame, Solid, area, clip_convex, interval, plan_cross, solid_body};
 use crate::geometry::{AxiolidGeometry, Extent, Triangle};
 
@@ -56,10 +64,6 @@ const LEVEL: f64 = 1e-3;
 /// leads to: a finish one of them carries and the other does not. Nothing
 /// climbs to it.
 const LOWER: f64 = 0.05;
-
-/// How far above the last tread a floor may lie and still be no riser but a
-/// finish the tread is modelled without, in metres: a lip people walk over.
-const FINISH: f64 = 0.02;
 
 /// The lowest riser anyone builds, in metres. A floor less far above the
 /// last tread is no step, nor at its level: which of the two is finished is
@@ -84,6 +88,8 @@ struct Top {
     frame: PlanFrame,
     back: f64,
     across: (f64, f64),
+    /// The flight's own last riser, up to the last tread.
+    riser: (f64, f64),
 }
 
 impl Top {
@@ -99,6 +105,14 @@ impl Top {
             }
         };
         let elevation = last.elevation();
+        let below = match flight.treads() {
+            [.., before, _] => before.elevation(),
+            _ => flight.base(),
+        };
+        let riser = (
+            elevation.lower_metres() - below.upper_metres(),
+            elevation.upper_metres() - below.lower_metres(),
+        );
         let slack = 1e-9 * elevation.upper_metres().abs().max(1.0);
         let faces: Vec<&Triangle> = solid
             .soup
@@ -137,6 +151,7 @@ impl Top {
             frame,
             back,
             across,
+            riser,
         })
     }
 
@@ -402,9 +417,12 @@ fn find(
         Some(Beyond::Level) => return Found::Level,
         Some(Beyond::Finish(floor, above)) => return Found::Finish(floor, above),
         Some(Beyond::Open(why)) => return Found::Open(why),
-        Some(Beyond::Step(floor, object)) => {
+        Some(Beyond::Step(floor, object, over)) => {
             let closure = closure(top, solid, &near, floor);
-            let cited = locator!("floor:{object}", object);
+            let cited = match over {
+                None => locator!("floor:{object}", object),
+                Some(below) => locator!("floor:{object};over:{below}", object, below),
+            };
             return Found::Above(floor, closure, Arrival::Floor(object), cited);
         }
     }
@@ -439,7 +457,8 @@ fn find(
 enum Beyond {
     Level,
     Finish(ObjectId, f64),
-    Step(ElevationInterval, ObjectId),
+    /// A floor a step above, and one under it that it is raised over.
+    Step(ElevationInterval, ObjectId, Option<ObjectId>),
     /// They do not say one thing, and why.
     Open(String),
 }
@@ -479,6 +498,9 @@ fn beyond_the_edge(found: &[Surface], top: &Top, meets: Option<&ObjectId>) -> Op
             upper_metres = neither.high - last.upper_metres()
         )));
     }
+    if let Some(step) = raised(found, top) {
+        return Some(step);
+    }
     let low = found.iter().map(|s| s.low).fold(f64::INFINITY, f64::min);
     if let Some(other) = found
         .iter()
@@ -501,9 +523,37 @@ fn beyond_the_edge(found: &[Surface], top: &Top, meets: Option<&ObjectId>) -> Op
         )));
     }
     Some(match interval((low, highest.high)) {
-        Ok(floor) => Beyond::Step(floor, first.object.clone()),
+        Ok(floor) => Beyond::Step(floor, first.object.clone(), None),
         Err(error) => Beyond::Open(error.to_string()),
     })
+}
+
+/// The highest floor beyond the back edge as the one the flight climbs to by
+/// one more riser as high as its own, the others under it (#574);
+/// `None` where there is only one floor, or that does not hold.
+fn raised(found: &[Surface], top: &Top) -> Option<Beyond> {
+    let highest = found.iter().max_by(|a, b| a.high.total_cmp(&b.high))?;
+    let (upper, lower): (Vec<&Surface>, Vec<&Surface>) = found
+        .iter()
+        .partition(|s| highest.high - s.low <= FINISH + highest.slack + s.slack);
+    let low = upper.iter().map(|s| s.low).fold(f64::INFINITY, f64::min);
+    let below = lower.first()?;
+    let rise = (
+        low - top.elevation.upper_metres(),
+        highest.high - top.elevation.lower_metres(),
+    );
+    let climbs = top.against(low, highest.high) == Against::Step
+        && rise.0 >= top.riser.0 - FINISH
+        && rise.1 <= top.riser.1 + FINISH;
+    if !climbs || !lower.iter().all(|floor| hidden(floor, &upper)) {
+        return None;
+    }
+    let floor = interval((low, highest.high)).ok()?;
+    Some(Beyond::Step(
+        floor,
+        highest.object.clone(),
+        Some(below.object.clone()),
+    ))
 }
 
 /// Another stair or flight starting from the last tread: its lowest point

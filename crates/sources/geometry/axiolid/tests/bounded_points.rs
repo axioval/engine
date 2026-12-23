@@ -124,11 +124,21 @@ fn moved(state: &mut u64, point: &MetricPoint) -> MetricPoint {
     .unwrap()
 }
 
-fn holds(wide: &LengthInterval, narrow: &LengthInterval, what: &str) {
+/// Holds the answer for one position to the bounded one. Both hold that
+/// position's walk, and the lower bound is the distance of a point, which the
+/// bound moves by no more than itself. So is a point's upper bound; a body's
+/// is the length of some walk proven, at one position maybe a longer one than
+/// at another.
+fn holds(wide: &LengthInterval, narrow: &LengthInterval, radius: f64, what: &str) {
+    let above = if radius > 0.0 {
+        narrow.lower_metres()
+    } else {
+        narrow.upper_metres()
+    };
     assert!(
         wide.lower_metres() <= narrow.lower_metres() + 1e-12
-            && narrow.upper_metres() <= wide.upper_metres() + 1e-12,
-        "{what}: {narrow:?} outside {wide:?}"
+            && above <= wide.upper_metres() + 1e-12,
+        "{what} within {radius}: {narrow:?} outside {wide:?}"
     );
 }
 
@@ -214,14 +224,25 @@ fn sweep(mut state: u64, placements: &[Laid], bounds: &[f64], tries: usize) -> u
                 for _ in 0..tries {
                     let start = moved(&mut state, &origin);
                     let ends: Vec<_> = targets.iter().map(|to| moved(&mut state, to)).collect();
-                    holds(&wide[0], &nearest(start.clone(), ends.clone()), "nearest");
+                    holds(
+                        &wide[0],
+                        &nearest(start.clone(), ends.clone()),
+                        radius,
+                        "nearest",
+                    );
                     holds(
                         &wide[1],
                         &route(start.clone(), ends[1].clone(), false),
+                        radius,
                         "route",
                     );
                     let end = moved(&mut state, &cabinet);
-                    holds(&wide[2], &route(start, end, true), "up to an object");
+                    holds(
+                        &wide[2],
+                        &route(start, end, true),
+                        radius,
+                        "up to an object",
+                    );
                     held += 3;
                 }
             }

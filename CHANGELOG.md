@@ -256,6 +256,15 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- **Breaking:** `slab-contact` and `contact_share` divide the contact by the
+  subject's area in plan, that of its upper or lower side, instead of its whole
+  surface with top, bottom and edges. A solid slab wholly on its supports has a
+  share of 1, where 0.46 was the most one of 5 x 5 x 0.2 m could reach and a
+  minimum of 0.5 found every slab. A minimum lowered to fit the old share has
+  to be raised, or it passes slabs hardly supported; a finding's graded
+  severity changes with the share. An upright sheet, which has no such side, is
+  not evaluated. A host's own `ContactService` states that area as the whole
+  ([#565](https://github.com/axioval/engine/issues/565)).
 - Measured shares and angles state how far the rounding of the coordinates
   behind them may move them, and expressions carry it through arithmetic. With
   coordinates written to nine decimals, a face drawn exactly at a fall of

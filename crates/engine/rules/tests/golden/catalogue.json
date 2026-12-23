@@ -72706,11 +72706,11 @@
       "help": [
         {
           "language": "en",
-          "text": "The share of a face in contact, from 0 to 1, as `slab-contact` judges it."
+          "text": "The share of the object's area in plan, which is that of its upper or lower side, in contact with the objects of the kinds named, from 0 to 1, as `slab-contact` judges it."
         },
         {
           "language": "de",
-          "text": "Der Anteil einer Seite in Kontakt, von 0 bis 1, wie `slab-contact` ihn beurteilt."
+          "text": "Der Anteil der Grundrissfläche des Objekts, also der seiner Ober- oder Unterseite, in Kontakt mit Objekten der genannten Arten, von 0 bis 1, wie `slab-contact` ihn beurteilt."
         }
       ],
       "definedFor": [

@@ -75,7 +75,7 @@ fn rule() -> CompiledRule {
     rule_with(&[])
 }
 
-/// whole area, contact area, nearest distance, touching
+/// The area in plan of the side asked, contact area, nearest distance, touching.
 #[derive(Clone)]
 struct Stub(Result<(f64, f64, Option<f64>, Vec<ObjectId>), ContactError>);
 

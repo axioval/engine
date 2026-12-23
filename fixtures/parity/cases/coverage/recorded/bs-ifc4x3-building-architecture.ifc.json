@@ -19,8 +19,8 @@
           }
         }
       ],
-      "id": "5941737c-ea17-5c40-b49f-e367fdf0e475",
-      "message": "contact ratio 0.0229 below required 0.3000",
+      "id": "77376d1a-a100-5c8f-83cb-86ca4106ff53",
+      "message": "contact ratio 0.0758 below required 0.3000",
       "object_id": {
         "local_id": "#261",
         "source": {
@@ -44,15 +44,23 @@
       "evidence": [
         {
           "exact": true,
-          "locator": "axiolid:contact:#285",
+          "locator": "axioval:measured/contact_gap;with=@counterparts;side=@contact_side;gap=@maximum_gap_metres;intersection=@maximum_intersection_metres;polygon=@minimum_polygon_area_square_metres: axiolid:contact:#285",
+          "source": {
+            "document": "bs-ifc4x3-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "axioval:measured/contact_share;with=@counterparts;side=@contact_side;gap=@maximum_gap_metres;intersection=@maximum_intersection_metres;polygon=@minimum_polygon_area_square_metres: axiolid:contact:#285",
           "source": {
             "document": "bs-ifc4x3-building-architecture.ifc",
             "system": "ifc-step"
           }
         }
       ],
-      "id": "6c510814-271f-5685-9fc4-fc9871766c78",
-      "message": "contact ratio 0.0176 below required 0.3000",
+      "id": "63eb4b85-8b06-5359-a398-c79a6c362559",
+      "message": "contact ratio 0.0577 below required 0.3000",
       "object_id": {
         "local_id": "#285",
         "source": {

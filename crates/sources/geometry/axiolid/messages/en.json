@@ -159,6 +159,7 @@
   "has-corners-more-than-the-a-disc-search": "{what} has {corners} corners, more than the {MORPHOLOGY_POINTS} a disc search erodes or dilates",
   "has-curved-faces-whose-facets-are-not-the": "{space} has curved faces, whose facets are not the faces its boundaries lie on",
   "has-neither-a-body-nor-a-void": "{opening} has neither a body nor a void",
+  "has-no-area-in-plan-so-no-face": "{object} has no area in plan, so no face of it looks up or down",
   "has-no-body-2": "{object} has no body",
   "has-no-body-so-no-centre": "{object} has no body, so no centre",
   "has-no-body-so-where-a-path-meets": "{subject} has no body, so where a path meets it is unknown",

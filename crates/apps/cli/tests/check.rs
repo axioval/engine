@@ -31747,15 +31747,13 @@ mod written {
             let findings = finding_messages(&result);
             assert_eq!(findings.len(), found, "{findings:?} {}", stderr(&output));
         }
-        // Of the panel's whole surface.
-        let whole = 2.0 * (LONG * THIN + 2.5 * (LONG + THIN));
+        // Of the panel's underside.
         let contact = "contact_share;with=IfcSlab;side=below";
-        let share = LONG * THIN / 2.0 / whole;
         meets(
             ("shares", &model),
             "IfcWall",
             &measured(contact),
-            (share, None),
+            (0.5, None),
             3e-6,
         );
 
@@ -31942,6 +31940,56 @@ mod written {
             (height / perimeter, None),
             1e-7,
         );
+    }
+
+    /// #565: solid slabs 5 m by 4 m on walls beneath all or half of them. The
+    /// share is of the underside, not of the slab's whole surface, of which it
+    /// is less than half.
+    #[test]
+    fn with_geometry_a_solid_slab_on_a_wall_is_wholly_in_contact() {
+        let count = usize::try_from(TIMES).unwrap();
+        for (reach, share) in [(5.0, 1.0), (2.5, 0.5)] {
+            let model = drawn(|first, index| {
+                block(first, index, [[0.0, 0.0], [5.0, 4.0]], [2.5, 0.2], SLAB)
+                    + &block(
+                        first + 20,
+                        index,
+                        [[0.0, 0.0], [reach, 4.0]],
+                        [0.0, 2.5],
+                        WALL,
+                    )
+            });
+            let minimums = if share < 1.0 {
+                vec![(share, 0), (share + 0.01, count)]
+            } else {
+                vec![(share, 0)]
+            };
+            for (minimum, found) in minimums {
+                let (output, result) = Case::new("written-slab").geometry_rule(
+                    &model,
+                    &[("slab", "IfcSlab"), ("wall", "IfcWall")],
+                    "axioval:capability.slab-contact",
+                    &registry_signature("axioval:capability.slab-contact"),
+                    entity("slab"),
+                    json!({
+                        "counterparts": {"type": "selector", "value": entity("wall")},
+                        "minimum_contact_ratio": {"type": "number", "value": minimum},
+                        "contact_side": {"type": "string", "value": "below"},
+                        "maximum_gap_metres": {"type": "number", "value": 0.01},
+                        "maximum_intersection_metres": {"type": "number", "value": 0.01},
+                        "minimum_polygon_area_square_metres": {"type": "number", "value": 0.001},
+                    }),
+                );
+                let findings = finding_messages(&result);
+                assert_eq!(
+                    (findings.len(), &result["report"]["not_evaluated"]),
+                    (found, &json!([])),
+                    "{share} {minimum}: {:?} {}",
+                    findings.first(),
+                    stderr(&output)
+                );
+            }
+        }
     }
 
     /// Rods half inside a wall.

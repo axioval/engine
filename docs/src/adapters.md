@@ -695,6 +695,10 @@ measurements refuse while one exists that could affect them, and
 free-space checks refuse it as an obstacle. Treating an unmeasured slab as
 absent would make a wall above it look unsupported, exactly.
 
+The contact of a body is its overlap in plan with what touches it, and the area
+it is a share of is the body's own footprint, which its faces looking up, or
+down, cover (#565). An upright sheet has none and refuses.
+
 A refused contact, footprint or proximity measurement names its cause: the
 object without a measured body and the host's reason, the curved body whose
 touching part is unknown, or what the overlay or the mesh's audit refused. An

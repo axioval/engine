@@ -4030,8 +4030,12 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
         not_evaluated: &[NO_GEOMETRY],
         label: &en_de("Contact share", "Kontaktanteil"),
         help: &en_de(
-            "The share of a face in contact, from 0 to 1, as `slab-contact` judges it.",
-            "Der Anteil einer Seite in Kontakt, von 0 bis 1, wie `slab-contact` ihn beurteilt.",
+            "The share of the object's area in plan, which is that of its upper or lower \
+             side, in contact with the objects of the kinds named, from 0 to 1, as \
+             `slab-contact` judges it.",
+            "Der Anteil der Grundrissfläche des Objekts, also der seiner Ober- oder \
+             Unterseite, in Kontakt mit Objekten der genannten Arten, von 0 bis 1, wie \
+             `slab-contact` ihn beurteilt.",
         ),
     },
     MeasuredDescriptor {

@@ -159,6 +159,7 @@
   "has-corners-more-than-the-a-disc-search": "{what} hat {corners} Ecken, mehr als die {MORPHOLOGY_POINTS}, die eine Kreissuche verkleinert oder vergrößert",
   "has-curved-faces-whose-facets-are-not-the": "{space} hat gekrümmte Flächen, deren Facetten nicht die Flächen sind, auf denen die Raumbegrenzungen liegen",
   "has-neither-a-body-nor-a-void": "{opening} hat weder einen Körper noch einen Hohlraum",
+  "has-no-area-in-plan-so-no-face": "{object} hat keine Fläche im Grundriss, also blickt keine seiner Flächen nach oben oder unten",
   "has-no-body-2": "{object} hat keinen Körper",
   "has-no-body-so-no-centre": "{object} hat keinen Körper und daher keinen Mittelpunkt",
   "has-no-body-so-where-a-path-meets": "{subject} hat keinen Körper, daher ist unbekannt, wo ein Weg darauf trifft",

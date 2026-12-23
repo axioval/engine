@@ -1,7 +1,13 @@
 //! Contact measurement backed by the Axiolid geometry kernel.
 //!
-//! ADR 0004: this module **measures**. It reports how much of a face is in
-//! contact and what it touches; whether that is enough is a rule's decision.
+//! ADR 0004: this module **measures**. It reports how much of a body's side is
+//! in contact and what it touches; whether that is enough is a rule's decision.
+//!
+//! The contact is measured in plan, as the overlap of two footprints, and so
+//! is the whole it is a share of: the footprint of the subject, which is what
+//! its faces looking to either side cover (#565). Everything a touching
+//! counterpart covers in plan counts, also where a step or a slope of the
+//! underside lifts it off.
 //!
 //! The engine's [`ContactService`] is source-neutral, so nothing here may
 //! assume IFC: subjects arrive as `ObjectId`s and their geometry is supplied
@@ -36,7 +42,7 @@ use axioval_ir::{Evidence, ObjectId};
 
 use crate::geometry::{AxiolidGeometry, Triangle, triangles};
 use crate::plan_area::{band, rounded, settled_overlap};
-use crate::planar::{PlanarRefusal, measured_overlap_area};
+use crate::planar::{PlanarRefusal, measured_footprint, measured_overlap_area};
 use crate::walking_surface::coordinate_rounding;
 
 /// Tolerance used for mesh-health auditing when measuring areas.
@@ -91,19 +97,57 @@ fn edges(soup: &[Triangle]) -> f64 {
         .sum()
 }
 
-/// The length of the boundary of a body's plan footprint and how much wider
-/// the band along it must be: nothing for the footprint as it is.
+/// A body's plan footprint: its area, the length of its boundary and how much
+/// wider the band along it must be: nothing for the footprint as it is.
+///
+/// The area is what the contact is a share of, `None` where the overlay
+/// unites it neither way. The faces of a solid looking up, and those looking
+/// down, each cover its footprint and nothing beside it, once where none lies
+/// over another; the contact is the overlap of two footprints, so no part of
+/// it lies outside.
 ///
 /// Where the overlay unites only the settled corners ([`rounded`]), each
 /// within `s` of the body's, the area as measured lies within the band `s`
 /// wide along that boundary of the settled one, and the one meant within the
 /// band `d + s` wide, so the two within one `d + 2 s` wide. Where it unites
 /// neither, the length is that of every edge, which holds any boundary.
-fn outline(soup: &[Triangle], tolerance: axiolid_core::Tolerance) -> (f64, f64) {
-    rounded::footprint(soup.to_vec(), tolerance).map_or_else(
-        |_| (edges(soup), 0.0),
-        |footprint| (footprint.perimeter(), 2.0 * footprint.rounding),
-    )
+fn outline(soup: &[Triangle], tolerance: axiolid_core::Tolerance) -> Outline {
+    match rounded::footprint(soup.to_vec(), tolerance) {
+        Ok(footprint) => Outline {
+            area: Ok(footprint.area()),
+            along: footprint.perimeter(),
+            wider: 2.0 * footprint.rounding,
+        },
+        Err(refused) => Outline {
+            area: Err(refused),
+            along: edges(soup),
+            wider: 0.0,
+        },
+    }
+}
+
+/// See [`outline`].
+struct Outline {
+    area: Result<f64, PlanarRefusal>,
+    along: f64,
+    wider: f64,
+}
+
+/// `area` as `(lower, upper)` where its boundary, `along` metres long, may
+/// lie `deviation` off.
+fn widened(area: f64, along: f64, deviation: f64) -> (f64, f64) {
+    let slack = band(along, deviation);
+    ((area - slack).max(0.0), area + slack)
+}
+
+/// `mesh` moved by `-origin` in plan, as [`local`] moves its triangles.
+fn local_mesh(mesh: &TriMesh, origin: [f64; 2]) -> TriMesh {
+    let mut near = mesh.clone();
+    for point in &mut near.positions {
+        point.x -= origin[0];
+        point.y -= origin[1];
+    }
+    near
 }
 
 /// The extreme z coordinate of a triangle set under `pick`.
@@ -144,14 +188,23 @@ fn no_overlap(first: &ObjectId, second: &ObjectId, error: &PlanarRefusal) -> Con
     ))
 }
 
-/// The surface area of `object`'s mesh, or what its health audit refused.
-fn whole_area(
+/// Why the footprint its contact is a share of was not measured.
+fn no_footprint(object: &ObjectId, error: &PlanarRefusal) -> ContactError {
+    ContactError::Unmeasured(message!(
+        "the footprint of {object} cannot be computed{note}",
+        object,
+        note = error.note()
+    ))
+}
+
+/// Whether `object`'s mesh passes the health audit, or what refused it.
+fn audited(
     object: &ObjectId,
     mesh: &TriMesh,
     tolerance: axiolid_core::Tolerance,
-) -> Result<f64, ContactError> {
+) -> Result<(), ContactError> {
     surface_properties(mesh, tolerance)
-        .map(|properties| properties.area)
+        .map(|_| ())
         .map_err(|error| {
             ContactError::Unmeasured(message!(
                 "the surface area of {object} cannot be measured: {error}",
@@ -159,6 +212,15 @@ fn whole_area(
                 error
             ))
         })
+}
+
+/// Why a body standing upright without thickness has no contact share: no
+/// face of it looks up or down.
+fn no_side(object: &ObjectId) -> ContactError {
+    ContactError::Unmeasured(message!(
+        "{object} has no area in plan, so no face of it looks up or down",
+        object
+    ))
 }
 
 impl AxiolidContactService {
@@ -202,19 +264,22 @@ impl AxiolidContactService {
             .ok_or(ContactError::UncheckableOrientation)?[0];
         let origin = [first.x.floor(), first.y.floor()];
         let subject = local(subject, origin);
-        let mut near = subject_mesh.clone();
-        for point in &mut near.positions {
-            point.x -= origin[0];
-            point.y -= origin[1];
-        }
+        audited(
+            request.subject(),
+            &local_mesh(subject_mesh, origin),
+            tolerance,
+        )?;
         let own = rounded(request.subject(), subject_mesh);
-        let area = whole_area(request.subject(), &near, tolerance)?;
-        let widened = |area: f64, along: f64, deviation: f64| {
-            let slack = band(along, deviation);
-            ((area - slack).max(0.0), area + slack)
-        };
-        let whole = widened(area, edges(&subject), own);
-        let (subject_outline, subject_wider) = outline(&subject, tolerance);
+        let Outline {
+            area,
+            along: subject_outline,
+            wider: subject_wider,
+        } = outline(&subject, tolerance);
+        let area = area.map_err(|refused| no_footprint(request.subject(), &refused))?;
+        let whole = widened(area, subject_outline, own + subject_wider);
+        if whole.0 <= 0.0 {
+            return Err(no_side(request.subject()));
+        }
 
         let gap = request.tolerance().maximum_gap_metres();
         let least_polygon = request.tolerance().minimum_polygon_area_square_metres();
@@ -243,8 +308,8 @@ impl AxiolidContactService {
                 continue;
             }
             // Whatever they share is bounded by parts of their outlines.
-            let (candidate_outline, wider) = outline(&candidate, tolerance);
-            let along = subject_outline + candidate_outline;
+            let candidate_outline = outline(&candidate, tolerance);
+            let along = subject_outline + candidate_outline.along;
             let (shared, settled) = match measured_overlap_area(&subject, &candidate, tolerance) {
                 Ok(shared) => (shared, 0.0),
                 Err(refused) => settled_overlap(&subject, &candidate)
@@ -252,7 +317,11 @@ impl AxiolidContactService {
                     .flatten()
                     .ok_or_else(|| no_overlap(request.subject(), id, &refused))?,
             };
-            let area = widened(shared, along, deviation + settled + subject_wider + wider);
+            let area = widened(
+                shared,
+                along,
+                deviation + settled + subject_wider + candidate_outline.wider,
+            );
             if area.1 >= least_polygon {
                 contact.1 += area.1;
             }
@@ -395,11 +464,19 @@ impl AxiolidContactService {
                 .map_err(|_| ContactError::Unavailable)?;
         // A mesh that fails the health audit is not measurable evidence. Failing
         // here is what keeps `exact` honest.
-        let whole = whole_area(request.subject(), subject_mesh, tolerance)?;
+        audited(request.subject(), subject_mesh, tolerance)?;
         let subject = triangles(subject_mesh);
         if subject.is_empty() {
             return Err(ContactError::UncheckableOrientation);
         }
+        let whole = match measured_footprint(&subject, tolerance) {
+            Ok((area, _)) if area > 0.0 => area,
+            Ok(_) => return Err(no_side(request.subject())),
+            Err(refused) if refused.is_budget() => {
+                return Err(no_footprint(request.subject(), &refused));
+            }
+            Err(_) => return Ok(None),
+        };
         let own = coordinate_rounding(subject_mesh.positions.iter());
 
         let mut nearest: Option<f64> = None;
@@ -452,7 +529,7 @@ impl AxiolidContactService {
         self.refuse_curved_near(request, nearest.unwrap_or(f64::INFINITY))?;
 
         // Independent counterparts may each touch overlapping triangles, so the
-        // summed area can exceed the face. Clamp rather than reject: the face's
+        // summed area can exceed the footprint. Clamp rather than reject: its
         // own area is the true upper bound of how much of it can be covered.
         let contact_area = contact_area.min(whole);
 

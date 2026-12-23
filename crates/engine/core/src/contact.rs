@@ -171,6 +171,11 @@ pub struct ContactEvidence {
 impl ContactEvidence {
     /// Rejects incoherent areas and unreviewable evidence, so an adapter
     /// cannot launder an estimate into the engine as fact.
+    ///
+    /// The whole is the area of the subject's side looking to the requested
+    /// side, measured as the contact is, in plan: a body wholly supported has
+    /// as much contact as whole. The area of its whole surface is not it
+    /// (#565).
     pub fn try_new(
         request: ContactRequest,
         whole_area_square_metres: f64,
@@ -267,7 +272,9 @@ impl ContactEvidence {
     pub fn request(&self) -> &ContactRequest {
         &self.request
     }
-    /// The face's area; of bounded evidence the most it may be.
+    /// The area the contact is a share of: that of the subject's side looking
+    /// to the requested side, in plan, and so never its whole surface. Of
+    /// bounded evidence the most it may be.
     pub fn whole_area_square_metres(&self) -> f64 {
         self.whole.1
     }
@@ -327,6 +334,8 @@ pub trait ContactService: Send + Sync + 'static {
     fn content(&self) -> Option<&dyn crate::MeasuredContent> {
         None
     }
+    /// How much of the subject's side looking to the requested side, its area
+    /// in plan, is in contact with the candidates.
     // gate: measures area, length, number
     fn measure_contact(&self, request: &ContactRequest) -> Result<ContactEvidence, ContactError>;
 }

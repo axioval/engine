@@ -403,8 +403,7 @@ fn contact_far_out_holds_that_of_the_construction() {
         };
         holds(measured.contact_area_bounds(), area, 2e-5);
         assert_eq!(measured.touching().len(), usize::from(touches), "{case}");
-        let whole = 2.0 * (length * thickness + 2.5 * (length + thickness));
-        holds(measured.whole_area_bounds(), whole, 2e-5);
+        holds(measured.whole_area_bounds(), length * thickness, 2e-5);
     }
 }
 
@@ -596,7 +595,215 @@ fn contact_of_rounded_corners_holds_that_of_the_construction() {
             0.0
         };
         holds(measured.contact_area_bounds(), area, 1e-3);
+        holds(measured.whole_area_bounds(), length * thickness, 1e-3);
         assert_eq!(measured.touching().len(), usize::from(touches), "{case}");
     }
     assert!(bounded > 40, "{bounded}");
+}
+
+/// A solid slab 5 m by 4 m, lying on supports of the same underside under all
+/// or half of it: its share is of its underside, never of its whole surface
+/// (#565).
+mod solid {
+    use super::*;
+    use invented::{AS_WRITTEN, FAR, Placed, loft, prism, rectangle};
+
+    /// A solid whose section along x is the closed polygon `profile` of
+    /// `(x, z)`, counter-clockwise, over the width `[y0, y1]`.
+    fn swept(profile: &[[f64; 2]], [y0, y1]: [f64; 2]) -> (Vec<Point3>, Vec<u32>) {
+        let (points, indices) = loft(&[(profile.to_vec(), -y1), (profile.to_vec(), -y0)]);
+        let points = points
+            .into_iter()
+            .map(|p| Point3::new(p.x, -p.z, p.y))
+            .collect();
+        (points, indices)
+    }
+
+    /// The undersides the slabs have: level, stepped and sloping, as
+    /// `(x, z)` from one end to the other.
+    fn undersides() -> [Vec<[f64; 2]>; 3] {
+        [
+            vec![[0.0, 0.0], [2.5, 0.0], [5.0, 0.0]],
+            vec![[0.0, 0.0], [2.0, 0.0], [2.0, 0.1], [2.5, 0.1], [5.0, 0.1]],
+            vec![[0.0, 0.0], [2.5, 0.05], [5.0, 0.1]],
+        ]
+    }
+
+    fn slab(underside: &[[f64; 2]]) -> (Vec<Point3>, Vec<u32>) {
+        let mut profile = underside.to_vec();
+        profile.extend([[5.0, 0.3], [0.0, 0.3]]);
+        swept(&profile, [0.0, 4.0])
+    }
+
+    /// What lies beneath the underside up to `x`, 1 m down.
+    fn support(underside: &[[f64; 2]], x: f64) -> (Vec<Point3>, Vec<u32>) {
+        let mut profile = vec![[0.0, -1.0], [x, -1.0]];
+        profile.extend(underside.iter().rev().filter(|[at, _]| *at <= x));
+        swept(&profile, [0.0, 4.0])
+    }
+
+    fn places() -> [Placed; 5] {
+        let place = |turn, at, noise| Placed {
+            turn,
+            at,
+            noise,
+            seed: 7,
+        };
+        [
+            place((1.0, 0.0), [0.0; 3], 0.0),
+            place((0.6, 0.8), [0.0; 3], 0.0),
+            place((0.6, 0.8), [3012.0, -2507.0, 41.0], 0.0),
+            place((0.6, 0.8), [37.0, -12.0, 3.1], 5e-9),
+            place((0.6, 0.8), FAR, 0.0),
+        ]
+    }
+
+    fn share(
+        placed: Placed,
+        slab: (Vec<Point3>, Vec<u32>),
+        support: (Vec<Point3>, Vec<u32>),
+        side: ContactSide,
+    ) -> (f64, f64) {
+        let mut geometry = AxiolidGeometry::new();
+        for (name, body) in [("slab", slab), ("support", support)] {
+            let mesh = placed.place(body);
+            geometry = if placed.at == FAR {
+                geometry.with_tessellated_mesh(id(name), mesh, invented::FAR_ROUNDING)
+            } else {
+                geometry.with_mesh(id(name), mesh)
+            };
+        }
+        let measured = AxiolidContactService::new(geometry)
+            .measure_contact(&request("slab", &["support"], side))
+            .unwrap_or_else(|error| panic!("{placed:?}: {error}"));
+        let (contact, whole) = (measured.contact_area_bounds(), measured.whole_area_bounds());
+        (contact.0 / whole.1, contact.1 / whole.0)
+    }
+
+    fn is(found: (f64, f64), wanted: f64, what: &str) {
+        assert!(
+            found.0 <= wanted + 1e-6 && wanted - 1e-6 <= found.1 && found.1 - found.0 < 1e-4,
+            "{what}: {wanted} not {found:?}"
+        );
+    }
+
+    #[test]
+    fn a_solid_slab_on_its_support_is_wholly_in_contact() {
+        for placed in places() {
+            for underside in undersides() {
+                for (x, wanted) in [(5.0, 1.0), (2.5, 0.5)] {
+                    let found = share(
+                        placed,
+                        slab(&underside),
+                        support(&underside, x),
+                        ContactSide::Below,
+                    );
+                    is(found, wanted, &format!("{placed:?} {underside:?}"));
+                }
+            }
+        }
+    }
+
+    /// The slab with an opening 1 m square about its middle, and a support
+    /// that closes it from below.
+    #[test]
+    fn an_opening_is_no_part_of_the_side_in_contact() {
+        let rings = [
+            rectangle([0.0, 5.0], [0.0, 4.0]),
+            rectangle([2.0, 3.0], [1.5, 2.5]),
+        ];
+        let points: Vec<Point3> = [0.0, 0.3]
+            .into_iter()
+            .flat_map(|z| {
+                rings
+                    .iter()
+                    .flatten()
+                    .map(move |[x, y]| Point3::new(*x, *y, z))
+            })
+            .collect();
+        let mut indices = Vec::new();
+        for i in 0..4_u32 {
+            let next = (i + 1) % 4;
+            // The upper ring, the lower one, the outer side and the inner.
+            for [a, b, c, d] in [
+                [8 + i, 8 + next, 12 + next, 12 + i],
+                [i, 4 + i, 4 + next, next],
+                [i, next, 8 + next, 8 + i],
+                [4 + i, 12 + i, 12 + next, 4 + next],
+            ] {
+                indices.extend([a, b, c, a, c, d]);
+            }
+        }
+        let level = &undersides()[0];
+        for placed in places() {
+            for (x, wanted) in [(5.0, 1.0), (2.5, 0.5)] {
+                let found = share(
+                    placed,
+                    (points.clone(), indices.clone()),
+                    support(level, x),
+                    ContactSide::Below,
+                );
+                is(found, wanted, &format!("{placed:?}"));
+            }
+        }
+    }
+
+    /// Two undersides over one another count once, and what a body carries is
+    /// a share of its upper side alike.
+    #[test]
+    fn each_side_counts_its_plan_once() {
+        let level = &undersides()[0];
+        let forked = [
+            [0.0, 0.0],
+            [5.0, 0.0],
+            [5.0, 0.1],
+            [1.0, 0.1],
+            [1.0, 0.2],
+            [5.0, 0.2],
+            [5.0, 0.3],
+            [0.0, 0.3],
+        ];
+        for placed in places() {
+            let body = swept(&forked, [0.0, 4.0]);
+            let found = share(placed, body, support(level, 5.0), ContactSide::Below);
+            is(found, 1.0, "forked");
+            // The support as the subject, and half of it as what it carries.
+            let found = share(
+                placed,
+                support(level, 5.0),
+                prism(rectangle([0.0, 2.5], [0.0, 4.0]), [0.0, 0.3], false),
+                ContactSide::Above,
+            );
+            is(found, 0.5, "carrying");
+        }
+    }
+
+    /// A sheet standing upright has no side looking up or down.
+    #[test]
+    fn an_upright_sheet_has_no_share() {
+        let sheet = TriMesh::new(
+            vec![
+                Point3::new(0.0, 0.0, 0.0),
+                Point3::new(5.0, 0.0, 0.0),
+                Point3::new(5.0, 0.0, 2.0),
+                Point3::new(0.0, 0.0, 2.0),
+            ],
+            vec![0, 1, 2, 0, 2, 3],
+        );
+        let geometry = AxiolidGeometry::new()
+            .with_mesh(id("sheet"), sheet)
+            .with_mesh(id("slab"), AS_WRITTEN.place(support(&undersides()[0], 5.0)));
+        let refused = AxiolidContactService::new(geometry).measure_contact(&request(
+            "sheet",
+            &["slab"],
+            ContactSide::Below,
+        ));
+        assert_eq!(
+            refused,
+            Err(ContactError::Unmeasured(format!(
+                "{} has no area in plan, so no face of it looks up or down",
+                id("sheet")
+            )))
+        );
+    }
 }

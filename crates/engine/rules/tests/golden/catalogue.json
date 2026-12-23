@@ -11079,7 +11079,7 @@
                     },
                     {
                       "name": "hidden_note",
-                      "text": "; {hidden:count} hidden"
+                      "text": "; {hidden:count} hidden by {hiding}"
                     }
                   ]
                 },
@@ -117806,6 +117806,32 @@
             {
               "language": "de",
               "text": "Die Ziele innerhalb des Radius, die sicher verdeckt sind."
+            }
+          ]
+        },
+        {
+          "name": "hiding",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Hidden by"
+            },
+            {
+              "language": "de",
+              "text": "Verdeckt durch"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The blockers that hide them, the first three named; empty where none is hidden."
+            },
+            {
+              "language": "de",
+              "text": "Die Objekte, die sie verdecken, die ersten drei benannt; leer, wenn keines verdeckt ist."
             }
           ]
         },

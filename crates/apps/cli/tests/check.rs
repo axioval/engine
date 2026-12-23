@@ -16003,7 +16003,7 @@ fn with_geometry_a_door_hidden_by_a_wall_is_found_and_one_past_a_column_is_seen(
         [(
             "#19".to_owned(),
             "0 target(s) within 6 m of the eye 1.2 m above the base of ifc-step:model.ifc/#19 \
-             are in view; required at least 1; 1 hidden"
+             are in view; required at least 1; 1 hidden by ifc-step:model.ifc/#29"
                 .to_owned()
         )],
         "{result:#}"
@@ -16018,6 +16018,60 @@ fn with_geometry_a_door_hidden_by_a_wall_is_found_and_one_past_a_column_is_seen(
             .is_none_or(Vec::is_empty),
         "{result:#}"
     );
+}
+
+/// Walls #29 and #39 stand end to end before door #49, which neither hides
+/// alone: the finding names both (#555). With a gap of 0.1 m between them the
+/// door is in view.
+#[test]
+fn with_geometry_two_walls_end_to_end_hide_a_door_together() {
+    let desk = "IFCFURNISHINGELEMENT('GID',$,$,$,$,PL,REP,$)";
+    let wall = "IFCWALL('GID',$,$,$,$,PL,REP,$,$)";
+    let door = "IFCDOOR('GID',$,$,$,$,PL,REP,$,2.,1.,$,$,$)";
+    let judged = |gap: f64| {
+        let case = Case::new(&format!("geometry-visibility-together-{gap}"));
+        let model = ifc4_model(&format!(
+            "{}{}{}{}",
+            placed_box(10, [0.0, 0.0, 0.0], [1.0, 0.6, 0.8], desk),
+            placed_box(20, [2.0, -1.5 - gap / 2.0, 0.0], [0.2, 3.0, 3.0], wall),
+            placed_box(30, [2.0, 1.5 + gap / 2.0, 0.0], [0.2, 3.0, 3.0], wall),
+            placed_box(40, [4.0, 0.0, 0.0], [0.1, 1.0, 2.0], door),
+        ));
+        let (output, result) = case.geometry_rule(
+            &model,
+            &[("desk", "IfcFurnishingElement"), ("door", "IfcDoor")],
+            "axioval:capability.component-visibility",
+            &registry_signature("axioval:capability.component-visibility"),
+            entity("desk"),
+            json!({
+                "targets": {"type": "selector", "value": entity("door")},
+                "blockers": {"type": "selector", "value": entity("wall")},
+                "eye_height": {"type": "quantity", "value": 1.2, "unit": "m"},
+                "radius": {"type": "quantity", "value": 6, "unit": "m"},
+                "mode": {"type": "string", "value": "at-least"},
+                "minimum": {"type": "integer", "value": 1},
+            }),
+        );
+        assert!(
+            result["report"]["not_evaluated"]
+                .as_array()
+                .is_none_or(Vec::is_empty),
+            "{}: {result:#}",
+            stderr(&output)
+        );
+        result
+    };
+    let result = judged(0.0);
+    let found = finding_messages(&result);
+    assert_eq!(found.len(), 1, "{result:#}");
+    assert!(
+        found[0].0 == "#19"
+            && found[0]
+                .1
+                .ends_with("; 1 hidden by ifc-step:model.ifc/#29, ifc-step:model.ifc/#39"),
+        "{found:?}"
+    );
+    assert!(finding_ids(&judged(0.1)).is_empty());
 }
 
 /// Room #19 (x 0 to 10, y 0 to 4) with one sprinkler, #29 at (2.5, 2),

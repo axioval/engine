@@ -12,6 +12,7 @@ use axioval_engine::{
     PlanSpanServiceHandle, RuleCapability, RuleContext, SightError, SightEvidence, SightOutcome,
     SightServiceHandle, SightSurvey, VerticalExtentServiceHandle,
 };
+use axioval_ir::wording::Listed as _;
 use axioval_ir::{Evidence, Object, ObjectId};
 
 mod measured;
@@ -41,7 +42,7 @@ pub(crate) const NAME: &str = "component-visibility";
 /// A target is in view when a straight segment from the eye reaches it past
 /// every blocker (a witness point on it proves this), and hidden when the
 /// blockers cover every ray to it. Neither may be provable, for a target
-/// only grazed or covered only where two blockers meet; such a target is
+/// seen edge-on, flush with a blocker or only by a sliver; such a target is
 /// undecided. Undecided targets, targets whose selection or distance is
 /// undecided, and undecided blockers leave the component not evaluated
 /// unless they cannot change the verdict. An eye whose centre or base is
@@ -161,6 +162,8 @@ pub(crate) struct View {
     pub(crate) unknown: Vec<(ObjectId, String)>,
     /// Targets in range, known hidden.
     pub(crate) hidden: Vec<ObjectId>,
+    /// The blockers that hide them, together where no one does alone.
+    hiding: BTreeSet<ObjectId>,
     pub(crate) evidence: Vec<Evidence>,
 }
 
@@ -208,6 +211,7 @@ impl View {
             visible: Vec::new(),
             unknown: Vec::new(),
             hidden: Vec::new(),
+            hiding: BTreeSet::new(),
             evidence: vec![centre.evidence().clone(), extent.evidence().clone()],
         };
         // The targets are looked at together: the service reads each blocker
@@ -251,18 +255,17 @@ impl View {
             })
             .map(|(target, _)| target.clone())
             .collect();
-        let mut again: BTreeMap<ObjectId, Result<SightEvidence, SightError>> =
-            if doubtful.is_empty() {
-                BTreeMap::new()
-            } else {
-                let answers = ask(&doubtful, except_own(&mut blockers.matched.iter()))?;
-                doubtful.into_iter().zip(answers).collect()
-            };
+        let again: BTreeMap<ObjectId, Result<SightEvidence, SightError>> = if doubtful.is_empty() {
+            BTreeMap::new()
+        } else {
+            let answers = ask(&doubtful, except_own(&mut blockers.matched.iter()))?;
+            doubtful.into_iter().zip(answers).collect()
+        };
         for (target, answer) in looked_at.iter().zip(answers) {
             let selected = targets.matched.contains(target);
             let (seen, why) = match answer {
                 Err(error) => (Seen::Maybe, describe(&error)),
-                Ok(answer) => view.classify(&answer, radius, again.remove(target)),
+                Ok(answer) => view.classify(&answer, radius, again.get(target)),
             };
             match (seen, selected) {
                 (Seen::No, _) => {
@@ -281,6 +284,21 @@ impl View {
         Ok(view)
     }
 
+    /// Names the blockers that hide the hidden targets, the first three.
+    pub(crate) fn hiding(&self) -> String {
+        let named = self
+            .hiding
+            .iter()
+            .take(3)
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .listed(", ");
+        match self.hiding.len().saturating_sub(3) {
+            0 => named,
+            more => message!("{named} and {more} more", named, more),
+        }
+    }
+
     /// What one answer shows, with a reason when the target is undecided
     /// or, for a target known not in view, `hidden` when it is in range.
     /// `without_undecided` is the answer past the surely selected blockers
@@ -289,7 +307,7 @@ impl View {
         &mut self,
         answer: &SightEvidence,
         radius: f64,
-        without_undecided: Option<Result<SightEvidence, SightError>>,
+        without_undecided: Option<&Result<SightEvidence, SightError>>,
     ) -> (Seen, String) {
         let (near, far) = answer.distance_metres();
         let Some(outcome) = answer.outcome() else {
@@ -318,25 +336,27 @@ impl View {
                     )
                 }
             }
-            SightOutcome::Hidden { .. } => match without_undecided {
-                None => {
+            SightOutcome::Hidden { .. } => {
+                let answer = match without_undecided {
+                    None => answer,
+                    Some(Ok(again)) => again,
+                    Some(Err(error)) => return (Seen::Maybe, describe(error)),
+                };
+                if let Some(SightOutcome::Hidden { occluders }) = answer.outcome() {
                     self.evidence.push(answer.evidence().clone());
+                    self.hiding.extend(occluders.iter().cloned());
                     (Seen::No, "hidden".into())
+                } else {
+                    (
+                        Seen::Maybe,
+                        "is hidden only by blockers whose selection is undecided".into(),
+                    )
                 }
-                Some(Ok(again)) if matches!(again.outcome(), Some(SightOutcome::Hidden { .. })) => {
-                    self.evidence.push(again.evidence().clone());
-                    (Seen::No, "hidden".into())
-                }
-                Some(Ok(_)) => (
-                    Seen::Maybe,
-                    "is hidden only by blockers whose selection is undecided".into(),
-                ),
-                Some(Err(error)) => (Seen::Maybe, describe(&error)),
-            },
+            }
             SightOutcome::Undecided => (
                 Seen::Maybe,
-                "can be proven neither in view nor hidden (grazed, or covered only where \
-                 blockers meet)"
+                "can be proven neither in view nor hidden (seen edge-on, flush with a blocker, or \
+                 in view only by a sliver)"
                     .into(),
             ),
         }

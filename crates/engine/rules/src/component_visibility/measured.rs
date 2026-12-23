@@ -106,6 +106,12 @@ fn view(
             ("sure", count((sure, sure), "sure")),
             ("hidden", count((hidden, hidden), "hidden")),
             (
+                "hiding",
+                MemberValue::Text {
+                    text: view.hiding(),
+                },
+            ),
+            (
                 "seen",
                 MemberValue::Objects {
                     objects: view.visible.clone(),

@@ -5564,6 +5564,17 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                 ),
             ),
             field(
+                "hiding",
+                MemberFieldKind::Text,
+                &en_de("Hidden by", "Verdeckt durch"),
+                &en_de(
+                    "The blockers that hide them, the first three named; empty where none \
+                     is hidden.",
+                    "Die Objekte, die sie verdecken, die ersten drei benannt; leer, wenn \
+                     keines verdeckt ist.",
+                ),
+            ),
+            field(
                 "seen",
                 MemberFieldKind::Objects,
                 &en_de("In view", "Sichtbar"),

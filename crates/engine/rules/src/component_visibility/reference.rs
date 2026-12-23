@@ -159,7 +159,12 @@ fn judge(
             let mut message =
                 format!("{sure} target(s) {within} are in view; required at least {minimum}");
             if !view.hidden.is_empty() {
-                let _ = write!(message, "; {} hidden", view.hidden.len());
+                let _ = write!(
+                    message,
+                    "; {} hidden by {}",
+                    view.hidden.len(),
+                    view.hiding()
+                );
             }
             let mut related = view.visible.clone();
             related.extend(view.hidden.iter().cloned());

@@ -1357,15 +1357,22 @@ corners of thousands of bits. One 0.5 m box behind two abutting walls takes
 walls have three to six such pairs of faces. Tessellated furniture was not
 needed: 3 box-shaped pieces of furniture among 12 walls took 10.7 s.
 
-The adapter now walks the same argument itself (`sight::view`): it stops at
-a point no piece covers, found exactly on the edges a cut draws or where two
-pieces' borders cross, visits cells breadth first, leaves out pieces that
-cannot lie between, and reads each blocker once for all targets of one eye
-(`SightService::survey_sights`). Over 20,000
-invented scenes it sees what the kernel sees, and no sampled ray reaches a
-target it finds hidden. A target counts as behind a convex blocker only when
-it is behind every face turned to the eye, as in the kernel since
-axiolid-inspect 0.3.11 (axiolid/kernel#518).
+The adapter now searches itself (`sight::view`). It first cut quarters as
+well, stopping at a point no piece covers, which left a target undecided that
+two abutting walls hide only together. Since
+[#555](https://github.com/axioval/engine/issues/555) it cuts the pieces'
+shadows from the target triangle, as the kernel does since axiolid-inspect
+0.3.11 (axiolid/kernel#516, #518), and stops before cutting at a corner in no
+shadow. A corner of what is left is one cross product of the input's values
+however many cuts are made, so signs stay cheap. Pieces that cannot lie
+between are left out, and each blocker is read once for all targets of one eye
+(`SightService::survey_sights`). Of 20,000 invented scenes it leaves 1.2 %
+undecided, where the quarters left 6.8 %, and contradicts neither the kernel
+nor a sampled ray. The kernel leaves nearly all of those open too; it decides 16
+targets flush with a blocker, by letting the blocker win, which this search
+does not. It takes about as long as the quarters
+did: 26 s of processor time in place of 24 s for three rules over 38 walls and
+40 pieces of furniture.
 
 **Exit separation** measured every pair of a space's exits afresh in every
 space reaching them. Each pair united both footprints again for a span

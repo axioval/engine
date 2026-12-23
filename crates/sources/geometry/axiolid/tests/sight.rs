@@ -1,5 +1,5 @@
 //! Lines of sight between real meshes: hidden by a wall, visible past a
-//! column, undecided across a seam.
+//! column, hidden by two walls across a seam.
 
 use axiolid_core::Point3;
 use axiolid_mesh::TriMesh;
@@ -105,11 +105,20 @@ fn a_target_is_visible_past_a_column_with_a_witness_on_it() {
 }
 
 #[test]
-fn a_cover_made_by_two_blockers_across_a_seam_stays_undecided() {
+fn two_blockers_meeting_at_a_seam_hide_the_target_together() {
     assert_eq!(
         look(&["left", "right"], None).unwrap(),
-        Some(SightOutcome::Undecided)
+        Some(SightOutcome::Hidden {
+            occluders: vec![id("left"), id("right")]
+        })
     );
+    // Neither does alone.
+    for one in ["left", "right"] {
+        assert!(matches!(
+            look(&[one], None).unwrap(),
+            Some(SightOutcome::Visible { .. })
+        ));
+    }
 }
 
 #[test]

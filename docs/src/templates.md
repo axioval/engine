@@ -1354,8 +1354,9 @@ to every one that may be (`visible`), states `sure`, `hidden` and their
 objects (`seen`, `found`), and words the eye (`within`) and the first
 three undecided targets (`undecided`). Under `at-least` a shortfall reads
 `{sure:count} target(s) {within} are in view; required at least
-{minimum:count}` and `; {hidden:count} hidden` where any is, relating the
-targets in view and hidden; under `none` a target in view reads `… are in
+{minimum:count}` and `; {hidden:count} hidden by {hiding}` where any is, naming
+the first three blockers that hide them, relating the targets in view and
+hidden; under `none` a target in view reads `… are in
 view, none allowed: {seen}`. Services missing and an eye that is not a
 point leave each component open, as the view reports them. The
 declaration keeps the capability's checks, words and order (`holds` for a

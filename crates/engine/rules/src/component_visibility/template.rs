@@ -122,7 +122,7 @@ fn view() -> FormCheck {
                 ItemText {
                     name: "hidden_note",
                     when: Vec::new(),
-                    text: "; {hidden:count} hidden",
+                    text: "; {hidden:count} hidden by {hiding}",
                 },
             ],
             merged: false,

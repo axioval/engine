@@ -257,7 +257,7 @@ fn a_door_hidden_by_a_wall_fails_and_one_visible_past_a_column_passes() {
         [(
             "d".to_owned(),
             "0 target(s) within 10 m of the eye 1.6 m above the base of test:model/d are in \
-             view; required at least 1; 1 hidden"
+             view; required at least 1; 1 hidden by test:model/w"
                 .to_owned()
         )]
     );
@@ -306,6 +306,33 @@ fn at_least_counts_targets_and_ignores_those_beyond_the_radius() {
     );
 }
 
+/// A finding names the first three blockers by their order and how many more
+/// hide its targets, each once.
+#[test]
+fn a_finding_names_the_first_blockers_and_counts_the_rest() {
+    let walls = ["w5", "w3", "w1", "w4", "w2"];
+    let named = |count: usize| {
+        let hidden = walls.iter().take(count);
+        let scene = hidden.clone().fold(Scene::default(), |scene, wall| {
+            let door = format!("d-behind-{wall}");
+            let twice = format!("e-behind-{wall}");
+            scene
+                .with(&door, 6.0, Seen::HiddenBy(wall))
+                .with(&twice, 7.0, Seen::HiddenBy(wall))
+        });
+        let model = hidden.fold(model(&scene), |model, wall| model.object(wall, "wall"));
+        let evaluation = run_with(model, Arc::new(scene), &visibility("at-least", None));
+        let [(_, message)] = common::findings(&evaluation).try_into().unwrap();
+        message.rsplit("hidden by ").next().unwrap().to_owned()
+    };
+    assert_eq!(named(1), "test:model/w5");
+    assert_eq!(named(3), "test:model/w1, test:model/w3, test:model/w5");
+    assert_eq!(
+        named(5),
+        "test:model/w1, test:model/w2, test:model/w3 and 2 more"
+    );
+}
+
 #[test]
 fn none_finds_every_target_in_view() {
     let scene = Scene::default()
@@ -340,7 +367,7 @@ fn an_undecided_view_decides_only_what_it_cannot_change() {
         evaluation.not_evaluated_outcomes()[0].message(),
         "0 target(s) are in view, 1 required; 1 target(s) within 10 m of the eye 1.6 m above \
          the base of test:model/d are undecided: test:model/t1 can be proven neither in view \
-         nor hidden (grazed, or covered only where blockers meet)"
+         nor hidden (seen edge-on, flush with a blocker, or in view only by a sliver)"
     );
     // Another door in view settles it.
     let evaluation = run(

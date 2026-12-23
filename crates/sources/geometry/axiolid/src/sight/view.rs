@@ -1,62 +1,45 @@
-//! The kernel's certified line of sight, decided with less work.
+//! A certified line of sight, in counted work.
 //!
-//! `axiolid_inspect::line_of_sight` states two arguments, and this module
-//! makes the same two (its tests hold what it sees to the kernel's):
+//! Two arguments decide a view, both exact:
 //!
-//! - **Visible**: a ray from the eye through a point spread over a target
-//!   triangle crosses it strictly inside before it meets any blocker.
-//! - **Hidden**: the target's triangles are cut into quarters until one
-//!   blocker piece covers each cell. A piece covers a cell when the cell's
-//!   corners lie strictly inside the piece's cone from the eye and strictly
-//!   behind the piece. A piece is a blocker triangle, two coplanar
-//!   triangles forming a convex quadrilateral, or a whole closed convex
-//!   blocker. More than [`CELLS`] cells leave the target undecided.
+//! - **Visible**: a ray from the eye through a point of a target triangle
+//!   crosses it strictly inside before it meets any blocker, touching one
+//!   included.
+//! - **Hidden**: a blocker piece hides the points of a target triangle that
+//!   lie in its cone from the eye and behind it, borders included: its shadow.
+//!   The shadows of all pieces are cut from the triangle, and nothing with
+//!   area is left ([`cut`]), so blockers hide a target together (#555). A piece
+//!   is a blocker triangle, two coplanar triangles forming a convex
+//!   quadrilateral, or a whole closed convex blocker.
 //!
-//! A cell is behind a convex blocker when it lies behind every face turned to
-//! the eye: a target standing in front of a box but past the plane of one of
-//! its ends is not hidden by the box behind it.
+//! A point is behind a convex blocker when it lies behind every face turned
+//! to the eye: a target standing in front of a box but past the plane of one
+//! of its ends is not hidden by the box behind it.
 //!
-//! It takes and answers what the kernel's function does. Since
-//! axiolid-inspect 0.3.11 that one cuts the shadow of every blocker triangle
-//! from the target exactly (axiolid/kernel#516), so it ends, and decides
-//! targets hidden by several blockers together, which no cutting into
-//! quarters does. `sight` can call it in this one's place: all it needs
-//! besides is a count of the work, and a blocker read once for an eye is only
-//! speed.
+//! `axiolid_inspect::line_of_sight` makes the same two since 0.3.11
+//! (axiolid/kernel#516, #518), of triangles alone, and this module's tests hold
+//! it to that function. It has three things besides: work counted against a
+//! budget that many targets share, an eye known only within a bound, and less
+//! of it to do:
 //!
-//! The kernel, up to axiolid-inspect 0.3.10, cut depth first. Where a cell can never be covered (it holds
-//! a point of the seam between two abutting walls, say) one quarter of it
-//! cannot be either, so the search runs to its last cell, thousands of
-//! cuts deep, over corners of thousands of bits (#515). What is done
-//! differently, and why the answer is the same:
-//!
-//! - **A point no piece covers ends the search.** What a piece covers is
-//!   open, so a cell is covered in finitely many cuts only if every point
-//!   of it is covered by some piece: with one uncovered point the kernel
-//!   runs out of cells, always. Every edge a cut draws is swept for such a
-//!   point ([`Search::swept`]), exactly: from one end, step to where the
-//!   piece covering the present point stops, until the other end is
-//!   covered or no piece covers the point reached. Inside a cell whose
-//!   edges are covered, the uncovered points, if any, have one where the
-//!   borders of two pieces cross ([`Search::pinned`]): a wall's faces are
-//!   seamed where their triangles meet, front and back alike, and only
-//!   where a front seam crosses a back one does no piece cover the view.
-//!   With none there either the cell is covered, and its quarters are cut
-//!   without asking again.
-//! - **Cells are visited breadth first.** The cells a covering takes are a
-//!   tree that does not depend on the order it is walked in, so neither
-//!   does whether it is within [`CELLS`], nor which blockers it uses. The
-//!   corners stay few cuts deep.
 //! - **Pieces within a larger piece of the same blocker are left out**
 //!   (a triangle of a quadrilateral, any face of a convex blocker): what
-//!   they cover the larger one covers, for the same blocker.
+//!   they hide the larger one hides, for the same blocker.
+//! - **A corner in no shadow ends the search** for a covering before anything
+//!   is cut: most targets not hidden show one.
 //! - **Hidden is asked first.** The two arguments exclude each other. A
-//!   triangle found covered holds no witness, so the search for one starts
-//!   at the first triangle that was not.
+//!   triangle found hidden holds no witness, so the search for one starts
+//!   at the first triangle that was not: at points spread over each, then,
+//!   where none of those is in view, at the middles of what the shadows
+//!   leave.
 //! - **What cannot lie between is left out**: pieces and triangles whose
 //!   cone from the eye misses the box around the target ([`Around`]), then
-//!   pieces covering no point of a cell for its quarters. A blocker is read
-//!   once for all targets seen from one eye ([`Blocker`]).
+//!   pieces that hide no point of a triangle. A blocker is read once for all
+//!   targets seen from one eye ([`Blocker`]).
+//!
+//! Undecided is what is left: a triangle seen edge-on, a part in view too thin
+//! for its middle to round into it, or a target cut into more parts than
+//! [`cut`] allows.
 //!
 //! The work is counted in [`Steps`], a function of the shapes alone.
 //!
@@ -67,36 +50,31 @@
 //!   eyes `p + t·(q − p)` with `q` in the piece and `t ≥ 1`. For two such
 //!   eyes with `q`, `t` and `q'`, `t'`, a mean of weights `λ` and `λ'` is
 //!   `p + T·(q″ − p)` with `T = λt + λ't' ≥ 1` and `q″` a mean of `q` and
-//!   `q'`, so in the piece: these eyes form a convex set. A cell one piece
-//!   covers from each corner of the square is therefore hidden from every
+//!   `q'`, so in the piece: these eyes form a convex set. What one piece
+//!   hides from each corner of the square is therefore hidden from every
 //!   point of it. The planes of the piece from all four corners bound one
-//!   region together, and the search covers the target with those.
+//!   shadow together, and those are cut from the target. Two blockers do not
+//!   hide what lies behind their seam then: from one eye it lies behind the
+//!   one, from another behind the other, so a strip of the bound's width is
+//!   left, and the target undecided.
 //! - **Visible**: the segments from two eyes to one witness are nowhere
 //!   farther apart than the eyes, so one in view from the measured eye is in
 //!   view from every position within `r` where no blocker comes within `r` of
 //!   the segment. The caller measures that (`steady`).
 
+mod cut;
+
 use std::cell::{Cell, OnceCell};
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use axiolid_core::{Point3, Tolerance, Vec3};
 use axiolid_exact::{Arith, Dyadic, Interval};
 use axiolid_guarantees::Sign;
-use axiolid_inspect::{MAX_SIGHT_CELLS, Sight};
+use axiolid_inspect::Sight;
 use axiolid_mesh::{TriMesh, audit_mesh};
 
-/// The cells the hidden argument examines at most: the kernel's own bound.
-const CELLS: usize = MAX_SIGHT_CELLS;
-
-/// Cuts after which a corner's weights no longer fit a double exactly.
-const DOUBLE_DEPTH: u32 = 52;
-
-/// How many regions a cell's crossings are looked at with, whatever its
-/// depth, and the cuts after which they are with any number: the crossings
-/// grow with the square of the regions, and a deep cell has few.
-const FEW: usize = 8;
-const DEEP: u32 = 4;
+use cut::Cut;
 
 /// What one evaluation in exact arithmetic counts as, against one in
 /// interval arithmetic.
@@ -229,21 +207,6 @@ impl Plane {
         self
     }
 
-    /// Whether both planes are known to be one, through the eye and the
-    /// same two points: the borders of pieces side by side.
-    fn same(&self, other: &Self) -> bool {
-        let same = |a: &Option<Rc<Ray>>, b: &Option<Rc<Ray>>| match (a, b) {
-            (Some(a), Some(b)) => Rc::ptr_eq(a, b),
-            (None, None) => true,
-            _ => false,
-        };
-        let ([eye, a, b], [other_eye, c, d]) = (&self.through, &other.through);
-        std::ptr::eq(self, other)
-            || eye.is_none()
-                && other_eye.is_none()
-                && (same(a, c) && same(b, d) || same(a, d) && same(b, c))
-    }
-
     /// The unflipped normal, and its product with the plane's first point.
     fn exact(&self) -> &(Vector<Dyadic>, Dyadic) {
         self.exact.get_or_init(|| match &self.through {
@@ -368,16 +331,9 @@ impl Blocker {
         let own = triangles(eye, mesh, steps)?;
         let walls = own
             .iter()
-            .map(|(_, [a, b, c])| {
+            .map(|(_, corners)| {
                 steps.count(4);
-                Wall {
-                    edges: [
-                        Plane::of_eye(a, b),
-                        Plane::of_eye(b, c),
-                        Plane::of_eye(c, a),
-                    ],
-                    plane: Plane::of_face([a, b, c]),
-                }
+                Wall::new(corners)
             })
             .collect();
         let pieces = match solid(mesh, &own, steps)? {
@@ -566,53 +522,6 @@ fn solid(mesh: &TriMesh, own: &Triangles, steps: &Steps) -> Result<Option<Piece>
     Ok(Some(Piece { of: WHOLE, planes }))
 }
 
-/// A corner of a cell by its weights at the target triangle's corners,
-/// exactly: as doubles while they fit, as dyadics past
-/// [`DOUBLE_DEPTH`] cuts.
-#[derive(Clone)]
-struct Corner {
-    near: Vector<Interval>,
-    exact: Weights,
-}
-
-#[derive(Clone)]
-enum Weights {
-    Doubles([f64; 3]),
-    Dyadics(Rc<Vector<Dyadic>>),
-}
-
-impl Corner {
-    fn of(weights: [f64; 3]) -> Self {
-        Self {
-            near: weights.map(Interval::point),
-            exact: Weights::Doubles(weights),
-        }
-    }
-
-    fn weights(&self) -> Vector<Dyadic> {
-        match &self.exact {
-            Weights::Doubles(weights) => weights.map(Dyadic::from_f64),
-            Weights::Dyadics(weights) => weights.as_ref().clone(),
-        }
-    }
-
-    /// The midpoint of two corners of a cell `depth` cuts deep.
-    fn middle(&self, other: &Self, depth: u32) -> Self {
-        if let (Weights::Doubles(a), Weights::Doubles(b)) = (&self.exact, &other.exact)
-            && depth < DOUBLE_DEPTH
-        {
-            return Self::of([0, 1, 2].map(|k| f64::midpoint(a[k], b[k])));
-        }
-        let half = Dyadic::from_f64(0.5);
-        let (a, b) = (self.weights(), other.weights());
-        let weights = [0, 1, 2].map(|k| a[k].add(&b[k]).mul(&half));
-        Self {
-            near: [0, 1, 2].map(|k| Interval::from_dyadic(&weights[k])),
-            exact: Weights::Dyadics(Rc::new(weights)),
-        }
-    }
-}
-
 /// A target's points, each once, and its triangles as indices of them.
 struct Target {
     points: Vec<Rc<Ray>>,
@@ -710,10 +619,6 @@ impl<'p> Row<'p> {
         }
     }
 
-    fn plane(&self) -> &'p Plane {
-        self.sheet.plane
-    }
-
     /// The value at one of the triangle's corners.
     fn exact(&self, corner: usize) -> &'p Dyadic {
         self.sheet.exact(self.values[corner], self.rays[corner])
@@ -726,17 +631,6 @@ impl<'p> Row<'p> {
             .get_or_init(|| sign(steps, || self.near[corner], || self.exact(corner).clone()))
     }
 
-    fn near_at(&self, corner: &Corner) -> Interval {
-        dot(&corner.near, &self.near)
-    }
-
-    fn exact_at(&self, corner: &Corner) -> Dyadic {
-        let [a, b, c] = corner.weights();
-        a.mul(self.exact(0))
-            .add(&b.mul(self.exact(1)))
-            .add(&c.mul(self.exact(2)))
-    }
-
     /// Whether the row covers no point of the triangle.
     fn misses_all(&self, steps: &Steps) -> bool {
         (0..3).all(|k| self.corner_side(k, steps) != Sign::Positive)
@@ -745,22 +639,6 @@ impl<'p> Row<'p> {
     /// Whether the row covers every point of the triangle.
     fn covers_all(&self, steps: &Steps) -> bool {
         (0..3).all(|k| self.corner_side(k, steps) == Sign::Positive)
-    }
-
-    fn side(&self, at: &Corner, steps: &Steps) -> Sign {
-        sign(steps, || self.near_at(at), || self.exact_at(at))
-    }
-
-    /// Whether the row covers no point of the cell: what it covers is where
-    /// it is positive, and nowhere in the cell is it above its corners.
-    fn misses(&self, cell: &[Corner; 3], steps: &Steps) -> bool {
-        cell.iter()
-            .all(|corner| self.side(corner, steps) != Sign::Positive)
-    }
-
-    fn covers(&self, cell: &[Corner; 3], steps: &Steps) -> bool {
-        cell.iter()
-            .all(|corner| self.side(corner, steps) == Sign::Positive)
     }
 }
 
@@ -771,301 +649,13 @@ struct Region<'p> {
     rows: Vec<Row<'p>>,
 }
 
-/// Where a sweep along an edge from `from` to `to` stands: at `from`, or
-/// where a row positive there comes to zero.
-#[derive(Clone, Copy)]
-enum Reached<'r> {
-    Start,
-    Zero(&'r Row<'r>),
-}
-
-/// A row's values at the corners of one cell.
-struct Local<'r> {
-    row: &'r Row<'r>,
-    cell: [Corner; 3],
-    near: Vector<Interval>,
-    exact: OnceCell<Vector<Dyadic>>,
-}
-
-impl<'r> Local<'r> {
-    fn new(row: &'r Row<'r>, cell: &[Corner; 3]) -> Self {
-        Self {
-            row,
-            near: [0, 1, 2].map(|k| row.near_at(&cell[k])),
-            cell: cell.clone(),
-            exact: OnceCell::new(),
-        }
-    }
-
-    fn exact(&self) -> &Vector<Dyadic> {
-        self.exact
-            .get_or_init(|| [0, 1, 2].map(|k| self.row.exact_at(&self.cell[k])))
-    }
-}
-
-/// The point where two rows are zero, by its weights at the corners of the
-/// cell, up to a common factor.
-struct Crossing<'l, 'r> {
-    of: [&'l Local<'r>; 2],
-    near: Vector<Interval>,
-    exact: OnceCell<Vector<Dyadic>>,
-}
-
-impl<'l, 'r> Crossing<'l, 'r> {
-    fn of(u: &'l Local<'r>, v: &'l Local<'r>) -> Self {
-        Self {
-            of: [u, v],
-            near: cross(&u.near, &v.near),
-            exact: OnceCell::new(),
-        }
-    }
-
-    fn exact(&self) -> &Vector<Dyadic> {
-        self.exact
-            .get_or_init(|| cross(self.of[0].exact(), self.of[1].exact()))
-    }
-
-    /// The weights' sign where the point lies in the cell, edges included;
-    /// `None` where it does not or the rows are zero along one line.
-    fn inside(&self, steps: &Steps) -> Option<Sign> {
-        let mut found = Sign::Zero;
-        for k in 0..3 {
-            match sign(steps, || self.near[k], || self.exact()[k].clone()) {
-                Sign::Zero => {}
-                side if found == Sign::Zero => found = side,
-                side if side != found => return None,
-                _ => {}
-            }
-        }
-        (found != Sign::Zero).then_some(found)
-    }
-
-    fn side(&self, row: &Local<'_>, steps: &Steps) -> Sign {
-        sign(
-            steps,
-            || dot(&self.near, &row.near),
-            || dot(self.exact(), row.exact()),
-        )
-    }
-}
-
-/// The search for a covering of one target triangle.
-struct Search<'r> {
-    regions: &'r [Region<'r>],
-    steps: &'r Steps,
-}
-
-impl<'r> Search<'r> {
-    /// The sign of `row` where the sweep stands.
-    ///
-    /// With values `p` at `from` and `q` at `to`, a row positive at `from`
-    /// and not at `to` is zero at `p / (p − q)`; there another row of
-    /// values `p'` and `q'` is `(p·q' − p'·q) / (p − q)`.
-    fn at(&self, row: &Row<'_>, reached: Reached<'_>, (from, to): (&Corner, &Corner)) -> Sign {
-        match reached {
-            Reached::Start => row.side(from, self.steps),
-            Reached::Zero(zero) if zero.plane().same(row.plane()) => Sign::Zero,
-            Reached::Zero(zero) => sign(
-                self.steps,
-                || {
-                    zero.near_at(from)
-                        .mul(&row.near_at(to))
-                        .sub(&row.near_at(from).mul(&zero.near_at(to)))
-                },
-                || {
-                    zero.exact_at(from)
-                        .mul(&row.exact_at(to))
-                        .sub(&row.exact_at(from).mul(&zero.exact_at(to)))
-                },
-            ),
-        }
-    }
-
-    /// Whether every point of the edge is covered by a region of `among`.
-    fn swept(&self, among: &[u32], edge: (&Corner, &Corner)) -> bool {
-        let mut reached = Reached::Start;
-        // Every step moves strictly on, to the end of another region.
-        loop {
-            let next = among.iter().find_map(|index| {
-                let region = &self.regions[*index as usize];
-                let holds = |row: &Row<'_>| self.at(row, reached, edge) == Sign::Positive;
-                if !region.rows.iter().all(holds) {
-                    return None;
-                }
-                // Where the first of its rows comes to zero, going on.
-                let mut end: Option<&Row<'_>> = None;
-                for row in &region.rows {
-                    if row.side(edge.1, self.steps) == Sign::Positive {
-                        continue;
-                    }
-                    // A row may be zero where the sweep stands or before it
-                    // only if it is not positive there; it is, so its zero
-                    // lies ahead, whatever its sign at the edge's start.
-                    let sooner = end.is_none_or(|end| self.sooner(row, end, edge));
-                    if sooner {
-                        end = Some(row);
-                    }
-                }
-                Some(end)
-            });
-            match next {
-                None => return false,
-                Some(None) => return true,
-                Some(Some(row)) => reached = Reached::Zero(row),
-            }
-        }
-    }
-
-    /// Whether `row` comes to zero before `other` does, both ahead.
-    fn sooner(&self, row: &Row<'_>, other: &Row<'_>, (from, to): (&Corner, &Corner)) -> bool {
-        // `row` is not positive where `other` is zero, or before.
-        sign(
-            self.steps,
-            || {
-                other
-                    .near_at(from)
-                    .mul(&row.near_at(to))
-                    .sub(&row.near_at(from).mul(&other.near_at(to)))
-            },
-            || {
-                other
-                    .exact_at(from)
-                    .mul(&row.exact_at(to))
-                    .sub(&row.exact_at(from).mul(&other.exact_at(to)))
-            },
-        ) == Sign::Negative
-    }
-
-    /// Whether some point inside the cell, whose edges are covered, is
-    /// covered by no region of `among`.
-    ///
-    /// The uncovered points of the cell are closed. An extreme one of them
-    /// lies on no edge; on the borders of regions along one line only, that
-    /// line would be uncovered to both sides of it; so it lies where two
-    /// regions' borders cross. With the rows' values `u` and `v` at the
-    /// cell's corners that is the point of weights `u × v`, inside the cell
-    /// when they share a sign, and a row of values `w` has the sign of
-    /// `(u × v)·w` against theirs there.
-    fn pinned(&self, among: &[u32], cell: &[Corner; 3]) -> bool {
-        let steps = self.steps;
-        let local = |row: &'r Row<'r>| Local::new(row, cell);
-        let regions: Vec<Vec<Local<'_>>> = among
+impl Region<'_> {
+    /// Whether a corner of the triangle lies in the region's shadow, its
+    /// border included.
+    fn holds_corner(&self, corner: usize, steps: &Steps) -> bool {
+        self.rows
             .iter()
-            .map(|index| {
-                self.regions[*index as usize]
-                    .rows
-                    .iter()
-                    .map(local)
-                    .collect()
-            })
-            .collect();
-        let mut borders: Vec<&Local<'_>> = Vec::new();
-        for row in regions.iter().flatten() {
-            if !row.row.covers(cell, steps)
-                && !borders
-                    .iter()
-                    .any(|border| border.row.plane().same(row.row.plane()))
-            {
-                borders.push(row);
-            }
-        }
-        for (index, u) in borders.iter().enumerate() {
-            for v in &borders[index + 1..] {
-                if steps.exhausted() {
-                    // The caller asks again and stops.
-                    return true;
-                }
-                let crossing = Crossing::of(u, v);
-                let Some(inside) = crossing.inside(steps) else {
-                    continue;
-                };
-                let holds = |row: &Local<'_>| {
-                    !row.row.plane().same(u.row.plane())
-                        && !row.row.plane().same(v.row.plane())
-                        && crossing.side(row, steps) == inside
-                };
-                if !regions.iter().any(|rows| rows.iter().all(holds)) {
-                    return true;
-                }
-            }
-        }
-        false
-    }
-
-    /// Covers the triangle's cells, counting them in `cells` and naming the
-    /// blockers used, or `None` when some point is covered by no region or
-    /// the cells run out.
-    fn cover(&self, cells: &mut usize, used: &mut Vec<usize>) -> Result<Option<()>, Refusal> {
-        let root = [
-            Corner::of([1.0, 0.0, 0.0]),
-            Corner::of([0.0, 1.0, 0.0]),
-            Corner::of([0.0, 0.0, 1.0]),
-        ];
-        #[allow(clippy::cast_possible_truncation)]
-        let all: Rc<[u32]> = (0..self.regions.len() as u32).collect();
-        let mut queue = VecDeque::from([(root, 0_u32, all, false)]);
-        while let Some((cell, depth, among, mut covered)) = queue.pop_front() {
-            *cells += 1;
-            if *cells > CELLS {
-                return Ok(None);
-            }
-            if self.steps.exhausted() {
-                return Err(Refusal::Exhausted);
-            }
-            let covering = among
-                .iter()
-                .map(|index| &self.regions[*index as usize])
-                .find(|region| region.rows.iter().all(|row| row.covers(&cell, self.steps)));
-            if let Some(region) = covering {
-                if !used.contains(&region.blocker) {
-                    used.push(region.blocker);
-                }
-                continue;
-            }
-            let among: Rc<[u32]> = among
-                .iter()
-                .copied()
-                .filter(|index| {
-                    let region = &self.regions[*index as usize];
-                    !region.rows.iter().any(|row| row.misses(&cell, self.steps))
-                })
-                .collect();
-            let [a, b, c] = &cell;
-            if depth == 0
-                && [(a, b), (b, c), (c, a)]
-                    .into_iter()
-                    .any(|edge| !self.swept(&among, edge))
-            {
-                return Ok(None);
-            }
-            if !covered && (among.len() <= FEW || depth >= DEEP) {
-                if self.pinned(&among, &cell) {
-                    if self.steps.exhausted() {
-                        return Err(Refusal::Exhausted);
-                    }
-                    return Ok(None);
-                }
-                covered = true;
-            }
-            let (ab, bc, ca) = (a.middle(b, depth), b.middle(c, depth), c.middle(a, depth));
-            if !covered
-                && [(&ab, &bc), (&bc, &ca), (&ca, &ab)]
-                    .into_iter()
-                    .any(|edge| !self.swept(&among, edge))
-            {
-                return Ok(None);
-            }
-            let [a, b, c] = cell;
-            for quarter in [
-                [a, ab.clone(), ca.clone()],
-                [ab.clone(), b, bc.clone()],
-                [ca.clone(), bc.clone(), c],
-                [ab, bc, ca],
-            ] {
-                queue.push_back((quarter, depth + 1, Rc::clone(&among), covered));
-            }
-        }
-        Ok(Some(()))
+            .all(|row| row.corner_side(corner, steps) != Sign::Negative)
     }
 }
 
@@ -1199,30 +789,10 @@ pub(crate) fn line_of_sight(
             return Err(Refusal::Exhausted);
         }
     }
-    let (mut cells, mut used) = (0, Vec::new());
-    let mut open = None;
-    for (index, at) in first.triangles.iter().enumerate() {
-        let Some(regions) = regions(&pieces, *at, steps, &mut used)? else {
-            // Covered whole, in one cell.
-            cells += 1;
-            if cells > CELLS {
-                open = Some(index);
-                break;
-            }
-            continue;
-        };
-        let search = Search {
-            regions: &regions,
-            steps,
-        };
-        if search.cover(&mut cells, &mut used)?.is_none() {
-            open = Some(index);
-            break;
-        }
-    }
-    let Some(open) = open else {
-        used.sort_unstable();
-        return Ok(Sight::Hidden { occluders: used });
+    let mut parts = 0;
+    let open = match hidden(&pieces, &first.triangles, &mut parts, steps)? {
+        Ok(occluders) => return Ok(Sight::Hidden { occluders }),
+        Err(open) => open,
     };
     let mut walls: Vec<&Wall> = Vec::new();
     for blocker in blockers {
@@ -1237,17 +807,102 @@ pub(crate) fn line_of_sight(
         }
     }
     let holds = |through: Point3| corners == 0 || steady(through);
-    witness(eyes[0], (targets, open), &walls, &holds, steps)
+    let mut looking = Looking {
+        eye: eyes[0],
+        walls: &walls,
+        last: None,
+        holds: &holds,
+        steps,
+    };
+    let seen = looking.witness((targets, open))?;
+    if seen != Sight::Undecided {
+        return Ok(seen);
+    }
+    // What the shadows leave is in view, though no point spread hit it.
+    for (index, at) in first.triangles.iter().enumerate().skip(open) {
+        let Ok(regions) = regions(&pieces, *at, steps)? else {
+            continue;
+        };
+        let Some(cut) = cut::cut(regions.iter(), &mut parts, steps)? else {
+            break;
+        };
+        let (t, rays) = &targets[index];
+        let own = Wall::new(rays);
+        for through in cut.middles(*t) {
+            if looking.sees(&own, through)? {
+                return Ok(Sight::Visible {
+                    through,
+                    triangle: index,
+                });
+            }
+        }
+    }
+    Ok(Sight::Undecided)
 }
 
-/// The pieces that may cover some of the target's triangle of corners `at`;
-/// `None` where one covers it all, the first of which joins `used`.
+/// The blockers hiding all of the target's `triangles`, sorted, or the first
+/// triangle not found hidden.
+fn hidden(
+    pieces: &[Sheets<'_>],
+    triangles: &[[usize; 3]],
+    parts: &mut usize,
+    steps: &Steps,
+) -> Result<Result<Vec<usize>, usize>, Refusal> {
+    let mut used = Vec::new();
+    for (index, at) in triangles.iter().enumerate() {
+        let by = match regions(pieces, *at, steps)? {
+            Err(whole) => vec![whole],
+            Ok(regions) => {
+                // A corner out of every shadow is out of all of them together.
+                let bare = (0..3).any(|corner| {
+                    !regions
+                        .iter()
+                        .any(|region| region.holds_corner(corner, steps))
+                });
+                if bare {
+                    return Ok(Err(index));
+                }
+                match hiding(&regions, parts, steps)? {
+                    Some(by) => by,
+                    None => return Ok(Err(index)),
+                }
+            }
+        };
+        used.extend(by);
+    }
+    used.sort_unstable();
+    used.dedup();
+    Ok(Ok(used))
+}
+
+/// The blockers whose shadows leave nothing of a triangle, one alone where
+/// one does; `None` where something is left or the parts run out.
+fn hiding(
+    regions: &[Region<'_>],
+    parts: &mut usize,
+    steps: &Steps,
+) -> Result<Option<Vec<usize>>, Refusal> {
+    let Some(together) = cut::cut(regions.iter(), parts, steps)?.filter(Cut::hides) else {
+        return Ok(None);
+    };
+    if together.used.len() > 1 {
+        for one in &together.used {
+            let own = regions.iter().filter(|region| region.blocker == *one);
+            if cut::cut(own, parts, steps)?.is_some_and(|cut| cut.hides()) {
+                return Ok(Some(vec![*one]));
+            }
+        }
+    }
+    Ok(Some(together.used))
+}
+
+/// The pieces that may hide some of the target's triangle of corners `at`, or
+/// the blocker of the first that hides it all.
 fn regions<'p>(
     pieces: &'p [Sheets<'p>],
     at: [usize; 3],
     steps: &Steps,
-    used: &mut Vec<usize>,
-) -> Result<Option<Vec<Region<'p>>>, Refusal> {
+) -> Result<Result<Vec<Region<'p>>, usize>, Refusal> {
     let mut out = Vec::new();
     'pieces: for piece in pieces {
         steps.count(1);
@@ -1263,69 +918,68 @@ fn regions<'p>(
             rows.push(row);
         }
         if rows.iter().all(|row| row.covers_all(steps)) {
-            if !used.contains(&piece.blocker) {
-                used.push(piece.blocker);
-            }
-            return Ok(None);
+            return Ok(Err(piece.blocker));
         }
         out.push(Region {
             blocker: piece.blocker,
             rows,
         });
     }
-    Ok(Some(out))
+    Ok(Ok(out))
 }
 
-/// The first ray, over the target's triangles from `open` on and the points
-/// spread over each, that meets the triangle before every blocker and
-/// `holds` from every position of the eye.
-fn witness(
+/// What a ray from the measured eye is held to.
+struct Looking<'w> {
     eye: Point3,
-    (targets, open): (&Triangles, usize),
-    walls: &[&Wall],
-    holds: &dyn Fn(Point3) -> bool,
-    steps: &Steps,
-) -> Result<Sight, Refusal> {
-    // Barycentric weights: the centroid first, then a grid inside.
-    let mut weights: Vec<[f64; 3]> = vec![[1.0 / 3.0; 3]];
-    let n = 6_u32;
-    for i in 1..n {
-        for j in 1..n - i {
-            let (u, v) = (f64::from(i) / f64::from(n), f64::from(j) / f64::from(n));
-            weights.push([u, v, 1.0 - u - v]);
+    walls: &'w [&'w Wall],
+    /// The wall that blocked the last ray, which often blocks the next.
+    last: Option<&'w Wall>,
+    /// Whether a ray in view is so from every position of the eye.
+    holds: &'w dyn Fn(Point3) -> bool,
+    steps: &'w Steps,
+}
+
+impl Looking<'_> {
+    /// Whether the ray to `through` meets the target's triangle `own` before
+    /// every blocker, from every position of the eye.
+    fn sees(&mut self, own: &Wall, through: Point3) -> Result<bool, Refusal> {
+        let steps = self.steps;
+        if steps.exhausted() {
+            return Err(Refusal::Exhausted);
+        }
+        if through == self.eye {
+            return Ok(false);
+        }
+        let ray = Ray::new(self.eye, through);
+        if !own.struck(&ray, steps) || self.last.is_some_and(|wall| wall.blocks(&ray, own, steps)) {
+            return Ok(false);
+        }
+        match self.walls.iter().find(|wall| wall.blocks(&ray, own, steps)) {
+            Some(wall) => {
+                self.last = Some(wall);
+                Ok(false)
+            }
+            None => Ok((self.holds)(through)),
         }
     }
-    // The wall that blocked the last ray, which often blocks the next.
-    let mut last: Option<&Wall> = None;
-    for (index, (t, rays)) in targets.iter().enumerate().skip(open) {
-        let [a, b, c] = rays;
-        let own = Wall {
-            edges: [
-                Plane::of_eye(a, b),
-                Plane::of_eye(b, c),
-                Plane::of_eye(c, a),
-            ],
-            plane: Plane::of_face([a, b, c]),
-        };
-        for w in &weights {
-            if steps.exhausted() {
-                return Err(Refusal::Exhausted);
+
+    /// The first ray, over the target's triangles from `open` on and the
+    /// points spread over each, that is in view.
+    fn witness(&mut self, (targets, open): (&Triangles, usize)) -> Result<Sight, Refusal> {
+        // Barycentric weights: the centroid first, then a grid inside.
+        let mut weights: Vec<[f64; 3]> = vec![[1.0 / 3.0; 3]];
+        let n = 6_u32;
+        for i in 1..n {
+            for j in 1..n - i {
+                let (u, v) = (f64::from(i) / f64::from(n), f64::from(j) / f64::from(n));
+                weights.push([u, v, 1.0 - u - v]);
             }
-            let through = t[0] * w[0] + t[1] * w[1] + t[2] * w[2];
-            if through == eye {
-                continue;
-            }
-            let ray = Ray::new(eye, through);
-            if !own.struck(&ray, steps) {
-                continue;
-            }
-            if last.is_some_and(|wall| wall.blocks(&ray, &own, steps)) {
-                continue;
-            }
-            match walls.iter().find(|wall| wall.blocks(&ray, &own, steps)) {
-                Some(wall) => last = Some(wall),
-                None if !holds(through) => {}
-                None => {
+        }
+        for (index, (t, rays)) in targets.iter().enumerate().skip(open) {
+            let own = Wall::new(rays);
+            for w in &weights {
+                let through = t[0] * w[0] + t[1] * w[1] + t[2] * w[2];
+                if self.sees(&own, through)? {
                     return Ok(Sight::Visible {
                         through,
                         triangle: index,
@@ -1333,11 +987,22 @@ fn witness(
                 }
             }
         }
+        Ok(Sight::Undecided)
     }
-    Ok(Sight::Undecided)
 }
 
 impl Wall {
+    fn new([a, b, c]: &[Rc<Ray>; 3]) -> Self {
+        Self {
+            edges: [
+                Plane::of_eye(a, b),
+                Plane::of_eye(b, c),
+                Plane::of_eye(c, a),
+            ],
+            plane: Plane::of_face([a, b, c]),
+        }
+    }
+
     /// The side of its edges' planes the wall lies on: zero where the eye
     /// lies on the wall's own plane.
     fn turn(&self, steps: &Steps) -> Sign {

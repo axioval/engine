@@ -1532,18 +1532,22 @@ Answers are cached per derivation and subject, so counting per space measures
 each component once.
 
 `AxiolidSightService` answers lines of sight with the two arguments of the
-kernel's certified `line_of_sight` (axiolid-inspect 0.3.1), searched by the
-adapter itself (`sight::view`) with less work and a stricter test of what
-stands behind a convex blocker (see [Lines of sight](./performance.md#lines-of-sight-and-exit-separations)). A visible answer is one ray, checked
+kernel's certified `line_of_sight` (axiolid-inspect 0.3.11), searched by the
+adapter itself (`sight::view`) in counted work (see [Lines of sight](./performance.md#lines-of-sight-and-exit-separations)). A visible answer is one ray, checked
 with exact predicates, that crosses a target triangle before any blocker
-triangle. A hidden answer covers every ray to the target by single blocker
-pieces: a triangle, two coplanar triangles of one mesh forming a convex
-quadrilateral (a wall face), or a whole closed convex blocker (a column). A
-target covered only where two separate blocker meshes meet stays undecided.
+triangle. A hidden answer cuts the shadow of every blocker piece from the
+target, exactly, until nothing with area is left: a triangle, two coplanar
+triangles of one mesh forming a convex quadrilateral (a wall face), or a
+whole closed convex blocker (a column). So blockers hide a target together,
+and the answer names those whose shadows took something, or one alone where
+one hides a target triangle by itself
+([#555](https://github.com/axioval/engine/issues/555)).
 An eye known only within a bound (`SightRequest::with_eye_within`) is
 looked from at the corners of a square around its positions: the eyes a convex
-piece hides a point from form a convex set, so a cell one piece covers from
-all four corners is hidden from every position between them; a target in view
+piece hides a point from form a convex set, so what one piece hides from
+all four corners is hidden from every position between them. What lies
+behind the seam of two blockers is hidden by the one from some positions and
+by the other from others, which this does not prove, so it stays undecided. A target in view
 from the measured eye is in view from all where no blocker comes within the
 bound of the ray.
 The distance to the target is the least distance from the eye to its

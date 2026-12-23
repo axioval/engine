@@ -8,8 +8,8 @@
 //! names a witness: a point of the target the straight segment from the eye
 //! reaches before it meets any blocker. **Hidden** names the occluders that
 //! together cover every ray from the eye to the target. **Undecided** is
-//! neither, never a guess: a target only grazed, or covered only where
-//! several blockers meet.
+//! neither, never a guess: a target seen edge-on, flush with a blocker, or
+//! in view only by a sliver.
 //!
 //! Blockers are the request's (the rule's selection), never the host's: an
 //! answer naming an occluder the request did not send is refused.

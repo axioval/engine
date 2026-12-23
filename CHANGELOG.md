@@ -298,6 +298,13 @@ All notable changes are documented here. This project follows Semantic Versionin
   of the next. The reference its template is held to judges gaps and widths
   within that rounding too, which made its generated test fail now and then
   ([#553](https://github.com/axioval/engine/issues/553)).
+- `component-visibility` finds a target hidden by several blockers together,
+  such as two walls standing end to end; it was left undecided. A finding
+  names the first three blockers (`1 hidden by …`). A target in view only by a strip no spread point hits is seen by
+  the middle of what the blockers leave. The same holds for the sight
+  distance along an alignment. An eye known only within a bound still needs
+  one blocker face or solid for every part of the target
+  ([#555](https://github.com/axioval/engine/issues/555)).
 - `unique-value` no longer reads a value known only within bounds by its text:
   two objects both measured to 2.9 to 3.1 m were duplicates, and overlapping
   bounds distinct. Bounds lying apart are distinct; else the objects are not

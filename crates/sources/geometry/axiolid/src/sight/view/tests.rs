@@ -256,18 +256,48 @@ struct Found {
     visible: usize,
     hidden: usize,
     undecided: usize,
-    /// Of the undecided, those the kernel decides: hidden by several blockers
-    /// together, or in view by a strip no ray tried finds.
-    left_open: usize,
+    /// Of the undecided, those the kernel hides: a target face lying in a
+    /// blocker's own face, which it takes as blocked and this search leaves
+    /// open.
+    flush: usize,
+    /// Those one of the two sees and the other leaves undecided: a sliver
+    /// whose middle rounds into it for the one and out of it for the other.
+    thin: usize,
+    /// Of the targets in view, those a sampled ray reaches too.
+    reached: usize,
+    /// Wrong answers: a target found hidden that a sampled ray reaches, and
+    /// one left undecided that one does.
+    hidden_reached: usize,
+    undecided_reached: usize,
+}
+
+/// Whether some triangle of `target` lies in the plane of a blocker's.
+fn flush(target: &TriMesh, blockers: &[TriMesh]) -> bool {
+    let faces = |mesh: &TriMesh| -> Vec<[Point3; 3]> {
+        mesh.indices
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|corners| corners.map(|index| mesh.positions[index as usize]))
+            .collect()
+    };
+    let walls: Vec<_> = blockers.iter().flat_map(faces).collect();
+    faces(target).iter().any(|own| {
+        walls.iter().any(|[a, b, c]| {
+            let normal = (*b - *a).cross(*c - *a).normalize();
+            own.iter().all(|at| (*at - *a).dot(normal).abs() < 1e-6)
+        })
+    })
 }
 
 /// Holds `scenes` scenes to what is known of them without this search:
 ///
-/// - what the kernel sees is in view, by its witness, which it checks
-///   exactly: this search finds the same one, and nothing the kernel does not;
-/// - no sampled ray reaches a target found hidden, and the kernel, which
-///   cuts the blockers' shadows from the target exactly since
-///   axiolid-inspect 0.3.11 (axiolid/kernel#516, #518), sees none of it.
+/// - the kernel, which cuts the shadow of every blocker triangle from the
+///   target since axiolid-inspect 0.3.11 (axiolid/kernel#516, #518), sees
+///   what this search sees and hides what it hides, but for a target flush
+///   with a blocker or in view only by a sliver, which one of the two may
+///   leave undecided;
+/// - no sampled ray reaches a target found hidden or left undecided.
 ///
 /// The kernel may cut the target into `cells` parts.
 fn hold(seed: u64, scenes: usize, cells: usize) -> Found {
@@ -278,47 +308,71 @@ fn hold(seed: u64, scenes: usize, cells: usize) -> Found {
         let ours = seen(eye, &target, &blockers, &Steps::new(u64::MAX));
         let meshes: Vec<&TriMesh> = blockers.iter().collect();
         let kernel = line_of_sight_within(eye, &target, &meshes, cells).unwrap();
-        let place = format!("scene {index} of {seed:#x}");
+        let place = format!("scene {index} of {seed:#x}: {ours:?}, kernel {kernel:?}");
+        let rays = usize::from(sampled(eye, &target, &blockers) > 0);
         match &ours {
             Sight::Visible { .. } => {
-                assert_eq!(kernel, ours, "{place}");
+                assert!(!matches!(kernel, Sight::Hidden { .. }), "{place}");
+                found.thin += usize::from(kernel == Sight::Undecided);
                 found.visible += 1;
+                found.reached += rays;
             }
             Sight::Hidden { occluders } => {
                 assert!(!occluders.is_empty(), "{place}");
-                assert_eq!(sampled(eye, &target, &blockers), 0, "{place}");
-                assert!(!matches!(kernel, Sight::Visible { .. }), "{place}");
+                assert!(matches!(kernel, Sight::Hidden { .. }), "{place}");
                 found.hidden += 1;
+                found.hidden_reached += rays;
             }
             _ => {
                 found.undecided += 1;
-                found.left_open += usize::from(kernel != Sight::Undecided);
+                found.undecided_reached += rays;
+                match kernel {
+                    Sight::Visible { .. } => found.thin += 1,
+                    Sight::Hidden { .. } => {
+                        assert!(flush(&target, &blockers), "{place}");
+                        found.flush += 1;
+                    }
+                    _ => {}
+                }
             }
         }
     }
+    assert_eq!(
+        (found.hidden_reached, found.undecided_reached),
+        (0, 0),
+        "{found:?} of {seed:#x}"
+    );
     found
 }
 
 #[test]
 fn invented_scenes_are_seen_as_they_are() {
     let found = hold(0x515, 300, 3_000);
-    println!("{found:?}");
     assert!(
-        found.visible > 20 && found.hidden > 20 && (10..30).contains(&found.undecided),
+        found.visible > 20 && found.hidden > 20 && (1..6).contains(&found.undecided),
         "{found:?}"
     );
 }
 
-/// The long sweep, with more cells for the kernel.
+/// The long sweep: 20 runs of 1,000 scenes. Their seeds are drawn, not
+/// counted up: the generator's state advances by a constant, so evenly spaced
+/// seeds may give one stream, shifted.
 #[test]
 #[ignore = "takes minutes; run by hand when the search changes"]
 fn many_invented_scenes_are_seen_as_they_are() {
-    let found = hold(0x0515_0515, 20_000, 3_000);
-    println!("{found:?}");
-    assert!(
-        found.visible > 1_000 && found.hidden > 1_000 && found.undecided > 1_000,
-        "{found:?}"
-    );
+    let mut seeds = Random(0x0515_0515);
+    let runs: Vec<_> = (0..20)
+        .map(|_| seeds.next())
+        .map(|seed| std::thread::spawn(move || hold(seed, 1_000, 3_000)))
+        .collect();
+    for run in runs {
+        let found = run.join().expect("no wrong answer");
+        println!("{found:?}");
+        assert!(
+            found.visible > 200 && found.hidden > 200 && found.undecided < 40,
+            "{found:?}"
+        );
+    }
 }
 
 /// Where the segment from `eye` to `corner` stands to the box from `low` to
@@ -423,8 +477,9 @@ fn a_box_hides_another_exactly_when_it_shadows_all_its_corners() {
 
 /// The scene of axiolid/kernel#518: a near wall leaves a strip 0.01 wide of a
 /// plate in view, and a column stands behind the plate. 0.3.10 calls the
-/// plate hidden by the column. No ray tried finds the strip, so it is
-/// undecided here, never hidden; with a wider strip it is seen.
+/// plate hidden by the column. No point spread over the plate finds the
+/// strip, nor does a sampled ray; the middle of what the wall's shadow leaves
+/// does.
 #[test]
 fn a_column_behind_a_plate_does_not_hide_the_strip_in_view() {
     let laid = Place {
@@ -441,16 +496,16 @@ fn a_column_behind_a_plate_does_not_hide_the_strip_in_view() {
         vec![0, 1, 2, 0, 2, 3],
     );
     let column = extrusions(laid, &[(rectangle([4.0, 6.0], [1.0, 3.0]), [-1.0, 1.0])]);
-    for (strip, in_view) in [(0.01, false), (0.1, true)] {
+    for (strip, sampled_too) in [(0.01, false), (0.1, true)] {
         // The wall's front edge, at 0.45 of the plate's distance, hides the
         // plate up to the strip.
         let end = 0.45 * (1.25 - strip);
         let near = extrusions(laid, &[(rectangle([0.9, 1.0], [-1.0, end]), [-1.0, 1.0])]);
         let blockers = [near, column.clone()];
         let answer = seen(eye, &plate, &blockers, &Steps::new(u64::MAX));
-        assert!(!matches!(answer, Sight::Hidden { .. }), "{strip}");
-        assert_eq!(matches!(answer, Sight::Visible { .. }), in_view, "{strip}");
-        assert_eq!(sampled(eye, &plate, &blockers) > 0, in_view, "{strip}");
+        assert!(matches!(answer, Sight::Visible { .. }), "{strip}");
+        let rays = sampled(eye, &plate, &blockers);
+        assert_eq!(rays > 0, sampled_too, "{strip}");
     }
 }
 
@@ -473,17 +528,104 @@ fn a_box_behind_the_target_does_not_hide_it() {
         Sight::Visible { .. }
     ));
     assert!(sampled(eye, &target, std::slice::from_ref(&behind)) > 0);
-    // All but a sliver of the target hidden by a wall before it: no ray tried
-    // finds the sliver, and the box behind does not cover it.
+    // All but a sliver of the target hidden by a wall before it: the sliver
+    // is in view, for the box behind does not cover it.
     let most = extrusions(
         place,
         &[(rectangle([-1.0, -0.266], [-3.0, -2.8]), [0.0, 3.0])],
     );
-    assert_eq!(look(&[behind.clone(), most]), Sight::Undecided);
+    assert!(matches!(
+        look(&[behind.clone(), most]),
+        Sight::Visible { .. }
+    ));
     assert_eq!(
         look(&[behind, before]),
         Sight::Hidden { occluders: vec![1] }
     );
+}
+
+/// Two walls end to end hide what stands behind their seam together, both
+/// named, at any turn and place; a hair apart they do not, and one that hides
+/// it alone is named alone (#555). For an eye known only within a bound one
+/// wall has to hide each part from all its positions.
+#[test]
+fn walls_end_to_end_hide_a_target_together() {
+    let steps = Steps::new(u64::MAX);
+    for turn in [(1.0, 0.0), (0.6, 0.8), (0.0, 1.0)] {
+        for far in [0.0, 1_000.0, 450_000.0] {
+            let place = Place {
+                turn,
+                shift: [far, -far, 0.0],
+            };
+            let wall = |x: f64, y: [f64; 2]| {
+                extrusions(place, &[(rectangle([x, x + 0.25], y), [0.0, 3.0])])
+            };
+            let eye = place.at([0.0, 0.125, 1.5]);
+            let target = extrusions(place, &[(rectangle([6.0, 6.125], [-1.0, 1.0]), [0.0, 2.0])]);
+            let hidden = |by: Vec<usize>| Sight::Hidden { occluders: by };
+            let pair = [wall(2.0, [-4.0, 0.0]), wall(2.0, [0.0, 4.0])];
+            assert_eq!(seen(eye, &target, &pair, &steps), hidden(vec![0, 1]));
+            let within = |radius: f64, blockers: &[TriMesh]| {
+                let eyes = eyes_within(eye, radius);
+                let blockers: Vec<Seen> = blockers
+                    .iter()
+                    .map(|mesh| {
+                        let from = |eye: &Point3| Blocker::new(*eye, mesh, &steps).unwrap();
+                        Rc::new(eyes.iter().map(from).collect())
+                    })
+                    .collect();
+                line_of_sight(&eyes, &target, &blockers, &|_| true, &steps).unwrap()
+            };
+            // Behind the seam no one wall hides it from every eye.
+            assert_eq!(within(0.05, &pair), Sight::Undecided);
+            assert_eq!(within(0.05, &pair[..1]), within(0.0, &pair[..1]));
+            // A slit of 2 mm straight ahead of the eye.
+            let apart = [wall(2.0, [-4.0, 0.124]), wall(2.0, [0.126, 4.0])];
+            assert!(matches!(
+                seen(eye, &target, &apart, &steps),
+                Sight::Visible { .. }
+            ));
+            // Through it, every eye sees some of the target, though none sees
+            // what another does.
+            assert_ne!(within(0.05, &apart), hidden(vec![0, 1]));
+            let [left, right] = pair;
+            let three = [wall(4.0, [-4.0, 4.0]), left, right];
+            assert_eq!(seen(eye, &target, &three, &steps), hidden(vec![0]));
+            assert_eq!(within(0.05, &three), hidden(vec![0]));
+        }
+    }
+}
+
+/// A target whose face lies in a blocker's own face, let into a wall flush
+/// with it, is undecided: a ray reaches both at one point, neither before the
+/// other, so "in view" and "hidden" would both be a guess about which of two
+/// coinciding faces shows. The kernel lets the blocker win such a tie and
+/// calls the target hidden, by its stated rule that touching blocks. Standing
+/// a hair proud of the wall the target is in view, and a hair behind its face
+/// it is hidden.
+#[test]
+fn a_target_flush_with_a_blockers_face_is_left_undecided() {
+    let place = Place {
+        turn: (1.0, 0.0),
+        shift: [0.0; 3],
+    };
+    let eye = place.at([-0.25, -0.5, 1.6]);
+    let wall = [extrusions(
+        place,
+        &[(rectangle([7.0, 7.25], [-6.0, 6.0]), [0.0, 3.0])],
+    )];
+    let at = |x: f64| {
+        let target = extrusions(place, &[(rectangle([x, 7.125], [0.25, 2.5]), [1.0, 2.5])]);
+        let kernel = line_of_sight_within(eye, &target, &[&wall[0]], 3_000).unwrap();
+        (seen(eye, &target, &wall, &Steps::new(u64::MAX)), kernel)
+    };
+    let hidden = Sight::Hidden { occluders: vec![0] };
+    assert_eq!(at(7.0), (Sight::Undecided, hidden.clone()));
+    let hair = 1.0 / 1024.0;
+    assert_eq!(at(7.0 + hair), (hidden.clone(), hidden));
+    let (ours, kernel) = at(7.0 - hair);
+    assert!(matches!(ours, Sight::Visible { .. }));
+    assert_eq!(ours, kernel);
 }
 
 /// The square holds every position within the bound, its rounding too.

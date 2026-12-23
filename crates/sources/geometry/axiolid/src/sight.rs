@@ -3,13 +3,14 @@
 //! ADR 0004: this module proves what is in view; how many targets must be,
 //! and from where, is a rule's decision.
 //!
-//! The kernel's `line_of_sight` decides each question exactly. A **visible**
-//! answer is one ray, checked with exact predicates, that crosses a target
-//! triangle before any blocker triangle. A **hidden** answer covers every
-//! ray to the target by single blocker pieces: a triangle, two coplanar
+//! Each question is decided exactly (`view`). A **visible** answer is one
+//! ray, checked with exact predicates, that crosses a target triangle before
+//! any blocker triangle. A **hidden** answer cuts the shadows of all blocker
+//! pieces from the target until nothing is left: a triangle, two coplanar
 //! triangles of one mesh forming a convex quadrilateral (a wall face), or a
-//! whole closed convex blocker (a column). A target covered only where two
-//! separate blockers meet stays **undecided**; the kernel never guesses.
+//! whole closed convex blocker (a column). Several blockers hide a target
+//! together, all of them named (#555). What neither proves stays
+//! **undecided**, never guessed.
 //!
 //! Only exact meshes are looked at: a tessellated target or blocker could
 //! be seen, or see past, where its mesh says otherwise, so the request

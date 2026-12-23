@@ -232,6 +232,7 @@ mod local_frame;
 mod model_data;
 mod outer_bound;
 mod proof;
+mod sliver;
 mod timings;
 mod warped;
 
@@ -2437,8 +2438,10 @@ type Extent = ([f64; 3], [f64; 3]);
 /// misses keeps its body. Where that cannot be decided the opening is
 /// subtracted too (#562): what it voids is what of the part lies in it,
 /// however little, so the part less the opening is the body either way, with
-/// the deviation the compiler certifies for it. A part it cannot be
-/// subtracted from, or which lies wholly within the opening, is unmeasured
+/// the deviation the compiler certifies for it. Where the compiler cannot
+/// and it takes only slivers off a part, the part stands for itself cut
+/// within the deviation shown ([`sliver`], #575). A part it cannot be
+/// subtracted from otherwise, or which lies wholly within the opening, is unmeasured
 /// naming the opening, and so is every whole it is a part of; a whole one of whose openings has no body to decide with is
 /// unmeasured naming it. An opening the file states is already applied
 /// (`Reference` only, as for hosts) is taken as applied to the whole.
@@ -2449,6 +2452,8 @@ struct WholeOpenings {
     /// Why it is undecided whether openings among [`Self::cut`] cut a part,
     /// told where they cannot be subtracted from it.
     undecided: BTreeMap<ObjectId, Vec<String>>,
+    /// The voids of the openings decided.
+    voids: BTreeMap<ObjectId, (axiolid_mesh::TriMesh, Fit)>,
     /// Parts left unmeasured by a whole's opening, with the reason and
     /// the box their uncut body gives.
     unmeasured_parts: BTreeMap<ObjectId, (String, Option<Extent>)>,
@@ -2611,7 +2616,35 @@ impl WholeOpenings {
                 }
             }
         }
+        self.voids.insert(id.clone(), (void, fit));
         self.decided.push((whole.clone(), id, cut));
+    }
+
+    /// Whether `openings` take only slivers off `part`'s body, which then
+    /// stands for the body cut within the deviation shown ([`sliver`]).
+    fn slivers(
+        &self,
+        part: &ObjectId,
+        openings: &[ObjectId],
+        bodies: &mut BTreeMap<ObjectId, Body>,
+    ) -> bool {
+        let voids: Option<Vec<_>> = openings
+            .iter()
+            .map(|opening| self.voids.get(opening).map(|(void, fit)| (void, *fit)))
+            .collect();
+        let (Some(voids), Some(body)) = (voids, bodies.get_mut(part)) else {
+            return false;
+        };
+        let Some(deviation) = sliver::within(&body.mesh, body.fit, &voids) else {
+            return false;
+        };
+        // What was built of the part uncut is none of the body cut, but
+        // nothing taken off raises its top or lowers its bottom: a floor cut
+        // so still ends where it did, not its deviation higher.
+        body.height = sliver::height(&body.mesh, body.fit, body.height);
+        body.fit = Fit::Within(deviation);
+        body.boundary = None;
+        true
     }
 
     /// Re-meshes each part cut by a whole's opening with those openings
@@ -2669,6 +2702,11 @@ impl WholeOpenings {
                     done.insert(part.clone(), ids);
                 }
                 Ok(None) => {}
+                // Taking off slivers no thicker than it can be declared off,
+                // it is the part cut as it stands (#575).
+                Err(_) if self.slivers(part, &ids, bodies) => {
+                    done.insert(part.clone(), ids);
+                }
                 Err(error) => {
                     let reason = match self.undecided.get(part) {
                         Some(why) => message!(

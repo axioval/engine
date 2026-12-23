@@ -2772,6 +2772,82 @@ fn with_geometry_a_wholes_opening_is_subtracted_where_its_cut_is_undecided() {
     assert_eq!(parts, [&json!("#19"), &json!("#29")], "{geometry:#}");
 }
 
+/// Layers that end at the doorway already, a tenth of a millimetre past the
+/// jamb of the opening their wall states, whose bottom face is warped and
+/// flush with theirs, so it cannot be subtracted: they stand for themselves
+/// cut, within that tenth, and the wall is measured (#575). An opening a
+/// millimetre and a half into them is no sliver, and leaves them unmeasured.
+#[test]
+fn with_geometry_a_wholes_opening_taking_only_slivers_leaves_its_parts_measured() {
+    let case = Case::new("geometry-whole-opening-sliver");
+    let model = |jamb: f64| {
+        let mut corners = box_corners([jamb, -0.2, 0.0], [2.5, 0.2, 2.1]);
+        corners[1][2] += 2e-6;
+        let opening = format!(
+            "{};\n{}#299=IFCDIRECTION((0.,0.,1.))",
+            DOOR_OPENING.replace("#32,#38", "#3,#229"),
+            faceted_shape(200, &corners),
+        );
+        [
+            (
+                "#13=IFCCARTESIANPOINT((2.00,",
+                "#13=IFCCARTESIANPOINT((0.75,",
+            ),
+            (
+                "#23=IFCCARTESIANPOINT((2.00,",
+                "#23=IFCCARTESIANPOINT((0.75,",
+            ),
+            ("#14,4.00,", "#14,1.50,"),
+            ("#24,4.00,", "#24,1.50,"),
+            (
+                "#53=IFCCARTESIANPOINT((3.50,",
+                "#53=IFCCARTESIANPOINT((1.00,",
+            ),
+        ]
+        .iter()
+        .fold(
+            voided_layered_wall(false, &opening),
+            |model, (written, instead)| {
+                assert_eq!(model.matches(written).count(), 1, "{written}");
+                model.replace(written, instead)
+            },
+        )
+    };
+    let (output, found, result) = element_clashes(&case, &model(1.4999));
+    assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
+    let geometry = &result["geometry"];
+    assert_eq!(geometry["unmeasured"], json!([]), "{geometry:#}");
+    assert_eq!(
+        found,
+        pairs(&[("#100", "#59"), ("#19", "#59"), ("#29", "#59")]),
+        "{result:#}"
+    );
+    let parts: Vec<&Value> = geometry["whole_openings"][0]["subtracted_from"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|part| &part["local_id"])
+        .collect();
+    assert_eq!(parts, [&json!("#19"), &json!("#29")], "{geometry:#}");
+    // The tenth of a millimetre, and the micrometre the warp leaves open.
+    let findings = result["report"]["findings"].as_array().unwrap();
+    let declared = findings
+        .iter()
+        .flat_map(|finding| finding["evidence"].as_array().unwrap())
+        .filter_map(|evidence| evidence["witness"]["point_a"]["deviation_metres"].as_f64())
+        .fold(0.0, f64::max);
+    assert!((1.01e-4..1.02e-4).contains(&declared), "{declared}");
+
+    let (_, _, result) = element_clashes(&case, &model(1.4985));
+    let unmeasured: Vec<&str> = result["geometry"]["unmeasured"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["object"]["local_id"].as_str().unwrap())
+        .collect();
+    assert_eq!(unmeasured, ["#100", "#19", "#29"], "{result:#}");
+}
+
 /// A Reference View wall whose layers already carry the hole is unchanged:
 /// the whole's opening, `Body` or `Reference` only, cuts none of their
 /// material, so nothing is subtracted, and the pipe through the door

@@ -351,6 +351,13 @@ All notable changes are documented here. This project follows Semantic Versionin
   triangulated body no longer runs out of its memory budget for its own
   footprint or its overlap with another
   ([#573](https://github.com/axioval/engine/issues/573)).
+- A layer whose doorway is already cut a fraction of a millimetre off the
+  opening its wall states is measured where that opening cannot be subtracted
+  from it: every point the two may share is shown to lie within a stated
+  distance both of the outside and of material that stays, which is the
+  layer's deviation, at most 1 mm. A sheet of overlap inside a layer, a needle
+  or a fin taken whole stays unmeasured
+  ([#575](https://github.com/axioval/engine/issues/575)).
 - `slab-contact` says that the rounding of the bodies' coordinates leaves a
   share near its minimum open, with the share's bounds, where it named a
   counterpart selection undecided for 0 objects and printed the share and the

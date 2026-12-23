@@ -1833,9 +1833,17 @@ little, so the part less the opening is the part's body either way, with the
 deviation certified for it. The part is meshed again, net of its own
 openings, less the opening's `Body` lowered by its own placement (in world
 coordinates), each solid of the one less each solid of the other, and the
-whole is composed from the parts so cut. A part that lies wholly within the
-opening, or that the compiler cannot cut (an opening flush with a face
-warped by more than the 10 µm, say) is unmeasured with a reason naming the
+whole is composed from the parts so cut. A part the compiler cannot cut (an
+opening flush with a warped face, say) stands for itself cut where the opening
+takes only slivers off it (#575): every point the two may share has, within a
+distance `d`, one surely outside the part and one of material the opening
+surely leaves. The part's surface and that of the part cut then lie within `d`
+of each other, and it is measured as a tessellated body is, with that and its
+own deviation. No more than 1 mm is taken, the chord error a curved body may be
+meshed with, and a small shared volume is never enough: a thin sheet of overlap
+inside the part, a needle reaching in, or a fin the opening swallows whole has
+no such `d`. A part that lies wholly within the opening, or that can neither be
+cut nor declared so, is unmeasured with a reason naming the
 opening and the whole, and why it was undecided whether it cuts, and the
 whole with it, naming the part. A whole one of whose openings has no body to
 compare (`no body representation`, say) is unmeasured as `no body

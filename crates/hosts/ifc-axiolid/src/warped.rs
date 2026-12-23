@@ -131,7 +131,8 @@ enum Solid {
 
 /// A convex piece of space with the directions that may separate it from
 /// another.
-struct Convex {
+#[derive(Clone)]
+pub(super) struct Convex {
     shape: Polytope,
     corners: Vec<Point>,
     extent: Extent,
@@ -139,16 +140,16 @@ struct Convex {
     edges: Vec<Point>,
 }
 
-fn unit(vector: Point) -> Option<Point> {
+pub(super) fn unit(vector: Point) -> Option<Point> {
     let length = dot(vector, vector).sqrt();
     (length.is_finite() && length > 0.0).then(|| vector.map(|value| value / length))
 }
 
-fn add(a: Point, b: Point, times: f64) -> Point {
+pub(super) fn add(a: Point, b: Point, times: f64) -> Point {
     std::array::from_fn(|axis| a[axis] + times * b[axis])
 }
 
-fn extent(points: &[Point]) -> Extent {
+pub(super) fn extent(points: &[Point]) -> Extent {
     points.iter().fold(
         ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]),
         |(low, high), point| {
@@ -161,7 +162,7 @@ fn extent(points: &[Point]) -> Extent {
 }
 
 /// Whether two boxes lie further than `gap` apart along some axis.
-fn apart(a: &Extent, b: &Extent, gap: f64) -> bool {
+pub(super) fn apart(a: &Extent, b: &Extent, gap: f64) -> bool {
     (0..3).any(|axis| a.1[axis] + gap < b.0[axis] || b.1[axis] + gap < a.0[axis])
 }
 
@@ -189,7 +190,7 @@ fn span(points: &[Point], axis: Point) -> (f64, f64) {
 }
 
 impl Convex {
-    fn new(shape: Polytope) -> Self {
+    pub(super) fn new(shape: Polytope) -> Self {
         let corners = shape.corners();
         let (mut normals, mut edges) = (Vec::new(), Vec::new());
         for ((normal, _), ring) in &shape.faces {
@@ -207,16 +208,34 @@ impl Convex {
         }
     }
 
+    pub(super) fn shape(&self) -> &Polytope {
+        &self.shape
+    }
+
+    pub(super) fn corners(&self) -> &[Point] {
+        &self.corners
+    }
+
+    pub(super) fn extent(&self) -> &Extent {
+        &self.extent
+    }
+
     /// Whether, shifted by `shift`, it overlaps the convex hull of `points`
-    /// by more than [`GRAZE`] along every direction that may part them:
-    /// `faces` and `edges` are the hull's own. Any direction that parts
-    /// them proves they are apart, so leaving one out errs to overlap.
-    fn meets(&self, shift: Point, points: &[Point], faces: &[Point], edges: &[Point]) -> bool {
+    /// by more than `touch` along every direction that may part them, or
+    /// lies less than `-touch` from it where that is negative: `faces` and
+    /// `edges` are the hull's own. Any direction that parts them proves they
+    /// are apart, so leaving one out errs to overlap.
+    fn meets(
+        &self,
+        shift: Point,
+        (points, faces, edges): (&[Point], &[Point], &[Point]),
+        touch: f64,
+    ) -> bool {
         let parted = |axis: Point| {
             let (low, high) = span(&self.corners, axis);
             let by = dot(shift, axis);
             let (other_low, other_high) = span(points, axis);
-            (high + by - other_low).min(other_high - low - by) <= GRAZE
+            (high + by - other_low).min(other_high - low - by) <= touch
         };
         if self.normals.iter().chain(faces).any(|axis| parted(*axis)) {
             return false;
@@ -229,6 +248,15 @@ impl Convex {
     }
 
     fn meets_triangle(&self, shift: Point, triangle: &Triangle) -> bool {
+        self.reaches_triangle(shift, triangle, GRAZE)
+    }
+
+    /// Whether, shifted, it may lie within `gap` of the triangle.
+    pub(super) fn near_triangle(&self, shift: Point, triangle: &Triangle, gap: f64) -> bool {
+        self.reaches_triangle(shift, triangle, -gap)
+    }
+
+    fn reaches_triangle(&self, shift: Point, triangle: &Triangle, touch: f64) -> bool {
         let [a, b, c] = *triangle;
         let sides = [sub(b, a), sub(c, b), sub(a, c)];
         let Some(normal) = unit(cross(sides[0], sides[1])) else {
@@ -237,14 +265,14 @@ impl Convex {
         };
         let mut faces = vec![normal];
         faces.extend(sides.iter().filter_map(|side| unit(cross(*side, normal))));
-        self.meets(shift, triangle, &faces, &sides)
+        self.meets(shift, (triangle, &faces, &sides), touch)
     }
 
-    fn meets_convex(&self, shift: Point, other: &Self) -> bool {
-        self.meets(shift, &other.corners, &other.normals, &other.edges)
+    pub(super) fn meets_convex(&self, shift: Point, other: &Self) -> bool {
+        self.meets(shift, (&other.corners, &other.normals, &other.edges), GRAZE)
     }
 
-    fn middle(&self) -> Point {
+    pub(super) fn middle(&self) -> Point {
         mean(&self.corners)
     }
 }
@@ -770,7 +798,7 @@ fn either(one: Option<bool>, other: impl FnOnce() -> Option<bool>) -> Option<boo
 }
 
 impl Convex {
-    fn point(at: Point) -> Self {
+    pub(super) fn point(at: Point) -> Self {
         Self {
             shape: Polytope { faces: Vec::new() },
             corners: vec![at],
@@ -781,7 +809,7 @@ impl Convex {
     }
 
     /// Its halves across its longest side.
-    fn halved(&self) -> Option<(Polytope, Polytope)> {
+    pub(super) fn halved(&self) -> Option<(Polytope, Polytope)> {
         let longest = self
             .shape
             .faces
@@ -852,7 +880,7 @@ fn shifts(slab: &Slab, guides: &[Guide], most: f64) -> Vec<(f64, Point)> {
 
 /// The shortest vector whose product with each normal is the number beside
 /// it; `None` where the normals are close to dependent.
-fn least(rows: &[(Point, f64)]) -> Option<Point> {
+pub(super) fn least(rows: &[(Point, f64)]) -> Option<Point> {
     // Gram-Schmidt: the part of each normal across those before it, and
     // what of its number they do not give yet.
     let mut shift = [0.0; 3];

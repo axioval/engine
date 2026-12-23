@@ -1508,26 +1508,73 @@ a slab (road), an air terminal (HVAC) or the column.
 | building structural (IFC4x3) | 1.44 s | 0.72 s (50%) | 77 of 260 | 1.38 / 1.22 s |
 
 The road is the largest public model. What an edit leaves to do is judging
-every rule (0.05 to 0.7 s here), the pairs and rooms the moved object takes part in, and
-what looks at every body (metric routing, facades, unallocated regions)
+every rule (0.05 to 0.7 s here), the pairs and rooms the moved object takes
+part in, and what looks at every body (metric routing, facades, unallocated regions)
 or is not covered (derived relationships). A change that moves no body, a
 property or a storey's name, measures nothing covered again. An object added
 or deleted measures its own pairs and the rooms it stands at
 ([#549](https://github.com/axioval/engine/issues/549)).
 
-On a house of 1,100 objects, after moving one wall, the clash rules
-(`clashes`) take 0.96 s instead of 47.6 s (2%), measuring 5 of 1,001 requests
-again (one run), and the space rules (`spaces`) 5.6 s instead of 38.6 s (14%),
-39 of 206 (the lesser of two runs). An added or deleted object was counted on
-the generated building only, not timed.
+### One wall added or deleted, by stage
+
+Requests measured again on a house of 1,100 objects after one wall was added
+(a copy 1 m beside its original) or deleted, by ruleset. Each report is
+the bytes of a check in full.
+
+| Rules | Asked | [#409](https://github.com/axioval/engine/issues/409) | Lists of obstacles | More services | Boundary gaps |
+|---|---:|---:|---:|---:|---:|
+| clashes | 1,012 / 990 | 5 / 0 | 5 / 0 | 5 / 0 | 5 / 0 |
+| coverage | 366 / 354 | | | | 5 / 0 |
+| floors | 707 / 707 | 474 / 474 | 50 / 48 | 50 / 48 | 50 / 48 |
+| spaces | 206 / 206 | 138 / 138 of 172 | 138 / 138 of 172 | 55 / 55 | 46 / 46 |
+| proximity | 11,741 / 11,418 | 221 / 62 | 229 / 70 | 229 / 70 | 229 / 70 |
+| spans | 6,071 / 5,823 | 178 / 88 | 178 / 88 | 178 / 88 | 178 / 88 |
+| routes | 4,057 / 3,933 | 19 / 0 of 3,987 / 3,863 | 19 / 0 of 3,987 / 3,863 | 53 / 34 | 53 / 34 |
+| storeys | 185 / 181 | 0 / 0 of 51 / 51 | 0 / 0 of 51 / 51 | 75 / 73 | 75 / 73 |
+
+A service not covered at a stage is measured in full there and not counted,
+so the counts of `routes` and `storeys` rise with the third stage while
+checking the routes again falls from 2.2 s to 0.2 s. Not everything measured
+again involves the wall: a survey of sight (70 of `proximity`) and the
+nearest side of an object (77 of `spans`) name every candidate in their
+request, and routing and facades read every body.
+
+### What is left, by its parts
+
+A release build, one thread, one run on the house and the least of three on
+the road, after moving one wall (a slab on the road). Reading and meshing
+took 1.4 to 2.1 s on the house, once 4.6 s on the busy machine: 0.5 to 0.8 s
+to import the file, 0.5 s to mesh its bodies, 0.3 s to set up the services
+of its spaces and 0.2 s for the rest.
+
+| Rules | Checked in full | Again | Reading and meshing, of a check again | Again, file renumbered |
+|---|---:|---:|---:|---:|
+| house, clashes | 23.7 s | 0.34 s | 86% | 10.7 s |
+| house, coverage | 682 s | 0.65 s | 74% | |
+| house, floors | 71.7 s | 17.3 s | 10% | 64.2 s |
+| house, openings | 4.5 s | 4.6 s | 28% | 4.7 s |
+| house, proximity | 31.3 s | 12.8 s | 14% | 26.4 s |
+| house, routes | 24.9 s | 0.20 s | 89% | 8.9 s |
+| house, spaces | 24.5 s | 2.0 s | 41% | 18.2 s |
+| house, spans | 5.2 s | 2.2 s | 42% | 5.3 s |
+| house, storeys | 1.0 s | 0.89 s | 65% | 0.88 s |
+| road, every ruleset | 1.8 s | 0.28 s | 10% | 1.1 s |
+
+Over all rulesets of the house together reading and meshing are 4% of a
+check again. Most of what is left there are the placement searches in the
+rooms beside the wall, the surveys of sight (12 s of `proximity`) and
+derived relationships (3.4 s of `openings`). A file exported with other
+record numbers keeps next to nothing: objects are matched by them.
+
+`cargo test --release -p axioval-cli --test revisions what_one_edit --
+--ignored --nocapture` prints these parts.
 
 A first run records what each measurement reads and digests the bodies read.
 That costs less than it saves within the run: rules ask many requests more
 than once, and the second is answered from the store. Where little repeats
 (HVAC, the column) the difference is within the timings' noise. Reading,
 meshing and registering the model is done anew for every revision and is not
-in the table: 0.05 to 0.1 s on these models, 3% of the check in full of a
-house of 1,100 objects.
+in the first table: 0.05 to 0.1 s on these models.
 
 `cargo test -p axioval-cli --test revisions what_moving -- --ignored
 --nocapture` prints the table.

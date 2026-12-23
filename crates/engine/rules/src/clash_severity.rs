@@ -116,6 +116,14 @@ impl Measure {
         }
     }
 
+    #[cfg(feature = "parity-reference")]
+    pub(crate) fn dimension(self) -> axioval_ir::QuantityDimension {
+        match self {
+            Self::SmallestExtent => axioval_ir::QuantityDimension::Length,
+            Self::Volume => axioval_ir::QuantityDimension::Volume,
+        }
+    }
+
     pub(crate) fn describe(self, (lower, upper): (f64, f64)) -> String {
         let (digits, unit) = match self {
             Self::SmallestExtent => (4, "m"),

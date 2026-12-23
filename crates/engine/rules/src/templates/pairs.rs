@@ -15,6 +15,7 @@ use axioval_ir::wording;
 use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 
+use axioval_engine::comparison::{Order, Tolerance, Undecided, numbers};
 use axioval_engine::template::{
     Bound, ClassSeverities, Operand, PairClass, PairGrades, PairGroups, PairOrder, PairTest, Pairs,
     When,
@@ -25,6 +26,7 @@ use axioval_engine::{
 use axioval_ir::contract::{ParameterValue, ScalarValue};
 use axioval_ir::{Evidence, NotEvaluatedReason, ObjectId, Severity};
 
+use super::items::rounding;
 use super::{Constant, Plan, Read, formatted, placeholder, project_object};
 use crate::measured_arguments::Arguments;
 use crate::selection::select_shared;
@@ -320,7 +322,9 @@ impl Judge<'_, '_> {
                     return Truth::Yes;
                 }
                 match field(member, value) {
-                    Field::Number(span) => ordered(span, order, (low, high)),
+                    Field::Number(span) => {
+                        ordered(span, order, (low, high), &rounding(member, value))
+                    }
                     Field::Undecided(_) => Truth::Unknown,
                     _ => Truth::No,
                 }
@@ -454,11 +458,14 @@ impl Judge<'_, '_> {
             })
             .collect();
         steps.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let within = rounding(member, measure.field);
+        let past =
+            |span: (f64, f64), above: f64| ordered(span, PairOrder::Above, (above, above), &within);
         let grade_of = |value: f64| {
             steps
                 .iter()
                 .rev()
-                .find(|(above, _)| value > *above)
+                .find(|(above, _)| past((value, value), *above) == Truth::Yes)
                 .map_or_else(|| fixed.clone(), |(_, severity)| severity.clone())
         };
         let Field::Number((lower, upper)) = field(member, measure.field) else {
@@ -481,7 +488,7 @@ impl Judge<'_, '_> {
         };
         let worst = steps
             .iter()
-            .filter(|(above, _)| *above >= lower && *above < upper)
+            .filter(|(above, _)| past((lower, upper), *above) == Truth::Unknown)
             .map(|(_, severity)| severity.clone())
             .chain([grade_of(lower)])
             .min()
@@ -517,19 +524,19 @@ impl Judge<'_, '_> {
 
 /// Whether every value of `(lower, upper)` stands in `order` to every value
 /// of the bound `(low, high)` (yes), none does (no), or some may (unknown).
-fn ordered((lower, upper): (f64, f64), order: PairOrder, (low, high): (f64, f64)) -> Truth {
-    let (yes, no) = match order {
-        PairOrder::Below => (upper < low, lower >= high),
-        PairOrder::AtMost => (upper <= low, lower > high),
-        PairOrder::Above => (lower > high, upper <= low),
-        PairOrder::AtLeast => (lower >= high, upper < low),
+/// Values within `rounding` of the bound, that of the coordinates they were
+/// measured from, are equal to it: no verdict rests on their last digits.
+fn ordered(span: (f64, f64), order: PairOrder, bound: (f64, f64), rounding: &Tolerance) -> Truth {
+    let order = match order {
+        PairOrder::Below => Order::Less,
+        PairOrder::AtMost => Order::LessOrEqual,
+        PairOrder::Above => Order::Greater,
+        PairOrder::AtLeast => Order::GreaterOrEqual,
     };
-    if yes {
-        Truth::Yes
-    } else if no {
-        Truth::No
-    } else {
-        Truth::Unknown
+    match numbers(order, span, bound, rounding) {
+        Ok(true) => Truth::Yes,
+        Ok(false) => Truth::No,
+        Err(Undecided::Straddles | Undecided::NotFinite) => Truth::Unknown,
     }
 }
 
@@ -856,6 +863,35 @@ fn group(
 #[cfg(test)]
 mod tests {
     use super::{Judged, NotEvaluatedReason, PairOrder, Truth, either, ordered, reason};
+    use axioval_engine::comparison::Tolerance;
+    use axioval_engine::expression::Unit;
+    use axioval_ir::QuantityDimension;
+
+    /// The rounding a measured length is judged within.
+    fn length() -> Tolerance {
+        Tolerance::measured(&Unit::of(Some(QuantityDimension::Length)).of_measured())
+    }
+
+    /// A length a coordinate's last digits off its bound is at it, whichever
+    /// side they lie; one farther off is not.
+    #[test]
+    fn a_length_within_its_rounding_of_a_bound_is_at_it() {
+        for off in [-1e-9, -1e-12, 0.0, 1e-12, 1e-9] {
+            let span = (0.01 + off, 0.01 + off);
+            for (order, holds) in [
+                (PairOrder::Below, Truth::No),
+                (PairOrder::AtMost, Truth::Yes),
+                (PairOrder::Above, Truth::No),
+                (PairOrder::AtLeast, Truth::Yes),
+            ] {
+                assert_eq!(ordered(span, order, (0.01, 0.01), &length()), holds);
+            }
+        }
+        for (value, above) in [(0.010_000_01, Truth::Yes), (0.009_999_99, Truth::No)] {
+            let judged = ordered((value, value), PairOrder::Above, (0.01, 0.01), &length());
+            assert_eq!(judged, above);
+        }
+    }
 
     /// A value stands in an order to a bound where every value it may take
     /// does, fails where none does, and may otherwise: a duplicate within
@@ -866,52 +902,55 @@ mod tests {
         // At most: the upper end within the bound holds, the lower end past
         // it fails, the bound itself holds.
         assert_eq!(
-            ordered((0.0, 0.0), PairOrder::AtMost, (0.0, 0.0)),
+            ordered((0.0, 0.0), PairOrder::AtMost, (0.0, 0.0), &length()),
             Truth::Yes
         );
         assert_eq!(
-            ordered((0.2, 0.3), PairOrder::AtMost, (0.1, 0.1)),
+            ordered((0.2, 0.3), PairOrder::AtMost, (0.1, 0.1), &length()),
             Truth::No
         );
         assert_eq!(
-            ordered((0.05, 0.2), PairOrder::AtMost, (0.1, 0.1)),
+            ordered((0.05, 0.2), PairOrder::AtMost, (0.1, 0.1), &length()),
             Truth::Unknown
         );
         // Above: strictly past the bound.
-        assert_eq!(ordered((0.1, 0.1), PairOrder::Above, (0.1, 0.1)), Truth::No);
         assert_eq!(
-            ordered((0.11, 0.2), PairOrder::Above, (0.1, 0.1)),
+            ordered((0.1, 0.1), PairOrder::Above, (0.1, 0.1), &length()),
+            Truth::No
+        );
+        assert_eq!(
+            ordered((0.11, 0.2), PairOrder::Above, (0.1, 0.1), &length()),
             Truth::Yes
         );
         assert_eq!(
-            ordered((0.05, 0.2), PairOrder::Above, (0.1, 0.1)),
+            ordered((0.05, 0.2), PairOrder::Above, (0.1, 0.1), &length()),
             Truth::Unknown
         );
         // Below: strictly short of the bound; at it fails.
         assert_eq!(
-            ordered((0.01, 0.04), PairOrder::Below, (0.05, 0.05)),
+            ordered((0.01, 0.04), PairOrder::Below, (0.05, 0.05), &length()),
             Truth::Yes
         );
         assert_eq!(
-            ordered((0.05, 0.06), PairOrder::Below, (0.05, 0.05)),
+            ordered((0.05, 0.06), PairOrder::Below, (0.05, 0.05), &length()),
             Truth::No
         );
         assert_eq!(
-            ordered((0.04, 0.06), PairOrder::Below, (0.05, 0.05)),
+            ordered((0.04, 0.06), PairOrder::Below, (0.05, 0.05), &length()),
             Truth::Unknown
         );
         // At least, against a bound that is an interval: every value of
         // the bound must be reached.
         assert_eq!(
-            ordered((0.3, 0.4), PairOrder::AtLeast, (0.1, 0.2)),
+            ordered((0.3, 0.4), PairOrder::AtLeast, (0.1, 0.2), &length()),
             Truth::Yes
         );
         assert_eq!(
-            ordered((0.15, 0.4), PairOrder::AtLeast, (0.1, 0.2)),
+            ordered((0.15, 0.4), PairOrder::AtLeast, (0.1, 0.2), &length()),
             Truth::Unknown
         );
         assert_eq!(
-            ordered((0.0, 0.05), PairOrder::AtLeast, (0.1, 0.2)),
+            ordered((0.0, 0.05), PairOrder::AtLeast, (0.1, 0.2), &length()),
             Truth::No
         );
     }

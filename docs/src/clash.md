@@ -88,6 +88,13 @@ explicit in the contract:
   has an inside. A sheet entering a wall is measured against the wall, since a
   surface has no volume of its own. Two open surfaces report `None` rather
   than zero.
+- **A limit is met within the rounding.** The capabilities compare a depth, a
+  separation, an extent, a surface distance or a shared volume with its limit
+  as every measured value is compared (see
+  [Expressions](./expressions.md)): a depth within 2 nm of
+  `penetration_tolerance_metres` is at the tolerance and does not exceed it, and
+  a separation within 2 nm of `clearance_metres` keeps it. Bodies drawn to
+  overlap by exactly the tolerance are thus no clash wherever they stand.
 - **Tessellation is approximate.** A mesh registered as a tessellation of
   curved faces carries a chord deviation. The evidence for a pair combines the
   deviations of both bodies, sets `Evidence::exact` to `false`, and offers

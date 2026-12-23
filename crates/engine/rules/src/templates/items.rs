@@ -313,7 +313,7 @@ fn slack(scale: f64) -> f64 {
 /// The rounding of the geometry the number `name` of `member` was measured
 /// from, as the measurement states it, if it does, which no verdict rests on ([`Tolerance::measured`]), by the
 /// dimension the member states it in: `ItemUnit` only says how it is shown.
-fn rounding(member: &MeasuredMember, name: &str) -> Tolerance {
+pub(super) fn rounding(member: &MeasuredMember, name: &str) -> Tolerance {
     let Some(MemberValue::Measured(measured)) = member.fields.get(name) else {
         return Tolerance::measured(&Unit::NONE.of_measured());
     };

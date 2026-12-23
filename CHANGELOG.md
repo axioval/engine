@@ -439,6 +439,13 @@ All notable changes are documented here. This project follows Semantic Versionin
   evaluated as `resource_limit`, with the budget named. New:
   `MetricRoutingError::OverBudget`, **breaking** for code matching the error
   exhaustively ([#546](https://github.com/axioval/engine/issues/546)).
+- `clash` and `clash-matrix` rest no verdict on the last digits of a measure:
+  two bodies drawn to overlap by exactly `penetration_tolerance_metres`, or to
+  stand apart by exactly `clearance_metres`, were a finding or none by where
+  they stood. The other tolerances, the severity grades and the tolerance cases
+  are judged alike, within the rounding every measured value has. A pair up to
+  2 nm beyond a tolerance is no longer a finding
+  ([#369](https://github.com/axioval/engine/issues/369)).
 - `distance`, its measured value and the counts within a reach leave out an
   unmeasured counterpart whose certified box lies beyond the reach: one wall
   that could not be cut left every column of a model not evaluated. Within

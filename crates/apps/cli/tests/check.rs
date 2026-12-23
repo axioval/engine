@@ -3392,6 +3392,108 @@ fn with_geometry_an_unmeasured_wall_leaves_open_only_what_its_layers_reach() {
     );
 }
 
+/// Pairs of invented walls, turned and moved, the second reaching `overlap`
+/// into the face of the first (apart by as much where negative), written as
+/// an exporter writes it: placements in metres with their own last digits.
+fn walls_overlapping(overlap: f64) -> (String, usize) {
+    let mut lines = "#40=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,5.,0.25);\n\
+         #41=IFCEXTRUDEDAREASOLID(#40,#2,#4,2.5);\n\
+         #42=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#41));\n\
+         #43=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,1.3,0.17);\n\
+         #44=IFCEXTRUDEDAREASOLID(#43,#2,#4,0.8);\n\
+         #45=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#44));\n"
+        .to_owned();
+    let mut count = 0;
+    for turn in [0.0_f64, 2.27, 30.0, 45.0, 90.0, 119.7, 211.0] {
+        for [x, y, z] in [
+            [0.1, 0.7, 0.3],
+            [12.37, -48.9, 3.15],
+            [811.13, 1433.91, 97.45],
+            [-2911.7, 1873.3, -12.6],
+            [3301.1, -3502.9, 512.35],
+        ] {
+            let (sin, cos) = turn.to_radians().sin_cos();
+            let id = 1000 + 20 * count;
+            // Each pair stands clear of the next.
+            let x = x + 12.0 * f64::from(count / 5);
+            writeln!(
+                lines,
+                "#{a}=IFCCARTESIANPOINT(({x:?},{y:?},{z:?}));\n\
+                 #{b}=IFCDIRECTION(({cos:?},{sin:?},0.));\n\
+                 #{c}=IFCAXIS2PLACEMENT3D(#{a},#4,#{b});\n\
+                 #{d}=IFCLOCALPLACEMENT(#3,#{c});\n\
+                 #{e}=IFCPRODUCTDEFINITIONSHAPE($,$,(#42));\n\
+                 #{id}=IFCWALL('{id:022}',$,$,$,$,#{d},#{e},$,$);\n\
+                 #{f}=IFCCARTESIANPOINT((0.4,{side:?},0.6));\n\
+                 #{g}=IFCAXIS2PLACEMENT3D(#{f},$,$);\n\
+                 #{h}=IFCLOCALPLACEMENT(#{d},#{g});\n\
+                 #{i}=IFCPRODUCTDEFINITIONSHAPE($,$,(#45));\n\
+                 #{j}=IFCWALL('{j:022}',$,$,$,$,#{h},#{i},$,$);",
+                a = id + 1,
+                b = id + 2,
+                c = id + 3,
+                d = id + 4,
+                e = id + 5,
+                f = id + 6,
+                g = id + 7,
+                h = id + 8,
+                i = id + 9,
+                j = id + 10,
+                side = 0.125 + 0.085 - overlap,
+            )
+            .unwrap();
+            count += 1;
+        }
+    }
+    (turned_wall(0.0, &lines), usize::try_from(count).unwrap())
+}
+
+/// A pair overlapping by exactly the tolerance does not exceed it, and one
+/// apart by exactly the clearance keeps it, wherever the two stand: a model at
+/// its site had such pairs found or passed by the last digit of a coordinate.
+/// A tenth of a micrometre more is found everywhere, less nowhere.
+#[test]
+fn with_geometry_a_clash_at_its_tolerance_is_none_however_the_pair_stands() {
+    let found = |name: &str, overlap: f64| {
+        let (model, count) = walls_overlapping(overlap);
+        let (output, result) = Case::new(name).geometry_rule(
+            &model,
+            &[("wall", "IfcWall")],
+            "axioval:capability.clash",
+            &registry_signature("axioval:capability.clash"),
+            entity("wall"),
+            json!({
+                "counterparts": {"type": "selector", "value": entity("wall")},
+                "penetration_tolerance_metres": {"type": "number", "value": 0.01},
+                "clearance_metres": {"type": "number", "value": 0.05},
+            }),
+        );
+        assert!(!result.is_null(), "{name}: {}", stderr(&output));
+        assert_eq!(not_evaluated_messages(&result), Vec::<String>::new());
+        let messages = finding_messages(&result);
+        let starting = |words: &str| {
+            messages
+                .iter()
+                .filter(|(_, message)| message.starts_with(words))
+                .count()
+        };
+        // Overlapping no deeper than allowed, a pair has no clearance either.
+        (starting("hard clash"), starting("clearance clash"), count)
+    };
+    for (name, overlap, hard, clear) in [
+        ("geometry-clash-at", 0.01, false, true),
+        ("geometry-clash-under", 0.01 - 1e-7, false, true),
+        ("geometry-clash-over", 0.01 + 1e-7, true, false),
+        ("geometry-clearance-at", -0.05, false, false),
+        ("geometry-clearance-under", -0.05 + 1e-7, false, true),
+        ("geometry-clearance-over", -0.05 - 1e-7, false, false),
+    ] {
+        let (hard_found, clear_found, count) = found(name, overlap);
+        let all = |yes: bool| if yes { count } else { 0 };
+        assert_eq!((hard_found, clear_found), (all(hard), all(clear)), "{name}");
+    }
+}
+
 /// Exporters often write a REAL without its decimal point (`1E-05`). The
 /// model is read, semantically and for geometry, with every such token
 /// reported as an integrity warning; nothing is skipped.

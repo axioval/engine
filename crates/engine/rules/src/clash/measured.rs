@@ -31,7 +31,9 @@ use axioval_ir::contract::ParameterValue;
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
 use axioval_ir::{Evidence, NotEvaluatedReason, ObjectId, QuantityDimension};
 
-use super::{Exclusions, Holds, Profile, declaration, described, described_volume, excluded_words};
+use super::{
+    Exclusions, Holds, Profile, declaration, described, described_volume, exceeds, excluded_words,
+};
 use crate::clash_cases::{Cases, Excuse, described as described_extent, lesser};
 use crate::clash_groups::{Context, GroupKeys};
 use crate::clash_matrix::Categories;
@@ -484,7 +486,13 @@ impl Judging<'_, '_> {
         put(&mut fields, "reach", reach);
         // What two duplicates differ in, read only where the pair may be
         // a reported duplicate.
-        let copies = if profile.report.duplicate && lower <= profile.duplicate_tolerance {
+        let copies = if profile.report.duplicate
+            && exceeds(
+                (lower, lower),
+                profile.duplicate_tolerance,
+                QuantityDimension::Length,
+            ) == Holds::No
+        {
             let (copies, read) =
                 self.severities
                     .differences(self.context, measured, (subject, counterpart));
@@ -499,9 +507,13 @@ impl Judging<'_, '_> {
         let penetrating = !measured
             .containment()
             .is_some_and(BodyContainment::is_whole)
-            && measured
-                .penetration_metres()
-                .is_some_and(|depth| depth > profile.penetration_tolerance);
+            && measured.penetration_metres().is_some_and(|depth| {
+                exceeds(
+                    (depth, depth),
+                    profile.penetration_tolerance,
+                    QuantityDimension::Length,
+                ) == Holds::Yes
+            });
         let excuse = if penetrating && profile.report.intersection && !self.cases.is_empty() {
             self.judge.excuses(self.service, subject, counterpart)
         } else {
@@ -931,12 +943,14 @@ impl<'r> CaseJudge<'r> {
                     } else {
                         counterpart
                     };
-                    let holds = if extent.upper_metres() <= declared.tolerance {
-                        Holds::Yes
-                    } else if extent.lower_metres() > declared.tolerance {
-                        Holds::No
-                    } else {
-                        Holds::Unknown
+                    let holds = match exceeds(
+                        (extent.lower_metres(), extent.upper_metres()),
+                        declared.tolerance,
+                        QuantityDimension::Length,
+                    ) {
+                        Holds::Yes => Holds::No,
+                        Holds::No => Holds::Yes,
+                        Holds::Unknown => Holds::Unknown,
                     };
                     (
                         holds,

@@ -7,16 +7,18 @@
 
 use std::collections::BTreeMap;
 
+use axioval_engine::comparison::{Order, Tolerance, numbers};
+use axioval_engine::expression::Unit;
 use axioval_engine::{
     CapabilityEvaluation, CompiledRule, NotEvaluatedReason, ParameterDescriptor, ProximityEvidence,
     ProximityProjection, ProximityServiceHandle, RuleCapability, RuleContext,
 };
-use axioval_ir::{Evidence, Finding, ObjectId, Scope, Severity};
+use axioval_ir::{Evidence, Finding, ObjectId, QuantityDimension, Scope, Severity};
 
 use super::measured::CaseJudge;
 use super::{
-    Class, Exclusions, Holds, Profile, declaration, described, described_volume, excluded_words,
-    measure,
+    Class, Exclusions, Holds, Profile, declaration, described, described_volume, exceeds,
+    excluded_words, measure,
 };
 use crate::clash_cases::{Cases, Excuse};
 use crate::clash_groups::{Context, GroupBy, GroupKeys, Grouping, Key};
@@ -68,13 +70,7 @@ impl Profile {
         };
         // No point of a surface lies nearer the other than the separation.
         let lower = lower.max(measured.separation_interval_metres().0);
-        let duplicate = if upper <= tolerance {
-            Holds::Yes
-        } else if lower > tolerance {
-            Holds::No
-        } else {
-            Holds::Unknown
-        };
+        let duplicate = exceeds((lower, upper), tolerance, QuantityDimension::Length).not();
         let reported = || {
             if self.report.duplicate {
                 Outcome::Finding(
@@ -129,7 +125,13 @@ impl Profile {
                 containment(format!("lies wholly inside {counterpart}{note}"))
             }
             (Some(_), _) => containment(format!("wholly contains {counterpart}{note}")),
-            (None, Some(depth)) if depth > self.penetration_tolerance => {
+            (None, Some(depth))
+                if exceeds(
+                    (depth, depth),
+                    self.penetration_tolerance,
+                    QuantityDimension::Length,
+                ) == Holds::Yes =>
+            {
                 self.intersection(measured, counterpart, (depth, note), excused)
             }
             (None, None) if measured.separation_metres() == 0.0 => Outcome::Open(
@@ -153,21 +155,23 @@ impl Profile {
         excused: Excused<'_>,
     ) -> Outcome {
         let extents = measured.overlap_extents();
-        let exceeds = |tolerance: f64, interval: Option<axioval_engine::LengthInterval>| {
+        let reaches = |tolerance: f64, interval: Option<axioval_engine::LengthInterval>| {
             if tolerance == 0.0 {
                 return Holds::Yes;
             }
-            match interval {
-                Some(interval) if interval.lower_metres() > tolerance => Holds::Yes,
-                Some(interval) if interval.upper_metres() <= tolerance => Holds::No,
-                _ => Holds::Unknown,
-            }
+            interval.map_or(Holds::Unknown, |interval| {
+                exceeds(
+                    (interval.lower_metres(), interval.upper_metres()),
+                    tolerance,
+                    QuantityDimension::Length,
+                )
+            })
         };
-        let holds = exceeds(
+        let holds = reaches(
             self.horizontal_tolerance,
             extents.map(|extents| extents.horizontal()),
         )
-        .and(exceeds(
+        .and(reaches(
             self.vertical_tolerance,
             extents.map(|extents| extents.vertical()),
         ));
@@ -175,11 +179,13 @@ impl Profile {
         let holds = holds.and(if self.volume_tolerance == 0.0 {
             Holds::Yes
         } else {
-            match shared {
-                Some(shared) if shared.lower_cubic_metres() > self.volume_tolerance => Holds::Yes,
-                Some(shared) if shared.upper_cubic_metres() <= self.volume_tolerance => Holds::No,
-                _ => Holds::Unknown,
-            }
+            shared.map_or(Holds::Unknown, |shared| {
+                exceeds(
+                    (shared.lower_cubic_metres(), shared.upper_cubic_metres()),
+                    self.volume_tolerance,
+                    QuantityDimension::Volume,
+                )
+            })
         });
         // A case can only excuse what is reported and not already passed.
         let (holds, case) = if holds == Holds::No || !self.report.intersection {
@@ -242,14 +248,15 @@ impl Profile {
             (self.clearance, measured.certified_separation())
         {
             let (lower, upper) = (certified.lower_metres(), certified.upper_metres());
-            return if upper < clearance {
+            let below = |value: f64| below((value, value), clearance);
+            return if below(upper) {
                 Outcome::Finding(
                     Class::Clearance,
                     format!(
                         "clearance clash with {counterpart}: separation certified within [{lower:.6}, {upper:.6}] m, below required {clearance:.4} m{note}"
                     ),
                 )
-            } else if lower >= clearance {
+            } else if !below(lower) {
                 Outcome::Pass
             } else {
                 Outcome::Open(
@@ -261,16 +268,29 @@ impl Profile {
             };
         }
         match self.clearance {
-            Some(clearance) if measured.separation_metres() < clearance => Outcome::Finding(
-                Class::Clearance,
-                format!(
-                    "clearance clash with {counterpart}: separation {:.4} m below required {clearance:.4} m{note}",
-                    measured.separation_metres()
-                ),
-            ),
+            Some(clearance)
+                if below(
+                    (measured.separation_metres(), measured.separation_metres()),
+                    clearance,
+                ) =>
+            {
+                Outcome::Finding(
+                    Class::Clearance,
+                    format!(
+                        "clearance clash with {counterpart}: separation {:.4} m below required {clearance:.4} m{note}",
+                        measured.separation_metres()
+                    ),
+                )
+            }
             _ => Outcome::Pass,
         }
     }
+}
+
+/// Whether a measured length, any of `span`, is surely less than `limit`.
+fn below(span: (f64, f64), limit: f64) -> bool {
+    let rounding = Tolerance::measured(&Unit::of(Some(QuantityDimension::Length)).of_measured());
+    numbers(Order::Less, span, (limit, limit), &rounding) == Ok(true)
 }
 
 /// A pair's outcome once an undecided exclusion is taken into account: it
@@ -345,7 +365,9 @@ impl Severities {
             grades
                 .iter()
                 .rev()
-                .find(|(above, _)| value > *above)
+                .find(|(above, _)| {
+                    exceeds((value, value), *above, measure.dimension()) == Holds::Yes
+                })
                 .map_or_else(|| fixed.clone(), |(_, severity)| severity.clone())
         };
         let Some((lower, upper)) = measured.and_then(|measured| measure.interval(measured)) else {
@@ -369,7 +391,9 @@ impl Severities {
         // reaches past: the grades a value in it may take.
         let worst = grades
             .iter()
-            .filter(|(above, _)| *above >= lower && *above < upper)
+            .filter(|(above, _)| {
+                exceeds((lower, upper), *above, measure.dimension()) == Holds::Unknown
+            })
             .map(|(_, severity)| severity.clone())
             .chain([grade_of(lower)])
             .min()

@@ -356,6 +356,100 @@ fn touching_within_tolerance_is_not_a_clash() {
     assert!(outcome.not_evaluated_outcomes().is_empty());
 }
 
+/// No class and no grade rests on the last digits of a measure: at its limit
+/// within a nanometre, on either side, every pair is judged as at it, and one
+/// farther off as what it is. The certified interval of a clearance is no
+/// longer open for straddling it by a rounding.
+#[test]
+fn a_measure_within_its_rounding_of_a_limit_is_at_it() {
+    // The pair, `off` its limit in a measure, and the rule stating that limit.
+    type Make = fn(f64) -> Pair;
+    type Case = (&'static str, Make, Vec<(&'static str, f64)>, [usize; 3]);
+    let cases: [Case; 6] = [
+        (
+            "penetration",
+            |off| overlapping(0.01 + off),
+            vec![("penetration_tolerance_metres", 0.01)],
+            [0, 0, 1],
+        ),
+        (
+            "separation",
+            |off| apart(0.05 + off),
+            vec![
+                ("penetration_tolerance_metres", 0.01),
+                ("clearance_metres", 0.05),
+            ],
+            [1, 0, 0],
+        ),
+        (
+            "certified separation",
+            |off| apart(0.05 + off).certified(0.05 + off - 1e-10, 0.05 + off + 1e-10),
+            vec![
+                ("penetration_tolerance_metres", 0.01),
+                ("clearance_metres", 0.05),
+            ],
+            [1, 0, 0],
+        ),
+        (
+            "duplicate",
+            |off| overlapping(0.0).hausdorff(0.002 + off, 0.002 + off),
+            vec![
+                ("penetration_tolerance_metres", 0.01),
+                ("duplicate_tolerance_metres", 0.002),
+            ],
+            [1, 1, 0],
+        ),
+        (
+            "extent",
+            |off| {
+                overlapping(0.1).extents([
+                    (0.05 + off, 0.05 + off),
+                    (0.05 + off, 0.05 + off),
+                    (0.3, 0.3),
+                ])
+            },
+            vec![
+                ("penetration_tolerance_metres", 0.01),
+                ("horizontal_tolerance_metres", 0.05),
+            ],
+            [0, 0, 1],
+        ),
+        (
+            "volume",
+            |off| overlapping(0.1).volume(0.001 + off, 0.001 + off),
+            vec![
+                ("penetration_tolerance_metres", 0.01),
+                ("volume_tolerance_cubic_metres", 0.001),
+            ],
+            [0, 0, 1],
+        ),
+    ];
+    for (name, pair, parameters, [below, equal, above]) in cases {
+        for (off, expected) in [
+            (-1e-5, below),
+            (-1e-9, equal),
+            (-1e-13, equal),
+            (0.0, equal),
+            (1e-13, equal),
+            (1e-9, equal),
+            (1e-5, above),
+        ] {
+            let stub = Stub::default()
+                .object("pipe", 0.0)
+                .object("wall", 0.99)
+                .object("far-wall", 50.0)
+                .pair("pipe", "wall", pair(off));
+            let outcome = run(&Clash, &pipes_and_walls(), stub, &clash(&parameters));
+            assert!(
+                outcome.not_evaluated_outcomes().is_empty(),
+                "{name} {off}: {:?}",
+                outcome.not_evaluated_outcomes()
+            );
+            assert_eq!(outcome.findings().len(), expected, "{name} {off}");
+        }
+    }
+}
+
 #[test]
 fn a_body_inside_another_clashes_although_the_surfaces_are_apart() {
     let stub = Stub::default()

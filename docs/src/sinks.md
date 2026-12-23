@@ -92,7 +92,8 @@ message, so rechecking a revised
 model reproduces the GUID of every issue still present, and BCF tools can
 track it. Objects without a GlobalId fall back to their STEP-numbered identity
 and cannot be tracked this way. When a federation holds two revisions that
-produce the same issue, those topics are qualified by source to stay unique.
+produce the same issue, or hold objects sharing a `GlobalId` that are found
+against each other, those topics are qualified by source to stay unique.
 A source-level topic's GUID is keyed by its scope kind and related GlobalIds,
 never by the source's name, so a revision saved under another file name keeps
 it; it is qualified by source only when it would repeat. Object and rule-level

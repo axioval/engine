@@ -946,6 +946,7 @@ version = "0.10.0"
 dependencies = [
  "indexmap",
  "jsonschema",
+ "proptest",
  "schemars",
  "serde",
  "serde_json",

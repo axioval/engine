@@ -20,6 +20,7 @@ schemars = { workspace = true, optional = true }
 
 [dev-dependencies]
 jsonschema.workspace = true
+proptest.workspace = true
 
 [features]
 # JSON Schemas of the definition and ruleset package contract

@@ -36,7 +36,7 @@ pub const NAMESPACE: Uuid = Uuid::from_u128(0x6b1f_5a0e_2c3d_4e8f_9a71_0d2c_5e4b
 /// lowercase form (`8c2f…-…`).
 ///
 /// Equal for the same rule, the same objects (by their stable aliases) and
-/// the same message, so re-checking a revised model reproduces the identity
+/// the same message in two reports, and distinct within one, so re-checking a revised model reproduces the identity
 /// of every finding still present.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -88,8 +88,9 @@ pub enum IdentityError {
 /// `stable_scheme` is the external id scheme whose values survive a
 /// re-export. A key made only of stable aliases can repeat across sources,
 /// such as two revisions of one model federated in one project; those keys,
-/// and only those, are qualified by the sources the finding touches, so every
-/// identity in one report is distinct.
+/// and only those, are qualified by the sources the finding touches, then, as
+/// far as they still repeat, by the subject's own source and last by their
+/// order in the report. So every identity in one report is distinct.
 ///
 /// # Errors
 ///
@@ -125,7 +126,7 @@ pub fn finding_ids(
                     finding.message
                 ),
             };
-            Ok((key, resolved.sources))
+            Ok(Key::new(key, resolved, &finding.scope))
         })
         .collect::<Result<Vec<_>, IdentityError>>()?;
     Ok(qualified(&keys).into_iter().map(FindingId).collect())
@@ -158,28 +159,76 @@ pub fn not_evaluated_ids(
                 reason(&outcome.reason),
                 outcome.message
             );
-            Ok((key, resolved.sources))
+            Ok(Key::new(key, resolved, &outcome.scope))
         })
         .collect::<Result<Vec<_>, IdentityError>>()?;
     Ok(qualified(&keys))
 }
 
-/// `UUIDv5` of each key, qualified by its sources when the key repeats.
-fn qualified(keys: &[(String, String)]) -> Vec<Uuid> {
-    let mut uses: BTreeMap<&str, usize> = BTreeMap::new();
-    for (key, _) in keys {
-        *uses.entry(key.as_str()).or_default() += 1;
+/// `UUIDv5` of each key, qualified only where it repeats, so that every other
+/// identity stays what it is alone: by the sources it touches; where it still
+/// repeats, as for an object of one source related to one of another under the
+/// same stable alias and the other way round (#580), by the subject's own
+/// source; and, for outcomes alike in all of that, by their order.
+fn qualified(keys: &[Key]) -> Vec<Uuid> {
+    let mut texts: Vec<String> = keys.iter().map(|key| key.text.clone()).collect();
+    // Only what repeats at first is ever qualified.
+    let mut alike: Vec<usize> = repeated(&texts, 0..texts.len());
+    for step in 0..2 {
+        for &place in &alike {
+            texts[place] = format!("{}\n{}", texts[place], keys[place].qualifiers[step]);
+        }
+        alike = repeated(&texts, alike);
     }
-    keys.iter()
-        .map(|(key, sources)| {
-            let key = if uses[key.as_str()] > 1 {
-                format!("{key}\n{sources}")
-            } else {
-                key.clone()
-            };
-            Uuid::new_v5(&NAMESPACE, key.as_bytes())
-        })
+    let mut taken: BTreeSet<String> = texts.iter().cloned().collect();
+    for place in alike {
+        // A message may end like a qualified key: no ordinal gives a text
+        // another key already has.
+        let numbered = (1..=2 * texts.len() + 1)
+            .map(|ordinal| format!("{}\n{ordinal}", texts[place]))
+            .find(|text| !taken.contains(text))
+            .expect("more ordinals than texts taken");
+        taken.insert(numbered.clone());
+        texts[place] = numbered;
+    }
+    texts
+        .iter()
+        .map(|text| Uuid::new_v5(&NAMESPACE, text.as_bytes()))
         .collect()
+}
+
+/// Those of `places` whose text occurs more than once among all `texts`.
+fn repeated(texts: &[String], places: impl IntoIterator<Item = usize>) -> Vec<usize> {
+    let mut uses: BTreeMap<&str, usize> = BTreeMap::new();
+    for text in texts {
+        *uses.entry(text.as_str()).or_default() += 1;
+    }
+    places
+        .into_iter()
+        .filter(|place| uses[texts[*place].as_str()] > 1)
+        .collect()
+}
+
+/// What an identity is derived from.
+struct Key {
+    /// The rule, the objects and the message.
+    text: String,
+    /// What tells it from others of the same text, one step after the other:
+    /// the sources the outcome touches, then the source of its subject, empty
+    /// for a project's outcome.
+    qualifiers: [String; 2],
+}
+
+impl Key {
+    fn new(text: String, resolved: Resolved, scope: &Scope) -> Self {
+        Self {
+            text,
+            qualifiers: [
+                resolved.sources,
+                scope.source().map(ToString::to_string).unwrap_or_default(),
+            ],
+        }
+    }
 }
 
 /// The objects of one outcome, subject first, as key text.

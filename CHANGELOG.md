@@ -340,6 +340,13 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- Two findings of one report no longer share an identity where their objects
+  share a `GlobalId`: a `unique-value` rule across models on the `GlobalId` of
+  a building both hold gave its two findings one id, a decision on one applied
+  to the other, and `--bcf` refused the archive. Only identities that repeated
+  change, those of findings and of not-evaluated outcomes; a decision on such
+  a pair has to be made again
+  ([#580](https://github.com/axioval/engine/issues/580)).
 - `stair-geometry` tells a floor raised over a slab from the slab, and from the
   floor of the space they are in: a stair starts from the raised floor its body
   stands on, and a flight leads to the one that a riser as high as its own

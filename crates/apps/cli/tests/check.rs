@@ -32491,3 +32491,79 @@ mod written {
         }
     }
 }
+
+/// `arch.ifc` and `struct.ifc`, whose walls `#10` share their `GlobalId`,
+/// checked with one rule: no two share it.
+fn shared_global_id(case: &Case, extra: &[&str]) -> (Output, Value) {
+    let read = |path: PathBuf| -> Value {
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    };
+    let mut definitions = read(case.definitions(true));
+    let parameter = |id: &str, kind: &str, required: bool| {
+        json!({"id": id, "name": {"default": id, "translations": {}}, "kind": kind,
+               "required": required, "allowedValues": [], "citations": []})
+    };
+    definitions["definitions"]["axioval:example.unique"] = json!({
+        "id": "axioval:example.unique",
+        "name": {"default": "Unique value", "translations": {}},
+        "description": {"default": "No two objects share a value.", "translations": {}},
+        "capability": "axioval:capability.unique-value",
+        "parameters": {
+            "property": parameter("property", "propertyReference", true),
+            "across_sources": parameter("across_sources", "boolean", false),
+        },
+        "citations": [],
+        "tags": [],
+    });
+    definitions["properties"]["axioval:example.global-id"] = json!({
+        "id": "axioval:example.global-id",
+        "name": {"default": "Global id", "translations": {}},
+        "valueKind": "string",
+        "externalNames": [{"typeSystem": IFC4_TYPE_SYSTEM, "name": "GlobalId"}],
+    });
+    let mut ruleset = read(PathBuf::from(format!("{FIXTURES}/ruleset.json")));
+    let rule = &mut ruleset["root"]["rules"][0];
+    rule["id"] = json!("unique-ids");
+    rule["definitionId"] = json!("axioval:example.unique");
+    rule["parameters"] = json!({
+        "property": {"type": "propertyReference", "propertySet": "axioval:attributes",
+                     "property": "axioval:example.global-id"},
+        "across_sources": {"type": "boolean", "value": true},
+    });
+    case.write(
+        "arch.ifc",
+        &authored("Modeller Architecture 2024", "Clinic"),
+    );
+    case.write("struct.ifc", &authored("Modeller Structure 2024", "Clinic"));
+    let definitions = case.write("definitions.json", &definitions.to_string());
+    let ruleset = case.write("ruleset.json", &ruleset.to_string());
+    let output = Command::new(env!("CARGO_BIN_EXE_axioval"))
+        .current_dir(&case.dir)
+        .args(["check", "--model", "arch.ifc", "--model", "struct.ifc"])
+        .arg("--definitions")
+        .arg(definitions)
+        .arg("--ruleset")
+        .arg(ruleset)
+        .args(["--report", "result.json"])
+        .args(extra)
+        .output()
+        .unwrap();
+    let result = std::fs::read_to_string(case.path("result.json"))
+        .map_or(Value::Null, |text| serde_json::from_str(&text).unwrap());
+    (output, result)
+}
+
+/// #580: each of the two findings names the other's object, and both objects
+/// have the same `GlobalId`.
+#[test]
+fn findings_on_objects_sharing_a_global_id_have_their_own_ids_and_topics() {
+    let case = Case::new("shared-global-id");
+    let bcf = case.path("issues.bcfzip");
+    let (output, result) = shared_global_id(&case, &["--bcf", bcf.to_str().unwrap()]);
+    assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
+    let findings = result["report"]["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 2, "{result:#}");
+    assert_eq!(findings[0]["message"], findings[1]["message"]);
+    assert_ne!(findings[0]["id"], findings[1]["id"]);
+    assert_eq!(bcf_topic_count(&bcf), 2);
+}

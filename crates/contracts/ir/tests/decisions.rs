@@ -109,6 +109,137 @@ fn a_key_repeated_across_sources_is_qualified_to_stay_unique() {
     assert_ne!(ids[0], identified("a", 1).findings[0].id.unwrap());
 }
 
+/// #580: an object of one source related to one of another, and the other way
+/// round, under one stable alias.
+#[test]
+fn two_objects_of_one_alias_citing_each_other_are_two_findings() {
+    let mut objects: Vec<_> = project("a", 1).objects().cloned().collect();
+    objects.extend(project("b", 1).objects().cloned());
+    let federated = Project::new(objects).unwrap();
+    let shares = |document: &str, other: &str| {
+        Finding::new(
+            RuleId::new("unique").unwrap(),
+            id(document, 1),
+            Severity::Error,
+            "`W` is also used by 1 other object(s)",
+        )
+        .with_related([id(other, 1)])
+    };
+    let both = Report {
+        findings: vec![shares("a", "b"), shares("b", "a")],
+        ..Report::default()
+    };
+    let ids = finding_ids(&both, &federated, STABLE).unwrap();
+    assert_ne!(ids[0], ids[1]);
+    // Each is the same finding whichever comes first.
+    let turned = Report {
+        findings: both.findings.iter().rev().cloned().collect(),
+        ..Report::default()
+    };
+    let again = finding_ids(&turned, &federated, STABLE).unwrap();
+    assert_eq!([again[1], again[0]], ids[..]);
+}
+
+mod distinct {
+    use super::*;
+    use axioval_ir::not_evaluated_ids;
+    use proptest::prelude::*;
+    use std::collections::BTreeSet;
+
+    /// Three sources that share their aliases and local ids.
+    const SOURCES: [&str; 3] = ["a", "b", "c"];
+
+    fn federated() -> Project {
+        let objects = SOURCES
+            .iter()
+            .flat_map(|source| project(source, 1).objects().cloned().collect::<Vec<_>>());
+        Project::new(objects.collect()).unwrap()
+    }
+
+    fn scope() -> impl Strategy<Value = Scope> {
+        prop_oneof![
+            8 => (0..3_usize, 1..4_u64).prop_map(|(at, local)| Scope::Object(id(SOURCES[at], local))),
+            1 => (0..3_usize).prop_map(|at| Scope::Source(source(SOURCES[at]))),
+            1 => Just(Scope::Project),
+        ]
+    }
+
+    /// Messages, some ending like a key qualified by a source or an ordinal.
+    fn message() -> impl Strategy<Value = String> {
+        prop::sample::select(vec![
+            "m",
+            "m\ntest:a",
+            "m\ntest:a\ntest:a",
+            "m\n1",
+            "m\ntest:a\n1",
+        ])
+        .prop_map(str::to_owned)
+    }
+
+    fn findings() -> impl Strategy<Value = Vec<Finding>> {
+        let related = prop::collection::vec((0..3_usize, 1..4_u64), 0..3);
+        let finding = (scope(), related, message()).prop_map(|(scope, related, message)| {
+            let mut finding = Finding::new(
+                RuleId::new("rule").unwrap(),
+                id("a", 1),
+                Severity::Error,
+                message,
+            );
+            finding.scope = scope;
+            finding.with_related(
+                related
+                    .into_iter()
+                    .map(|(at, local)| id(SOURCES[at], local)),
+            )
+        });
+        prop::collection::vec(finding, 1..25)
+    }
+
+    proptest! {
+        /// Whatever a report holds, no two of its outcomes share an identity,
+        /// and one whose key no other has keeps the identity it has alone.
+        #[test]
+        fn identities_in_one_report_are_distinct(findings in findings()) {
+            let project = federated();
+            let of = |findings: Vec<Finding>| {
+                let report = Report { findings, ..Report::default() };
+                finding_ids(&report, &project, STABLE).unwrap()
+            };
+            let ids = of(findings.clone());
+            let distinct: BTreeSet<_> = ids.iter().copied().collect();
+            prop_assert_eq!(distinct.len(), ids.len());
+            let alone: Vec<_> = findings.iter().map(|one| of(vec![one.clone()])[0]).collect();
+            for (at, own) in alone.iter().enumerate() {
+                if alone.iter().filter(|other| *other == own).count() == 1 {
+                    prop_assert_eq!(ids[at], *own);
+                }
+            }
+        }
+
+        #[test]
+        fn so_are_those_of_what_was_not_evaluated(
+            outcomes in prop::collection::vec((scope(), message()), 1..25)
+        ) {
+            let not_evaluated: Vec<_> = outcomes
+                .into_iter()
+                .map(|(scope, message)| NotEvaluated {
+                    explanation: None,
+                    wording: None,
+                    rule_id: RuleId::new("rule").unwrap(),
+                    scope,
+                    reason: NotEvaluatedReason::MissingService,
+                    message,
+                    location: None,
+                })
+                .collect();
+            let count = not_evaluated.len();
+            let report = Report { not_evaluated, ..Report::default() };
+            let ids = not_evaluated_ids(&report, &federated(), STABLE).unwrap();
+            prop_assert_eq!(ids.into_iter().collect::<BTreeSet<_>>().len(), count);
+        }
+    }
+}
+
 #[test]
 fn identifying_a_report_from_another_project_is_refused() {
     let mut report = report("a", 1);

@@ -22,7 +22,12 @@ re-check to the finding with the same identity, and never hide anything.
 
 When the same key occurs twice in one report (two revisions of one model
 federated in one project), those findings, and only those, are qualified by
-the sources they touch, so every identity in a report is distinct.
+the sources they touch. Where that leaves some alike, as for two objects that
+share a `GlobalId` across two models and are found to repeat each other, these
+are qualified by the source of their subject as well, and findings alike even
+then by their order in the report. So every identity in a report is distinct,
+and the identity of a finding whose key does not repeat never depends on the
+others.
 
 ```rust,ignore
 report.identify_findings(session.project(), "ifc-globalid")?;

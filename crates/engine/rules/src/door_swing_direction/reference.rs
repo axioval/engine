@@ -13,7 +13,7 @@ use axioval_ir::{Evidence, Object, ObjectId};
 use super::hinged_leaves;
 use crate::door_swing::{self, Relation};
 use crate::selection::{Selection, select_objects, selector_matches};
-use crate::support::{Parameters, Traversal, Unavailable, finding, invalid};
+use crate::support::{Parameters, Traversal, Unavailable, defined_for, finding, invalid};
 
 /// Requires each selected door to swing into, or not into, the spaces it
 /// opens onto.
@@ -153,6 +153,7 @@ fn check(
     everything: &[&Object],
     door: &Object,
 ) -> Result<Judged, Unavailable> {
+    defined_for(context, door, "hinged_leaves")?;
     let leaves = hinged_leaves(frames, &door.id)?;
     let (reached, cited) = config.spaces.related(context, &door.id, everything)?;
     let mut judged = Judged {

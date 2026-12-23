@@ -17,7 +17,7 @@ use crate::level_spacing::{metres, shown};
 use crate::plan_area::{Verdict, deviation, judge_length as judge, judge_measured};
 use crate::selection::select_objects;
 use crate::support::table::Row;
-use crate::support::{Traversal, finding, si_quantity};
+use crate::support::{Traversal, defined_for, finding, si_quantity};
 use axioval_engine::{
     ClearanceBelowRequest, FreeSpaceServiceHandle, HeadroomRequest, LandingRequest,
     ProximityServiceHandle, RiserClosure, Tread, TreadFlightRequest, WalkingStretch,
@@ -1050,7 +1050,9 @@ impl RuleCapability for StairGeometryReference {
             return evaluation;
         }
         for object in selected {
-            let flight = match flights.measure(&object.id) {
+            let flight = match defined_for(context, object, "flight_rise")
+                .and_then(|()| flights.measure(&object.id))
+            {
                 Ok(flight) => flight,
                 Err((reason, message)) => {
                     evaluation.push_object_not_evaluated(object.id.clone(), reason, message);
@@ -1655,12 +1657,14 @@ impl RuleCapability for RampGeometryReference {
             .as_ref()
             .map(|check| self::selected(context, check.surfaces, "accessible surface selection"));
         for object in selected {
-            let checks = ramp(
-                (stairs, free, proximity),
-                &config,
-                (&selections, surfaces.as_ref()),
-                object,
-            );
+            let checks = defined_for(context, object, "run_count").and_then(|()| {
+                ramp(
+                    (stairs, free, proximity),
+                    &config,
+                    (&selections, surfaces.as_ref()),
+                    object,
+                )
+            });
             match checks {
                 Ok(checks) => report(&mut evaluation, rule, &object.id, checks),
                 Err((reason, message)) => {
@@ -2131,6 +2135,16 @@ pub(super) fn evaluate(
                     ),
                 }
             }
+        }
+        // The whole is refused for what is no stair, its flights above are not:
+        // by the value and by the member list the template reads.
+        if defined_for(context, stair, "stair_continuity").is_err() {
+            for value in ["stair_continuity", "stairs"] {
+                if let Err((reason, message)) = defined_for(context, stair, value) {
+                    evaluation.push_object_not_evaluated(stair.id.clone(), reason, message);
+                }
+            }
+            continue;
         }
         let mut missing: Vec<String> = undecided
             .iter()

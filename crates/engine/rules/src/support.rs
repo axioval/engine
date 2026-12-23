@@ -1874,3 +1874,50 @@ pub(crate) fn everything(context: &RuleContext<'_>) -> std::sync::Arc<Vec<Object
         )
     })
 }
+
+/// Refuses `object` where the measured value `value` is not defined for
+/// it, for the parity references: a template reads such values, which the engine refuses
+/// for an object of another kind (#501), where the replaced implementation
+/// asked its service.
+#[cfg(feature = "parity-reference")]
+pub(crate) fn defined_for(
+    context: &axioval_engine::RuleContext<'_>,
+    object: &axioval_ir::Object,
+    value: &str,
+) -> Result<(), Unavailable> {
+    use axioval_engine::TypeHierarchyError;
+    use axioval_ir::measured::{MeasuredDomain, ObjectKind};
+    let domain = MeasuredDomain::of(value);
+    let Some(types) = context
+        .services
+        .get::<axioval_engine::TypeHierarchyServiceHandle>()
+    else {
+        return Ok(());
+    };
+    let (source, kind) = (&object.id.source, object.kind.as_str());
+    // As the engine: a source mapping no vocabulary leaves it to the service.
+    let open = |error: &TypeHierarchyError| {
+        matches!(
+            error,
+            TypeHierarchyError::Unmapped(_) | TypeHierarchyError::UncoveredSource(_)
+        )
+    };
+    let held = match types.object_kind(source, kind) {
+        Ok(Some(own)) => domain.holds(own),
+        Ok(None) => types.nature(source, kind).map_or_else(
+            |error| open(&error),
+            |nature| domain.may_hold(ObjectKind::from(nature)),
+        ),
+        Err(error) => open(&error),
+    };
+    if held {
+        return Ok(());
+    }
+    Err((
+        axioval_ir::NotEvaluatedReason::InvalidDeclaration,
+        format!(
+            "`{value}` is defined for {} only, and the object is of kind `{kind}`",
+            domain.described()
+        ),
+    ))
+}

@@ -154,7 +154,7 @@ pub(crate) fn measure(
         unavailable(message!(
             "the coverage of {subject}: {described}",
             subject,
-            described = error.described()
+            described = error.to_string()
         ))
     };
     let mut unmeasured = false;
@@ -230,7 +230,7 @@ pub(crate) fn measure(
             .map_err(|error| {
                 message!(
                     "the overlay could not clip it to the footprint: {described}",
-                    described = error.described()
+                    described = error.to_string()
                 )
             })
     };
@@ -268,7 +268,7 @@ pub(crate) fn measure(
                         .map_err(|error| {
                             message!(
                                 "the free region about it: {described}",
-                                described = error.described()
+                                described = error.to_string()
                             )
                         })?;
                     free.insert(off.to_bits(), known);
@@ -449,13 +449,13 @@ impl Bounds {
 
     fn of(footprint: &Footprint, tolerance: Tolerance) -> Result<Self, String> {
         let polygons = planar::plan_footprint(&footprint.soup, tolerance)
-            .map_err(|error| error.described())?;
+            .map_err(|error| error.to_string())?;
         let region = |polygons: Vec<Polygon>| {
             Region::new(polygons, tolerance).map_err(|error| axioval_ir::wording::debugged(&error))
         };
         let (inner, outer) = if footprint.deviation > 0.0 {
             let [inner, outer] = planar::bracket(&polygons, footprint.deviation, tolerance)
-                .map_err(|error| error.described())?;
+                .map_err(|error| error.to_string())?;
             (region(inner)?, region(outer)?)
         } else {
             let exact = region(polygons)?;
@@ -607,7 +607,7 @@ fn joined(
         message!(
             "joining {object}: {described}",
             object,
-            described = error.described()
+            described = error.to_string()
         )
     };
     for connection in request.connected().iter().chain(request.passages()) {
@@ -695,7 +695,7 @@ fn grown(
                 "{object} grown by {range} m: {described}",
                 object,
                 range,
-                described = error.described()
+                described = error.to_string()
             )
         })
     };
@@ -881,7 +881,7 @@ fn visible(
         |error| {
             message!(
                 "the view within range: {described}",
-                described = error.described()
+                described = error.to_string()
             )
         },
     )
@@ -1036,7 +1036,7 @@ fn united_cells(reached: &[Ring], tolerance: Tolerance) -> Result<Region, String
     let cells = |error: PlanarRefusal| {
         message!(
             "the travel cells within range: {described}",
-            described = error.described()
+            described = error.to_string()
         )
     };
     let polygons = planar::soup_union(reached, tolerance).map_err(cells)?;
@@ -1081,11 +1081,11 @@ mod budget_tests {
         )
         .unwrap_err();
         assert!(
-            refused.described().ends_with(&format!(
+            refused.to_string().ends_with(&format!(
                 "past the disc morphology budget of {DISC_PAIRS} pairs"
             )),
             "{}",
-            refused.described()
+            refused.to_string()
         );
     }
 }

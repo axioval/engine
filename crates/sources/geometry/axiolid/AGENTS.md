@@ -933,9 +933,9 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   and exact one-sided disc morphologies through `planar::morphology`
   (`budget::admit_step` with `disc_cost` against `DISC_PAIRS`,
   `PlanarRefusal::Morphology`) in `boundary_coverage.rs`, `coverage.rs`,
-  `circulation.rs` and `walkability.rs`. Messages keep an overlay
-  refusal as it was (`PlanarRefusal::described`: the error
-  debug-formatted) and name the budget otherwise; `LinearQuantityError`
+  `circulation.rs` and `walkability.rs`. Messages tell an overlay
+  refusal in words with its name beside them (`PlanarRefusal`'s `Display`,
+  #563) and name the budget otherwise; `LinearQuantityError`
   and `EnvelopeMembershipError` refuse with `OverBudget`, read by rules as
   `ResourceLimit`. Each refusal is a function of the operands alone (and
   the check's memory budget), never of what was kept, so a kept result

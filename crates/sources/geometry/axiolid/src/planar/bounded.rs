@@ -349,10 +349,10 @@ pub(crate) mod tests {
         assert!(refused.is_budget());
         assert!(
             refused
-                .described()
+                .to_string()
                 .ends_with(&format!("past the overlay budget of {OVERLAY_PAIRS} pairs")),
             "{}",
-            refused.described()
+            refused.to_string()
         );
         for operation in [Boolean::Union, Boolean::Intersection, Boolean::Difference] {
             let refused = combine(&square(10.0), &crowded, operation, t).unwrap_err();

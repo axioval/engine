@@ -32,7 +32,7 @@ use axioval_ir::{Evidence, ObjectId, SourceId};
 use crate::geometry::{AxiolidGeometry, Extent, Triangle, extent_gap, mesh_extent, triangles};
 use crate::placement::{self, Axis, Scene, Search, Window};
 use crate::planar::budget::Work;
-use crate::planar::{enclosing_hull, plan_frame, polygon_area, projected_polygons};
+use crate::planar::{PlanarRefusal, enclosing_hull, plan_frame, polygon_area, projected_polygons};
 use crate::walkable::{ON_SURFACE, Plan, band_footprint, solid_column, trapezoids};
 use axiolid_overlay::{
     FillRule, MorphologyMode, OverlayInput, OverlayOperation, Polygon, Region, Ring, overlay,
@@ -680,7 +680,7 @@ impl Measuring {
         let region_error = |e| {
             FreeSpaceError::Unavailable(message!(
                 "bracketed footprint: {e}",
-                e = axioval_ir::wording::debugged(&e)
+                e = PlanarRefusal::from(e)
             ))
         };
         // The greatest excess of a fast morphology result, kept as each is

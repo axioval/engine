@@ -612,7 +612,7 @@ fn dust(area: f64) -> f64 {
 fn overlay(error: impl Into<PlanarRefusal>) -> BoundaryCoverageError {
     BoundaryCoverageError::Unavailable(message!(
         "overlay: {described}",
-        described = error.into().described()
+        described = error.into().to_string()
     ))
 }
 

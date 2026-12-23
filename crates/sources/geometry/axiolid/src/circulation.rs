@@ -69,7 +69,7 @@ pub(crate) fn eroded_free(
     work: &Work,
 ) -> Result<(Region, Region), FreeSpaceError> {
     let t = scene.tolerance;
-    let err = |e| unavailable("disc morphology", e);
+    let err = |e| refused("disc morphology", e);
     let charge = |what: &'static str, cost: Cost| {
         work.charge(what, cost)
             .map_err(|refusal| FreeSpaceError::Unavailable(refusal.to_string()))
@@ -170,15 +170,11 @@ fn unavailable(context: &str, error: impl std::fmt::Debug) -> FreeSpaceError {
     ))
 }
 
-/// [`unavailable`] for an operation held to the overlay budget (#432): an
-/// overlay refusal reads as it always did, a budget's by name.
-#[allow(clippy::needless_pass_by_value)]
-fn refused(context: &str, error: PlanarRefusal) -> FreeSpaceError {
-    FreeSpaceError::Unavailable(message!(
-        "{context}: {described}",
-        context,
-        described = error.described()
-    ))
+/// [`unavailable`] for what the plan overlay or its budget refused, told in
+/// words (#563).
+fn refused(context: &str, error: impl Into<PlanarRefusal>) -> FreeSpaceError {
+    let error: PlanarRefusal = error.into();
+    FreeSpaceError::Unavailable(message!("{context}: {error}", context, error))
 }
 
 /// `region` grown by a disc of `radius`, from inside (`inner`) or outside,
@@ -271,7 +267,7 @@ fn meets(a: &Region, b: &Region, tolerance: Tolerance) -> Result<bool, FreeSpace
 }
 
 fn piece(polygon: &Polygon, tolerance: Tolerance) -> Result<Region, FreeSpaceError> {
-    Region::new(vec![polygon.clone()], tolerance).map_err(|e| unavailable("piece", e))
+    Region::new(vec![polygon.clone()], tolerance).map_err(|e| refused("piece", e))
 }
 
 impl AxiolidFreeSpaceService {
@@ -498,7 +494,7 @@ impl AxiolidFreeSpaceService {
             if polygons.is_empty() {
                 Ok(Region::empty())
             } else {
-                Region::new(polygons, t).map_err(|e| unavailable("reached pieces", e))
+                Region::new(polygons, t).map_err(|e| refused("reached pieces", e))
             }
         };
         Ok(Reached {
@@ -611,7 +607,7 @@ impl AxiolidFreeSpaceService {
             .into_iter()
             .map(|face| face.map(|p| Point3::new(p.x - origin.x, p.y - origin.y, p.z)))
             .collect();
-        let region_error = |e| unavailable("bracketed footprint", e);
+        let region_error = |e| refused("bracketed footprint", e);
         let back = |region: Region| {
             if region.is_empty() || !far {
                 Ok(region)

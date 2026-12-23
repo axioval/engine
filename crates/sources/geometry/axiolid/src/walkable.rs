@@ -293,7 +293,7 @@ fn overlay_soups(
         message!(
             "plan {operation} failed: {described}",
             operation = format!("{:?}", operation),
-            described = error.described()
+            described = error.to_string()
         )
     })?;
     Ok(Plan {

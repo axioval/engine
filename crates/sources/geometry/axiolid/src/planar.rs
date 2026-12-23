@@ -65,17 +65,6 @@ impl PlanarRefusal {
         }
     }
 
-    /// The refusal as a message written before the overlay budget showed
-    /// it (#432): the overlay's own error as it was debug-formatted (the
-    /// parity recordings hold those messages), or the budget's refusal
-    /// with its counts.
-    pub(crate) fn described(&self) -> String {
-        match self {
-            Self::Overlay(error) => axioval_ir::wording::debugged(&error),
-            other => other.to_string(),
-        }
-    }
-
     /// Whether a budget refused the operands before anything was built,
     /// rather than the overlay refusing them.
     pub(crate) fn is_budget(&self) -> bool {

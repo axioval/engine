@@ -46,7 +46,7 @@ use crate::geometry::Triangle;
 use crate::planar::budget::{
     Cost, Refusal, Step, Work, WorkState, fast_disc_cost, minkowski_cost, overlay_cost,
 };
-use crate::planar::{projected_polygons, refused_ring};
+use crate::planar::{PlanarRefusal, projected_polygons, refused_ring};
 
 /// Fits closer than this are not told apart from misses when proving that no
 /// placement exists. Such a verdict refuses instead.
@@ -93,6 +93,13 @@ fn unavailable(context: &str, error: impl std::fmt::Debug) -> FreeSpaceError {
         context,
         error = axioval_ir::wording::debugged(&error)
     ))
+}
+
+/// [`unavailable`] for what the plan overlay or its budget refused, told in
+/// words (#563).
+fn refused(context: &str, error: impl Into<PlanarRefusal>) -> FreeSpaceError {
+    let error: PlanarRefusal = error.into();
+    FreeSpaceError::Unavailable(message!("{context}: {error}", context, error))
 }
 
 /// How far a shadow the overlay refuses is grown before it joins an outer
@@ -279,8 +286,8 @@ pub(crate) fn union(rings: &[Ring], tolerance: Tolerance) -> Result<Region, Free
     if rings.is_empty() {
         return Ok(Region::empty());
     }
-    let polygons = union_soup(rings, tolerance).map_err(|e| unavailable("footprint", e))?;
-    Region::new(polygons, tolerance).map_err(|e| unavailable("footprint", e))
+    let polygons = union_soup(rings, tolerance).map_err(|e| refused("footprint", e))?;
+    Region::new(polygons, tolerance).map_err(|e| refused("footprint", e))
 }
 
 /// A search scene: where a centre may lie, and what it must avoid.
@@ -513,7 +520,7 @@ impl Window {
             tolerance,
         )
         .map(Some)
-        .map_err(|e| unavailable("offset box", e))
+        .map_err(|e| refused("offset box", e))
     }
 
     /// The point of the box nearest `p` in offsets.
@@ -1219,7 +1226,7 @@ fn summed_free(
     };
     let _step = step("floor less the summed obstacles", overlay(&room, &blocked))?;
     room.difference(&blocked, tolerance)
-        .map_err(|e| unavailable("difference", e))
+        .map_err(|e| refused("difference", e))
 }
 
 /// `scope` less `obstacles`, which [`eroded_free`] erodes.
@@ -1233,7 +1240,7 @@ fn clear_of(
     }
     scope
         .difference(obstacles, tolerance)
-        .map_err(|e| unavailable("difference", e))
+        .map_err(|e| refused("difference", e))
 }
 
 /// `scope` less `obstacles`, eroded by `shape`: [`summed_free`]'s centres
@@ -1261,7 +1268,7 @@ impl Scene {
             Some(window) => match window.region(0.0, self.tolerance)? {
                 Some(inside) if !free.is_empty() => free
                     .intersection(&inside, self.tolerance)
-                    .map_err(|e| unavailable("offset box", e)),
+                    .map_err(|e| refused("offset box", e)),
                 _ => Ok(free),
             },
         }
@@ -1281,7 +1288,7 @@ impl Scene {
             .ok_or_else(|| FreeSpaceError::Unavailable("offset box has no area".into()))?;
         Ok(free
             .intersection(&grown, self.tolerance)
-            .map_err(|e| unavailable("offset box", e))?
+            .map_err(|e| refused("offset box", e))?
             .is_empty())
     }
 
@@ -1319,7 +1326,7 @@ impl Scene {
             .charge("centres meeting the reached pieces", overlay(&free, &near))
             .map_err(over_budget)?;
         free.intersection(&near, self.tolerance)
-            .map_err(|e| unavailable("reach", e))
+            .map_err(|e| refused("reach", e))
     }
 
     /// As [`Self::reaching`] for a disc of `radius`: centres within it of
@@ -1356,14 +1363,14 @@ impl Scene {
             } else {
                 target.dilate_inner_with(grow, self.tolerance, FAST)
             }
-            .map_err(|e| unavailable("reach", e))?
+            .map_err(|e| refused("reach", e))?
         };
         let _step = self
             .work
             .charge("centres near the reached pieces", overlay(&free, &near))
             .map_err(over_budget)?;
         free.intersection(&near, self.tolerance)
-            .map_err(|e| unavailable("reach", e))
+            .map_err(|e| refused("reach", e))
     }
 
     /// Whether `ring`, inside the shape, shares area with the surely
@@ -1382,10 +1389,10 @@ impl Scene {
             }],
             self.tolerance,
         )
-        .map_err(|e| unavailable("reach", e))?;
+        .map_err(|e| refused("reach", e))?;
         Ok(body
             .intersection(&reach.inner, self.tolerance)
-            .map_err(|e| unavailable("reach", e))?
+            .map_err(|e| refused("reach", e))?
             .area()
             > CONTACT_AREA_M2)
     }
@@ -1413,10 +1420,10 @@ impl Scene {
             }],
             self.tolerance,
         )
-        .map_err(|e| unavailable("witness", e))?;
+        .map_err(|e| refused("witness", e))?;
         let outside = body
             .difference(&self.scope, self.tolerance)
-            .map_err(|e| unavailable("witness", e))?
+            .map_err(|e| refused("witness", e))?
             .area();
         if outside > CONTACT_AREA_M2 {
             return Ok(false);
@@ -1426,7 +1433,7 @@ impl Scene {
         }
         let blocked = body
             .intersection(&self.obstacles, self.tolerance)
-            .map_err(|e| unavailable("witness", e))?
+            .map_err(|e| refused("witness", e))?
             .area();
         Ok(blocked <= CONTACT_AREA_M2)
     }
@@ -2058,7 +2065,7 @@ fn eroded(
     } else {
         region.erode_inner_with(radius, tolerance, FAST)
     }
-    .map_err(|e| unavailable("disc morphology", e))
+    .map_err(|e| refused("disc morphology", e))
 }
 
 /// Whether a disc of `radius` is wider than `region` in some direction,
@@ -2174,7 +2181,7 @@ fn circle_witness(
     simple: Option<&std::cell::Cell<bool>>,
 ) -> Result<Option<Point2>, FreeSpaceError> {
     let t = scene.tolerance;
-    let err = |e| unavailable("disc morphology", e);
+    let err = |e| refused("disc morphology", e);
     // The estimated pole of the clear part, where it lies far enough
     // inside, is tried first (#400): verified by direct overlap like any
     // candidate, it spares the erosion.
@@ -2247,7 +2254,7 @@ fn circle_absent(
     simple: Option<&std::cell::Cell<bool>>,
 ) -> Result<bool, FreeSpaceError> {
     let t = scene.tolerance;
-    let err = |e| unavailable("disc morphology", e);
+    let err = |e| refused("disc morphology", e);
     let shrunk = radius - KNIFE_EDGE_METRES;
     if shrunk <= 0.0 {
         return Err(FreeSpaceError::Unavailable(
@@ -2487,6 +2494,16 @@ mod tests {
 
     /// #377: the overlay refuses a thin box whose edges are skew to its grid
     /// at a width that depends on the skew, so the box over a sliver widens
+    /// What the overlay refuses is told in words, its name beside them (#563).
+    #[test]
+    fn an_overlay_refusal_is_told_in_words() {
+        assert_eq!(
+            refused("footprint", axiolid_overlay::OverlayError::HoleOutsideOuter).to_string(),
+            "free-space query unavailable: footprint: the plan overlay refused a footprint with \
+             a hole that lies outside its outer ring or crosses it (HoleOutsideOuter)"
+        );
+    }
+
     /// until it is taken, and every box holds the sliver it is over.
     #[test]
     fn a_box_over_a_tilted_sliver_is_one_the_overlay_takes() {

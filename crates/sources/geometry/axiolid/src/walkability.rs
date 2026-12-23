@@ -540,7 +540,7 @@ fn overlay_error<E: Into<PlanarRefusal>>(context: &str) -> impl Fn(E) -> String 
         message!(
             "{context}: {described}",
             context,
-            described = error.into().described()
+            described = error.into().to_string()
         )
     }
 }

@@ -116,7 +116,7 @@ pub(crate) fn outside(
     .map_err(|error| {
         FreeSpaceError::Unavailable(message!(
             "overlay: {described}",
-            described = error.described()
+            described = error.to_string()
         ))
     })?;
     Ok(rest.polygons.iter().map(polygon_area).sum())

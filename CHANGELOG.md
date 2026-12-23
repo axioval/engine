@@ -303,6 +303,12 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- A plan footprint is united from half the faces of each closed piece of a
+  body, those looking up or those looking down, which cover the same on their
+  own; a piece with an open edge keeps them all. The overlay of a finely
+  triangulated body no longer runs out of its memory budget for its own
+  footprint or its overlap with another
+  ([#573](https://github.com/axioval/engine/issues/573)).
 - `slab-contact` says that the rounding of the bodies' coordinates leaves a
   share near its minimum open, with the share's bounds, where it named a
   counterpart selection undecided for 0 objects and printed the share and the

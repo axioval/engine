@@ -1052,6 +1052,12 @@ bodiless one that has no centre to travel or look from, leaves its own effect
 unmeasured, which keeps the upper bound at the whole footprint. A bodiless
 source grows nothing.
 
+A footprint is united from half the faces of each closed piece of a body, those
+whose shadows run one way round: over any point of the plan a closed surface
+turns up as often as down, so either half covers what all of it does, undercuts
+and cavities too. A face within rounding of upright counts for both halves, and
+a piece with an open edge keeps every face (#573).
+
 A bodiless group, such as a zone that makes up a fire compartment, has no
 mesh of its own. Membership is a semantic fact, so the host declares it:
 `with_group(group, members)`, or `with_undecided_group(group, reason)` when it

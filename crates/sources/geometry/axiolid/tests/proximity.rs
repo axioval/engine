@@ -142,13 +142,14 @@ fn a_request_not_asking_for_the_plan_overlap_leaves_it_unmeasured() {
     assert_eq!(unasked.intersection_volume(), asked.intersection_volume());
 }
 
-/// A wall whose front face leans by `lean` metres over its height: both
-/// its triangles cast slivers in plan, two corners `lean` apart, as the
-/// near-vertical faces of a modelled wall do after rounding.
+/// A wall whose front and back faces lean by `lean` metres over its height:
+/// their triangles cast slivers in plan, two corners `lean` apart, as the
+/// near-vertical faces of a modelled wall do after rounding, one of them at
+/// the edge of its footprint whichever half of the faces covers it (#573).
 fn leaning_wall(lean: f64) -> TriMesh {
     let mut mesh = wall();
-    for top_front in [4, 5] {
-        mesh.positions[top_front].y = lean;
+    for top in 4..8 {
+        mesh.positions[top].y += lean;
     }
     mesh
 }

@@ -15,6 +15,7 @@ use crate::geometry::Triangle;
 mod bands;
 mod bounded;
 pub(crate) mod budget;
+mod covering;
 
 pub(crate) use bands::{bracket, bracket_width};
 #[cfg(test)]
@@ -185,6 +186,12 @@ pub(crate) fn projected_polygons(triangles: &[Triangle]) -> Vec<Polygon> {
         .collect()
 }
 
+/// [`projected_polygons`] of the triangles that cover all of them do
+/// ([`covering`]): for a union, which asks no more of the rest.
+pub(crate) fn covering_polygons(triangles: &[Triangle]) -> Vec<Polygon> {
+    projected_polygons(&covering::covering(triangles))
+}
+
 /// Absolute area of a polygon, holes subtracted.
 ///
 /// Both boundaries are honoured because a result polygon MAY carry holes in
@@ -273,7 +280,7 @@ pub(crate) fn boundary_rings(
     triangles: &[Triangle],
     tolerance: axiolid_core::Tolerance,
 ) -> Option<Vec<Ring>> {
-    let polygons = projected_polygons(triangles);
+    let polygons = covering_polygons(triangles);
     if polygons.is_empty() {
         return None;
     }
@@ -396,7 +403,7 @@ pub(crate) fn plan_footprint(
 ) -> Result<Vec<Polygon>, PlanarRefusal> {
     let input = OverlayInput {
         frame: plan_frame(),
-        polygons: projected_polygons(triangles),
+        polygons: covering_polygons(triangles),
     };
     if input.polygons.is_empty() {
         return Ok(Vec::new());
@@ -469,8 +476,8 @@ pub(crate) fn measured_overlap_area(
     tolerance: axiolid_core::Tolerance,
 ) -> Result<f64, PlanarRefusal> {
     let polygons = overlap_of(
-        projected_polygons(first),
-        projected_polygons(second),
+        covering_polygons(first),
+        covering_polygons(second),
         tolerance,
     )?;
     Ok(polygons.iter().map(polygon_area).sum())
@@ -674,7 +681,7 @@ struct Shadows {
 
 impl Shadows {
     fn of(triangles: &[Triangle], tolerance: axiolid_core::Tolerance) -> Self {
-        let (slivers, kept) = projected_polygons(triangles)
+        let (slivers, kept) = covering_polygons(triangles)
             .into_iter()
             .partition(|polygon| refused_ring(&polygon.outer, tolerance));
         Self { kept, slivers }

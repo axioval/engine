@@ -994,15 +994,16 @@ fn unallocated_floor_pinched_at_a_corner_is_measured() {
     );
 }
 
-/// A closed room whose front face (`y = 0`) leans by `lean` metres over its
-/// height: both its triangles cast slivers in plan, two corners `lean`
-/// apart, as the near-vertical faces of a modelled room do after rounding.
+/// A closed room whose front and back faces lean by `lean` metres over its
+/// height: their triangles cast slivers in plan, two corners `lean` apart, as
+/// the near-vertical faces of a modelled room do after rounding, one of them
+/// at the edge of its footprint whichever half of the faces covers it (#573).
 /// The plan overlay refuses a ring with two corners within its tolerance
 /// (`RepeatedVertex`).
 fn leaning_room(lean: f64) -> TriMesh {
     let mut mesh = closed_box(0.0, 4.0, 0.0, 4.0, 0.0, 3.0);
-    for top_front in [4, 5] {
-        mesh.positions[top_front].y = lean;
+    for top in 4..8 {
+        mesh.positions[top].y += lean;
     }
     mesh
 }

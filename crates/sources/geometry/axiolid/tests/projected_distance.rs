@@ -518,13 +518,14 @@ fn plan_overlap_needs_positive_area() {
     );
 }
 
-/// A wall `length` metres long whose front face leans by `lean` metres over
-/// its height: both its triangles cast slivers in plan, two corners `lean`
-/// apart, which the overlay refuses.
+/// A wall `length` metres long whose front and back faces lean by `lean`
+/// metres over its height: their triangles cast slivers in plan, two corners
+/// `lean` apart, which the overlay refuses, one of them at the edge of its
+/// footprint whichever half of the faces covers it (#573).
 fn leaning_wall(length: f64, lean: f64) -> TriMesh {
     let mut mesh = cuboid([0.0, 0.0, 0.0], [length, 0.2, 3.0]);
-    for top_front in [4, 5] {
-        mesh.positions[top_front].y = lean;
+    for top in 4..8 {
+        mesh.positions[top].y += lean;
     }
     mesh
 }
@@ -581,6 +582,24 @@ fn slivers_that_could_hide_an_overlap_are_not_decided() {
         ProximityProjection::PlanOverlap,
     );
     assert_eq!(measured.interval_metres(), (0.0, f64::INFINITY));
+    // A front face leaning alone stands on the bottom, which covers its
+    // sliver: the box against it is apart.
+    let mut under = cuboid([0.0; 3], [40.0, 0.2, 3.0]);
+    for top_front in [4, 5] {
+        under.positions[top_front].y = 5e-10;
+    }
+    let geometry = AxiolidGeometry::new()
+        .with_mesh(id("wall"), under)
+        .with_mesh(id("before"), before());
+    assert_point(
+        &measure(
+            &geometry,
+            "before",
+            "wall",
+            ProximityProjection::PlanOverlap,
+        ),
+        f64::INFINITY,
+    );
 }
 
 /// Every projection on a tessellation is an interval, and inexact evidence.

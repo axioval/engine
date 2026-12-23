@@ -60,7 +60,7 @@ fn welded_corners(mesh: &TriMesh) -> Option<Vec<[u32; 3]>> {
 /// as the other, so it may hold edges where several closed sheets meet. Its
 /// boundary is empty, so its winding number is a whole number off the
 /// surface. A chain with no edge is not balanced.
-fn balanced(corners: &[[u32; 3]], triangles: impl Iterator<Item = usize>) -> bool {
+pub(crate) fn balanced(corners: &[[u32; 3]], triangles: impl Iterator<Item = usize>) -> bool {
     let mut edges: Vec<(u32, u32, i8)> = Vec::new();
     for triangle in triangles {
         let [a, b, c] = corners[triangle];
@@ -200,7 +200,7 @@ pub(crate) struct Piece {
 }
 
 /// The representative of `vertex`'s set in a union-find forest.
-fn root(parent: &mut [usize], mut vertex: usize) -> usize {
+pub(crate) fn root(parent: &mut [usize], mut vertex: usize) -> usize {
     while parent[vertex] != vertex {
         parent[vertex] = parent[parent[vertex]];
         vertex = parent[vertex];

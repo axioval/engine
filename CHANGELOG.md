@@ -4,6 +4,63 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-23
+
+More of a real model is decided, clashes that were missed are found, and a
+revision is checked again in a fraction of the time. On 15 real models the
+inventory rule set left 10,858 outcomes not evaluated in October and 2,228 in
+its last full run. The proof of clash depths (#572) came after that run: it
+leaves about 1,200 pairs open there that passed unproven before.
+
+**New**
+
+- Reports in German (`--locale de`), with the names of rules and objects, and
+  with a table of what was not evaluated by its cause.
+- Checking a revised model again measures only what the revision changed, also
+  where an export numbers its instances anew.
+- CityGML and CityJSON models as sources, point clouds as evidence of what was
+  built, an ICDD container of the whole result (`--icdd`), and a binary format
+  for rule packages and reports.
+- Levels in `dB`, temperatures in `°C`, illuminance in `lx`.
+
+**Results that change**, on the same model with the same rules:
+
+- `clash` finds overlaps deeper than the tolerance that no tried point had
+  hit, and leaves a pair open whose depth is not bounded. Pairs at exactly the
+  tolerance are no clash (#572).
+- `slab-contact` measures the share of the slab's side that touches, not of
+  its whole surface. **Raise a minimum that was lowered to fit the old share**
+  (#565, #567).
+- `space-validation` judges many spaces that were open, so it reports many
+  more findings; a gap is no longer covered by a wall merely in line with it
+  (#559, #564).
+- A value exactly at its limit meets it, whatever the last digits of its
+  coordinates (#369, #560, #561).
+- `distance` in space counts a solid inside another as 0 m apart.
+
+**Breaking for rule sets**
+
+- A rule asking for a value without any of its sources, such as
+  `door_clear_height` without `stated` or `overall`, is refused when it is
+  compiled. Before, it was accepted and judged nothing (#528).
+
+**Breaking for reports and decisions**
+
+- Findings of `unique-value`, `consistent-value` and `numbering-consistency`
+  in groups of more than 21 objects have new ids, and so have findings whose
+  ids repeated in one report. Decisions on them have to be made again (#579,
+  #580).
+- The workbook has a new second sheet, and the columns `rule name` and `name`
+  beside the ids: read sheets and columns by name (#570, #571).
+- `check` and `compare` end with status 1 when an output could not be
+  written, and write all the others (#581).
+
+**Breaking for hosts:** several error types and enums have new variants, some
+are no longer `Copy`, and the `Options` of the HTML and spreadsheet sinks have
+new fields. A host's own proximity, space or contact service has to state more
+than before, or pairs stay open (#564, #565, #572). Each entry below says what
+to change.
+
 ### Security
 
 - The lock moves `serde_json` to 1.0.157, past RUSTSEC-2026-0649, -0650
@@ -337,6 +394,111 @@ All notable changes are documented here. This project follows Semantic Versionin
   too. New: `WalkabilityRequest::with_surface_step`, `WalkableRise` and
   `VerifiedWalkablePassage::step`
   ([#532](https://github.com/axioval/engine/issues/532)).
+
+### Changed
+
+- `component-visibility` and `exit-separation` no longer run without end on
+  ordinary residential models, with the same outcomes. A target's cover is
+  searched by the adapter with the kernel's exact arguments, stopping at a
+  point no blocker covers instead of cutting around it 50,000 times, and
+  each blocker is read once for all targets of one eye. A footprint is
+  united and indexed once per check, a pair of exits measured once per rule,
+  and a plan distance starts from triangles near each other. 60 walls and 40
+  pieces of furniture take 16 s on one thread, where 30 minutes did not do;
+  7 finely faceted doors take 0.4 s in place of 27 s. New:
+  `SightSurvey` and `SightService::survey_sights`, which defaults to one
+  `assess_sight` per target
+  ([#515](https://github.com/axioval/engine/issues/515)).
+- A subject of `component-visibility` or `exit-separation` whose search
+  takes more than 500 million steps is not evaluated as `resource_limit`,
+  with the sight or separation budget named, and every other subject is
+  still judged. Steps are counted, never timed, and count alike whatever
+  was kept, so reports stay the same on any machine and with any number of
+  threads. New: `SightError::OverBudget`, `ProximityError::OverBudget` and
+  `ProximityService::measure_distance_within`, whose default counts one
+  step. **Breaking** for code matching either error exhaustively
+  ([#515](https://github.com/axioval/engine/issues/515)).
+- A definition may declare a parameter required that its capability leaves
+  optional; its rules must then state it. It was refused, so a capability
+  making a parameter optional broke every package that declared it
+  ([#486](https://github.com/axioval/engine/issues/486)).
+- The HTML report no longer reads the clock: without `--html-date` or
+  `SOURCE_DATE_EPOCH` it shows no date, so the same inputs write the same
+  bytes ([#178](https://github.com/axioval/engine/issues/178)).
+- **Breaking:** `EnvelopeMembershipError` has a new variant, `Unbounded`,
+  naming the object nothing bounds, and is no longer `Copy`
+  ([#509](https://github.com/axioval/engine/issues/509)).
+- A measured value read on an object it is not defined for is not evaluated,
+  naming the value, the object's kind and the kinds it is defined for.
+  `clear_height` and `space_height` answered a wall's, a door's or a
+  flight's own height, `level_index` a wall's place among the walls,
+  `level_height` none and `unallocated_share` zero for what is no storey,
+  and the other space values any body's they were asked for, so rules passed
+  or failed such objects on a number that is not the value's. A rule selecting objects
+  of several kinds may now end not evaluated where it passed or failed;
+  select the kinds the value is defined for. `door-swing` on what is no door
+  or window, `stair-geometry` on what is no stair and `ramp-geometry` on what
+  is no ramp stay not evaluated, for the new reason
+  ([#501](https://github.com/axioval/engine/issues/501)).
+- A disc is searched on free floors of up to 200,000 corners, up from
+  100,000, and the search's cost estimate no longer takes time growing with
+  the square of a toothed wall's corners: a floor of 100,000 corners with
+  deep teeth is refused in 1.7 s where it took 48 s
+  ([#455](https://github.com/axioval/engine/issues/455)).
+- Certified distances are the kernel's own interval widened by the bodies'
+  perturbation alone. `axiolid-measure` 0.3.15 covers the rounding of its
+  witness points, so the adapter's margin of 16 ulps of their coordinates,
+  about 2e-8 m at georeferenced coordinates, is gone
+  ([#479](https://github.com/axioval/engine/issues/479)).
+- **`stair-geometry` and the flight measured values count the last riser up to
+  the floor a flight leads to**, where its body ends on its last tread. The
+  slab surface or space floor beyond that tread's back edge, else the storey's
+  elevation, is read as the floor a stair in parts starts from: a step above,
+  it is one more riser in the riser bounds, their tolerance, the count,
+  `maximum_rise`, `flight_rise` and `stair_rise`, and the landing and handrail
+  extension at the top are placed at it. So a rule may now find a last step
+  higher than the others, one riser more, or a higher rise, where it passed
+  before. Where the floor cannot be told (several disagree, one was not
+  measured, or none lies there in a model with slabs or spaces), what that
+  riser decides is not evaluated and says why; measured misses stay findings.
+  In a model without any slab or space the last tread stays the top step, and
+  the evidence says `last-riser-to=no-floor-modelled`. No outcome of the public
+  parity cases changes. A tolerance over measured numbers (`Spread`) now finds
+  what the known ones already miss when another is not known.
+  `TreadFlight` gains `arrival`, `open_end`, `arrives_at` and `rise_is_exact`,
+  `AxiolidWalkingSurfaceService` `with_stair` and `with_storey`, and the lists
+  `flights` and `stairs` the fields `ended` and `open_end`. A check of any
+  stair now meshes the model's slabs, spaces and stairs
+  ([#533](https://github.com/axioval/engine/issues/533)).
+- **Raised `openbim-ifc` to 0.42, `ifc-geometry` to 0.34.1 and the
+  `ifc-*` crates they require** (`ifc-model` 0.4.8, `ifc-step` 0.6.5,
+  `ifc-schema` 0.3.7, `ifc-properties` 0.10.7, `ifc-georef` 0.8.3,
+  `ifc-material` 0.6.4, `ifc-style` 0.7.0), so the build links one
+  `ifc-style` ([#485](https://github.com/axioval/engine/issues/485)).
+  `ifc-geometry` 0.34 describes a swept solid that a mapping scales or
+  mirrors instead of refusing it
+  ([openbimrs/ifc#640](https://github.com/openbimrs/ifc/issues/640)); the
+  adapter still refuses such a body for every `axioval:body` name, never
+  answering `Kind = extrusion` without its profile and placement. A swept
+  disk with a non-positive radius, a bore as wide as its radius, a half-open
+  range or a non-positive fillet
+  ([openbimrs/ifc#661](https://github.com/openbimrs/ifc/issues/661)) is
+  refused with the disk named. `ifc-style` 0.7 names a colour the materials
+  of a layer, profile or constituent set agree on `MaterialSet`; a kept
+  mesh's colour carries no source, so it reads as before. The door-items
+  derivation key names `ifc-geometry` 0.34.1.
+- With `axiolid-mesh-compile` 0.3.50, a curved operand that a plane face cuts
+  obliquely is meshed more finely, so the cut stays within the chord budget:
+  such a body has more triangles (axiolid/kernel#380).
+- With `axiolid-mesh-compile` 0.3.47, a boolean whose mesh has more shells
+  than its exact result is unmeasured by that name, where it was bounded
+  without checking them, and a section run along a curve whose frame is read
+  by quadrature is measured once a fold is excluded exactly: a deck beside
+  the mitre of an offset by distances along an ellipse is now measured.
+- The plan overlay is `axiolid-overlay` 0.4 (with `axiolid-route` 0.4 and
+  `axiolid-construct` 0.4): a region refuses rings that cross, naming the
+  refusal `HoleOutsideOuter`, `HolesOverlap` or `PolygonsOverlap`, and a
+  report names them like the other overlay errors (#480).
 
 ### Fixed
 
@@ -1000,9 +1162,6 @@ All notable changes are documented here. This project follows Semantic Versionin
   `with_storey_elevation`, which the IFC host fills; a check of such stairs
   meshes the model's slabs and spaces
   ([#517](https://github.com/axioval/engine/issues/517)).
-
-### Fixed
-
 - A turning flight's walking line runs midway across a winder whose mesh is
   split along the very chord it is measured on. Which of the two triangles the
   chord lay in was lost in rounding, so its vertex, and the goings beside it,
@@ -1067,111 +1226,6 @@ All notable changes are documented here. This project follows Semantic Versionin
 - A space whose extruded profile has a corner next to collinear ones reads as
   a closed solid, so containment and adjacency read it (`axiolid-mesh-compile`
   0.3.47, #477).
-
-### Changed
-
-- `component-visibility` and `exit-separation` no longer run without end on
-  ordinary residential models, with the same outcomes. A target's cover is
-  searched by the adapter with the kernel's exact arguments, stopping at a
-  point no blocker covers instead of cutting around it 50,000 times, and
-  each blocker is read once for all targets of one eye. A footprint is
-  united and indexed once per check, a pair of exits measured once per rule,
-  and a plan distance starts from triangles near each other. 60 walls and 40
-  pieces of furniture take 16 s on one thread, where 30 minutes did not do;
-  7 finely faceted doors take 0.4 s in place of 27 s. New:
-  `SightSurvey` and `SightService::survey_sights`, which defaults to one
-  `assess_sight` per target
-  ([#515](https://github.com/axioval/engine/issues/515)).
-- A subject of `component-visibility` or `exit-separation` whose search
-  takes more than 500 million steps is not evaluated as `resource_limit`,
-  with the sight or separation budget named, and every other subject is
-  still judged. Steps are counted, never timed, and count alike whatever
-  was kept, so reports stay the same on any machine and with any number of
-  threads. New: `SightError::OverBudget`, `ProximityError::OverBudget` and
-  `ProximityService::measure_distance_within`, whose default counts one
-  step. **Breaking** for code matching either error exhaustively
-  ([#515](https://github.com/axioval/engine/issues/515)).
-- A definition may declare a parameter required that its capability leaves
-  optional; its rules must then state it. It was refused, so a capability
-  making a parameter optional broke every package that declared it
-  ([#486](https://github.com/axioval/engine/issues/486)).
-- The HTML report no longer reads the clock: without `--html-date` or
-  `SOURCE_DATE_EPOCH` it shows no date, so the same inputs write the same
-  bytes ([#178](https://github.com/axioval/engine/issues/178)).
-- **Breaking:** `EnvelopeMembershipError` has a new variant, `Unbounded`,
-  naming the object nothing bounds, and is no longer `Copy`
-  ([#509](https://github.com/axioval/engine/issues/509)).
-- A measured value read on an object it is not defined for is not evaluated,
-  naming the value, the object's kind and the kinds it is defined for.
-  `clear_height` and `space_height` answered a wall's, a door's or a
-  flight's own height, `level_index` a wall's place among the walls,
-  `level_height` none and `unallocated_share` zero for what is no storey,
-  and the other space values any body's they were asked for, so rules passed
-  or failed such objects on a number that is not the value's. A rule selecting objects
-  of several kinds may now end not evaluated where it passed or failed;
-  select the kinds the value is defined for. `door-swing` on what is no door
-  or window, `stair-geometry` on what is no stair and `ramp-geometry` on what
-  is no ramp stay not evaluated, for the new reason
-  ([#501](https://github.com/axioval/engine/issues/501)).
-- A disc is searched on free floors of up to 200,000 corners, up from
-  100,000, and the search's cost estimate no longer takes time growing with
-  the square of a toothed wall's corners: a floor of 100,000 corners with
-  deep teeth is refused in 1.7 s where it took 48 s
-  ([#455](https://github.com/axioval/engine/issues/455)).
-- Certified distances are the kernel's own interval widened by the bodies'
-  perturbation alone. `axiolid-measure` 0.3.15 covers the rounding of its
-  witness points, so the adapter's margin of 16 ulps of their coordinates,
-  about 2e-8 m at georeferenced coordinates, is gone
-  ([#479](https://github.com/axioval/engine/issues/479)).
-- **`stair-geometry` and the flight measured values count the last riser up to
-  the floor a flight leads to**, where its body ends on its last tread. The
-  slab surface or space floor beyond that tread's back edge, else the storey's
-  elevation, is read as the floor a stair in parts starts from: a step above,
-  it is one more riser in the riser bounds, their tolerance, the count,
-  `maximum_rise`, `flight_rise` and `stair_rise`, and the landing and handrail
-  extension at the top are placed at it. So a rule may now find a last step
-  higher than the others, one riser more, or a higher rise, where it passed
-  before. Where the floor cannot be told (several disagree, one was not
-  measured, or none lies there in a model with slabs or spaces), what that
-  riser decides is not evaluated and says why; measured misses stay findings.
-  In a model without any slab or space the last tread stays the top step, and
-  the evidence says `last-riser-to=no-floor-modelled`. No outcome of the public
-  parity cases changes. A tolerance over measured numbers (`Spread`) now finds
-  what the known ones already miss when another is not known.
-  `TreadFlight` gains `arrival`, `open_end`, `arrives_at` and `rise_is_exact`,
-  `AxiolidWalkingSurfaceService` `with_stair` and `with_storey`, and the lists
-  `flights` and `stairs` the fields `ended` and `open_end`. A check of any
-  stair now meshes the model's slabs, spaces and stairs
-  ([#533](https://github.com/axioval/engine/issues/533)).
-- **Raised `openbim-ifc` to 0.42, `ifc-geometry` to 0.34.1 and the
-  `ifc-*` crates they require** (`ifc-model` 0.4.8, `ifc-step` 0.6.5,
-  `ifc-schema` 0.3.7, `ifc-properties` 0.10.7, `ifc-georef` 0.8.3,
-  `ifc-material` 0.6.4, `ifc-style` 0.7.0), so the build links one
-  `ifc-style` ([#485](https://github.com/axioval/engine/issues/485)).
-  `ifc-geometry` 0.34 describes a swept solid that a mapping scales or
-  mirrors instead of refusing it
-  ([openbimrs/ifc#640](https://github.com/openbimrs/ifc/issues/640)); the
-  adapter still refuses such a body for every `axioval:body` name, never
-  answering `Kind = extrusion` without its profile and placement. A swept
-  disk with a non-positive radius, a bore as wide as its radius, a half-open
-  range or a non-positive fillet
-  ([openbimrs/ifc#661](https://github.com/openbimrs/ifc/issues/661)) is
-  refused with the disk named. `ifc-style` 0.7 names a colour the materials
-  of a layer, profile or constituent set agree on `MaterialSet`; a kept
-  mesh's colour carries no source, so it reads as before. The door-items
-  derivation key names `ifc-geometry` 0.34.1.
-- With `axiolid-mesh-compile` 0.3.50, a curved operand that a plane face cuts
-  obliquely is meshed more finely, so the cut stays within the chord budget:
-  such a body has more triangles (axiolid/kernel#380).
-- With `axiolid-mesh-compile` 0.3.47, a boolean whose mesh has more shells
-  than its exact result is unmeasured by that name, where it was bounded
-  without checking them, and a section run along a curve whose frame is read
-  by quadrature is measured once a fold is excluded exactly: a deck beside
-  the mitre of an offset by distances along an ellipse is now measured.
-- The plan overlay is `axiolid-overlay` 0.4 (with `axiolid-route` 0.4 and
-  `axiolid-construct` 0.4): a region refuses rings that cross, naming the
-  refusal `HoleOutsideOuter`, `HolesOverlap` or `PolygonsOverlap`, and a
-  report names them like the other overlay errors (#480).
 
 ## [0.10.0] - 2026-11-16
 
@@ -9280,7 +9334,8 @@ meshes with `axiolid-mesh` 0.1.
 
 - Placement offset bounds no longer admit tolerance-expanded witnesses; supported found placements now require exact frame-bound whole-base support evidence.
 
-[Unreleased]: https://github.com/axioval/engine/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/axioval/engine/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/axioval/engine/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/axioval/engine/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/axioval/engine/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/axioval/engine/compare/v0.7.0...v0.8.0

@@ -25,7 +25,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.10.0"
+version = "0.11.0"
 edition = "2024"
 rust-version = "1.99"
 license = "AGPL-3.0-or-later OR LicenseRef-Commercial"
@@ -36,28 +36,28 @@ keywords = ["bim", "validation", "rules", "geometry", "ifc"]
 categories = ["development-tools", "parser-implementations"]
 
 [workspace.dependencies]
-axioval-ir = { path = "crates/contracts/ir", version = "0.10.0" }
-axioval-engine = { path = "crates/engine/core", version = "0.10.0" }
-axioval-rules = { path = "crates/engine/rules", version = "0.10.0" }
-axioval-ifc = { path = "crates/sources/semantic/ifc", version = "0.10.0" }
-axioval-city = { path = "crates/sources/semantic/city", version = "0.10.0" }
-axioval-citygml = { path = "crates/sources/semantic/citygml", version = "0.10.0" }
-axioval-cityjson = { path = "crates/sources/semantic/cityjson", version = "0.10.0" }
-axioval-axiolid = { path = "crates/sources/geometry/axiolid", version = "0.10.0" }
-axioval-pointcloud = { path = "crates/sources/geometry/pointcloud", version = "0.10.0" }
-axioval-icdd = { path = "crates/sources/assembly/icdd", version = "0.10.0" }
-axioval-bcf = { path = "crates/sinks/bcf", version = "0.10.0" }
-axioval-bcf-api = { path = "crates/sinks/bcf-api", version = "0.10.0" }
-axioval-bcf-snapshot = { path = "crates/sinks/bcf-snapshot", version = "0.10.0" }
-axioval-xlsx = { path = "crates/sinks/xlsx", version = "0.10.0" }
-axioval-html = { path = "crates/sinks/html", version = "0.10.0" }
-axioval-ids = { path = "crates/packages/ids", version = "0.10.0" }
-axioval-export = { path = "crates/packages/export", version = "0.10.0" }
-axioval-mcs = { path = "crates/packages/mcs", version = "0.10.0" }
-axioval-cbor = { path = "crates/codecs/cbor", version = "0.10.0" }
-axioval-binary = { path = "crates/packages/binary", version = "0.10.0" }
-axioval-java-stream = { path = "crates/codecs/java-stream", version = "0.10.0" }
-axioval-host-ifc-axiolid = { path = "crates/hosts/ifc-axiolid", version = "0.10.0" }
+axioval-ir = { path = "crates/contracts/ir", version = "0.11.0" }
+axioval-engine = { path = "crates/engine/core", version = "0.11.0" }
+axioval-rules = { path = "crates/engine/rules", version = "0.11.0" }
+axioval-ifc = { path = "crates/sources/semantic/ifc", version = "0.11.0" }
+axioval-city = { path = "crates/sources/semantic/city", version = "0.11.0" }
+axioval-citygml = { path = "crates/sources/semantic/citygml", version = "0.11.0" }
+axioval-cityjson = { path = "crates/sources/semantic/cityjson", version = "0.11.0" }
+axioval-axiolid = { path = "crates/sources/geometry/axiolid", version = "0.11.0" }
+axioval-pointcloud = { path = "crates/sources/geometry/pointcloud", version = "0.11.0" }
+axioval-icdd = { path = "crates/sources/assembly/icdd", version = "0.11.0" }
+axioval-bcf = { path = "crates/sinks/bcf", version = "0.11.0" }
+axioval-bcf-api = { path = "crates/sinks/bcf-api", version = "0.11.0" }
+axioval-bcf-snapshot = { path = "crates/sinks/bcf-snapshot", version = "0.11.0" }
+axioval-xlsx = { path = "crates/sinks/xlsx", version = "0.11.0" }
+axioval-html = { path = "crates/sinks/html", version = "0.11.0" }
+axioval-ids = { path = "crates/packages/ids", version = "0.11.0" }
+axioval-export = { path = "crates/packages/export", version = "0.11.0" }
+axioval-mcs = { path = "crates/packages/mcs", version = "0.11.0" }
+axioval-cbor = { path = "crates/codecs/cbor", version = "0.11.0" }
+axioval-binary = { path = "crates/packages/binary", version = "0.11.0" }
+axioval-java-stream = { path = "crates/codecs/java-stream", version = "0.11.0" }
+axioval-host-ifc-axiolid = { path = "crates/hosts/ifc-axiolid", version = "0.11.0" }
 serde = { version = "1.0.219", features = ["derive"] }
 # `float_roundtrip`: a contract's doubles read back bit for bit in every host,
 # not only where another crate happens to turn it on (#201).

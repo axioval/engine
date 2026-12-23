@@ -635,7 +635,7 @@ dependencies = [
 
 [[package]]
 name = "axioval"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "axiolid-construct 0.4.1",
  "axiolid-core",
@@ -665,7 +665,7 @@ dependencies = [
 
 [[package]]
 name = "axioval-axiolid"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "axiolid-brep",
  "axiolid-construct 0.4.1",
@@ -697,7 +697,7 @@ dependencies = [
 
 [[package]]
 name = "axioval-bcf"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "axioval-ir",
  "openbim-bcf",
@@ -709,7 +709,7 @@ dependencies = [
 
 [[package]]
 name = "axioval-bcf-api"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "axioval-bcf",
  "axioval-ir",
@@ -722,7 +722,7 @@ dependencies = [
 
 [[package]]
 name = "axioval-bcf-snapshot"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "axioval-bcf",
  "axioval-ir",
@@ -733,7 +733,7 @@ dependencies = [
 
 [[package]]
 name = "axioval-binary"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "axioval-cbor",
  "axioval-export",
@@ -746,7 +746,7 @@ dependencies = [
 
 [[package]]
 name = "axioval-cbor"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -755,7 +755,7 @@ dependencies = [
 
 [[package]]
 name = "axioval-city"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "axioval-engine",
  "axioval-ir",
@@ -764,7 +764,7 @@ dependencies = [
 
 [[package]]
 name = "axioval-citygml"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "axioval-city",
  "axioval-engine",
@@ -775,7 +775,7 @@ dependencies = [
 
 [[package]]
 name = "axioval-cityjson"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "axioval-city",
  "axioval-engine",
@@ -787,7 +787,7 @@ dependencies = [
 
 [[package]]
 name = "axioval-cli"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "axiolid-evaluate",
  "axioval",
@@ -815,7 +815,7 @@ dependencies = [
 
 [[package]]
 name = "axioval-engine"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "axioval-ir",
  "foldhash",
@@ -833,7 +833,7 @@ dependencies = [
 
 [[package]]
 name = "axioval-export"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "axioval-ir",
  "serde_json",
@@ -841,7 +841,7 @@ dependencies = [
 
 [[package]]
 name = "axioval-host-ifc-axiolid"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "axiolid-construct 0.4.1",
  "axiolid-contracts",
@@ -877,7 +877,7 @@ dependencies = [
 
 [[package]]
 name = "axioval-html"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "axioval-ir",
  "thiserror",
@@ -885,7 +885,7 @@ dependencies = [
 
 [[package]]
 name = "axioval-icdd"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "axioval-export",
  "axioval-ir",
@@ -901,7 +901,7 @@ dependencies = [
 
 [[package]]
 name = "axioval-ids"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "axioval",
  "axioval-engine",
@@ -917,7 +917,7 @@ dependencies = [
 
 [[package]]
 name = "axioval-ifc"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "axioval-engine",
  "axioval-ir",
@@ -942,7 +942,7 @@ dependencies = [
 
 [[package]]
 name = "axioval-ir"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "indexmap",
  "jsonschema",
@@ -957,14 +957,14 @@ dependencies = [
 
 [[package]]
 name = "axioval-java-stream"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
 name = "axioval-mcs"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "axioval-engine",
  "axioval-ir",
@@ -980,7 +980,7 @@ dependencies = [
 
 [[package]]
 name = "axioval-pointcloud"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "axioval-engine",
  "axioval-ir",
@@ -993,7 +993,7 @@ dependencies = [
 
 [[package]]
 name = "axioval-rules"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "axioval-engine",
  "axioval-ir",
@@ -1009,7 +1009,7 @@ dependencies = [
 
 [[package]]
 name = "axioval-xlsx"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "axioval-ir",
  "rust_xlsxwriter",

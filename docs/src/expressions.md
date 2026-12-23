@@ -64,7 +64,9 @@ in `round`, and a bound that is the literal of a multiple is that multiple
 (`floor(0.98 m, 0.01 m)` is `0.98 m`, not `0.97 m`); any other bound counts
 its steps over the widened quotient, so a bound within rounding of a
 multiple rounds to both neighbours. Without a step, `floor` and `ceil`
-round to whole numbers as before.
+round to whole numbers as before. A bound measured on geometry that lies
+within its rounding of a multiple is that multiple, so a measured area of
+`100 m²` holds a step of `10 m²` ten times wherever the body stands.
 
 Arithmetic is sound: every result holds every value its operands allow.
 Where a floating-point operation rounds, the bound moves one step outward;

@@ -7,8 +7,6 @@
 
 use std::collections::BTreeMap;
 
-use axioval_engine::comparison::{Order, Tolerance, numbers};
-use axioval_engine::expression::Unit;
 use axioval_engine::{
     CapabilityEvaluation, CompiledRule, NotEvaluatedReason, ParameterDescriptor, ProximityEvidence,
     ProximityProjection, ProximityServiceHandle, RuleCapability, RuleContext,
@@ -289,8 +287,7 @@ impl Profile {
 
 /// Whether a measured length, any of `span`, is surely less than `limit`.
 fn below(span: (f64, f64), limit: f64) -> bool {
-    let rounding = Tolerance::measured(&Unit::of(Some(QuantityDimension::Length)).of_measured());
-    numbers(Order::Less, span, (limit, limit), &rounding) == Ok(true)
+    crate::limits::shorter(span, limit) == Some(true)
 }
 
 /// A pair's outcome once an undecided exclusion is taken into account: it

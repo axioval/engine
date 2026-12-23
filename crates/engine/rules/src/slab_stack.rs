@@ -30,6 +30,7 @@ mod template;
 pub(crate) use measured::StackMeasures;
 
 use crate::support::Unavailable;
+use axioval_engine::rounding;
 
 /// Checks the distances between consecutive slabs of each stack.
 ///
@@ -336,16 +337,17 @@ impl Stacks<'_> {
                 b.evidence().clone(),
                 overlap.evidence().clone(),
             ];
-            Ok((lower, upper, evidence))
+            let off = rounding::of_area_share((smaller_lower, smaller_upper));
+            Ok((lower, upper, off, evidence))
         })();
-        let (lower, upper, evidence) = match measured {
+        let (lower, upper, off, evidence) = match measured {
             Ok(measured) => measured,
             Err(unavailable) => return Partnership::Unknown(unavailable),
         };
         let (a, b) = (&self.members[first], &self.members[second]);
-        if upper < self.ratio {
+        if rounding::misses(upper, self.ratio, off) {
             Partnership::Apart
-        } else if lower < self.ratio {
+        } else if !rounding::reaches(lower, self.ratio, off) {
             Partnership::Unknown((
                 NotEvaluatedReason::IncompleteEvidence,
                 message!(

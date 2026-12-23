@@ -146,7 +146,7 @@ pub(crate) fn guard_search(
 
 /// The gap a barrier may leave along the edge and still cover it.
 pub(crate) fn coverage_gap(barrier_gap: f64, platform_gap: f64) -> f64 {
-    barrier_gap.max(platform_gap)
+    barrier_gap.max(platform_gap) + EPSILON_M
 }
 
 /// Every barrier close enough to the edge to count, whatever its height.

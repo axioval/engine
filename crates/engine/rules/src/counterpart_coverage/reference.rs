@@ -280,7 +280,7 @@ fn find(
         &subject_bounds,
         &extents,
         ProximityProjection::Horizontal,
-        margin,
+        margin + crate::limits::SEARCH,
     )
     .map_err(|error| (NotEvaluatedReason::InvalidEvidence, error.to_string()))?;
     let mut near: BTreeMap<ObjectId, Vec<ObjectId>> = BTreeMap::new();

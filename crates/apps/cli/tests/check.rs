@@ -3448,6 +3448,61 @@ fn walls_overlapping(overlap: f64) -> (String, usize) {
     (turned_wall(0.0, &lines), usize::try_from(count).unwrap())
 }
 
+/// A distance exactly at a rule's limit meets it, as the least and as the
+/// most, however the pair is turned and moved and whichever way the rule asks:
+/// walls 0.05 m apart were too close, too far or missing from a count by the
+/// last digit of a coordinate.
+#[test]
+fn with_geometry_a_distance_at_its_limit_meets_it_however_the_pair_stands() {
+    let signature = registry_signature("axioval:capability.distance");
+    let models: Vec<(String, usize)> = [0.0, 1e-7, -1e-7]
+        .into_iter()
+        .map(|more| walls_overlapping(-0.05 - more))
+        .collect();
+    let mut wrong = Vec::new();
+    for projection in ["minimum_3d", "horizontal"] {
+        for mode in ["nearest", "none_closer_than", "at_least"] {
+            for (bound, at, farther, nearer) in [
+                ("minimum_metres", true, true, false),
+                ("maximum_metres", true, false, true),
+            ] {
+                if (mode == "none_closer_than") != (bound == "minimum_metres") && mode != "nearest"
+                {
+                    continue;
+                }
+                for (index, meets) in [at, farther, nearer].into_iter().enumerate() {
+                    let (model, count) = &models[index];
+                    let mut parameters = json!({
+                        "counterparts": {"type": "selector", "value": entity("wall")},
+                        "projection": {"type": "string", "value": projection},
+                        "mode": {"type": "string", "value": mode},
+                        bound: {"type": "number", "value": 0.05},
+                    });
+                    if mode == "at_least" {
+                        parameters["count"] = json!({"type": "integer", "value": 1});
+                    }
+                    let name = format!("geometry-distance-at-{projection}-{mode}-{bound}-{index}");
+                    let (output, result) = Case::new(&name).geometry_rule(
+                        model,
+                        &[("wall", "IfcWall")],
+                        "axioval:capability.distance",
+                        &signature,
+                        entity("wall"),
+                        parameters,
+                    );
+                    assert!(!result.is_null(), "{name}: {}", stderr(&output));
+                    let count_of = |key: &str| result["report"][key].as_array().unwrap().len();
+                    let found = (count_of("findings"), count_of("not_evaluated"));
+                    if found != (if meets { 0 } else { 2 * count }, 0) {
+                        wrong.push((name, found));
+                    }
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
 /// A pair overlapping by exactly the tolerance does not exceed it, and one
 /// apart by exactly the clearance keeps it, wherever the two stand: a model at
 /// its site had such pairs found or passed by the last digit of a coordinate.
@@ -24778,8 +24833,8 @@ fn a_mesh_comparison_finds_a_moved_opening_inside_unchanged_bounds() {
     );
     assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
     let findings = result["report"]["findings"].as_array().unwrap();
-    // Only the moved opening: the re-export is unchanged, the shift by the
-    // tolerance undecided.
+    // Only the moved opening: the re-export is unchanged, and so is the
+    // shift by exactly the tolerance.
     assert_eq!(findings.len(), 1, "{result:#}");
     let message = findings[0]["message"].as_str().unwrap();
     assert!(
@@ -24793,22 +24848,7 @@ fn a_mesh_comparison_finds_a_moved_opening_inside_unchanged_bounds() {
         .filter_map(|evidence| evidence["locator"].as_str())
         .find(|locator| locator.starts_with("comparison:witness:mesh:"));
     assert!(witness.is_some(), "{result:#}");
-    let not_evaluated = result["report"]["not_evaluated"].as_array().unwrap();
-    assert_eq!(not_evaluated.len(), 1, "{result:#}");
-    assert!(
-        not_evaluated[0]["message"]
-            .as_str()
-            .unwrap()
-            .contains("geometry mesh differs by"),
-        "{result:#}"
-    );
-    assert!(
-        not_evaluated[0]["message"]
-            .as_str()
-            .unwrap()
-            .ends_with("undetermined"),
-        "{result:#}"
-    );
+    assert_eq!(not_evaluated_messages(&result), Vec::<String>::new());
 
     // Bounds alone see the shift, never the moved opening.
     let (output, result) = case.geometry_rule_over(

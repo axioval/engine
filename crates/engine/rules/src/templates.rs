@@ -2447,7 +2447,9 @@ fn holds_over(
             end,
         }) => match (value(name), number(parameter)) {
             (Some((lower, upper)), Some(threshold)) => {
-                (if end == End::Lower { lower } else { upper }) > threshold
+                let value = if end == End::Lower { lower } else { upper };
+                rounding_of(read, &[name]).order(value, threshold)
+                    == Some(std::cmp::Ordering::Greater)
             }
             _ => false,
         },
@@ -3811,7 +3813,9 @@ fn judge_object(
         && let UndecidedMembers::OnlyExcess { message } = &scope.members.undecided
     {
         // Undecided members can only add: only an excess stands.
-        if !judged.maximum.is_some_and(|maximum| judged.lower > maximum) {
+        if !(matches!(judged.verdict, Verdict::Fail(_))
+            && judged.maximum.is_some_and(|maximum| judged.lower > maximum))
+        {
             return Judgement {
                 outcome: Outcome::Open(
                     NotEvaluatedReason::IncompleteEvidence,

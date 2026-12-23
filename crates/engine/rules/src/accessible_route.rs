@@ -70,6 +70,7 @@ use axioval_ir::measured::MeasuredSelection;
 use axioval_ir::{Evidence, Object, ObjectId, PropertyValue, QuantityDimension};
 
 use crate::door_swing::Swings;
+use crate::limits::{shorter, stated_shorter};
 use crate::passing_spaces::{self, Ground, PassingSpaces, Spacing};
 use crate::plan_area::shown;
 use crate::selection::{Selection, selector_matches};
@@ -797,6 +798,11 @@ struct Judging<'a> {
     scene: &'a Scene,
 }
 
+/// Whether a passage measured `width` wide is narrower than `required`.
+fn narrower(width: &LengthInterval, required: f64) -> Option<bool> {
+    shorter((width.lower_metres(), width.upper_metres()), required)
+}
+
 impl Judging<'_> {
     /// Whether a route between `ends` may use `passage`, which joins the
     /// regions of `objects`.
@@ -899,7 +905,7 @@ impl Judging<'_> {
         };
         let bound = crossing.clear_width();
         match self.scene.widths.get(portal) {
-            Some(Stated::Known(stated, evidence)) if *stated < required => judged(
+            Some(Stated::Known(stated, evidence)) if stated_shorter(*stated, required) => judged(
                 PassageAdmission::Refused,
                 Some(message!(
                     "{portal} states a clear width of {stated} m, less than the {required} m required",
@@ -909,7 +915,7 @@ impl Judging<'_> {
                 )),
                 evidence.clone(),
             ),
-            _ if bound.upper_metres() < required => judged(
+            _ if narrower(&bound, required) == Some(true) => judged(
                 PassageAdmission::Refused,
                 Some(message!(
                     "{portal} is at most {upper_metres} m wide in the geometry, less than the {required} m required",
@@ -920,7 +926,7 @@ impl Judging<'_> {
                 vec![crossing.evidence().clone()],
             ),
             Some(Stated::Known(..)) => Judgement::admitted(),
-            _ if bound.lower_metres() >= required => Judgement::admitted(),
+            _ if narrower(&bound, required) == Some(false) => Judgement::admitted(),
             Some(Stated::Unknown(why)) => judged(
                 PassageAdmission::Undecided,
                 Some(message!(
@@ -954,18 +960,26 @@ impl Judging<'_> {
         };
         let kind = kind.as_str();
         match self.scene.measured.get(object) {
-            Some(Measured::Width(width, evidence)) if width.upper() < required => judged(
-                PassageAdmission::Refused,
-                message!(
-                    "{kind} {object} is at most {width} m wide in the geometry, less than the {required} m required",
-                    kind,
-                    object,
-                    width = metres(width.upper()),
-                    required = metres(required)
-                ),
-                vec![evidence.clone()],
-            ),
-            Some(Measured::Width(width, _)) if width.lower() >= required => Judgement::admitted(),
+            Some(Measured::Width(width, evidence))
+                if shorter((width.lower(), width.upper()), required) == Some(true) =>
+            {
+                judged(
+                    PassageAdmission::Refused,
+                    message!(
+                        "{kind} {object} is at most {width} m wide in the geometry, less than the {required} m required",
+                        kind,
+                        object,
+                        width = metres(width.upper()),
+                        required = metres(required)
+                    ),
+                    vec![evidence.clone()],
+                )
+            }
+            Some(Measured::Width(width, _))
+                if shorter((width.lower(), width.upper()), required) == Some(false) =>
+            {
+                Judgement::admitted()
+            }
             Some(Measured::Width(width, _)) => judged(
                 PassageAdmission::Undecided,
                 message!(
@@ -1029,18 +1043,20 @@ impl Judging<'_> {
         let mut result = Judgement::admitted();
         if let Some(required) = required {
             result = match self.scene.widths.get(object) {
-                Some(Stated::Known(stated, evidence)) if *stated < required => judged(
-                    PassageAdmission::Refused,
-                    message!(
-                        "{kind} {object} states a clear width of {stated} m, less than the {required} m required",
-                        kind = kind.as_str(),
-                        object,
-                        stated = metres(*stated),
-                        required = metres(required)
-                    ),
-                    evidence.clone(),
-                    false,
-                ),
+                Some(Stated::Known(stated, evidence)) if stated_shorter(*stated, required) => {
+                    judged(
+                        PassageAdmission::Refused,
+                        message!(
+                            "{kind} {object} states a clear width of {stated} m, less than the {required} m required",
+                            kind = kind.as_str(),
+                            object,
+                            stated = metres(*stated),
+                            required = metres(required)
+                        ),
+                        evidence.clone(),
+                        false,
+                    )
+                }
                 Some(Stated::Known(..)) => Judgement::admitted(),
                 Some(Stated::Unknown(why)) => judged(
                     PassageAdmission::Undecided,
@@ -1124,7 +1140,7 @@ impl Judge<'_> {
             let step = self.judging().step(crossing);
             let own = if step.admission == PassageAdmission::Refused {
                 step
-            } else if bound.upper_metres() < width {
+            } else if narrower(&bound, width) == Some(true) {
                 Judgement {
                     admission: PassageAdmission::Refused,
                     element: Some(object.clone()),
@@ -1138,7 +1154,7 @@ impl Judge<'_> {
                     stairs_only: false,
                     others: Vec::new(),
                 }
-            } else if bound.lower_metres() < width && !(hoped && crossing.is_untried()) {
+            } else if narrower(&bound, width) != Some(false) && !(hoped && crossing.is_untried()) {
                 Judgement {
                     admission: PassageAdmission::Undecided,
                     element: Some(object.clone()),

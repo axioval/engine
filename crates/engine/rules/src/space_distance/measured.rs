@@ -23,6 +23,7 @@ use axioval_ir::measured::{MeasuredArgument, MeasuredCall, MeasuredSelection};
 use axioval_ir::{Evidence, ObjectId, QuantityDimension};
 
 use super::{Answer, Search, declaration};
+use crate::limits::{surely_longer, surely_shorter};
 use crate::measured_kinds::{refused, refused_field, stated_reason};
 use crate::space_access::{AccessDeclaration, Pick};
 use crate::support::{Unavailable, invalid};
@@ -120,12 +121,12 @@ fn item(space: &ObjectId, answer: Answer) -> MeasuredMember {
     // one within a minimum.
     let beyond = row
         .maximum
-        .is_some_and(|maximum| measured.least > maximum)
+        .is_some_and(|maximum| surely_longer(measured.least, maximum))
         .then_some(measured.above.as_ref())
         .flatten();
     let within = row
         .minimum
-        .is_some_and(|minimum| measured.most < minimum)
+        .is_some_and(|minimum| surely_shorter(measured.most, minimum))
         .then_some(measured.below.as_ref())
         .flatten();
     let evidence = beyond

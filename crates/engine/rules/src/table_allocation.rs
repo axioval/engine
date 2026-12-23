@@ -22,12 +22,16 @@ use axioval_ir::measured::MeasuredSelection;
 use axioval_ir::{Evidence, Object, ObjectId, PropertyValue, Scope};
 
 use crate::counts::{Population, relation_text, tally};
+use crate::limits::{less, more};
 use crate::plan_area::{Sum, footprint, shown};
 use crate::support::table::{self, Matched, RowSelection, RowTest, TextPattern, match_rows};
 use crate::support::{
     Parameters, PropertyRef, Traversal, Unavailable, display, invalid, resolve, sources,
     traversal_parameters,
 };
+
+/// What a row bounds of an object.
+const AREA: axioval_ir::QuantityDimension = axioval_ir::QuantityDimension::Area;
 
 /// The key columns, each testing the property the same-named parameter
 /// names. A capability declares the ones it takes; an undeclared key stays
@@ -844,9 +848,13 @@ impl<'a> Declaration<'a> {
             let fits = match own {
                 Ok(own) => {
                     let (low, high) = area.bounds();
-                    if own.lower >= low && own.upper <= high {
+                    let span = (own.lower, own.upper);
+                    if less(span, low, AREA) == Some(false) && more(span, high, AREA) == Some(false)
+                    {
                         RowTest::Match(0)
-                    } else if own.upper < low || own.lower > high {
+                    } else if less(span, low, AREA) == Some(true)
+                        || more(span, high, AREA) == Some(true)
+                    {
                         RowTest::NoMatch
                     } else {
                         area_open.get_or_insert((

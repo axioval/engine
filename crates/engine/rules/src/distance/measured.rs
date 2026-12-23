@@ -34,7 +34,7 @@ use axioval_ir::measured::{
 };
 use axioval_ir::{Evidence, ObjectId, QuantityDimension, RuleId};
 
-use super::{Bodies, Caches, Candidate, Scope, declaration};
+use super::{Bodies, Caches, Candidate, Scope, declaration, lies_within};
 use crate::pairs::{Voids, prepare};
 use crate::support::{PropertyRef, Unavailable};
 
@@ -204,9 +204,9 @@ fn within<'c>(all: &[&'c Candidate], from: f64, radius: f64) -> Vec<(&'c Candida
         if !interval(candidate).0.is_finite() || !candidate.possibly_in_scope() {
             continue;
         }
-        if candidate.possibly(|(lower, upper)| upper >= from && lower <= radius) {
+        if candidate.possibly(|span| lies_within(span, from, radius) != Some(false)) {
             let surely = candidate.certainly_in_scope()
-                && candidate.surely(|(lower, upper)| from <= lower && upper <= radius);
+                && candidate.surely(|span| lies_within(span, from, radius) == Some(true));
             reached.push((*candidate, surely));
         }
     }
@@ -284,11 +284,12 @@ impl<'c> Reached<'c> {
                 Ok((MetricRouteOutcome::Reachable(route), cited)) => {
                     let length = route.shortest_distance();
                     let (lower, upper) = (length.lower_metres(), length.upper_metres());
-                    if upper < from || lower > radius {
+                    let lies = lies_within((lower, upper), from, radius);
+                    if lies == Some(false) {
                         continue;
                     }
                     reached.exact &= route.evidence().exact && cited.iter().all(|e| e.exact);
-                    let surely = candidate.certainly_in_scope() && from <= lower && upper <= radius;
+                    let surely = candidate.certainly_in_scope() && lies == Some(true);
                     reached.counterparts.push((counterpart, surely));
                 }
                 Err(_) => reached.counterparts.push((counterpart, false)),

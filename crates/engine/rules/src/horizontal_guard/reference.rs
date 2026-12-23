@@ -13,9 +13,9 @@ use axioval_ir::contract::{ParameterValue, Selector};
 use axioval_ir::{Finding, Severity};
 
 use super::{
-    REQUIRED_COVERAGE, admitted, at_least, at_most, barrier_height, coverage_gap, guard_search,
-    may_climb, nearest_landing, reaching_barriers, tallest_reaching_barrier, unmeasured_reason,
-    wide_enough,
+    EPSILON_M, REQUIRED_COVERAGE, admitted, at_least, at_most, barrier_height, coverage_gap,
+    guard_search, may_climb, nearest_landing, reaching_barriers, tallest_reaching_barrier,
+    unmeasured_reason, wide_enough,
 };
 use crate::counts::Population;
 use crate::guard_diagnosis::GuardDefect;
@@ -350,7 +350,7 @@ fn edge_diagnosis(edge: &GuardEdge, policy: &Policy) -> Option<GuardDiagnosis> {
 
     let landings = adequate_landings(edge, policy);
     let landing_coverage =
-        GuardEdge::covered_fraction(&landings, policy.maximum_landing_gap_metres);
+        GuardEdge::covered_fraction(&landings, policy.maximum_landing_gap_metres + EPSILON_M);
     if landing_coverage >= REQUIRED_COVERAGE {
         return None;
     }

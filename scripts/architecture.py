@@ -329,6 +329,63 @@ def reference_allowance_violations(source: str) -> list[str]:
     return failures
 
 
+# No verdict rests on the last digits of a measured value (#369): a body moved
+# or turned has other ones. A measure meets a limit the rule states only through
+# `comparison::numbers` (in the rules crate, `limits.rs`), which knows its
+# rounding; a bare `<` decides by where the model stands. Both sides are told by
+# name, so this finds the comparisons written as such, not every one: a measured
+# accessor or bound on one side, a stated limit on the other.
+MEASURED_OPERAND = (
+    r"(?:\b(?:\w+(?:\(\))?\.)+\w*_(?:metres|radians|degrees)\(\)(?:\.[01])?"
+    r"|\*?\b(?:\w+\.)?(?:lower|upper|low|high|least|most|near|far|depth|separation|total"
+    r"|moved|turned|shift|turn|distance|height|angle|area|width|gap)\b(?!\())"
+)
+STATED_LIMIT = (
+    r"\*?\b(?:\w+\.)*\w*(?:minimum|maximum|tolerance|threshold|clearance|required|radius"
+    r"|reach|spacing|offset|limit|margin|touch|ratio|share)\w*(?:\.[01]|\.\w+\(\))?\b(?!\()"
+)
+BARE_LIMIT = re.compile(
+    rf"(?<![\w.])(?:{MEASURED_OPERAND}\s*(?:<=|>=|<|>)\s*{STATED_LIMIT}"
+    rf"|{STATED_LIMIT}\s*(?:<=|>=|<|>)\s*{MEASURED_OPERAND})"
+)
+# Comparisons the names mistake, by file and text, with why they are sound.
+NOT_A_MEASURED_LIMIT = {
+    ("escape_route.rs", "most < required"): "routes counted",
+    ("escape_route.rs", "least >= required"): "routes counted",
+    ("escape_route.rs", "distance.interval_metres().0 > reach"): "two measures",
+    ("exit_separation/measured.rs", "total < minimum"): "exits counted",
+    ("local_circulation.rs", "far > tolerance"): "drops points of a drawn line",
+    ("plan_area.rs", "upper < minimum"): "how far a failed value misses",
+    ("plan_area.rs", "lower > maximum"): "how far a failed value misses",
+    ("plan_coverage/measured.rs", "found.upper >= minimum"): "both ends give the minimum",
+    ("roof_features.rs", "cosine.upper < tolerance"): "two certified intervals",
+    ("roof_features.rs", "cosine.lower >= tolerance"): "two certified intervals",
+    ("stair_geometry/tactile.rs", "margin > upper"): "the rounding is added",
+    ("stair_geometry/tactile.rs", "margin > lower"): "the rounding is added",
+    ("templates.rs", "judged.lower > maximum"): "of a value judged beyond a bound",
+    ("templates/groups.rs", "distance > tolerance"): "the members' rounding is added",
+    ("templates/items.rs", "most < minimum"): "items counted",
+    ("templates/items.rs", "most > maximum"): "items counted",
+}
+
+
+def bare_limit_violations(path: str, source: str) -> list[str]:
+    """Measured values the rules compare with a stated limit by a bare operator."""
+    tests = re.search(r"#\[cfg\((?:all\()?test\b", source)
+    code = strip_noise(source[: tests.start()] if tests else source)
+    failures: list[str] = []
+    for match in BARE_LIMIT.finditer(code):
+        text = " ".join(match.group(0).split())
+        if (path, text) not in NOT_A_MEASURED_LIMIT:
+            line = code.count("\n", 0, match.start()) + 1
+            failures.append(
+                f"line {line}: `{text}` compares a measured value with a limit by its last "
+                "digits; ask `crate::limits`, or name it in NOT_A_MEASURED_LIMIT with why "
+                "it is none"
+            )
+    return failures
+
+
 IMMUTABLE_ACTION = re.compile(r"^[^@]+@[0-9a-f]{40}$")
 DEPENDENCY_AUDIT_MARKER = "AXIOVAL_DEPENDENCY_AUDIT_COMPLETE"
 CARGO_DENY_ACTION = re.compile(
@@ -774,6 +831,26 @@ def self_test() -> None:
         '// #[cfg_attr(not(feature = "parity-reference"), allow(dead_code))]\n'
     )
 
+    # A measure beside a stated limit, whichever side it is on and however it
+    # is reached; two measures, a literal and a call into `limits` are not one.
+    for bare in (
+        "if gap.upper_metres() <= margins.wall_tolerance {}",
+        "if measured.interval_metres().0 > reach {}",
+        "Some(depth) if depth > self.penetration_tolerance => {}",
+        "let open = *minimum > upper;",
+        "|(lower, _)| lower\n < minimum",
+    ):
+        assert bare_limit_violations("x.rs", bare), bare
+    for sound in (
+        "if longer(measured.interval_metres(), reach) == Some(true) {}",
+        "if first.lower_metres() > second.upper_metres() {}",
+        "if lower > 0.0 {}",
+        "// lower > maximum",
+        "#[cfg(test)]\nmod tests { fn f() { lower > maximum; } }",
+    ):
+        assert not bare_limit_violations("x.rs", sound), sound
+    assert not bare_limit_violations("templates/items.rs", "most < minimum")
+
     # A capability may name a rule -- policy belongs in `axioval-rules`.
     assert not service_seam_violations(
         "pub trait RuleCapability {\n    fn resolve_stair(&self, plan: &StairPlanSpec) -> u8;\n}", stems
@@ -1122,6 +1199,19 @@ def composability(root: Path) -> list[str]:
     }
     failures = measurement_gate.check(root, [path for _, path in core_crates(root)])
     failures.extend(catalogue_violations(files, files.get("catalogue_texts.rs", "")))
+    for path, text in files.items():
+        # The parity references decide as the template does, by their tests.
+        if path.rsplit("/", 1)[-1] != "reference.rs":
+            failures.extend(
+                f"crates/engine/rules/src/{path}: {detail}"
+                for detail in bare_limit_violations(path, text)
+            )
+    unused = {
+        f"{path}: {text}"
+        for path, text in NOT_A_MEASURED_LIMIT
+        if text not in " ".join(strip_noise(files.get(path, "")).split())
+    }
+    failures.extend(f"NOT_A_MEASURED_LIMIT names a comparison gone: {name}" for name in sorted(unused))
     engine = root / "crates" / "engine"
     failures.extend(
         duplicated_tolerances(

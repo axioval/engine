@@ -18,6 +18,7 @@ use std::collections::BTreeSet;
 use axioval_engine::{Bounds3, NotEvaluatedReason, ObjectBounds, ProximityServiceHandle};
 use axioval_ir::ObjectId;
 
+use crate::limits::SEARCH;
 use crate::pairs::reason as proximity_reason;
 use crate::support::Unavailable;
 
@@ -108,7 +109,8 @@ impl Candidates {
         }
     }
 
-    /// The candidates whose plan box lies within `margin` of `subject`'s,
+    /// The candidates whose plan box lies within `margin` of `subject`'s, or
+    /// within the rounding of it,
     /// by identity, the subject itself left out: every pair the plan broad
     /// phase keeps for one subject.
     pub(crate) fn near(&self, subject: &ObjectBounds, margin: f64) -> Vec<ObjectId> {
@@ -128,7 +130,8 @@ impl Candidates {
         self.flat
             .iter()
             .filter(|(id, flat)| {
-                id != subject.object() && margin(id).is_some_and(|margin| own.gap(flat) <= margin)
+                id != subject.object()
+                    && margin(id).is_some_and(|margin| own.gap(flat) <= margin + SEARCH)
             })
             .map(|(id, _)| id.clone())
             .collect()

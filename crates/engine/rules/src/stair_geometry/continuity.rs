@@ -16,8 +16,9 @@ use axioval_ir::{Evidence, ObjectId};
 
 use super::handrails::{self, HandrailCheck};
 use super::whole::MEETING;
-use super::{Check, Checks, Selected, slack};
+use super::{Check, Checks, Selected};
 use crate::level_spacing::{metres, shown};
+use crate::limits::{SEARCH, longer};
 use crate::solid_distance::SolidDistance;
 
 /// Whether something holds: surely, possibly, or surely not.
@@ -202,9 +203,8 @@ pub(super) fn touching(
     let Some(proximity) = proximity else {
         return Tri::Maybe;
     };
-    let margin = gap + slack(gap);
     if let (Ok(first), Ok(second)) = (proximity.bounds(a), proximity.bounds(b))
-        && first.enclosing().gap(&second.enclosing()) > margin
+        && first.enclosing().gap(&second.enclosing()) > gap + SEARCH
     {
         return Tri::No;
     }
@@ -212,17 +212,14 @@ pub(super) fn touching(
         return Tri::Maybe;
     };
     match proximity.measure_distance(&request) {
-        Ok(measured) => {
-            let (lower, upper) = SolidDistance::of_solids(&measured).interval();
-            if upper <= margin {
+        Ok(measured) => match longer(SolidDistance::of_solids(&measured).interval(), gap) {
+            Some(false) => {
                 cited.push(measured.evidence().clone());
                 Tri::Sure
-            } else if lower > margin {
-                Tri::No
-            } else {
-                Tri::Maybe
             }
-        }
+            Some(true) => Tri::No,
+            None => Tri::Maybe,
+        },
         Err(_) => Tri::Maybe,
     }
 }

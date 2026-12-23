@@ -33,6 +33,7 @@ mod template;
 pub(crate) use measured::CoordinateMeasures;
 
 use crate::comparison::{distance, plan_angle, rotation};
+use crate::limits::{longer, wider};
 use crate::support::{Unavailable, sources};
 
 /// How far two coordinate systems may differ and still agree.
@@ -276,10 +277,12 @@ pub fn compare_coordinate_systems(
         &mut result,
     );
     match true_norths(reference, other) {
-        Compared::Both(angle) if angle > tolerance.angle_radians => result.differences.push((
-            CoordinateAspect::TrueNorth,
-            message!("true north turned by {angle}", angle = degrees(angle)),
-        )),
+        Compared::Both(angle) if beyond(wider, angle, tolerance.angle_radians) => {
+            result.differences.push((
+                CoordinateAspect::TrueNorth,
+                message!("true north turned by {angle}", angle = degrees(angle)),
+            ));
+        }
         Compared::Unknown(reason) => result.unknown.push((CoordinateAspect::TrueNorth, reason)),
         _ => {}
     }
@@ -294,6 +297,11 @@ pub fn compare_coordinate_systems(
         &mut result,
     );
     result
+}
+
+/// Whether `value` surely lies beyond `limit`, as `compared` compares them.
+fn beyond(compared: fn((f64, f64), f64) -> Option<bool>, value: f64, limit: f64) -> bool {
+    compared((value, value), limit) == Some(true)
 }
 
 fn one_sided(reference: bool, other: bool) -> &'static str {
@@ -327,13 +335,13 @@ fn frames(
             return;
         }
     };
-    if shift > tolerance.length_metres {
+    if beyond(longer, shift, tolerance.length_metres) {
         result.differences.push((
             aspect,
             message!("{name} moved by {shift}", name, shift = metres(shift)),
         ));
     }
-    if turn > tolerance.angle_radians {
+    if beyond(wider, turn, tolerance.angle_radians) {
         result.differences.push((
             aspect,
             message!("{name} turned by {turn}", name, turn = degrees(turn)),
@@ -361,7 +369,7 @@ fn maps(
         ));
     }
     match compared.shift {
-        Compared::Both(shift) if shift > tolerance.length_metres => {
+        Compared::Both(shift) if beyond(longer, shift, tolerance.length_metres) => {
             // A unit the source did not state is named as the default
             // it is, never presented as stated.
             let default = match (a.map_unit_by_default(), b.map_unit_by_default()) {
@@ -384,7 +392,7 @@ fn maps(
         Compared::Unknown(reason) => result.unknown.push((aspect, reason)),
         _ => {}
     }
-    if compared.turn > tolerance.angle_radians {
+    if beyond(wider, compared.turn, tolerance.angle_radians) {
         result.differences.push((
             aspect,
             message!(
@@ -393,7 +401,7 @@ fn maps(
             ),
         ));
     }
-    if compared.scale > tolerance.scale {
+    if beyond(wider, compared.scale, tolerance.scale) {
         result.differences.push((
             aspect,
             message!(

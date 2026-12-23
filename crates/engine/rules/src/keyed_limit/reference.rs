@@ -14,6 +14,7 @@ use super::{
 };
 use crate::counts::Population;
 use crate::level_spacing::{extent, extents};
+use crate::limits::more_area;
 use crate::plan_area::{Verdict, deviation, judge_length as judge, shown};
 use crate::selection::select_objects;
 use crate::support::table::TextPattern;
@@ -81,7 +82,7 @@ fn only_an_excess(
     if undecided > 0
         && !limit
             .maximum
-            .is_some_and(|maximum| measured.lower > maximum)
+            .is_some_and(|maximum| more_area(measured.lower, maximum))
     {
         return Err((
             NotEvaluatedReason::IncompleteEvidence,

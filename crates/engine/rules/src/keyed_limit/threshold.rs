@@ -21,6 +21,7 @@ use super::{difference, thickness};
 use crate::counts::Population;
 use crate::level_spacing::{extent, extents};
 use crate::light_area::length;
+use crate::limits::{SEARCH, longer};
 use crate::plan_area::shown;
 use crate::support::{Parameters, PropertyRef, Traversal, Unavailable, invalid};
 
@@ -329,7 +330,7 @@ fn near(
     if let (Some(door_box), Ok(ramp_box)) = (door_box, proximity.bounds(ramp)) {
         let (a, b) = (door_box.enclosing(), ramp_box.enclosing());
         let gap = |axis: usize| (a.min()[axis] - b.max()[axis]).max(b.min()[axis] - a.max()[axis]);
-        if gap(0).max(0.0).hypot(gap(1).max(0.0)) > reach {
+        if gap(0).max(0.0).hypot(gap(1).max(0.0)) > reach + SEARCH {
             return Tri::No;
         }
     }
@@ -339,16 +340,11 @@ fn near(
         return Tri::Maybe;
     };
     match proximity.measure_distance(&request) {
-        Ok(measured) => {
-            let (lower, upper) = measured.interval_metres();
-            if upper <= reach {
-                Tri::Sure
-            } else if lower > reach {
-                Tri::No
-            } else {
-                Tri::Maybe
-            }
-        }
+        Ok(measured) => match longer(measured.interval_metres(), reach) {
+            Some(false) => Tri::Sure,
+            Some(true) => Tri::No,
+            None => Tri::Maybe,
+        },
         Err(_) => Tri::Maybe,
     }
 }

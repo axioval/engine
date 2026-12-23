@@ -254,6 +254,8 @@ pub(crate) fn prepare_among<'a>(
         }
     }
 
+    // A pair within the rounding of the margin is at it, so it is judged.
+    let margin = margin + crate::limits::SEARCH;
     let placed = placed(
         service,
         subjects

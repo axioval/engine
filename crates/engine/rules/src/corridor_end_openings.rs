@@ -31,6 +31,7 @@ use axioval_engine::{
     ParameterDescriptor, PlanSpanError, RuleCapability, RuleContext, WallContact,
 };
 
+use crate::limits::longer;
 use crate::plan_area::shown;
 use crate::support::Unavailable;
 
@@ -99,11 +100,15 @@ enum Standing {
 
 fn standing(margins: Margins, contact: &WallContact) -> Standing {
     let (gap, facing) = (contact.gap(), contact.facing());
-    if gap.lower_metres() > margins.wall_depth || facing.upper_metres() <= margins.facing {
-        return Standing::Out;
-    }
-    if gap.upper_metres() <= margins.wall_depth && facing.lower_metres() > margins.facing {
-        return Standing::In;
+    let beyond = longer((gap.lower_metres(), gap.upper_metres()), margins.wall_depth);
+    let faces = longer(
+        (facing.lower_metres(), facing.upper_metres()),
+        margins.facing,
+    );
+    match (beyond, faces) {
+        (Some(true), _) | (_, Some(false)) => return Standing::Out,
+        (Some(false), Some(true)) => return Standing::In,
+        _ => {}
     }
     Standing::Unknown(message!(
         "it lies {upper_metres} m from an end wall and faces {upper_metres_2} m of it, which straddles within {wall_depth} m and more than {facing} m",

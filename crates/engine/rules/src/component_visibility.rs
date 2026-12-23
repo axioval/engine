@@ -22,6 +22,7 @@ mod template;
 
 pub(crate) use measured::ViewMeasures;
 
+use crate::limits::longer;
 use crate::support::Unavailable;
 
 pub(crate) const NAME: &str = "component-visibility";
@@ -313,10 +314,10 @@ impl View {
         let Some(outcome) = answer.outcome() else {
             return (Seen::No, String::new());
         };
-        if near > radius {
+        if longer((near, far), radius) == Some(true) {
             return (Seen::No, String::new());
         }
-        let in_range = far <= radius;
+        let in_range = longer((near, far), radius) == Some(false);
         let straddles = || {
             message!(
                 "lies between {near:.3} and {far:.3} m from the eye",
@@ -366,7 +367,7 @@ impl View {
 /// Whether a target in range is hidden by a blocker whose selection is
 /// undecided.
 fn hidden_in_doubt(answer: &SightEvidence, blockers: &Picked, radius: f64) -> bool {
-    answer.distance_metres().0 <= radius
+    longer(answer.distance_metres(), radius) != Some(true)
         && matches!(
             answer.outcome(),
             Some(SightOutcome::Hidden { occluders })

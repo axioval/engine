@@ -481,8 +481,8 @@ fn samples(region: Region) -> Vec<(f64, f64)> {
 /// Whether `point` lies in the closed true rectangle `rectangle` bounds:
 /// surely within the least half extents, surely beyond the greatest along
 /// an axis, or undecided, allowing for the centre's and the axes' error and
-/// a few units in the last place for the binary rounding of decimal
-/// coordinates, so a strip exactly as large as required covers it.
+/// the rounding of a measured length, so a strip exactly as large as required
+/// covers it.
 fn inside(rectangle: &PlanRectangle, point: [f64; 2]) -> Tri {
     let centre = rectangle.centre();
     let offset = [point[0] - centre[0], point[1] - centre[1]];
@@ -491,7 +491,7 @@ fn inside(rectangle: &PlanRectangle, point: [f64; 2]) -> Tri {
         rectangle.axis_error_radians(),
         rectangle.centre_radius_metres(),
     );
-    let rounding = 2.0 * slack(point[0].abs().max(point[1].abs()).max(reach));
+    let rounding = axioval_engine::rounding::LENGTH;
     let mut sure = true;
     for (axis, (lower, upper)) in rectangle.axes().iter().zip(rectangle.half_extents_metres()) {
         let along = offset[0].mul_add(axis[0], offset[1] * axis[1]).abs();

@@ -12,6 +12,7 @@ use axioval_engine::{
 };
 use axioval_ir::{ObjectId, QuantityDimension};
 
+use crate::limits::{narrower, wider};
 use crate::support::{Parameters, Unavailable, invalid};
 
 /// A three-valued answer.
@@ -87,14 +88,15 @@ impl Alignment {
 
     /// Whether an angle interval in degrees has this alignment, within
     /// `tolerance` degrees of parallel or perpendicular.
-    pub(crate) fn holds(self, (lower, upper): (f64, f64), tolerance: f64) -> Tri {
-        let square = 90.0 - tolerance;
+    pub(crate) fn holds(self, angle: (f64, f64), tolerance: f64) -> Tri {
+        let off = wider(angle, tolerance);
+        let below = narrower(angle, 90.0 - tolerance);
         match self {
-            Self::Parallel => Tri::of(upper <= tolerance, lower > tolerance),
-            Self::Perpendicular => Tri::of(lower >= square, upper < square),
+            Self::Parallel => Tri::of(off == Some(false), off == Some(true)),
+            Self::Perpendicular => Tri::of(below == Some(false), below == Some(true)),
             Self::Angled => Tri::of(
-                lower > tolerance && upper < square,
-                upper <= tolerance || lower >= square,
+                off == Some(true) && below == Some(true),
+                off == Some(false) || below == Some(false),
             ),
         }
     }

@@ -302,7 +302,7 @@ impl Near {
                 &element_bounds,
                 counterparts,
                 ProximityProjection::Horizontal,
-                margin,
+                margin + crate::limits::SEARCH,
             )
             .map_err(|error| (NotEvaluatedReason::InvalidEvidence, error.to_string()))
             .map(|pairs| {

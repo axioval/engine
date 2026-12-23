@@ -171,6 +171,7 @@ use crate::climbing::{self, Climbing};
 use crate::door_swing::{self, Relation};
 use crate::exit_separation::Candidates;
 use crate::keyed_limit::door_clear_height;
+use crate::limits::{stated_shorter, surely_longer, surely_shorter, times_rounded_up};
 use crate::plan_area::{footprint, shown};
 use crate::selection::{Selection, selector_matches};
 use crate::space_distance::{representative_point, unwalked};
@@ -178,6 +179,7 @@ use crate::support::table::{Matched, RowSelection, RowTest, match_rows};
 use crate::support::{
     Parameters, PropertyRef, Traversal, Unavailable, display, finding, invalid, resolve,
 };
+use axioval_engine::rounding;
 
 const USES: &[TableColumn] = &[
     TableColumn::optional("label", ColumnKind::String),
@@ -1870,10 +1872,14 @@ impl Judge<'_, '_> {
                     } else {
                         f64::INFINITY
                     };
-                    if most < *share {
+                    let off = rounding::of_area_share((
+                        area.lower_square_metres(),
+                        area.upper_square_metres(),
+                    ));
+                    if rounding::misses(most, *share, off) {
                         continue;
                     }
-                    let doubt = (least < *share).then(|| {
+                    let doubt = (!rounding::reaches(least, *share, off)).then(|| {
                         message!("{compartment} covers between {least} and {most} of its footprint, and {share} is asked", compartment, least = shown(least, least), most = shown(most, most), share)
                     });
                     assign(compartment, doubt);
@@ -2226,7 +2232,7 @@ impl Judge<'_, '_> {
         per_occupant: f64,
     ) -> Result<Load, Unavailable> {
         let area = footprint(context, space)?;
-        let load = |area: f64| (area / per_occupant).ceil().max(1.0) as u64;
+        let load = |area: f64| times_rounded_up(area, per_occupant).max(1.0) as u64;
         Ok(Load {
             least: load(area.lower_square_metres()),
             most: load(area.upper_square_metres()),
@@ -2745,7 +2751,7 @@ impl Judge<'_, '_> {
             Bound::Diagonal => "its whole footprint's longest plan diagonal",
         };
         let (what, cited) = match self.width(passage, property, bound) {
-            Width::Stated(width, cited) if width < low => (
+            Width::Stated(width, cited) if stated_shorter(width, low) => (
                 message!(
                     "{noun} {passage} is {width} m wide (stated clear width)",
                     noun,
@@ -2754,7 +2760,7 @@ impl Judge<'_, '_> {
                 ),
                 cited,
             ),
-            Width::Stated(width, _) if width >= high => return,
+            Width::Stated(width, _) if !stated_shorter(width, high) => return,
             Width::Stated(width, _) => {
                 checked.doubts.push(incomplete(message!(
                     "{noun} {passage} is {width} m wide, and {basis}",
@@ -2765,7 +2771,7 @@ impl Judge<'_, '_> {
                 )));
                 return;
             }
-            Width::AtMost(bound, cited) if bound < low => (
+            Width::AtMost(bound, cited) if surely_shorter(bound, low) => (
                 message!(
                     "{noun} {passage} is at most {bound} m wide ({bounded_by})",
                     noun,
@@ -3045,7 +3051,7 @@ impl Judge<'_, '_> {
             )
         };
         match self.clear_height(object) {
-            Height::Stated(lower, upper, what, cited) if upper < minimum => low(
+            Height::Stated(lower, upper, what, cited) if stated_shorter(upper, minimum) => low(
                 message!(
                     "{object} on its route is {upper} m high ({what})",
                     object,
@@ -3054,14 +3060,16 @@ impl Judge<'_, '_> {
                 ),
                 cited,
             ),
-            Height::Stated(lower, upper, what, _) if lower < minimum => Verdict::Open(message!(
-                "{object} on its route is {upper} m high ({what}), and its route needs at least {minimum} m",
-                object,
-                upper = shown(lower, upper),
-                what,
-                minimum
-            )),
-            Height::Measured(height, cited) if height < minimum => low(
+            Height::Stated(lower, upper, what, _) if stated_shorter(lower, minimum) => {
+                Verdict::Open(message!(
+                    "{object} on its route is {upper} m high ({what}), and its route needs at least {minimum} m",
+                    object,
+                    upper = shown(lower, upper),
+                    what,
+                    minimum
+                ))
+            }
+            Height::Measured(height, cited) if surely_shorter(height, minimum) => low(
                 message!(
                     "{object} on its route is {height} m high (its measured clear height)",
                     object,
@@ -3069,7 +3077,7 @@ impl Judge<'_, '_> {
                 ),
                 vec![cited],
             ),
-            Height::AtMost(height, cited) if height < minimum => low(
+            Height::AtMost(height, cited) if surely_shorter(height, minimum) => low(
                 message!(
                     "{object} on its route is at most {height} m high (its vertical extent)",
                     object,
@@ -3469,7 +3477,7 @@ impl Judge<'_, '_> {
             let mut evidence = exits.evidence.clone();
             evidence.push(area.evidence().clone());
             match width.clone() {
-                Width::Stated(width, cited) if width < low => {
+                Width::Stated(width, cited) if stated_shorter(width, low) => {
                     evidence.extend(cited);
                     checked.findings.push(finding(
                         self.rule,
@@ -3484,14 +3492,14 @@ impl Judge<'_, '_> {
                         vec![exit.clone()],
                     ));
                 }
-                Width::Stated(width, _) if width >= high => {}
+                Width::Stated(width, _) if !stated_shorter(width, high) => {}
                 Width::Stated(width, _) => checked.doubts.push(incomplete(message!(
                     "exit {exit} is {width} m wide, and {basis}",
                     exit,
                     width,
                     basis
                 ))),
-                Width::AtMost(bound, cited) if bound < low => {
+                Width::AtMost(bound, cited) if surely_shorter(bound, low) => {
                     evidence.push(cited);
                     checked.findings.push(finding(
                         self.rule,
@@ -3515,7 +3523,7 @@ impl Judge<'_, '_> {
         }
         // An undecided exit needs a width only if it is one.
         for (exit, width) in exits.maybe.iter().zip(&maybe) {
-            if !matches!(width, Width::Stated(width, _) if *width >= high) {
+            if !matches!(width, Width::Stated(width, _) if !stated_shorter(*width, high)) {
                 checked.doubts.push(incomplete(message!(
                     "whether {exit} is an exit is undecided ({exit_2}), and it may be too narrow",
                     exit,
@@ -3582,7 +3590,7 @@ impl Judge<'_, '_> {
             noun,
             value = use_.name
         );
-        if bound < least_total {
+        if surely_shorter(bound, least_total) {
             let mut evidence = exits.evidence.clone();
             evidence.push(area.evidence().clone());
             for width in sure.iter().chain(maybe) {
@@ -3605,7 +3613,7 @@ impl Judge<'_, '_> {
                 evidence,
                 exits.sure.iter().chain(&exits.maybe).cloned().collect(),
             ));
-        } else if stated < most_total {
+        } else if stated_shorter(stated, most_total) {
             checked.doubts.push(incomplete(message!(
                 "its {noun}s are {stated} m wide together by their stated widths, and {together}",
                 noun,
@@ -3719,7 +3727,7 @@ impl Judge<'_, '_> {
                     }
                     // The common path is at most the whole walk.
                     let mut common = (shared - 1.0) * upper.upper;
-                    if bound + common > maximum
+                    if surely_longer(bound + common, maximum)
                         && let Some(path) = &upper.path
                     {
                         if let Some((cost, traced)) = self.walked_cost(routes, path, upper.upper)
@@ -3766,7 +3774,7 @@ impl Judge<'_, '_> {
             None => "its farthest point".to_owned(),
         };
         if let Some((start, travel)) = &worst
-            && travel.lower > maximum
+            && surely_longer(travel.lower, maximum)
         {
             // Reported in model coordinates (#372).
             let origin = crate::support::local_origin(self.context, &space.id.source);
@@ -3841,7 +3849,7 @@ impl Judge<'_, '_> {
             // A travel finding stands; what is undecided cannot withdraw it.
             return;
         }
-        if most <= maximum {
+        if !surely_longer(most, maximum) {
             return;
         }
         let least = worst.map_or(0.0, |(_, travel)| travel.lower);
@@ -4059,7 +4067,7 @@ impl Judge<'_, '_> {
             // Unbounded either way, or within the maximum at any factor.
             return (largest, BTreeSet::new());
         }
-        if reach > maximum {
+        if surely_longer(reach, maximum) {
             // No factor makes this start pass: every section may count.
             return (
                 largest,

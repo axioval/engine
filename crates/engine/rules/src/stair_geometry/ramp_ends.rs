@@ -23,6 +23,7 @@ use super::Check;
 use super::length;
 use crate::door_swing::{self, Footprint};
 use crate::level_spacing::{extent, metres};
+use crate::limits::{surely_longer, surely_shorter};
 use crate::support::Unavailable;
 #[cfg(feature = "parity-reference")]
 use crate::support::{Parameters, invalid};
@@ -667,9 +668,13 @@ pub(super) fn door_swings_over(
     for swing in swings {
         // A door wholly above or below the column cannot swing over it.
         let level = match &swing.extent {
-            Ok((bottom, top, _)) if bottom.0 >= ceiling || top.1 <= floor => continue,
+            Ok((bottom, top, _))
+                if !surely_shorter(bottom.0, ceiling) || !surely_longer(top.1, floor) =>
+            {
+                continue;
+            }
             Ok((bottom, top, cited)) => Ok((
-                bottom.1 < ceiling && top.0 > elevation.upper_metres(),
+                surely_shorter(bottom.1, ceiling) && surely_longer(top.0, elevation.upper_metres()),
                 cited,
             )),
             Err(unavailable) => Err(unavailable),

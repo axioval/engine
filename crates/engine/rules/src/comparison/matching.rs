@@ -26,7 +26,9 @@ use axioval_ir::{Object, ObjectId, PropertyValue};
 use super::{
     AmbiguousIdentity, ComparisonTolerance, Matcher, Revision, Side, UndecidedMatch, facets,
 };
+use crate::limits::{longer, wider};
 use crate::support::{PropertyRef, Traversal, Unavailable, display, resolve, undefined, value_key};
+use axioval_engine::rounding;
 
 /// Two objects matched, with the identity and the matcher that matched them.
 pub(super) struct Pairing<'a> {
@@ -290,18 +292,16 @@ type Edge<'a> = (&'a Object, &'a Object, Verdict);
 /// Judges an interval against a tolerance: within it, beyond it, or
 /// straddling it.
 fn within(lower: f64, upper: f64, tolerance: f64, what: &str) -> Verdict {
-    if upper <= tolerance {
-        Verdict::Yes
-    } else if lower > tolerance {
-        Verdict::No
-    } else {
-        Verdict::Unknown(message!(
+    match longer((lower, upper), tolerance) {
+        Some(false) => Verdict::Yes,
+        Some(true) => Verdict::No,
+        None => Verdict::Unknown(message!(
             "{what} lies between {lower:.4} and {upper:.4}, straddling {tolerance:.4}",
             what,
             lower,
             upper,
             tolerance
-        ))
+        )),
     }
 }
 
@@ -327,7 +327,7 @@ fn coincide(
             tolerance,
             "the Hausdorff distance",
         ),
-        None if separation > tolerance => Verdict::No,
+        None if longer((separation, separation), tolerance) == Some(true) => Verdict::No,
         None => Verdict::Unknown("the service measures no Hausdorff distance".into()),
     }
 }
@@ -356,7 +356,9 @@ fn placed_alike(
                 after.origin().coordinates_metres(),
             );
             let turned = facets::rotation(axes(before), axes(after));
-            if moved <= tolerance.length_metres() && turned <= tolerance.angle_radians() {
+            if longer((moved, moved), tolerance.length_metres()) == Some(false)
+                && wider((turned, turned), tolerance.angle_radians()) == Some(false)
+            {
                 Verdict::Yes
             } else {
                 Verdict::No
@@ -410,9 +412,10 @@ fn overlap(
     } else {
         1.0
     };
-    if lower >= minimum {
+    let off = rounding::of_volume_share((larger_lower, larger_upper));
+    if rounding::reaches(lower, minimum, off) {
         Verdict::Yes
-    } else if upper < minimum {
+    } else if rounding::misses(upper, minimum, off) {
         Verdict::No
     } else {
         Verdict::Unknown(message!(
@@ -601,8 +604,8 @@ fn pairwise<'a>(
                     // surfaces lie apart.
                     let widening =
                         a.fidelity().deviation_metres() + b.fidelity().deviation_metres();
-                    if facets::bounds_shift(&a.bounds(), &b.bounds()) - widening > *tolerance_metres
-                    {
+                    let shift = facets::bounds_shift(&a.bounds(), &b.bounds()) - widening;
+                    if longer((shift, shift), *tolerance_metres) == Some(true) {
                         continue;
                     }
                     let placed = match matcher {

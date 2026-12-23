@@ -38,8 +38,9 @@ use axioval_ir::measured::{MeasuredArgument, MeasuredCall, MeasuredSelection};
 use axioval_ir::{ObjectId, QuantityDimension};
 
 use super::{
-    REQUIRED_COVERAGE, admitted, at_most, barrier_height, coverage_gap, guard_search, may_climb,
-    nearest_landing, reaching_barriers, tallest_reaching_barrier, unmeasured_reason, wide_enough,
+    EPSILON_M, REQUIRED_COVERAGE, admitted, at_most, barrier_height, coverage_gap, guard_search,
+    may_climb, nearest_landing, reaching_barriers, tallest_reaching_barrier, unmeasured_reason,
+    wide_enough,
 };
 use crate::measured_kinds::{interval, refused, resolution_error, selection};
 use crate::support::Unavailable;
@@ -297,7 +298,7 @@ fn edge_member(
     let guarded = covering(edge.barriers(), gap, height, true);
     let fall = covering(
         &wide,
-        length(call, "landing_gap"),
+        length(call, "landing_gap") + EPSILON_M,
         |landing| -landing.top_offset_metres(),
         false,
     );

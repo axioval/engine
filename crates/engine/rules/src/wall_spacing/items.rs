@@ -226,7 +226,9 @@ fn items(
                 ));
             }
             // Why the pair may stand closer, as the capability words it.
-            if pair.paired.and(Tri::of(high < minimum, low >= minimum)) == Tri::Maybe {
+            let closer = crate::limits::shorter((low, high), minimum);
+            let closer = Tri::of(closer == Some(true), closer == Some(false));
+            if pair.paired.and(closer) == Tri::Maybe {
                 let mut why = pair.why.clone();
                 if why.is_empty() {
                     why.push(message!(

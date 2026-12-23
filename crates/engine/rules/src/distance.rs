@@ -82,6 +82,7 @@ use axioval_ir::contract::Selector;
 use axioval_ir::{Evidence, Object, ObjectId};
 
 use crate::door_swing::{self, Footprint, box_gap};
+use crate::limits::{SEARCH, longer, shorter};
 use crate::pairs::{Prepared, Unevaluated, Voids, fidelity_note, reason};
 use crate::reach_disc::{Disc, NoDisc, beyond};
 #[cfg(feature = "parity-reference")]
@@ -703,6 +704,16 @@ pub(crate) enum Verdict {
     Pass(Judged),
 }
 
+/// Whether a measured distance lies within `[lower, upper]`, its ends
+/// included: `None` where it may and may not.
+pub(crate) fn lies_within(span: (f64, f64), lower: f64, upper: f64) -> Option<bool> {
+    match (shorter(span, lower), longer(span, upper)) {
+        (Some(false), Some(false)) => Some(true),
+        (Some(true), _) | (_, Some(true)) => Some(false),
+        _ => None,
+    }
+}
+
 /// No counterpart may come closer than `minimum`.
 fn keep_apart(
     minimum: f64,
@@ -713,13 +724,15 @@ fn keep_apart(
     let mut violating: Vec<&Candidate> = candidates
         .iter()
         .filter(|candidate| {
-            candidate.certainly_in_scope() && candidate.surely(|(_, upper)| upper < minimum)
+            candidate.certainly_in_scope()
+                && candidate.surely(|span| shorter(span, minimum) == Some(true))
         })
         .collect();
     if violating.is_empty() {
         let bound = message!("the minimum {minimum:.4} m", minimum);
         return match candidates.iter().chain(unmeasurable).find(|candidate| {
-            candidate.possibly_in_scope() && candidate.possibly(|(lower, _)| lower < minimum)
+            candidate.possibly_in_scope()
+                && candidate.possibly(|span| shorter(span, minimum) != Some(false))
         }) {
             Some(open) => Verdict::NotEvaluated(open.undecided(&bound)),
             None => Verdict::Pass(Judged::Nothing),
@@ -780,8 +793,8 @@ fn within(
     unmeasurable: &[Candidate],
     nearest_mode: bool,
 ) -> Verdict {
-    let inside = |(low, high): (f64, f64)| low >= lower && high <= upper;
-    let reaches = |(low, high): (f64, f64)| high >= lower && low <= upper;
+    let inside = |span: (f64, f64)| lies_within(span, lower, upper) == Some(true);
+    let reaches = |span: (f64, f64)| lies_within(span, lower, upper) != Some(false);
     let certain = candidates
         .iter()
         .filter(|c| c.certainly_in_scope() && c.surely(inside))
@@ -1014,16 +1027,13 @@ impl<'r, 'c> Scope<'r, 'c> {
             .max(bottom.upper_metres() - other_top.lower_metres());
         let least = (other_bottom.lower_metres() - top.upper_metres())
             .max(bottom.lower_metres() - other_top.upper_metres());
-        if most < offset {
-            Ok(true)
-        } else if least >= offset {
-            Ok(false)
-        } else {
-            Err(message!(
+        match shorter((least, most), offset) {
+            Some(closer) => Ok(closer),
+            None => Err(message!(
                 "whether {counterpart} stands at the subject's heights straddles the height gap {offset:.4} m",
                 counterpart,
                 offset
-            ))
+            )),
         }
     }
 
@@ -1581,7 +1591,7 @@ impl Swings {
             let (Some(from), Some(to)) = (from, to) else {
                 continue;
             };
-            if box_gap(from, to) > self.margin {
+            if box_gap(from, to) > self.margin + SEARCH {
                 continue;
             }
             let in_scope = scope.shares(subject_containers, counterpart);
@@ -1599,7 +1609,9 @@ impl Swings {
             |counterpart| {
                 from.zip(self.placed.get(counterpart))
                     .is_some_and(|(from, boxes)| {
-                        boxes.iter().all(|to| box_gap(from, *to) > self.margin)
+                        boxes
+                            .iter()
+                            .all(|to| box_gap(from, *to) > self.margin + SEARCH)
                     })
             },
             scope,

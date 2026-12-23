@@ -11,6 +11,7 @@ use axioval_ir::ReportValue;
 
 use super::{Measure, Verdict, area_column, deviation, member_areas, own_area, shown, table};
 use crate::counts::{Population, relation_text};
+use crate::limits::more_area;
 use crate::selection::select_objects;
 use crate::support::{Parameters, Unavailable, finding, invalid, traversal_parameters};
 
@@ -130,7 +131,7 @@ impl RuleCapability for PlanAreaRange {
                 );
             }
             // Undecided members can only add area: only an excess stands.
-            if undecided > 0 && !maximum.is_some_and(|maximum| sum.lower > maximum) {
+            if undecided > 0 && !maximum.is_some_and(|maximum| more_area(sum.lower, maximum)) {
                 evaluation.push_object_not_evaluated(
                     subject.id.clone(),
                     NotEvaluatedReason::IncompleteEvidence,

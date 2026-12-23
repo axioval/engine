@@ -126,7 +126,7 @@ impl<'a> Openings<'a> {
     /// Whether `area` is below the minimum an opening counts from.
     fn below(&self, area: f64) -> bool {
         self.minimum_area
-            .is_some_and(|minimum| area < minimum - ROUNDING)
+            .is_some_and(|minimum| crate::limits::less_area(area, minimum))
     }
 
     /// Whether an opening is smaller than the minimum even over the whole

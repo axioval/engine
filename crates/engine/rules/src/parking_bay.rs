@@ -704,9 +704,13 @@ impl Nearby {
                 }
             }
         }
-        let pairs =
-            projected_candidate_pairs(&bay_bounds, &others, ProximityProjection::Horizontal, reach)
-                .map_err(|error| (NotEvaluatedReason::InvalidEvidence, error.to_string()))?;
+        let pairs = projected_candidate_pairs(
+            &bay_bounds,
+            &others,
+            ProximityProjection::Horizontal,
+            reach + crate::limits::SEARCH,
+        )
+        .map_err(|error| (NotEvaluatedReason::InvalidEvidence, error.to_string()))?;
         // The broad phase names a pair of two bays once; each is near the
         // other.
         let is_bay: BTreeSet<&ObjectId> = bays.iter().map(|bay| &bay.id).collect();
@@ -1694,9 +1698,9 @@ fn within_reach(
     let measured = proximity
         .measure_distance(&request)
         .map_err(|error| (proximity_reason(&error), error.to_string()))?;
-    let (low, high) = measured.interval_metres();
+    let beyond = crate::limits::longer(measured.interval_metres(), reach);
     Ok((
-        Tri::of(high <= reach, low > reach),
+        Tri::of(beyond == Some(false), beyond == Some(true)),
         measured.evidence().clone(),
     ))
 }

@@ -439,6 +439,19 @@ All notable changes are documented here. This project follows Semantic Versionin
   evaluated as `resource_limit`, with the budget named. New:
   `MetricRoutingError::OverBudget`, **breaking** for code matching the error
   exhaustively ([#546](https://github.com/axioval/engine/issues/546)).
+- No capability compares a measured value with a stated limit by its last
+  digits any more. `distance`, with its measured value and counts, found walls
+  exactly at a minimum, maximum or reach, left them open or missed them in a
+  count, by where they stood; so could the widths and lengths of
+  `accessible-route`, `escape-route` and `local-circulation`, the reaches of
+  `parking-bay`, `effective-coverage`, `component-visibility`, `wall-spacing`,
+  `corridor-end-openings` and the stairs' neighbours, the area rows of
+  `table-allocation`, the spread of `consistent-value`, the tolerances of
+  `coordinate-consistency` and of comparing revisions. An occupant load, or
+  `ceil` and `floor` in an expression, no longer counts one more for an area a
+  rounding past a whole number. A search for neighbours within a limit reaches
+  4 nm past it. `scripts/architecture.py` refuses a new bare comparison
+  ([#369](https://github.com/axioval/engine/issues/369)).
 - `clash` and `clash-matrix` rest no verdict on the last digits of a measure:
   two bodies drawn to overlap by exactly `penetration_tolerance_metres`, or to
   stand apart by exactly `clearance_metres`, were a finding or none by where

@@ -676,7 +676,16 @@ impl Spreading<'_, '_, '_, '_> {
             .iter()
             .flat_map(|(lower, upper)| [lower.abs(), upper.abs()])
             .fold(tolerance, f64::max);
-        let slack = 4.0 * f64::EPSILON * magnitude;
+        // Members measured from geometry are each off by their rounding.
+        let measured = self.members.iter().find_map(|member| {
+            let stated = member
+                .stated
+                .as_ref()
+                .filter(|stated| is_measured(stated))?;
+            Some(number_bounds(stated)?.2)
+        });
+        let slack = 4.0 * f64::EPSILON * magnitude
+            + measured.map_or(0.0, |dimension| crate::limits::spread(magnitude, dimension));
         let beyond = |distance: f64| distance > tolerance + slack;
         let lowers = spans.iter().map(|span| span.0);
         let uppers = spans.iter().map(|span| span.1);

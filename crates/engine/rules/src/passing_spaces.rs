@@ -28,6 +28,7 @@ use axioval_engine::{
 use axioval_ir::{Evidence, ObjectId};
 
 use crate::level_spacing::metres;
+use crate::limits::surely_longer;
 use crate::space_distance::{fine, representative_point};
 use crate::support::{Parameters, Unavailable, invalid};
 
@@ -316,7 +317,7 @@ impl Search<'_> {
             .last()
             .map_or(0.0, |segment| segment.at + segment.length);
         // The ends count as passing spaces.
-        if total <= passing.spacing {
+        if !surely_longer(total, passing.spacing) {
             return Ok(Spacing::Met);
         }
         let usable = passing.spacing / 2.0 - SLOP;
@@ -359,7 +360,8 @@ impl Search<'_> {
         }
         #[allow(clippy::cast_precision_loss)]
         if let Some((first, end)) = best
-            && (end - first) as f64 * width > passing.spacing
+            && let empty = (end - first) as f64 * width
+            && surely_longer(empty, passing.spacing)
         {
             for state in &states[first..end] {
                 if let Tile::Empty(proofs) = state {

@@ -1430,6 +1430,7 @@ impl Evaluator<'_> {
                     }
                     let (value, unit) = number(&value).map_err(here)?;
                     rounded(&unit, &unit).map_err(here)?;
+                    let value = settled(value, &unit, Interval::point(1.0));
                     let value = if upward { value.ceil() } else { value.floor() };
                     return Ok(Value::Number { value, unit });
                 };
@@ -1450,6 +1451,7 @@ impl Evaluator<'_> {
                     ))));
                 }
                 rounded(&unit, &step_unit).map_err(here)?;
+                let value = settled(value, &unit, step);
                 let value = if upward {
                     value.ceil_to(step)
                 } else {
@@ -2041,6 +2043,24 @@ fn arithmetic(expression: &Expression, left: &Value, right: &Value) -> Result<Va
     })
 }
 
+/// `value` with each bound that lies within its rounding of a multiple of
+/// `step` at that multiple, before it is rounded up or down: a measured area
+/// a digit past ten times the step holds it ten times, not eleven.
+fn settled(value: Interval, unit: &Unit, step: Interval) -> Interval {
+    let off = off(value, unit);
+    if off <= 0.0 {
+        return value;
+    }
+    let settle = |bound: f64| match Interval::point(bound).round_to(step) {
+        Ok(at) if at.is_point() && (at.lower - bound).abs() <= off => at.lower,
+        _ => bound,
+    };
+    Interval {
+        lower: settle(value.lower),
+        upper: settle(value.upper),
+    }
+}
+
 /// How far the rounding of what `value` was measured from may move it: none
 /// where it was not.
 pub(super) fn off(value: Interval, unit: &Unit) -> f64 {
@@ -2371,7 +2391,26 @@ fn operator_name(operator: ExpressionComparison) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::{decimal, joined};
+    use super::{Interval, Unit, decimal, joined, settled};
+    use axioval_ir::QuantityDimension;
+
+    /// A measured area a digit past ten times the step holds it ten times;
+    /// one past it by more, or a stated one, is rounded as it is.
+    #[test]
+    fn a_measured_value_at_a_multiple_is_rounded_as_the_multiple() {
+        let area = Unit::of(Some(QuantityDimension::Area));
+        let up = |value: f64, unit: &Unit| {
+            settled(Interval::point(value), unit, Interval::point(10.0))
+                .ceil_to(Interval::point(10.0))
+                .unwrap()
+                .lower
+        };
+        for off in [-1e-10, 0.0, 1e-10] {
+            assert!((up(100.0 + off, &area.clone().of_measured()) - 100.0).abs() < 1e-9);
+        }
+        assert!((up(100.001, &area.clone().of_measured()) - 110.0).abs() < 1e-9);
+        assert!((up(100.000_000_1, &area) - 110.0).abs() < 1e-9);
+    }
 
     #[test]
     fn paths_are_joined_as_formatted() {

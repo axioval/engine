@@ -30,6 +30,7 @@ use axioval_ir::contract::{ParameterValue, TableRow};
 pub(crate) mod reference;
 mod template;
 
+use crate::limits::longer;
 use crate::support::table::{Row, RowTest};
 use crate::support::{Unavailable, invalid};
 
@@ -125,21 +126,17 @@ impl Requirement {
     /// Whether a depth in `[low, high]` falls in this row's range.
     pub(crate) fn holds(&self, low: f64, high: f64) -> RowTest {
         let above = self.deeper_than.map_or(RowTest::Match(0), |bound| {
-            if low > bound {
-                RowTest::Match(0)
-            } else if high <= bound {
-                RowTest::NoMatch
-            } else {
-                RowTest::Undecided
+            match longer((low, high), bound) {
+                Some(true) => RowTest::Match(0),
+                Some(false) => RowTest::NoMatch,
+                None => RowTest::Undecided,
             }
         });
         let below = self.at_most.map_or(RowTest::Match(0), |bound| {
-            if high <= bound {
-                RowTest::Match(0)
-            } else if low > bound {
-                RowTest::NoMatch
-            } else {
-                RowTest::Undecided
+            match longer((low, high), bound) {
+                Some(false) => RowTest::Match(0),
+                Some(true) => RowTest::NoMatch,
+                None => RowTest::Undecided,
             }
         });
         above.and(below)

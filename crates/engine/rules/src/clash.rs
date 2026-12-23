@@ -45,8 +45,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
-use axioval_engine::comparison::{Order, Tolerance, numbers};
-use axioval_engine::expression::{Unit, from_geometry};
+use axioval_engine::expression::from_geometry;
 use axioval_engine::template::Template;
 use axioval_engine::{
     CapabilityEvaluation, CompiledRule, NotEvaluatedReason, ParameterDescriptor, PropertyRequest,
@@ -320,11 +319,10 @@ impl Holds {
 /// Whether a value measured in `dimension`, any of `span`, exceeds `limit`.
 /// One within the rounding of its coordinates of the limit is equal to it.
 pub(crate) fn exceeds(span: (f64, f64), limit: f64, dimension: QuantityDimension) -> Holds {
-    let rounding = Tolerance::measured(&Unit::of(Some(dimension)).of_measured());
-    match numbers(Order::Greater, span, (limit, limit), &rounding) {
-        Ok(true) => Holds::Yes,
-        Ok(false) => Holds::No,
-        Err(_) => Holds::Unknown,
+    match crate::limits::more(span, limit, dimension) {
+        Some(true) => Holds::Yes,
+        Some(false) => Holds::No,
+        None => Holds::Unknown,
     }
 }
 

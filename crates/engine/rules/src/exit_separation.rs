@@ -38,6 +38,7 @@ use axioval_engine::{
 use axioval_ir::contract::{ParameterValue, Selector};
 use axioval_ir::{Evidence, Object, ObjectId, PropertyValue};
 
+use crate::limits::shorter_than;
 use crate::plan_area::shown;
 use crate::selection::{Selection, selector_matches};
 use crate::support::table::Row;
@@ -547,8 +548,12 @@ impl Pair {
                 second = self.second,
                 why
             )),
-            Ok((lower, _, _)) if *lower >= required.1 => Standing::FarEnough,
-            Ok((_, upper, _)) if *upper < required.0 => Standing::TooClose,
+            Ok((lower, upper, _)) if shorter_than((*lower, *upper), required) == Some(false) => {
+                Standing::FarEnough
+            }
+            Ok((lower, upper, _)) if shorter_than((*lower, *upper), required) == Some(true) => {
+                Standing::TooClose
+            }
             Ok((lower, upper, _)) => Standing::Unknown(message!(
                 "{first} and {second} are {upper} m apart, which straddles the required {required} m",
                 first = self.first,

@@ -18,6 +18,7 @@ use axioval_engine::{
 };
 use axioval_ir::{Evidence, Object, ObjectId, PropertyValue, QuantityDimension};
 
+use crate::limits::longer;
 use crate::plan_area::unavailable;
 use crate::reach_disc::Span;
 use crate::space_access::AccessIndex;
@@ -546,19 +547,8 @@ impl Element<'_, '_> {
             ProximityProjection::Horizontal,
         )
         .ok()?;
-        let (lower, upper) = self
-            .services
-            .proximity
-            .measure_distance(&request)
-            .ok()?
-            .interval_metres();
-        if upper <= self.setting.touch {
-            Some(true)
-        } else if lower > self.setting.touch {
-            Some(false)
-        } else {
-            None
-        }
+        let measured = self.services.proximity.measure_distance(&request).ok()?;
+        longer(measured.interval_metres(), self.setting.touch).map(|beyond| !beyond)
     }
 
     /// The covered area and its share of the element's area, as the share

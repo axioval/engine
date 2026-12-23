@@ -593,6 +593,24 @@ pub enum Measure {
 }
 
 impl Measure {
+    /// Whether a difference of this measure, any of `span`, exceeds
+    /// `tolerance`: within the rounding of what was measured, except the map
+    /// scales, which the sources state.
+    pub(crate) fn exceeds(self, span: (f64, f64), tolerance: f64) -> Option<bool> {
+        match self {
+            Self::MapScale => Some(span.0 > tolerance),
+            Self::Orientation | Self::WorldOrientation | Self::TrueNorth | Self::MapRotation => {
+                crate::limits::wider(span, tolerance)
+            }
+            Self::Origin
+            | Self::Bounds
+            | Self::Mesh
+            | Self::Boundary
+            | Self::WorldOrigin
+            | Self::MapOffset => crate::limits::longer(span, tolerance),
+        }
+    }
+
     /// The facet the measure belongs to.
     #[must_use]
     pub fn facet(self) -> Facet {

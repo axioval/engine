@@ -13,10 +13,10 @@ use axioval_ir::{Evidence, Object, PropertyValue, QuantityDimension};
 
 use crate::selection::select_objects;
 use crate::support::{
-    Parameters, PropertyRef, Unavailable, display, exact_f64, finding, invalid, resolve, scope_key,
-    undefined, value_key,
+    Parameters, PropertyRef, Unavailable, display, exact_f64, finding, invalid, number_bounds,
+    resolve, scope_key, undefined, value_key,
 };
-use crate::value_classes::Class;
+use crate::value_classes::{Class, is_measured};
 
 /// Requires objects sharing a `key` value to share their `value` too.
 ///
@@ -424,6 +424,7 @@ struct SpreadGroup<'r, 'a> {
 }
 
 impl SpreadGroup<'_, '_> {
+    #[allow(clippy::too_many_lines)]
     fn judge(&self, evaluation: &mut CapabilityEvaluation) {
         let spans: Vec<(f64, f64)> = self
             .members
@@ -436,7 +437,16 @@ impl SpreadGroup<'_, '_> {
             .iter()
             .flat_map(|(lower, upper)| [lower.abs(), upper.abs()])
             .fold(tolerance, f64::max);
-        let slack = 4.0 * f64::EPSILON * magnitude;
+        // Members measured from geometry are each off by their rounding.
+        let measured = self.members.iter().find_map(|member| {
+            let stated = member
+                .stated
+                .as_ref()
+                .filter(|stated| is_measured(stated))?;
+            Some(number_bounds(stated)?.2)
+        });
+        let slack = 4.0 * f64::EPSILON * magnitude
+            + measured.map_or(0.0, |dimension| crate::limits::spread(magnitude, dimension));
         let beyond = |distance: f64| distance > tolerance + slack;
         let lowers = spans.iter().map(|span| span.0);
         let uppers = spans.iter().map(|span| span.1);

@@ -734,19 +734,18 @@ fn a_mesh_comparison_sees_a_moved_opening_inside_unchanged_bounds() {
     );
     assert!(change["witness"]["from"].is_array(), "{moved:#}");
 
-    // The re-export is unchanged, so only counted; the shift by the
-    // tolerance is undetermined, never unchanged.
-    assert!(
-        comparison["objects"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|object| object["identity"] != RE_EXPORTED),
-        "{comparison:#}"
-    );
-    let shifted = object(comparison, SHIFTED);
-    assert_eq!(shifted["state"], "incomplete", "{shifted:#}");
-    assert_eq!(shifted["undetermined"][0]["measure"], "mesh", "{shifted:#}");
+    // The re-export is unchanged, so only counted, and so is the shift by
+    // the tolerance: within the rounding of its coordinates it is at it.
+    for unchanged in [RE_EXPORTED, SHIFTED] {
+        assert!(
+            comparison["objects"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|object| object["identity"] != unchanged),
+            "{comparison:#}"
+        );
+    }
 
     assert_eq!(
         findings(&result),
@@ -763,8 +762,7 @@ fn a_mesh_comparison_sees_a_moved_opening_inside_unchanged_bounds() {
         "{evidence:#?}"
     );
     let gaps = result["report"]["not_evaluated"].as_array().unwrap();
-    assert_eq!(gaps.len(), 1, "{gaps:#?}");
-    assert_eq!(gaps[0]["rule_id"], "compare.geometry");
+    assert!(gaps.is_empty(), "{gaps:#?}");
 
     // Without `--geometry` a mode is a usage error.
     let output = case.compare(&before, &after, &["--geometry-mode", "mesh"]);

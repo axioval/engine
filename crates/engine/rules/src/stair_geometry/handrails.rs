@@ -29,6 +29,8 @@ use super::{Range, service_error};
 #[cfg(feature = "parity-reference")]
 use crate::level_spacing::{metres, shown};
 #[cfg(feature = "parity-reference")]
+use crate::limits::surely_longer;
+#[cfg(feature = "parity-reference")]
 use crate::plan_area::{Verdict, deviation, judge_length as judge};
 #[cfg(feature = "parity-reference")]
 use crate::support::{Parameters, Unavailable, invalid};
@@ -653,7 +655,7 @@ impl Judged<'_> {
     /// maximum allows.
     fn too_far(&self, measurement: &RailMeasurement, end: End, (_, maximum): Range) -> bool {
         maximum.is_some_and(|maximum| {
-            matches!(self.reach(measurement, end), Some(Ok(reach)) if reach.lower() > maximum + self.slack)
+            matches!(self.reach(measurement, end), Some(Ok(reach)) if surely_longer(reach.lower(), maximum + self.slack))
         })
     }
 

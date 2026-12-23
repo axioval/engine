@@ -16,6 +16,7 @@ use axioval_ir::Object;
 use axioval_ir::contract::Selector;
 use axioval_ir::{Evidence, ObjectId, QuantityDimension};
 
+use crate::limits::longer;
 use crate::orientation::{
     Alignment, Tri, aligned, along, angle_tolerance, rectangle, rectangle_service,
 };
@@ -320,9 +321,13 @@ impl Storey<'_, '_> {
             }
         }
         let listed: Vec<ObjectBounds> = bounds.values().cloned().collect();
-        let candidates =
-            projected_candidate_pairs(&listed, &listed, ProximityProjection::Horizontal, reach)
-                .map_err(|error| (NotEvaluatedReason::InvalidEvidence, error.to_string()))?;
+        let candidates = projected_candidate_pairs(
+            &listed,
+            &listed,
+            ProximityProjection::Horizontal,
+            reach + crate::limits::SEARCH,
+        )
+        .map_err(|error| (NotEvaluatedReason::InvalidEvidence, error.to_string()))?;
         let unordered: BTreeSet<(ObjectId, ObjectId)> = candidates
             .iter()
             .filter(|pair| pair.subject() < pair.counterpart())
@@ -518,8 +523,10 @@ impl Bands {
         let mut unknown = Vec::new();
         let mut related = BTreeSet::new();
         for pair in pairs {
-            let (low, high) = pair.distance;
-            let band = pair.paired.and(Tri::of(high <= maximum, low > maximum));
+            let beyond = longer(pair.distance, maximum);
+            let band = pair
+                .paired
+                .and(Tri::of(beyond == Some(false), beyond == Some(true)));
             if band == Tri::No {
                 continue;
             }

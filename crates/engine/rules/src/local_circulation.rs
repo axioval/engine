@@ -80,6 +80,7 @@ use axioval_ir::{Evidence, Object, ObjectId};
 use crate::door_swing::Swings;
 use crate::keyed_limit::{CLEAR_WIDTH_SOURCES, DoorClearWidth};
 use crate::level_spacing::metres;
+use crate::limits::{longer, shorter};
 use crate::passing_spaces::{self, PassingSpaces, Spacing};
 use crate::plan_area::Verdict;
 use crate::selection::select_objects;
@@ -1314,23 +1315,11 @@ impl Context<'_> {
         let mut exempt = Exemption::No;
         if let Some(narrow) = declared.narrow_end {
             let half = at.half_width();
-            exempt = exempt.or(if 2.0 * half.upper_metres() < narrow {
-                Exemption::Yes
-            } else if 2.0 * half.lower_metres() >= narrow {
-                Exemption::No
-            } else {
-                Exemption::Maybe
-            });
+            let width = (2.0 * half.lower_metres(), 2.0 * half.upper_metres());
+            exempt = exempt.or(Exemption::of(shorter(width, narrow)));
         }
         if let Some(short) = declared.short_end {
-            let (lower, upper) = branch(self.map, node);
-            exempt = exempt.or(if upper < short {
-                Exemption::Yes
-            } else if lower >= short {
-                Exemption::No
-            } else {
-                Exemption::Maybe
-            });
+            exempt = exempt.or(Exemption::of(shorter(branch(self.map, node), short)));
         }
         if exempt == Exemption::Yes {
             return Ok(End::Exempt);
@@ -1412,7 +1401,9 @@ impl Context<'_> {
                 Ok(measured) if measured.interval_metres().1 + diagonal <= reach && surely => {
                     Exemption::Yes
                 }
-                Ok(measured) if measured.interval_metres().0 > reach => Exemption::No,
+                Ok(measured) if longer(measured.interval_metres(), reach) == Some(true) => {
+                    Exemption::No
+                }
                 _ => Exemption::Maybe,
             };
             verdict = verdict.or(here);
@@ -1473,6 +1464,15 @@ enum Exemption {
 }
 
 impl Exemption {
+    /// Exempt where it surely holds.
+    fn of(holds: Option<bool>) -> Self {
+        match holds {
+            Some(true) => Self::Yes,
+            Some(false) => Self::No,
+            None => Self::Maybe,
+        }
+    }
+
     /// Exempt when either exemption applies.
     fn or(self, other: Self) -> Self {
         match (self, other) {

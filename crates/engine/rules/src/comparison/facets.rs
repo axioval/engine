@@ -25,6 +25,7 @@ use super::{
     Measure, Measurement, ObjectChange, Revision, Side, SourceComparison, Unresolved, Witness,
 };
 use crate::body_facts::BodyFacts;
+use crate::limits::longer;
 use crate::selection::{NameSpec, enumerate};
 use crate::support::{PropertyRef, display, number_bounds, resolve};
 use crate::value_classes::same;
@@ -128,10 +129,10 @@ impl Outcome {
             tolerance,
             witness,
         };
-        if lower > tolerance {
-            self.differences.push(Difference::Measured(measurement));
-        } else if upper > tolerance {
-            self.undetermined.push(measurement);
+        match measure.exceeds((lower, upper), tolerance) {
+            Some(true) => self.differences.push(Difference::Measured(measurement)),
+            None => self.undetermined.push(measurement),
+            Some(false) => {}
         }
     }
 
@@ -421,7 +422,10 @@ impl Pair<'_, '_> {
                     )
                 })
                 .and_then(|request| before.measure_surface_distance(&request))
-                .is_ok_and(|measured| measured.distance().upper_metres() <= tolerance)
+                .is_ok_and(|measured| {
+                    let upper = measured.distance().upper_metres();
+                    longer((upper, upper), tolerance) == Some(false)
+                })
         } else {
             false
         };

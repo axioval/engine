@@ -152,10 +152,18 @@ enum Standing {
 
 fn standing(declared: &Declaration<'_>, contact: &WallContact) -> Standing {
     let (gap, facing) = (contact.gap(), contact.facing());
-    if gap.lower_metres() > declared.wall_depth || facing.upper_metres() <= declared.facing {
+    let beyond = crate::limits::longer(
+        (gap.lower_metres(), gap.upper_metres()),
+        declared.wall_depth,
+    );
+    let faces = crate::limits::longer(
+        (facing.lower_metres(), facing.upper_metres()),
+        declared.facing,
+    );
+    if beyond == Some(true) || faces == Some(false) {
         return Standing::Out;
     }
-    if gap.upper_metres() <= declared.wall_depth && facing.lower_metres() > declared.facing {
+    if beyond == Some(false) && faces == Some(true) {
         return Standing::In;
     }
     Standing::Unknown(format!(

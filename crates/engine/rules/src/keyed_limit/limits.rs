@@ -41,6 +41,7 @@ use super::defaults::DoorDefaults;
 use super::{
     Limit, Measuring, PerLeaf, Quantity, Selected, declared, limits, quantity, selected, sills,
 };
+use crate::limits::more_area;
 use crate::measured_kinds::{interval, resolution_error};
 use crate::support::table::TextPattern;
 use crate::support::{Parameters, Unavailable, invalid};
@@ -412,7 +413,7 @@ impl LimitMeasures {
                 // Undecided members can only add area: with any, only a sum
                 // already above the maximum stands.
                 let value = if undecided > 0
-                    && !maximum.is_some_and(|maximum| measured.lower > maximum)
+                    && !maximum.is_some_and(|maximum| more_area(measured.lower, maximum))
                 {
                     MemberValue::Undecided {
                         why: message!(

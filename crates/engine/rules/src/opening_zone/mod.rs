@@ -860,7 +860,7 @@ impl Judge<'_, '_> {
         let (height, height_fit) = fit(laid.height, height_bounds);
         let mut may_be_small = false;
         if let Some(minimum) = self.config.minimum_area {
-            let below = |area: f64| area < minimum - ROUNDING;
+            let below = |area: f64| crate::limits::less_area(area, minimum);
             // Its area in the face where known, otherwise at most the box
             // its extents span.
             let side = |extent: Extent| extent.outer.1 - extent.outer.0;

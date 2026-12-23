@@ -234,7 +234,12 @@ fn judge_coverage(
              {maximum} m apart",
             shown(lower, upper)
         );
-        if lower > threshold {
+        let beyond = crate::limits::more(
+            (lower, upper),
+            threshold,
+            axioval_ir::QuantityDimension::Area,
+        );
+        if beyond == Some(true) {
             let mut objects: Vec<ObjectId> = related.iter().cloned().collect();
             objects.push(footprint.clone());
             checks.push(Ok((
@@ -242,7 +247,7 @@ fn judge_coverage(
                 cited.clone(),
                 objects,
             )));
-        } else if upper > threshold {
+        } else if beyond.is_none() {
             let mut message = format!("{what}, which straddles {threshold} m²");
             for reason in &unknown {
                 message.push_str("; ");

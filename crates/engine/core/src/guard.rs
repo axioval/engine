@@ -370,6 +370,14 @@ impl GuardEvidence {
 ///
 /// ADR 0004: every method returns a measurement. None returns a finding.
 pub trait GuardService: Send + Sync + 'static {
+    /// What the service measures from beside its requests, for a run that
+    /// keeps measurements for the next revision of its model
+    /// ([`crate::KeptMeasurements`], #409). None unless the service states
+    /// it: it is then asked again in every run.
+    // gate: reads
+    fn content(&self) -> Option<&dyn crate::MeasuredContent> {
+        None
+    }
     // gate: measures length
     fn measure_guard_edges(&self, search: GuardSearch) -> Result<GuardEvidence, GuardError>;
 }
@@ -383,7 +391,10 @@ impl GuardServiceHandle {
         Self(service)
     }
     pub fn measure_guard_edges(&self, search: GuardSearch) -> Result<GuardEvidence, GuardError> {
-        crate::timing::host("guard", || self.0.measure_guard_edges(search))
+        let asked = search.clone();
+        crate::revision::kept(("guard", "edges"), self.0.content(), &asked, move || {
+            self.0.measure_guard_edges(search)
+        })
     }
 }
 

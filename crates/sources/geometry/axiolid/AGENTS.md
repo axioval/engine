@@ -1411,8 +1411,14 @@ instead. `tests/left_out.rs` pins it.
   `AxiolidGeometry::near` (`lies_apart`), before anything else of it is
   read, and the list may be read in no other way (#549), so the
   answer survives an edit to it elsewhere; use it only where being apart
-  alone, by exactly that condition, leaves the answer as it is. Services
-  without a `content` (walkability, routing, walking surfaces, facades,
-  guards, boundary coverage, derived relationships) are measured again in
-  every run. The space service scans the whole set, some of it through an
-  index built once, so its state is the whole set's digest.
+  alone, by exactly that condition, leaves the answer as it is. A
+  search for whatever stands in a region reads `AxiolidGeometry::within`
+  (#549), never `objects()`, which makes the answer depend on every body.
+  What a host declares to a service is held in `content::Declared`, which
+  digests it again after any change. The space service states the role and
+  storey declared of an object as part of that object's digest. Its boundary
+  gaps read every body: a face upright in plan is a line, and a point in line
+  with it counts as covered however far off (`point_in_footprint`), so never
+  narrow them without deciding that first. Services without a `content`
+  (derived relationships, envelope membership, glazing, triangle counts,
+  vertical extents) are measured again in every run.

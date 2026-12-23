@@ -52,10 +52,10 @@ use axioval_engine::{
     PlanAreaService, PlanBand,
 };
 use axioval_ir::{Evidence, ObjectId, SourceId};
-use std::sync::OnceLock;
 
 pub(crate) mod rounded;
 
+use crate::content::Declared;
 use crate::geometry::{AxiolidGeometry, Extent, ROUNDED_WITHIN, Triangle, triangles};
 use crate::planar::{
     Disc, OVERLAY_SNAP, PlanarRefusal, certified_perimeter, grown_polygons, grown_region, hull_of,
@@ -116,9 +116,7 @@ pub struct AxiolidPlanAreaService {
     geometry: AxiolidGeometry,
     source: SourceId,
     /// Exact voids of bodiless openings, or `None` when unmeasured.
-    voids: BTreeMap<ObjectId, Option<TriMesh>>,
-    /// The digest of `voids`, taken once ([`Self::state`]).
-    voids_digest: OnceLock<ContentDigest>,
+    voids: Declared<BTreeMap<ObjectId, Option<TriMesh>>>,
 }
 
 impl AxiolidPlanAreaService {
@@ -139,25 +137,21 @@ impl AxiolidPlanAreaService {
         Self {
             geometry,
             source,
-            voids: BTreeMap::new(),
-            voids_digest: OnceLock::new(),
+            voids: Declared::default(),
         }
     }
 
     /// The state a service of `kind` measures footprints in (#409): what
     /// it answers from beside its geometry.
     pub(crate) fn state(&self, kind: &str) -> ContentDigest {
-        let voids = self.voids_digest.get_or_init(|| {
-            crate::content::voids(self.voids.iter().map(|(id, void)| (id, void.as_ref())))
-        });
-        self.geometry.state(kind, Some(&self.source), Some(*voids))
+        self.geometry
+            .state(kind, Some(&self.source), Some(self.voids.digest()))
     }
 
     /// The exact void of an opening the geometry declares bodiless, so an
     /// effect can continue through it into a connected space.
     #[must_use]
     pub fn with_opening_void(mut self, opening: ObjectId, mesh: TriMesh) -> Self {
-        self.voids_digest = OnceLock::new();
         self.voids.insert(opening, Some(mesh));
         self
     }
@@ -167,7 +161,6 @@ impl AxiolidPlanAreaService {
     /// whole footprint.
     #[must_use]
     pub fn with_unmeasured_opening_void(mut self, opening: ObjectId) -> Self {
-        self.voids_digest = OnceLock::new();
         self.voids.insert(opening, None);
         self
     }

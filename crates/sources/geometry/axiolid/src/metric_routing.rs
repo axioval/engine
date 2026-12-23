@@ -72,19 +72,19 @@ use axioval_ir::wording::Listed as _;
 use std::any::TypeId;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeSet, HashMap};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use axiolid_core::Point2;
 use axiolid_mesh::TriMesh;
 use axiolid_route::{FarthestError, MapError, Unreachable};
 use axioval_engine::{
-    BlockedMetricRouteEvidence, CompleteMetricEvidence, DerivationError, DerivationKind,
-    DerivationStore, DerivationVersion, FarthestPointEvidence, FarthestPointOutcome,
-    FarthestPointRequest, ForcedWalkOutcome, ForcedWalkRequest, Inputs, LengthInterval,
-    MetricPoint, MetricRouteEvidence, MetricRouteOutcome, MetricRouteRequest, MetricRoutingError,
-    MetricRoutingService, MetricRoutingServiceHandle, MobilityProfile, NearestTargetEvidence,
-    NearestTargetOutcome, NearestTargetRequest, PathTrace, PathTraceRequest, Precision,
-    UnreachableRegionEvidence, UnreachableTargetsEvidence,
+    BlockedMetricRouteEvidence, CompleteMetricEvidence, ContentDigest, DerivationError,
+    DerivationKind, DerivationStore, DerivationVersion, FarthestPointEvidence,
+    FarthestPointOutcome, FarthestPointRequest, ForcedWalkOutcome, ForcedWalkRequest, Inputs,
+    LengthInterval, MetricPoint, MetricRouteEvidence, MetricRouteOutcome, MetricRouteRequest,
+    MetricRoutingError, MetricRoutingService, MetricRoutingServiceHandle, MobilityProfile,
+    NearestTargetEvidence, NearestTargetOutcome, NearestTargetRequest, PathTrace, PathTraceRequest,
+    Precision, UnreachableRegionEvidence, UnreachableTargetsEvidence,
 };
 use axioval_ir::{Evidence, ObjectId, SourceId};
 
@@ -189,6 +189,9 @@ impl Walks {
 /// Metric routes over host-declared walkable surfaces and portals.
 pub struct AxiolidMetricRoutingService {
     routing: Arc<Routing>,
+    /// The digest of what is declared in `routing`, taken once
+    /// ([`Self::declared`]).
+    declared: OnceLock<ContentDigest>,
 }
 
 /// What a metric-routing service routes over: the geometry and the host's
@@ -284,6 +287,7 @@ impl AxiolidMetricRoutingService {
                 connectors: BTreeSet::new(),
                 facts: PortalFacts::default(),
             }),
+            declared: OnceLock::new(),
         }
     }
 
@@ -293,7 +297,23 @@ impl AxiolidMetricRoutingService {
         let routing = Arc::try_unwrap(self.routing).unwrap_or_else(|shared| (*shared).clone());
         Self {
             routing: Arc::new(declare(routing)),
+            declared: OnceLock::new(),
         }
+    }
+
+    /// The digest of everything the host declared beside the geometry.
+    fn declared(&self) -> ContentDigest {
+        *self.declared.get_or_init(|| {
+            let Routing {
+                geometry: _,
+                source: _,
+                surfaces,
+                portals,
+                connectors,
+                facts,
+            } = &*self.routing;
+            ContentDigest::of(&(surfaces, portals, connectors, facts))
+        })
     }
 
     /// Declares a walkable surface: a closed body standing on its floor.
@@ -1947,7 +1967,21 @@ fn inner_point(region: &Plan) -> Option<Point2> {
     Some(Point2::new(sum.x / count, sum.y / count))
 }
 
+crate::content::measured_content!(
+    AxiolidMetricRoutingService,
+    |service| service.routing.geometry,
+    service.routing.geometry.state(
+        "metric-routing",
+        Some(&service.routing.source),
+        Some(service.declared())
+    )
+);
+
 impl MetricRoutingService for AxiolidMetricRoutingService {
+    fn content(&self) -> Option<&dyn axioval_engine::MeasuredContent> {
+        Some(self)
+    }
+
     fn route(
         &self,
         request: &MetricRouteRequest,

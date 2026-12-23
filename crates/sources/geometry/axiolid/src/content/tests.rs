@@ -6,7 +6,10 @@ use axioval_engine::{LocalOrigin, LocalOrigins, MeasuredContent, PlanAreaService
 use super::*;
 use crate::geometry::VerticalExtentBounds;
 use crate::{
-    AxiolidFreeSpaceService, AxiolidPlanAreaService, AxiolidProximityService, AxiolidSpaceService,
+    AxiolidBoundaryCoverageService, AxiolidFacadeAreaService, AxiolidFreeSpaceService,
+    AxiolidGuardService, AxiolidLinearQuantityService, AxiolidMetricRoutingService,
+    AxiolidPlanAreaService, AxiolidProximityService, AxiolidSpaceService,
+    AxiolidWalkabilityService, AxiolidWalkingSurfaceService,
 };
 
 fn source() -> SourceId {
@@ -285,16 +288,6 @@ fn a_services_state_is_all_it_answers_from_beside_its_bodies() {
         MeasuredContent::state(&area().with_opening_void(id("o"), cuboid([0.0; 3], [2.0; 3]))),
         MeasuredContent::state(&area().with_unmeasured_opening_void(id("o"))),
         SpaceService::content(&space()).unwrap().state(),
-        MeasuredContent::state(&space().with_space(id("a"))),
-        MeasuredContent::state(&space().with_slab(id("a"))),
-        MeasuredContent::state(&space().with_roof(id("a"))),
-        MeasuredContent::state(&space().with_storey(id("a"), id("s"))),
-        MeasuredContent::state(&space().with_building(id("a"))),
-        // The space service scans every body.
-        MeasuredContent::state(&AxiolidSpaceService::new(
-            set.clone().with_mesh(id("b"), unit()),
-            source(),
-        )),
     ];
     let told: BTreeSet<ContentDigest> = states.iter().copied().collect();
     assert_eq!(told.len(), states.len());
@@ -388,6 +381,7 @@ fn every_accessor_notes_what_it_reads() {
         "ask_boundary",
         // Read by `lies_apart`, which notes it, and by the digest.
         "occupied",
+        "enclosing",
         // Registering, as every `with_` method.
         "extent_bounds_tightened",
     ];
@@ -421,4 +415,177 @@ fn every_accessor_notes_what_it_reads() {
     );
     silent.retain(|name| !SILENT.contains(name));
     assert!(silent.is_empty(), "accessors noting nothing: {silent:?}");
+}
+
+/// What a host declares of an object to the space service is a fact about
+/// it: its digest changes with it, no other object's does, and neither does
+/// the state every answer rests on.
+#[test]
+fn a_space_services_declarations_are_facts_about_their_objects() {
+    let set = AxiolidGeometry::new()
+        .with_mesh(id("a"), unit())
+        .with_mesh(id("b"), unit())
+        .with_unmeasured(id("u"), "why");
+    let service = || AxiolidSpaceService::new(set.clone(), source());
+    let given = service();
+    let changed = [
+        ("a", service().with_space(id("a"))),
+        ("a", service().with_slab(id("a"))),
+        ("a", service().with_roof(id("a"))),
+        ("a", service().with_storey(id("a"), id("s"))),
+        ("a", service().with_storey(id("a"), id("t"))),
+        ("u", service().with_slab(id("u"))),
+        ("s", service().with_building(id("s"))),
+    ];
+    for (about, changed) in &changed {
+        for object in ["a", "b", "u"] {
+            assert_eq!(
+                MeasuredContent::object(changed, &id(object))
+                    != MeasuredContent::object(&given, &id(object)),
+                object == *about,
+                "{about}: {object}"
+            );
+        }
+        assert_eq!(
+            MeasuredContent::state(changed),
+            MeasuredContent::state(&given)
+        );
+        assert_ne!(changed.every(), given.every());
+        assert_ne!(changed.aspect("declared"), given.aspect("declared"));
+        assert_eq!(
+            changed.aspect("unmeasured") != given.aspect("unmeasured"),
+            *about == "u"
+        );
+    }
+    let told: BTreeSet<ContentDigest> = changed
+        .iter()
+        .map(|(_, changed)| changed.every())
+        .chain([given.every()])
+        .collect();
+    assert_eq!(told.len(), changed.len() + 1);
+}
+
+/// A search of a region reads the bodies that may stand in it, and is told
+/// of any other that later does.
+#[test]
+fn a_search_of_a_region_knows_every_body_that_may_stand_there() {
+    let region = ([0.5, 0.5, 0.0], [3.0, 3.0, 1.0]);
+    let set = AxiolidGeometry::new()
+        .with_mesh(id("in"), unit())
+        .with_mesh(id("above"), cuboid([1.0, 1.0, 8.0], [2.0, 2.0, 9.0]))
+        .with_mesh(id("beside"), cuboid([3.05, 0.0, 0.0], [4.0, 1.0, 1.0]))
+        .with_tessellated_mesh(id("nearly"), cuboid([3.05, 0.0, 0.0], [4.0, 1.0, 1.0]), 0.1)
+        .with_tessellated_mesh(id("anywhere"), cuboid([9.0; 3], [10.0; 3]), f64::NAN)
+        .with_no_body(id("storey"))
+        .with_unmeasured(id("u"), "why");
+    for (plan, found) in [
+        (true, vec!["above", "anywhere", "in", "nearly"]),
+        (false, vec!["anywhere", "in", "nearly"]),
+    ] {
+        let within: Vec<&str> = set
+            .within(&region, plan)
+            .into_iter()
+            .map(|(object, _)| object.local_id.as_str())
+            .collect();
+        assert_eq!(within, found);
+        let knowing = |missing: Option<&str>| {
+            set.all_within(&region, plan, &|object| {
+                missing != Some(object.local_id.as_str())
+                    && found.contains(&object.local_id.as_str())
+            })
+        };
+        assert!(knowing(None));
+        for missing in &found {
+            assert!(!knowing(Some(missing)));
+        }
+    }
+}
+
+/// Every declaration a host makes to a service beside its geometry changes
+/// the state its answers rest on, whenever it is made.
+#[test]
+fn every_declaration_changes_a_services_state() {
+    fn told<S: MeasuredContent>(what: &str, make: &dyn Fn() -> S, declare: &[&dyn Fn(S) -> S]) {
+        let given = make().state();
+        assert_eq!(given, make().state(), "{what}");
+        let mut states = BTreeSet::from([given]);
+        for (at, declare) in declare.iter().enumerate() {
+            let service = make();
+            // Read before the declaration: never what is answered after it.
+            let _ = service.state();
+            let declared = declare(service).state();
+            assert!(states.insert(declared), "{what}: declaration {at}");
+        }
+    }
+    let set = AxiolidGeometry::new().with_mesh(id("a"), unit());
+    let two = || cuboid([0.0; 3], [2.0; 3]);
+    told(
+        "walkability",
+        &|| AxiolidWalkabilityService::new(set.clone(), source()),
+        &[
+            &|s| s.with_volume(id("a")),
+            &|s| s.with_opening_void(id("a"), unit()),
+            &|s| s.with_opening_void(id("a"), two()),
+            &|s| s.with_tessellated_opening_void(id("a"), unit()),
+            &|s| s.with_unmeasured_opening_void(id("a"), "why"),
+            &|s| s.with_clear_width(id("a"), 0.9),
+            &|s| s.with_clear_width(id("a"), 0.8),
+        ],
+    );
+    told(
+        "metric routing",
+        &|| AxiolidMetricRoutingService::new(set.clone(), source()),
+        &[
+            &|s| s.with_surface(id("a")),
+            &|s| s.with_portal(id("a")),
+            &|s| s.with_connector(id("a")),
+            &|s| s.with_opening_void(id("a"), unit()),
+            &|s| s.with_tessellated_opening_void(id("a"), unit()),
+            &|s| s.with_unmeasured_opening_void(id("a"), "why"),
+            &|s| s.with_clear_width(id("a"), 0.9),
+        ],
+    );
+    told(
+        "walking surfaces",
+        &|| AxiolidWalkingSurfaceService::new(set.clone()),
+        &[
+            &|s| s.with_slab(id("a")),
+            &|s| s.with_space(id("a")),
+            &|s| s.with_stair(id("a")),
+            &|s| s.with_storey(id("a"), 1.0),
+            &|s| s.with_storey(id("a"), 2.0),
+            &|s| s.with_storey_elevation(id("a"), id("s"), Ok(1.0)),
+            &|s| s.with_storey_elevation(id("a"), id("s"), Err("why".into())),
+        ],
+    );
+    told(
+        "boundary coverage",
+        &|| AxiolidBoundaryCoverageService::new(set.clone()),
+        &[
+            &|s| s.with_space(id("a")),
+            &|s| s.with_boundary(id("a"), id("b"), None, unit()),
+            &|s| s.with_boundary(id("a"), id("b"), Some(id("w")), unit()),
+            &|s| s.with_tessellated_boundary(id("a"), id("b"), None, unit(), 0.1),
+            &|s| s.with_unmeasured_boundary(id("a"), id("b"), None, "why"),
+        ],
+    );
+    told(
+        "facades",
+        &|| AxiolidFacadeAreaService::new(set.clone()),
+        &[&|s| s.with_space(id("a"))],
+    );
+    told(
+        "guards",
+        &|| AxiolidGuardService::new(set.clone(), source()),
+        &[&|s| s.with_walking_surface(id("a"))],
+    );
+    told(
+        "linear quantities",
+        &|| AxiolidLinearQuantityService::new(set.clone()),
+        &[
+            &|s| s.with_opening_void(id("a"), unit()),
+            &|s| s.with_tessellated_opening_void(id("a"), unit(), 0.1),
+            &|s| s.with_unmeasured_opening_void(id("a")),
+        ],
+    );
 }

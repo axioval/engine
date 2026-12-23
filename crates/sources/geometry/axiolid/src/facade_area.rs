@@ -83,6 +83,7 @@ use axioval_engine::{
 };
 use axioval_ir::{Evidence, ObjectId};
 
+use crate::content::Declared;
 use crate::free_space::within_bounds;
 use crate::geometry::{AxiolidGeometry, Extent, Triangle, extent_gap, mesh_extent, triangles};
 
@@ -217,7 +218,7 @@ struct Near<'a> {
 #[derive(Debug)]
 pub struct AxiolidFacadeAreaService {
     geometry: AxiolidGeometry,
-    spaces: BTreeSet<ObjectId>,
+    spaces: Declared<BTreeSet<ObjectId>>,
 }
 
 impl AxiolidFacadeAreaService {
@@ -226,7 +227,7 @@ impl AxiolidFacadeAreaService {
     pub fn new(geometry: AxiolidGeometry) -> Self {
         Self {
             geometry,
-            spaces: BTreeSet::new(),
+            spaces: Declared::default(),
         }
     }
 
@@ -835,7 +836,19 @@ struct EnvelopePart {
     deviation: Option<f64>,
 }
 
+crate::content::measured_content!(
+    AxiolidFacadeAreaService,
+    |service| service.geometry,
+    service
+        .geometry
+        .state("facade-area", None, Some(service.spaces.digest()))
+);
+
 impl FacadeAreaService for AxiolidFacadeAreaService {
+    fn content(&self) -> Option<&dyn axioval_engine::MeasuredContent> {
+        Some(self)
+    }
+
     fn measure_facade_area(&self, object: &ObjectId) -> Result<FacadeArea, FacadeAreaError> {
         let Classified {
             soup,

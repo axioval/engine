@@ -78,6 +78,20 @@ impl MeasuredContent for Heights {
     fn every(&self) -> ContentDigest {
         ContentDigest::of(&self.objects)
     }
+    fn all_within(
+        &self,
+        (low, high): ([f64; 3], [f64; 3]),
+        _: bool,
+        known: &dyn Fn(&ObjectId) -> bool,
+    ) -> bool {
+        self.objects
+            .iter()
+            .filter(|(_, (at, _))| *at >= low[0] && *at <= high[0])
+            .all(|(object, _)| known(object))
+    }
+    fn aspect(&self, aspect: &'static str) -> Option<ContentDigest> {
+        (aspect == "count").then(|| ContentDigest::of(&self.objects.len()))
+    }
     fn apart(&self, apart: &Apart) -> bool {
         let (low, high) = apart.region();
         self.objects
@@ -230,6 +244,58 @@ fn a_question_about_every_object_notices_one_that_appears() {
     assert_eq!(ask(&more), (2, true));
     assert_eq!(ask(&more), (2, false));
     assert_eq!(more.asked_every.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+fn a_search_of_every_object_in_a_region_notices_one_that_comes_there() {
+    let _alone = alone();
+    let store = KeptMeasurements::new();
+    let search = |heights: &Heights, noting: bool| {
+        asked(&store, heights, &noting, || {
+            note_within(([0.0; 3], [10.0; 3]), false);
+            let found: Vec<ObjectId> = heights
+                .objects
+                .iter()
+                .filter(|(_, (at, _))| (0.0..=10.0).contains(at))
+                .map(|(object, _)| object.clone())
+                .collect();
+            if noting {
+                found.iter().for_each(note_object);
+            }
+            found.len()
+        })
+    };
+    let one = Heights::of(&[("a", 1.0, 1.0), ("far", 50.0, 1.0)]);
+    assert_eq!(search(&one, true), (1, true));
+    // Elsewhere one changes, another appears.
+    let elsewhere = Heights::of(&[("a", 1.0, 1.0), ("far", 40.0, 9.0), ("new", 60.0, 1.0)]);
+    assert_eq!(search(&elsewhere, true), (1, false));
+    let moved = Heights::of(&[("a", 1.0, 1.0), ("far", 9.0, 1.0)]);
+    assert_eq!(search(&moved, true), (2, true));
+    let left = Heights::of(&[("a", 11.0, 1.0), ("far", 50.0, 1.0)]);
+    assert_eq!(search(&left, true), (0, true));
+    // One noting less than it found is measured every time.
+    assert_eq!(search(&one, false), (1, true));
+    assert_eq!(search(&one, false), (1, true));
+}
+
+#[test]
+fn an_aspect_read_is_compared_by_its_digest_and_an_unknown_one_never_kept() {
+    let _alone = alone();
+    let store = KeptMeasurements::new();
+    let ask = |heights: &Heights, aspect: &'static str| {
+        asked(&store, heights, &aspect, || {
+            note_aspect(aspect);
+            heights.objects.len()
+        })
+    };
+    let one = Heights::of(&[("a", 1.0, 1.0)]);
+    assert_eq!(ask(&one, "count"), (1, true));
+    let taller = Heights::of(&[("a", 1.0, 7.0)]);
+    assert_eq!(ask(&taller, "count"), (1, false));
+    let two = Heights::of(&[("a", 1.0, 1.0), ("b", 1.0, 1.0)]);
+    assert_eq!(ask(&two, "count"), (2, true));
+    assert!(ask(&one, "colour").1 && ask(&one, "colour").1);
 }
 
 #[test]

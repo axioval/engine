@@ -24,6 +24,40 @@ use crate::geometry::{AxiolidGeometry, Composition, Enclosure, Extent, GeometryD
 pub(crate) struct Contents {
     objects: Mutex<HashMap<ObjectId, Known>>,
     every: OnceLock<ContentDigest>,
+    /// Each meshed object with the box its body lies in, `None` where
+    /// nothing bounds it, in [`AxiolidGeometry::objects`]' order.
+    boxes: OnceLock<Vec<(ObjectId, Option<Extent>)>>,
+}
+
+/// What a host declared to a service beside its geometry, and its digest,
+/// taken once and again after any change.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Declared<T> {
+    value: T,
+    digest: OnceLock<ContentDigest>,
+}
+
+impl<T: std::fmt::Debug> Declared<T> {
+    /// The digest of the declarations as they show themselves, by a derived
+    /// [`Debug`](std::fmt::Debug) form ([`ContentHasher::shown`]).
+    pub(crate) fn digest(&self) -> ContentDigest {
+        *self.digest.get_or_init(|| ContentDigest::of(&self.value))
+    }
+}
+
+impl<T> std::ops::Deref for Declared<T> {
+    type Target = T;
+
+    fn deref(&self) -> &T {
+        &self.value
+    }
+}
+
+impl<T> std::ops::DerefMut for Declared<T> {
+    fn deref_mut(&mut self) -> &mut T {
+        self.digest = OnceLock::new();
+        &mut self.value
+    }
 }
 
 /// What is known of one object of a set.
@@ -43,10 +77,7 @@ fn mesh(hasher: &mut ContentHasher, mesh: &TriMesh) {
         attributes,
     } = mesh;
     hasher.floats(positions.iter().flat_map(|p| [p.x, p.y, p.z]));
-    hasher.number(indices.len() as u64);
-    for index in indices {
-        hasher.number(u64::from(*index));
-    }
+    hasher.indices(indices.iter().copied());
     hasher.shown(normals);
     hasher.shown(attributes);
 }
@@ -249,6 +280,32 @@ impl AxiolidGeometry {
         })
     }
 
+    /// Each meshed object with the box its body lies in
+    /// ([`Self::enclosing`]), noting nothing.
+    pub(crate) fn boxes(&self) -> &[(ObjectId, Option<Extent>)] {
+        self.contents().boxes.get_or_init(|| {
+            self.facts()
+                .meshes
+                .keys()
+                .map(|object| (object.clone(), self.enclosing(object)))
+                .collect()
+        })
+    }
+
+    /// Whether `known` holds of every object [`Self::within`] finds in
+    /// `region`, noting nothing.
+    pub(crate) fn all_within(
+        &self,
+        region: &Extent,
+        plan: bool,
+        known: &dyn Fn(&ObjectId) -> bool,
+    ) -> bool {
+        self.boxes()
+            .iter()
+            .filter(|(_, held)| may_meet(held.as_ref(), region, plan))
+            .all(|(object, _)| known(object))
+    }
+
     /// Whether what `apart` states holds of this set, noting nothing.
     pub(crate) fn holds_apart(&self, apart: &Apart) -> bool {
         self.known(apart.object())
@@ -284,16 +341,10 @@ impl AxiolidGeometry {
     }
 }
 
-/// Digests of the opening voids a service holds beside its geometry.
-pub(crate) fn voids<'a>(
-    voids: impl Iterator<Item = (&'a ObjectId, Option<&'a TriMesh>)>,
-) -> ContentDigest {
-    let mut hasher = ContentHasher::default();
-    for (opening, void) in voids {
-        hasher.shown(opening);
-        optional(&mut hasher, void, mesh);
-    }
-    hasher.finish()
+/// Whether a body lying in `held` may share a point with `region`, in plan
+/// when `plan` is set; one nothing bounds may.
+pub(crate) fn may_meet(held: Option<&Extent>, region: &Extent, plan: bool) -> bool {
+    !held.is_some_and(|held| extent_gap(region, held, plan) > 0.0)
 }
 
 /// States a service's content over the geometry set `$geometry` reaches, in
@@ -312,6 +363,15 @@ macro_rules! measured_content {
             fn every(&self) -> axioval_engine::ContentDigest {
                 let $this = self;
                 $geometry.digest_of_every()
+            }
+            fn all_within(
+                &self,
+                region: ([f64; 3], [f64; 3]),
+                plan: bool,
+                known: &dyn Fn(&axioval_ir::ObjectId) -> bool,
+            ) -> bool {
+                let $this = self;
+                $geometry.all_within(&region, plan, known)
             }
             fn apart(&self, apart: &axioval_engine::Apart) -> bool {
                 let $this = self;

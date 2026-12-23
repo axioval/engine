@@ -93,6 +93,7 @@ use axioval_engine::{
 use axioval_ir::{Evidence, ObjectId, SourceId};
 
 use crate::connector::Passable;
+use crate::content::Declared;
 use crate::free_space::swept_rings;
 use crate::geometry::AxiolidGeometry;
 use crate::planar::{self, Morphology, PlanarRefusal};
@@ -119,8 +120,8 @@ use undecided::{Surface, Undecided};
 pub struct AxiolidWalkabilityService {
     geometry: AxiolidGeometry,
     source: SourceId,
-    facts: PortalFacts,
-    volumes: BTreeSet<ObjectId>,
+    facts: Declared<PortalFacts>,
+    volumes: Declared<BTreeSet<ObjectId>>,
 }
 
 impl AxiolidWalkabilityService {
@@ -130,8 +131,8 @@ impl AxiolidWalkabilityService {
         Self {
             geometry,
             source,
-            facts: PortalFacts::default(),
-            volumes: BTreeSet::new(),
+            facts: Declared::default(),
+            volumes: Declared::default(),
         }
     }
 
@@ -151,14 +152,14 @@ impl AxiolidWalkabilityService {
     /// its clear passage, with no leaf or lining to narrow it.
     #[must_use]
     pub fn with_opening_void(mut self, opening: ObjectId, mesh: TriMesh) -> Self {
-        self.facts = self.facts.with_void(opening, mesh, true);
+        *self.facts = std::mem::take(&mut *self.facts).with_void(opening, mesh, true);
         self
     }
 
     /// Declares an opening's void as a tessellation; such a portal refuses.
     #[must_use]
     pub fn with_tessellated_opening_void(mut self, opening: ObjectId, mesh: TriMesh) -> Self {
-        self.facts = self.facts.with_void(opening, mesh, false);
+        *self.facts = std::mem::take(&mut *self.facts).with_void(opening, mesh, false);
         self
     }
 
@@ -169,7 +170,7 @@ impl AxiolidWalkabilityService {
         opening: ObjectId,
         reason: impl Into<String>,
     ) -> Self {
-        self.facts = self.facts.with_unmeasured_void(opening, reason.into());
+        *self.facts = std::mem::take(&mut *self.facts).with_unmeasured_void(opening, reason.into());
         self
     }
 
@@ -179,7 +180,7 @@ impl AxiolidWalkabilityService {
     /// this statement a door bounds widths from above only.
     #[must_use]
     pub fn with_clear_width(mut self, portal: ObjectId, metres: f64) -> Self {
-        self.facts = self.facts.with_clear_width(portal, metres);
+        *self.facts = std::mem::take(&mut *self.facts).with_clear_width(portal, metres);
         self
     }
 
@@ -2632,7 +2633,24 @@ fn contests(
     (contested, may_open)
 }
 
+crate::content::measured_content!(
+    AxiolidWalkabilityService,
+    |service| service.geometry,
+    service.geometry.state(
+        "walkability",
+        Some(&service.source),
+        Some(axioval_engine::ContentDigest::of(&(
+            service.facts.digest(),
+            service.volumes.digest()
+        )))
+    )
+);
+
 impl WalkabilityService for AxiolidWalkabilityService {
+    fn content(&self) -> Option<&dyn axioval_engine::MeasuredContent> {
+        Some(self)
+    }
+
     fn snapshot(
         &self,
         request: &WalkabilityRequest,

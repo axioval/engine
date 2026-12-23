@@ -11,7 +11,8 @@
 //! - what it read of the host's geometry, recorded while it was measured
 //!   and checked against the geometry at hand. A geometry set notes each
 //!   question it is asked: one object ([`note_object`]), every object
-//!   ([`note_every`]), or that an object lies apart from a box
+//!   ([`note_every`]), every object that may stand in a box
+//!   ([`note_within`]), or that an object lies apart from one
 //!   ([`note_apart`]).
 //!
 //! What a measurement reads through the check's [`crate::DerivationStore`]
@@ -99,11 +100,32 @@ impl ContentHasher {
 
     /// Adds numbers by their bits, and how many they are.
     pub fn floats(&mut self, floats: impl IntoIterator<Item = f64>) {
+        self.words(
+            floats
+                .into_iter()
+                .map(|float| float.to_bits().to_le_bytes()),
+        );
+    }
+
+    /// Adds indices, and how many they are.
+    pub fn indices(&mut self, indices: impl IntoIterator<Item = u32>) {
+        self.words(indices.into_iter().map(u32::to_le_bytes));
+    }
+
+    /// Adds words of `N` bytes, many at a time: a large mesh has millions.
+    fn words<const N: usize>(&mut self, words: impl Iterator<Item = [u8; N]>) {
+        const AT_ONCE: usize = 1 << 13;
         let mut count = 0_u64;
-        for float in floats {
-            self.0.update(float.to_bits().to_le_bytes());
+        let mut held = Vec::with_capacity(AT_ONCE);
+        for word in words {
+            held.extend_from_slice(&word);
             count += 1;
+            if held.len() + N > AT_ONCE {
+                self.0.update(&held);
+                held.clear();
+            }
         }
+        self.0.update(&held);
         self.number(count);
     }
 
@@ -204,6 +226,26 @@ pub trait MeasuredContent: Send + Sync {
     /// The digest of everything the geometry holds about every object.
     fn every(&self) -> ContentDigest;
 
+    /// Whether `known` holds of every object that may take part in a search
+    /// of the box from `low` to `high`, in plan alone when `plan`
+    /// ([`note_within`]). False where the service states no such search.
+    fn all_within(
+        &self,
+        region: ([f64; 3], [f64; 3]),
+        plan: bool,
+        known: &dyn Fn(&ObjectId) -> bool,
+    ) -> bool {
+        let _ = (region, plan, known);
+        false
+    }
+
+    /// The digest of the aspect of everything the service knows that it
+    /// names `aspect` ([`note_aspect`]); none for one it does not.
+    fn aspect(&self, aspect: &'static str) -> Option<ContentDigest> {
+        let _ = aspect;
+        None
+    }
+
     /// Whether what `apart` states holds: exactly the condition under which
     /// a search that noted it skips the object.
     fn apart(&self, apart: &Apart) -> bool;
@@ -219,6 +261,10 @@ pub(crate) struct Reads {
     apart: HashSet<Apart, foldhash::fast::FixedState>,
     /// The regions the request's list was read through ([`note_listed`]).
     listed: HashSet<Region, foldhash::fast::FixedState>,
+    /// The regions every object was looked for in ([`note_within`]).
+    within: HashSet<Region, foldhash::fast::FixedState>,
+    /// The aspects read of everything known ([`note_aspect`]).
+    aspects: HashSet<&'static str, foldhash::fast::FixedState>,
     /// Every object was read.
     every: bool,
     /// An answer depended on what else the host registered
@@ -246,6 +292,8 @@ impl Reads {
             flat.objects.extend(reads.objects.iter().cloned());
             flat.apart.extend(reads.apart.iter().cloned());
             flat.listed.extend(reads.listed.iter().copied());
+            flat.within.extend(reads.within.iter().copied());
+            flat.aspects.extend(reads.aspects.iter().copied());
             flat.every |= reads.every;
             flat.registered |= reads.registered;
             flat.unknown |= reads.unknown;
@@ -272,6 +320,8 @@ struct Flat {
     objects: HashSet<ObjectId, foldhash::fast::FixedState>,
     apart: HashSet<Apart, foldhash::fast::FixedState>,
     listed: HashSet<Region, foldhash::fast::FixedState>,
+    within: HashSet<Region, foldhash::fast::FixedState>,
+    aspects: HashSet<&'static str, foldhash::fast::FixedState>,
     every: bool,
     registered: bool,
     unknown: bool,
@@ -373,6 +423,28 @@ pub fn note_listed((low, high): ([f64; 3], [f64; 3]), plan: bool) {
         reads
             .listed
             .insert((low.map(f64::to_bits), high.map(f64::to_bits), plan));
+    });
+}
+
+/// Notes that every object known was looked for in the box from `low` to
+/// `high`, in plan alone when `plan`, and each that may take part there
+/// noted as read ([`note_object`]). The answer holds while no other may: an
+/// object that newly appears or moves there is noticed, and one that
+/// changes elsewhere is not looked at. A search noting fewer objects than
+/// [`MeasuredContent::all_within`] finds is never reused.
+pub fn note_within((low, high): ([f64; 3], [f64; 3]), plan: bool) {
+    note(|reads| {
+        reads
+            .within
+            .insert((low.map(f64::to_bits), high.map(f64::to_bits), plan));
+    });
+}
+
+/// Notes that an aspect of everything the service knows was read, which it
+/// digests under the same name ([`MeasuredContent::aspect`]).
+pub fn note_aspect(aspect: &'static str) {
+    note(|reads| {
+        reads.aspects.insert(aspect);
     });
 }
 
@@ -494,6 +566,8 @@ struct Entry {
     objects: Vec<(Arc<ObjectId>, ContentDigest)>,
     /// The objects that lay apart from each region.
     apart: Vec<(Region, Vec<Arc<ObjectId>>)>,
+    within: Vec<Region>,
+    aspects: Vec<(&'static str, ContentDigest)>,
     every: Option<ContentDigest>,
     registered: bool,
     /// How the messages worded measuring it are composed, `None` where
@@ -511,6 +585,8 @@ impl Entry {
     fn facts(&self) -> usize {
         1 + self.list.len()
             + self.objects.len()
+            + self.within.len()
+            + self.aspects.len()
             + self.notes.as_ref().map_or(0, Noted::len)
             + self
                 .apart
@@ -535,17 +611,17 @@ impl Entry {
     /// through: one no longer named did, or it would be among the objects
     /// read, and one newly named has to.
     fn holds(&self, content: &dyn MeasuredContent, list: &[ObjectId]) -> bool {
+        let read = |object: &ObjectId| {
+            self.objects
+                .binary_search_by(|(held, _)| held.as_ref().cmp(object))
+                .is_ok()
+        };
         let same = self.list.iter().map(AsRef::as_ref).eq(list);
         let dropped = |object: &ObjectId| !same && list.binary_search(object).is_err();
         if !same {
             let held = |object: &ObjectId| {
                 self.list
                     .binary_search_by(|held| held.as_ref().cmp(object))
-                    .is_ok()
-            };
-            let read = |object: &ObjectId| {
-                self.objects
-                    .binary_search_by(|(held, _)| held.as_ref().cmp(object))
                     .is_ok()
             };
             if self.listed.is_empty()
@@ -565,12 +641,20 @@ impl Entry {
         (self.notes.is_some() || !wording::recording())
             && self.every.is_none_or(|every| content.every() == every)
             && self
+                .aspects
+                .iter()
+                .all(|(aspect, digest)| content.aspect(aspect) == Some(*digest))
+            && self
                 .objects
                 .iter()
                 .all(|(object, digest)| content.object(object) == *digest)
             && self.aparts().all(|(region, object)| {
                 (self.listed.contains(&region) && dropped(object))
                     || content.apart(&Apart::of(object, region))
+            })
+            && self.within.iter().all(|(low, high, plan)| {
+                let region = (low.map(f64::from_bits), high.map(f64::from_bits));
+                content.all_within(region, *plan, &read)
             })
     }
 
@@ -607,6 +691,12 @@ impl Entry {
         }
         if self.registered {
             note_registered();
+        }
+        for (low, high, plan) in &self.within {
+            note_within((low.map(f64::from_bits), high.map(f64::from_bits)), *plan);
+        }
+        for (aspect, _) in &self.aspects {
+            note_aspect(aspect);
         }
     }
 }
@@ -769,6 +859,13 @@ impl KeptMeasurements {
             .collect();
         digests.sort_unstable();
         let every = reads.every.then(|| content.every());
+        let mut aspects = Vec::new();
+        for aspect in reads.aspects {
+            let Some(digest) = content.aspect(aspect) else {
+                return false;
+            };
+            aspects.push((aspect, digest));
+        }
         let mut apart: BTreeMap<Region, Vec<ObjectId>> = BTreeMap::new();
         for one in reads.apart {
             apart
@@ -798,6 +895,8 @@ impl KeptMeasurements {
                     (region, objects)
                 })
                 .collect(),
+            within: reads.within.into_iter().collect(),
+            aspects,
             every,
             registered: reads.registered,
             notes: reads.notes,

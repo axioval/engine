@@ -35,6 +35,7 @@ use axioval_engine::{
 };
 use axioval_ir::{Evidence, ObjectId};
 
+use crate::content::Declared;
 use crate::geometry::{AxiolidGeometry, Triangle, triangles};
 use crate::planar::{self, OVERLAY_SNAP, PlanarRefusal, collinear, ring_perimeter};
 
@@ -62,7 +63,7 @@ struct Boundary {
 #[derive(Clone, Debug)]
 pub struct AxiolidBoundaryCoverageService {
     geometry: AxiolidGeometry,
-    spaces: BTreeMap<ObjectId, BTreeMap<ObjectId, Boundary>>,
+    spaces: Declared<BTreeMap<ObjectId, BTreeMap<ObjectId, Boundary>>>,
 }
 
 impl AxiolidBoundaryCoverageService {
@@ -72,7 +73,7 @@ impl AxiolidBoundaryCoverageService {
     pub fn new(geometry: AxiolidGeometry) -> Self {
         Self {
             geometry,
-            spaces: BTreeMap::new(),
+            spaces: Declared::default(),
         }
     }
 
@@ -167,7 +168,19 @@ impl AxiolidBoundaryCoverageService {
     }
 }
 
+crate::content::measured_content!(
+    AxiolidBoundaryCoverageService,
+    |service| service.geometry,
+    service
+        .geometry
+        .state("boundary-coverage", None, Some(service.spaces.digest()))
+);
+
 impl BoundaryCoverageService for AxiolidBoundaryCoverageService {
+    fn content(&self) -> Option<&dyn axioval_engine::MeasuredContent> {
+        Some(self)
+    }
+
     fn measure_boundary_coverage(
         &self,
         request: &BoundaryCoverageRequest,

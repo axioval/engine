@@ -72,6 +72,7 @@ use axioval_engine::{
 };
 use axioval_ir::{Evidence, ObjectId};
 
+use crate::content::Declared;
 use crate::flight::{TreadFrame, plan_diagonal};
 use crate::geometry::{AxiolidGeometry, Triangle, mesh_extent, triangles};
 
@@ -167,7 +168,7 @@ type Rectangle = [(ElevationInterval, ElevationInterval); 2];
 #[derive(Debug)]
 pub struct AxiolidWalkingSurfaceService {
     geometry: AxiolidGeometry,
-    floors: separate::Floors,
+    floors: Declared<separate::Floors>,
 }
 
 impl AxiolidWalkingSurfaceService {
@@ -177,7 +178,7 @@ impl AxiolidWalkingSurfaceService {
     pub fn new(geometry: AxiolidGeometry) -> Self {
         Self {
             geometry,
-            floors: separate::Floors::default(),
+            floors: Declared::default(),
         }
     }
 
@@ -722,7 +723,19 @@ impl AxiolidWalkingSurfaceService {
     }
 }
 
+crate::content::measured_content!(
+    AxiolidWalkingSurfaceService,
+    |service| service.geometry,
+    service
+        .geometry
+        .state("walking-surface", None, Some(service.floors.digest()))
+);
+
 impl WalkingSurfaceService for AxiolidWalkingSurfaceService {
+    fn content(&self) -> Option<&dyn axioval_engine::MeasuredContent> {
+        Some(self)
+    }
+
     fn measure_tread_flight(
         &self,
         request: &TreadFlightRequest,

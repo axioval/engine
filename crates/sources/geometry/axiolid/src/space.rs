@@ -13,15 +13,17 @@
 mod areas;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use axioval_engine::{
-    BoundaryRequest, Cap, CapCoverage, CapRequest, ClearHeightEvidence, Containment, ContentDigest,
-    DerivationStore, OVERLAP_AREA_EPSILON_M2, OverlapReading, OverlapRequest, PlanDepth,
-    SpaceAspect, SpaceError, SpaceOverlap, SpaceService, SupportCounts, UnallocatedRegion,
+    Apart, Asked, BoundaryRequest, Cap, CapCoverage, CapRequest, ClearHeightEvidence, Containment,
+    ContentDigest, DerivationStore, MeasuredContent, OVERLAP_AREA_EPSILON_M2, OverlapReading,
+    OverlapRequest, PlanDepth, SpaceAspect, SpaceError, SpaceOverlap, SpaceService, SupportCounts,
+    UnallocatedRegion, revision,
 };
 use axioval_ir::{Evidence, ObjectId, SourceId};
 
+use crate::content::Declared;
 use crate::free_space::within_deviation;
 use crate::geometry::{AxiolidGeometry, Extent, Triangle, VerticalBounds, extent_gap, triangles};
 use crate::planar::{
@@ -77,18 +79,10 @@ pub struct AxiolidSpaceService {
     /// ([`areas`]).
     geometry: AxiolidGeometry,
     source: SourceId,
-    roles: BTreeMap<ObjectId, Role>,
+    roles: Declared<BTreeMap<ObjectId, Role>>,
     /// Which storey each object belongs to, as the host declares it.
-    storeys: BTreeMap<ObjectId, ObjectId>,
-    buildings: BTreeSet<ObjectId>,
-    /// Each object's enclosing extent, in [`AxiolidGeometry::objects`]
-    /// order, taken once: an index of the geometry the service measures,
-    /// as the geometry's own, not a measurement the check's store keeps.
-    /// The plan areas the aspects measure of the same bodies again and
-    /// again (#371) are the store's ([`areas`], #443).
-    extents: OnceLock<Vec<Option<Extent>>>,
-    /// The digest of everything above, taken once ([`Self::state`]).
-    state: OnceLock<ContentDigest>,
+    storeys: Declared<BTreeMap<ObjectId, ObjectId>>,
+    buildings: Declared<BTreeSet<ObjectId>>,
 }
 
 impl AxiolidSpaceService {
@@ -98,38 +92,15 @@ impl AxiolidSpaceService {
         Self {
             geometry,
             source,
-            roles: BTreeMap::new(),
-            storeys: BTreeMap::new(),
-            buildings: BTreeSet::new(),
-            extents: OnceLock::new(),
-            state: OnceLock::new(),
+            roles: Declared::default(),
+            storeys: Declared::default(),
+            buildings: Declared::default(),
         }
-    }
-
-    /// The state the service answers from (#409): what its host declared
-    /// and its whole geometry. An aspect of one space scans every space,
-    /// slab or storey member, some through an index of every body's extent,
-    /// so what one read is the whole set, whatever it noted.
-    fn state(&self) -> ContentDigest {
-        *self.state.get_or_init(|| {
-            let declared = (
-                self.geometry.digest_of_every(),
-                &self.roles,
-                &self.storeys,
-                &self.buildings,
-            );
-            self.geometry.state(
-                "space",
-                Some(&self.source),
-                Some(ContentDigest::of(&declared)),
-            )
-        })
     }
 
     /// Declares an object to be a space.
     #[must_use]
     pub fn with_space(mut self, space: ObjectId) -> Self {
-        self.state = OnceLock::new();
         self.roles.insert(space, Role::Space);
         self
     }
@@ -137,7 +108,6 @@ impl AxiolidSpaceService {
     /// Declares an object to be a slab.
     #[must_use]
     pub fn with_slab(mut self, slab: ObjectId) -> Self {
-        self.state = OnceLock::new();
         self.roles.insert(slab, Role::Slab);
         self
     }
@@ -145,7 +115,6 @@ impl AxiolidSpaceService {
     /// Declares an object to be a roof.
     #[must_use]
     pub fn with_roof(mut self, roof: ObjectId) -> Self {
-        self.state = OnceLock::new();
         self.roles.insert(roof, Role::Roof);
         self
     }
@@ -153,7 +122,6 @@ impl AxiolidSpaceService {
     /// Assigns an object to a storey.
     #[must_use]
     pub fn with_storey(mut self, object: ObjectId, storey: ObjectId) -> Self {
-        self.state = OnceLock::new();
         self.storeys.insert(object, storey);
         self
     }
@@ -161,7 +129,6 @@ impl AxiolidSpaceService {
     /// Declares a building the model contains.
     #[must_use]
     pub fn with_building(mut self, building: ObjectId) -> Self {
-        self.state = OnceLock::new();
         self.buildings.insert(building);
         self
     }
@@ -227,7 +194,7 @@ impl AxiolidSpaceService {
         });
         let blockers: Vec<ObjectId> = self
             .geometry
-            .unmeasured()
+            .unmeasured_as(UNMEASURED)
             .map(|(object, _)| object)
             .filter(|object| {
                 *object != space
@@ -279,26 +246,13 @@ impl AxiolidSpaceService {
     /// neither can contain or cover the other. Such a candidate is never
     /// measured, so a footprint the overlay refuses elsewhere on the storey
     /// cannot refuse this space. Without a box either way it is measured.
-    /// The boxes are taken once per service.
-    fn beside<'s>(
-        &'s self,
-        subject: Option<&'s Extent>,
-    ) -> impl Iterator<Item = (&'s ObjectId, &'s TriMesh)> + 's {
-        let extents = self.extents.get_or_init(|| {
-            self.geometry
-                .objects()
-                .map(|(object, _)| self.geometry.enclosing_extent(object))
-                .collect()
-        });
-        self.geometry
-            .objects()
-            .zip(extents)
-            .filter(move |(_, candidate)| {
-                !subject
-                    .zip(candidate.as_ref())
-                    .is_some_and(|(subject, candidate)| extent_gap(subject, candidate, true) > 0.0)
-            })
-            .map(|(entry, _)| entry)
+    /// Nothing else of the set is read, so what a space measures holds
+    /// whatever stands elsewhere (#549).
+    fn beside<'s>(&'s self, subject: Option<&Extent>) -> Vec<(&'s ObjectId, &'s TriMesh)> {
+        match subject {
+            Some(subject) => self.geometry.within(subject, true),
+            None => self.geometry.objects().collect(),
+        }
     }
 
     /// [`plan_area`] of `object`'s body: the check's, measured once for
@@ -694,11 +648,63 @@ fn containment(subject: &PlanArea, other: &PlanArea, shared: &SharedArea) -> Opt
     }
 }
 
-crate::content::measured_content!(
-    AxiolidSpaceService,
-    |service| service.geometry,
-    service.state()
-);
+/// Every unmeasured object, with what is declared of it
+/// ([`AxiolidSpaceService::complete_near`]).
+const UNMEASURED: &str = "unmeasured";
+/// Every declaration.
+const DECLARED: &str = "declared";
+
+/// The role and storey a host declared of an object are facts about it, as
+/// its body is; the service itself answers from nothing else.
+impl MeasuredContent for AxiolidSpaceService {
+    fn state(&self) -> ContentDigest {
+        self.geometry.state("space", Some(&self.source), None)
+    }
+
+    fn object(&self, object: &ObjectId) -> ContentDigest {
+        ContentDigest::of(&(
+            self.geometry.digest_of(object),
+            self.roles.get(object),
+            self.storeys.get(object),
+        ))
+    }
+
+    fn every(&self) -> ContentDigest {
+        ContentDigest::of(&(self.geometry.digest_of_every(), self.aspect(DECLARED)))
+    }
+
+    fn all_within(&self, region: Extent, plan: bool, known: &dyn Fn(&ObjectId) -> bool) -> bool {
+        self.geometry.all_within(&region, plan, known)
+    }
+
+    fn aspect(&self, aspect: &'static str) -> Option<ContentDigest> {
+        match aspect {
+            UNMEASURED => Some(ContentDigest::of(
+                &self
+                    .geometry
+                    .facts()
+                    .unmeasured
+                    .keys()
+                    .map(|object| (object, self.object(object)))
+                    .collect::<Vec<_>>(),
+            )),
+            DECLARED => Some(ContentDigest::of(&(
+                self.roles.digest(),
+                self.storeys.digest(),
+                self.buildings.digest(),
+            ))),
+            _ => None,
+        }
+    }
+
+    fn apart(&self, apart: &Apart) -> bool {
+        self.geometry.holds_apart(apart)
+    }
+
+    fn ask_again(&self, asked: Asked<'_>) {
+        self.geometry.ask_again(asked);
+    }
+}
 
 impl SpaceService for AxiolidSpaceService {
     fn content(&self) -> Option<&dyn axioval_engine::MeasuredContent> {
@@ -1185,7 +1191,7 @@ impl SpaceService for AxiolidSpaceService {
             return Err(SpaceError::Refused(TESSELLATED_REGIONS));
         }
         let mut per_storey: BTreeMap<ObjectId, StoreyBodies> = BTreeMap::new();
-        for (object, storey) in &self.storeys {
+        for (object, storey) in self.storeys.iter() {
             let Some(mesh) = self.geometry.mesh(object) else {
                 continue;
             };
@@ -1247,6 +1253,7 @@ impl SpaceService for AxiolidSpaceService {
     /// Counts the declared roles, measured or not: an unmeasured slab is
     /// still a slab, and no body is read.
     fn measure_support_counts(&self) -> Result<SupportCounts, SpaceError> {
+        revision::note_aspect(DECLARED);
         let mut slabs = 0usize;
         let mut roofs = 0usize;
         for role in self.roles.values() {

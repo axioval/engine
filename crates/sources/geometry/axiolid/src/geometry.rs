@@ -15,7 +15,7 @@ use axioval_engine::{
 };
 use axioval_ir::{ObjectId, SourceId};
 
-use crate::content::Contents;
+use crate::content::{Contents, may_meet};
 use crate::exact_boundary::ExactBody;
 
 /// Geometry for one object, keyed by the identity the engine uses.
@@ -1173,9 +1173,55 @@ impl AxiolidGeometry {
     /// the true body. `None` without a mesh or with an invalid deviation.
     pub(crate) fn enclosing_extent(&self, object: &ObjectId) -> Option<Extent> {
         self.ask(object);
+        self.enclosing(object)
+    }
+
+    /// [`Self::enclosing_extent`], noting nothing.
+    pub(crate) fn enclosing(&self, object: &ObjectId) -> Option<Extent> {
         let (min, max) = mesh_extent(self.data.meshes.get(object)?)?;
-        let deviation = self.fidelity(object).ok()?.deviation_metres();
+        let deviation = match self.data.chord_deviations.get(object) {
+            Some(deviation) => GeometryFidelity::tessellated(*deviation)
+                .ok()?
+                .deviation_metres(),
+            None => 0.0,
+        };
         Some((min.map(|v| v - deviation), max.map(|v| v + deviation)))
+    }
+
+    /// The meshed objects whose bodies may share a point with `region`, in
+    /// plan when `plan` is set, in [`Self::objects`]' order: all a search of
+    /// the region reads of the set, so an answer kept for a later revision
+    /// holds whatever stands elsewhere ([`revision::note_within`], #549).
+    pub(crate) fn within(&self, region: &Extent, plan: bool) -> Vec<(&ObjectId, &TriMesh)> {
+        revision::note_within(*region, plan);
+        // A body the host left out might have been among them.
+        revision::note_registered();
+        self.watch_all();
+        self.data
+            .meshes
+            .iter()
+            .zip(self.boxes())
+            .filter(|(_, (_, held))| may_meet(held.as_ref(), region, plan))
+            .map(|((object, mesh), _)| {
+                revision::note_object(object);
+                (object, mesh)
+            })
+            .collect()
+    }
+
+    /// [`Self::unmeasured`], read as an `aspect` of the set the service
+    /// asking digests itself ([`revision::note_aspect`]).
+    pub(crate) fn unmeasured_as(
+        &self,
+        aspect: &'static str,
+    ) -> impl Iterator<Item = (&ObjectId, &str)> {
+        revision::note_aspect(aspect);
+        revision::note_registered();
+        self.watch_all();
+        self.data
+            .unmeasured
+            .iter()
+            .map(|(object, reason)| (object, reason.as_str()))
     }
 
     /// Whether `object`'s declared deviation is no more than the rounding of
@@ -1242,14 +1288,7 @@ impl AxiolidGeometry {
         if data.bodiless.contains(object) || data.shapeless.contains(object) {
             return None;
         }
-        let (min, max) = mesh_extent(data.meshes.get(object)?)?;
-        let deviation = match data.chord_deviations.get(object) {
-            Some(deviation) => GeometryFidelity::tessellated(*deviation)
-                .ok()?
-                .deviation_metres(),
-            None => 0.0,
-        };
-        Some((min.map(|v| v - deviation), max.map(|v| v + deviation)))
+        self.enclosing(object)
     }
 
     /// Those of the objects `listed` a request names to be searched that do

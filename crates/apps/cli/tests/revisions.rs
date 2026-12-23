@@ -876,7 +876,15 @@ const WALL: u32 = 209;
 #[test]
 fn moving_one_wall_measures_only_what_involves_it() {
     let _alone = alone();
-    let cases = ["clashes", "coverage", "floors", "proximity"].map(str::to_owned);
+    let cases = [
+        "clashes",
+        "coverage",
+        "floors",
+        "proximity",
+        "routes",
+        "spaces",
+    ]
+    .map(str::to_owned);
     let plans = plans(&cases, LEFT_OUT);
     let given = Model::read(&building(2));
     let kept = KeptMeasurements::new();
@@ -917,8 +925,45 @@ fn moving_one_wall_measures_only_what_involves_it() {
             "{floors}: {again} of {in_full}"
         );
     }
+    // The wall stood against no room and stands against none.
+    for spaces in ["space/overlaps", "space/cap-coverage", "space/duplicates"] {
+        assert!(of(&in_full, spaces) > 0, "{in_full:?}");
+        assert_eq!(of(&again, spaces), 0, "{spaces}: {again:?}");
+    }
     assert!(first.values().sum::<u64>() > 4 * again.values().sum::<u64>());
     println!("first {first:?}\nin full {in_full:?}\nagain {again:?}");
+}
+
+/// A body that stood apart from a room and comes into it, moved there or
+/// new, is noticed by what was measured of the room without it, and so is
+/// one a host could not measure any more.
+#[test]
+fn a_body_coming_into_a_room_is_noticed() {
+    // The wall north of the last of three rows of rooms.
+    const NORTH: u32 = 239;
+    let _alone = alone();
+    let plans = plans(&["spaces", "clashes"].map(str::to_owned), LEFT_OUT);
+    let given = Model::read(&building(3));
+    let mut moved = given.clone();
+    // Through the middle of the first row's rooms.
+    moved.shift(NORTH, 1, -8.0).unwrap();
+    let mut added = given.clone();
+    let copy = added.copy(NORTH);
+    added.shift(copy, 1, -8.0).unwrap();
+    let mut shapeless = given.clone();
+    let at = |model: &Model| model.at(|class, _| class == "IFCWALL")[0];
+    "$".clone_into(&mut shapeless.records[at(&given)].2[6]);
+    for (what, revised) in [("moved", moved), ("added", added), ("shapeless", shapeless)] {
+        let kept = KeptMeasurements::new();
+        let (_, before) = measured(&given, &plans, &kept);
+        let (counts, again) = measured(&revised, &plans, &kept);
+        let (_, full) = measured(&revised, &plans, &KeptMeasurements::new());
+        assert_ne!(full[0], before[0], "{what}: no rule reads it");
+        for ((case, _), (full, again)) in plans.iter().zip(full.iter().zip(&again)) {
+            assert!(full == again, "{what}, {case}: {}", difference(full, again));
+        }
+        println!("{what}: {counts:?}");
+    }
 }
 
 /// Every pinned public model, by name.
@@ -1017,13 +1062,17 @@ fn public_models_are_checked_again_as_in_full() {
 
 /// What one moved object saves, and what recording costs a first run, on
 /// each public model (`docs/src/performance.md`): run alone, it prints a
-/// row a model. One thread, the least of `AXIOVAL_REVISION_RUNS` runs.
+/// row a model. One thread, the least of `AXIOVAL_REVISION_RUNS` runs, over
+/// the cases `AXIOVAL_REVISION_CASES` names, by comma, or all.
 #[test]
 #[ignore = "a measurement; the public models where AXIOVAL_PARITY_MODELS names them"]
 fn what_moving_one_object_saves() {
     let _alone = alone();
     let runs = std::env::var("AXIOVAL_REVISION_RUNS").map_or(3, |runs| runs.parse().unwrap());
-    let plans = plans(&cases(), &[]);
+    let chosen = std::env::var("AXIOVAL_REVISION_CASES").unwrap_or_default();
+    let mut cases = cases();
+    cases.retain(|case| chosen.is_empty() || chosen.split(',').any(|chosen| chosen == case));
+    let plans = plans(&cases, &[]);
     let mut models = vec![("generated".to_owned(), building(2))];
     models.extend(public_models());
     let only = std::env::var("AXIOVAL_REVISION_ONLY").unwrap_or_default();

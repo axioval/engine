@@ -59,6 +59,7 @@ use axioval_engine::{
 };
 use axioval_ir::{Evidence, ObjectId};
 
+use crate::content::Declared;
 use crate::geometry::{AxiolidGeometry, Triangle, triangles};
 use crate::plan_span::least_area_rectangle;
 use crate::planar::{
@@ -100,7 +101,7 @@ enum Void {
 /// Measures shelf capacity from application-supplied meshes.
 pub struct AxiolidLinearQuantityService {
     geometry: AxiolidGeometry,
-    voids: BTreeMap<ObjectId, Void>,
+    voids: Declared<BTreeMap<ObjectId, Void>>,
 }
 
 impl AxiolidLinearQuantityService {
@@ -109,7 +110,7 @@ impl AxiolidLinearQuantityService {
     pub fn new(geometry: AxiolidGeometry) -> Self {
         Self {
             geometry,
-            voids: BTreeMap::new(),
+            voids: Declared::default(),
         }
     }
 
@@ -639,7 +640,19 @@ impl AxiolidLinearQuantityService {
     }
 }
 
+crate::content::measured_content!(
+    AxiolidLinearQuantityService,
+    |service| service.geometry,
+    service
+        .geometry
+        .state("linear-quantity", None, Some(service.voids.digest()))
+);
+
 impl LinearQuantityService for AxiolidLinearQuantityService {
+    fn content(&self) -> Option<&dyn axioval_engine::MeasuredContent> {
+        Some(self)
+    }
+
     fn measure_linear_quantity(
         &self,
         request: &LinearQuantityRequest,

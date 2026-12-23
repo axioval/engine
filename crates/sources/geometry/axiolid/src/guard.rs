@@ -19,6 +19,7 @@ use axioval_engine::{
 };
 use axioval_ir::{Evidence, ObjectId, SourceId};
 
+use crate::content::Declared;
 use crate::geometry::{AxiolidGeometry, Triangle, triangles};
 use crate::planar::{boundary_rings, ring_perimeter, ring_segments};
 
@@ -26,7 +27,7 @@ use crate::planar::{boundary_rings, ring_perimeter, ring_segments};
 pub struct AxiolidGuardService {
     geometry: AxiolidGeometry,
     source: SourceId,
-    surfaces: BTreeSet<ObjectId>,
+    surfaces: Declared<BTreeSet<ObjectId>>,
 }
 
 impl AxiolidGuardService {
@@ -36,7 +37,7 @@ impl AxiolidGuardService {
         Self {
             geometry,
             source,
-            surfaces: BTreeSet::new(),
+            surfaces: Declared::default(),
         }
     }
 
@@ -226,7 +227,21 @@ fn edge_relation(
     Some((nearest, [lo.clamp(0.0, 1.0), hi.clamp(0.0, 1.0)]))
 }
 
+crate::content::measured_content!(
+    AxiolidGuardService,
+    |service| service.geometry,
+    service.geometry.state(
+        "guard",
+        Some(&service.source),
+        Some(service.surfaces.digest())
+    )
+);
+
 impl GuardService for AxiolidGuardService {
+    fn content(&self) -> Option<&dyn axioval_engine::MeasuredContent> {
+        Some(self)
+    }
+
     fn measure_guard_edges(&self, search: GuardSearch) -> Result<GuardEvidence, GuardError> {
         let tolerance =
             axiolid_core::Tolerance::new(1.0e-9, 1.0e-9).map_err(|_| GuardError::Unavailable)?;

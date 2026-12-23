@@ -336,6 +336,14 @@ impl EnclosedVolume {
 
 /// Measures the outward-facing surface area of model objects.
 pub trait FacadeAreaService: Send + Sync + 'static {
+    /// What the service measures from beside its requests, for a run that
+    /// keeps measurements for the next revision of its model
+    /// ([`crate::KeptMeasurements`], #409). None unless the service states
+    /// it: it is then asked again in every run.
+    // gate: reads
+    fn content(&self) -> Option<&dyn crate::MeasuredContent> {
+        None
+    }
     /// The area of `object`'s faces that face the outside.
     // gate: measures area
     fn measure_facade_area(&self, object: &ObjectId) -> Result<FacadeArea, FacadeAreaError>;
@@ -399,7 +407,12 @@ impl FacadeAreaServiceHandle {
     /// The facade area of `object`. An area naming another object answers a
     /// different question and is refused.
     pub fn measure_facade_area(&self, object: &ObjectId) -> Result<FacadeArea, FacadeAreaError> {
-        let area = crate::timing::host("facade-area", || self.0.measure_facade_area(object))?;
+        let area = crate::revision::kept(
+            ("facade-area", "facade-area"),
+            self.0.content(),
+            object,
+            || self.0.measure_facade_area(object),
+        )?;
         if area.object() != object {
             return Err(FacadeAreaError::InvalidMeasurement);
         }
@@ -409,7 +422,12 @@ impl FacadeAreaServiceHandle {
     /// The area of `object`'s largest plane face. An area naming another
     /// object answers a different question and is refused.
     pub fn measure_face_area(&self, object: &ObjectId) -> Result<FacadeArea, FacadeAreaError> {
-        let area = crate::timing::host("facade-area", || self.0.measure_face_area(object))?;
+        let area = crate::revision::kept(
+            ("facade-area", "face-area"),
+            self.0.content(),
+            object,
+            || self.0.measure_face_area(object),
+        )?;
         if area.object() != object {
             return Err(FacadeAreaError::InvalidMeasurement);
         }
@@ -419,7 +437,12 @@ impl FacadeAreaServiceHandle {
     /// Every face of `object` that looks outside. Faces naming another
     /// object answer a different question and are refused.
     pub fn measure_facade_faces(&self, object: &ObjectId) -> Result<FacadeFaces, FacadeAreaError> {
-        let faces = crate::timing::host("facade-area", || self.0.measure_facade_faces(object))?;
+        let faces = crate::revision::kept(
+            ("facade-area", "facade-faces"),
+            self.0.content(),
+            object,
+            || self.0.measure_facade_faces(object),
+        )?;
         if faces.object() != object {
             return Err(FacadeAreaError::InvalidMeasurement);
         }
@@ -432,8 +455,12 @@ impl FacadeAreaServiceHandle {
         &self,
         objects: &[ObjectId],
     ) -> Result<EnclosedVolume, FacadeAreaError> {
-        let volume =
-            crate::timing::host("facade-area", || self.0.measure_enclosed_volume(objects))?;
+        let volume = crate::revision::kept(
+            ("facade-area", "enclosed-volume"),
+            self.0.content(),
+            objects,
+            || self.0.measure_enclosed_volume(objects),
+        )?;
         let mut asked = objects.to_vec();
         asked.sort();
         asked.dedup();

@@ -290,6 +290,14 @@ impl LinearQuantityEvidence {
 ///
 /// ADR 0004: every method returns a measurement. None returns a finding.
 pub trait LinearQuantityService: Send + Sync + 'static {
+    /// What the service measures from beside its requests, for a run that
+    /// keeps measurements for the next revision of its model
+    /// ([`crate::KeptMeasurements`], #409). None unless the service states
+    /// it: it is then asked again in every run.
+    // gate: reads
+    fn content(&self) -> Option<&dyn crate::MeasuredContent> {
+        None
+    }
     // gate: measures length
     fn measure_linear_quantity(
         &self,
@@ -309,9 +317,12 @@ impl LinearQuantityServiceHandle {
         &self,
         request: &LinearQuantityRequest,
     ) -> Result<LinearQuantityEvidence, LinearQuantityError> {
-        crate::timing::host("linear-quantity", || {
-            self.0.measure_linear_quantity(request)
-        })
+        crate::revision::kept(
+            ("linear-quantity", "linear-quantity"),
+            self.0.content(),
+            request,
+            || self.0.measure_linear_quantity(request),
+        )
     }
 }
 

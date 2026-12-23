@@ -480,6 +480,14 @@ impl BoundaryCoverage {
 
 /// Measures how much of a space's body surface its declared boundaries cover.
 pub trait BoundaryCoverageService: Send + Sync + 'static {
+    /// What the service measures from beside its requests, for a run that
+    /// keeps measurements for the next revision of its model
+    /// ([`crate::KeptMeasurements`], #409). None unless the service states
+    /// it: it is then asked again in every run.
+    // gate: reads
+    fn content(&self) -> Option<&dyn crate::MeasuredContent> {
+        None
+    }
     /// The coverage `request` asks for. The default refuses: a service that
     /// does not measure boundaries must never answer with an empty coverage.
     ///
@@ -519,9 +527,12 @@ impl BoundaryCoverageServiceHandle {
         &self,
         request: &BoundaryCoverageRequest,
     ) -> Result<BoundaryCoverage, BoundaryCoverageError> {
-        let answer = crate::timing::host("boundary-coverage", || {
-            self.0.measure_boundary_coverage(request)
-        })?;
+        let answer = crate::revision::kept(
+            ("boundary-coverage", "boundary-coverage"),
+            self.0.content(),
+            request,
+            || self.0.measure_boundary_coverage(request),
+        )?;
         if answer.request() != request {
             return Err(BoundaryCoverageError::InvalidMeasurement);
         }

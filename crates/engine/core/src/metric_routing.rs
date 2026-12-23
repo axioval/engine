@@ -1333,6 +1333,14 @@ const TRACE_ROUNDING: f64 = 1e-9;
 
 /// Backend-neutral metric routing interface implemented by trusted host code.
 pub trait MetricRoutingService: Send + Sync + 'static {
+    /// What the service measures from beside its requests, for a run that
+    /// keeps measurements for the next revision of its model
+    /// ([`crate::KeptMeasurements`], #409). None unless the service states
+    /// it: it is then asked again in every run.
+    // gate: reads
+    fn content(&self) -> Option<&dyn crate::MeasuredContent> {
+        None
+    }
     /// Evaluates one route request or explicitly refuses unavailable evidence.
     // gate: measures length
     fn route(&self, request: &MetricRouteRequest)
@@ -1455,7 +1463,12 @@ impl MetricRoutingServiceHandle {
                 "this backend does not walk up to objects".into(),
             ));
         }
-        let outcome = crate::timing::host("metric-routing", || self.0.route(request))?;
+        let outcome = crate::revision::kept(
+            ("metric-routing", "route"),
+            self.0.content(),
+            request,
+            || self.0.route(request),
+        )?;
         if let MetricRouteOutcome::Reachable(route) = &outcome {
             let (Some(first), Some(last)) = (route.waypoints.first(), route.waypoints.last())
             else {
@@ -1490,7 +1503,12 @@ impl MetricRoutingServiceHandle {
         self.weighing(request.costs())?;
         self.climbing(request.connectors())?;
         self.bounding(request.targets().iter().chain([request.origin()]))?;
-        let outcome = crate::timing::host("metric-routing", || self.0.nearest_target(request))?;
+        let outcome = crate::revision::kept(
+            ("metric-routing", "nearest-target"),
+            self.0.content(),
+            request,
+            || self.0.nearest_target(request),
+        )?;
         match &outcome {
             NearestTargetOutcome::Reached(reached) => {
                 let target = request
@@ -1526,7 +1544,12 @@ impl MetricRoutingServiceHandle {
         self.weighing(request.costs())?;
         self.climbing(request.connectors())?;
         self.bounding(request.targets())?;
-        let outcome = crate::timing::host("metric-routing", || self.0.farthest_point(request))?;
+        let outcome = crate::revision::kept(
+            ("metric-routing", "farthest-point"),
+            self.0.content(),
+            request,
+            || self.0.farthest_point(request),
+        )?;
         match &outcome {
             FarthestPointOutcome::Bounded(bounded) => {
                 if bounded.witness().subject() != request.region() {
@@ -1595,7 +1618,12 @@ impl MetricRoutingServiceHandle {
         }
         self.climbing(request.connectors())?;
         self.bounding(request.targets().iter().chain([request.origin()]))?;
-        let outcome = crate::timing::host("metric-routing", || self.0.forced_walk(request))?;
+        let outcome = crate::revision::kept(
+            ("metric-routing", "forced-walk"),
+            self.0.content(),
+            request,
+            || self.0.forced_walk(request),
+        )?;
         match &outcome {
             ForcedWalkOutcome::Bounded(bounded) => {
                 if bounded.converged()
@@ -1628,7 +1656,12 @@ impl MetricRoutingServiceHandle {
     /// one length per requested object, none surely longer than the
     /// polyline itself.
     pub fn trace_path(&self, request: &PathTraceRequest) -> Result<PathTrace, MetricRoutingError> {
-        let trace = crate::timing::host("metric-routing", || self.0.trace_path(request))?;
+        let trace = crate::revision::kept(
+            ("metric-routing", "trace-path"),
+            self.0.content(),
+            request,
+            || self.0.trace_path(request),
+        )?;
         if trace.lengths().len() != request.objects().len() {
             return Err(MetricRoutingError::InconsistentResponse);
         }

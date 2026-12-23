@@ -1455,30 +1455,38 @@ a slab (road), an air terminal (HVAC) or the column.
 
 | Model | In full | Again | Requests measured again | A first run, without a store / with |
 |---|---:|---:|---:|---:|
-| generated building, 6 rooms | 17.7 s | 4.5 s (26%) | 297 of 2,941 | 12.8 / 8.3 s |
-| building architecture (IFC2x3) | 2.86 s | 1.30 s (46%) | 95 of 532 | 2.92 / 2.55 s |
-| building structural (IFC2x3) | 1.65 s | 0.93 s (57%) | 64 of 245 | 1.55 / 1.38 s |
-| building architecture (IFC4) | 5.71 s | 1.61 s (28%) | 101 of 547 | 5.39 / 4.33 s |
-| building HVAC (IFC4) | 0.13 s | 0.12 s (93%) | 2 of 3 | 0.14 / 0.13 s |
-| building structural (IFC4) | 1.25 s | 0.67 s (54%) | 65 of 255 | 1.27 / 1.08 s |
-| tessellated column (IFC4) | 0.08 s | 0.08 s (109%) | 5 of 5 | 0.08 / 0.08 s |
-| infra road (IFC4) | 5.18 s | 1.04 s (20%) | 140 of 2,509 | 5.23 / 3.36 s |
-| building architecture (IFC4x3) | 4.96 s | 1.53 s (31%) | 101 of 545 | 5.31 / 4.18 s |
-| building structural (IFC4x3) | 1.28 s | 0.90 s (70%) | 65 of 255 | 1.61 / 1.45 s |
+| generated building, 6 rooms | 17.9 s | 5.54 s (31%) | 271 of 1,902 | 17.6 / 11.1 s |
+| building architecture (IFC2x3) | 2.63 s | 0.95 s (36%) | 89 of 532 | 2.69 / 2.55 s |
+| building structural (IFC2x3) | 1.39 s | 0.76 s (55%) | 76 of 253 | 1.49 / 1.24 s |
+| building architecture (IFC4) | 5.25 s | 1.41 s (27%) | 95 of 547 | 5.45 / 4.33 s |
+| building HVAC (IFC4) | 0.16 s | 0.13 s (86%) | 1 of 4 | 0.16 / 0.16 s |
+| building structural (IFC4) | 1.34 s | 0.71 s (53%) | 77 of 260 | 1.28 / 1.12 s |
+| tessellated column (IFC4) | 0.09 s | 0.10 s (103%) | 5 of 6 | 0.10 / 0.10 s |
+| infra road (IFC4) | 5.03 s | 1.05 s (21%) | 143 of 2,575 | 3.44 / 2.11 s |
+| building architecture (IFC4x3) | 3.73 s | 1.27 s (34%) | 95 of 545 | 4.42 / 3.24 s |
+| building structural (IFC4x3) | 1.44 s | 0.72 s (50%) | 77 of 260 | 1.38 / 1.22 s |
 
 The road is the largest public model. What an edit leaves to do is judging
-every rule, the pairs and rooms the moved object takes part in, and the
-services not covered yet (walkability, routing, walking surfaces). A change
-that moves no body, a property or a storey's name, measures nothing covered
-again.
+every rule (0.05 to 0.7 s here), the pairs and rooms the moved object takes part in, and
+what looks at every body (metric routing, facades, a space's boundary gaps)
+or is not covered (derived relationships). A change that moves no body, a
+property or a storey's name, measures nothing covered again. An object added
+or deleted measures its own pairs and the rooms it stands at
+([#549](https://github.com/axioval/engine/issues/549)).
+
+On a house of 1,100 objects, after moving one wall, the clash rules
+(`clashes`) take 0.96 s instead of 47.6 s (2%), measuring 5 of 1,001 requests
+again (one run), and the space rules (`spaces`) 5.6 s instead of 38.6 s (14%),
+39 of 206 (the lesser of two runs). An added or deleted object was counted on
+the generated building only, not timed.
 
 A first run records what each measurement reads and digests the bodies read.
 That costs less than it saves within the run: rules ask many requests more
 than once, and the second is answered from the store. Where little repeats
-(HVAC, the column) the difference is within the timings' noise. Reading, meshing and
-registering the model is done anew for every revision and is not in the
-table: 0.05 to 0.1 s on these models, 3% of the check of a house of 1,100
-objects.
+(HVAC, the column) the difference is within the timings' noise. Reading,
+meshing and registering the model is done anew for every revision and is not
+in the table: 0.05 to 0.1 s on these models, 3% of the check in full of a
+house of 1,100 objects.
 
 `cargo test -p axioval-cli --test revisions what_moving -- --ignored
 --nocapture` prints the table.

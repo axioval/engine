@@ -2418,6 +2418,14 @@ impl HandrailEvidence {
 
 /// Measures stair flights, ramps and the headroom above them.
 pub trait WalkingSurfaceService: Send + Sync + 'static {
+    /// What the service measures from beside its requests, for a run that
+    /// keeps measurements for the next revision of its model
+    /// ([`crate::KeptMeasurements`], #409). None unless the service states
+    /// it: it is then asked again in every run.
+    // gate: reads
+    fn content(&self) -> Option<&dyn crate::MeasuredContent> {
+        None
+    }
     /// The treads, base and top of the request's object as a stair flight,
     /// walked along the requested line should it turn.
     // gate: measures length, plane_angle, truth
@@ -2521,8 +2529,12 @@ impl WalkingSurfaceServiceHandle {
         &self,
         request: &TreadFlightRequest,
     ) -> Result<TreadFlight, WalkingSurfaceError> {
-        let flight =
-            crate::timing::host("walking-surface", || self.0.measure_tread_flight(request))?;
+        let flight = crate::revision::kept(
+            ("walking-surface", "tread-flight"),
+            self.0.content(),
+            request,
+            || self.0.measure_tread_flight(request),
+        )?;
         if flight.request() != request {
             return Err(WalkingSurfaceError::InvalidMeasurement);
         }
@@ -2534,7 +2546,12 @@ impl WalkingSurfaceServiceHandle {
         &self,
         object: &ObjectId,
     ) -> Result<SlopedSurface, WalkingSurfaceError> {
-        let ramp = crate::timing::host("walking-surface", || self.0.measure_sloped_runs(object))?;
+        let ramp = crate::revision::kept(
+            ("walking-surface", "sloped-runs"),
+            self.0.content(),
+            object,
+            || self.0.measure_sloped_runs(object),
+        )?;
         if ramp.object() != object {
             return Err(WalkingSurfaceError::InvalidMeasurement);
         }
@@ -2547,7 +2564,12 @@ impl WalkingSurfaceServiceHandle {
         &self,
         request: &HeadroomRequest,
     ) -> Result<Headroom, WalkingSurfaceError> {
-        let headroom = crate::timing::host("walking-surface", || self.0.measure_headroom(request))?;
+        let headroom = crate::revision::kept(
+            ("walking-surface", "headroom"),
+            self.0.content(),
+            request,
+            || self.0.measure_headroom(request),
+        )?;
         if headroom.request() != request {
             return Err(WalkingSurfaceError::InvalidMeasurement);
         }
@@ -2560,7 +2582,12 @@ impl WalkingSurfaceServiceHandle {
         &self,
         request: &LandingRequest,
     ) -> Result<LandingEvidence, WalkingSurfaceError> {
-        let landing = crate::timing::host("walking-surface", || self.0.measure_landing(request))?;
+        let landing = crate::revision::kept(
+            ("walking-surface", "landing"),
+            self.0.content(),
+            request,
+            || self.0.measure_landing(request),
+        )?;
         if landing.request() != request {
             return Err(WalkingSurfaceError::InvalidMeasurement);
         }
@@ -2573,9 +2600,12 @@ impl WalkingSurfaceServiceHandle {
         &self,
         request: &ClearanceBelowRequest,
     ) -> Result<ClearanceBelow, WalkingSurfaceError> {
-        let below = crate::timing::host("walking-surface", || {
-            self.0.measure_clearance_below(request)
-        })?;
+        let below = crate::revision::kept(
+            ("walking-surface", "clearance-below"),
+            self.0.content(),
+            request,
+            || self.0.measure_clearance_below(request),
+        )?;
         if below.request() != request {
             return Err(WalkingSurfaceError::InvalidMeasurement);
         }
@@ -2588,7 +2618,12 @@ impl WalkingSurfaceServiceHandle {
         &self,
         request: &HandrailRequest,
     ) -> Result<HandrailEvidence, WalkingSurfaceError> {
-        let rails = crate::timing::host("walking-surface", || self.0.measure_handrails(request))?;
+        let rails = crate::revision::kept(
+            ("walking-surface", "handrails"),
+            self.0.content(),
+            request,
+            || self.0.measure_handrails(request),
+        )?;
         if rails.request() != request {
             return Err(WalkingSurfaceError::InvalidMeasurement);
         }
@@ -2601,7 +2636,12 @@ impl WalkingSurfaceServiceHandle {
         &self,
         request: &ClearWidthRequest,
     ) -> Result<ClearWidthEvidence, WalkingSurfaceError> {
-        let width = crate::timing::host("walking-surface", || self.0.measure_clear_width(request))?;
+        let width = crate::revision::kept(
+            ("walking-surface", "clear-width"),
+            self.0.content(),
+            request,
+            || self.0.measure_clear_width(request),
+        )?;
         if width.request() != request {
             return Err(WalkingSurfaceError::InvalidMeasurement);
         }
@@ -2614,9 +2654,12 @@ impl WalkingSurfaceServiceHandle {
         &self,
         request: &LandingClearWidthRequest,
     ) -> Result<LandingClearWidthEvidence, WalkingSurfaceError> {
-        let width = crate::timing::host("walking-surface", || {
-            self.0.measure_landing_clear_width(request)
-        })?;
+        let width = crate::revision::kept(
+            ("walking-surface", "landing-clear-width"),
+            self.0.content(),
+            request,
+            || self.0.measure_landing_clear_width(request),
+        )?;
         if width.request() != request {
             return Err(WalkingSurfaceError::InvalidMeasurement);
         }

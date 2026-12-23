@@ -1085,6 +1085,14 @@ pub enum WalkabilityRouteOutcome {
     Indeterminate,
 }
 pub trait WalkabilityService: Send + Sync {
+    /// What the service measures from beside its requests, for a run that
+    /// keeps measurements for the next revision of its model
+    /// ([`crate::KeptMeasurements`], #409). None unless the service states
+    /// it: it is then asked again in every run.
+    // gate: reads
+    fn content(&self) -> Option<&dyn crate::MeasuredContent> {
+        None
+    }
     // gate: measures length
     fn snapshot(
         &self,
@@ -1101,7 +1109,12 @@ impl WalkabilityServiceHandle {
         &self,
         request: &WalkabilityRequest,
     ) -> Result<WalkabilitySnapshot, WalkabilityError> {
-        let snapshot = crate::timing::host("walkability", || self.0.snapshot(request))?;
+        let snapshot = crate::revision::kept(
+            ("walkability", "snapshot"),
+            self.0.content(),
+            request,
+            || self.0.snapshot(request),
+        )?;
         if snapshot.request() != request {
             return Err(WalkabilityError::ResponseRequestMismatch);
         }

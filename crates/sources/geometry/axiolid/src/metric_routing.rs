@@ -95,8 +95,8 @@ use crate::walkable::{
     PortalFacts, PortalFrame, REACH, ROUTE_BUDGET, SWEEP_STEPS, Side, body, bounded_obstacles_of,
     bounded_obstructions, contains, corridor, crosses_mid_line, floor, intersect, join,
     meets_barrier, mid_line, mid_line_barriers, obstacles_of, obstruction, plan_gap, polygon,
-    segment_cover, separated, sides, standing_points, subtract, touching, trapezoids, union,
-    witness_through,
+    segment_cover, separated, sides, standing_points, states, subtract, touching, trapezoids,
+    union, witness_through,
 };
 
 use self::kept::{Against, Free};
@@ -900,7 +900,7 @@ impl Routing {
                 Clearance::Stated(stated) => *stated,
                 _ => f64::INFINITY,
             };
-            if chord.min(stated) >= body {
+            if chord >= body && states(stated, body) {
                 continue;
             }
             narrow.names.push(frame.id.to_string());

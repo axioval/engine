@@ -21542,6 +21542,94 @@ fn turning_circle(case: &Case, model: &str, args: &[&str]) -> (Output, Value) {
     )
 }
 
+/// A room, turned and moved, `side` metres square and 3 m high, with a slab
+/// hanging `clear` metres above its floor over all of it, as an exporter
+/// writes them; `#1010`, ... the rooms.
+fn rooms_at_a_limit(side: f64, clear: f64) -> (String, usize) {
+    let mut lines = format!(
+        "#40=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,{side:?},{side:?});\n\
+         #41=IFCEXTRUDEDAREASOLID(#40,#2,#4,3.);\n\
+         #42=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#41));\n\
+         #43=IFCEXTRUDEDAREASOLID(#40,#2,#4,0.2);\n\
+         #44=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#43));\n"
+    );
+    let mut count = 0;
+    for turn in [0.0_f64, 2.27, 30.0, 45.0, 119.7] {
+        for [x, y, z] in [
+            [0.1, 0.7, 0.3],
+            [811.13, 1433.91, 97.45],
+            [-2911.7, 1873.3, -12.6],
+            [3301.1, -3502.9, 512.35],
+        ] {
+            let (sin, cos) = turn.to_radians().sin_cos();
+            let id = 1000 + 20 * count;
+            let x = x + 12.0 * f64::from(count / 4);
+            writeln!(
+                lines,
+                "#{a}=IFCCARTESIANPOINT(({x:?},{y:?},{z:?}));\n\
+                 #{b}=IFCDIRECTION(({cos:?},{sin:?},0.));\n\
+                 #{c}=IFCAXIS2PLACEMENT3D(#{a},#4,#{b});\n\
+                 #{d}=IFCLOCALPLACEMENT(#3,#{c});\n\
+                 #{e}=IFCPRODUCTDEFINITIONSHAPE($,$,(#42));\n\
+                 #{id}=IFCSPACE('{id:022}',$,$,$,$,#{d},#{e},$,.ELEMENT.,$,$);\n\
+                 #{f}=IFCCARTESIANPOINT((0.,0.,{clear:?}));\n\
+                 #{g}=IFCAXIS2PLACEMENT3D(#{f},$,$);\n\
+                 #{h}=IFCLOCALPLACEMENT(#{d},#{g});\n\
+                 #{i}=IFCPRODUCTDEFINITIONSHAPE($,$,(#44));\n\
+                 #{j}=IFCSLAB('{j:022}',$,$,$,$,#{h},#{i},$,$);",
+                a = id + 1,
+                b = id + 2,
+                c = id + 3,
+                d = id + 4,
+                e = id + 5,
+                f = id + 6,
+                g = id + 7,
+                h = id + 8,
+                i = id + 9,
+                j = id + 10,
+            )
+            .unwrap();
+            count += 1;
+        }
+    }
+    (turned_wall(0.0, &lines), usize::try_from(count).unwrap())
+}
+
+/// The headroom a free-floor search is given is met at the limit, wherever the
+/// room stands: a slab exactly at the clear height is above it. A room exactly
+/// as wide as the circle is never found too narrow; whether it fits stays open
+/// where the disc's outline cannot tell. A centimetre
+/// either way decides it.
+#[test]
+fn with_geometry_a_room_at_the_circles_size_and_height_is_not_found_too_small() {
+    let (model, _) = rooms_at_a_limit(1.5, 2.0);
+    let case = Case::new("geometry-free-floor-at");
+    let (output, result) = turning_circle(&case, &model, &[]);
+    assert!(!result.is_null(), "{}", stderr(&output));
+    assert_eq!(finding_messages(&result), []);
+    for (name, side, clear, holds) in [
+        ("geometry-free-floor-over", 1.51, 2.0001, true),
+        ("geometry-free-floor-narrow", 1.49, 2.0, false),
+        ("geometry-free-floor-low", 1.6, 1.9999, false),
+        ("geometry-free-floor-height", 1.6, 2.0, true),
+    ] {
+        let (model, count) = rooms_at_a_limit(side, clear);
+        let (output, result) = turning_circle(&Case::new(name), &model, &[]);
+        assert!(!result.is_null(), "{name}: {}", stderr(&output));
+        let (found, open) = (
+            finding_messages(&result).len(),
+            not_evaluated_messages(&result).len(),
+        );
+        // A body known only within its rounding may leave one too low open.
+        if holds {
+            assert_eq!((found, open), (0, 0), "{name}");
+        } else {
+            assert_eq!(found + open, count, "{name}");
+            assert!(found > 0, "{name}");
+        }
+    }
+}
+
 /// #393: tessellated bodies whose flat tops lie on the floor (a curved
 /// building's slab under the whole room, a round column of the storey
 /// below) are not in the room's band. Their construction states their

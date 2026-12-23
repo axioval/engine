@@ -473,6 +473,10 @@ All notable changes are documented here. This project follows Semantic Versionin
   rounding past a whole number. A search for neighbours within a limit reaches
   4 nm past it. `scripts/architecture.py` refuses a new bare comparison
   ([#369](https://github.com/axioval/engine/issues/369)).
+- A door's clear width stated in millimetres passes a body of the same width: a
+  width that lost its last digit when scaled to metres was too narrow for the
+  walkability and routing services
+  ([#369](https://github.com/axioval/engine/issues/369)).
 - `clash` and `clash-matrix` rest no verdict on the last digits of a measure:
   two bodies drawn to overlap by exactly `penetration_tolerance_metres`, or to
   stand apart by exactly `clearance_metres`, were a finding or none by where

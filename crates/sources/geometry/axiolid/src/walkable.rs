@@ -1683,6 +1683,20 @@ pub(crate) enum Clearance {
     Unstated,
 }
 
+/// Whether a `stated` clear width passes a body of `width`: a statement
+/// scaled to metres may lie a digit below the decimal it states.
+pub(crate) fn states(stated: f64, width: f64) -> bool {
+    use axioval_engine::comparison::{Order, Tolerance, numbers};
+    let scaled = Tolerance::unit_conversion();
+    stated >= width
+        || numbers(
+            Order::GreaterOrEqual,
+            (stated, stated),
+            (width, width),
+            &scaled,
+        ) == Ok(true)
+}
+
 impl Clearance {
     /// Whether a body of `width` passes the leaf and lining.
     pub(crate) fn admits(self, width: f64) -> bool {
@@ -1691,7 +1705,7 @@ impl Clearance {
         }
         match self {
             Self::Void => true,
-            Self::Stated(stated) => stated >= width,
+            Self::Stated(stated) => states(stated, width),
             Self::Unstated => false,
         }
     }
@@ -2054,6 +2068,28 @@ pub(crate) fn separated(
 mod budget_tests {
     use crate::planar::budget::OVERLAY_PAIRS;
     use crate::planar::sliver_polygons as crowded;
+
+    /// A clear width stated in millimetres passes a body as wide as the
+    /// decimal it states, whatever digit the scale to metres left, and no
+    /// body a tenth of a millimetre wider.
+    #[test]
+    fn a_width_stated_in_millimetres_passes_its_own_decimal() {
+        let mut short = 0;
+        for tenths in 5_000..=30_000_u32 {
+            let stated = f64::from(tenths) / 10.0 * 0.001;
+            let at = |tenths: u32| format!("{tenths}e-4").parse::<f64>().unwrap();
+            short += u32::from(stated < at(tenths));
+            assert!(
+                super::Clearance::Stated(stated).admits(at(tenths)),
+                "{tenths}"
+            );
+            assert!(
+                !super::Clearance::Stated(stated).admits(at(tenths + 1)),
+                "{tenths}"
+            );
+        }
+        assert!(short > 0, "no width loses a digit");
+    }
 
     /// A union and a band footprint's snapped union of shadows past the
     /// overlay budget are refused by name before they are built (#432).

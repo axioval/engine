@@ -73,9 +73,9 @@
 //! footprint. The overlay snaps its output to a grid (axiolid/kernel#173),
 //! so areas carry that rounding, as every plan area here does.
 
+use axioval_ir::wording::{Listed as _, append};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BinaryHeap};
-use std::fmt::Write as _;
 
 use axiolid_core::{Point2, Tolerance};
 use axiolid_overlay::{Polygon, Region, Ring};
@@ -364,19 +364,22 @@ pub(crate) fn measure(
         list.iter()
             .map(|participant| participant.object().to_string())
             .collect::<Vec<_>>()
-            .join(",")
+            .listed(",")
     };
-    let mut locator = format!(
-        "coverage:{subject}:{}:{}",
-        request.reach().as_str(),
-        reaching(service, request)
+    let mut locator = locator!(
+        "coverage:{subject}:{reach}:{reaching}",
+        subject,
+        reach = request.reach().as_str(),
+        reaching = reaching(service, request)
     );
     if !(request.connected().is_empty() && request.passages().is_empty()) {
-        let _ = write!(
-            locator,
-            ":into={}:via={}",
-            listed(request.connected()),
-            listed(request.passages())
+        append(
+            &mut locator,
+            &locator!(
+                ":into={connected}:via={passages}",
+                connected = listed(request.connected()),
+                passages = listed(request.passages())
+            ),
         );
     }
     #[allow(clippy::float_cmp)]
@@ -397,7 +400,7 @@ pub(crate) fn measure(
         area.1,
         Evidence {
             source: subject.source.clone(),
-            locator: format!("footprint:{subject}"),
+            locator: locator!("footprint:{subject}", subject),
             exact: area.0 == area.1,
             witness: None,
         },
@@ -501,23 +504,27 @@ fn reaching(service: &AxiolidPlanAreaService, request: &CoverageRequest) -> Stri
             let mut cited = object.to_string();
             if request.has_ranges() {
                 let (least, most) = request.range_of(object);
-                let _ = write!(cited, "@{least}");
+                append(&mut cited, &format!("@{least}"));
                 if least < most {
-                    let _ = write!(cited, "..{most}");
+                    append(&mut cited, &format!("..{most}"));
                 }
             }
             if let Some(centre) = request.centre_of(object) {
                 let [x, y] = service.local_origin(&object.source).to_model(centre);
-                let _ = write!(cited, "({x},{y})");
+                append(&mut cited, &format!("({x},{y})"));
             }
             cited
         })
         .collect::<Vec<_>>()
-        .join(",");
+        .listed(",");
     if request.has_ranges() {
         sources
     } else {
-        format!("{}:{sources}", request.range_metres())
+        locator!(
+            "{range_metres}:{sources}",
+            range_metres = request.range_metres(),
+            sources
+        )
     }
 }
 

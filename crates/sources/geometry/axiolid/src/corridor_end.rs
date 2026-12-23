@@ -163,10 +163,12 @@ pub(crate) fn corridor_ends(
         let (a, b) = (a.point(), b.point());
         a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1]))
     });
-    let locator = format!(
-        "corridor-ends:{named}:spacing={:.6}:prune={PRUNE}:ends={}",
-        skeleton.spacing,
-        ends.len()
+    let locator = locator!(
+        "corridor-ends:{named}:spacing={spacing:.6}:prune={value}:ends={ends}",
+        named,
+        spacing = skeleton.spacing,
+        value = PRUNE,
+        ends = ends.len()
     );
     CorridorEnds::try_new(
         named.clone(),
@@ -544,7 +546,13 @@ fn contact(
         shown_start[0], shown_start[1], shown_end[0], shown_end[1]
     );
     let measured = |value: f64, slack: f64, cap: f64, what: &str| {
-        let locator = format!("corridor-end-{what}:{space}:{subject}:wall={wall}");
+        let locator = locator!(
+            "corridor-end-{what}:{space}:{subject}:wall={wall}",
+            what,
+            space,
+            subject,
+            wall
+        );
         if slack == 0.0 {
             return PlanLength::try_new(
                 value,

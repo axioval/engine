@@ -92,6 +92,15 @@ macro. Error types word their variants alike:
 of the model or of a package that stand without backticks in
 `wording::Verbatim`.
 
+An evidence locator is no message. In a geometry adapter it is written with
+`locator!`, which takes its values the same way
+(`locator!("plan-span:{first}:{second}", first, second)`), so a store of
+measurements knows the objects it names. Its parts are put together like a
+message's: `locator!`, `.listed(",")`, `wording::append` and
+`wording::concat`, and an object's local id alone is
+`wording::LocalId(&object)`. A part written with `format!` must name no
+object.
+
 The errors of a library an adapter calls are worded by variant, where the
 library has variants: the adapter's `library.rs` says each one in the
 library's own words (`error.worded()`), and `wording::debugged` names an

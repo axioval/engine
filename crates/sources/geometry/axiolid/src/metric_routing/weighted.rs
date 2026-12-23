@@ -152,9 +152,15 @@ fn reached(
 pub(super) fn costs_text(costs: &[TravelCost]) -> String {
     costs
         .iter()
-        .map(|cost| format!("{}*{}", cost.object(), cost.factor()))
+        .map(|cost| {
+            locator!(
+                "{object}*{factor}",
+                object = cost.object(),
+                factor = cost.factor()
+            )
+        })
         .collect::<Vec<_>>()
-        .join(",")
+        .listed(",")
 }
 
 /// Why a map could not be built, for a refusal.
@@ -442,23 +448,29 @@ impl Routing {
             .iter()
             .map(ToString::to_string)
             .collect::<Vec<_>>()
-            .join(",");
-        let text = format!(
-            "level=[{}]:through={}:targets={}:placed={}:avoided=[{avoided}]:radius={radius:.6}:\
-             step={step:.6}:height={height:.6}",
-            level.text,
-            request.through(),
-            targets.len(),
-            sorted.placed.len(),
+            .listed(",");
+        let text = locator!(
+            "level=[{text}]:through={through}:targets={targets}:placed={placed}:\
+             avoided=[{avoided}]:radius={radius:.6}:step={step:.6}:height={height:.6}",
+            text = level.text,
+            through = request.through(),
+            targets = targets.len(),
+            placed = sorted.placed.len(),
+            avoided,
+            radius,
+            step,
+            height
         );
         let never = |reason: &str| -> Result<ForcedWalkOutcome, String> {
-            let completeness = self.completeness(&format!(
-                "axiolid:metric-route:forced:never:{reason}:{text}:surfaces={}:portals={}:\
-                 obstacles={}:connectors={}",
-                self.surfaces.len(),
-                self.portals.len(),
-                obstacles.len(),
-                self.connectors.len(),
+            let completeness = self.completeness(&locator!(
+                "axiolid:metric-route:forced:never:{reason}:{text}:surfaces={surfaces}:\
+                 portals={portals}:obstacles={obstacles}:connectors={connectors}",
+                reason,
+                text,
+                surfaces = self.surfaces.len(),
+                portals = self.portals.len(),
+                obstacles = obstacles.len(),
+                connectors = self.connectors.len()
             ))?;
             Ok(ForcedWalkOutcome::NeverEntered(Box::new(
                 NeverEnteredEvidence::new(request.clone(), completeness),
@@ -506,11 +518,17 @@ impl Routing {
         let converged = converged && upper - lower <= tolerance;
         let evidence = self.exact(
             request.origin().subject().source.clone(),
-            format!(
-                "axiolid:metric-route:forced:{text}:origin=({:.6},{:.6}):tolerance={tolerance:.6}:\
-                 cells={cells}:lower={lower:.6}:upper={upper:.6}",
-                self.shown(&request.origin().subject().source, plan(request.origin()))[0],
-                self.shown(&request.origin().subject().source, plan(request.origin()))[1],
+            locator!(
+                "axiolid:metric-route:forced:{text}:origin=({origin:.6},{origin_2:.6}):\
+                 tolerance={tolerance:.6}:cells={cells}:lower={lower:.6}:upper={upper:.6}",
+                text,
+                origin = self.shown(&request.origin().subject().source, plan(request.origin()))[0],
+                origin_2 =
+                    self.shown(&request.origin().subject().source, plan(request.origin()))[1],
+                tolerance,
+                cells,
+                lower,
+                upper
             ),
         );
         ForcedWalkEvidence::try_new(lower, upper, converged, evidence)

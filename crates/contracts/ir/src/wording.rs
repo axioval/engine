@@ -236,6 +236,64 @@ macro_rules! message {
     };
 }
 
+/// Writes an evidence locator, or a part of one, as `format!` does, noted
+/// with the objects it names as identities while what is measured is
+/// collected ([`Collecting`]): a store may then write it again for a
+/// revision that numbers its objects anew.
+///
+/// The pattern and its values are listed as for
+/// [`message!`](crate::message). A locator is an identifier, not words: it
+/// has no code, no catalogue holds it and no report says how it is composed.
+/// A value that is a text is looked up as a part noted before, so write a
+/// part naming an object by this macro, [`Listed`], [`append`] or an
+/// object's own `Display`, and a local id alone as [`LocalId`].
+///
+/// ```
+/// let (faces, area) = (3, 0.5);
+/// let locator = axioval_ir::locator!("faces={faces}:area={area:.6}", faces, area);
+/// assert_eq!(locator, "faces=3:area=0.500000");
+/// ```
+#[macro_export]
+macro_rules! locator {
+    ($pattern:literal $(, $name:ident $(= $value:expr)?)* $(,)?) => {
+        if $crate::wording::recording() {
+            #[allow(unused_imports)]
+            use $crate::wording::{ByDisplay as _, ByShown as _};
+            let text = $crate::wording::locate(
+                $pattern,
+                ::std::vec![$((
+                    ::std::stringify!($name),
+                    (&&$crate::wording::Probe(&$crate::message!(@value $name $($value)?)))
+                        .raw($crate::wording::precision($pattern, ::std::stringify!($name))),
+                )),*],
+            );
+            ::std::debug_assert_eq!(
+                text,
+                ::std::format!($pattern $(, $name = $crate::message!(@value $name $($value)?))*)
+            );
+            text
+        } else {
+            ::std::format!($pattern $(, $name = $crate::message!(@value $name $($value)?))*)
+        }
+    };
+}
+
+/// An object's local id alone, as some locators cite the object asked about,
+/// noted as the object.
+#[derive(Clone, Copy, Debug)]
+pub struct LocalId<'a>(pub &'a ObjectId);
+
+impl Display for LocalId<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0.local_id)
+    }
+}
+impl Shown for LocalId<'_> {
+    fn shown_as(&self, _: Option<usize>) -> Raw {
+        Raw::Local(self.0.clone())
+    }
+}
+
 /// A value of [`message!`](crate::message) as it is noted. An implementation
 /// detail of the macro.
 #[doc(hidden)]
@@ -243,6 +301,8 @@ macro_rules! message {
 pub enum Raw {
     /// Known for what it is.
     Known(Argument),
+    /// An object by its local id alone ([`LocalId`]).
+    Local(ObjectId),
     /// A text that may be a message itself, looked up when a report is
     /// worded.
     Loose(String),
@@ -255,6 +315,7 @@ impl Raw {
     fn english(&self) -> String {
         match self {
             Self::Known(argument) => simple(argument, Locale::En),
+            Self::Local(object) => object.local_id.clone(),
             Self::Loose(text) | Self::Foreign(text) => text.clone(),
             Self::List(items, separator) => items
                 .iter()
@@ -676,6 +737,9 @@ fn pattern_argument(arguments: &[(&str, Raw)]) -> String {
 enum Note {
     Value(Raw),
     Pattern(String, Vec<(String, Raw)>),
+    /// A locator's pattern ([`locator!`](crate::locator)), which no report
+    /// says.
+    Locator(String, Vec<(String, Raw)>),
     /// By a rule's author.
     Authored,
 }
@@ -692,13 +756,15 @@ impl Note {
                 usize::MAX - pieces(pattern).iter().map(Piece::literal).sum::<usize>(),
             ),
             Self::Authored => (2, 0),
+            Self::Locator(..) => (3, 0),
         };
         match rank(self).cmp(&rank(other)) {
             std::cmp::Ordering::Less => true,
             std::cmp::Ordering::Greater => false,
             std::cmp::Ordering::Equal => match (self, other) {
                 (Self::Value(new), Self::Value(old)) => new < old,
-                (Self::Pattern(new, with), Self::Pattern(old, had)) => (new, with) < (old, had),
+                (Self::Pattern(new, with), Self::Pattern(old, had))
+                | (Self::Locator(new, with), Self::Locator(old, had)) => (new, with) < (old, had),
                 _ => false,
             },
         }
@@ -720,6 +786,9 @@ fn note(text: String, new: Note) {
             hold(&mut collected.0, text.clone(), new.clone());
         }
     });
+    if matches!(new, Note::Locator(..)) {
+        return;
+    }
     if let Some(notes) = notes().as_mut() {
         hold(notes, text, new);
     }
@@ -905,6 +974,25 @@ pub fn record(pattern: &str, arguments: Vec<(&str, Raw)>) -> String {
 #[doc(hidden)]
 #[must_use]
 pub fn compose(pattern: &str, arguments: Vec<(&str, Raw)>) -> String {
+    let (text, arguments) = filled(pattern, arguments);
+    note(text.clone(), Note::Pattern(pattern.to_owned(), arguments));
+    text
+}
+
+/// Writes and notes a locator: what [`locator!`](crate::locator) calls while
+/// notes are taken.
+#[doc(hidden)]
+#[must_use]
+pub fn locate(pattern: &str, arguments: Vec<(&str, Raw)>) -> String {
+    let pattern = catalogued(pattern);
+    let (text, arguments) = filled(&pattern, arguments);
+    note(text.clone(), Note::Locator(pattern, arguments));
+    text
+}
+
+/// `pattern` with each placeholder filled by the argument of its name, and
+/// the arguments as they are noted.
+fn filled(pattern: &str, arguments: Vec<(&str, Raw)>) -> (String, Vec<(String, Raw)>) {
     let pieces = pieces(pattern);
     let mut text = String::new();
     let mut quoted = BTreeSet::new();
@@ -938,8 +1026,7 @@ pub fn compose(pattern: &str, arguments: Vec<(&str, Raw)>) -> String {
             (name.to_owned(), raw)
         })
         .collect();
-    note(text.clone(), Note::Pattern(pattern.to_owned(), arguments));
-    text
+    (text, arguments)
 }
 
 /// A pattern as the catalogues write it: its placeholders without the
@@ -1289,7 +1376,7 @@ impl Catalogue {
                     gaps.uncatalogued.insert(pattern.clone());
                 }
                 // A constant of the catalogue may stand there too.
-                Some(Note::Authored) | None => {}
+                Some(Note::Authored | Note::Locator(..)) | None => {}
             }
         }
         // A constant text needs no note.
@@ -1307,6 +1394,9 @@ impl Catalogue {
     fn raw(&self, notes: &Notes, raw: &Raw, within: usize, gaps: &mut Gaps) -> Argument {
         match raw {
             Raw::Known(argument) => argument.clone(),
+            Raw::Local(object) => Argument::Text {
+                text: object.local_id.clone(),
+            },
             Raw::Loose(text) => self.look_up(notes, text, within, gaps),
             Raw::Foreign(text) => match self.look_up(notes, text, within, gaps) {
                 Argument::Text { text } => self.foreign(notes, &text, gaps),
@@ -1564,6 +1654,47 @@ mod tests {
                 .collect(),
             ..Report::default()
         }
+    }
+
+    /// A locator is the text `format!` writes; its parts are noted for
+    /// whoever collects them, and never for a report.
+    #[test]
+    fn a_locator_is_noted_with_its_objects_for_a_collector_alone() {
+        let source = crate::SourceId::new("cad", "locators").unwrap();
+        let [wall, door] = ["#7", "#8"].map(|id| ObjectId::new(source.clone(), id).unwrap());
+        let write = || {
+            let openings = [door.to_string(), wall.to_string()].listed("+");
+            let mut text = crate::locator!(
+                "gap:{wall}:{door}:at={at:.3}:of={openings}",
+                wall,
+                door = LocalId(&door),
+                at = 0.5_f64,
+                openings
+            );
+            append(&mut text, &crate::locator!(";near:{door}", door));
+            text
+        };
+        let written = write();
+        assert_eq!(
+            written,
+            "gap:cad:locators/#7:#8:at=0.500:of=cad:locators/#8+cad:locators/#7;near:cad:locators/#8"
+        );
+        let recording = Recording::start();
+        let (again, noted) = collected(write);
+        assert_eq!(again, written);
+        let noted = noted.unwrap();
+        let Some(Note::Value(Raw::List(parts, _))) = noted.0.get(&written) else {
+            panic!("{noted:?}");
+        };
+        let Raw::Loose(first) = &parts[0] else {
+            panic!("{parts:?}");
+        };
+        let Some(Note::Locator(pattern, arguments)) = noted.0.get(first) else {
+            panic!("{noted:?}");
+        };
+        assert_eq!(pattern, "gap:{wall}:{door}:at={at}:of={openings}");
+        assert_eq!(arguments[1], ("door".to_owned(), Raw::Local(door)));
+        assert!(!recording.knows(first));
     }
 
     fn worded(messages: &[String], recording: &Recording) -> (Vec<String>, Gaps) {

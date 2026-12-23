@@ -13,6 +13,7 @@ use axiolid_mesh::{TriMesh, TriangleMeshView};
 use axioval_engine::{
     Apart, Boxed, GeometryFidelity, LocalOrigin, LocalOrigins, ProximityError, revision,
 };
+use axioval_ir::wording::{Listed as _, append};
 use axioval_ir::{ObjectId, SourceId};
 
 use crate::content::{Contents, may_meet};
@@ -1705,23 +1706,39 @@ impl AxiolidGeometry {
     /// some wholes' openings were subtracted from
     /// `;whole-openings:<object>=<opening>+<opening>`.
     pub(crate) fn body_note(&self, objects: &[&ObjectId]) -> String {
-        use std::fmt::Write as _;
         let mut note = String::new();
         for object in objects {
             self.ask(object);
             if self.data.voids.contains_key(*object) {
-                let _ = write!(note, ";void:{object}");
+                append(&mut note, &locator!(";void:{object}", object));
             }
             if let Some(parts) = self.parts_of(object) {
-                let _ = write!(note, ";union:{object}={}-parts", parts.len());
+                append(
+                    &mut note,
+                    &locator!(";union:{object}={parts}-parts", object, parts = parts.len()),
+                );
             }
             if let Some(openings) = self.applied_openings(object) {
                 let openings: Vec<String> = openings.iter().map(ToString::to_string).collect();
-                let _ = write!(note, ";applied-openings:{object}={}", openings.join("+"));
+                append(
+                    &mut note,
+                    &locator!(
+                        ";applied-openings:{object}={openings}",
+                        object,
+                        openings = openings.listed("+")
+                    ),
+                );
             }
             if let Some(openings) = self.whole_openings(object) {
                 let openings: Vec<String> = openings.iter().map(ToString::to_string).collect();
-                let _ = write!(note, ";whole-openings:{object}={}", openings.join("+"));
+                append(
+                    &mut note,
+                    &locator!(
+                        ";whole-openings:{object}={openings}",
+                        object,
+                        openings = openings.listed("+")
+                    ),
+                );
             }
         }
         note

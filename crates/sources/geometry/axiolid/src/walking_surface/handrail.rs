@@ -966,7 +966,7 @@ fn heights(
 fn evidence(subject: &ObjectId) -> Evidence {
     Evidence {
         source: subject.source.clone(),
-        locator: format!("handrails:{subject}"),
+        locator: locator!("handrails:{subject}", subject),
         exact: false,
         witness: None,
     }

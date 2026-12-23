@@ -152,13 +152,14 @@ impl Climb {
             |_| "unbounded".to_owned(),
             |length| format!("{:.6}..{:.6}", length.lower_metres(), length.upper_metres()),
         );
-        format!(
-            "{}:{}:rise={:.6}:length={length}:{}*{:.6}",
-            self.kind.as_str(),
-            self.id,
-            self.rise(),
-            climb.measure().as_str(),
-            climb.vertical_factor()
+        locator!(
+            "{kind}:{id}:rise={rise:.6}:length={length}:{measure}*{vertical_factor:.6}",
+            kind = self.kind.as_str(),
+            id = self.id,
+            rise = self.rise(),
+            length,
+            measure = climb.measure().as_str(),
+            vertical_factor = climb.vertical_factor()
         )
     }
 }

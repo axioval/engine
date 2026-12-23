@@ -157,6 +157,7 @@ fn near_enough<'r>(
 }
 
 /// Answers a side-distance request from `service`'s footprints.
+#[allow(clippy::too_many_lines)]
 pub(crate) fn measure(
     service: &AxiolidPlanSpanService,
     request: &SideDistanceRequest,
@@ -235,7 +236,12 @@ pub(crate) fn measure(
                 upper.max(lower),
                 Evidence {
                     source: candidate.source.clone(),
-                    locator: format!("plan-side-distance:{object}:{}:{candidate}", side.name()),
+                    locator: locator!(
+                        "plan-side-distance:{object}:{side}:{candidate}",
+                        object,
+                        side = side.name(),
+                        candidate
+                    ),
                     exact: false,
                     witness: None,
                 },
@@ -254,7 +260,12 @@ pub(crate) fn measure(
         distances,
         Evidence {
             source: object.source.clone(),
-            locator: format!("plan-side-distances:{object}:reach={reach}:inset={inset}"),
+            locator: locator!(
+                "plan-side-distances:{object}:reach={reach}:inset={inset}",
+                object,
+                reach,
+                inset
+            ),
             exact: false,
             witness: None,
         },

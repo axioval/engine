@@ -227,7 +227,7 @@ pub(super) fn arrive(
             Found::Level => return Ok(flight),
             Found::Above(floor, closure, arrival, cited) => (floor, closure, arrival, cited),
             Found::Finish(floor, above) => {
-                let cited = format!("finish:{floor}");
+                let cited = locator!("finish:{floor}", floor);
                 (
                     flight.top(),
                     RiserClosure::NotMeasured,
@@ -249,7 +249,12 @@ pub(super) fn arrive(
             ),
         };
     let evidence = Evidence {
-        locator: format!("{}{LAST_RISER}{cited}", flight.evidence().locator),
+        locator: locator!(
+            "{locator}{value}{cited}",
+            locator = flight.evidence().locator,
+            value = LAST_RISER,
+            cited
+        ),
         exact: flight.evidence().exact && floor.is_exact(),
         ..flight.evidence().clone()
     };
@@ -399,7 +404,7 @@ fn find(
         Some(Beyond::Open(why)) => return Found::Open(why),
         Some(Beyond::Step(floor, object)) => {
             let closure = closure(top, solid, &near, floor);
-            let cited = format!("floor:{object}");
+            let cited = locator!("floor:{object}", object);
             return Found::Above(floor, closure, Arrival::Floor(object), cited);
         }
     }
@@ -582,7 +587,7 @@ fn storey(floors: &Floors, object: &ObjectId, top: &Top) -> Option<Found> {
             floor,
             RiserClosure::NotMeasured,
             Arrival::Storey(storey.clone()),
-            format!("storey-elevation:{storey}"),
+            locator!("storey-elevation:{storey}", storey),
         ),
         Err(error) => Found::Open(error.to_string()),
     })

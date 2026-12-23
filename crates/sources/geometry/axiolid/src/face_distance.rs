@@ -87,11 +87,11 @@ pub(crate) fn measure(
         fidelity,
         Evidence {
             source: request.body().source.clone(),
-            locator: format!(
-                "axiolid:face-distance:{}:{}:{}",
-                request.faces().name(),
-                request.body(),
-                request.host()
+            locator: locator!(
+                "axiolid:face-distance:{faces}:{body}:{host}",
+                faces = request.faces().name(),
+                body = request.body(),
+                host = request.host()
             ),
             exact: fidelity.is_exact(),
             witness: None,

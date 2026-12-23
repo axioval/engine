@@ -8,7 +8,7 @@
 
 pub(crate) mod adjacent_across;
 // `message!`, the wording of every message, in scope throughout.
-#[macro_use(message)]
+#[macro_use(locator, message)]
 extern crate axioval_ir;
 
 /// This crate's message catalogue, for a host to compile

@@ -65,6 +65,7 @@
 //! Corridor ends come from the footprint's region skeleton; see
 //! `corridor_end.rs`.
 
+use axioval_ir::wording::Listed as _;
 use std::sync::Arc;
 
 use axiolid_core::{Point2, Point3};
@@ -970,7 +971,7 @@ impl PlanSpanService for AxiolidPlanSpanService {
         self.length(
             farthest(hull, hull),
             2.0 * shape.deviation,
-            format!("plan-diameter:{object}"),
+            locator!("plan-diameter:{object}", object),
         )
     }
 
@@ -985,7 +986,12 @@ impl PlanSpanService for AxiolidPlanSpanService {
         let other = self.shape(second, centred)?;
         let one_hull = one.hull.as_ref().map_err(Clone::clone)?;
         let other_hull = other.hull.as_ref().map_err(Clone::clone)?;
-        let locator = format!("plan-span:{}:{first}:{second}", between.name());
+        let locator = locator!(
+            "plan-span:{between}:{first}:{second}",
+            between = between.name(),
+            first,
+            second
+        );
         match between {
             PlanSpan::Farthest => self.length(
                 farthest(one_hull, other_hull),
@@ -1010,11 +1016,12 @@ impl PlanSpanService for AxiolidPlanSpanService {
             .footprints
             .local_origin(&object.source)
             .to_model([centre.0, centre.1]);
-        let locator = format!(
-            "plan-centre:{object}:({:.6},{:.6}):{}",
-            shown[0],
-            shown[1],
-            match placement {
+        let locator = locator!(
+            "plan-centre:{object}:({shown:.6},{shown_2:.6}):{boundary}",
+            object,
+            shown = shown[0],
+            shown_2 = shown[1],
+            boundary = match placement {
                 CentrePlacement::Inside => "inside",
                 CentrePlacement::Outside => "outside",
                 CentrePlacement::Undecided => "on-boundary",
@@ -1065,11 +1072,12 @@ impl PlanSpanService for AxiolidPlanSpanService {
             .footprints
             .local_origin(&object.source)
             .to_model([centre[0], centre[1]]);
-        let locator = format!(
-            "plan-rectangle:{object}:({:.6},{:.6}):{}",
-            shown[0],
-            shown[1],
-            orientation.name()
+        let locator = locator!(
+            "plan-rectangle:{object}:({shown:.6},{shown_2:.6}):{orientation}",
+            object,
+            shown = shown[0],
+            shown_2 = shown[1],
+            orientation = orientation.name()
         );
         let evidence = Evidence {
             source: object.source.clone(),
@@ -1130,17 +1138,26 @@ impl PlanSpanService for AxiolidPlanSpanService {
         {
             let [a, b] = [a, b].map(|(x, y)| (x + about[0], y + about[1]));
             let (shown_a, shown_b) = (origin.to_model([a.0, a.1]), origin.to_model([b.0, b.1]));
-            let locator = format!(
-                "plan-recess:{object}:({:.6},{:.6})-({:.6},{:.6})",
-                shown_a[0], shown_a[1], shown_b[0], shown_b[1]
+            let locator = locator!(
+                "plan-recess:{object}:\
+                 ({shown_a:.6},{shown_a_2:.6})-({shown_b:.6},{shown_b_2:.6})",
+                object,
+                shown_a = shown_a[0],
+                shown_a_2 = shown_a[1],
+                shown_b = shown_b[0],
+                shown_b_2 = shown_b[1]
             );
             recesses.push(PlanRecess::try_new(
                 [[a.0, a.1], [b.0, b.1]],
-                self.interval(width, format!("{locator}:width"))?,
-                self.interval(depth, format!("{locator}:depth"))?,
+                self.interval(width, locator!("{locator}:width", locator))?,
+                self.interval(depth, locator!("{locator}:depth", locator))?,
             )?);
         }
-        let locator = format!("plan-recesses:{object}:{}", recesses.len());
+        let locator = locator!(
+            "plan-recesses:{object}:{recesses}",
+            object,
+            recesses = recesses.len()
+        );
         PlanRecesses::try_new(
             object.clone(),
             recesses,
@@ -1198,7 +1215,7 @@ impl PlanSpanService for AxiolidPlanSpanService {
         }
         let polygons = section.unwrap_or_default();
         let area: f64 = polygons.iter().map(polygon_area).sum();
-        let locator = format!("plan-section:{}", listed(objects));
+        let locator = locator!("plan-section:{listed}", listed = listed(objects));
         let sides = if polygons.is_empty() || area <= 0.0 {
             None
         } else {
@@ -1218,8 +1235,8 @@ impl PlanSpanService for AxiolidPlanSpanService {
                 PlanSpanError::Unavailable(message!("several orientations enclose the section {locator} with the least area, so its width is not known", locator))
             })?;
             Some((
-                self.interval(short, format!("{locator}:width"))?,
-                self.interval(long, format!("{locator}:length"))?,
+                self.interval(short, locator!("{locator}:width", locator))?,
+                self.interval(long, locator!("{locator}:length", locator))?,
             ))
         };
         let area = if sides.is_some() { area } else { 0.0 };
@@ -1227,7 +1244,7 @@ impl PlanSpanService for AxiolidPlanSpanService {
             objects.to_vec(),
             (area, area),
             sides,
-            Evidence::exact(self.source.clone(), format!("{locator}:area")),
+            Evidence::exact(self.source.clone(), locator!("{locator}:area", locator)),
         )
     }
 
@@ -1257,7 +1274,7 @@ impl PlanSpanService for AxiolidPlanSpanService {
 /// The objects as evidence and refusals list them.
 fn listed(objects: &[ObjectId]) -> String {
     let names: Vec<String> = objects.iter().map(ToString::to_string).collect();
-    names.join(",")
+    names.listed(",")
 }
 
 /// `(lower, upper)` with the rounding of either sum taken outward: a part in
@@ -1296,7 +1313,7 @@ impl AxiolidPlanSpanService {
                 why
             ))
         })?;
-        let locator = format!("plan-section:{}", listed(objects));
+        let locator = locator!("plan-section:{listed}", listed = listed(objects));
         let (area, sides) = match shared {
             Shared::Nothing => ((0.0, 0.0), None),
             Shared::Section {
@@ -1305,8 +1322,8 @@ impl AxiolidPlanSpanService {
             } => (
                 area,
                 Some((
-                    self.interval(short, format!("{locator}:width"))?,
-                    self.interval(long, format!("{locator}:length"))?,
+                    self.interval(short, locator!("{locator}:width", locator))?,
+                    self.interval(long, locator!("{locator}:length", locator))?,
                 )),
             ),
         };
@@ -1316,7 +1333,7 @@ impl AxiolidPlanSpanService {
             sides,
             Evidence {
                 source: self.source.clone(),
-                locator: format!("{locator}:area"),
+                locator: locator!("{locator}:area", locator),
                 exact: area == (0.0, 0.0),
                 witness: None,
             },

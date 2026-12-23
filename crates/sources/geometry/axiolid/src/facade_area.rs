@@ -880,9 +880,12 @@ impl FacadeAreaService for AxiolidFacadeAreaService {
         });
         let evidence = Evidence {
             source: object.source.clone(),
-            locator: format!(
-                "facade-area:{object}:faces={faces}:partial={partial}{}",
-                within_bounds(&bounded)
+            locator: locator!(
+                "facade-area:{object}:faces={faces}:partial={partial}{within_bounds}",
+                object,
+                faces,
+                partial,
+                within_bounds = within_bounds(&bounded)
             ),
             exact: deviation.is_none() && partial == 0,
             witness: None,
@@ -929,10 +932,12 @@ impl FacadeAreaService for AxiolidFacadeAreaService {
         }
         let evidence = Evidence {
             source: object.source.clone(),
-            locator: format!(
-                "facade-faces:{object}:faces={}:partial={partial}{}",
-                faces.len(),
-                within_bounds(&bounded)
+            locator: locator!(
+                "facade-faces:{object}:faces={faces}:partial={partial}{within_bounds}",
+                object,
+                faces = faces.len(),
+                partial,
+                within_bounds = within_bounds(&bounded)
             ),
             exact: deviation.is_none(),
             witness: None,
@@ -1056,7 +1061,7 @@ impl FacadeAreaService for AxiolidFacadeAreaService {
             area,
             Evidence {
                 source: object.source.clone(),
-                locator: format!("face-area:{object}:planes={planes}"),
+                locator: locator!("face-area:{object}:planes={planes}", object, planes),
                 exact: true,
                 witness: None,
             },

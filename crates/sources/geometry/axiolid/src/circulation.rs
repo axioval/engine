@@ -45,6 +45,7 @@ use axioval_engine::{
     CirculationContact, CirculationMap, CirculationNode, CirculationNodeKind, CirculationRequest,
     EntranceReach, FreeSpaceError, GeometryFidelity, LengthInterval,
 };
+use axioval_ir::wording::{LocalId, append};
 use axioval_ir::{Evidence, ObjectId};
 
 use crate::free_space::AxiolidFreeSpaceService;
@@ -429,14 +430,25 @@ impl AxiolidFreeSpaceService {
             contacts.push(CirculationContact::new(subject, reached, maybe));
         }
 
-        let mut locator = format!("axiolid:circulation:{}", request.scope().local_id);
+        let mut locator = locator!(
+            "axiolid:circulation:{local_id}",
+            local_id = LocalId(request.scope())
+        );
         for merged in request.merged_scopes() {
-            locator.push('+');
-            locator.push_str(&merged.to_string());
+            append(&mut locator, &locator!("+{merged}", merged));
         }
-        locator.push_str(&crate::free_space::within_deviation(&bracketed));
-        locator.push_str(&crate::free_space::within_bounds(&scene.bounded));
-        locator.push_str(&crate::free_space::without_shape(&scene.shapeless));
+        append(
+            &mut locator,
+            &crate::free_space::within_deviation(&bracketed),
+        );
+        append(
+            &mut locator,
+            &crate::free_space::within_bounds(&scene.bounded),
+        );
+        append(
+            &mut locator,
+            &crate::free_space::without_shape(&scene.shapeless),
+        );
         let evidence = Evidence::exact(request.scope().source.clone(), locator);
         CirculationMap::try_new(
             request.clone(),

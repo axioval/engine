@@ -140,6 +140,7 @@ use axioval_engine::{
     BodySurface, DrainageEvidence, DrainageRequest, ExactBoundaryHandle, HeightAboveEvidence,
     HeightAboveRequest, SurfaceDistanceEvidence, SurfaceDistanceRequest,
 };
+use axioval_ir::wording::concat;
 use axioval_ir::{
     Evidence, ObjectId, Witness, WitnessBox, WitnessExtent, WitnessKind, WitnessPoint,
 };
@@ -696,10 +697,10 @@ impl AxiolidProximityService {
             directed(&measured.backward)?,
             Evidence {
                 source: request.subject().source.clone(),
-                locator: format!(
-                    "axiolid:hausdorff:{}:{}",
-                    request.subject(),
-                    request.counterpart().object()
+                locator: locator!(
+                    "axiolid:hausdorff:{subject}:{object}",
+                    subject = request.subject(),
+                    object = request.counterpart().object()
                 ),
                 exact: true,
                 witness: None,
@@ -776,10 +777,10 @@ impl AxiolidProximityService {
             backward,
             Evidence {
                 source: request.subject().source.clone(),
-                locator: format!(
-                    "axiolid:boundary-hausdorff:{}:{}",
-                    request.subject(),
-                    request.counterpart().object()
+                locator: locator!(
+                    "axiolid:boundary-hausdorff:{subject}:{object}",
+                    subject = request.subject(),
+                    object = request.counterpart().object()
                 ),
                 exact: true,
                 witness: None,
@@ -1012,42 +1013,47 @@ impl AxiolidProximityService {
             fidelity,
             Evidence {
                 source: request.subject().source.clone(),
-                locator: match request.projection() {
-                    ProximityProjection::Vertical {
-                        direction,
-                        surfaces:
-                            VerticalSurfaces::Between {
-                                subject,
-                                counterpart,
-                            },
-                        ..
-                    } => format!(
-                        "axiolid:distance:vertical-{}-{}-to-{}:{}:{}",
-                        direction.name(),
-                        subject.name(),
-                        counterpart.name(),
-                        request.subject(),
-                        request.counterpart()
-                    ),
-                    ProximityProjection::Vertical {
-                        direction: direction @ (VerticalDirection::Above | VerticalDirection::Below),
-                        ..
-                    } => format!(
-                        "axiolid:distance:vertical-{}:{}:{}",
-                        direction.name(),
-                        request.subject(),
-                        request.counterpart()
-                    ),
-                    projection => format!(
-                        "axiolid:distance:{}:{}:{}",
-                        projection.name(),
-                        request.subject(),
-                        request.counterpart()
-                    ),
-                } + &contained
-                    + &self
+                locator: concat(&[
+                    &match request.projection() {
+                        ProximityProjection::Vertical {
+                            direction,
+                            surfaces:
+                                VerticalSurfaces::Between {
+                                    subject,
+                                    counterpart,
+                                },
+                            ..
+                        } => locator!(
+                            "axiolid:distance:vertical-{direction}-{subject}-to-{counterpart}:{subject_2}:\
+                             {counterpart_2}",
+                            direction = direction.name(),
+                            subject = subject.name(),
+                            counterpart = counterpart.name(),
+                            subject_2 = request.subject(),
+                            counterpart_2 = request.counterpart()
+                        ),
+                        ProximityProjection::Vertical {
+                            direction:
+                                direction @ (VerticalDirection::Above | VerticalDirection::Below),
+                            ..
+                        } => locator!(
+                            "axiolid:distance:vertical-{direction}:{subject}:{counterpart}",
+                            direction = direction.name(),
+                            subject = request.subject(),
+                            counterpart = request.counterpart()
+                        ),
+                        projection => locator!(
+                            "axiolid:distance:{projection}:{subject}:{counterpart}",
+                            projection = projection.name(),
+                            subject = request.subject(),
+                            counterpart = request.counterpart()
+                        ),
+                    },
+                    &contained,
+                    &self
                         .geometry
                         .body_note(&[request.subject(), request.counterpart()]),
+                ]),
                 exact: fidelity.is_exact(),
                 witness: None,
             },
@@ -3195,12 +3201,14 @@ impl ProximityService for AxiolidProximityService {
             fidelity,
             Evidence {
                 source: request.subject().source.clone(),
-                locator: format!(
-                    "axiolid:proximity:{}:{}{}{contact}",
-                    request.subject(),
-                    request.counterpart(),
-                    self.geometry
-                        .body_note(&[request.subject(), request.counterpart()])
+                locator: locator!(
+                    "axiolid:proximity:{subject}:{counterpart}{body_note}{contact}",
+                    subject = request.subject(),
+                    counterpart = request.counterpart(),
+                    body_note = self
+                        .geometry
+                        .body_note(&[request.subject(), request.counterpart()]),
+                    contact
                 ),
                 exact: fidelity.is_exact(),
                 witness: None,
@@ -3276,10 +3284,10 @@ impl ProximityService for AxiolidProximityService {
             fidelity,
             Evidence {
                 source: request.subject().source.clone(),
-                locator: format!(
-                    "axiolid:overlap-along:{}:{}",
-                    request.subject(),
-                    request.counterpart()
+                locator: locator!(
+                    "axiolid:overlap-along:{subject}:{counterpart}",
+                    subject = request.subject(),
+                    counterpart = request.counterpart()
                 ),
                 exact: fidelity.is_exact(),
                 witness: None,
@@ -3318,9 +3326,10 @@ impl ProximityService for AxiolidProximityService {
             fidelity,
             Evidence {
                 source: object.source.clone(),
-                locator: format!(
-                    "axiolid:volume:{object}{}",
-                    self.geometry.body_note(&[object])
+                locator: locator!(
+                    "axiolid:volume:{object}{body_note}",
+                    object,
+                    body_note = self.geometry.body_note(&[object])
                 ),
                 exact: fidelity.is_exact(),
                 witness: None,
@@ -3351,9 +3360,10 @@ impl ProximityService for AxiolidProximityService {
             fidelity,
             Evidence {
                 source: counterpart.source.clone(),
-                locator: format!(
-                    "axiolid:distance:region:{}-gon:{counterpart}",
-                    request.region().ring().len()
+                locator: locator!(
+                    "axiolid:distance:region:{ring}-gon:{counterpart}",
+                    ring = request.region().ring().len(),
+                    counterpart
                 ),
                 exact: fidelity.is_exact(),
                 witness: None,
@@ -3430,10 +3440,11 @@ impl ProximityService for AxiolidProximityService {
             upper,
             Evidence {
                 source: object.source.clone(),
-                locator: format!(
-                    "axiolid:distance:line-{}:{object}{}",
-                    request.projection().name(),
-                    self.geometry.body_note(&[object])
+                locator: locator!(
+                    "axiolid:distance:line-{projection}:{object}{body_note}",
+                    projection = request.projection().name(),
+                    object,
+                    body_note = self.geometry.body_note(&[object])
                 ),
                 exact,
                 witness: None,

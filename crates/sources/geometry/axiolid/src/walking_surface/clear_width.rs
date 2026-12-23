@@ -277,7 +277,7 @@ impl AxiolidWalkingSurfaceService {
             governing,
             Evidence {
                 source: subject.source.clone(),
-                locator: format!("clear-width:{subject}"),
+                locator: locator!("clear-width:{subject}", subject),
                 exact: false,
                 witness: None,
             },
@@ -297,7 +297,7 @@ impl AxiolidWalkingSurfaceService {
         let landing = self.measure_landing(request.landing())?;
         let evidence = Evidence {
             source: subject.source.clone(),
-            locator: format!("landing-clear-width:{subject}"),
+            locator: locator!("landing-clear-width:{subject}", subject),
             exact: false,
             witness: None,
         };

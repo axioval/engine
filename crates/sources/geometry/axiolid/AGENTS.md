@@ -1200,6 +1200,9 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   whole unions over exactly collinear rings (axiolid/kernel#219, fixed in
   0.3.9), and rounded ones are rarely exact; never hand a shadow without
   area to a union.
+- **A locator naming an object is written with `locator!`** (#566), its parts
+  joined by `.listed`, `append` or `concat`; `format!` and `push_str` hide the
+  object from a store of measurements.
 - **Bodiless and unmeasured are different facts.** `with_no_body` says the
   object occupies no volume; `with_unmeasured` says it has a body the host
   could not mesh. Never let a service skip an unmeasured object as if it were

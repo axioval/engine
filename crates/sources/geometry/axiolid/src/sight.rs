@@ -39,6 +39,7 @@ use axioval_engine::{
     SightError, SightEvidence, SightOutcome, SightRequest, SightService, SightSurvey, SightView,
     SightViews, SkyObstruction, SkyObstructionRequest,
 };
+use axioval_ir::wording::Listed as _;
 use axioval_ir::{Evidence, ObjectId};
 use std::collections::HashMap;
 use std::f64::consts::FRAC_PI_2;
@@ -222,15 +223,21 @@ impl SightService for AxiolidSightService {
             .iter()
             .map(ToString::to_string)
             .collect::<Vec<_>>()
-            .join(",");
+            .listed(",");
         let evidence = Evidence {
             source: request.from().source.clone(),
-            locator: format!(
-                "sky-obstruction:{}:({x},{y},{z}):toward=({east},{north}):half-width={}:\
-                 highest={named}{}",
-                request.from(),
-                request.half_width(),
-                within_bounds(
+            locator: locator!(
+                "sky-obstruction:{from}:({x},{y},{z}):toward=({east},{north}):\
+                 half-width={half_width}:highest={named}{bounded}",
+                from = request.from(),
+                x,
+                y,
+                z,
+                east,
+                north,
+                half_width = request.half_width(),
+                named,
+                bounded = within_bounds(
                     &bounded
                         .iter()
                         .map(|(id, _)| (*id).clone())
@@ -389,8 +396,17 @@ impl<'g> Lookout<'g> {
         } else {
             String::new()
         };
-        let locator =
-            |what: &str| format!("line-of-sight:({x},{y},{z}){within_eye}:{target}:{what}");
+        let locator = |what: &str| {
+            locator!(
+                "line-of-sight:({x},{y},{z}){within_eye}:{target}:{what}",
+                x,
+                y,
+                z,
+                within_eye,
+                target,
+                what
+            )
+        };
         let evidence = |what: &str| Evidence {
             source: target.source.clone(),
             locator: locator(what),
@@ -434,10 +450,10 @@ impl<'g> Lookout<'g> {
                     .iter()
                     .map(ToString::to_string)
                     .collect::<Vec<_>>()
-                    .join(",");
+                    .listed(",");
                 (
                     SightOutcome::Hidden { occluders },
-                    format!("hidden-by:{named}"),
+                    locator!("hidden-by:{named}", named),
                 )
             }
             _ => (SightOutcome::Undecided, "undecided".to_owned()),

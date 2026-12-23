@@ -31,6 +31,7 @@ use axioval_engine::{
     PlanAreaError, PlanPolygon, SetbackArea, SetbackOther, SetbackRequest, SetbackStrip,
 };
 use axioval_ir::Evidence;
+use axioval_ir::wording::Listed as _;
 
 use crate::geometry::Triangle;
 use crate::plan_area::{AxiolidPlanAreaService, band, tolerance};
@@ -279,18 +280,21 @@ pub(crate) fn measure(
         .flatten()
         .all(|(lower, upper)| lower == upper);
     let (least_depth, most_depth) = strip.depth_metres();
-    let locator = format!(
-        "setback:{object}:depth={least_depth}..{most_depth}:directions={}",
-        strip
+    let locator = locator!(
+        "setback:{object}:depth={least_depth}..{most_depth}:directions={directions}",
+        object,
+        least_depth,
+        most_depth,
+        directions = strip
             .directions()
             .iter()
             .map(|direction| {
                 let [x, y] = direction.direction();
                 let sure = if direction.is_sure() { "" } else { "?" };
-                format!("({x:.6},{y:.6}){sure}")
+                locator!("({x:.6},{y:.6}){sure}", x, y, sure)
             })
             .collect::<Vec<_>>()
-            .join(",")
+            .listed(",")
     );
     SetbackArea::try_new(
         object.clone(),

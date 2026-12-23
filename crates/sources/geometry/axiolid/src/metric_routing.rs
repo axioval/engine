@@ -68,7 +68,7 @@ mod maps;
 mod weighted;
 mod within;
 
-use axioval_ir::wording::Listed as _;
+use axioval_ir::wording::{Listed as _, concat};
 use std::any::TypeId;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeSet, HashMap};
@@ -491,19 +491,20 @@ impl Routing {
         let skipped = self.skipped_shapeless();
         Evidence::exact(
             source,
-            format!(
-                "{}{}",
-                locator.as_ref(),
-                crate::free_space::without_shape(&skipped)
+            locator!(
+                "{locator}{without_shape}",
+                locator = locator.as_ref(),
+                without_shape = crate::free_space::without_shape(&skipped)
             ),
         )
     }
 
     fn completeness(&self, locator: &str) -> Result<CompleteMetricEvidence, String> {
         let skipped = self.skipped_shapeless();
-        CompleteMetricEvidence::try_new(self.evidence(format!(
-            "{locator}{}",
-            crate::free_space::without_shape(&skipped)
+        CompleteMetricEvidence::try_new(self.evidence(locator!(
+            "{locator}{without_shape}",
+            locator,
+            without_shape = crate::free_space::without_shape(&skipped)
         )))
         .map_err(|e| e.to_string())
     }
@@ -801,7 +802,7 @@ impl Routing {
             .iter()
             .map(|index| floors[*index].id.to_string())
             .collect::<Vec<_>>()
-            .join(",");
+            .listed(",");
         Ok(Level {
             floors: level,
             crossings,
@@ -1087,14 +1088,19 @@ impl Routing {
         let complete = level.complete();
         let level_text = &level.text;
         let blocked = |reason: &str| -> Result<MetricRouteOutcome, String> {
-            let completeness = self.completeness(&format!(
-                "axiolid:metric-route:blocked:{reason}:level=[{level_text}]:surfaces={}:\
-                 portals={}:obstacles={}:connectors={}:radius={radius:.6}:step={step:.6}:\
-                 height={height:.6}",
-                self.surfaces.len(),
-                self.portals.len(),
+            let completeness = self.completeness(&locator!(
+                "axiolid:metric-route:blocked:{reason}:level=[{level_text}]:\
+                 surfaces={surfaces}:portals={portals}:obstacles={counted}:\
+                 connectors={connectors}:radius={radius:.6}:step={step:.6}:height={height:.6}",
+                reason,
+                level_text,
+                surfaces = self.surfaces.len(),
+                portals = self.portals.len(),
                 counted,
-                self.connectors.len(),
+                connectors = self.connectors.len(),
+                radius,
+                step,
+                height
             ))?;
             Ok(MetricRouteOutcome::Blocked(
                 BlockedMetricRouteEvidence::new(request.clone(), completeness),
@@ -1140,9 +1146,9 @@ impl Routing {
         let [dx, dy, _] = request.destination().coordinates_metres();
         let (from, to) = (Point2::new(ox, oy), Point2::new(dx, dy));
         if complete && separated(&open, narrow.cuts.clone(), from, to)? {
-            return blocked(&format!(
-                "separated:narrow-portals=[{}]",
-                narrow.names.join(",")
+            return blocked(&locator!(
+                "separated:narrow-portals=[{names}]",
+                names = narrow.names.listed(",")
             ));
         }
         let straight = (to - from).length();
@@ -1227,16 +1233,24 @@ impl Routing {
             traversed,
             self.exact(
                 request.origin().subject().source.clone(),
-                format!(
-                    "axiolid:metric-route:reachable:level=[{level_text}]:radius={radius:.6}:\
-                 step={step:.6}:height={height:.6}:sweep=proven:lower={}:upper={upper:.6}",
-                    if point_bound {
-                        format!("point-path={lower:.6}")
-                    } else {
-                        format!("straight-line={lower:.6}")
-                    }
-                ) + &reach.map_or_else(String::new, |reach| format!(":approach-reach={reach:.6}"))
-                    + &crate::free_space::within_bounds(&named.into_iter().collect::<Vec<_>>()),
+                concat(&[
+                    &locator!(
+                        "axiolid:metric-route:reachable:level=[{level_text}]:radius={radius:.6}:\
+                         step={step:.6}:height={height:.6}:sweep=proven:lower={value}:upper={upper:.6}",
+                        level_text,
+                        radius,
+                        step,
+                        height,
+                        value = if point_bound {
+                            format!("point-path={lower:.6}")
+                        } else {
+                            format!("straight-line={lower:.6}")
+                        },
+                        upper
+                    ),
+                    &reach.map_or_else(String::new, |reach| format!(":approach-reach={reach:.6}")),
+                    &crate::free_space::within_bounds(&named.into_iter().collect::<Vec<_>>()),
+                ]),
             ),
         )
         .map_err(|e| e.to_string())?;
@@ -1421,18 +1435,24 @@ impl Routing {
             .iter()
             .map(ToString::to_string)
             .collect::<Vec<_>>()
-            .join(",");
+            .listed(",");
         let unreachable = |reason: &str| -> Result<NearestTargetOutcome, String> {
-            let completeness = self.completeness(&format!(
-                "axiolid:metric-route:nearest:unreachable:{reason}:level=[{}]:targets={}:\
-                 avoided=[{avoided}]:surfaces={}:portals={}:obstacles={}:connectors={}:\
-                 radius={radius:.6}:step={step:.6}:height={height:.6}",
-                level.text,
-                targets.len(),
-                self.surfaces.len(),
-                self.portals.len(),
-                obstacles.len(),
-                self.connectors.len(),
+            let completeness = self.completeness(&locator!(
+                "axiolid:metric-route:nearest:unreachable:{reason}:level=[{text}]:\
+                 targets={targets}:avoided=[{avoided}]:surfaces={surfaces}:portals={portals}:\
+                 obstacles={obstacles}:connectors={connectors}:radius={radius:.6}:\
+                 step={step:.6}:height={height:.6}",
+                reason,
+                text = level.text,
+                targets = targets.len(),
+                avoided,
+                surfaces = self.surfaces.len(),
+                portals = self.portals.len(),
+                obstacles = obstacles.len(),
+                connectors = self.connectors.len(),
+                radius,
+                step,
+                height
             ))?;
             Ok(NearestTargetOutcome::Unreachable(
                 UnreachableTargetsEvidence::new(request.clone(), completeness),
@@ -1485,9 +1505,9 @@ impl Routing {
                     apart = separated(&domain, narrow.cuts.clone(), from, plan(&targets[*index]))?;
                 }
                 if apart {
-                    return unreachable(&format!(
-                        "separated:narrow-portals=[{}]",
-                        narrow.names.join(",")
+                    return unreachable(&locator!(
+                        "separated:narrow-portals=[{names}]",
+                        names = narrow.names.listed(",")
                     ));
                 }
                 return Err(message!(
@@ -1553,31 +1573,37 @@ impl Routing {
         let waypoints =
             Self::waypoints(request.origin(), &path, &targets[target], &level, prepared)?;
         let weighed = map.spacing().map_or_else(String::new, |spacing| {
-            format!(
-                ":costs=[{}]:spacing={spacing:.6}",
-                weighted::costs_text(request.costs())
+            locator!(
+                ":costs=[{costs}]:spacing={spacing:.6}",
+                costs = weighted::costs_text(request.costs()),
+                spacing
             )
         });
         let evidence = self.exact(
             request.origin().subject().source.clone(),
-            format!(
-                "axiolid:metric-route:nearest:level=[{}]:targets={}:placed={}:avoided=[{}]{weighed}:\
-                 radius={radius:.6}:step={step:.6}:height={height:.6}:lower={}:upper={upper:.6}:\
-                 witness={}",
-                level.text,
-                targets.len(),
-                sorted.placed.len(),
+            locator!(
+                "axiolid:metric-route:nearest:level=[{text}]:targets={targets}:placed={placed}:\
+                 avoided=[{avoided}]{weighed}:radius={radius:.6}:step={step:.6}:\
+                 height={height:.6}:lower={lower_metres}:upper={upper:.6}:witness={proven}",
+                text = level.text,
+                targets = targets.len(),
+                placed = sorted.placed.len(),
                 avoided,
-                if level.complete() {
+                weighed,
+                radius,
+                step,
+                height,
+                lower_metres = if level.complete() {
                     format!("point-path={:.6}", distance.lower_metres())
                 } else {
                     format!("straight-line={:.6}", distance.lower_metres())
                 },
-                if radius <= 0.0 {
+                upper,
+                proven = if radius <= 0.0 {
                     "point-path"
                 } else {
                     "sweep=proven"
-                },
+                }
             ),
         );
         Ok(NearestTargetOutcome::Reached(
@@ -1655,18 +1681,23 @@ impl Routing {
                 .map_err(|e| e.to_string())
         };
         let unreachable = |point: Point2, reason: &str| -> Result<FarthestPointOutcome, String> {
-            let completeness = self.completeness(&format!(
+            let completeness = self.completeness(&locator!(
                 "axiolid:metric-route:farthest:unreachable:{reason}:region={region_id}:\
-                 level=[{}]:targets={}:surfaces={}:portals={}:obstacles={}:connectors={}:\
-                 step={step:.6}:height={height:.6}:witness=({:.6},{:.6})",
-                level.text,
-                targets.len(),
-                self.surfaces.len(),
-                self.portals.len(),
-                obstacles.len(),
-                self.connectors.len(),
-                self.shown(&region_id.source, point)[0],
-                self.shown(&region_id.source, point)[1],
+                 level=[{text}]:targets={targets}:surfaces={surfaces}:portals={portals}:\
+                 obstacles={obstacles}:connectors={connectors}:step={step:.6}:\
+                 height={height:.6}:witness=({shown:.6},{shown_2:.6})",
+                reason,
+                region_id,
+                text = level.text,
+                targets = targets.len(),
+                surfaces = self.surfaces.len(),
+                portals = self.portals.len(),
+                obstacles = obstacles.len(),
+                connectors = self.connectors.len(),
+                step,
+                height,
+                shown = self.shown(&region_id.source, point)[0],
+                shown_2 = self.shown(&region_id.source, point)[1]
             ))?;
             Ok(FarthestPointOutcome::Unreachable(
                 UnreachableRegionEvidence::new(request.clone(), at(point)?, completeness),
@@ -1763,24 +1794,32 @@ impl Routing {
         let converged = upper - distance.lower_metres() <= tolerance;
         let evidence = self.exact(
             region_id.source.clone(),
-            format!(
-                "axiolid:metric-route:farthest:region={region_id}:level=[{}]:targets={}:\
-                 placed={}{}:step={step:.6}:height={height:.6}:tolerance={tolerance:.6}:\
-                 cells={cells}:lower={}:upper={upper:.6}:witness=({:.6},{:.6})",
-                level.text,
-                targets.len(),
-                sorted.placed.len(),
-                map.spacing().map_or_else(String::new, |spacing| format!(
-                    ":costs=[{}]:spacing={spacing:.6}",
-                    weighted::costs_text(request.costs())
+            locator!(
+                "axiolid:metric-route:farthest:region={region_id}:level=[{text}]:\
+                 targets={targets}:placed={placed}{spacing}:step={step:.6}:height={height:.6}:\
+                 tolerance={tolerance:.6}:cells={cells}:lower={value}:upper={upper:.6}:\
+                 witness=({shown:.6},{shown_2:.6})",
+                region_id,
+                text = level.text,
+                targets = targets.len(),
+                placed = sorted.placed.len(),
+                spacing = map.spacing().map_or_else(String::new, |spacing| locator!(
+                    ":costs=[{costs}]:spacing={spacing:.6}",
+                    costs = weighted::costs_text(request.costs()),
+                    spacing
                 )),
-                if closed {
+                step,
+                height,
+                tolerance,
+                cells,
+                value = if closed {
                     format!("bracket={lower:.6}")
                 } else {
                     format!("straight-line={lower:.6}")
                 },
-                self.shown(&region_id.source, witness)[0],
-                self.shown(&region_id.source, witness)[1],
+                upper,
+                shown = self.shown(&region_id.source, witness)[0],
+                shown_2 = self.shown(&region_id.source, witness)[1]
             ),
         );
         Ok(FarthestPointOutcome::Bounded(
@@ -1813,16 +1852,17 @@ impl Routing {
             .collect();
         let evidence = self.exact(
             self.source.clone(),
-            format!(
-                "axiolid:metric-route:trace:waypoints={}:length={:.6}:objects=[{}]",
-                points.len(),
-                length(&points),
-                request
+            locator!(
+                "axiolid:metric-route:trace:waypoints={points}:length={length:.6}:\
+                 objects=[{objects}]",
+                points = points.len(),
+                length = length(&points),
+                objects = request
                     .objects()
                     .iter()
                     .map(ToString::to_string)
                     .collect::<Vec<_>>()
-                    .join(","),
+                    .listed(",")
             ),
         );
         PathTrace::try_new(lengths, evidence).map_err(|e| e.to_string())

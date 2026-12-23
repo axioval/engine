@@ -393,19 +393,19 @@ impl SharedArea {
 /// Why a decision is refused when the slivers left out of the plan
 /// overlay could change it.
 const SLIVERS_COULD_DECIDE: &str = "the slivers of near-vertical faces the plan overlay refuses \
-     (RepeatedVertex, ZeroArea) could change the plan area this decision rests on";
+ (RepeatedVertex, ZeroArea) could change the plan area this decision rests on";
 
 /// Why a reported area is refused when the slivers left out of the plan
 /// overlay could move it by more than the overlay's own rounding.
 const SLIVERS_EXCEED_ROUNDING: &str = "the slivers of near-vertical faces the plan overlay \
-     refuses (RepeatedVertex, ZeroArea) could change the area by more than the overlay's \
-     rounding";
+ refuses (RepeatedVertex, ZeroArea) could change the area by more than the overlay's \
+ rounding";
 
 /// Why a depth is refused when the plan overlay's disc erosions leave it
 /// open: the inscribed erosion found no disc and the circumscribed one still
 /// holds a region (#425).
 const DEPTH_UNDECIDED: &str = "the plan overlay's disc erosions leave undecided whether the \
-     shared plan region holds a disc wider than the tolerance";
+ shared plan region holds a disc wider than the tolerance";
 
 /// Why unallocated regions are refused beside a tessellated storey body
 /// (engine#454).
@@ -419,8 +419,8 @@ const DEPTH_UNDECIDED: &str = "the plan overlay's disc erosions leave undecided 
 /// as a point, so the decision cannot be bounded and is refused rather
 /// than read off the mesh.
 const TESSELLATED_REGIONS: &str = "a tessellated storey body moves the unallocated regions' \
-     boundaries within its deviation, which can join or part regions, and a region's area is a \
-     point";
+ boundaries within its deviation, which can join or part regions, and a region's area is a \
+ point";
 
 /// A plan-overlay refusal that leaving the slivers out did not remove,
 /// with the overlay's reason, or the overlay budget's (#419); never a zero
@@ -934,9 +934,9 @@ impl SpaceService for AxiolidSpaceService {
             (span.top.1 - span.bottom.0).max(0.0),
             Evidence::exact(
                 space.source.clone(),
-                format!(
-                    "axiolid:space{}",
-                    within_deviation(&[(space.clone(), deviation)])
+                locator!(
+                    "axiolid:space{within_deviation}",
+                    within_deviation = within_deviation(&[(space.clone(), deviation)])
                 ),
             ),
         )

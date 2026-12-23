@@ -88,6 +88,9 @@ All notable changes are documented here. This project follows Semantic Versionin
   changed too, and what bounds, overlaps, duplicates and caps a space only
   where a body beside it did
   ([#549](https://github.com/axioval/engine/issues/549)).
+- `locator!` in `axioval-ir` writes an evidence locator as `format!` does and
+  notes the objects it names for whoever collects them. No locator changes
+  ([#566](https://github.com/axioval/engine/issues/566)).
 - The views of a survey of sight are kept one by one, and measured again only
   where a body near the line of sight changed; what lies beside an object only
   where a candidate within reach did. A body standing outside what an eye sees

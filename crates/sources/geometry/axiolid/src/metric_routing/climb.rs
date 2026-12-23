@@ -126,7 +126,7 @@ impl Tour {
         let levels: Vec<String> = self
             .stages
             .iter()
-            .map(|stage| format!("[{}]", stage.level.text))
+            .map(|stage| locator!("[{text}]", text = stage.level.text))
             .collect();
         let climbs: Vec<String> = self
             .links
@@ -134,7 +134,7 @@ impl Tour {
             .map(|link| {
                 let text = link.climb.text(routing.climb(), radius);
                 if link.factor > 1.0 {
-                    format!("{text}*<={}", link.factor)
+                    locator!("{text}*<={factor}", text, factor = link.factor)
                 } else {
                     text
                 }
@@ -143,20 +143,22 @@ impl Tour {
         let weighed = if costs.is_empty() {
             String::new()
         } else {
-            format!(
-                ":costs=[{}]:weighed-levels={}",
-                costs_text(costs),
-                self.stages
+            locator!(
+                ":costs=[{costs_text}]:weighed-levels={stages}",
+                costs_text = costs_text(costs),
+                stages = self
+                    .stages
                     .iter()
                     .filter(|stage| !stage.regions.is_empty())
                     .count()
             )
         };
-        format!(
-            "levels={}:climbs=[{}]:unclimbed={}{weighed}",
-            levels.join(","),
-            climbs.join(","),
-            self.undecided.len()
+        locator!(
+            "levels={levels}:climbs=[{climbs}]:unclimbed={undecided}{weighed}",
+            levels = levels.listed(","),
+            climbs = climbs.listed(","),
+            undecided = self.undecided.len(),
+            weighed
         )
     }
 }
@@ -691,8 +693,9 @@ impl Routing {
         let text = tour.text(routing, radius, costs);
         if lower.is_infinite() {
             // Only a closed tour lets a lower bound be infinite.
-            return Ok(Walked::Unreachable(format!(
-                "separated-across-levels:{text}"
+            return Ok(Walked::Unreachable(locator!(
+                "separated-across-levels:{text}",
+                text
             )));
         }
         let upper = highest[sink];
@@ -794,21 +797,26 @@ impl Routing {
             distance,
             waypoints,
             traversed,
-            locator: format!(
-                "{text}:targets={}:placed={}:radius={radius:.6}:step={step:.6}:\
-                 height={height:.6}:lower={}:upper={upper:.6}:witness={}",
-                targets.len(),
-                placed.on.iter().map(Vec::len).sum::<usize>(),
-                if closed {
+            locator: locator!(
+                "{text}:targets={targets}:placed={on}:radius={radius:.6}:step={step:.6}:\
+                 height={height:.6}:lower={lower_metres}:upper={upper:.6}:witness={proven}",
+                text,
+                targets = targets.len(),
+                on = placed.on.iter().map(Vec::len).sum::<usize>(),
+                radius,
+                step,
+                height,
+                lower_metres = if closed {
                     format!("level-graph={:.6}", distance.lower_metres())
                 } else {
                     format!("straight-line={:.6}", distance.lower_metres())
                 },
-                if radius <= 0.0 {
+                upper,
+                proven = if radius <= 0.0 {
                     "point-path"
                 } else {
                     "sweep=proven"
-                },
+                }
             ),
         })
     }
@@ -841,15 +849,16 @@ impl Routing {
                     waypoints,
                     self.exact(
                         request.origin().subject().source.clone(),
-                        format!("axiolid:metric-route:nearest:{locator}"),
+                        locator!("axiolid:metric-route:nearest:{locator}", locator),
                     ),
                 )
                 .map_err(|e| e.to_string())?,
             )),
             Walked::Unreachable(reason) => {
-                let completeness = self.completeness(&format!(
-                    "axiolid:metric-route:nearest:unreachable:{reason}:targets={}",
-                    request.targets().len()
+                let completeness = self.completeness(&locator!(
+                    "axiolid:metric-route:nearest:unreachable:{reason}:targets={targets}",
+                    reason,
+                    targets = request.targets().len()
                 ))?;
                 Ok(NearestTargetOutcome::Unreachable(
                     UnreachableTargetsEvidence::new(request.clone(), completeness),
@@ -886,14 +895,14 @@ impl Routing {
                     traversed,
                     self.exact(
                         request.origin().subject().source.clone(),
-                        format!("axiolid:metric-route:reachable:{locator}"),
+                        locator!("axiolid:metric-route:reachable:{locator}", locator),
                     ),
                 )
                 .map_err(|e| e.to_string())?,
             )),
             Walked::Unreachable(reason) => {
                 let completeness =
-                    self.completeness(&format!("axiolid:metric-route:blocked:{reason}"))?;
+                    self.completeness(&locator!("axiolid:metric-route:blocked:{reason}", reason))?;
                 Ok(MetricRouteOutcome::Blocked(
                     axioval_engine::BlockedMetricRouteEvidence::new(request.clone(), completeness),
                 ))
@@ -981,12 +990,18 @@ impl Routing {
                 .map_err(|e| e.to_string())
         };
         let unreachable = |point: Point2, reason: &str| -> Result<FarthestPointOutcome, String> {
-            let completeness = self.completeness(&format!(
+            let completeness = self.completeness(&locator!(
                 "axiolid:metric-route:farthest:unreachable:{reason}:region={region_id}:{text}:\
-                 targets={}:step={step:.6}:height={height:.6}:witness=({:.6},{:.6})",
-                targets.len(),
-                self.shown(&region_id.source, point)[0],
-                self.shown(&region_id.source, point)[1],
+                 targets={targets}:step={step:.6}:height={height:.6}:\
+                 witness=({shown:.6},{shown_2:.6})",
+                reason,
+                region_id,
+                text,
+                targets = targets.len(),
+                step,
+                height,
+                shown = self.shown(&region_id.source, point)[0],
+                shown_2 = self.shown(&region_id.source, point)[1]
             ))?;
             Ok(FarthestPointOutcome::Unreachable(
                 UnreachableRegionEvidence::new(request.clone(), at(point)?, completeness),
@@ -1196,19 +1211,25 @@ impl Routing {
         let converged = upper - distance.lower_metres() <= tolerance;
         let evidence = self.exact(
             region_id.source.clone(),
-            format!(
-                "axiolid:metric-route:farthest:region={region_id}:{text}:targets={}:\
-                 sources={}:step={step:.6}:height={height:.6}:tolerance={tolerance:.6}:lower={}:\
-                 upper={upper:.6}:witness=({:.6},{:.6})",
-                targets.len(),
-                sources.len(),
-                if closed {
+            locator!(
+                "axiolid:metric-route:farthest:region={region_id}:{text}:targets={targets}:\
+                 sources={sources}:step={step:.6}:height={height:.6}:tolerance={tolerance:.6}:\
+                 lower={lower_metres}:upper={upper:.6}:witness=({shown:.6},{shown_2:.6})",
+                region_id,
+                text,
+                targets = targets.len(),
+                sources = sources.len(),
+                step,
+                height,
+                tolerance,
+                lower_metres = if closed {
                     format!("level-graph={:.6}", distance.lower_metres())
                 } else {
                     format!("straight-line={:.6}", distance.lower_metres())
                 },
-                self.shown(&region_id.source, witness)[0],
-                self.shown(&region_id.source, witness)[1],
+                upper,
+                shown = self.shown(&region_id.source, witness)[0],
+                shown_2 = self.shown(&region_id.source, witness)[1]
             ),
         );
         Ok(FarthestPointOutcome::Bounded(

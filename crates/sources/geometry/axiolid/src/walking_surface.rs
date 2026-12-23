@@ -433,7 +433,7 @@ pub(crate) fn sloped_runs(
     let exact = runs.iter().all(SlopedRun::is_exact);
     let evidence = Evidence {
         source: object.source.clone(),
-        locator: format!("sloped-runs:{object}"),
+        locator: locator!("sloped-runs:{object}", object),
         exact,
         witness: None,
     };
@@ -624,7 +624,7 @@ fn headroom_over(
     });
     let evidence = Evidence {
         source: subject.source.clone(),
-        locator: format!("headroom:{subject}"),
+        locator: locator!("headroom:{subject}", subject),
         exact: false,
         witness: None,
     };
@@ -841,7 +841,7 @@ impl WalkingSurfaceService for AxiolidWalkingSurfaceService {
                 });
         let evidence = Evidence {
             source: subject.source.clone(),
-            locator: format!("landing:{subject}"),
+            locator: locator!("landing:{subject}", subject),
             exact,
             witness: None,
         };
@@ -932,7 +932,7 @@ impl WalkingSurfaceService for AxiolidWalkingSurfaceService {
         });
         let evidence = Evidence {
             source: subject.source.clone(),
-            locator: format!("clearance-below:{subject}"),
+            locator: locator!("clearance-below:{subject}", subject),
             exact: false,
             witness: None,
         };

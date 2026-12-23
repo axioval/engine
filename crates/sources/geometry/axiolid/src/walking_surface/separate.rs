@@ -352,7 +352,7 @@ impl<'a> Separate<'a> {
                     .map(|s| s.high)
                     .fold(f64::NEG_INFINITY, f64::max),
             ))?;
-            return Ok((floor, format!("floor:{}", first.object)));
+            return Ok((floor, locator!("floor:{object}", object = first.object)));
         }
         self.storey(object, &tread)
     }
@@ -389,7 +389,7 @@ impl<'a> Separate<'a> {
             }
             Some((storey, Ok(elevation))) => Ok((
                 interval((*elevation, *elevation))?,
-                format!("{STOREY}{storey}"),
+                locator!("{value}{storey}", value = STOREY, storey),
             )),
         }
     }

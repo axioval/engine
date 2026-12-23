@@ -30,6 +30,7 @@ use axioval_engine::{
     HeightAbove, HeightAboveEvidence, HeightAboveRequest, ProximityError, SubjectSurface,
 };
 use axioval_ir::Evidence;
+use axioval_ir::wording::Listed as _;
 
 use crate::geometry::Triangle;
 use crate::planar::{
@@ -99,11 +100,11 @@ pub(crate) fn measure(
         height,
         Evidence {
             source: request.subject().source.clone(),
-            locator: format!(
-                "axiolid:height-above:{}:{}:{}",
-                request.edge().name(),
-                request.subject(),
-                surfaces.join("+")
+            locator: locator!(
+                "axiolid:height-above:{edge}:{subject}:{surfaces}",
+                edge = request.edge().name(),
+                subject = request.subject(),
+                surfaces = surfaces.listed("+")
             ),
             exact: true,
             witness: None,

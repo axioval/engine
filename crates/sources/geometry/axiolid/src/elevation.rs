@@ -37,6 +37,7 @@
 use axiolid_core::{Point2, Point3};
 use axiolid_overlay::{FillRule, OverlayInput, OverlayOperation, Polygon, Ring};
 use axioval_engine::{ElevationCover, ElevationRequest, PlanAreaError};
+use axioval_ir::wording::Listed as _;
 use axioval_ir::{Evidence, ObjectId};
 
 use crate::geometry::Triangle;
@@ -266,16 +267,18 @@ pub(crate) fn measure(
             .iter()
             .map(ToString::to_string)
             .collect::<Vec<_>>()
-            .join(",")
+            .listed(",")
     };
     let [ux, uy] = request.axis();
-    let locator = format!(
-        "elevation-cover:{}:({ux:.6},{uy:.6}):{}:{}:{}|{}",
-        request.object(),
-        scene.along,
-        scene.vertical,
-        named(request.cover()),
-        named(request.frame())
+    let locator = locator!(
+        "elevation-cover:{object}:({ux:.6},{uy:.6}):{along}:{vertical}:{cover}|{frame}",
+        object = request.object(),
+        ux,
+        uy,
+        along = scene.along,
+        vertical = scene.vertical,
+        cover = named(request.cover()),
+        frame = named(request.frame())
     );
     #[allow(clippy::float_cmp)]
     let exact = slack == 0.0 && lower == upper;

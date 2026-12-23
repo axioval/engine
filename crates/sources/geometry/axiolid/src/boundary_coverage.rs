@@ -332,7 +332,7 @@ fn measure(
     let space = request.space();
     let evidence = Evidence {
         source: space.source.clone(),
-        locator: format!("axiolid:boundary-coverage:{space}"),
+        locator: locator!("axiolid:boundary-coverage:{space}", space),
         exact: tally.exact,
         witness: None,
     };

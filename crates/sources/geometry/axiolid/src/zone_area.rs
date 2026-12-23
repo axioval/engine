@@ -28,6 +28,7 @@ use axiolid_core::{Point2, Point3};
 use axiolid_overlay::{FillRule, OverlayInput, OverlayOperation, Polygon, Ring};
 use axioval_engine::{PlanAreaError, PlanPolygon, ZoneArea, ZoneAreaRequest};
 use axioval_ir::Evidence;
+use axioval_ir::wording::Listed as _;
 
 use crate::geometry::Triangle;
 use crate::plan_area::{AxiolidPlanAreaService, band, tolerance, united};
@@ -253,7 +254,7 @@ pub(crate) fn measure(
         .iter()
         .map(ToString::to_string)
         .collect::<Vec<_>>()
-        .join(",");
+        .listed(",");
     // The corners of one object may lie nanometres off another's.
     let footprint = united(&named, soup)?;
     let (whole, perimeter) = (footprint.area(), footprint.perimeter());
@@ -324,7 +325,7 @@ pub(crate) fn measure(
     let exact = [footprint_bounds, inside, outside]
         .iter()
         .all(|(lower, upper)| lower == upper);
-    let locator = format!("zone-area:{named}:accuracy={accuracy}");
+    let locator = locator!("zone-area:{named}:accuracy={accuracy}", named, accuracy);
     // Evidence about the objects cites their one source.
     let source = request
         .objects()

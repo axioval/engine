@@ -12,6 +12,7 @@ use axioval_engine::{
     ClearanceRequest, FreeSpaceError, SupportCoverageEvidence, SupportCoverageOutcome,
     SupportCoverageRequest,
 };
+use axioval_ir::wording::Listed as _;
 use axioval_ir::{Evidence, SourceId};
 
 use axiolid_core::{Point2, Point3};
@@ -123,9 +124,11 @@ pub(crate) fn assess(
             request.clone(),
             Evidence::exact(
                 source.clone(),
-                format!(
-                    "axiolid:support-coverage:{}:{from}..{to}",
-                    supports.join(",")
+                locator!(
+                    "axiolid:support-coverage:{supports}:{from}..{to}",
+                    supports = supports.listed(","),
+                    from,
+                    to
                 ),
             ),
         )

@@ -353,7 +353,7 @@ fn read(
             (
                 base,
                 interval(last.low - deviation, last.high + deviation)?,
-                format!("{FIRST_RISER}{from}"),
+                locator!("{value}{from}", value = FIRST_RISER, from),
             )
         }
     };
@@ -431,9 +431,14 @@ fn read(
     let evidence = Evidence {
         source: object.source.clone(),
         locator: if rounding > 0.0 {
-            format!("tread-flight:{object}{from}:coordinates-rounded-within={rounding:.1e}m")
+            locator!(
+                "tread-flight:{object}{from}:coordinates-rounded-within={rounding}m",
+                object,
+                from,
+                rounding = format!("{:.1e}", rounding)
+            )
         } else {
-            format!("tread-flight:{object}{from}")
+            locator!("tread-flight:{object}{from}", object, from)
         },
         exact: exact && deviation == 0.0,
         witness: None,

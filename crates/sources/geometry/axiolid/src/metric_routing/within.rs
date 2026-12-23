@@ -81,9 +81,11 @@ fn widened(length: &LengthInterval, by: (f64, f64)) -> Result<LengthInterval, St
 /// by.
 fn noted(evidence: &Evidence, shift: &Shift) -> Evidence {
     Evidence {
-        locator: format!(
-            "{}:ends-within=({:e},{:e})",
-            evidence.locator, shift.origin, shift.targets
+        locator: locator!(
+            "{locator}:ends-within=({origin},{targets})",
+            locator = evidence.locator,
+            origin = format!("{:e}", shift.origin),
+            targets = format!("{:e}", shift.targets)
         ),
         ..evidence.clone()
     }

@@ -30,6 +30,7 @@
 
 use axiolid_mesh::audit_mesh;
 use axioval_ir::ObjectId;
+use axioval_ir::wording::Listed as _;
 
 use crate::geometry::{AxiolidGeometry, Extent, Triangle, triangles};
 use crate::planar::{Morphology, projected_polygons};
@@ -288,5 +289,5 @@ pub(super) fn locator(surfaces: &[Undecided]) -> String {
         return String::new();
     }
     let named: Vec<String> = surfaces.iter().map(|s| s.id.to_string()).collect();
-    format!(":undecided-surfaces={}", named.join(","))
+    locator!(":undecided-surfaces={named}", named = named.listed(","))
 }

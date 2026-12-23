@@ -13,6 +13,7 @@
 use axioval_engine::{
     ClearanceRequest, ContainmentEvidence, ContainmentOutcome, ContainmentRequest, FreeSpaceError,
 };
+use axioval_ir::wording::Listed as _;
 use axioval_ir::{Evidence, SourceId};
 
 use axiolid_overlay::{FillRule, OverlayInput, OverlayOperation, Polygon};
@@ -64,7 +65,7 @@ pub(crate) fn assess(
             request.clone(),
             Evidence::exact(
                 source.clone(),
-                format!("axiolid:containment:{}", scopes.join(",")),
+                locator!("axiolid:containment:{scopes}", scopes = scopes.listed(",")),
             ),
         )
     };

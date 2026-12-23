@@ -32,6 +32,7 @@
 //! faces only within its chord deviation, which can hide a hollow anywhere,
 //! so none of its area surely drains and its path is not bounded.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::HashMap;
 
 use axioval_engine::{DrainageEvidence, DrainagePath, DrainageRequest, ProximityError};
@@ -133,11 +134,11 @@ pub(crate) fn measure(
         analysis.path,
         Evidence {
             source: request.surface().source.clone(),
-            locator: format!(
-                "axiolid:drainage:{}:{}:fall={}",
-                request.surface(),
-                outlets.join("+"),
-                request.minimum_fall()
+            locator: locator!(
+                "axiolid:drainage:{surface}:{outlets}:fall={minimum_fall}",
+                surface = request.surface(),
+                outlets = outlets.listed("+"),
+                minimum_fall = request.minimum_fall()
             ),
             exact: exact && analysis.decided,
             witness: None,

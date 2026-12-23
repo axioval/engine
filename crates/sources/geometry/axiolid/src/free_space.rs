@@ -12,7 +12,7 @@
 mod obstacles;
 mod scenes;
 use axioval_ir::wording::Listed as _;
-use std::fmt::Write as _;
+use axioval_ir::wording::{LocalId, append};
 use std::sync::Arc;
 
 use axiolid_core::{Point2, Point3, Vec2};
@@ -115,7 +115,10 @@ impl AxiolidFreeSpaceService {
     fn evidence_without_shape(&self, shapeless: &[ObjectId]) -> Evidence {
         Evidence::exact(
             self.source.clone(),
-            format!("axiolid:free-space{}", without_shape(shapeless)),
+            locator!(
+                "axiolid:free-space{without_shape}",
+                without_shape = without_shape(shapeless)
+            ),
         )
     }
 
@@ -1298,9 +1301,15 @@ pub(crate) fn within_deviation(bracketed: &[(ObjectId, f64)]) -> String {
     }
     let named: Vec<String> = bracketed
         .iter()
-        .map(|(object, deviation)| format!("{object}={deviation:e}m"))
+        .map(|(object, deviation)| {
+            locator!(
+                "{object}={deviation}m",
+                object,
+                deviation = format!("{:e}", deviation)
+            )
+        })
         .collect();
-    format!(":within-chord-deviation={}", named.join(","))
+    locator!(":within-chord-deviation={named}", named = named.listed(","))
 }
 
 /// How many objects [`known_within`] names.
@@ -1368,7 +1377,7 @@ pub(crate) fn within_bounds(bounded: &[ObjectId]) -> String {
         return String::new();
     }
     let named: Vec<String> = bounded.iter().map(ToString::to_string).collect();
-    format!(":bounded-not-measured={}", named.join(","))
+    locator!(":bounded-not-measured={named}", named = named.listed(","))
 }
 
 /// The locator suffix naming the obstacles left out because they state no
@@ -1379,7 +1388,10 @@ pub(crate) fn without_shape(shapeless: &[ObjectId]) -> String {
         return String::new();
     }
     let named: Vec<String> = shapeless.iter().map(ToString::to_string).collect();
-    format!(":skipped-no-shape-representation={}", named.join(","))
+    locator!(
+        ":skipped-no-shape-representation={named}",
+        named = named.listed(",")
+    )
 }
 
 /// Objects named in order, comma separated.
@@ -1634,19 +1646,23 @@ impl FreeSpaceService for AxiolidFreeSpaceService {
 
         // Placement is evidence about the scope, so it cites the scope's own
         // source.
-        let mut locator = format!("axiolid:placement:{}", request.scope().local_id);
+        let mut locator = locator!(
+            "axiolid:placement:{local_id}",
+            local_id = LocalId(request.scope())
+        );
         for merged in request.merged_scopes() {
-            locator.push('+');
-            locator.push_str(&merged.to_string());
+            append(&mut locator, &locator!("+{merged}", merged));
         }
         if let Some(reach) = request.entrance_reach() {
             let entrances: Vec<String> =
                 reach.entrances().iter().map(ToString::to_string).collect();
-            let _ = write!(
-                locator,
-                ":reached-from={}:path-width={:.6}",
-                entrances.join(","),
-                reach.width_metres()
+            append(
+                &mut locator,
+                &locator!(
+                    ":reached-from={entrances}:path-width={width:.6}",
+                    entrances = entrances.listed(","),
+                    width = reach.width_metres()
+                ),
             );
         }
         let mut bracketed = scene.bracketed.clone();
@@ -1657,9 +1673,9 @@ impl FreeSpaceService for AxiolidFreeSpaceService {
                 }
             }
         }
-        locator.push_str(&within_deviation(&bracketed));
-        locator.push_str(&within_bounds(&scene.bounded));
-        locator.push_str(&without_shape(&scene.shapeless));
+        append(&mut locator, &within_deviation(&bracketed));
+        append(&mut locator, &within_bounds(&scene.bounded));
+        append(&mut locator, &without_shape(&scene.shapeless));
         derived.keep(&scene);
         let evidence = Evidence::exact(request.scope().source.clone(), locator);
         let (centre, right) = match search {
@@ -1828,14 +1844,16 @@ impl FreeSpaceService for AxiolidFreeSpaceService {
         sure.sort();
         sure.dedup();
         possible.retain(|object| sure.binary_search(object).is_err());
-        let mut locator = format!("axiolid:free-floor:{}", request.scope().local_id);
+        let mut locator = locator!(
+            "axiolid:free-floor:{local_id}",
+            local_id = LocalId(request.scope())
+        );
         for merged in request.merged_scopes() {
-            locator.push('+');
-            locator.push_str(&merged.to_string());
+            append(&mut locator, &locator!("+{merged}", merged));
         }
-        locator.push_str(&within_deviation(&scene.bracketed));
-        locator.push_str(&within_bounds(&scene.bounded));
-        locator.push_str(&without_shape(&scene.shapeless));
+        append(&mut locator, &within_deviation(&scene.bracketed));
+        append(&mut locator, &within_bounds(&scene.bounded));
+        append(&mut locator, &without_shape(&scene.shapeless));
         FreeFloorEvidence::try_new(
             request.clone(),
             area,

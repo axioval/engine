@@ -37,6 +37,7 @@
 //! distance is positive but no more than both bodies' rounding, or a
 //! counterpart misses the requested side by no more than that.
 
+use axioval_ir::wording::LocalId;
 use std::sync::Arc;
 
 use axiolid_measure::surface_properties;
@@ -463,9 +464,10 @@ impl Sides<'_> {
 fn rounded_within(subject: &ObjectId, widest: f64) -> Evidence {
     Evidence {
         source: subject.source.clone(),
-        locator: format!(
-            "axiolid:contact:{}:coordinates-rounded-within={widest:.1e}m",
-            subject.local_id
+        locator: locator!(
+            "axiolid:contact:{local_id}:coordinates-rounded-within={widest}m",
+            local_id = LocalId(subject),
+            widest = format!("{:.1e}", widest)
         ),
         exact: false,
         witness: None,
@@ -867,7 +869,10 @@ impl AxiolidContactService {
             touching,
             Evidence::exact(
                 request.subject().source.clone(),
-                format!("axiolid:contact:{}", request.subject().local_id),
+                locator!(
+                    "axiolid:contact:{local_id}",
+                    local_id = LocalId(request.subject())
+                ),
             ),
         )
         .map(Some)

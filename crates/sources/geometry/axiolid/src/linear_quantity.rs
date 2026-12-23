@@ -48,6 +48,7 @@
 //! the upper. So the interval holds the layout's length on the true
 //! geometry, and a compliant space has a positive lower bound.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
 
 use axiolid_core::{Point2, Tolerance, Vec2};
@@ -671,7 +672,11 @@ impl LinearQuantityService for AxiolidLinearQuantityService {
             measured,
             Evidence::exact(
                 scope.source.clone(),
-                format!("axiolid:shelf-layout:{scope}:doors=[{}]", doors.join(",")),
+                locator!(
+                    "axiolid:shelf-layout:{scope}:doors=[{doors}]",
+                    scope,
+                    doors = doors.listed(",")
+                ),
             ),
         )?
         .with_clear_height(height))

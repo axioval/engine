@@ -41,6 +41,7 @@
 //! outside the bands lies between the two. A band bounded by a tessellated
 //! footprint refuses; its hull is not bounded here.
 
+use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
 
 use axiolid_core::{Point2, Point3};
@@ -665,7 +666,7 @@ impl PlanAreaService for AxiolidPlanAreaService {
             footprint.area(),
             band(footprint.perimeter(), deviation + footprint.rounding),
             f64::INFINITY,
-            format!("footprint:{object}"),
+            locator!("footprint:{object}", object),
         )
     }
 
@@ -718,7 +719,11 @@ impl PlanAreaService for AxiolidPlanAreaService {
             .collect();
         let evidence = Evidence {
             source: self.source.clone(),
-            locator: format!("footprint-outline:{first}+{}", objects.len() - 1),
+            locator: locator!(
+                "footprint-outline:{first}+{objects}",
+                first,
+                objects = objects.len() - 1
+            ),
             exact: deviation == 0.0,
             witness: None,
         };
@@ -749,7 +754,7 @@ impl PlanAreaService for AxiolidPlanAreaService {
         } else {
             (perimeter, perimeter)
         };
-        let locator = format!("footprint-perimeter:{object}");
+        let locator = locator!("footprint-perimeter:{object}", object);
         if slack == 0.0 && footprint.rounding == 0.0 {
             return FootprintPerimeter::try_new(
                 object.clone(),
@@ -801,7 +806,7 @@ impl PlanAreaService for AxiolidPlanAreaService {
             overlap.min(one.area).min(other.area),
             slack,
             cap,
-            format!("plan-overlap:{first}:{second}"),
+            locator!("plan-overlap:{first}:{second}", first, second),
         )
     }
 
@@ -857,14 +862,16 @@ impl PlanAreaService for AxiolidPlanAreaService {
             .min(subject.area + subject_band)
             .max(0.0);
         let lower = (subject.area - outer - subject_band).max(0.0).min(upper);
-        let locator = format!(
-            "uncovered-area:{object}:{growth_metres}:{}{}",
-            cover
+        let locator = locator!(
+            "uncovered-area:{object}:{growth_metres}:{cover}{value}",
+            object,
+            growth_metres,
+            cover = cover
                 .iter()
                 .map(ToString::to_string)
                 .collect::<Vec<_>>()
-                .join(","),
-            if united { ";united" } else { "" }
+                .listed(","),
+            value = if united { ";united" } else { "" }
         );
         #[allow(clippy::float_cmp)]
         let exact = lower == upper;
@@ -945,17 +952,18 @@ impl PlanAreaService for AxiolidPlanAreaService {
         let subject_band = band(subject.perimeter, subject.deviation);
         let upper = (subject.area - inner + subject_band).max(0.0);
         let lower = (subject.area - outer - subject_band).max(0.0).min(upper);
-        let locator = format!(
-            "outside-bands:{object}:{}",
-            bands
+        let locator = locator!(
+            "outside-bands:{object}:{bands}",
+            object,
+            bands = bands
                 .iter()
                 .map(|band| {
                     let [first, second] = band.objects();
                     let [x, y] = band.direction();
-                    format!("{first}|{second}|({x:.6},{y:.6})")
+                    locator!("{first}|{second}|({x:.6},{y:.6})", first, second, x, y)
                 })
                 .collect::<Vec<_>>()
-                .join(",")
+                .listed(",")
         );
         #[allow(clippy::float_cmp)]
         let exact = lower == upper;

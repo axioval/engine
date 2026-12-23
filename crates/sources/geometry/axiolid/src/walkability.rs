@@ -250,11 +250,15 @@ fn region_id(value: String) -> Result<WalkabilityRegionId, WalkabilityError> {
 }
 
 fn surface_region(id: &ObjectId) -> String {
-    format!("surface:{id}")
+    locator!("surface:{id}", id)
 }
 
 fn face_region(id: &ObjectId, slot: usize) -> String {
-    format!("portal:{id}:{}", if slot == 0 { "-" } else { "+" })
+    locator!(
+        "portal:{id}:{value}",
+        id,
+        value = if slot == 0 { "-" } else { "+" }
+    )
 }
 
 fn unavailable(reason: impl Into<String>) -> WalkabilityError {
@@ -883,7 +887,11 @@ impl Parts {
         if piece == self.hub_piece() {
             surface_region(id)
         } else {
-            format!("{}#{piece}", surface_region(id))
+            locator!(
+                "{surface_region}#{piece}",
+                surface_region = surface_region(id),
+                piece
+            )
         }
     }
 
@@ -1509,7 +1517,7 @@ impl AxiolidWalkabilityService {
                 width(lower, upper).map_err(|e| e.to_string())?,
                 Evidence::exact(
                     cite.source.clone(),
-                    format!("axiolid:walkability:{locator}"),
+                    locator!("axiolid:walkability:{locator}", locator),
                 ),
             )
             .map_err(|e| e.to_string())
@@ -1563,13 +1571,14 @@ impl AxiolidWalkabilityService {
                         None,
                         if definite { required } else { 0.0 },
                         if open { UNBOUNDED } else { 0.0 },
-                        format!(
-                            "spoke:{}->{id}:side={}:gap={:.6}:sweep={}{}",
-                            floor.id,
-                            if slot == 0 { "-" } else { "+" },
-                            side.gap,
-                            if definite { "proven" } else { "unproven" },
-                            match (&stranded, open) {
+                        locator!(
+                            "spoke:{id}->{id_2}:side={value}:gap={gap:.6}:sweep={unproven}{limit}",
+                            id = floor.id,
+                            id_2 = id,
+                            value = if slot == 0 { "-" } else { "+" },
+                            gap = side.gap,
+                            unproven = if definite { "proven" } else { "unproven" },
+                            limit = match (&stranded, open) {
                                 (_, true) => String::new(),
                                 (Some(stretch), false) =>
                                     format!(":separated:{}", stretch.limit().as_str()),
@@ -1699,17 +1708,17 @@ impl AxiolidWalkabilityService {
                     None,
                     if proven { required } else { 0.0 },
                     UNBOUNDED,
-                    format!(
-                        "{}:{}<->{}:sweep={}{}",
-                        if bridged {
+                    locator!(
+                        "{touch}:{id}<->{id_2}:sweep={unproven}{step_text}",
+                        touch = if bridged {
                             format!("gap<={gap:.6}")
                         } else {
                             "touch".to_owned()
                         },
-                        first.id,
-                        second.id,
-                        if proven { "proven" } else { "unproven" },
-                        step_text(first, second)
+                        id = first.id,
+                        id_2 = second.id,
+                        unproven = if proven { "proven" } else { "unproven" },
+                        step_text = step_text(first, second)
                     ),
                 )?;
                 if let Some(step) = step_between(first, second)? {
@@ -1739,11 +1748,11 @@ impl AxiolidWalkabilityService {
                         None,
                         0.0,
                         0.0,
-                        format!(
-                            "step:{}<->{}{}",
-                            first.id,
-                            second.id,
-                            step_text(first, second)
+                        locator!(
+                            "step:{id}<->{id_2}{step_text}",
+                            id = first.id,
+                            id_2 = second.id,
+                            step_text = step_text(first, second)
                         ),
                     )?;
                     passages.push(blocked.with_step(step.clone()));
@@ -1772,7 +1781,11 @@ impl AxiolidWalkabilityService {
                     None,
                     0.0,
                     UNBOUNDED,
-                    format!("undecided-surface:{}<->{}", floor.id, surface.id),
+                    locator!(
+                        "undecided-surface:{id}<->{id_2}",
+                        id = floor.id,
+                        id_2 = surface.id
+                    ),
                 )?);
             }
         }
@@ -1785,7 +1798,11 @@ impl AxiolidWalkabilityService {
                 None,
                 0.0,
                 UNBOUNDED,
-                format!("undecided-surface:{}<->{}", first.id, second.id),
+                locator!(
+                    "undecided-surface:{id}<->{id_2}",
+                    id = first.id,
+                    id_2 = second.id
+                ),
             )?);
         }
 
@@ -1797,10 +1814,13 @@ impl AxiolidWalkabilityService {
                     .geometry
                     .local_origin(&floor.id.source)
                     .point_to_model(stretch.at());
-                let locator = format!(
-                    "stretch:{}:{}:at={x:.4},{y:.4},{z:.4}",
-                    floor.id,
-                    stretch.limit().as_str()
+                let locator = locator!(
+                    "stretch:{id}:{limit}:at={x:.4},{y:.4},{z:.4}",
+                    id = floor.id,
+                    limit = stretch.limit().as_str(),
+                    x,
+                    y,
+                    z
                 );
                 passages.push(
                     passage(
@@ -1950,7 +1970,7 @@ impl AxiolidWalkabilityService {
                             None,
                             0.0,
                             UNBOUNDED,
-                            format!("touch:{name}<->{face}"),
+                            locator!("touch:{name}<->{face}", name, face),
                         )?);
                     }
                 }
@@ -1974,7 +1994,7 @@ impl AxiolidWalkabilityService {
                     None,
                     0.0,
                     UNBOUNDED,
-                    format!("undecided-surface:{}<->{face}", surface.id),
+                    locator!("undecided-surface:{id}<->{face}", id = surface.id, face),
                 )?);
             }
         }
@@ -2039,7 +2059,7 @@ impl AxiolidWalkabilityService {
                         None,
                         0.0,
                         UNBOUNDED,
-                        format!("touch:{first}<->{second}"),
+                        locator!("touch:{first}<->{second}", first, second),
                     )?);
                 }
             }
@@ -2060,12 +2080,15 @@ impl AxiolidWalkabilityService {
                 Some(id.clone()),
                 if proven { required } else { 0.0 },
                 upper,
-                format!(
-                    "crossing:{id}:mid-line-width<={:.6}:clearance={}:sweep={}{}",
-                    crossing_bounds[index],
-                    portal.clearance.label(),
-                    if proven { "proven" } else { "unproven" },
-                    across.map_or_else(String::new, |(one, other)| step_text(one, other))
+                locator!(
+                    "crossing:{id}:mid-line-width<={crossing_bounds:.6}:clearance={label}:\
+                     sweep={unproven}{step_text}",
+                    id,
+                    crossing_bounds = crossing_bounds[index],
+                    label = portal.clearance.label(),
+                    unproven = if proven { "proven" } else { "unproven" },
+                    step_text =
+                        across.map_or_else(String::new, |(one, other)| step_text(one, other))
                 ),
             )?;
             if untried {
@@ -2140,10 +2163,11 @@ impl AxiolidWalkabilityService {
                                 None,
                                 0.0,
                                 UNBOUNDED,
-                                format!(
-                                    "connector:{}:{}:beside:{id}",
-                                    connector.kind().as_str(),
-                                    connector.object(),
+                                locator!(
+                                    "connector:{kind}:{object}:beside:{id}",
+                                    kind = connector.kind().as_str(),
+                                    object = connector.object(),
+                                    id
                                 ),
                             )?
                             .with_connector((*connector).clone())
@@ -2172,10 +2196,12 @@ impl AxiolidWalkabilityService {
                             None,
                             0.0,
                             UNBOUNDED,
-                            format!(
-                                "connector:{}:{}:undecided-surface:{id}<->{other}",
-                                connector.kind().as_str(),
-                                connector.object(),
+                            locator!(
+                                "connector:{kind}:{object}:undecided-surface:{id}<->{other}",
+                                kind = connector.kind().as_str(),
+                                object = connector.object(),
+                                id,
+                                other
                             ),
                         )?
                         .with_connector((*connector).clone())
@@ -2205,10 +2231,13 @@ impl AxiolidWalkabilityService {
                             None,
                             if (p, q) == hubs { lower } else { 0.0 },
                             upper,
-                            format!(
-                                "connector:{}:{}:{first}<->{second}:{note}",
-                                connector.kind().as_str(),
-                                connector.object(),
+                            locator!(
+                                "connector:{kind}:{object}:{first}<->{second}:{note}",
+                                kind = connector.kind().as_str(),
+                                object = connector.object(),
+                                first,
+                                second,
+                                note
                             ),
                         )?
                         .with_connector((*connector).clone())
@@ -2243,18 +2272,22 @@ impl AxiolidWalkabilityService {
             })
             .cloned()
             .collect();
-        let evidence = self.evidence(format!(
-            "axiolid:walkability:complete:surfaces={}:entrances={}:obstacles={}:connectors={}:\
-             swept={}:width={required:.6}:band={band_text}:portals-traversed={}{}{}{}",
-            request.surfaces().len(),
-            request.entrances().len(),
-            request.obstacles().len(),
-            request.connectors().len(),
-            request.swept_doors().len(),
-            request.traverses_verified_portals(),
-            undecided::locator(&undecided),
-            crate::free_space::within_bounds(&unmeasured),
-            crate::free_space::without_shape(&shapeless),
+        let evidence = self.evidence(locator!(
+            "axiolid:walkability:complete:surfaces={surfaces}:entrances={entrances}:\
+             obstacles={obstacles}:connectors={connectors}:swept={swept_doors}:\
+             width={required:.6}:band={band_text}:\
+             portals-traversed={traverses_verified_portals}{locator}{within_bounds}{without_shape}",
+            surfaces = request.surfaces().len(),
+            entrances = request.entrances().len(),
+            obstacles = request.obstacles().len(),
+            connectors = request.connectors().len(),
+            swept_doors = request.swept_doors().len(),
+            required,
+            band_text,
+            traverses_verified_portals = request.traverses_verified_portals(),
+            locator = undecided::locator(&undecided),
+            within_bounds = crate::free_space::within_bounds(&unmeasured),
+            without_shape = crate::free_space::without_shape(&shapeless)
         ));
         WalkabilitySnapshot::try_new(request.clone(), regions, passages, evidence)
             .and_then(|snapshot| snapshot.with_possible_obstacles(possible))

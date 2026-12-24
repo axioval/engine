@@ -11,8 +11,9 @@ use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
-use axioval_ir::contract::{Expression, ValueDefinition};
-use axioval_ir::{Evidence, ObjectId, Property, PropertyValue, VALUE_SET};
+use axioval_ir::contract::{AggregateSource, Expression, ValueDefinition};
+use axioval_ir::measured::{MeasuredArgument, MeasuredCall, MeasuredError};
+use axioval_ir::{Evidence, MEASURED_SET, ObjectId, Property, PropertyValue, VALUE_SET};
 
 use crate::EngineError;
 use crate::concepts::ConceptBindings;
@@ -21,6 +22,53 @@ use crate::properties::{
     CompletePropertyAbsenceEvidence, PropertyRequest, PropertyResolution, PropertyResolutionError,
     ResolvedProperty,
 };
+
+/// The derived value a measured value or member list named `name` reads of
+/// other objects through a property argument (`value=axioval:value/water`).
+fn read_by(call: Result<MeasuredCall, MeasuredError>) -> Vec<String> {
+    call.map(|call| {
+        call.arguments
+            .into_values()
+            .filter_map(|argument| match argument {
+                MeasuredArgument::Property {
+                    set: Some(set),
+                    name,
+                } if set == VALUE_SET => Some(name),
+                _ => None,
+            })
+            .collect()
+    })
+    .unwrap_or_default()
+}
+
+/// The derived values `expression` reads of other objects through the
+/// arguments of the measured values and lists it names: read there, so a
+/// value reaching itself this way would never end.
+fn through_measured(expression: &Expression) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    let mut pending = vec![expression];
+    while let Some(node) = pending.pop() {
+        match node {
+            Expression::Property {
+                property_set: Some(set),
+                property,
+                ..
+            } if set == MEASURED_SET => {
+                names.extend(read_by(axioval_ir::measured::parse(property)));
+            }
+            Expression::Aggregate {
+                over: AggregateSource::Measured { name },
+                ..
+            } => names.extend(read_by(axioval_ir::measured::parse_members(name))),
+            _ => {}
+        }
+        pending.extend(node.children());
+        if let Some(filter) = node.member_filter() {
+            pending.extend(filter.expressions());
+        }
+    }
+    names
+}
 
 /// The names of the derived values `expression` reads, as `derived` nodes
 /// or properties of [`VALUE_SET`].
@@ -93,6 +141,12 @@ pub(crate) fn order(
                 });
             }
             visit(&read, values, path, done, ordered)?;
+        }
+        // One not declared is not evaluated where it is read, as before.
+        for read in through_measured(&definition.expression) {
+            if values.contains_key(&read) {
+                visit(&read, values, path, done, ordered)?;
+            }
         }
         path.pop();
         done.insert(name.to_owned());

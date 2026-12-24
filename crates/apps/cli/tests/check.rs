@@ -29939,23 +29939,32 @@ fn the_units_of_a_wall_hung_extinguisher_count_within_a_walk() {
             "axioval:example.ifc.pset-extinguisher": bound("pset-extinguisher", "Pset_Extinguisher")
         },
         "definitions:properties": {"axioval:example.ifc.extinguisher-units": units},
+        // The same units as the ruleset computes them.
+        "ruleset:values": {"units": {
+            "name": {"default": "Units", "translations": {}},
+            "expression": {"kind": "property",
+                "propertySet": "axioval:example.ifc.pset-extinguisher",
+                "property": "axioval:example.ifc.extinguisher-units"},
+        }},
     });
-    let within = |radius: f64| {
+    let within = |value: &str, radius: f64| {
         format!(
-            "sum_within;to=IfcFireSuppressionTerminal;\
-             value=axioval:example.ifc.pset-extinguisher/axioval:example.ifc.extinguisher-units;\
+            "sum_within;to=IfcFireSuppressionTerminal;value={value};\
              radius={radius};measure=walking;walking_radius=0.3;walking_height=2;walking_step=0.02"
         )
     };
+    let stated = "axioval:example.ifc.pset-extinguisher/axioval:example.ifc.extinguisher-units";
     let number = |value: f64| json!({"type": "number", "value": value});
-    for (radius, operator, limit, code) in [
-        (15.0, "greaterThanOrEquals", 2.0, 0),
-        (15.0, "lessThanOrEquals", 2.0, 0),
-        (15.0, "lessThanOrEquals", 1.0, 3),
-        (10.0, "lessThanOrEquals", 0.0, 0),
-        (10.0, "greaterThanOrEquals", 1.0, 3),
+    for (value, radius, operator, limit, code) in [
+        (stated, 15.0, "greaterThanOrEquals", 2.0, 0),
+        (stated, 15.0, "lessThanOrEquals", 2.0, 0),
+        (stated, 15.0, "lessThanOrEquals", 1.0, 3),
+        (stated, 10.0, "lessThanOrEquals", 0.0, 0),
+        (stated, 10.0, "greaterThanOrEquals", 1.0, 3),
+        ("axioval:value/units", 15.0, "greaterThanOrEquals", 2.0, 0),
+        ("axioval:value/units", 15.0, "lessThanOrEquals", 1.0, 3),
     ] {
-        let requirement = measured_against(&within(radius), operator, &number(limit));
+        let requirement = measured_against(&within(value, radius), operator, &number(limit));
         let (output, result) = case.geometry_rule_with(
             &["model.ifc"],
             &[("marking", "IfcCovering")],

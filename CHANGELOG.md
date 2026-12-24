@@ -24,6 +24,14 @@ All notable changes are documented here. This project follows Semantic Versionin
   roof, full storeys and habitable attic rooms can be checked. Of a tessellated
   space it is an interval; a body that is not closed is not evaluated (#590).
 
+### Fixed
+
+- A measured value reading a property of other objects (`sum_within;value=…`)
+  reads one the ruleset computes or the engine measures. It was looked up in the
+  source instead, which stopped a debug build and found nothing in a release
+  build. A computed value reading itself that way is refused when the ruleset
+  compiles (#596).
+
 ## [0.11.0] - 2026-12-23
 
 More of a real model is decided, clashes that were missed are found, and a

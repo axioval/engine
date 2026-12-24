@@ -79,6 +79,7 @@ mod measured_openings;
 mod measured_plan;
 mod name_sequence;
 mod near;
+mod network_route;
 mod numbering_consistency;
 mod object_count;
 mod object_parameters;
@@ -404,6 +405,7 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register_measured(space_validation::SpaceMeasures))
         .and_then(|registry| registry.register_measured(triangle_count::TriangleMeasures))
         .and_then(|registry| registry.register_measured(fall_in_flow::FallMeasures))
+        .and_then(|registry| registry.register_measured(network_route::NetworkRouteMeasures))
         .and_then(|registry| registry.register_measured(cover::CoverMeasures))
         .and_then(|registry| registry.register_measured(height_above::HeightMeasures))
         .and_then(|registry| registry.register_measured(facade_orientation::FacingMeasures))

@@ -71,7 +71,8 @@ fn sum_error(a: f64, b: f64, sum: f64) -> f64 {
     (a - a_virtual) + (b - b_virtual)
 }
 
-fn add_bounds(a: f64, b: f64) -> Interval {
+/// The bounds of `a + b`, a point where it is exact or not finite.
+pub(crate) fn add_bounds(a: f64, b: f64) -> Interval {
     let sum = a + b;
     if !sum.is_finite() {
         return Interval::point(sum);

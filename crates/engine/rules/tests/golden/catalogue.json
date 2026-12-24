@@ -83967,6 +83967,562 @@
       "available": true
     },
     {
+      "name": "network_count",
+      "parameters": [
+        {
+          "key": "to",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The elements a route ends at: source kinds, `,`-separated (subtypes match), or a selector parameter `@name`; never the element measured. A route may pass one end on its way to another."
+            },
+            {
+              "language": "de",
+              "text": "Die Elemente, an denen ein Weg endet: Quellarten, durch `,` getrennt (Untertypen zählen mit), oder ein Auswahlparameter `@name`; nie das gemessene Element selbst. Ein Weg darf an einem Ende vorbei zu einem anderen führen."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "direction",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "downstream",
+              "upstream",
+              "either"
+            ]
+          },
+          "required": false,
+          "default": "downstream",
+          "help": [
+            {
+              "language": "en",
+              "text": "Which way a route runs: `downstream`, in flow direction; `upstream`, against it; or `either`, along any connection."
+            },
+            {
+              "language": "de",
+              "text": "Wohin ein Weg führt: `downstream`, in Fließrichtung; `upstream`, gegen sie; oder `either`, über jede Verbindung."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "measure",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "greatest",
+              "least"
+            ]
+          },
+          "required": false,
+          "default": "greatest",
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether the route with the greatest sum is taken, or the one with the least."
+            },
+            {
+              "language": "de",
+              "text": "Ob der Weg mit der größten oder der mit der kleinsten Summe genommen wird."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "elements",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Which of the elements on a route count (source kinds or `@name`), such as the pipes or the fittings; every one where not stated. The others add nothing."
+            },
+            {
+              "language": "de",
+              "text": "Welche Elemente auf einem Weg zählen (Quellarten oder `@name`), etwa die Rohre oder die Formstücke; ohne Angabe jedes. Die anderen tragen nichts bei."
+            }
+          ],
+          "references": "selector"
+        }
+      ],
+      "services": [
+        "distribution-network",
+        "property-resolution",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "whether an end is reached is undecided: a connection of undecided flow direction or a cycle of flow lies on every route to it, or whether it is an end",
+        "an element that may lie on a route has no value, or one that cannot be read",
+        "a connection leads to a port of no single element",
+        "the network's loops hold more routes than the search tries"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Elements along a route"
+        },
+        {
+          "language": "de",
+          "text": "Elemente entlang eines Weges"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "How many elements the route through the distribution network with the most (or fewest) of them passes from the element to an end, counted over the elements strictly between the two: neither the element measured nor the end counts. `null` where no end is reached."
+        },
+        {
+          "language": "de",
+          "text": "Wie viele Elemente der Weg durch das Leitungsnetz mit den meisten (oder wenigsten) vom Element zu einem Ende durchläuft, gezählt über die Elemente zwischen beiden: weder das gemessene Element noch das Ende zählt. `null`, wo kein Ende erreicht wird."
+        }
+      ],
+      "definedFor": [
+        "physical"
+      ],
+      "unit": "1",
+      "available": true
+    },
+    {
+      "name": "network_length",
+      "parameters": [
+        {
+          "key": "to",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The elements a route ends at: source kinds, `,`-separated (subtypes match), or a selector parameter `@name`; never the element measured. A route may pass one end on its way to another."
+            },
+            {
+              "language": "de",
+              "text": "Die Elemente, an denen ein Weg endet: Quellarten, durch `,` getrennt (Untertypen zählen mit), oder ein Auswahlparameter `@name`; nie das gemessene Element selbst. Ein Weg darf an einem Ende vorbei zu einem anderen führen."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "direction",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "downstream",
+              "upstream",
+              "either"
+            ]
+          },
+          "required": false,
+          "default": "downstream",
+          "help": [
+            {
+              "language": "en",
+              "text": "Which way a route runs: `downstream`, in flow direction; `upstream`, against it; or `either`, along any connection."
+            },
+            {
+              "language": "de",
+              "text": "Wohin ein Weg führt: `downstream`, in Fließrichtung; `upstream`, gegen sie; oder `either`, über jede Verbindung."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "measure",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "greatest",
+              "least"
+            ]
+          },
+          "required": false,
+          "default": "greatest",
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether the route with the greatest sum is taken, or the one with the least."
+            },
+            {
+              "language": "de",
+              "text": "Ob der Weg mit der größten oder der mit der kleinsten Summe genommen wird."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "elements",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Which of the elements on a route count (source kinds or `@name`), such as the pipes or the fittings; every one where not stated. The others add nothing."
+            },
+            {
+              "language": "de",
+              "text": "Welche Elemente auf einem Weg zählen (Quellarten oder `@name`), etwa die Rohre oder die Formstücke; ohne Angabe jedes. Die anderen tragen nichts bei."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "value",
+          "kind": {
+            "type": "property"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "What each counting element adds, `set/name`: a property it states, a value measured of it (`axioval:measured/volume`) or one the ruleset derives (`axioval:value/name`)."
+            },
+            {
+              "language": "de",
+              "text": "Was jedes zählende Element beiträgt, `Satz/Name`: eine Eigenschaft, die es angibt, ein an ihm gemessener Wert (`axioval:measured/volume`) oder ein vom Regelsatz abgeleiteter (`axioval:value/name`)."
+            }
+          ],
+          "references": "property"
+        }
+      ],
+      "dimension": "length",
+      "services": [
+        "distribution-network",
+        "property-resolution",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "whether an end is reached is undecided: a connection of undecided flow direction or a cycle of flow lies on every route to it, or whether it is an end",
+        "an element that may lie on a route has no value, or one that cannot be read",
+        "a connection leads to a port of no single element",
+        "the network's loops hold more routes than the search tries"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Length along a route"
+        },
+        {
+          "language": "de",
+          "text": "Länge entlang eines Weges"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The greatest (or least) sum of a length along one route through the distribution network from the element to an end, over the elements strictly between the two: neither the element measured nor the end counts. `null` where no end is reached."
+        },
+        {
+          "language": "de",
+          "text": "Die größte (oder kleinste) Summe einer Länge entlang eines Weges durch das Leitungsnetz vom Element zu einem Ende, über die Elemente zwischen beiden: weder das gemessene Element noch das Ende zählt. `null`, wo kein Ende erreicht wird."
+        }
+      ],
+      "definedFor": [
+        "physical"
+      ],
+      "unit": "m",
+      "available": true
+    },
+    {
+      "name": "network_sum",
+      "parameters": [
+        {
+          "key": "to",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The elements a route ends at: source kinds, `,`-separated (subtypes match), or a selector parameter `@name`; never the element measured. A route may pass one end on its way to another."
+            },
+            {
+              "language": "de",
+              "text": "Die Elemente, an denen ein Weg endet: Quellarten, durch `,` getrennt (Untertypen zählen mit), oder ein Auswahlparameter `@name`; nie das gemessene Element selbst. Ein Weg darf an einem Ende vorbei zu einem anderen führen."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "direction",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "downstream",
+              "upstream",
+              "either"
+            ]
+          },
+          "required": false,
+          "default": "downstream",
+          "help": [
+            {
+              "language": "en",
+              "text": "Which way a route runs: `downstream`, in flow direction; `upstream`, against it; or `either`, along any connection."
+            },
+            {
+              "language": "de",
+              "text": "Wohin ein Weg führt: `downstream`, in Fließrichtung; `upstream`, gegen sie; oder `either`, über jede Verbindung."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "measure",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "greatest",
+              "least"
+            ]
+          },
+          "required": false,
+          "default": "greatest",
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether the route with the greatest sum is taken, or the one with the least."
+            },
+            {
+              "language": "de",
+              "text": "Ob der Weg mit der größten oder der mit der kleinsten Summe genommen wird."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "elements",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Which of the elements on a route count (source kinds or `@name`), such as the pipes or the fittings; every one where not stated. The others add nothing."
+            },
+            {
+              "language": "de",
+              "text": "Welche Elemente auf einem Weg zählen (Quellarten oder `@name`), etwa die Rohre oder die Formstücke; ohne Angabe jedes. Die anderen tragen nichts bei."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "value",
+          "kind": {
+            "type": "property"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "What each counting element adds, `set/name`: a property it states, a value measured of it (`axioval:measured/volume`) or one the ruleset derives (`axioval:value/name`)."
+            },
+            {
+              "language": "de",
+              "text": "Was jedes zählende Element beiträgt, `Satz/Name`: eine Eigenschaft, die es angibt, ein an ihm gemessener Wert (`axioval:measured/volume`) oder ein vom Regelsatz abgeleiteter (`axioval:value/name`)."
+            }
+          ],
+          "references": "property"
+        }
+      ],
+      "services": [
+        "distribution-network",
+        "property-resolution",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "whether an end is reached is undecided: a connection of undecided flow direction or a cycle of flow lies on every route to it, or whether it is an end",
+        "an element that may lie on a route has no value, or one that cannot be read",
+        "a connection leads to a port of no single element",
+        "the network's loops hold more routes than the search tries"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Sum along a route"
+        },
+        {
+          "language": "de",
+          "text": "Summe entlang eines Weges"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The greatest (or least) sum of a plain number along one route through the distribution network from the element to an end, over the elements strictly between the two: neither the element measured nor the end counts. `null` where no end is reached."
+        },
+        {
+          "language": "de",
+          "text": "Die größte (oder kleinste) Summe einer reinen Zahl entlang eines Weges durch das Leitungsnetz vom Element zu einem Ende, über die Elemente zwischen beiden: weder das gemessene Element noch das Ende zählt. `null`, wo kein Ende erreicht wird."
+        }
+      ],
+      "definedFor": [
+        "physical"
+      ],
+      "unit": "1",
+      "available": true
+    },
+    {
+      "name": "network_volume",
+      "parameters": [
+        {
+          "key": "to",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The elements a route ends at: source kinds, `,`-separated (subtypes match), or a selector parameter `@name`; never the element measured. A route may pass one end on its way to another."
+            },
+            {
+              "language": "de",
+              "text": "Die Elemente, an denen ein Weg endet: Quellarten, durch `,` getrennt (Untertypen zählen mit), oder ein Auswahlparameter `@name`; nie das gemessene Element selbst. Ein Weg darf an einem Ende vorbei zu einem anderen führen."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "direction",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "downstream",
+              "upstream",
+              "either"
+            ]
+          },
+          "required": false,
+          "default": "downstream",
+          "help": [
+            {
+              "language": "en",
+              "text": "Which way a route runs: `downstream`, in flow direction; `upstream`, against it; or `either`, along any connection."
+            },
+            {
+              "language": "de",
+              "text": "Wohin ein Weg führt: `downstream`, in Fließrichtung; `upstream`, gegen sie; oder `either`, über jede Verbindung."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "measure",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "greatest",
+              "least"
+            ]
+          },
+          "required": false,
+          "default": "greatest",
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether the route with the greatest sum is taken, or the one with the least."
+            },
+            {
+              "language": "de",
+              "text": "Ob der Weg mit der größten oder der mit der kleinsten Summe genommen wird."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "elements",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Which of the elements on a route count (source kinds or `@name`), such as the pipes or the fittings; every one where not stated. The others add nothing."
+            },
+            {
+              "language": "de",
+              "text": "Welche Elemente auf einem Weg zählen (Quellarten oder `@name`), etwa die Rohre oder die Formstücke; ohne Angabe jedes. Die anderen tragen nichts bei."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "value",
+          "kind": {
+            "type": "property"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "What each counting element adds, `set/name`: a property it states, a value measured of it (`axioval:measured/volume`) or one the ruleset derives (`axioval:value/name`)."
+            },
+            {
+              "language": "de",
+              "text": "Was jedes zählende Element beiträgt, `Satz/Name`: eine Eigenschaft, die es angibt, ein an ihm gemessener Wert (`axioval:measured/volume`) oder ein vom Regelsatz abgeleiteter (`axioval:value/name`)."
+            }
+          ],
+          "references": "property"
+        }
+      ],
+      "dimension": "volume",
+      "services": [
+        "distribution-network",
+        "property-resolution",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "whether an end is reached is undecided: a connection of undecided flow direction or a cycle of flow lies on every route to it, or whether it is an end",
+        "an element that may lie on a route has no value, or one that cannot be read",
+        "a connection leads to a port of no single element",
+        "the network's loops hold more routes than the search tries"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Volume along a route"
+        },
+        {
+          "language": "de",
+          "text": "Volumen entlang eines Weges"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The greatest (or least) sum of a volume along one route through the distribution network from the element to an end, over the elements strictly between the two: neither the element measured nor the end counts. `null` where no end is reached."
+        },
+        {
+          "language": "de",
+          "text": "Die größte (oder kleinste) Summe eines Volumens entlang eines Weges durch das Leitungsnetz vom Element zu einem Ende, über die Elemente zwischen beiden: weder das gemessene Element noch das Ende zählt. `null`, wo kein Ende erreicht wird."
+        }
+      ],
+      "definedFor": [
+        "physical"
+      ],
+      "unit": "m3",
+      "available": true
+    },
+    {
       "name": "obstructed_end_spaces",
       "parameters": [
         {
@@ -112908,6 +113464,334 @@
       ],
       "definedFor": [
         "any"
+      ],
+      "available": true
+    },
+    {
+      "name": "network_routes",
+      "parameters": [
+        {
+          "key": "to",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The elements a route ends at: source kinds, `,`-separated (subtypes match), or a selector parameter `@name`; never the element measured. A route may pass one end on its way to another."
+            },
+            {
+              "language": "de",
+              "text": "Die Elemente, an denen ein Weg endet: Quellarten, durch `,` getrennt (Untertypen zählen mit), oder ein Auswahlparameter `@name`; nie das gemessene Element selbst. Ein Weg darf an einem Ende vorbei zu einem anderen führen."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "direction",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "downstream",
+              "upstream",
+              "either"
+            ]
+          },
+          "required": false,
+          "default": "downstream",
+          "help": [
+            {
+              "language": "en",
+              "text": "Which way a route runs: `downstream`, in flow direction; `upstream`, against it; or `either`, along any connection."
+            },
+            {
+              "language": "de",
+              "text": "Wohin ein Weg führt: `downstream`, in Fließrichtung; `upstream`, gegen sie; oder `either`, über jede Verbindung."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "measure",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "greatest",
+              "least"
+            ]
+          },
+          "required": false,
+          "default": "greatest",
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether the route with the greatest sum is taken, or the one with the least."
+            },
+            {
+              "language": "de",
+              "text": "Ob der Weg mit der größten oder der mit der kleinsten Summe genommen wird."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "elements",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Which of the elements on a route count (source kinds or `@name`), such as the pipes or the fittings; every one where not stated. The others add nothing."
+            },
+            {
+              "language": "de",
+              "text": "Welche Elemente auf einem Weg zählen (Quellarten oder `@name`), etwa die Rohre oder die Formstücke; ohne Angabe jedes. Die anderen tragen nichts bei."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "value",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "What each counting element adds, `set/name`: a plain number, a length or a volume it states, measures or derives; without it each adds 1."
+            },
+            {
+              "language": "de",
+              "text": "Was jedes zählende Element beiträgt, `Satz/Name`: eine reine Zahl, eine Länge oder ein Volumen, angegeben, gemessen oder abgeleitet; ohne Angabe trägt jedes 1 bei."
+            }
+          ],
+          "references": "property"
+        }
+      ],
+      "services": [
+        "distribution-network",
+        "property-resolution",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "whether an end is reached is undecided: a connection of undecided flow direction or a cycle of flow lies on every route to it, or whether it is an end",
+        "an element that may lie on a route has no value, or one that cannot be read",
+        "a connection leads to a port of no single element",
+        "the network's loops hold more routes than the search tries"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Routes through the network"
+        },
+        {
+          "language": "de",
+          "text": "Wege durch das Leitungsnetz"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Each end a route through the distribution network reaches from the element, with the greatest (or least) sum along one route to it, over the elements strictly between the two, and the elements passed. An end only possibly reached is a possible member."
+        },
+        {
+          "language": "de",
+          "text": "Jedes Ende, das ein Weg durch das Leitungsnetz vom Element aus erreicht, mit der größten (oder kleinsten) Summe entlang eines Weges dorthin, über die Elemente zwischen beiden, und den durchlaufenen Elementen. Ein nur möglicherweise erreichtes Ende ist ein mögliches Mitglied."
+        }
+      ],
+      "fields": [
+        {
+          "name": "end",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End"
+            },
+            {
+              "language": "de",
+              "text": "Ende"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The end reached."
+            },
+            {
+              "language": "de",
+              "text": "Das erreichte Ende."
+            }
+          ]
+        },
+        {
+          "name": "elements",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Elements on the route"
+            },
+            {
+              "language": "de",
+              "text": "Elemente auf dem Weg"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The elements between the element measured and the end, whether they count or not."
+            },
+            {
+              "language": "de",
+              "text": "Die Elemente zwischen dem gemessenen Element und dem Ende, ob sie zählen oder nicht."
+            }
+          ]
+        },
+        {
+          "name": "route",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Route"
+            },
+            {
+              "language": "de",
+              "text": "Weg"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The route in the order passed, from the element measured to the end, as a finding names it."
+            },
+            {
+              "language": "de",
+              "text": "Der Weg in der durchlaufenen Reihenfolge, vom gemessenen Element bis zum Ende, wie ein Befund ihn nennt."
+            }
+          ]
+        },
+        {
+          "name": "count",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Count"
+            },
+            {
+              "language": "de",
+              "text": "Anzahl"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How many counting elements the route passes; not evaluated where `value` sums something else."
+            },
+            {
+              "language": "de",
+              "text": "Wie viele zählende Elemente der Weg durchläuft; nicht ausgewertet, wo `value` etwas anderes summiert."
+            }
+          ]
+        },
+        {
+          "name": "sum",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Sum"
+            },
+            {
+              "language": "de",
+              "text": "Summe"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The sum of a plain number `value`; not evaluated for any other."
+            },
+            {
+              "language": "de",
+              "text": "Die Summe einer reinen Zahl `value`; nicht ausgewertet für jede andere."
+            }
+          ]
+        },
+        {
+          "name": "length",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Length"
+            },
+            {
+              "language": "de",
+              "text": "Länge"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The sum of a length `value`; not evaluated for any other."
+            },
+            {
+              "language": "de",
+              "text": "Die Summe einer Länge `value`; nicht ausgewertet für jede andere."
+            }
+          ]
+        },
+        {
+          "name": "volume",
+          "kind": {
+            "type": "number",
+            "dimension": "volume"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Volume"
+            },
+            {
+              "language": "de",
+              "text": "Volumen"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The sum of a volume `value`; not evaluated for any other."
+            },
+            {
+              "language": "de",
+              "text": "Die Summe eines Volumens `value`; nicht ausgewertet für jede andere."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "physical"
       ],
       "available": true
     },

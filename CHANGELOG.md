@@ -23,6 +23,11 @@ All notable changes are documented here. This project follows Semantic Versionin
   space's floor whose clear height lies in a band, so living area under a sloped
   roof, full storeys and habitable attic rooms can be checked. Of a tessellated
   space it is an interval; a body that is not closed is not evaluated (#590).
+- `network_volume`, `network_length`, `network_sum` and `network_count` measure
+  along one route through a distribution network, such as the water between a
+  heater and the farthest tap, and `network_routes` lists the routes. Undecided
+  flow directions widen the value; a mesh with too many routes is not evaluated
+  (#592).
 
 ### Fixed
 

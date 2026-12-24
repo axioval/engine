@@ -460,6 +460,71 @@ read on a fixture, the least fall of every pipe downstream of it. A pipe
 whose fall is not evaluated leaves the least fall not evaluated with its
 reason.
 
+### Along one route
+
+An aggregate over `axioval:derived.flow:forward+` adds every branch together.
+Some rules ask about one route: the water between the heater and the farthest
+tap, the longest run from a fixture to the stack, the fittings between a fan and
+an outlet. `network_volume`, `network_length` and `network_sum` (a plain number)
+are the greatest sum of `value` along one route from the element measured to an
+element `to` names, `network_count` the greatest number of elements passed.
+
+- `direction` is `downstream` unless `upstream` or `either` is stated, and
+  `measure=least` asks for the least sum instead.
+- `elements` says which elements on the way count, such as the pipes; the others
+  add nothing. Neither the element measured nor the end counts.
+- A route passes no element twice. It may pass one end on its way to another.
+- Where no end is reached the value is `null`, not zero.
+
+At most three litres between a heater and any tap, each pipe's content computed
+from its bore and length as a value of the ruleset:
+
+```json
+{"values": {"water": {
+   "name": {"default": "Water content", "translations": {}},
+   "expression": {"kind": "multiply",
+     "left": {"kind": "literal", "value": {"type": "number", "value": 0.7853981633974483}},
+     "right": {"kind": "multiply",
+       "left": {"kind": "power",
+                "base": {"kind": "property", "propertySet": "ex:pipe", "property": "ex:bore"},
+                "exponent": {"kind": "literal", "value": {"type": "integer", "value": 2}}},
+       "right": {"kind": "property", "propertySet": "ex:pipe", "property": "ex:length"}}}}}}
+```
+
+```json
+{"kind": "compare", "operator": "lessThanOrEquals",
+ "left": {"kind": "property", "propertySet": "axioval:measured",
+          "property": "network_volume;to=IfcSanitaryTerminal;elements=IfcPipeSegment;value=axioval:value/water"},
+ "right": {"kind": "literal", "value": {"type": "quantity", "value": 3, "unit": "l"}}}
+```
+
+Nothing is guessed:
+
+- A connection of undecided direction, or one on a cycle of flow, may be on a
+  route or not. The value is then an interval holding both, and not evaluated
+  where that leaves open whether any end is reached. `either` needs no
+  direction.
+- An element that may lie on a route and whose value is missing or cannot be
+  read leaves the sum not evaluated, naming the element. One off every route
+  changes nothing.
+- A network of trees and of rings joined at single elements is measured whatever
+  its size. In a mesh, the greatest sum has to try every route: past
+  `ROUTE_BOUND` (200 000) steps it is not evaluated and names the loops. The
+  least sum of values that are not negative has no such bound.
+
+The list `network_routes`, with the same parameters, has one member per end that
+may be reached: `end`, the `elements` between, the `route` in words, and the sum
+as `count`, `sum`, `length` or `volume`. An `argmax` over it relates the farthest
+end and the elements on the way, so a viewer shows the route:
+
+```json
+{"kind": "argmax",
+ "over": {"kind": "measured",
+          "name": "network_routes;to=IfcSanitaryTerminal;elements=IfcPipeSegment;value=ex:pipe/ex:length"},
+ "by": {"kind": "property", "propertySet": "axioval:member", "property": "length"},
+ "value": {"kind": "property", "propertySet": "axioval:member", "property": "length"}}
+```
+
 ## Measured values
 
 The set `axioval:measured` (`axioval_ir::MEASURED_SET`) holds values the
@@ -558,6 +623,7 @@ ignoring ASCII case):
 | `body_extent;axis=right\|forward\|up` | the body's depth along one of its own placement axes, as `body-extent` measures it | built in, over `ObjectFrameService`, `VerticalExtentService` |
 | `body_position;axis=right\|forward\|up;end=low\|high` | where the body begins or ends along one of its own placement axes, from the origin of the coordinates along it | built in, over `ObjectFrameService`, `VerticalExtentService` |
 | `triangle_count` | how many triangles the host's mesh of the body holds | built in, over `TriangleCountService` |
+| `network_volume;to=<objects>;value=<set/name>[;direction=downstream\|upstream\|either][;measure=greatest\|least][;elements=<objects>]`, `network_length`, `network_sum`, and `network_count` without `value` | the greatest or least sum along one route through the distribution network (see [Along one route](#along-one-route)) | built in, over `FlowGraphs` and property resolution |
 | `fall_in_flow` | how far a run falls in flow direction per metre of plan length, from its inlet port to its outlet port (see [Distribution networks](#distribution-networks)) | built in, over `FlowGraphs` and `ObjectFrameService` |
 | `coordinate_shift;of=world\|site\|map`, `coordinate_turn;of=world\|site\|north\|map`, `map_scale_change`, `map_target_change`, `map_conversion[;of=own\|reference]` `[;reference=<discipline>]` | of a source: how its coordinate system departs from the reference source's | built in, over `CoordinateSystemService` |
 | `coordinate_reference[;reference=<discipline>]` | of the project: how many sources are compared with the reference source, which it cites | built in, over `SourceDisciplines` |
@@ -711,7 +777,7 @@ objects it is defined for (`MeasuredDescriptor::defined_for`, a
 | spaces | `clear_height`, `floor_area_by_height`, `space_*`, `boundary_*`, `cap_coverage`, `duplicate_count`, `intersection_count`, `shelf_*`, `travel_distance` |
 | storeys | `level_height`, `largest_unallocated_region`, `unallocated_share` |
 | spatial elements | `level_index`, `level_elevation` and `height_above_ground` of the object itself; with a `path` to its level, any object |
-| physical elements | `headroom`, `clearance_below`, `middle_face_area`, `opening_area`, `opening_count`, `setback_*`, `fall_in_flow` |
+| physical elements | `headroom`, `clearance_below`, `middle_face_area`, `opening_area`, `opening_count`, `setback_*`, `fall_in_flow`, `network_*` |
 | physical elements and openings | `light_*`, `opening_section_area` |
 | doors and windows | `leaf_count`, `leaf_width`, `hinged_leaves`, `swing_area`, `swings_into`; openings too: `door_clear_width`, `door_clear_height`, `threshold_step` |
 | stairs, their flights and slabs | `flight_rise`, `flight_width`, `end_width`, `stair_rise`, `walking_line_turns`, `landing_clear_width`, `missing_tactile_strips` |
@@ -1611,6 +1677,7 @@ sites that cite a value exact:
 | `undecided_count` | always: counted over the selection | nothing |
 | `cover` | the face distances are (a host is exact or refused; a tessellated body's are not) | the body's chord deviation |
 | `height_above_surface` | always: the proximity service refuses tessellated bodies | the clipping's rounding, sixteen ulps of the largest coordinate |
+| `network_volume`, `network_length`, `network_sum`, `network_count` | every connection on a way to an end has a decided direction, every end and counting element is decided, and every value read is exact | the sums' rounding, outward |
 | `fall_in_flow` | always: the object-frame service refuses inexact placements | the arithmetic's rounding, eight ulps of the quotient outward |
 | `undrained_area`, `drainage_path` | the surface and every outlet are exact, every face's fate is decided and every outlet selected surely; the path also needs its bounds to meet | the areas' sums rounded outward; a flow within 1e-12 of an edge's direction runs along it |
 | `envelope_area`, `envelope_volume`, `compactness` | every face is of its element's exact shape, wholly outside and surely in the direction asked, and the selection decides every element | the sums and the quotient rounded outward; the enclosed volume by its rounding and a nanometre's seam along every edge |

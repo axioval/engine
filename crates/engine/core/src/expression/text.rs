@@ -19,8 +19,9 @@
 //! A number takes the unit written right after it (`42.5 EUR/m²`, `10 m2`).
 //! A name (`area`, `profile_width`) reads the column or parameter of that
 //! name. The functions are `min`, `max` (two values or more), `abs`,
-//! `sqrt`, `floor` and `ceil` (with an optional step), `round(value,
-//! step)`, `if(condition, then, else)` and `coalesce(...)`. Text parses into the expression tree; it
+//! `sqrt`, `power(base, exponent)`, `exp`, `ln`, `log10`, `floor` and `ceil`
+//! (with an optional step), `round(value, step)`, `if(condition, then, else)`
+//! and `coalesce(...)`. Text parses into the expression tree; it
 //! never runs as code.
 
 use axioval_ir::contract::{
@@ -446,13 +447,24 @@ impl Parser<'_> {
                 operands: arguments,
                 label,
             },
-            "abs" | "sqrt" => {
+            "abs" | "sqrt" | "exp" | "ln" | "log10" => {
                 count(1)?;
                 let operand = boxed(arguments.remove(0));
-                if name == "abs" {
-                    Expression::Abs { operand, label }
-                } else {
-                    Expression::Sqrt { operand, label }
+                match name {
+                    "abs" => Expression::Abs { operand, label },
+                    "sqrt" => Expression::Sqrt { operand, label },
+                    "exp" => Expression::Exp { operand, label },
+                    "ln" => Expression::Ln { operand, label },
+                    _ => Expression::Log10 { operand, label },
+                }
+            }
+            "power" => {
+                count(2)?;
+                let exponent = boxed(arguments.remove(1));
+                Expression::Power {
+                    base: boxed(arguments.remove(0)),
+                    exponent,
+                    label,
                 }
             }
             "floor" | "ceil" => {

@@ -4,6 +4,14 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+### Added
+
+- Expressions compute powers and logarithms: `power(base, exponent)`, `exp`,
+  `ln` and `log10`, in the tree and in the text form. Results are intervals
+  that hold the exact value and are the same on every platform. A quantity is
+  raised to a literal exponent that leaves whole unit exponents; a logarithm of
+  what may be zero or below is not evaluated (#587).
+
 ## [0.11.0] - 2026-12-23
 
 More of a real model is decided, clashes that were missed are found, and a

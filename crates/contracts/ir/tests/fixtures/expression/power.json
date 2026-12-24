@@ -1,0 +1,18 @@
+{
+  "kind": "power",
+  "base": {
+    "kind": "literal",
+    "value": {
+      "type": "quantity",
+      "value": 3.0,
+      "unit": "m"
+    }
+  },
+  "exponent": {
+    "kind": "literal",
+    "value": {
+      "type": "number",
+      "value": 2.0
+    }
+  }
+}

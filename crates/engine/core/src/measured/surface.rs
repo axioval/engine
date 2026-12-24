@@ -56,7 +56,10 @@ impl PlanDirection {
 
 fn failure(error: IntervalFailure) -> String {
     match error {
-        IntervalFailure::ZeroDivisor | IntervalFailure::Domain => {
+        IntervalFailure::ZeroDivisor
+        | IntervalFailure::Domain
+        | IntervalFailure::LogarithmNotPositive
+        | IntervalFailure::NegativeBase => {
             "the face stands vertical somewhere, so it has no gradient there".into()
         }
         IntervalFailure::Overflow => "the measurement is not finite".into(),

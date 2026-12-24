@@ -228,9 +228,12 @@ pub(crate) fn reason_of(why: &NotEvaluated) -> NotEvaluatedReason {
         | Reason::UndecidedMembers(_)
         | Reason::UndecidedExtreme(_)
         | Reason::UndecidedOrder(..) => NotEvaluatedReason::IncompleteEvidence,
-        Reason::Mismatch(_) | Reason::Domain | Reason::ZeroDivisor | Reason::Overflow => {
-            NotEvaluatedReason::InvalidEvidence
-        }
+        Reason::Mismatch(_)
+        | Reason::Domain
+        | Reason::LogarithmNotPositive
+        | Reason::NegativeBase
+        | Reason::ZeroDivisor
+        | Reason::Overflow => NotEvaluatedReason::InvalidEvidence,
         Reason::InvalidPattern(_) => NotEvaluatedReason::InvalidDeclaration,
         Reason::BudgetExhausted => NotEvaluatedReason::ResourceLimit,
     }

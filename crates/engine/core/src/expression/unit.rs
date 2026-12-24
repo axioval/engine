@@ -176,6 +176,57 @@ impl Unit {
         })
     }
 
+    /// The unit of a value of this unit raised to the literal `exponent`;
+    /// a plain number keeps none whatever the exponent.
+    ///
+    /// # Errors
+    ///
+    /// A quantity raised to no literal (`None`) or to one that leaves no
+    /// whole unit exponents, or a value no product takes.
+    pub(crate) fn raised(&self, exponent: Option<f64>) -> Result<Self, String> {
+        if self.is_plain() {
+            return Ok(Self::NONE.marked_with(self));
+        }
+        self.scaled()?;
+        let Some(exponent) = exponent else {
+            return Err(message!(
+                "a value in {self} is raised only to a constant exponent",
+                self
+            ));
+        };
+        let whole = |own: i8| {
+            let product = f64::from(own) * exponent;
+            // Whole as computed and exactly, not only to the double.
+            #[allow(clippy::cast_possible_truncation)]
+            let raised = (product.fract() == 0.0
+                && f64::from(own).mul_add(exponent, -product) == 0.0
+                && product.abs() <= f64::from(i8::MAX))
+            .then_some(product as i8);
+            raised.ok_or_else(|| {
+                message!(
+                    "{self} raised to {exponent} leaves no whole unit exponents",
+                    self,
+                    exponent
+                )
+            })
+        };
+        let mut exponents = self.exponents;
+        for own in &mut exponents {
+            *own = whole(*own)?;
+        }
+        let currency = match self.currency {
+            Some((code, own)) => Some((code, whole(own)?)).filter(|(_, raised)| *raised != 0),
+            None => None,
+        };
+        Ok(Self {
+            exponents,
+            currency,
+            level: false,
+            reading: Reading::Stated,
+            measured: self.measured,
+        })
+    }
+
     /// The unit of `dimension`, or of a plain number.
     pub fn of(dimension: Option<QuantityDimension>) -> Self {
         if dimension == Some(QuantityDimension::Level) {

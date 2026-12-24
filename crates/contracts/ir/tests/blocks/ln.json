@@ -1,0 +1,28 @@
+{
+  "expression": {
+    "kind": "ln",
+    "operand": {
+      "kind": "literal",
+      "value": {
+        "type": "number",
+        "value": 2.0
+      }
+    }
+  },
+  "blocks": {
+    "type": "expression.ln",
+    "inputs": {
+      "operand": {
+        "block": {
+          "type": "expression.literal",
+          "fields": {
+            "value": {
+              "type": "number",
+              "value": 2.0
+            }
+          }
+        }
+      }
+    }
+  }
+}

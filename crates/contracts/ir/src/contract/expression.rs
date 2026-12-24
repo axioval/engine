@@ -361,6 +361,33 @@ pub enum Expression {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         label: Option<String>,
     },
+    /// `base` raised to `exponent`, a plain number. A base with a unit
+    /// takes a literal exponent that leaves whole unit exponents: the
+    /// square of a length, or an area to the power 0.5.
+    Power {
+        base: Box<Expression>,
+        exponent: Box<Expression>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        label: Option<String>,
+    },
+    /// Euler's number raised to a plain number.
+    Exp {
+        operand: Box<Expression>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        label: Option<String>,
+    },
+    /// The natural logarithm of a plain number.
+    Ln {
+        operand: Box<Expression>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        label: Option<String>,
+    },
+    /// The logarithm to base 10 of a plain number.
+    Log10 {
+        operand: Box<Expression>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        label: Option<String>,
+    },
     /// The sine of a plane angle.
     Sin {
         operand: Box<Expression>,
@@ -720,7 +747,7 @@ pub enum ExpressionError {
 
 impl Expression {
     /// Every node `kind`, in declaration order.
-    pub const KINDS: [&'static str; 56] = [
+    pub const KINDS: [&'static str; 60] = [
         "literal",
         "null",
         "property",
@@ -756,6 +783,10 @@ impl Expression {
         "floor",
         "ceil",
         "sqrt",
+        "power",
+        "exp",
+        "ln",
+        "log10",
         "sin",
         "cos",
         "tan",
@@ -818,6 +849,10 @@ impl Expression {
             Self::Floor { .. } => "floor",
             Self::Ceil { .. } => "ceil",
             Self::Sqrt { .. } => "sqrt",
+            Self::Power { .. } => "power",
+            Self::Exp { .. } => "exp",
+            Self::Ln { .. } => "ln",
+            Self::Log10 { .. } => "log10",
             Self::Sin { .. } => "sin",
             Self::Cos { .. } => "cos",
             Self::Tan { .. } => "tan",
@@ -881,6 +916,10 @@ impl Expression {
             | Self::Floor { label, .. }
             | Self::Ceil { label, .. }
             | Self::Sqrt { label, .. }
+            | Self::Power { label, .. }
+            | Self::Exp { label, .. }
+            | Self::Ln { label, .. }
+            | Self::Log10 { label, .. }
             | Self::Sin { label, .. }
             | Self::Cos { label, .. }
             | Self::Tan { label, .. }
@@ -936,6 +975,9 @@ impl Expression {
             | Self::Negate { operand, .. }
             | Self::Abs { operand, .. }
             | Self::Sqrt { operand, .. }
+            | Self::Exp { operand, .. }
+            | Self::Ln { operand, .. }
+            | Self::Log10 { operand, .. }
             | Self::Sin { operand, .. }
             | Self::Cos { operand, .. }
             | Self::Tan { operand, .. }
@@ -994,6 +1036,7 @@ impl Expression {
                 .chain(value.as_deref())
                 .collect(),
             Self::Atan2 { y, x, .. } => vec![y, x],
+            Self::Power { base, exponent, .. } => vec![base, exponent],
         }
     }
 
@@ -1138,6 +1181,9 @@ impl Expression {
             | Self::Negate { operand, .. }
             | Self::Abs { operand, .. }
             | Self::Sqrt { operand, .. }
+            | Self::Exp { operand, .. }
+            | Self::Ln { operand, .. }
+            | Self::Log10 { operand, .. }
             | Self::Sin { operand, .. }
             | Self::Cos { operand, .. }
             | Self::Tan { operand, .. }
@@ -1173,6 +1219,11 @@ impl Expression {
             }
             | Self::Atan2 {
                 y: left, x: right, ..
+            }
+            | Self::Power {
+                base: left,
+                exponent: right,
+                ..
             } => {
                 left.rename_rules(rename);
                 right.rename_rules(rename);

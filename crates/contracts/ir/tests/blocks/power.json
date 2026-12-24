@@ -1,0 +1,48 @@
+{
+  "expression": {
+    "kind": "power",
+    "base": {
+      "kind": "literal",
+      "value": {
+        "type": "quantity",
+        "value": 3.0,
+        "unit": "m"
+      }
+    },
+    "exponent": {
+      "kind": "literal",
+      "value": {
+        "type": "number",
+        "value": 2.0
+      }
+    }
+  },
+  "blocks": {
+    "type": "expression.power",
+    "inputs": {
+      "base": {
+        "block": {
+          "type": "expression.literal",
+          "fields": {
+            "value": {
+              "type": "quantity",
+              "unit": "m",
+              "value": 3.0
+            }
+          }
+        }
+      },
+      "exponent": {
+        "block": {
+          "type": "expression.literal",
+          "fields": {
+            "value": {
+              "type": "number",
+              "value": 2.0
+            }
+          }
+        }
+      }
+    }
+  }
+}

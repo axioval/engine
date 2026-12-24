@@ -1090,6 +1090,25 @@ impl<'e> Checker<'e> {
                 ),
                 other => other,
             },
+            Expression::Power { base, exponent, .. } => {
+                let found = self.numeric(base, &child("base"))?;
+                self.plain(exponent, &child("exponent"))?;
+                scaled(&found).map_err(here)?;
+                match found {
+                    Type::Integer => Type::NUMBER,
+                    Type::Number(unit) if !unit.is_plain() => Type::Number(
+                        unit.raised(literal_exponent(exponent))
+                            .map_err(|why| here(TypeErrorKind::Undefined(why)))?,
+                    ),
+                    other => other,
+                }
+            }
+            Expression::Exp { operand, .. }
+            | Expression::Ln { operand, .. }
+            | Expression::Log10 { operand, .. } => {
+                self.plain(operand, &child("operand"))?;
+                Type::NUMBER
+            }
             Expression::Sin { operand, .. }
             | Expression::Cos { operand, .. }
             | Expression::Tan { operand, .. } => {
@@ -1108,16 +1127,7 @@ impl<'e> Checker<'e> {
                 if *from == SlopeForm::Angle {
                     self.angle(operand, &child("operand"))?;
                 } else {
-                    let found = self.numeric(operand, &child("operand"))?;
-                    if found.unit().is_some_and(|unit| !unit.is_plain()) {
-                        return Err(TypeError {
-                            path: child("operand"),
-                            kind: TypeErrorKind::Expected {
-                                expected: Type::NUMBER,
-                                found,
-                            },
-                        });
-                    }
+                    self.plain(operand, &child("operand"))?;
                 }
                 if *to == SlopeForm::Angle {
                     Type::Number(Unit::RADIAN)
@@ -1220,6 +1230,21 @@ impl<'e> Checker<'e> {
         }
     }
 
+    /// A number without a unit, or one known only when read.
+    fn plain(&self, expression: &Expression, path: &str) -> Result<Type, TypeError> {
+        let found = self.numeric(expression, path)?;
+        if found.unit().is_some_and(|unit| !unit.is_plain()) {
+            return Err(TypeError {
+                path: path.to_owned(),
+                kind: TypeErrorKind::Expected {
+                    expected: Type::NUMBER,
+                    found,
+                },
+            });
+        }
+        Ok(found)
+    }
+
     fn text(&self, expression: &Expression, path: &str) -> Result<(), TypeError> {
         let found = self.check(expression, path)?;
         if found.is_textual() {
@@ -1241,6 +1266,25 @@ impl<'e> Checker<'e> {
                 kind: TypeErrorKind::NotAngle(other),
             }),
         }
+    }
+}
+
+/// The number an exponent states as a literal, or as a negated one, as the
+/// text form writes `-2`; `None` for any other expression.
+pub(super) fn literal_exponent(exponent: &Expression) -> Option<f64> {
+    match exponent {
+        Expression::Literal {
+            value: ScalarValue::Number { value },
+            ..
+        } => Some(*value),
+        // One past 2^53 leaves no unit exponent either way.
+        #[allow(clippy::cast_precision_loss)]
+        Expression::Literal {
+            value: ScalarValue::Integer { value },
+            ..
+        } => Some(*value as f64),
+        Expression::Negate { operand, .. } => literal_exponent(operand).map(|value| -value),
+        _ => None,
     }
 }
 

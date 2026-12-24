@@ -1,0 +1,10 @@
+{
+  "kind": "log10",
+  "operand": {
+    "kind": "literal",
+    "value": {
+      "type": "number",
+      "value": 1000.0
+    }
+  }
+}

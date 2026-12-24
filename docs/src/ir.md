@@ -237,6 +237,8 @@ Every node may carry a `label`, which findings name in place of the node's rende
 | `coalesce` | `operands` | the first operand that is not `null` |
 | `add`, `subtract`, `multiply`, `divide` | `left`, `right` | arithmetic |
 | `negate`, `abs`, `sqrt` | `operand` | unary arithmetic |
+| `power` | `base`, `exponent` | the base raised to a plain number; a base with a unit takes a literal exponent |
+| `exp`, `ln`, `log10` | `operand` | exponential and logarithms of a plain number |
 | `floor`, `ceil` | `operand`, `step`? | rounded down or up: to a whole number, or to a multiple of `step` of the operand's unit, interval bounds outward |
 | `min`, `max` | `operands` | the least or greatest operand |
 | `round` | `operand`, `step` | the nearest multiple of `step` |

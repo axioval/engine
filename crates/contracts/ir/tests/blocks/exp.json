@@ -1,0 +1,28 @@
+{
+  "expression": {
+    "kind": "exp",
+    "operand": {
+      "kind": "literal",
+      "value": {
+        "type": "number",
+        "value": 0.5
+      }
+    }
+  },
+  "blocks": {
+    "type": "expression.exp",
+    "inputs": {
+      "operand": {
+        "block": {
+          "type": "expression.literal",
+          "fields": {
+            "value": {
+              "type": "number",
+              "value": 0.5
+            }
+          }
+        }
+      }
+    }
+  }
+}

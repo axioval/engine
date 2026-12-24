@@ -1341,7 +1341,7 @@ fn any_tree(random: &mut Random, depth: u32) -> serde_json::Value {
         "matches",
         "contains",
     ];
-    match random.below(22) {
+    match random.below(26) {
         0 => json!({"kind": "and", "operands": [a, b]}),
         1 => json!({"kind": "or", "operands": [a, b, c]}),
         2 => json!({"kind": "not", "operand": a}),
@@ -1365,6 +1365,10 @@ fn any_tree(random: &mut Random, depth: u32) -> serde_json::Value {
         18 => json!({"kind": "concat", "operands": [a, b]}),
         19 => json!({"kind": "length", "operand": a}),
         20 => json!({"kind": "isDefined", "operand": a}),
+        21 => json!({"kind": "power", "base": a, "exponent": b}),
+        22 => json!({"kind": "exp", "operand": a}),
+        23 => json!({"kind": "ln", "operand": a}),
+        24 => json!({"kind": "log10", "operand": a}),
         _ => json!({"kind": "xor", "left": a, "right": b}),
     }
 }
@@ -1407,6 +1411,7 @@ fn fuzzing_text_never_panics() {
     let pieces = [
         "area", " ", "+", "-", "×", "÷", "(", ")", ",", "2", "3.5", " m", " EUR/m²", "e", "min",
         "max", "if", "and", "or", "not", "==", "<=", "\"", "office", "≥", "round", "^", "²", "·",
+        "power", "ln",
     ];
     let mut random = Random(0x7E87);
     let mut parsed = 0;
@@ -1831,4 +1836,250 @@ fn a_celsius_literal_is_never_taken_for_a_difference() {
             "{refused}: {why:?}"
         );
     }
+}
+
+/// Powers, exponentials and logarithms (#587).
+#[test]
+#[allow(clippy::too_many_lines)] // One table of cases.
+fn powers_and_logarithms_take_the_units_they_define() {
+    use axioval_engine::expression::parse_text;
+    let quantity = |value: f64, unit: &str| json!({"kind": "literal", "value": {"type": "quantity", "value": value, "unit": unit}});
+    let number =
+        |value: f64| json!({"kind": "literal", "value": {"type": "number", "value": value}});
+    let power = |base: serde_json::Value, exponent: serde_json::Value| json!({"kind": "power", "base": base, "exponent": exponent});
+    let run = |value: serde_json::Value| {
+        evaluate(&expression(value), "v", &mut Context::default()).outcome
+    };
+    let metres = |value: f64, dimension: QuantityDimension| {
+        Ok(Value::quantity(Interval::point(value), dimension))
+    };
+    assert_eq!(
+        run(power(quantity(3.0, "m"), number(2.0))),
+        metres(9.0, QuantityDimension::Area)
+    );
+    assert_eq!(
+        run(power(quantity(16.0, "m²"), number(1.5))),
+        metres(64.0, QuantityDimension::Volume)
+    );
+    let minus = |value: f64| json!({"kind": "negate", "operand": number(value)});
+    assert_eq!(
+        run(power(quantity(4.0, "m²"), minus(0.5))),
+        run(json!({"kind": "divide", "left": number(1.0), "right": quantity(2.0, "m")}))
+    );
+    assert_eq!(
+        run(power(number(-2.0), number(3.0))),
+        Ok(Value::number(-8.0))
+    );
+    for (kind, operand, value) in [("exp", 0.0, 1.0), ("ln", 1.0, 0.0), ("log10", 1000.0, 3.0)] {
+        assert_eq!(
+            run(json!({"kind": kind, "operand": number(operand)})),
+            Ok(Value::number(value))
+        );
+        assert_eq!(
+            run(json!({"kind": kind, "operand": {"kind": "null"}})),
+            Ok(Value::Null)
+        );
+    }
+    assert_eq!(
+        run(power(parameter("unknown"), json!({"kind": "null"}))),
+        Ok(Value::Null)
+    );
+
+    // Each cause has its own reason.
+    for (value, reason) in [
+        (
+            json!({"kind": "ln", "operand": number(0.0)}),
+            Reason::LogarithmNotPositive,
+        ),
+        (
+            json!({"kind": "log10", "operand": number(-1.0)}),
+            Reason::LogarithmNotPositive,
+        ),
+        (power(number(-1.0), number(0.5)), Reason::NegativeBase),
+        (power(number(0.0), number(-2.0)), Reason::ZeroDivisor),
+        (
+            json!({"kind": "exp", "operand": number(1000.0)}),
+            Reason::Overflow,
+        ),
+    ] {
+        assert_eq!(run(value).unwrap_err().reason, reason);
+    }
+
+    // The type checker's units, and what it refuses.
+    let typed = |value: serde_json::Value| check(&expression(value), "requirement", &Environment);
+    assert_eq!(
+        typed(power(property("Height"), number(2.0))),
+        Ok(Type::Number(Unit::of(Some(QuantityDimension::Area))))
+    );
+    assert_eq!(
+        typed(power(number(2.0), property("Load"))),
+        Ok(Type::NUMBER)
+    );
+    assert_eq!(typed(power(property("Load"), number(2.0))), Ok(Type::Any));
+    for (value, path, kind, words) in [
+        (
+            power(property("Height"), number(0.5)),
+            "requirement",
+            "Undefined",
+            "no whole unit exponents",
+        ),
+        // The double nearest a third leaves no whole exponent of m³.
+        (
+            power(quantity(8.0, "m³"), number(1.0 / 3.0)),
+            "requirement",
+            "Undefined",
+            "no whole unit exponents",
+        ),
+        (
+            power(property("Height"), number(200.0)),
+            "requirement",
+            "Undefined",
+            "no whole unit exponents",
+        ),
+        (
+            power(property("Height"), property("Load")),
+            "requirement",
+            "Undefined",
+            "constant exponent",
+        ),
+        (
+            power(quantity(50.0, "dB"), number(2.0)),
+            "requirement",
+            "Undefined",
+            "logarithmic",
+        ),
+        (
+            power(quantity(20.0, "°C"), number(2.0)),
+            "requirement",
+            "Undefined",
+            "°C",
+        ),
+        (
+            power(number(2.0), property("Height")),
+            "requirement.power.exponent",
+            "Expected",
+            "a quantity in m",
+        ),
+        (
+            json!({"kind": "exp", "operand": property("Height")}),
+            "requirement.exp.operand",
+            "Expected",
+            "a quantity in m",
+        ),
+        (
+            json!({"kind": "ln", "operand": quantity(50.0, "dB")}),
+            "requirement.ln.operand",
+            "Expected",
+            "dB",
+        ),
+        (
+            json!({"kind": "log10", "operand": property("Class")}),
+            "requirement.log10.operand",
+            "NotNumeric",
+            "text",
+        ),
+    ] {
+        let (found_path, found) = type_error(value.clone());
+        assert_eq!(found_path, path, "{value}");
+        assert!(format!("{found:?}").starts_with(kind), "{value}: {found:?}");
+        assert!(found.to_string().contains(words), "{value}: {found}");
+    }
+
+    // Units known only when read are refused when read.
+    let mut context = Context::default();
+    context.properties.insert("Load".into(), measured(1.0, 1.0));
+    context.parameters.insert("a".into(), Value::number(2.0));
+    for value in [
+        power(property("Load"), number(0.5)),
+        power(property("Load"), parameter("a")),
+        power(number(2.0), property("Load")),
+        json!({"kind": "ln", "operand": property("Load")}),
+    ] {
+        let why = evaluate(&expression(value), "v", &mut context)
+            .outcome
+            .unwrap_err();
+        assert!(matches!(why.reason, Reason::Mismatch(_)), "{why}");
+    }
+
+    // The text form.
+    for (text, tree) in [
+        (
+            "power(area, -2)",
+            json!({"kind": "power", "base": parameter("area"),
+            "exponent": {"kind": "negate", "operand": number(2.0)}}),
+        ),
+        (
+            "exp(ln(a) + log10(a))",
+            json!({"kind": "exp", "operand": {"kind": "add",
+            "left": {"kind": "ln", "operand": parameter("a")},
+            "right": {"kind": "log10", "operand": parameter("a")}}}),
+        ),
+    ] {
+        assert_eq!(parse_text(text), Ok(expression(tree)), "{text}");
+    }
+    assert!(parse_text("power(a)").unwrap_err().contains("takes 2"));
+}
+
+/// The rounding a measured operand carries reaches the result, no wider
+/// than it moves it: a value beyond a limit by more never meets it.
+#[test]
+fn powers_carry_the_rounding_of_measured_values() {
+    let number =
+        |value: f64| json!({"kind": "literal", "value": {"type": "number", "value": value}});
+    let limit = |kind: &str, operand: f64| match kind {
+        "square" => operand * operand,
+        "exp" => operand.exp(),
+        "ln" => operand.ln(),
+        _ => operand.log10(),
+    };
+    for kind in ["square", "exp", "ln", "log10"] {
+        let tree = |bound: f64| {
+            let operand = parameter("a");
+            let left = if kind == "square" {
+                json!({"kind": "power", "base": operand, "exponent": number(2.0)})
+            } else {
+                json!({"kind": kind, "operand": operand})
+            };
+            expression(
+                json!({"kind": "compare", "operator": "greaterThanOrEquals", "left": left, "right": number(bound)}),
+            )
+        };
+        let run = |bound: f64, rounding: f64| {
+            let mut context = Context::default();
+            context.parameters.insert(
+                "a".into(),
+                Value::Number {
+                    value: Interval::point(2.0),
+                    unit: Unit::NONE,
+                }
+                .measured_within(Some(rounding)),
+            );
+            evaluate(&tree(bound), "v", &mut context).outcome
+        };
+        // Short of the limit by half its rounding, and by twice it. The
+        // rounding stays far below the share of a value that swamps it.
+        assert_eq!(
+            run(limit(kind, 2.0 + 5e-9), 1e-8),
+            Ok(Value::Boolean(true)),
+            "{kind}"
+        );
+        assert_eq!(
+            run(limit(kind, 2.0 + 2e-8), 1e-8),
+            Ok(Value::Boolean(false)),
+            "{kind}"
+        );
+    }
+    // One the rounding takes to zero has no logarithm.
+    let mut context = Context::default();
+    context
+        .parameters
+        .insert("a".into(), Value::number(1e-7).measured_within(Some(1e-6)));
+    let why = evaluate(
+        &expression(json!({"kind": "ln", "operand": parameter("a")})),
+        "v",
+        &mut context,
+    )
+    .outcome
+    .unwrap_err();
+    assert_eq!(why.reason, Reason::LogarithmNotPositive);
 }

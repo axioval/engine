@@ -324,6 +324,12 @@ const COVERED: &[(&str, &str, &str)] = &[
         "tests/measured_exactness.rs",
         "a_stated_value_cited_approximate_is_refused",
     ),
+    // Documents are stated: the service's evidence must be exact.
+    (
+        "documents",
+        "tests/documents.rs",
+        "documents_cited_approximate_are_refused",
+    ),
     // Material layers are stated: the service's evidence must be exact
     // and reviewable, and the adjacency deciding the inside is.
     (

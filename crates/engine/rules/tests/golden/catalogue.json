@@ -94020,6 +94020,278 @@
       "available": true
     },
     {
+      "name": "approvals",
+      "parameters": [],
+      "services": [
+        "document"
+      ],
+      "exactness": "stated",
+      "notEvaluated": [
+        "a document, an approval or its association with the object or its type is malformed, or the object has several types",
+        "a date is stated and is no calendar date (that date alone)"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Approvals"
+        },
+        {
+          "language": "de",
+          "text": "Genehmigungen"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The approvals the object or its type refers to, as the source states them. The object's own come first; one both refer to is listed once, as the object's."
+        },
+        {
+          "language": "de",
+          "text": "Die Genehmigungen, auf die das Objekt oder sein Typ verweist, wie die Quelle sie angibt. Die eigenen des Objekts stehen zuerst; eine, auf die beide verweisen, steht einmal, als die des Objekts."
+        }
+      ],
+      "fields": [
+        {
+          "name": "citation",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "As cited"
+            },
+            {
+              "language": "de",
+              "text": "Wie zitiert"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its identity in the source and its number or name, as findings name it."
+            },
+            {
+              "language": "de",
+              "text": "Die Identität in der Quelle und Nummer oder Name, wie Befunde sie nennen."
+            }
+          ]
+        },
+        {
+          "name": "identification",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Identification"
+            },
+            {
+              "language": "de",
+              "text": "Kennung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The number or code identifying it; `null` where unstated."
+            },
+            {
+              "language": "de",
+              "text": "Die Nummer oder der Code, der es bezeichnet; `null` ohne Angabe."
+            }
+          ]
+        },
+        {
+          "name": "name",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Name"
+            },
+            {
+              "language": "de",
+              "text": "Name"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its name; `null` where unstated."
+            },
+            {
+              "language": "de",
+              "text": "Der Name; `null` ohne Angabe."
+            }
+          ]
+        },
+        {
+          "name": "description",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Description"
+            },
+            {
+              "language": "de",
+              "text": "Beschreibung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its description; `null` where unstated."
+            },
+            {
+              "language": "de",
+              "text": "Die Beschreibung; `null` ohne Angabe."
+            }
+          ]
+        },
+        {
+          "name": "status",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Status"
+            },
+            {
+              "language": "de",
+              "text": "Status"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its status in the source's own term, such as `FINAL`; `null` where unstated."
+            },
+            {
+              "language": "de",
+              "text": "Der Status mit dem Begriff der Quelle, etwa `FINAL`; `null` ohne Angabe."
+            }
+          ]
+        },
+        {
+          "name": "level",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Level"
+            },
+            {
+              "language": "de",
+              "text": "Stufe"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The level it was given at; `null` where unstated."
+            },
+            {
+              "language": "de",
+              "text": "Die Stufe, auf der sie erteilt wurde; `null` ohne Angabe."
+            }
+          ]
+        },
+        {
+          "name": "qualifier",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Qualifier"
+            },
+            {
+              "language": "de",
+              "text": "Einschränkung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "What qualifies it, such as a condition; `null` where unstated."
+            },
+            {
+              "language": "de",
+              "text": "Was sie einschränkt, etwa eine Auflage; `null` ohne Angabe."
+            }
+          ]
+        },
+        {
+          "name": "approved_on",
+          "kind": {
+            "type": "date"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Approved on"
+            },
+            {
+              "language": "de",
+              "text": "Erteilt am"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The day it was given; `null` where unstated."
+            },
+            {
+              "language": "de",
+              "text": "Der Tag, an dem sie erteilt wurde; `null` ohne Angabe."
+            }
+          ]
+        },
+        {
+          "name": "from_type",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "From the type"
+            },
+            {
+              "language": "de",
+              "text": "Vom Typ"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether the object's type refers to it, not the object itself."
+            },
+            {
+              "language": "de",
+              "text": "Ob der Typ des Objekts darauf verweist, nicht das Objekt selbst."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "any"
+      ],
+      "available": true
+    },
+    {
       "name": "axes_within",
       "parameters": [
         {
@@ -104517,6 +104789,356 @@
       ],
       "definedFor": [
         "body"
+      ],
+      "available": true
+    },
+    {
+      "name": "documents",
+      "parameters": [],
+      "services": [
+        "document"
+      ],
+      "exactness": "stated",
+      "notEvaluated": [
+        "a document, an approval or its association with the object or its type is malformed, or the object has several types",
+        "a date is stated and is no calendar date (that date alone)"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Documents"
+        },
+        {
+          "language": "de",
+          "text": "Dokumente"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The documents the object or its type refers to, as the source states them, such as a manual, a certificate or a test report. The object's own come first; one both refer to is listed once, as the object's. No document is opened."
+        },
+        {
+          "language": "de",
+          "text": "Die Dokumente, auf die das Objekt oder sein Typ verweist, wie die Quelle sie angibt, etwa eine Anleitung, ein Zertifikat oder ein Prüfbericht. Die eigenen des Objekts stehen zuerst; eines, auf das beide verweisen, steht einmal, als das des Objekts. Kein Dokument wird geöffnet."
+        }
+      ],
+      "fields": [
+        {
+          "name": "citation",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "As cited"
+            },
+            {
+              "language": "de",
+              "text": "Wie zitiert"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its identity in the source and its number or name, as findings name it."
+            },
+            {
+              "language": "de",
+              "text": "Die Identität in der Quelle und Nummer oder Name, wie Befunde es nennen."
+            }
+          ]
+        },
+        {
+          "name": "identification",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Identification"
+            },
+            {
+              "language": "de",
+              "text": "Kennung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The number or code identifying it; `null` where unstated."
+            },
+            {
+              "language": "de",
+              "text": "Die Nummer oder der Code, der es bezeichnet; `null` ohne Angabe."
+            }
+          ]
+        },
+        {
+          "name": "name",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Name"
+            },
+            {
+              "language": "de",
+              "text": "Name"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its name; `null` where unstated."
+            },
+            {
+              "language": "de",
+              "text": "Der Name; `null` ohne Angabe."
+            }
+          ]
+        },
+        {
+          "name": "description",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Description"
+            },
+            {
+              "language": "de",
+              "text": "Beschreibung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its description; `null` where unstated."
+            },
+            {
+              "language": "de",
+              "text": "Die Beschreibung; `null` ohne Angabe."
+            }
+          ]
+        },
+        {
+          "name": "location",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Location"
+            },
+            {
+              "language": "de",
+              "text": "Ablageort"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Where it lies, such as a URI or a path; `null` where unstated."
+            },
+            {
+              "language": "de",
+              "text": "Wo es liegt, etwa eine URI oder ein Pfad; `null` ohne Angabe."
+            }
+          ]
+        },
+        {
+          "name": "revision",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Revision"
+            },
+            {
+              "language": "de",
+              "text": "Revision"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its revision; `null` where unstated."
+            },
+            {
+              "language": "de",
+              "text": "Die Revision; `null` ohne Angabe."
+            }
+          ]
+        },
+        {
+          "name": "purpose",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Purpose"
+            },
+            {
+              "language": "de",
+              "text": "Zweck"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "What it is for; `null` where unstated."
+            },
+            {
+              "language": "de",
+              "text": "Wozu es dient; `null` ohne Angabe."
+            }
+          ]
+        },
+        {
+          "name": "format",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Format"
+            },
+            {
+              "language": "de",
+              "text": "Format"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its format, such as `application/pdf`; `null` where unstated."
+            },
+            {
+              "language": "de",
+              "text": "Das Format, etwa `application/pdf`; `null` ohne Angabe."
+            }
+          ]
+        },
+        {
+          "name": "status",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Status"
+            },
+            {
+              "language": "de",
+              "text": "Status"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its status in the source's own term, such as `FINAL`; `null` where unstated."
+            },
+            {
+              "language": "de",
+              "text": "Der Status mit dem Begriff der Quelle, etwa `FINAL`; `null` ohne Angabe."
+            }
+          ]
+        },
+        {
+          "name": "valid_from",
+          "kind": {
+            "type": "date"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Valid from"
+            },
+            {
+              "language": "de",
+              "text": "Gültig ab"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The first day it is valid; `null` where unstated."
+            },
+            {
+              "language": "de",
+              "text": "Der erste Tag, an dem es gilt; `null` ohne Angabe."
+            }
+          ]
+        },
+        {
+          "name": "valid_until",
+          "kind": {
+            "type": "date"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Valid until"
+            },
+            {
+              "language": "de",
+              "text": "Gültig bis"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The last day it is valid; `null` where unstated."
+            },
+            {
+              "language": "de",
+              "text": "Der letzte Tag, an dem es gilt; `null` ohne Angabe."
+            }
+          ]
+        },
+        {
+          "name": "from_type",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "From the type"
+            },
+            {
+              "language": "de",
+              "text": "Vom Typ"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether the object's type refers to it, not the object itself."
+            },
+            {
+              "language": "de",
+              "text": "Ob der Typ des Objekts darauf verweist, nicht das Objekt selbst."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "any"
       ],
       "available": true
     },

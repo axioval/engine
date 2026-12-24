@@ -130,6 +130,7 @@
   "a-table": "a table",
   "a-target-has-no-unique-identity-in-the": "a target has no unique identity in the scheme",
   "a-target-needs-a-direction-length-or-height": "a `target` needs a `direction`, `length` or `height`",
+  "a-template-reads-no-dates": "a template reads no dates",
   "a-text-list-takes-one-of-none-of": "a text list takes one_of, none_of, contains, like or matches",
   "a-tolerance-applies-to-a-numeric-target-only": "a tolerance applies to a numeric target only",
   "a-tolerance-applies-to-numbers-only": "a tolerance applies to numbers only",

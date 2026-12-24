@@ -48,6 +48,7 @@ fn field<'m>(member: &'m MeasuredMember, name: &str) -> Field<'m> {
         None => Field::Missing,
         Some(MemberValue::Undecided { why }) => Field::Undecided(why),
         Some(MemberValue::Truth { value, .. }) => Field::Truth(*value),
+        Some(MemberValue::Date { .. }) => Field::Undecided("a template reads no dates"),
         Some(MemberValue::Text { text }) => Field::Text(text),
         Some(MemberValue::Objects { objects }) => Field::Objects(objects),
         Some(MemberValue::Measured(measured)) => match measured.parts().0 {

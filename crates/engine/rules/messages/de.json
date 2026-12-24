@@ -130,6 +130,7 @@
   "a-table": "eine Tabelle",
   "a-target-has-no-unique-identity-in-the": "ein Ziel hat im Schema keine eindeutige Identität",
   "a-target-needs-a-direction-length-or-height": "ein `target` braucht eine `direction`: `length` oder `height`",
+  "a-template-reads-no-dates": "eine Vorlage liest keine Datumsangaben",
   "a-text-list-takes-one-of-none-of": "eine Textliste erfordert one_of, none_of, contains, like oder matches",
   "a-tolerance-applies-to-a-numeric-target-only": "eine Toleranz gilt nur für ein Zahlenziel",
   "a-tolerance-applies-to-numbers-only": "eine Toleranz gilt nur für Zahlen",

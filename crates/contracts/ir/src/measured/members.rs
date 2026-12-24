@@ -20,6 +20,7 @@ use super::{
 use crate::QuantityDimension;
 
 mod clash;
+mod documents;
 mod materials;
 pub(super) mod network;
 mod searches;
@@ -70,6 +71,8 @@ pub enum MemberFieldKind {
     },
     /// A truth.
     Truth,
+    /// A calendar date.
+    Date,
     /// Words naming the member, as messages name it; read as text.
     Text,
     /// Objects the member was measured against or found; read as the text
@@ -723,6 +726,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
         ],
     },
     searches::ALLOCATIONS,
+    documents::APPROVALS,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "axes_within",
@@ -2434,6 +2438,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
         ],
     },
     searches::DISTANCE_ROWS,
+    documents::DOCUMENTS,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "effective_missing",

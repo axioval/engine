@@ -14,7 +14,7 @@ use std::hash::Hash;
 use std::sync::{Arc, Mutex};
 
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
-use axioval_ir::{Evidence, ObjectId, Project, QuantityDimension, SourceId};
+use axioval_ir::{Date, Evidence, ObjectId, Project, QuantityDimension, SourceId};
 
 use crate::derivation::{DerivationStore, Keyed};
 use crate::expression::budget::{self, Cost};
@@ -151,6 +151,13 @@ pub enum MemberValue {
     Truth {
         /// The truth.
         value: bool,
+        /// Where it came from, for its evidence.
+        locator: String,
+    },
+    /// A calendar date, stated exactly.
+    Date {
+        /// The date.
+        value: Date,
         /// Where it came from, for its evidence.
         locator: String,
     },

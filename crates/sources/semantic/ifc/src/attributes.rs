@@ -44,7 +44,7 @@ pub(crate) struct AttributeValue {
 }
 
 /// Type objects assigned to each object, with the assigning relationship.
-type TypeIndex = BTreeMap<EntityId, Vec<(EntityId, EntityId)>>;
+pub(crate) type TypeIndex = BTreeMap<EntityId, Vec<(EntityId, EntityId)>>;
 
 /// Answers attribute requests for one model.
 pub(crate) struct Attributes {
@@ -372,7 +372,7 @@ fn scalar(schema: &Schema, type_name: &str, value: &Value) -> Option<PropertyVal
 }
 
 /// Every `IfcRelDefinesByType` edge, object to (type object, relationship).
-fn index_types(schema: &Schema, model: &Model) -> Result<TypeIndex, String> {
+pub(crate) fn index_types(schema: &Schema, model: &Model) -> Result<TypeIndex, String> {
     let names = schema.attribute_names("IfcRelDefinesByType");
     let slot = |name: &str| {
         names

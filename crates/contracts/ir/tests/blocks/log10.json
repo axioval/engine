@@ -1,0 +1,28 @@
+{
+  "expression": {
+    "kind": "log10",
+    "operand": {
+      "kind": "literal",
+      "value": {
+        "type": "number",
+        "value": 1000.0
+      }
+    }
+  },
+  "blocks": {
+    "type": "expression.log10",
+    "inputs": {
+      "operand": {
+        "block": {
+          "type": "expression.literal",
+          "fields": {
+            "value": {
+              "type": "number",
+              "value": 1000.0
+            }
+          }
+        }
+      }
+    }
+  }
+}

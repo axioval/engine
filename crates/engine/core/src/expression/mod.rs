@@ -5,6 +5,7 @@
 //! runs package code, and every expression terminates.
 mod aggregate;
 pub mod budget;
+mod elementary;
 mod evaluate;
 mod extreme;
 mod interval;

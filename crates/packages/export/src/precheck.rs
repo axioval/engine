@@ -201,6 +201,9 @@ fn operands<'e>(node: &'e Expression, path: &str) -> Vec<(String, &'e Expression
         | Expression::Negate { operand, .. }
         | Expression::Abs { operand, .. }
         | Expression::Sqrt { operand, .. }
+        | Expression::Exp { operand, .. }
+        | Expression::Ln { operand, .. }
+        | Expression::Log10 { operand, .. }
         | Expression::Sin { operand, .. }
         | Expression::Cos { operand, .. }
         | Expression::Tan { operand, .. }
@@ -289,6 +292,10 @@ fn operands<'e>(node: &'e Expression, path: &str) -> Vec<(String, &'e Expression
         Expression::Atan2 { y, x, .. } => {
             vec![(field("y"), y.as_ref()), (field("x"), x.as_ref())]
         }
+        Expression::Power { base, exponent, .. } => vec![
+            (field("base"), base.as_ref()),
+            (field("exponent"), exponent.as_ref()),
+        ],
         Expression::Aggregate { filter, value, .. } => filter
             .iter()
             .flat_map(|filter| filter.expressions())

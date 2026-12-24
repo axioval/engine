@@ -1585,6 +1585,106 @@
         },
         {
           "additionalProperties": false,
+          "description": "`base` raised to `exponent`, a plain number. A base with a unit\ntakes a literal exponent that leaves whole unit exponents: the\nsquare of a length, or an area to the power 0.5.",
+          "properties": {
+            "base": {
+              "$ref": "#/$defs/Expression"
+            },
+            "exponent": {
+              "$ref": "#/$defs/Expression"
+            },
+            "kind": {
+              "const": "power",
+              "type": "string"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "base",
+            "exponent"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Euler's number raised to a plain number.",
+          "properties": {
+            "kind": {
+              "const": "exp",
+              "type": "string"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The natural logarithm of a plain number.",
+          "properties": {
+            "kind": {
+              "const": "ln",
+              "type": "string"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The logarithm to base 10 of a plain number.",
+          "properties": {
+            "kind": {
+              "const": "log10",
+              "type": "string"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "The sine of a plane angle.",
           "properties": {
             "kind": {

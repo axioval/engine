@@ -1,0 +1,10 @@
+{
+  "kind": "ln",
+  "operand": {
+    "kind": "literal",
+    "value": {
+      "type": "number",
+      "value": 2.0
+    }
+  }
+}

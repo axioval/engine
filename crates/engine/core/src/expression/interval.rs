@@ -5,6 +5,8 @@
 //! outward, so the exact value is never lost; an exact operation on points
 //! stays a point.
 
+use super::elementary;
+
 /// A closed interval `[lower, upper]` of a value in coherent units; a point
 /// when both bounds are equal.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -25,6 +27,11 @@ pub enum IntervalFailure {
     /// The operand lies partly or wholly outside the function's domain:
     /// a negative square root, a tangent at a pole, an angle of the origin.
     Domain,
+    /// The operand of a logarithm holds zero or a negative value.
+    LogarithmNotPositive,
+    /// A base holding a negative value has an exponent that is not one whole
+    /// number.
+    NegativeBase,
 }
 
 /// The result of an operation over intervals.
@@ -80,7 +87,7 @@ fn mul_bounds(a: f64, b: f64) -> Interval {
     rounded(product, a.mul_add(b, -product))
 }
 
-fn div_bounds(a: f64, b: f64) -> Interval {
+pub(super) fn div_bounds(a: f64, b: f64) -> Interval {
     let quotient = a / b;
     if !quotient.is_finite() || b == 0.0 {
         return Interval::point(quotient);
@@ -369,6 +376,90 @@ impl Interval {
             lower: bound(self.lower).lower,
             upper: bound(self.upper).upper,
         })
+    }
+
+    /// Euler's number raised to `self`, within one or two units in the last
+    /// place of the exact bounds ([`super::elementary`]).
+    ///
+    /// # Errors
+    ///
+    /// [`IntervalFailure::Overflow`] when a bound is not finite.
+    pub fn exp(self) -> IntervalResult {
+        Self {
+            lower: elementary::exp(self.lower).lower,
+            upper: elementary::exp(self.upper).upper,
+        }
+        .finite()
+    }
+
+    /// The natural logarithm of `self`.
+    ///
+    /// # Errors
+    ///
+    /// [`IntervalFailure::LogarithmNotPositive`] when it holds zero or a
+    /// negative value.
+    pub fn ln(self) -> IntervalResult {
+        self.logarithm(elementary::ln)
+    }
+
+    /// The logarithm of `self` to base 10; exact at the powers of ten a
+    /// double holds exactly (`1` to `1e22`).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::ln`].
+    pub fn log10(self) -> IntervalResult {
+        self.logarithm(elementary::log10)
+    }
+
+    fn logarithm(self, function: fn(f64) -> Self) -> IntervalResult {
+        if self.lower <= 0.0 {
+            return Err(IntervalFailure::LogarithmNotPositive);
+        }
+        // Increasing, so the bounds go to the bounds.
+        Self {
+            lower: function(self.lower).lower,
+            upper: function(self.upper).upper,
+        }
+        .finite()
+    }
+
+    /// `self` raised to `exponent`. Any base to the power 0 is 1, zero
+    /// included. A result a double holds exactly (`3² = 9`, `4^1.5 = 8`)
+    /// stays a point.
+    ///
+    /// # Errors
+    ///
+    /// [`IntervalFailure::NegativeBase`] when `self` holds a negative value
+    /// and `exponent` is not one whole number,
+    /// [`IntervalFailure::ZeroDivisor`] when `self` holds zero and
+    /// `exponent` a negative value, [`IntervalFailure::Overflow`] when a
+    /// bound is not finite.
+    pub fn power(self, exponent: Self) -> IntervalResult {
+        let whole = exponent.is_point() && exponent.lower.fract() == 0.0;
+        if self.lower < 0.0 && !whole {
+            return Err(IntervalFailure::NegativeBase);
+        }
+        if self.contains(0.0) && exponent.lower < 0.0 {
+            return Err(IntervalFailure::ZeroDivisor);
+        }
+        if self.lower >= 0.0 {
+            // x^y is monotone in x at a fixed y and in y at a fixed x, so
+            // its extremes over the box lie at the corners; at x = 0 it is
+            // 1 for y = 0 and 0 above, which the corners hold too.
+            return Self::corners(self, exponent, elementary::power).finite();
+        }
+        if exponent.lower % 2.0 == 0.0 {
+            // The power of the magnitude, 0 included where it holds 0.
+            return Self::corners(self.abs(), exponent, elementary::power).finite();
+        }
+        // An odd power is monotone on each side of zero and, positive,
+        // across it; a negative one never meets zero here.
+        let odd = |bound: f64| {
+            let size = elementary::power(bound.abs(), exponent.lower);
+            if bound < 0.0 { size.negate() } else { size }
+        };
+        odd(self.lower).hull(odd(self.upper)).finite()
     }
 
     /// The sine of an angle in radians.

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.10.0",
+  "schemaVersion": "1.11.0",
   "languages": [
     "en",
     "de"
@@ -125593,6 +125593,185 @@
         {
           "language": "de",
           "text": "Die Quadratwurzel des Operanden; die einer Fläche ist eine Länge."
+        }
+      ]
+    },
+    {
+      "kind": "power",
+      "category": "arithmetic",
+      "fields": [
+        {
+          "name": "base",
+          "kind": {
+            "type": "expression",
+            "accepts": [
+              "integer",
+              "number",
+              "angle"
+            ]
+          },
+          "required": true
+        },
+        {
+          "name": "exponent",
+          "kind": {
+            "type": "expression",
+            "accepts": [
+              "integer",
+              "number",
+              "angle"
+            ]
+          },
+          "required": true
+        }
+      ],
+      "result": {
+        "type": "unitPower"
+      },
+      "label": [
+        {
+          "language": "en",
+          "text": "Power"
+        },
+        {
+          "language": "de",
+          "text": "Potenz"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The base raised to the exponent, a plain number. A base with a unit takes a constant exponent that leaves whole unit exponents: the square of a length is an area."
+        },
+        {
+          "language": "de",
+          "text": "Die Basis hoch Exponent, eine Zahl ohne Einheit. Eine Basis mit Einheit braucht einen konstanten Exponenten, der ganze Einheitenexponenten ergibt: Das Quadrat einer Länge ist eine Fläche."
+        }
+      ]
+    },
+    {
+      "kind": "exp",
+      "category": "arithmetic",
+      "fields": [
+        {
+          "name": "operand",
+          "kind": {
+            "type": "expression",
+            "accepts": [
+              "integer",
+              "number",
+              "angle"
+            ]
+          },
+          "required": true
+        }
+      ],
+      "result": {
+        "type": "fixed",
+        "value": "number"
+      },
+      "label": [
+        {
+          "language": "en",
+          "text": "Exponential"
+        },
+        {
+          "language": "de",
+          "text": "Exponentialfunktion"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Euler's number raised to the operand, a plain number."
+        },
+        {
+          "language": "de",
+          "text": "Die eulersche Zahl hoch Operand, eine Zahl ohne Einheit."
+        }
+      ]
+    },
+    {
+      "kind": "ln",
+      "category": "arithmetic",
+      "fields": [
+        {
+          "name": "operand",
+          "kind": {
+            "type": "expression",
+            "accepts": [
+              "integer",
+              "number",
+              "angle"
+            ]
+          },
+          "required": true
+        }
+      ],
+      "result": {
+        "type": "fixed",
+        "value": "number"
+      },
+      "label": [
+        {
+          "language": "en",
+          "text": "Natural logarithm"
+        },
+        {
+          "language": "de",
+          "text": "Natürlicher Logarithmus"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The natural logarithm of the operand, a plain number above zero."
+        },
+        {
+          "language": "de",
+          "text": "Der natürliche Logarithmus des Operanden, einer Zahl ohne Einheit größer als null."
+        }
+      ]
+    },
+    {
+      "kind": "log10",
+      "category": "arithmetic",
+      "fields": [
+        {
+          "name": "operand",
+          "kind": {
+            "type": "expression",
+            "accepts": [
+              "integer",
+              "number",
+              "angle"
+            ]
+          },
+          "required": true
+        }
+      ],
+      "result": {
+        "type": "fixed",
+        "value": "number"
+      },
+      "label": [
+        {
+          "language": "en",
+          "text": "Logarithm to base 10"
+        },
+        {
+          "language": "de",
+          "text": "Dekadischer Logarithmus"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The logarithm to base 10 of the operand, a plain number above zero, as sound levels are computed with."
+        },
+        {
+          "language": "de",
+          "text": "Der Logarithmus zur Basis 10 des Operanden, einer Zahl ohne Einheit größer als null, wie er bei Schallpegeln verwendet wird."
         }
       ]
     },

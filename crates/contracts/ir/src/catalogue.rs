@@ -17,7 +17,7 @@ use crate::measured::{LocalizedText, en_de};
 /// A consumer reads any catalogue of its own major version: a minor
 /// version only adds entries or optional fields, a patch only changes
 /// texts. Removing or renaming anything raises the major version.
-pub const CATALOGUE_SCHEMA_VERSION: &str = "1.10.0";
+pub const CATALOGUE_SCHEMA_VERSION: &str = "1.11.0";
 
 /// A value type an expression field takes or a node yields.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -225,6 +225,9 @@ pub enum ResultRule {
     UnitProduct { dividing: bool },
     /// The square root of the field's unit.
     UnitRoot,
+    /// The unit of the field `base` raised to the literal in `exponent`; a
+    /// plain number of a plain base.
+    UnitPower,
     /// A plain number rounds to a whole number; a quantity keeps its unit.
     /// With a `step`, the unit operand and step share; a whole number when
     /// both are whole.
@@ -955,6 +958,55 @@ pub const EXPRESSION_KINDS: &[NodeKind] = &[
         help: &en_de(
             "The square root of the operand; an area's is a length.",
             "Die Quadratwurzel des Operanden; die einer Fläche ist eine Länge.",
+        ),
+    },
+    NodeKind {
+        kind: "power",
+        category: "arithmetic",
+        fields: &[one("base", NUMERIC), one("exponent", NUMERIC)],
+        result: ResultRule::UnitPower,
+        label: &en_de("Power", "Potenz"),
+        help: &en_de(
+            "The base raised to the exponent, a plain number. A base with a unit takes a constant \
+             exponent that leaves whole unit exponents: the square of a length is an area.",
+            "Die Basis hoch Exponent, eine Zahl ohne Einheit. Eine Basis mit Einheit braucht \
+             einen konstanten Exponenten, der ganze Einheitenexponenten ergibt: Das Quadrat \
+             einer Länge ist eine Fläche.",
+        ),
+    },
+    NodeKind {
+        kind: "exp",
+        category: "arithmetic",
+        fields: OPERAND_NUMBER,
+        result: NUMBER,
+        label: &en_de("Exponential", "Exponentialfunktion"),
+        help: &en_de(
+            "Euler's number raised to the operand, a plain number.",
+            "Die eulersche Zahl hoch Operand, eine Zahl ohne Einheit.",
+        ),
+    },
+    NodeKind {
+        kind: "ln",
+        category: "arithmetic",
+        fields: OPERAND_NUMBER,
+        result: NUMBER,
+        label: &en_de("Natural logarithm", "Natürlicher Logarithmus"),
+        help: &en_de(
+            "The natural logarithm of the operand, a plain number above zero.",
+            "Der natürliche Logarithmus des Operanden, einer Zahl ohne Einheit größer als null.",
+        ),
+    },
+    NodeKind {
+        kind: "log10",
+        category: "arithmetic",
+        fields: OPERAND_NUMBER,
+        result: NUMBER,
+        label: &en_de("Logarithm to base 10", "Dekadischer Logarithmus"),
+        help: &en_de(
+            "The logarithm to base 10 of the operand, a plain number above zero, as sound levels \
+             are computed with.",
+            "Der Logarithmus zur Basis 10 des Operanden, einer Zahl ohne Einheit größer als \
+             null, wie er bei Schallpegeln verwendet wird.",
         ),
     },
     NodeKind {
@@ -1956,6 +2008,8 @@ mod tests {
             E::Negate { .. } => "negate", E::Abs { .. } => "abs",
             E::Min { .. } => "min", E::Max { .. } => "max", E::Round { .. } => "round",
             E::Floor { .. } => "floor", E::Ceil { .. } => "ceil", E::Sqrt { .. } => "sqrt",
+            E::Power { .. } => "power", E::Exp { .. } => "exp", E::Ln { .. } => "ln",
+            E::Log10 { .. } => "log10",
             E::Sin { .. } => "sin", E::Cos { .. } => "cos", E::Tan { .. } => "tan",
             E::Atan2 { .. } => "atan2", E::ConvertSlope { .. } => "convertSlope",
             E::InUnit { .. } => "inUnit",

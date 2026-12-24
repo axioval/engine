@@ -281,6 +281,11 @@ pub enum Reason {
     Overflow,
     /// An operand lies outside a function's domain.
     Domain,
+    /// The operand of a logarithm may be zero or below.
+    LogarithmNotPositive,
+    /// A base that may be negative has an exponent that is, or may be, no
+    /// whole number.
+    NegativeBase,
     /// A value is not of the kind the operation needs: a property whose
     /// type is only known when read, or units that differ.
     Mismatch(String),
@@ -321,6 +326,12 @@ impl fmt::Display for Reason {
             Self::ZeroDivisor => f.write_str("the divisor may be zero"),
             Self::Overflow => f.write_str("the result is not finite"),
             Self::Domain => f.write_str("the operand lies outside the function's domain"),
+            Self::LogarithmNotPositive => {
+                f.write_str("the operand of a logarithm may be zero or below")
+            }
+            Self::NegativeBase => {
+                f.write_str("a base that may be negative has an exponent that is no whole number")
+            }
             Self::Mismatch(why) => f.write_str(why),
             Self::InvalidPattern(why) => {
                 write!(f, "{}", message!("the pattern is invalid: {why}", why))
@@ -971,6 +982,8 @@ pub(super) fn interval_reason(failure: IntervalFailure) -> Reason {
         IntervalFailure::ZeroDivisor => Reason::ZeroDivisor,
         IntervalFailure::Overflow => Reason::Overflow,
         IntervalFailure::Domain => Reason::Domain,
+        IntervalFailure::LogarithmNotPositive => Reason::LogarithmNotPositive,
+        IntervalFailure::NegativeBase => Reason::NegativeBase,
     }
 }
 
@@ -1463,6 +1476,9 @@ impl Evaluator<'_> {
             Expression::Negate { operand, .. }
             | Expression::Abs { operand, .. }
             | Expression::Sqrt { operand, .. }
+            | Expression::Exp { operand, .. }
+            | Expression::Ln { operand, .. }
+            | Expression::Log10 { operand, .. }
             | Expression::Sin { operand, .. }
             | Expression::Cos { operand, .. }
             | Expression::Tan { operand, .. }
@@ -1472,7 +1488,13 @@ impl Evaluator<'_> {
                     return Ok(Value::Null);
                 }
                 let (value, unit) = number(&value).map_err(here)?;
-                unary(expression, value, &unit).map_err(here)
+                match expression {
+                    Expression::Exp { .. } | Expression::Ln { .. } | Expression::Log10 { .. } => {
+                        transcendental(expression, value, &unit)
+                    }
+                    _ => unary(expression, value, &unit),
+                }
+                .map_err(here)
             }
             Expression::InUnit { operand, unit, .. } => {
                 let value = self.eval(operand, &child("operand"))?;
@@ -1490,6 +1512,40 @@ impl Evaluator<'_> {
                     ))));
                 }
                 Ok(Value::Number { value, unit: own })
+            }
+            Expression::Power { base, exponent, .. } => {
+                let stated = super::types::literal_exponent(exponent);
+                let base = self.eval(base, &child("base"));
+                let exponent = self.eval(exponent, &child("exponent"));
+                let (base, exponent) = match (base, exponent) {
+                    (Ok(Value::Null), _) | (_, Ok(Value::Null)) => return Ok(Value::Null),
+                    (base, exponent) => (base?, exponent?),
+                };
+                let (base, unit) = number(&base).map_err(here)?;
+                let (exponent, exponent_unit) = number(&exponent).map_err(here)?;
+                if !exponent_unit.is_plain() {
+                    return Err(here(Reason::Mismatch(message!(
+                        "an exponent is a plain number, not {exponent_unit}",
+                        exponent_unit
+                    ))));
+                }
+                let raised = unit
+                    .raised(stated)
+                    .map_err(|why| here(Reason::Mismatch(why)))?;
+                let (base_off, exponent_off) = (off(base, &unit), off(exponent, &exponent_unit));
+                let (value, rounding) = rounded_through(&|widening| {
+                    let mut wide = widened(base, widening * base_off);
+                    if base.lower >= 0.0 {
+                        // No size measured is below zero.
+                        wide.lower = wide.lower.max(0.0);
+                    }
+                    wide.power(widened(exponent, widening * exponent_off))
+                })
+                .map_err(here)?;
+                Ok(Value::Number {
+                    value,
+                    unit: carried(raised.marked_with(&exponent_unit), rounding),
+                })
             }
             Expression::Atan2 { y, x, .. } => {
                 let y = self.eval(y, &child("y"));
@@ -2087,6 +2143,54 @@ pub(super) fn carried(unit: Unit, rounding: f64) -> Unit {
     } else {
         unit
     }
+}
+
+/// `value` by `by` to either side.
+fn widened(value: Interval, by: f64) -> Interval {
+    if by > 0.0 {
+        Interval {
+            lower: value.lower - by,
+            upper: value.upper + by,
+        }
+    } else {
+        value
+    }
+}
+
+/// `function` of its operands as they are (0) and, how far its bounds move,
+/// of its operands widened by their rounding (1). One the rounding takes out
+/// of the function's domain has no value.
+fn rounded_through(
+    function: &dyn Fn(f64) -> super::interval::IntervalResult,
+) -> Result<(Interval, f64), Reason> {
+    let value = function(0.0).map_err(interval_reason)?;
+    let wide = function(1.0).map_err(interval_reason)?;
+    let moved = (value.lower - wide.lower).max(wide.upper - value.upper);
+    Ok((value, moved.max(0.0)))
+}
+
+/// `exp`, `ln` or `log10` of a plain number.
+fn transcendental(expression: &Expression, value: Interval, unit: &Unit) -> Result<Value, Reason> {
+    if !unit.is_plain() {
+        return Err(Reason::Mismatch(message!(
+            "`{kind}` takes a plain number, not {unit}",
+            kind = expression.kind(),
+            unit
+        )));
+    }
+    let own = off(value, unit);
+    let (value, rounding) = rounded_through(&|widening| {
+        let wide = widened(value, widening * own);
+        match expression {
+            Expression::Exp { .. } => wide.exp(),
+            Expression::Ln { .. } => wide.ln(),
+            _ => wide.log10(),
+        }
+    })?;
+    Ok(Value::Number {
+        value,
+        unit: carried(Unit::NONE.marked_with(unit), rounding),
+    })
 }
 
 fn unary(expression: &Expression, value: Interval, unit: &Unit) -> Result<Value, Reason> {

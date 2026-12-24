@@ -32,6 +32,7 @@ A number takes the unit written right after it (`42.5 EUR/m²`, `10 m2`);
 a word that is no unit (`3 or …`) is read as what follows the number. A
 name reads the parameter (in a takeoff, the column) of that name. The
 functions are `min` and `max` (two values or more), `abs`, `sqrt`,
+`power(base, exponent)`, `exp`, `ln`, `log10`,
 `floor(value[, step])`, `ceil(value[, step])`, `round(value, step)`,
 `if(condition, then, else)` and `coalesce(…)`. Properties, aggregates and rule outcomes are written in the
 tree. Text is at most `MAX_TEXT_LENGTH` (1000) characters and nests at most
@@ -80,6 +81,8 @@ evaluated, each with its own reason.
 | `add`, `subtract`, `min`, `max`, `round`, `floor` and `ceil` with a step | one unit for all operands |
 | `multiply`, `divide` | units multiply or divide (`m × m = m²`, `m ÷ m = 1`) |
 | `sqrt` | halves every exponent; `m³` has no square root |
+| `power` | multiplies every exponent by the literal exponent; a plain number takes any plain exponent |
+| `exp`, `ln`, `log10` | a plain number in and out |
 | `sin`, `cos`, `tan` | a plane angle in, a plain number out |
 | `atan2` | two operands of one unit, a plane angle out |
 | `convertSlope` | `ratio` and `percent` are plain numbers, `angle` a plane angle |
@@ -94,6 +97,53 @@ unit is known (`UnitMismatch`, "it restates …") and a unit that does not
 parse (`InvalidUnit`); one known only when read is checked when evaluated.
 An editor uses it to show a value in a display unit, and to state the unit
 of a value only a read could tell, such as an aggregate's members' value.
+
+### Powers and logarithms
+
+`power(base, exponent)` raises a number to a plain number, `exp`, `ln` and
+`log10` are the exponential and the logarithms to base e and 10. They are
+computed from operations every platform rounds alike, so a result is the same
+everywhere, and each bound lies at most two doubles outside the exact value.
+A result a double holds exactly stays a point (`power(3, 2)` is 9,
+`log10(1000)` is 3).
+
+- A base with a unit takes a literal exponent that leaves whole unit
+  exponents: `power(3 m, 2)` is 9 m², `power(4 m², 0.5)` is 2 m, and
+  `power(2 m, 0.5)` is refused. Any other exponent is refused when the
+  ruleset compiles, or when read where the unit is known only then.
+- Any base to the power 0 is 1.
+- Not evaluated, each with its own reason: a logarithm of an operand that may
+  be zero or below, a base that may be negative with an exponent that is not
+  one whole number, a base that may be zero with a negative exponent, and a
+  result that is not finite.
+
+A value in `dB` is itself a logarithm, so none of the four takes one. Formulas
+over sound levels read the level as a plain number. The resulting sound
+reduction of a composed facade, `R = −10 · lg(1/S · Σ Sᵢ · 10^(−Rᵢ/10))`, over
+parts stating their area `S` and their reduction as a plain number `R`:
+
+```json
+{"kind": "multiply",
+ "left": {"kind": "literal", "value": {"type": "number", "value": -10}},
+ "right": {"kind": "log10", "operand": {"kind": "divide",
+  "left": {"kind": "aggregate", "function": "sum",
+           "over": {"kind": "path", "path": ["IfcRelAggregates:forward"]},
+           "value": {"kind": "multiply",
+            "left": {"kind": "property", "propertySet": "ex:part", "property": "S"},
+            "right": {"kind": "power",
+             "base": {"kind": "literal", "value": {"type": "number", "value": 10}},
+             "exponent": {"kind": "divide",
+              "left": {"kind": "negate", "operand":
+               {"kind": "property", "propertySet": "ex:part", "property": "R"}},
+              "right": {"kind": "literal", "value": {"type": "number", "value": 10}}}}}},
+  "right": {"kind": "aggregate", "function": "sum",
+            "over": {"kind": "path", "path": ["IfcRelAggregates:forward"]},
+            "value": {"kind": "property", "propertySet": "ex:part", "property": "S"}}}}}
+```
+
+A formula with a constant whose unit has broken exponents, such as the
+`m^(1/3)/s` of `v = k · R^(2/3) · I^(1/2)`, takes the numbers in metres and
+seconds as plain numbers.
 
 ## Truth
 

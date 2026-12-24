@@ -2086,6 +2086,62 @@
             "operand"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The whole days from one date to another, or from one date-time to\nanother: negative where `to` is the earlier.",
+          "properties": {
+            "from": {
+              "$ref": "#/$defs/Expression"
+            },
+            "kind": {
+              "const": "daysBetween",
+              "type": "string"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "to": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "from",
+            "to"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The date or date-time a whole number of calendar months later, or\nearlier for a negative one; the last day of the month where it has\nno such day.",
+          "properties": {
+            "kind": {
+              "const": "addMonths",
+              "type": "string"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "months": {
+              "$ref": "#/$defs/Expression"
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand",
+            "months"
+          ],
+          "type": "object"
         }
       ]
     },

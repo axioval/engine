@@ -97,6 +97,8 @@ pub enum TypeErrorKind {
     NotNumeric(Type),
     /// Text is needed.
     NotText(Type),
+    /// A date or a date-time is needed.
+    NotTemporal(Type),
     /// A plane angle is needed.
     NotAngle(Type),
     /// Two units that must be one differ; a plain number is unit `1`.
@@ -146,6 +148,11 @@ impl fmt::Display for TypeErrorKind {
                 write!(f, "{}", message!("a number is needed, not {found}", found))
             }
             Self::NotText(found) => write!(f, "{}", message!("text is needed, not {found}", found)),
+            Self::NotTemporal(found) => write!(
+                f,
+                "{}",
+                message!("a date or a date-time is needed, not {found}", found)
+            ),
             Self::NotAngle(found) => write!(
                 f,
                 "{}",
@@ -1216,6 +1223,24 @@ impl<'e> Checker<'e> {
                 self.text(operand, &child("operand"))?;
                 Type::Text
             }
+            Expression::DaysBetween { from, to, .. } => {
+                let left = self.temporal(from, &child("from"))?;
+                let right = self.temporal(to, &child("to"))?;
+                if matches!(
+                    (&left, &right),
+                    (Type::Date, Type::DateTime) | (Type::DateTime, Type::Date)
+                ) {
+                    return Err(here(TypeErrorKind::Mismatch { left, right }));
+                }
+                Type::Integer
+            }
+            Expression::AddMonths {
+                operand, months, ..
+            } => {
+                let found = self.temporal(operand, &child("operand"))?;
+                self.plain(months, &child("months"))?;
+                found
+            }
             Expression::ToNumber { operand, .. } => {
                 self.text(operand, &child("operand"))?;
                 Type::NUMBER
@@ -1241,6 +1266,19 @@ impl<'e> Checker<'e> {
             Err(TypeError {
                 path: path.to_owned(),
                 kind: TypeErrorKind::NotNumeric(found),
+            })
+        }
+    }
+
+    /// A date or date-time, or a value whose type is known only when read.
+    fn temporal(&self, expression: &Expression, path: &str) -> Result<Type, TypeError> {
+        let found = self.check(expression, path)?;
+        if matches!(found, Type::Date | Type::DateTime | Type::Null | Type::Any) {
+            Ok(found)
+        } else {
+            Err(TypeError {
+                path: path.to_owned(),
+                kind: TypeErrorKind::NotTemporal(found),
             })
         }
     }

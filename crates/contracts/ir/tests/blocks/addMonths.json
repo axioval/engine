@@ -1,0 +1,46 @@
+{
+  "expression": {
+    "kind": "addMonths",
+    "operand": {
+      "kind": "literal",
+      "value": {
+        "type": "date",
+        "value": "2024-01-31"
+      }
+    },
+    "months": {
+      "kind": "literal",
+      "value": {
+        "type": "integer",
+        "value": 24
+      }
+    }
+  },
+  "blocks": {
+    "type": "expression.addMonths",
+    "inputs": {
+      "operand": {
+        "block": {
+          "type": "expression.literal",
+          "fields": {
+            "value": {
+              "type": "date",
+              "value": "2024-01-31"
+            }
+          }
+        }
+      },
+      "months": {
+        "block": {
+          "type": "expression.literal",
+          "fields": {
+            "value": {
+              "type": "integer",
+              "value": 24
+            }
+          }
+        }
+      }
+    }
+  }
+}

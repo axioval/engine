@@ -35,7 +35,8 @@ functions are `min` and `max` (two values or more), `abs`, `sqrt`,
 `power(base, exponent)`, `exp`, `ln`, `log10`,
 `floor(value[, step])`, `ceil(value[, step])`, `round(value, step)`,
 `if(condition, then, else)`, `extract(text, "pattern")`,
-`toNumber(text[, ","])` and `coalesce(…)`. Properties, aggregates and rule outcomes are written in the
+`toNumber(text[, ","])`, `daysBetween(from, to)`,
+`addMonths(date, months)` and `coalesce(…)`. Properties, aggregates and rule outcomes are written in the
 tree. Text is at most `MAX_TEXT_LENGTH` (1000) characters and nests at most
 as deeply as the tree.
 
@@ -178,6 +179,34 @@ resists at least 60 minutes":
   cannot read.
 - The number is plain. Multiplied by a quantity of one unit (`× 1 m`) it is a
   length.
+
+### Periods between dates
+
+`addMonths(date, months)` is the date a whole number of calendar months later,
+or earlier for a negative number; two years are 24 months. Where the month has
+no such day it is the month's last: a month after 31 January is 28 or
+29 February. `daysBetween(from, to)` counts the whole days from one date to
+another, negative where `to` is the earlier. "The last inspection is at most
+two years old at the handover":
+
+```json
+{"kind": "compare", "operator": "greaterThanOrEquals",
+ "left": {"kind": "addMonths",
+          "operand": {"kind": "property", "propertySet": "ex:inspection", "property": "ex:date"},
+          "months": {"kind": "literal", "value": {"type": "integer", "value": 24}}},
+ "right": {"kind": "parameter", "name": "handover"}}
+```
+
+- There is no "today": a result depends on the model and the ruleset alone. A
+  rule states its reference date, as a parameter or a literal.
+- Both take a date or a date-time; `daysBetween` two of one kind. A date-time
+  counts by its instant, in periods of 24 hours, whatever its offset, and
+  keeps its time of day and offset when months are added.
+- Two dates of different time zones are as far apart as the instants they
+  begin at. A date stating a time zone and one stating none lie an unknown time
+  apart and are not evaluated.
+- Months that are not a whole number, and a date beyond the years 0000 to
+  9999, are not evaluated.
 
 ## Truth
 
@@ -824,7 +853,7 @@ A type error names its kind and path:
 | Kind | Example |
 | --- | --- |
 | `Unknown` | a property, parameter, table or measured name that does not exist |
-| `NotBoolean`, `NotNumeric`, `NotText`, `NotAngle` | `not` of a number, `sin` of a length |
+| `NotBoolean`, `NotNumeric`, `NotText`, `NotTemporal`, `NotAngle` | `not` of a number, `sin` of a length |
 | `UnitMismatch` | a length compared with a plain number |
 | `Mismatch` | a truth compared with a date |
 | `NoSquareRoot` | `sqrt` of a volume |

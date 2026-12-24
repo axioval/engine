@@ -123725,6 +123725,19 @@
           "text": "Text"
         }
       ]
+    },
+    {
+      "id": "date",
+      "label": [
+        {
+          "language": "en",
+          "text": "Dates"
+        },
+        {
+          "language": "de",
+          "text": "Datumsangaben"
+        }
+      ]
     }
   ],
   "expressionKinds": [
@@ -126901,6 +126914,113 @@
         {
           "language": "de",
           "text": "Die Zahl ohne Einheit, die der ganze Text in Ziffern nennt, mit Punkt als Dezimaltrennzeichen, sofern nicht das Komma gewählt ist; ein Text ohne Zahl wird nicht ausgewertet."
+        }
+      ]
+    },
+    {
+      "kind": "daysBetween",
+      "category": "date",
+      "fields": [
+        {
+          "name": "from",
+          "kind": {
+            "type": "expression",
+            "accepts": [
+              "date",
+              "dateTime"
+            ]
+          },
+          "required": true
+        },
+        {
+          "name": "to",
+          "kind": {
+            "type": "expression",
+            "accepts": [
+              "date",
+              "dateTime"
+            ]
+          },
+          "required": true
+        }
+      ],
+      "result": {
+        "type": "fixed",
+        "value": "integer"
+      },
+      "label": [
+        {
+          "language": "en",
+          "text": "Days between"
+        },
+        {
+          "language": "de",
+          "text": "Tage zwischen"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The whole days from one date to another, or from one date-time to another; negative where the second is the earlier."
+        },
+        {
+          "language": "de",
+          "text": "Die ganzen Tage von einem Datum bis zu einem anderen oder von einem Zeitpunkt bis zu einem anderen; negativ, wenn der zweite der frühere ist."
+        }
+      ]
+    },
+    {
+      "kind": "addMonths",
+      "category": "date",
+      "fields": [
+        {
+          "name": "operand",
+          "kind": {
+            "type": "expression",
+            "accepts": [
+              "date",
+              "dateTime"
+            ]
+          },
+          "required": true
+        },
+        {
+          "name": "months",
+          "kind": {
+            "type": "expression",
+            "accepts": [
+              "integer",
+              "number",
+              "angle"
+            ]
+          },
+          "required": true
+        }
+      ],
+      "result": {
+        "type": "joined",
+        "fields": [
+          "operand"
+        ]
+      },
+      "label": [
+        {
+          "language": "en",
+          "text": "Add months"
+        },
+        {
+          "language": "de",
+          "text": "Monate addieren"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The date a whole number of calendar months later, earlier for a negative number; the last day of the month where the day does not exist. A year is twelve months."
+        },
+        {
+          "language": "de",
+          "text": "Das Datum eine ganze Zahl von Kalendermonaten später, bei negativer Zahl früher; der letzte Tag des Monats, wenn es den Tag nicht gibt. Ein Jahr sind zwölf Monate."
         }
       ]
     }

@@ -1884,6 +1884,26 @@ impl Evaluator<'_> {
                     .and_then(|captures| captures.get(1))
                     .map_or(Value::Null, |part| Value::Text(part.as_str().to_owned())))
             }
+            Expression::DaysBetween { from, to, .. } => {
+                let from = self.eval(from, &child("from"));
+                let to = self.eval(to, &child("to"));
+                let (from, to) = match (from, to) {
+                    (Ok(Value::Null), _) | (_, Ok(Value::Null)) => return Ok(Value::Null),
+                    (from, to) => (from?, to?),
+                };
+                days_between(&from, &to).map(Value::integer).map_err(here)
+            }
+            Expression::AddMonths {
+                operand, months, ..
+            } => {
+                let date = self.eval(operand, &child("operand"));
+                let months = self.eval(months, &child("months"));
+                let (date, months) = match (date, months) {
+                    (Ok(Value::Null), _) | (_, Ok(Value::Null)) => return Ok(Value::Null),
+                    (date, months) => (date?, months?),
+                };
+                add_months(&date, &months).map_err(here)
+            }
             Expression::ToNumber {
                 operand,
                 decimal_separator,
@@ -2191,6 +2211,55 @@ pub(super) fn carried(unit: Unit, rounding: f64) -> Unit {
     } else {
         unit
     }
+}
+
+/// The whole days from one date to another, or between two date-times.
+fn days_between(from: &Value, to: &Value) -> Result<i64, Reason> {
+    match (from, to) {
+        (Value::Date(from), Value::Date(to)) => from.days_until(*to).ok_or_else(|| {
+            Reason::Mismatch(
+                "a date stating a time zone and one stating none lie an unknown time apart".into(),
+            )
+        }),
+        (Value::DateTime(from), Value::DateTime(to)) => Ok(from.days_until(*to)),
+        _ => Err(Reason::Mismatch(message!(
+            "`daysBetween` takes two dates or two date-times, not {from} and {to}",
+            from = from.kind(),
+            to = to.kind()
+        ))),
+    }
+}
+
+/// `date` so many calendar months later.
+fn add_months(date: &Value, months: &Value) -> Result<Value, Reason> {
+    let (count, unit) = number(months)?;
+    // Past this no year is left, so the cast below is exact.
+    let whole = count.is_point() && count.lower.fract() == 0.0 && count.lower.abs() < 1e6;
+    if !unit.is_plain() || !whole {
+        return Err(Reason::Mismatch(message!(
+            "`addMonths` takes a whole number of months, not {months}",
+            months
+        )));
+    }
+    #[allow(clippy::cast_possible_truncation)]
+    let count = count.lower as i64;
+    let later = match date {
+        Value::Date(date) => date.plus_months(count).map(Value::Date),
+        Value::DateTime(instant) => instant.plus_months(count).map(Value::DateTime),
+        _ => {
+            return Err(Reason::Mismatch(message!(
+                "`addMonths` takes a date or a date-time, not {kind}",
+                kind = date.kind()
+            )));
+        }
+    };
+    later.ok_or_else(|| {
+        Reason::Mismatch(message!(
+            "{date} and {count} months leave the years 0000 to 9999",
+            date,
+            count
+        ))
+    })
 }
 
 /// `value` by `by` to either side.

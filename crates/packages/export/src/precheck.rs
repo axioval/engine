@@ -294,6 +294,15 @@ fn operands<'e>(node: &'e Expression, path: &str) -> Vec<(String, &'e Expression
         Expression::Atan2 { y, x, .. } => {
             vec![(field("y"), y.as_ref()), (field("x"), x.as_ref())]
         }
+        Expression::DaysBetween { from, to, .. } => {
+            vec![(field("from"), from.as_ref()), (field("to"), to.as_ref())]
+        }
+        Expression::AddMonths {
+            operand, months, ..
+        } => vec![
+            (field("operand"), operand.as_ref()),
+            (field("months"), months.as_ref()),
+        ],
         Expression::Power { base, exponent, .. } => vec![
             (field("base"), base.as_ref()),
             (field("exponent"), exponent.as_ref()),

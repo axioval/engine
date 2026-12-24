@@ -278,6 +278,10 @@ pub const NODE_CATEGORIES: &[Category] = &[
         id: "text",
         label: &en_de("Text", "Text"),
     },
+    Category {
+        id: "date",
+        label: &en_de("Dates", "Datumsangaben"),
+    },
 ];
 
 /// One category of node kinds.
@@ -309,6 +313,7 @@ const BOOLEAN: &[ValueType] = &[V::Boolean];
 const NUMERIC: &[ValueType] = &[V::Integer, V::Number, V::Angle];
 const ANGLE: &[ValueType] = &[V::Angle];
 const TEXTUAL: &[ValueType] = &[V::Text, V::Enum];
+const TEMPORAL: &[ValueType] = &[V::Date, V::DateTime];
 const ANY: &[ValueType] = &[V::Any];
 const ORDERED: &[ValueType] = &[
     V::Integer,
@@ -1332,6 +1337,34 @@ pub const EXPRESSION_KINDS: &[NodeKind] = &[
              nicht ausgewertet.",
         ),
     },
+    NodeKind {
+        kind: "daysBetween",
+        category: "date",
+        fields: &[one("from", TEMPORAL), one("to", TEMPORAL)],
+        result: ResultRule::Fixed { value: V::Integer },
+        label: &en_de("Days between", "Tage zwischen"),
+        help: &en_de(
+            "The whole days from one date to another, or from one date-time to another; \
+             negative where the second is the earlier.",
+            "Die ganzen Tage von einem Datum bis zu einem anderen oder von einem Zeitpunkt bis \
+             zu einem anderen; negativ, wenn der zweite der frühere ist.",
+        ),
+    },
+    NodeKind {
+        kind: "addMonths",
+        category: "date",
+        fields: &[one("operand", TEMPORAL), one("months", NUMERIC)],
+        result: ResultRule::Joined {
+            fields: &["operand"],
+        },
+        label: &en_de("Add months", "Monate addieren"),
+        help: &en_de(
+            "The date a whole number of calendar months later, earlier for a negative number; \
+             the last day of the month where the day does not exist. A year is twelve months.",
+            "Das Datum eine ganze Zahl von Kalendermonaten später, bei negativer Zahl früher; \
+             der letzte Tag des Monats, wenn es den Tag nicht gibt. Ein Jahr sind zwölf Monate.",
+        ),
+    },
 ];
 
 /// One comparison operator with the value types it compares.
@@ -2061,6 +2094,7 @@ mod tests {
             E::Concat { .. } => "concat", E::Length { .. } => "length",
             E::Lower { .. } => "lower", E::Upper { .. } => "upper", E::Trim { .. } => "trim",
             E::Extract { .. } => "extract", E::ToNumber { .. } => "toNumber",
+            E::DaysBetween { .. } => "daysBetween", E::AddMonths { .. } => "addMonths",
         ];
         let catalogued: Vec<&str> = EXPRESSION_KINDS.iter().map(|kind| kind.kind).collect();
         assert_eq!(catalogued, kinds);

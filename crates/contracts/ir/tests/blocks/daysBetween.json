@@ -1,0 +1,46 @@
+{
+  "expression": {
+    "kind": "daysBetween",
+    "from": {
+      "kind": "literal",
+      "value": {
+        "type": "date",
+        "value": "2024-02-28"
+      }
+    },
+    "to": {
+      "kind": "literal",
+      "value": {
+        "type": "date",
+        "value": "2024-03-01"
+      }
+    }
+  },
+  "blocks": {
+    "type": "expression.daysBetween",
+    "inputs": {
+      "from": {
+        "block": {
+          "type": "expression.literal",
+          "fields": {
+            "value": {
+              "type": "date",
+              "value": "2024-02-28"
+            }
+          }
+        }
+      },
+      "to": {
+        "block": {
+          "type": "expression.literal",
+          "fields": {
+            "value": {
+              "type": "date",
+              "value": "2024-03-01"
+            }
+          }
+        }
+      }
+    }
+  }
+}

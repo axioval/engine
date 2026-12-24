@@ -251,3 +251,89 @@ fn date_times_order_as_instants_and_dates_by_day() {
     assert!(date("2026-09-27") < date("2026-10-01"));
     assert!(date("2025-12-31") < date("2026-01-01"));
 }
+
+/// Every day of a leap cycle: the days between and the months added agree
+/// with counting them one by one.
+#[test]
+fn days_and_months_agree_with_counting_them() {
+    let first = date("2023-01-01").days_since_epoch();
+    for offset in 0..4 * 366 {
+        let day = Date::from_days_since_epoch(first + offset).unwrap();
+        assert_eq!(date("2023-01-01").days_until(day), Some(offset));
+        assert_eq!(day.days_until(date("2023-01-01")), Some(-offset));
+        let mut stepped = (day.year(), day.month());
+        for months in 0..30 {
+            let later = day.plus_months(months).unwrap();
+            assert_eq!((later.year(), later.month()), stepped);
+            // The same day, or the last of a shorter month.
+            assert!(
+                later.day() == day.day()
+                    || (later.day() < day.day()
+                        && Date::new(later.year(), later.month(), later.day() + 1).is_none()),
+                "{day:?} + {months}: {later:?}"
+            );
+            stepped = if stepped.1 == 12 {
+                (stepped.0 + 1, 1)
+            } else {
+                (stepped.0, stepped.1 + 1)
+            };
+        }
+    }
+}
+
+#[test]
+fn months_end_where_the_calendar_does() {
+    for (from, months, to) in [
+        ("2024-02-29", 12, "2025-02-28"),
+        ("2024-02-29", 48, "2028-02-29"),
+        ("2023-01-31", 1, "2023-02-28"),
+        ("2023-03-31", -1, "2023-02-28"),
+        ("2023-01-15", -1, "2022-12-15"),
+        ("0000-01-31", 0, "0000-01-31"),
+        ("9999-11-30", 1, "9999-12-30"),
+        ("2023-08-31+02:00", 1, "2023-09-30+02:00"),
+    ] {
+        assert_eq!(date(from).plus_months(months), Some(date(to)), "{from}");
+    }
+    assert_eq!(date("9999-12-01").plus_months(1), None);
+    assert_eq!(date("0000-01-01").plus_months(-1), None);
+    assert_eq!(date("2023-01-01").plus_months(i64::MAX), None);
+    assert_eq!(date("2023-01-01").plus_months(i64::MIN), None);
+}
+
+#[test]
+fn days_between_time_zones_are_those_of_the_instants() {
+    // One zone, or none on either side, counts calendar days.
+    assert_eq!(date("2024-02-28").days_until(date("2024-03-01")), Some(2));
+    assert_eq!(
+        date("2024-02-28+01:00").days_until(date("2024-03-01+01:00")),
+        Some(2)
+    );
+    // The later date begins an hour later on the timeline, or earlier.
+    assert_eq!(
+        date("2024-02-28+01:00").days_until(date("2024-02-29Z")),
+        Some(1)
+    );
+    assert_eq!(
+        date("2024-02-28Z").days_until(date("2024-02-29+01:00")),
+        Some(0)
+    );
+    assert_eq!(date("2024-02-28").days_until(date("2024-02-29Z")), None);
+
+    let at = |text: &str| -> DateTime { text.parse().unwrap() };
+    for (from, to, days) in [
+        ("2024-03-01T12:00:00Z", "2024-03-02T12:00:00Z", 1),
+        ("2024-03-01T12:00:00Z", "2024-03-02T11:59:59Z", 0),
+        ("2024-03-01T12:00:00.5Z", "2024-03-02T12:00:00.4Z", 0),
+        ("2024-03-01T12:00:00Z", "2024-03-02T13:00:00+01:00", 1),
+        ("2024-03-01T12:00:00Z", "2024-03-02T12:59:00+01:00", 0),
+        ("2024-01-01T00:00:00Z", "2025-01-01T00:00:00Z", 366),
+    ] {
+        assert_eq!(at(from).days_until(at(to)), days, "{from} {to}");
+        assert_eq!(at(to).days_until(at(from)), -days, "{to} {from}");
+    }
+    assert_eq!(
+        at("2024-01-31T08:30:00+01:00").plus_months(1),
+        Some(at("2024-02-29T08:30:00+01:00"))
+    );
+}

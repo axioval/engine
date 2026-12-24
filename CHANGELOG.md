@@ -15,6 +15,10 @@ All notable changes are documented here. This project follows Semantic Versionin
   group) and the number a text states (`toNumber`, with a decimal point or
   comma), so `REI 90` is compared by its minutes and a room number with its
   storey. A text that states no number is not evaluated, naming it (#588).
+- Expressions compute with dates: `daysBetween` counts whole days, and
+  `addMonths` moves a date by calendar months, so a rule can bound the age of an
+  inspection or the length of a warranty. There is no "today": a rule states its
+  reference date (#589).
 
 ## [0.11.0] - 2026-12-23
 

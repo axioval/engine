@@ -21,7 +21,8 @@
 //! name. The functions are `min`, `max` (two values or more), `abs`,
 //! `sqrt`, `power(base, exponent)`, `exp`, `ln`, `log10`, `floor` and `ceil`
 //! (with an optional step), `round(value, step)`, `if(condition, then, else)`,
-//! `extract(text, "pattern")`, `toNumber(text[, ","])` and `coalesce(...)`.
+//! `extract(text, "pattern")`, `toNumber(text[, ","])`,
+//! `daysBetween(from, to)`, `addMonths(date, months)` and `coalesce(...)`.
 //! Text parses into the expression tree; it
 //! never runs as code.
 
@@ -458,6 +459,24 @@ impl Parser<'_> {
                     "exp" => Expression::Exp { operand, label },
                     "ln" => Expression::Ln { operand, label },
                     _ => Expression::Log10 { operand, label },
+                }
+            }
+            "daysBetween" | "addMonths" => {
+                count(2)?;
+                let second = boxed(arguments.remove(1));
+                let first = boxed(arguments.remove(0));
+                if name == "daysBetween" {
+                    Expression::DaysBetween {
+                        from: first,
+                        to: second,
+                        label,
+                    }
+                } else {
+                    Expression::AddMonths {
+                        operand: first,
+                        months: second,
+                        label,
+                    }
                 }
             }
             "power" => {

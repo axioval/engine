@@ -186,6 +186,44 @@ impl Date {
         era * 146_097 + day_of_era - 719_468
     }
 
+    /// The days from this date to `to`, negative where `to` is the earlier.
+    ///
+    /// Dates of one time zone, or both of none, count calendar days. Dates
+    /// of two time zones count the whole days between the instants they
+    /// begin at. `None` when only one states a time zone: where the other
+    /// lies on the timeline is unknown.
+    #[must_use]
+    pub fn days_until(self, to: Self) -> Option<i64> {
+        let days = to.days_since_epoch() - self.days_since_epoch();
+        match (self.offset_minutes, to.offset_minutes) {
+            (from, to) if from == to => Some(days),
+            // A date east of UTC begins earlier.
+            (Some(from), Some(to)) => {
+                Some((days * 24 * 60 + i64::from(from) - i64::from(to)) / (24 * 60))
+            }
+            _ => None,
+        }
+    }
+
+    /// The date `months` calendar months later, earlier for a negative
+    /// number, in the time zone it states: the same day of the month, or
+    /// its last where it has no such day. `None` outside the years `0000`
+    /// to `9999`.
+    #[must_use]
+    pub fn plus_months(self, months: i64) -> Option<Self> {
+        let month = (i64::from(self.year) * 12 + i64::from(self.month) - 1).checked_add(months)?;
+        let year = u16::try_from(month.div_euclid(12))
+            .ok()
+            .filter(|year| *year <= 9999)?;
+        let month = u8::try_from(month.rem_euclid(12) + 1).ok()?;
+        Some(Self {
+            year,
+            month,
+            day: self.day.min(days_in(year, month)),
+            offset_minutes: self.offset_minutes,
+        })
+    }
+
     /// The date `days` after 1970-01-01, when it lies in `0000` to `9999`.
     #[must_use]
     pub fn from_days_since_epoch(days: i64) -> Option<Self> {
@@ -409,6 +447,31 @@ impl DateTime {
             + i64::from(self.minute) * 60
             + i64::from(self.second);
         (local - i64::from(self.offset_minutes) * 60, self.nanosecond)
+    }
+
+    /// The whole days from this instant to `to`, whatever their offsets:
+    /// periods of 24 hours, negative where `to` is the earlier.
+    #[must_use]
+    pub fn days_until(self, to: Self) -> i64 {
+        let ((from, from_nanos), (to, to_nanos)) = (self.unix_instant(), to.unix_instant());
+        let seconds = to - from;
+        // Whole seconds elapsed, toward zero.
+        let whole = match seconds {
+            1.. if to_nanos < from_nanos => seconds - 1,
+            ..=-1 if to_nanos > from_nanos => seconds + 1,
+            _ => seconds,
+        };
+        whole / 86_400
+    }
+
+    /// The date-time `months` calendar months later at the same time of day
+    /// and offset, as [`Date::plus_months`].
+    #[must_use]
+    pub fn plus_months(self, months: i64) -> Option<Self> {
+        Some(Self {
+            date: self.date.plus_months(months)?,
+            ..self
+        })
     }
 
     /// The chronological order of the two instants, whatever their offsets.

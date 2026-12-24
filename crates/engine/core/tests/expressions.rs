@@ -2211,3 +2211,59 @@ fn a_text_gives_its_part_and_its_number() {
             .contains("decimal separator")
     );
 }
+
+/// Periods between dates where a property test cannot reach: `null`, broken
+/// months, date-times and the ends of the calendar.
+#[test]
+fn dates_are_counted_and_moved_by_the_calendar() {
+    use axioval_engine::expression::parse_text;
+    let of = |kind: &str, value: serde_json::Value| json!({"kind": "literal", "value": {"type": kind, "value": value}});
+    let run =
+        |tree: serde_json::Value| evaluate(&expression(tree), "v", &mut Context::default()).outcome;
+    let later = |date: serde_json::Value, months: serde_json::Value| {
+        run(json!({"kind": "addMonths", "operand": date, "months": months}))
+    };
+    let day = || of("date", json!("2024-01-31"));
+    assert_eq!(
+        later(day(), of("integer", json!(1))),
+        Ok(Value::Date("2024-02-29".parse().unwrap()))
+    );
+    assert_eq!(
+        later(
+            of("dateTime", json!("2024-01-31T10:00:00+01:00")),
+            of("number", json!(-2.0))
+        ),
+        Ok(Value::DateTime(
+            "2023-11-30T10:00:00+01:00".parse().unwrap()
+        ))
+    );
+    assert_eq!(
+        later(json!({"kind": "null"}), of("integer", json!(1))),
+        Ok(Value::Null)
+    );
+    assert_eq!(later(day(), json!({"kind": "null"})), Ok(Value::Null));
+    for (months, words) in [
+        (0.5, "whole number of months"),
+        (1e300, "whole number of months"),
+        (120_000.0, "0000 to 9999"),
+    ] {
+        let why = later(day(), of("number", json!(months))).unwrap_err();
+        assert!(matches!(why.reason, Reason::Mismatch(_)));
+        assert!(why.to_string().contains(words), "{why}");
+    }
+    assert_eq!(
+        run(
+            json!({"kind": "daysBetween", "from": of("dateTime", json!("2024-03-02T00:00:00Z")),
+                   "to": of("dateTime", json!("2024-03-01T00:00:01Z"))})
+        ),
+        Ok(Value::integer(0))
+    );
+    assert_eq!(
+        parse_text("daysBetween(start, addMonths(end, -1))"),
+        Ok(expression(
+            json!({"kind": "daysBetween", "from": parameter("start"),
+            "to": {"kind": "addMonths", "operand": parameter("end"),
+                   "months": {"kind": "negate", "operand": of("number", json!(1.0))}}})
+        ))
+    );
+}

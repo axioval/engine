@@ -590,6 +590,23 @@ pub enum Expression {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         label: Option<String>,
     },
+    /// The whole days from one date to another, or from one date-time to
+    /// another: negative where `to` is the earlier.
+    DaysBetween {
+        from: Box<Expression>,
+        to: Box<Expression>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        label: Option<String>,
+    },
+    /// The date or date-time a whole number of calendar months later, or
+    /// earlier for a negative one; the last day of the month where it has
+    /// no such day.
+    AddMonths {
+        operand: Box<Expression>,
+        months: Box<Expression>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        label: Option<String>,
+    },
 }
 
 /// Whose property a [`Expression::Property`] reads.
@@ -806,7 +823,7 @@ pub enum ExpressionError {
 
 impl Expression {
     /// Every node `kind`, in declaration order.
-    pub const KINDS: [&'static str; 62] = [
+    pub const KINDS: [&'static str; 64] = [
         "literal",
         "null",
         "property",
@@ -869,6 +886,8 @@ impl Expression {
         "trim",
         "extract",
         "toNumber",
+        "daysBetween",
+        "addMonths",
     ];
 
     /// The node's `kind` as written in a package.
@@ -937,6 +956,8 @@ impl Expression {
             Self::Trim { .. } => "trim",
             Self::Extract { .. } => "extract",
             Self::ToNumber { .. } => "toNumber",
+            Self::DaysBetween { .. } => "daysBetween",
+            Self::AddMonths { .. } => "addMonths",
         }
     }
 
@@ -1005,7 +1026,9 @@ impl Expression {
             | Self::Upper { label, .. }
             | Self::Trim { label, .. }
             | Self::Extract { label, .. }
-            | Self::ToNumber { label, .. } => label.as_deref(),
+            | Self::ToNumber { label, .. }
+            | Self::DaysBetween { label, .. }
+            | Self::AddMonths { label, .. } => label.as_deref(),
         }
     }
 
@@ -1104,6 +1127,10 @@ impl Expression {
                 .collect(),
             Self::Atan2 { y, x, .. } => vec![y, x],
             Self::Power { base, exponent, .. } => vec![base, exponent],
+            Self::DaysBetween { from, to, .. } => vec![from, to],
+            Self::AddMonths {
+                operand, months, ..
+            } => vec![operand, months],
         }
     }
 
@@ -1292,6 +1319,16 @@ impl Expression {
             | Self::Power {
                 base: left,
                 exponent: right,
+                ..
+            }
+            | Self::DaysBetween {
+                from: left,
+                to: right,
+                ..
+            }
+            | Self::AddMonths {
+                operand: left,
+                months: right,
                 ..
             } => {
                 left.rename_rules(rename);

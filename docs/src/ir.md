@@ -254,6 +254,8 @@ Every node may carry a `label`, which findings name in place of the node's rende
 | `concat` | `operands` | joined text |
 | `length`, `lower`, `upper`, `trim` | `operand` | text functions |
 | `extract` | `operand`, `pattern`, `caseSensitive`? | the part of the text the pattern's one capture group matches, `null` where the pattern does not match the whole text |
+| `daysBetween` | `from`, `to` | the whole days between two dates, or two date-times; negative where `to` is the earlier |
+| `addMonths` | `operand`, `months` | the date or date-time a whole number of calendar months later, at most the last day of the month |
 | `toNumber` | `operand`, `decimalSeparator`? | the plain number the whole text states in digits, with a decimal `point` (default) or `comma`; any other text is not evaluated |
 
 A three-branch cover requirement reads:

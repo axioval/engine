@@ -544,6 +544,7 @@ const DOMAINS: &[(MeasuredDomain, &[&str])] = &[
             "cap_coverage",
             "clear_height",
             "duplicate_count",
+            "floor_area_by_height",
             "intersection_count",
             "shelf_clear_height",
             "shelf_length",

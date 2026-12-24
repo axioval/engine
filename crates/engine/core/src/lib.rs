@@ -1447,9 +1447,9 @@ pub use sight_distance::{SightDistance, SightDistanceRequest, SightObstruction};
 pub use source_metadata::{SourceMetadata, SourceMetadataIndex};
 pub use space::{
     BoundaryGap, BoundaryRequest, Cap, CapCoverage, CapRequest, ClearHeightEvidence, Containment,
-    OVERLAP_AREA_EPSILON_M2, OverlapReading, OverlapRequest, PlanDepth, SpaceAspect, SpaceError,
-    SpaceOverlap, SpaceService, SpaceServiceHandle, SupportCounts, UNDECIDED_OVERLAP,
-    UnallocatedRegion, UnallocatedShare, UnmeasuredObjects,
+    FloorAreaByHeight, HeightBand, OVERLAP_AREA_EPSILON_M2, OverlapReading, OverlapRequest,
+    PlanDepth, SpaceAspect, SpaceError, SpaceOverlap, SpaceService, SpaceServiceHandle,
+    SupportCounts, UNDECIDED_OVERLAP, UnallocatedRegion, UnallocatedShare, UnmeasuredObjects,
 };
 pub use station_profile::{
     AlignmentProfile, AlignmentProfileRequest, ProfileExtreme, ProfileExtremeValue, ProfilePiece,

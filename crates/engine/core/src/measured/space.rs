@@ -16,8 +16,8 @@ use crate::rounding::of_area_share;
 use super::{Answer, Measures};
 use crate::properties::PropertyResolutionError;
 use crate::space::{
-    BoundaryRequest, Cap, CapRequest, OverlapRequest, SpaceError, SpaceOverlap, SpaceService,
-    UnallocatedRegion,
+    BoundaryRequest, Cap, CapRequest, HeightBand, OverlapRequest, SpaceError, SpaceOverlap,
+    SpaceService, UnallocatedRegion,
 };
 
 /// The names measured here.
@@ -25,6 +25,7 @@ pub(super) const NAMES: &[&str] = &[
     "boundary_gap",
     "cap_coverage",
     "duplicate_count",
+    "floor_area_by_height",
     "intersection_count",
     "largest_unallocated_region",
     "support_count",
@@ -113,6 +114,41 @@ impl Measures {
         self.of_kinds(call, "elements", object).map(Some)
     }
 
+    /// The floor area of a space above which its clear height lies in the
+    /// band `from` and `to` state.
+    fn floor_area_by_height(
+        service: &dyn SpaceService,
+        call: &MeasuredCall,
+        space: &ObjectId,
+    ) -> Result<Answer, PropertyResolutionError> {
+        let name = "floor_area_by_height";
+        let (from, to) = (length(call, "from"), length(call, "to"));
+        if let (Some(from), Some(to)) = (from, to)
+            && from >= to
+        {
+            return Err(Self::unavailable(
+                name,
+                space,
+                &message!(
+                    "no height is at least {from} m and less than {to} m",
+                    from,
+                    to
+                ),
+            ));
+        }
+        let area = HeightBand::try_new(from, to)
+            .and_then(|band| service.measure_floor_area_by_height(space, &band))
+            .map_err(|error| Self::space_refused(name, space, &error))?;
+        let (lower, upper) = area.bounds_square_metres();
+        Ok(Answer::Value(
+            lower,
+            upper,
+            Some(QuantityDimension::Area),
+            area.evidence().locator.clone(),
+            area.evidence().exact,
+        ))
+    }
+
     /// A space measurement of `object`, by `call`'s name.
     pub(super) fn space(
         &self,
@@ -134,6 +170,7 @@ impl Measures {
                 let duplicates = service.measure_duplicates(object).map_err(unavailable)?;
                 Ok(count(duplicates.len(), locator, exact))
             }
+            "floor_area_by_height" => Self::floor_area_by_height(service, call, object),
             "boundary_gap" => {
                 let mut request = BoundaryRequest::new();
                 if let Some(elements) = elements {

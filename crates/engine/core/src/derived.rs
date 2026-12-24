@@ -9,7 +9,7 @@
 //! never an absence.
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock, Weak};
 
 use axioval_ir::contract::{
     ClassTree, ClassificationDefinition, ClassificationMode, ClassificationProperty,
@@ -464,6 +464,45 @@ impl PropertyResolutionService for DerivedProperties {
     }
 }
 
+/// The run's resolver as the providers of measured values read through it:
+/// a property one is given to read (`value=axioval:value/water`) may be one
+/// the engine derives. The resolver holds the providers, so they hold it
+/// weakly.
+struct Around {
+    resolver: Arc<OnceLock<Weak<DerivedProperties>>>,
+    snapshots: Vec<SourceSnapshot>,
+}
+
+impl Around {
+    fn resolver(&self) -> Result<Arc<DerivedProperties>, PropertyResolutionError> {
+        self.resolver.get().and_then(Weak::upgrade).ok_or_else(|| {
+            PropertyResolutionError::Unavailable(
+                "property-resolution service is not registered".into(),
+            )
+        })
+    }
+}
+
+impl PropertyResolutionService for Around {
+    fn source_snapshots(&self) -> &[SourceSnapshot] {
+        &self.snapshots
+    }
+
+    fn resolve(
+        &self,
+        request: &PropertyRequest,
+    ) -> Result<PropertyResolution, PropertyResolutionError> {
+        self.resolver()?.resolve(request)
+    }
+
+    fn enumerate(
+        &self,
+        request: &PropertyEnumerationRequest,
+    ) -> Result<PropertyEnumeration, PropertyResolutionError> {
+        self.resolver()?.enumerate(request)
+    }
+}
+
 /// Installs the run's resolver over the host's in `services`: derived
 /// sets answered from `classifications`, everything else by the host.
 pub(crate) fn install(
@@ -490,19 +529,28 @@ pub(crate) fn install(
             services.get::<Arc<crate::Catalogues>>().cloned(),
         ),
     ));
+    // What the providers read through, until the resolver itself stands.
+    let around = Arc::new(OnceLock::new());
+    if host.is_some() {
+        services.replace(PropertyResolutionServiceHandle::new(Arc::new(Around {
+            resolver: around.clone(),
+            snapshots: snapshots.clone(),
+        })));
+    }
     let measures = Measures::of(services, host, project);
     services.replace(crate::MeasuredValues::sharing(&measures));
-    services.replace(PropertyResolutionServiceHandle::new(Arc::new(
-        DerivedProperties {
-            inner: host.cloned(),
-            measures,
-            sources: SourceFacts::of(services),
-            classifications: classifications.clone(),
-            groups,
-            values: values.clone(),
-            snapshots,
-        },
-    )));
+    let resolver = Arc::new(DerivedProperties {
+        inner: host.cloned(),
+        measures,
+        sources: SourceFacts::of(services),
+        classifications: classifications.clone(),
+        groups,
+        values: values.clone(),
+        snapshots,
+    });
+    // Set once: `around` is this install's own.
+    let _ = around.set(Arc::downgrade(&resolver));
+    services.replace(PropertyResolutionServiceHandle::new(resolver));
     services.replace(classifications);
     services.replace(values);
 }

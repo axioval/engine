@@ -1220,6 +1220,7 @@ mod sight_distance;
 mod source_metadata;
 mod space;
 mod station_profile;
+mod structural_grid;
 mod table_files;
 pub mod template;
 mod terrain;
@@ -1459,6 +1460,10 @@ pub use space::{
 };
 pub use station_profile::{
     AlignmentProfile, AlignmentProfileRequest, ProfileExtreme, ProfileExtremeValue, ProfilePiece,
+};
+pub use structural_grid::{
+    AgainstAxis, Crossing, GridAxis, GridCurve, GridError, StructuralGrid, StructuralGridService,
+    StructuralGridServiceHandle,
 };
 pub use table_files::{
     PackageDirectory, PackageFiles, TABLE_FILE_LIMIT_BYTES, TableFileError,

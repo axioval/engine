@@ -623,6 +623,7 @@ ignoring ASCII case):
 | `body_extent;axis=right\|forward\|up` | the body's depth along one of its own placement axes, as `body-extent` measures it | built in, over `ObjectFrameService`, `VerticalExtentService` |
 | `body_position;axis=right\|forward\|up;end=low\|high` | where the body begins or ends along one of its own placement axes, from the origin of the coordinates along it | built in, over `ObjectFrameService`, `VerticalExtentService` |
 | `triangle_count` | how many triangles the host's mesh of the body holds | built in, over `TriangleCountService` |
+| `grid_distance[;to=axis\|crossing][;grid=<name>][;of=centre\|placement]` | how far the object lies in plan from the nearest axis or crossing of the structural grids of its source (see [Structural grids](#structural-grids)) | built in, over `StructuralGridService` and `PlanSpanService` or `ObjectFrameService` |
 | `network_volume;to=<objects>;value=<set/name>[;direction=downstream\|upstream\|either][;measure=greatest\|least][;elements=<objects>]`, `network_length`, `network_sum`, and `network_count` without `value` | the greatest or least sum along one route through the distribution network (see [Along one route](#along-one-route)) | built in, over `FlowGraphs` and property resolution |
 | `fall_in_flow` | how far a run falls in flow direction per metre of plan length, from its inlet port to its outlet port (see [Distribution networks](#distribution-networks)) | built in, over `FlowGraphs` and `ObjectFrameService` |
 | `coordinate_shift;of=world\|site\|map`, `coordinate_turn;of=world\|site\|north\|map`, `map_scale_change`, `map_target_change`, `map_conversion[;of=own\|reference]` `[;reference=<discipline>]` | of a source: how its coordinate system departs from the reference source's | built in, over `CoordinateSystemService` |
@@ -1677,6 +1678,7 @@ sites that cite a value exact:
 | `undecided_count` | always: counted over the selection | nothing |
 | `cover` | the face distances are (a host is exact or refused; a tessellated body's are not) | the body's chord deviation |
 | `height_above_surface` | always: the proximity service refuses tessellated bodies | the clipping's rounding, sixteen ulps of the largest coordinate |
+| `grid_distance` | the centre of the footprint is, or the placement is asked for | the rounding of the source's coordinates, larger where a grid stands far from the origin |
 | `network_volume`, `network_length`, `network_sum`, `network_count` | every connection on a way to an end has a decided direction, every end and counting element is decided, and every value read is exact | the sums' rounding, outward |
 | `fall_in_flow` | always: the object-frame service refuses inexact placements | the arithmetic's rounding, eight ulps of the quotient outward |
 | `undrained_area`, `drainage_path` | the surface and every outlet are exact, every face's fate is decided and every outlet selected surely; the path also needs its bounds to meet | the areas' sums rounded outward; a flow within 1e-12 of an edge's direction runs along it |
@@ -2040,6 +2042,55 @@ whose material the catalogue has no entry for leaves the U-value not
 evaluated, naming the material; one without material reads a `null` λ, so
 the U-value is `null`, which the author guards where an air gap belongs
 in the sum. `null` and not evaluated never mix.
+
+### Structural grids
+
+Columns stand on the crossings of a structural grid and load-bearing walls run
+along its axes. A source lists its grids through `StructuralGridServiceHandle`
+(see [Typed host services](./services.md)); an axis is a straight or circular
+line in plan, as long as it is drawn: beyond its ends there is no axis.
+
+`grid_distance` is how far an object lies from the nearest axis or, with
+`to=crossing`, from the nearest crossing of two axes of different families. It
+is measured from the `centre` of the object's footprint, or with `of=placement`
+from its placement's origin, which needs no geometry. `grid=<name>` keeps one
+grid of several. "Every column stands on a crossing":
+
+```json
+{"kind": "compare", "operator": "lessThanOrEquals",
+ "left": {"kind": "property", "propertySet": "axioval:measured",
+          "property": "grid_distance;to=crossing"},
+ "right": {"kind": "literal", "value": {"type": "quantity", "value": 10, "unit": "mm"}}}
+```
+
+The list `grid_axes` holds every axis with its `tag`, `family` (`u`, `v` or
+`w`), `grid`, `distance`, the `angle` between the long axis of the object's
+footprint and the axis where it is nearest, and the `offset`, the signed distance
+to the line it follows. "The wall runs along an axis" asks for one that is both
+near and parallel; the nearest axis alone would not do, since a wall whose middle
+lies on a crossing is equally near two:
+
+```json
+{"kind": "aggregate", "function": "any",
+ "over": {"kind": "measured", "name": "grid_axes"},
+ "value": {"kind": "and", "operands": [
+   {"kind": "compare", "operator": "lessThanOrEquals",
+    "left": {"kind": "property", "propertySet": "axioval:member", "property": "distance"},
+    "right": {"kind": "literal", "value": {"type": "quantity", "value": 10, "unit": "mm"}}},
+   {"kind": "compare", "operator": "lessThanOrEquals",
+    "left": {"kind": "property", "propertySet": "axioval:member", "property": "angle"},
+    "right": {"kind": "literal", "value": {"type": "quantity", "value": 0.5, "unit": "deg"}}}]}}
+```
+
+The spacing of parallel axes is the difference of their offsets. The list
+`grid_crossings` holds every crossing with its name `crossing` (`B/3`), the tags
+of its `first` and `second` axis, its `grid` and the `distance`. An `argmin` by
+`distance` names the nearest; where an object is equally near two, the name is not
+evaluated.
+
+A source without a grid gives `null` and empty lists, never a distance. Left open,
+with the axis named: an axis along any other curve, which might be the nearest;
+two axes that touch without crossing; a grid that is not level.
 
 ### Documents and approvals
 

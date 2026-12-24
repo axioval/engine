@@ -324,6 +324,12 @@ const COVERED: &[(&str, &str, &str)] = &[
         "tests/measured_exactness.rs",
         "a_stated_value_cited_approximate_is_refused",
     ),
+    // A centre known only within a bound gives no exact distance.
+    (
+        "grid_distance",
+        "tests/grid_position.rs",
+        "a_distance_from_an_approximate_centre_is_inexact",
+    ),
     // Documents are stated: the service's evidence must be exact.
     (
         "documents",

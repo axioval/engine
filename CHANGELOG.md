@@ -33,6 +33,11 @@ All notable changes are documented here. This project follows Semantic Versionin
   dates, so a rule can ask for a manual, or for a certificate valid on a stated
   day. The IFC adapter reads them from IFC2X3, IFC4 and IFC4X3; other adapters
   answer `DocumentServiceHandle`. Member fields may be dates (#593).
+- Structural grids are read: `grid_distance` is how far an object lies from the
+  nearest grid axis or crossing, `grid_axes` and `grid_crossings` list them with
+  distance, angle and name, so a rule can ask that columns stand on crossings
+  and walls run along axes. The IFC adapter reads `IfcGrid`, straight and
+  circular axes; other adapters answer `StructuralGridServiceHandle` (#591).
 
 ### Fixed
 

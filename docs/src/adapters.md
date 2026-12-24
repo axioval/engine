@@ -526,6 +526,16 @@ material has no layers; a single material, a constituent set, a profile
 set (a tapering usage too) and a material list are refused by name, never
 read as layers, and two associations are a conflict.
 
+Structural grids (`StructuralGridServiceHandle`, `grids.rs`) are the model's
+`IfcGrid`s, placed as products are, or in the model's own frame without an
+`ObjectPlacement`. `UAxes`, `VAxes` and `WAxes` are the families, `AxisTag` the
+tag. An axis is straight along an `IfcPolyline` or `IfcIndexedPolyCurve` whose
+points lie on one line and along an `IfcLine`, circular along an `IfcCircle` or an
+arc index; an `IfcTrimmedCurve` of a line or a circle and an `IfcCompositeCurve`
+of one segment are read as what they hold. A trim is taken at its point where it
+states one, else at its parameter in the project's angle unit, which has to be
+stated. Any other curve is handed on by its entity's name.
+
 Documents and approvals (`DocumentServiceHandle`, `documents.rs`), which the
 member lists `documents` and `approvals` read, come from
 `IfcRelAssociatesDocument` and `IfcRelAssociatesApproval`, of the object and of

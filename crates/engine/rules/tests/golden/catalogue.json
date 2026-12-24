@@ -79063,6 +79063,112 @@
       "available": true
     },
     {
+      "name": "grid_distance",
+      "parameters": [
+        {
+          "key": "to",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "axis",
+              "crossing"
+            ]
+          },
+          "required": false,
+          "default": "axis",
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether the nearest `axis` is meant, or the nearest `crossing` of two axes of different families."
+            },
+            {
+              "language": "de",
+              "text": "Ob die nächste Achse (`axis`) gemeint ist oder die nächste Kreuzung (`crossing`) zweier Achsen verschiedener Scharen."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "grid",
+          "kind": {
+            "type": "text"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The name of the grid meant, exactly as the source states it; without it every grid of the source counts."
+            },
+            {
+              "language": "de",
+              "text": "Der Name des gemeinten Rasters, genau wie die Quelle ihn angibt; ohne Angabe zählt jedes Raster der Quelle."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "of",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "centre",
+              "placement"
+            ]
+          },
+          "required": false,
+          "default": "centre",
+          "help": [
+            {
+              "language": "en",
+              "text": "Which point of the object is measured from: the `centre` of its footprint, or the origin of its `placement`, which needs no geometry."
+            },
+            {
+              "language": "de",
+              "text": "Von welchem Punkt des Objekts gemessen wird: vom Mittelpunkt seines Grundrisses (`centre`) oder vom Ursprung seiner Platzierung (`placement`), der keine Geometrie braucht."
+            }
+          ],
+          "references": "string"
+        }
+      ],
+      "dimension": "length",
+      "services": [
+        "structural-grid",
+        "plan-span",
+        "object-frame"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "an axis follows a curve that is neither straight nor circular, or two axes touch without crossing",
+        "the grid is malformed or not level",
+        "the object has no footprint to take the centre of, or no placement"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Distance to the grid"
+        },
+        {
+          "language": "de",
+          "text": "Abstand zum Raster"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "How far the object lies in plan from the nearest axis or crossing of the structural grids of its source, as far as they are drawn. `null` where the source has no grid."
+        },
+        {
+          "language": "de",
+          "text": "Wie weit das Objekt im Grundriss von der nächsten Achse oder Kreuzung der Tragwerksraster in seiner Quelle entfernt liegt, soweit sie gezeichnet sind. `null`, wo die Quelle kein Raster hat."
+        }
+      ],
+      "definedFor": [
+        "any"
+      ],
+      "unit": "m",
+      "available": true
+    },
+    {
       "name": "guard_surfaces",
       "parameters": [
         {
@@ -109141,6 +109247,488 @@
       ],
       "definedFor": [
         "body"
+      ],
+      "available": true
+    },
+    {
+      "name": "grid_axes",
+      "parameters": [
+        {
+          "key": "grid",
+          "kind": {
+            "type": "text"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The name of the grid meant, exactly as the source states it; without it every grid of the source counts."
+            },
+            {
+              "language": "de",
+              "text": "Der Name des gemeinten Rasters, genau wie die Quelle ihn angibt; ohne Angabe zählt jedes Raster der Quelle."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "of",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "centre",
+              "placement"
+            ]
+          },
+          "required": false,
+          "default": "centre",
+          "help": [
+            {
+              "language": "en",
+              "text": "Which point of the object is measured from: the `centre` of its footprint, or the origin of its `placement`, which needs no geometry."
+            },
+            {
+              "language": "de",
+              "text": "Von welchem Punkt des Objekts gemessen wird: vom Mittelpunkt seines Grundrisses (`centre`) oder vom Ursprung seiner Platzierung (`placement`), der keine Geometrie braucht."
+            }
+          ],
+          "references": "string"
+        }
+      ],
+      "services": [
+        "structural-grid",
+        "plan-span",
+        "object-frame"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "an axis follows a curve that is neither straight nor circular, or two axes touch without crossing",
+        "the grid is malformed or not level",
+        "the object has no footprint to take the centre of, or no placement"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Grid axes"
+        },
+        {
+          "language": "de",
+          "text": "Rasterachsen"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Every axis of the structural grids of the object's source, with how far the object lies from it in plan and at which angle. A wall runs along a grid axis where `any` has a small distance and a small angle. Empty where the source has no grid."
+        },
+        {
+          "language": "de",
+          "text": "Jede Achse der Tragwerksraster in der Quelle des Objekts, mit dem Abstand des Objekts im Grundriss und dem Winkel dazu. Eine Wand verläuft auf einer Rasterachse, wo `any` einen kleinen Abstand und einen kleinen Winkel hat. Leer, wo die Quelle kein Raster hat."
+        }
+      ],
+      "fields": [
+        {
+          "name": "axis",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Axis"
+            },
+            {
+              "language": "de",
+              "text": "Achse"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The axis as findings name it: its tag, else its identity in the source."
+            },
+            {
+              "language": "de",
+              "text": "Die Achse, wie Befunde sie nennen: ihre Bezeichnung, sonst ihre Identität in der Quelle."
+            }
+          ]
+        },
+        {
+          "name": "tag",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Tag"
+            },
+            {
+              "language": "de",
+              "text": "Bezeichnung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its tag, such as `B` or `3`; `null` where unstated."
+            },
+            {
+              "language": "de",
+              "text": "Ihre Bezeichnung, etwa `B` oder `3`; `null` ohne Angabe."
+            }
+          ]
+        },
+        {
+          "name": "family",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Family"
+            },
+            {
+              "language": "de",
+              "text": "Schar"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Which family of the grid it belongs to: `u`, `v` or `w`."
+            },
+            {
+              "language": "de",
+              "text": "Zu welcher Achsenschar des Rasters sie gehört: `u`, `v` oder `w`."
+            }
+          ]
+        },
+        {
+          "name": "grid",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Grid"
+            },
+            {
+              "language": "de",
+              "text": "Raster"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The name of the grid; `null` where unstated."
+            },
+            {
+              "language": "de",
+              "text": "Der Name des Rasters; `null` ohne Angabe."
+            }
+          ]
+        },
+        {
+          "name": "distance",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Distance"
+            },
+            {
+              "language": "de",
+              "text": "Abstand"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The plan distance from the object to the axis as far as it is drawn."
+            },
+            {
+              "language": "de",
+              "text": "Der Abstand des Objekts im Grundriss von der Achse, soweit sie gezeichnet ist."
+            }
+          ]
+        },
+        {
+          "name": "offset",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Offset"
+            },
+            {
+              "language": "de",
+              "text": "Versatz"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The distance to the line the axis follows, also beyond its ends: positive to the left of its direction, or outside a circle. The spacing of parallel axes is the difference of their offsets."
+            },
+            {
+              "language": "de",
+              "text": "Der Abstand zur Linie, der die Achse folgt, auch über ihre Enden hinaus: positiv links ihrer Richtung oder außerhalb eines Kreises. Der Abstand paralleler Achsen ist die Differenz ihrer Versätze."
+            }
+          ]
+        },
+        {
+          "name": "angle",
+          "kind": {
+            "type": "number",
+            "dimension": "plane_angle"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Angle"
+            },
+            {
+              "language": "de",
+              "text": "Winkel"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The angle in plan, up to 90°, between the long axis of the object's footprint and the axis where it is nearest; not evaluated for a footprint without a long axis, such as a square column."
+            },
+            {
+              "language": "de",
+              "text": "Der Winkel im Grundriss, bis 90°, zwischen der Längsachse des Objekts und der Achse an ihrer nächsten Stelle; nicht ausgewertet für einen Grundriss ohne Längsachse, etwa eine quadratische Stütze."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "any"
+      ],
+      "available": true
+    },
+    {
+      "name": "grid_crossings",
+      "parameters": [
+        {
+          "key": "grid",
+          "kind": {
+            "type": "text"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The name of the grid meant, exactly as the source states it; without it every grid of the source counts."
+            },
+            {
+              "language": "de",
+              "text": "Der Name des gemeinten Rasters, genau wie die Quelle ihn angibt; ohne Angabe zählt jedes Raster der Quelle."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "of",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "centre",
+              "placement"
+            ]
+          },
+          "required": false,
+          "default": "centre",
+          "help": [
+            {
+              "language": "en",
+              "text": "Which point of the object is measured from: the `centre` of its footprint, or the origin of its `placement`, which needs no geometry."
+            },
+            {
+              "language": "de",
+              "text": "Von welchem Punkt des Objekts gemessen wird: vom Mittelpunkt seines Grundrisses (`centre`) oder vom Ursprung seiner Platzierung (`placement`), der keine Geometrie braucht."
+            }
+          ],
+          "references": "string"
+        }
+      ],
+      "services": [
+        "structural-grid",
+        "plan-span",
+        "object-frame"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "an axis follows a curve that is neither straight nor circular, or two axes touch without crossing",
+        "the grid is malformed or not level",
+        "the object has no footprint to take the centre of, or no placement"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Grid crossings"
+        },
+        {
+          "language": "de",
+          "text": "Rasterkreuzungen"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Every crossing of two axes of different families of one structural grid, as far as they are drawn, with how far the object lies from it in plan. An `argmin` by `distance` names the nearest, such as `B/3`."
+        },
+        {
+          "language": "de",
+          "text": "Jede Kreuzung zweier Achsen verschiedener Scharen eines Tragwerksrasters, soweit sie gezeichnet sind, mit dem Abstand des Objekts im Grundriss. Ein `argmin` nach `distance` nennt die nächste, etwa `B/3`."
+        }
+      ],
+      "fields": [
+        {
+          "name": "crossing",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Crossing"
+            },
+            {
+              "language": "de",
+              "text": "Kreuzung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its name: the axes' tags, joined by `/`, that of the earlier family first."
+            },
+            {
+              "language": "de",
+              "text": "Ihr Name: die Bezeichnungen der Achsen, verbunden durch `/`, die der früheren Schar zuerst."
+            }
+          ]
+        },
+        {
+          "name": "first",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "First axis"
+            },
+            {
+              "language": "de",
+              "text": "Erste Achse"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The tag of the axis of the earlier family; `null` where unstated."
+            },
+            {
+              "language": "de",
+              "text": "Die Bezeichnung der Achse der früheren Schar; `null` ohne Angabe."
+            }
+          ]
+        },
+        {
+          "name": "second",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Second axis"
+            },
+            {
+              "language": "de",
+              "text": "Zweite Achse"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The tag of the other axis; `null` where unstated."
+            },
+            {
+              "language": "de",
+              "text": "Die Bezeichnung der anderen Achse; `null` ohne Angabe."
+            }
+          ]
+        },
+        {
+          "name": "grid",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Grid"
+            },
+            {
+              "language": "de",
+              "text": "Raster"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The name of the grid; `null` where unstated."
+            },
+            {
+              "language": "de",
+              "text": "Der Name des Rasters; `null` ohne Angabe."
+            }
+          ]
+        },
+        {
+          "name": "distance",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Distance"
+            },
+            {
+              "language": "de",
+              "text": "Abstand"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The plan distance from the object to the crossing."
+            },
+            {
+              "language": "de",
+              "text": "Der Abstand des Objekts im Grundriss von der Kreuzung."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "any"
       ],
       "available": true
     },

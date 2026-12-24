@@ -20,12 +20,13 @@
 //! A name (`area`, `profile_width`) reads the column or parameter of that
 //! name. The functions are `min`, `max` (two values or more), `abs`,
 //! `sqrt`, `power(base, exponent)`, `exp`, `ln`, `log10`, `floor` and `ceil`
-//! (with an optional step), `round(value, step)`, `if(condition, then, else)`
-//! and `coalesce(...)`. Text parses into the expression tree; it
+//! (with an optional step), `round(value, step)`, `if(condition, then, else)`,
+//! `extract(text, "pattern")`, `toNumber(text[, ","])` and `coalesce(...)`.
+//! Text parses into the expression tree; it
 //! never runs as code.
 
 use axioval_ir::contract::{
-    Branch, Expression, ExpressionComparison, MAX_EXPRESSION_DEPTH, ScalarValue,
+    Branch, DecimalSeparator, Expression, ExpressionComparison, MAX_EXPRESSION_DEPTH, ScalarValue,
 };
 
 use super::unit::parse_whole_unit;
@@ -416,6 +417,7 @@ impl Parser<'_> {
         Ok(arguments)
     }
 
+    #[allow(clippy::too_many_lines)] // One arm per function.
     fn call(&mut self, name: &str) -> Result<Expression, String> {
         let mut arguments = self.arguments()?;
         let count = |wanted: usize| {
@@ -464,6 +466,50 @@ impl Parser<'_> {
                 Expression::Power {
                     base: boxed(arguments.remove(0)),
                     exponent,
+                    label,
+                }
+            }
+            "extract" => {
+                count(2)?;
+                let Expression::Literal {
+                    value: ScalarValue::String { value: pattern },
+                    ..
+                } = arguments.remove(1)
+                else {
+                    return Err(message!("`extract` takes its pattern as a text in quotes"));
+                };
+                Expression::Extract {
+                    operand: boxed(arguments.remove(0)),
+                    pattern,
+                    case_sensitive: true,
+                    label,
+                }
+            }
+            "toNumber" => {
+                if !(1..=2).contains(&arguments.len()) {
+                    return Err(message!(
+                        "`toNumber` takes a text and an optional decimal separator"
+                    ));
+                }
+                let decimal_separator = match arguments.get(1) {
+                    None => DecimalSeparator::Point,
+                    Some(Expression::Literal {
+                        value: ScalarValue::String { value },
+                        ..
+                    }) if value == "." => DecimalSeparator::Point,
+                    Some(Expression::Literal {
+                        value: ScalarValue::String { value },
+                        ..
+                    }) if value == "," => DecimalSeparator::Comma,
+                    Some(_) => {
+                        return Err(message!(
+                            "`toNumber` takes \".\" or \",\" as its decimal separator"
+                        ));
+                    }
+                };
+                Expression::ToNumber {
+                    operand: boxed(arguments.remove(0)),
+                    decimal_separator,
                     label,
                 }
             }

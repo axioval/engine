@@ -11,6 +11,10 @@ All notable changes are documented here. This project follows Semantic Versionin
   that hold the exact value and are the same on every platform. A quantity is
   raised to a literal exponent that leaves whole unit exponents; a logarithm of
   what may be zero or below is not evaluated (#587).
+- Expressions read a part of a text (`extract`, by a regular expression with one
+  group) and the number a text states (`toNumber`, with a decimal point or
+  comma), so `REI 90` is compared by its minutes and a room number with its
+  storey. A text that states no number is not evaluated, naming it (#588).
 
 ## [0.11.0] - 2026-12-23
 

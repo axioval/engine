@@ -35,7 +35,7 @@
 
 use std::cmp::Ordering;
 
-use axioval_ir::contract::ExpressionComparison;
+use axioval_ir::contract::{DecimalSeparator, ExpressionComparison};
 use axioval_ir::{PropertyValue, TemporalPrecision};
 use regex::{Regex, RegexBuilder};
 
@@ -637,6 +637,52 @@ pub fn pattern(kind: Pattern, source: &str, case_sensitive: bool) -> Result<Rege
         .case_insensitive(!case_sensitive)
         .build()
         .map_err(|error| PatternError::Compile(axioval_ir::wording::quoted(&error)))
+}
+
+/// `source` compiled as [`Pattern::Matches`], to read the text its one
+/// capture group matches.
+///
+/// # Errors
+///
+/// Why the pattern does not compile, or that it has no capture group or
+/// several.
+pub fn extraction(source: &str, case_sensitive: bool) -> Result<Regex, PatternError> {
+    let regex = pattern(Pattern::Matches, source, case_sensitive)?;
+    match regex.captures_len() - 1 {
+        1 => Ok(regex),
+        found => Err(PatternError::Compile(message!(
+            "it needs one group in round brackets, not {found}; `(?:…)` groups without counting",
+            found
+        ))),
+    }
+}
+
+/// The number the whole of `text` states in digits, blanks around it aside:
+/// an optional sign, digits, and decimals after `separator`. `None` for any
+/// other text: an exponent, a grouping of thousands or a unit states no
+/// number here, since `1E3` may as well be a name and `1.250` be read two
+/// ways.
+#[must_use]
+pub fn stated_number(text: &str, separator: DecimalSeparator) -> Option<f64> {
+    let text = text.trim();
+    let (negative, digits) = match text.strip_prefix(['-', '−']) {
+        Some(rest) => (true, rest),
+        None => (false, text.strip_prefix('+').unwrap_or(text)),
+    };
+    let (whole, decimals) = match digits.split_once(separator.character()) {
+        Some((whole, decimals)) => (whole, Some(decimals)),
+        None => (digits, None),
+    };
+    let all_digits =
+        |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    if !all_digits(whole) || !decimals.is_none_or(all_digits) {
+        return None;
+    }
+    let size: f64 = format!("{whole}.{}", decimals.unwrap_or("0"))
+        .parse()
+        .ok()?;
+    size.is_finite()
+        .then_some(if negative && size != 0.0 { -size } else { size })
 }
 
 /// The order of two dates or date-times; `None` when either is neither.

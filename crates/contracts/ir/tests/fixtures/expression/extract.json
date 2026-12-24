@@ -1,0 +1,12 @@
+{
+  "kind": "extract",
+  "operand": {
+    "kind": "literal",
+    "value": {
+      "type": "string",
+      "value": "rei 90"
+    }
+  },
+  "pattern": "REI (\\d+)",
+  "caseSensitive": false
+}

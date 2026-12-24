@@ -1,0 +1,34 @@
+{
+  "expression": {
+    "kind": "extract",
+    "operand": {
+      "kind": "literal",
+      "value": {
+        "type": "string",
+        "value": "rei 90"
+      }
+    },
+    "pattern": "REI (\\d+)",
+    "caseSensitive": false
+  },
+  "blocks": {
+    "type": "expression.extract",
+    "fields": {
+      "pattern": "REI (\\d+)",
+      "caseSensitive": false
+    },
+    "inputs": {
+      "operand": {
+        "block": {
+          "type": "expression.literal",
+          "fields": {
+            "value": {
+              "type": "string",
+              "value": "rei 90"
+            }
+          }
+        }
+      }
+    }
+  }
+}

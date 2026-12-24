@@ -126795,6 +126795,114 @@
           "text": "Der Text ohne umgebenden Leerraum."
         }
       ]
+    },
+    {
+      "kind": "extract",
+      "category": "text",
+      "fields": [
+        {
+          "name": "operand",
+          "kind": {
+            "type": "expression",
+            "accepts": [
+              "text",
+              "enum"
+            ]
+          },
+          "required": true
+        },
+        {
+          "name": "pattern",
+          "kind": {
+            "type": "name",
+            "refers": "pattern"
+          },
+          "required": true
+        },
+        {
+          "name": "caseSensitive",
+          "kind": {
+            "type": "flag"
+          },
+          "required": false
+        }
+      ],
+      "result": {
+        "type": "fixed",
+        "value": "text"
+      },
+      "label": [
+        {
+          "language": "en",
+          "text": "Part of a text"
+        },
+        {
+          "language": "de",
+          "text": "Teil eines Textes"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The part of the text the one group in round brackets of a regular expression matches, such as 90 in REI 90 for `REI (\\d+)`; no value where the expression does not match the whole text."
+        },
+        {
+          "language": "de",
+          "text": "Der Teil des Textes, den die eine Gruppe in runden Klammern eines regulären Ausdrucks trifft, etwa 90 in REI 90 bei `REI (\\d+)`; kein Wert, wenn der Ausdruck nicht den ganzen Text trifft."
+        }
+      ]
+    },
+    {
+      "kind": "toNumber",
+      "category": "text",
+      "fields": [
+        {
+          "name": "operand",
+          "kind": {
+            "type": "expression",
+            "accepts": [
+              "text",
+              "enum"
+            ]
+          },
+          "required": true
+        },
+        {
+          "name": "decimalSeparator",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "point",
+              "comma"
+            ]
+          },
+          "required": false
+        }
+      ],
+      "result": {
+        "type": "fixed",
+        "value": "number"
+      },
+      "label": [
+        {
+          "language": "en",
+          "text": "Number from a text"
+        },
+        {
+          "language": "de",
+          "text": "Zahl aus einem Text"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The plain number the whole text states in digits, with a point as decimal separator unless a comma is chosen; a text stating none is not evaluated."
+        },
+        {
+          "language": "de",
+          "text": "Die Zahl ohne Einheit, die der ganze Text in Ziffern nennt, mit Punkt als Dezimaltrennzeichen, sofern nicht das Komma gewählt ist; ein Text ohne Zahl wird nicht ausgewertet."
+        }
+      ]
     }
   ],
   "expressionComparisons": [

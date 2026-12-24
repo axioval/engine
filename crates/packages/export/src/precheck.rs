@@ -213,6 +213,8 @@ fn operands<'e>(node: &'e Expression, path: &str) -> Vec<(String, &'e Expression
         | Expression::Lower { operand, .. }
         | Expression::Upper { operand, .. }
         | Expression::Trim { operand, .. }
+        | Expression::Extract { operand, .. }
+        | Expression::ToNumber { operand, .. }
         | Expression::Previous { operand, .. }
         | Expression::Next { operand, .. } => vec![(field("operand"), operand.as_ref())],
         Expression::And { operands, .. }

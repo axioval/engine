@@ -438,6 +438,9 @@ const OPERAND_ANY: &[Field] = &[one("operand", ANY)];
 const CASE: Field = flag("caseSensitive");
 const SLOPE_FORMS: &[&str] = &["ratio", "percent", "angle"];
 
+/// What separates decimals, a point unless stated.
+const DECIMAL_SEPARATORS: &[&str] = &["point", "comma"];
+
 const NUMBER: ResultRule = ResultRule::Fixed { value: V::Number };
 const TRUTH: ResultRule = ResultRule::Fixed { value: V::Boolean };
 const TEXT: ResultRule = ResultRule::Fixed { value: V::Text };
@@ -1293,6 +1296,42 @@ pub const EXPRESSION_KINDS: &[NodeKind] = &[
             "Der Text ohne umgebenden Leerraum.",
         ),
     },
+    NodeKind {
+        kind: "extract",
+        category: "text",
+        fields: &[
+            one("operand", TEXTUAL),
+            named("pattern", Refers::Pattern, true),
+            flag("caseSensitive"),
+        ],
+        result: TEXT,
+        label: &en_de("Part of a text", "Teil eines Textes"),
+        help: &en_de(
+            "The part of the text the one group in round brackets of a regular expression \
+             matches, such as 90 in REI 90 for `REI (\\d+)`; no value where the expression does \
+             not match the whole text.",
+            "Der Teil des Textes, den die eine Gruppe in runden Klammern eines regulären Ausdrucks \
+             trifft, etwa 90 in REI 90 bei `REI (\\d+)`; kein Wert, wenn der Ausdruck nicht den \
+             ganzen Text trifft.",
+        ),
+    },
+    NodeKind {
+        kind: "toNumber",
+        category: "text",
+        fields: &[
+            one("operand", TEXTUAL),
+            choice("decimalSeparator", DECIMAL_SEPARATORS, false),
+        ],
+        result: NUMBER,
+        label: &en_de("Number from a text", "Zahl aus einem Text"),
+        help: &en_de(
+            "The plain number the whole text states in digits, with a point as decimal separator \
+             unless a comma is chosen; a text stating none is not evaluated.",
+            "Die Zahl ohne Einheit, die der ganze Text in Ziffern nennt, mit Punkt als \
+             Dezimaltrennzeichen, sofern nicht das Komma gewählt ist; ein Text ohne Zahl wird \
+             nicht ausgewertet.",
+        ),
+    },
 ];
 
 /// One comparison operator with the value types it compares.
@@ -2021,6 +2060,7 @@ mod tests {
             E::FindingCount { .. } => "findingCount", E::Deviation { .. } => "deviation",
             E::Concat { .. } => "concat", E::Length { .. } => "length",
             E::Lower { .. } => "lower", E::Upper { .. } => "upper", E::Trim { .. } => "trim",
+            E::Extract { .. } => "extract", E::ToNumber { .. } => "toNumber",
         ];
         let catalogued: Vec<&str> = EXPRESSION_KINDS.iter().map(|kind| kind.kind).collect();
         assert_eq!(catalogued, kinds);

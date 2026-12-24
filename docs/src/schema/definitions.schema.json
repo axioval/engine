@@ -252,6 +252,21 @@
       "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,9})?(Z|[+-](0[0-9]|1[0-3]):[0-5][0-9]|[+-]14:00)$",
       "type": "string"
     },
+    "DecimalSeparator": {
+      "description": "What separates the decimals of a number stated as text.",
+      "oneOf": [
+        {
+          "const": "point",
+          "description": "`1.25`.",
+          "type": "string"
+        },
+        {
+          "const": "comma",
+          "description": "`1,25`.",
+          "type": "string"
+        }
+      ]
+    },
     "Discipline": {
       "description": "A discipline name: a lowercase token of at most 64 bytes.",
       "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
@@ -1994,6 +2009,66 @@
           "properties": {
             "kind": {
               "const": "trim",
+              "type": "string"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The part of a text the one capture group of `pattern` matches, the\npattern matching the whole text as the `matches` comparison does;\n`null` where it does not match, or its group took no part.",
+          "properties": {
+            "caseSensitive": {
+              "description": "Whether the pattern respects case.",
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "extract",
+              "type": "string"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            },
+            "pattern": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "operand",
+            "pattern"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The plain number the whole text states, in digits.",
+          "properties": {
+            "decimalSeparator": {
+              "$ref": "#/$defs/DecimalSeparator",
+              "description": "What separates the decimals; a point unless stated."
+            },
+            "kind": {
+              "const": "toNumber",
               "type": "string"
             },
             "label": {

@@ -253,6 +253,8 @@ Every node may carry a `label`, which findings name in place of the node's rende
 | `ruleOutcome`, `selected`, `findingCount`, `deviation` | `rule` | another rule's verdict, whether it selected the object in scope, its finding count or its greatest graded deviation about the object; see [Other rules' outcomes](./expressions.md#other-rules-outcomes) |
 | `concat` | `operands` | joined text |
 | `length`, `lower`, `upper`, `trim` | `operand` | text functions |
+| `extract` | `operand`, `pattern`, `caseSensitive`? | the part of the text the pattern's one capture group matches, `null` where the pattern does not match the whole text |
+| `toNumber` | `operand`, `decimalSeparator`? | the plain number the whole text states in digits, with a decimal `point` (default) or `comma`; any other text is not evaluated |
 
 A three-branch cover requirement reads:
 

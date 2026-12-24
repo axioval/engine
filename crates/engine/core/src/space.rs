@@ -71,6 +71,8 @@ pub enum SpaceAspect {
     CapCoverage(Cap),
     /// [`SpaceService::measure_unallocated_regions`].
     UnallocatedRegions,
+    /// [`SpaceService::measure_floor_area_by_height`].
+    FloorAreaByHeight,
 }
 
 impl std::fmt::Display for SpaceAspect {
@@ -83,6 +85,7 @@ impl std::fmt::Display for SpaceAspect {
             Self::CapCoverage(Cap::Top) => "top cap coverage",
             Self::CapCoverage(Cap::Bottom) => "bottom cap coverage",
             Self::UnallocatedRegions => "unallocated regions",
+            Self::FloorAreaByHeight => "floor area by height",
         })
     }
 }
@@ -196,6 +199,79 @@ impl ClearHeightEvidence {
     }
     /// The clear height's `(lower, upper)` bounds, equal for a point.
     pub fn bounds_metres(&self) -> (f64, f64) {
+        (self.lower, self.upper)
+    }
+    pub fn evidence(&self) -> &Evidence {
+        &self.evidence
+    }
+}
+
+/// The clear heights a floor area is counted for: at least `from` metres and
+/// less than `to` metres, either end left out where it is open.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct HeightBand {
+    from: Option<f64>,
+    to: Option<f64>,
+}
+
+impl HeightBand {
+    /// The heights in `[from, to)`. Refused where an end is negative or not
+    /// finite, or where `from` is not below `to`: such a band holds nothing.
+    pub fn try_new(from: Option<f64>, to: Option<f64>) -> Result<Self, SpaceError> {
+        let stated = [from, to].into_iter().flatten().all(finite_non_negative);
+        if !stated || to.is_some_and(|to| from.unwrap_or(0.0) >= to) {
+            return Err(SpaceError::InvalidQuantity);
+        }
+        Ok(Self { from, to })
+    }
+    /// The least height counted, in metres; `None` counts from the floor up.
+    pub fn from_metres(&self) -> Option<f64> {
+        self.from
+    }
+    /// The height from which none is counted, in metres; `None` for no such.
+    pub fn to_metres(&self) -> Option<f64> {
+        self.to
+    }
+}
+
+/// The plan area of a space's floor above which the clear height lies in the
+/// [`HeightBand`] asked for, in square metres.
+///
+/// The true area surely lies between the bounds: the lower is the area that
+/// certainly has such a height, the upper the area that possibly has one.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FloorAreaByHeight {
+    space: ObjectId,
+    lower: f64,
+    upper: f64,
+    evidence: Evidence,
+}
+
+impl FloorAreaByHeight {
+    /// An area known to lie between `lower` and `upper` square metres.
+    pub fn try_new(
+        space: ObjectId,
+        (lower, upper): (f64, f64),
+        evidence: Evidence,
+    ) -> Result<Self, SpaceError> {
+        if !finite_non_negative(lower) || !finite_non_negative(upper) || lower > upper {
+            return Err(SpaceError::InvalidQuantity);
+        }
+        if !reviewable_exact_evidence(&evidence) {
+            return Err(SpaceError::InexactEvidence);
+        }
+        Ok(Self {
+            space,
+            lower: lower + 0.0,
+            upper: upper + 0.0,
+            evidence,
+        })
+    }
+    pub fn space(&self) -> &ObjectId {
+        &self.space
+    }
+    /// The certain and the possible area.
+    pub fn bounds_square_metres(&self) -> (f64, f64) {
         (self.lower, self.upper)
     }
     pub fn evidence(&self) -> &Evidence {
@@ -863,6 +939,21 @@ pub trait SpaceService: Send + Sync + 'static {
     /// The clear height of `space`.
     // gate: measures length
     fn measure_clear_height(&self, space: &ObjectId) -> Result<ClearHeightEvidence, SpaceError>;
+    /// The plan area of `space`'s floor above which its clear height lies in
+    /// `band`. The floor at a plan point of the space is the lowest point of
+    /// its body there, and the clear height the distance up from it to where
+    /// the body first ends, whatever of the body lies higher. The bands that
+    /// share out every height add up to the space's floor area within their
+    /// bounds. The default refuses.
+    // gate: measures area
+    fn measure_floor_area_by_height(
+        &self,
+        space: &ObjectId,
+        band: &HeightBand,
+    ) -> Result<FloorAreaByHeight, SpaceError> {
+        let _ = (space, band);
+        Err(SpaceError::Unavailable)
+    }
     /// Uncovered runs of the space boundary, covered only by the elements
     /// `request` names or, when it names none, by any body but a space.
     // gate: measures length, area
@@ -931,6 +1022,18 @@ impl SpaceService for Timed {
             self.0.measure_clear_height(space)
         })
     }
+    fn measure_floor_area_by_height(
+        &self,
+        space: &ObjectId,
+        band: &HeightBand,
+    ) -> Result<FloorAreaByHeight, SpaceError> {
+        crate::revision::kept(
+            ("space", "floor-area-by-height"),
+            self.0.content(),
+            &(space, band),
+            || self.0.measure_floor_area_by_height(space, band),
+        )
+    }
     fn measure_boundary_gaps(
         &self,
         space: &ObjectId,
@@ -989,6 +1092,7 @@ crate::renamed::named! {
     struct BoundaryGap { length_metres, elements }
     struct CapCoverage { whole, covered, elements }
     struct ClearHeightEvidence { space, lower, upper, evidence }
+    struct FloorAreaByHeight { space, lower, upper, evidence }
     enum SpaceError { InvalidQuantity, InexactEvidence, Approximate(value), Unavailable, Refused(value), Unmeasured(value) }
     struct SpaceOverlap { other, other_is_space, area_square_metres, height_metres, clearance_metres, containment, depth }
     struct SupportCounts { slabs, roofs, buildings }
@@ -1297,6 +1401,38 @@ mod tests {
                 .floor_area_square_metres(),
             Some(100.0)
         );
+    }
+
+    #[test]
+    fn a_height_band_holds_some_height() {
+        for (from, to) in [
+            (None, None),
+            (Some(0.0), None),
+            (None, Some(2.0)),
+            (Some(1.0), Some(2.0)),
+        ] {
+            let band = HeightBand::try_new(from, to).unwrap();
+            assert_eq!((band.from_metres(), band.to_metres()), (from, to));
+        }
+        for (from, to) in [
+            (Some(2.0), Some(2.0)),
+            (Some(2.0), Some(1.0)),
+            (None, Some(0.0)),
+            (Some(-1.0), None),
+            (Some(f64::NAN), None),
+            (None, Some(f64::INFINITY)),
+        ] {
+            assert_eq!(
+                HeightBand::try_new(from, to),
+                Err(SpaceError::InvalidQuantity)
+            );
+        }
+        let area = |bounds| {
+            FloorAreaByHeight::try_new(oid("s"), bounds, Evidence::exact(source(), "space:area"))
+        };
+        assert_eq!(area((1.0, 2.0)).unwrap().bounds_square_metres(), (1.0, 2.0));
+        assert!(area((2.0, 1.0)).is_err());
+        assert!(area((-1.0, 1.0)).is_err());
     }
 
     #[test]

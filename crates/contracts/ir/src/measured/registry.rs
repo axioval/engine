@@ -5170,6 +5170,59 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
         ),
     },
     MeasuredDescriptor {
+        name: "floor_area_by_height",
+        parameters: &[
+            MeasuredParameter {
+                key: "from",
+                kind: MeasuredParameterKind::Length { minimum: 0.0 },
+                required: false,
+                default: None,
+                help: &en_de(
+                    "The least clear height counted, in metres, itself included; without it, \
+                     every height below `to`.",
+                    "Die kleinste gezählte lichte Höhe in Metern, sie selbst eingeschlossen; \
+                     ohne Angabe jede Höhe unter `to`.",
+                ),
+            },
+            MeasuredParameter {
+                key: "to",
+                kind: MeasuredParameterKind::Length { minimum: 0.0 },
+                required: false,
+                default: None,
+                help: &en_de(
+                    "The clear height counted up to, in metres, itself left out; above `from`. \
+                     Without it, every height from `from` up.",
+                    "Die lichte Höhe in Metern, bis zu der gezählt wird, sie selbst \
+                     ausgenommen; größer als `from`. Ohne Angabe jede Höhe ab `from`.",
+                ),
+            },
+        ],
+        dimension: Some(QuantityDimension::Area),
+        services: SPACE,
+        exactness: MeasuredExactness::Measured,
+        subject: MeasuredSubject::Object,
+        not_evaluated: &[
+            SPACE_UNMEASURED,
+            "the space's body is not closed, or its faces are wound against one another",
+            "`from` is not below `to`",
+        ],
+        label: &en_de(
+            "Floor area by clear height",
+            "Grundfläche nach lichter Höhe",
+        ),
+        help: &en_de(
+            "The plan area of a space's floor above which its clear height lies from `from` up \
+             to, but not at, `to`: at each plan point the distance from the lowest point of the \
+             space's body up to where the body first ends, so what lies above a dropped \
+             ceiling does not count. Without either end, the space's whole floor area.",
+            "Die Grundfläche eines Raums, über der seine lichte Höhe mindestens `from` und \
+             weniger als `to` beträgt: an jedem Punkt des Grundrisses der Abstand vom tiefsten \
+             Punkt des Raumkörpers bis dorthin, wo der Körper zuerst endet, sodass nicht zählt, \
+             was über einer abgehängten Decke liegt. Ohne beide Angaben die ganze Grundfläche \
+             des Raums.",
+        ),
+    },
+    MeasuredDescriptor {
         name: GRADIENT_DIRECTION,
         parameters: &[FACE, FACING[0], FACING[1]],
         dimension: Some(QuantityDimension::PlaneAngle),

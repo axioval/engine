@@ -490,6 +490,7 @@ ignoring ASCII case):
 | `clearance_below;spaces=<kinds>` | the least clearance below a flight or ramp over the floors beneath | `WalkingSurfaceService::measure_clearance_below` |
 | `clear_width;obstacles=<kinds>;band_to=<m>[;band_from=<m>][;along=flight\|runs]` | the narrowest clear width along a flight or a ramp's runs | `WalkingSurfaceService::measure_clear_width` |
 | `clear_height` | a space's clear height | `SpaceService::measure_clear_height` |
+| `floor_area_by_height[;from=<m>][;to=<m>]` | the plan area of a space's floor with a clear height from `from` up to, but not at, `to` | `SpaceService::measure_floor_area_by_height` |
 | `distance;to=<kinds>[;mode=nearest\|farthest][;projection=…][;direction=…][;subject_surface=…;counterpart_surface=…][;within=<m>]` | the nearest or farthest counterpart's distance, as `distance` measures it | built in, over `ProximityService` |
 | `stated_length;property=<set/name>` | the length the object states under a property; `null` where it is absent, null or blank, not evaluated where it is no length (a bare number states no unit) | built in, over the object's properties |
 | `distance_to_feature;feature=<class>;roofs=<kinds>\|@<selector>[;projection=space\|plan][;tolerance=<degrees>]` | the least distance to the nearest roof feature line of the class on the roofs ([Roof feature lines](#roof-feature-lines)) | built in, over `ProximityService::measure_line_distance` and `VerticalExtentService::measure_face_edges` |
@@ -707,7 +708,7 @@ objects it is defined for (`MeasuredDescriptor::defined_for`, a
 | --- | --- |
 | any object | What is read of a placement, a stated property, a path, a group, a source or the project: `x`, `station`, `ratio_area`, `effective_share`, `max_within`, `levels_above`, `well_height` |
 | any object with a body | What measures the body, whatever it is: `area`, `top`, `extent`, `slope`, `volume`, `distance`, `contact_area`, `sill_height`, `profile_dimension` |
-| spaces | `clear_height`, `space_*`, `boundary_*`, `cap_coverage`, `duplicate_count`, `intersection_count`, `shelf_*`, `travel_distance` |
+| spaces | `clear_height`, `floor_area_by_height`, `space_*`, `boundary_*`, `cap_coverage`, `duplicate_count`, `intersection_count`, `shelf_*`, `travel_distance` |
 | storeys | `level_height`, `largest_unallocated_region`, `unallocated_share` |
 | spatial elements | `level_index`, `level_elevation` and `height_above_ground` of the object itself; with a `path` to its level, any object |
 | physical elements | `headroom`, `clearance_below`, `middle_face_area`, `opening_area`, `opening_count`, `setback_*`, `fall_in_flow` |
@@ -1337,6 +1338,61 @@ element selectors do; without it the service's default applies.
 `cap_coverage` with `elements` naming no existing object is an exact
 absence, as the capability skips that cap. `support_count` counts the
 model's slabs or roofs.
+
+### Floor area by clear height
+
+`clear_height` is one number per space. Under a sloped roof the height changes
+from place to place, and rules ask how much floor has enough of it.
+`floor_area_by_height;from=<metres>;to=<metres>` is the plan area of the floor
+above which the clear height is at least `from` and less than `to`. Either end
+may be left out; without both it is the space's whole floor area, and bands that
+share out all heights add up to it.
+
+At each plan point the clear height is the distance from the lowest point of the
+space's own body up to where the body first ends. What lies above a dropped
+ceiling does not count, a raised floor is measured from where it is, and parts
+of a body that touch are one. Objects standing in the space do not count: the
+value reads the space's body, as `clear_height` does.
+
+Living area, counting floor from 1 m to 2 m by half and from 2 m in full:
+
+```json
+{"kind": "add",
+ "left": {"kind": "property", "propertySet": "axioval:measured",
+          "property": "floor_area_by_height;from=2"},
+ "right": {"kind": "multiply",
+           "left": {"kind": "literal", "value": {"type": "number", "value": 0.5}},
+           "right": {"kind": "property", "propertySet": "axioval:measured",
+                     "property": "floor_area_by_height;from=1;to=2"}}}
+```
+
+A storey is a full one where a stated height is reached over a stated share of
+its floor, here 2.3 m over two thirds. Asked of one space:
+
+```json
+{"kind": "compare", "operator": "greaterThanOrEquals",
+ "left": {"kind": "divide",
+          "left": {"kind": "property", "propertySet": "axioval:measured",
+                   "property": "floor_area_by_height;from=2.3"},
+          "right": {"kind": "property", "propertySet": "axioval:measured",
+                    "property": "floor_area_by_height"}},
+ "right": {"kind": "divide",
+           "left": {"kind": "literal", "value": {"type": "number", "value": 2}},
+           "right": {"kind": "literal", "value": {"type": "number", "value": 3}}}}
+```
+
+For a storey, both areas are sums over its spaces (an aggregate over the
+containment path). An attic room 2.2 m high over half its floor is the same
+expression with `from=2.2` and a share of 0.5.
+
+The value is an interval from the area certainly in the band to the area
+possibly in it. Of a body meshed exactly the two differ by rounding only; a
+level ceiling within rounding of a limit is at the limit. Of a tessellated body
+they differ by strips along the outline and along the line where the ceiling
+passes a limit, about as wide as the chord deviation, wider the flatter the
+ceiling. In a tessellated body of several overlapping parts, a face steeper than
+45° inside another part widens it further. A body that is not closed, or whose
+parts are wound against one another, has no inside and is not evaluated.
 
 ### Distances
 

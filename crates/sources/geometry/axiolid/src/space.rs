@@ -11,15 +11,16 @@
 //! declared defaults: the rule then says what bounds or intersects a space.
 
 mod areas;
+mod by_height;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use axioval_engine::{
     Apart, Asked, BoundaryRequest, Cap, CapCoverage, CapRequest, ClearHeightEvidence, Containment,
-    ContentDigest, DerivationStore, MeasuredContent, OVERLAP_AREA_EPSILON_M2, OverlapReading,
-    OverlapRequest, PlanDepth, SpaceAspect, SpaceError, SpaceOverlap, SpaceService, SupportCounts,
-    UnallocatedRegion, revision,
+    ContentDigest, DerivationStore, FloorAreaByHeight, HeightBand, MeasuredContent,
+    OVERLAP_AREA_EPSILON_M2, OverlapReading, OverlapRequest, PlanDepth, SpaceAspect, SpaceError,
+    SpaceOverlap, SpaceService, SupportCounts, UnallocatedRegion, revision,
 };
 use axioval_ir::renumbering::Identities;
 use axioval_ir::{Evidence, ObjectId, SourceId};
@@ -943,6 +944,36 @@ impl SpaceService for AxiolidSpaceService {
                     "axiolid:space{within_deviation}",
                     within_deviation = within_deviation(&[(space.clone(), deviation)])
                 ),
+            ),
+        )
+    }
+
+    fn measure_floor_area_by_height(
+        &self,
+        space: &ObjectId,
+        band: &HeightBand,
+    ) -> Result<FloorAreaByHeight, SpaceError> {
+        // Measured from the space's own body: no other object changes it.
+        if self.geometry.is_unmeasured(space) {
+            return Err(SpaceError::unmeasured(
+                SpaceAspect::FloorAreaByHeight,
+                vec![space.clone()],
+            ));
+        }
+        let mesh = self.geometry.mesh(space).ok_or(SpaceError::Unavailable)?;
+        let deviation = self.deviation(space)?;
+        let bounds = by_height::measure(mesh, deviation, band)?;
+        let known = if deviation > 0.0 {
+            within_deviation(&[(space.clone(), deviation)])
+        } else {
+            String::new()
+        };
+        FloorAreaByHeight::try_new(
+            space.clone(),
+            bounds,
+            Evidence::exact(
+                space.source.clone(),
+                locator!("axiolid:space:floor-area-by-height{known}", known),
             ),
         )
     }

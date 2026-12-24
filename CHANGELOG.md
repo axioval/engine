@@ -19,6 +19,10 @@ All notable changes are documented here. This project follows Semantic Versionin
   `addMonths` moves a date by calendar months, so a rule can bound the age of an
   inspection or the length of a warranty. There is no "today": a rule states its
   reference date (#589).
+- The measured value `floor_area_by_height;from=…;to=…` is the plan area of a
+  space's floor whose clear height lies in a band, so living area under a sloped
+  roof, full storeys and habitable attic rooms can be checked. Of a tessellated
+  space it is an interval; a body that is not closed is not evaluated (#590).
 
 ## [0.11.0] - 2026-12-23
 

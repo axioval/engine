@@ -380,7 +380,7 @@ impl Interval {
     }
 
     /// Euler's number raised to `self`, within one or two units in the last
-    /// place of the exact bounds ([`super::elementary`]).
+    /// place of the exact bounds, computed alike on every platform.
     ///
     /// # Errors
     ///

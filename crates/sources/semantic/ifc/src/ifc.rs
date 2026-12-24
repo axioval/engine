@@ -964,6 +964,7 @@ pub fn import_ifc_session(
 /// `source`: the one path every serialization of IFC takes after parsing.
 /// `reals` are the reals the read accepted without a decimal point, each
 /// reported as an integrity warning.
+#[allow(clippy::too_many_lines)] // One service after another.
 pub(crate) fn session(
     source: &SourceId,
     release: Release,
@@ -1053,6 +1054,9 @@ pub(crate) fn session(
     let documents = axioval_engine::DocumentServiceHandle::new(Arc::new(
         crate::documents::IfcDocuments::new(release, model.clone(), snapshots.clone()),
     ));
+    let grids = axioval_engine::StructuralGridServiceHandle::new(Arc::new(
+        crate::grids::IfcGrids::new(release, model.clone(), snapshots.clone()),
+    ));
     let network = axioval_engine::DistributionNetworkServiceHandle::new(Arc::new(
         crate::network::IfcNetworkService::new(release, model.clone(), snapshots.clone()),
     ));
@@ -1074,6 +1078,7 @@ pub(crate) fn session(
         .and_then(|session| session.with_service(network))
         .and_then(|session| session.with_service(layer_sets))
         .and_then(|session| session.with_service(documents))
+        .and_then(|session| session.with_service(grids))
         .and_then(|session| session.with_source_metadata(source, metadata))
         .map_err(|error| session_error(&error))
 }

@@ -15,7 +15,7 @@ use crate::{
     ClassificationServiceHandle, CompleteRelationshipEdges, CompleteRelationshipSelection,
     CoordinateSystemError, CoordinateSystemService, CoordinateSystemServiceHandle,
     DistributionNetworkService, DistributionNetworkServiceHandle, DocumentError, DocumentService,
-    DocumentServiceHandle, Documents, DoorLeaves, DoorLeavesError, EvidenceSessionError,
+    DocumentServiceHandle, Documents, DoorLeaves, DoorLeavesError, EvidenceSessionError, GridError,
     IntegrityError, IntegrityIssue, MaterialLayerError, MaterialLayerService,
     MaterialLayerServiceHandle, MaterialLayers, NetworkServiceError, ObjectFrame, ObjectFrameError,
     ObjectFrameService, ObjectFrameServiceHandle, PropertyEnumeration, PropertyEnumerationRequest,
@@ -24,7 +24,8 @@ use crate::{
     RelationshipSelectionRequest, RelationshipSelectionService, RelationshipSelectionServiceHandle,
     ResourceError, ResourceRequest, ResourceService, ResourceServiceHandle, ServiceRegistry,
     SnapshotBoundService, SourceCoordinateSystem, SourceIntegrityService,
-    SourceIntegrityServiceHandle, SourceSnapshot, TypeHierarchyServiceHandle,
+    SourceIntegrityServiceHandle, SourceSnapshot, StructuralGrid, StructuralGridService,
+    StructuralGridServiceHandle, TypeHierarchyServiceHandle,
 };
 
 /// How many of `registry`'s services federation can route.
@@ -44,6 +45,7 @@ pub(crate) fn routed(registry: &ServiceRegistry) -> usize {
         + usize::from(registry.get::<DistributionNetworkServiceHandle>().is_some())
         + usize::from(registry.get::<MaterialLayerServiceHandle>().is_some())
         + usize::from(registry.get::<DocumentServiceHandle>().is_some())
+        + usize::from(registry.get::<StructuralGridServiceHandle>().is_some())
 }
 
 /// Registers one router per semantic interface any member provides.
@@ -74,6 +76,9 @@ pub(crate) fn register(
     }
     if let Some(router) = Router::<DistributionNetworkServiceHandle>::of(members) {
         target.register(DistributionNetworkServiceHandle::new(Arc::new(router)))?;
+    }
+    if let Some(router) = Router::<StructuralGridServiceHandle>::of(members) {
+        target.register(StructuralGridServiceHandle::new(Arc::new(router)))?;
     }
     if let Some(router) = Router::<DocumentServiceHandle>::of(members) {
         target.register(DocumentServiceHandle::new(Arc::new(router)))?;
@@ -305,6 +310,18 @@ impl ObjectFrameService for Router<ObjectFrameServiceHandle> {
             .member(&door.source)
             .ok_or_else(|| DoorLeavesError::UncoveredSource(door.source.clone()))?;
         member.leaves(door)
+    }
+}
+
+impl StructuralGridService for Router<StructuralGridServiceHandle> {
+    fn source_snapshots(&self) -> &[SourceSnapshot] {
+        &self.snapshots
+    }
+    fn grids(&self, source: &SourceId) -> Result<Vec<StructuralGrid>, GridError> {
+        let (_, member) = self
+            .member(source)
+            .ok_or_else(|| GridError::UncoveredSource(source.clone()))?;
+        member.grids(source)
     }
 }
 

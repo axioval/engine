@@ -26,9 +26,10 @@ use axioval_engine::{
 };
 use axioval_ir::wording::Listed as _;
 use axioval_ir::{Date, DateTime, Evidence, ObjectId};
-use ifc_model::{Entity, EntityId, Model, Value};
+use ifc_model::{EntityId, Model, Value};
 
 use crate::attributes::{TypeIndex, index_types};
+use crate::instance::Instance;
 use crate::release::Release;
 
 /// Object -> what it refers to and the association stating it, in the
@@ -136,15 +137,7 @@ impl IfcDocuments {
     }
 
     fn instance(&self, id: EntityId) -> Result<Instance<'_>, String> {
-        let entity = self
-            .model
-            .get(id)
-            .ok_or_else(|| message!("{id} is referenced but not in the model", id))?;
-        Ok(Instance {
-            id,
-            entity,
-            names: self.release.schema.attribute_names(&entity.type_name),
-        })
+        Instance::of(self.release, &self.model, id)
     }
 
     /// What `object` refers to by `associations`, its own first, then what
@@ -399,76 +392,6 @@ impl IfcDocuments {
             approved_on: self.date(&stated, given),
             from_type,
         })
-    }
-}
-
-/// One entity with the attribute names its release declares.
-struct Instance<'m> {
-    id: EntityId,
-    entity: &'m Entity,
-    names: Vec<&'static str>,
-}
-
-impl Instance<'_> {
-    fn declares(&self, name: &str) -> bool {
-        self.names.contains(&name)
-    }
-
-    /// The value of an attribute; `None` where it is unset or the release
-    /// declares none of this name.
-    fn value(&self, name: &str) -> Option<&Value> {
-        let slot = self.names.iter().position(|declared| *declared == name)?;
-        match self.entity.attribute(slot).map(Value::unwrap_typed) {
-            None | Some(Value::Null | Value::Derived) => None,
-            value => value,
-        }
-    }
-
-    /// The text of the first of `names` that is stated.
-    fn text(&self, names: &[&str]) -> Result<Option<String>, String> {
-        for name in names {
-            match self.value(name) {
-                None => {}
-                Some(Value::Text(text) | Value::Enum(text)) => return Ok(Some(text.to_string())),
-                Some(_) => {
-                    return Err(message!("{name} of {id} is no text", name, id = self.id));
-                }
-            }
-        }
-        Ok(None)
-    }
-
-    fn reference(&self, name: &str) -> Result<Option<EntityId>, String> {
-        match self.value(name) {
-            None => Ok(None),
-            Some(Value::Ref(id)) => Ok(Some(*id)),
-            Some(_) => Err(message!(
-                "{name} of {id} is no reference",
-                name,
-                id = self.id
-            )),
-        }
-    }
-
-    fn references(&self, name: &str) -> Result<Vec<EntityId>, String> {
-        let malformed = || {
-            message!(
-                "{name} of {id} lists what is no reference",
-                name,
-                id = self.id
-            )
-        };
-        match self.value(name) {
-            None => Ok(Vec::new()),
-            Some(Value::List(items)) => items
-                .iter()
-                .map(|item| match item.unwrap_typed() {
-                    Value::Ref(id) => Ok(*id),
-                    _ => Err(malformed()),
-                })
-                .collect(),
-            Some(_) => Err(malformed()),
-        }
     }
 }
 

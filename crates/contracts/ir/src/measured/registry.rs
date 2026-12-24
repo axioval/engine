@@ -1,6 +1,6 @@
 //! Every measured value's descriptor, sorted by name.
 
-use super::members::network;
+use super::members::{grids, network};
 use super::{
     ANGLE_TO, BEARING, CLEAR_HEIGHT, CLEAR_WIDTH, CLEARANCE_BELOW, COUNT_WITHIN, CROSS_FALL,
     DISTANCE, EXTENT, GRADIENT_DIRECTION, HEADROOM, INCLINATION, LENGTH, LocalizedText, MAX_WITHIN,
@@ -5244,6 +5244,40 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
              north (the y axis).",
             "Die Grundrissrichtung des steilsten Gefälles der Fläche, im Uhrzeigersinn \
              von Plannord (der y-Achse).",
+        ),
+    },
+    MeasuredDescriptor {
+        name: "grid_distance",
+        parameters: &[
+            MeasuredParameter {
+                key: "to",
+                kind: MeasuredParameterKind::Choice {
+                    options: &["axis", "crossing"],
+                },
+                required: false,
+                default: Some("axis"),
+                help: &en_de(
+                    "Whether the nearest `axis` is meant, or the nearest `crossing` of two axes of \
+                     different families.",
+                    "Ob die nächste Achse (`axis`) gemeint ist oder die nächste Kreuzung \
+                     (`crossing`) zweier Achsen verschiedener Scharen.",
+                ),
+            },
+            grids::GRID,
+            grids::OF,
+        ],
+        dimension: Some(QuantityDimension::Length),
+        services: grids::SERVICES,
+        exactness: MeasuredExactness::Measured,
+        subject: MeasuredSubject::Object,
+        not_evaluated: grids::NOT_EVALUATED,
+        label: &en_de("Distance to the grid", "Abstand zum Raster"),
+        help: &en_de(
+            "How far the object lies in plan from the nearest axis or crossing of the structural \
+             grids of its source, as far as they are drawn. `null` where the source has no grid.",
+            "Wie weit das Objekt im Grundriss von der nächsten Achse oder Kreuzung der \
+             Tragwerksraster in seiner Quelle entfernt liegt, soweit sie gezeichnet sind. `null`, \
+             wo die Quelle kein Raster hat.",
         ),
     },
     MeasuredDescriptor {

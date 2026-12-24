@@ -21,6 +21,7 @@ use crate::QuantityDimension;
 
 mod clash;
 mod documents;
+pub(super) mod grids;
 mod materials;
 pub(super) mod network;
 mod searches;
@@ -3152,6 +3153,8 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
         },
         fields: &[],
     },
+    grids::AXES,
+    grids::CROSSINGS,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "guard_edges",

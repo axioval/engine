@@ -1171,6 +1171,7 @@ pub mod derivation;
 mod derived;
 mod derived_relationships;
 mod discipline_map;
+mod documents;
 mod door_leaves;
 pub mod draft;
 mod envelope_membership;
@@ -1289,6 +1290,10 @@ pub use discipline_map::{
     DisciplineMap, DisciplineMapError, DisciplineOrigin, DisciplineRule, UnmappedReason,
     wildcard_regex,
 };
+pub use documents::{
+    DocumentError, DocumentService, DocumentServiceHandle, Documents, StatedApproval, StatedDate,
+    StatedDocument,
+};
 pub use door_leaves::{
     DoorLeaf, DoorLeaves, DoorLeavesError, HingeSide, LeafMotion, LeafPosition, PlanRing,
     SWEPT_FLOOR_REACH_METRES, SweptDoor, SwingSector, UnplacedLeaf,
@@ -1338,6 +1343,7 @@ pub use material_layers::{
     LayerAxis, LayerDirection, LayerSense, MaterialLayer, MaterialLayerError, MaterialLayerService,
     MaterialLayerServiceHandle, MaterialLayers,
 };
+pub use measured::documents::DocumentMeasures;
 pub use measured::elements::AlignmentElementMeasures;
 pub use measured::faces::FacePieceMeasures;
 pub use measured::layers::MaterialLayerMeasures;

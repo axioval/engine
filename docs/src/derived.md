@@ -2041,6 +2041,41 @@ evaluated, naming the material; one without material reads a `null` λ, so
 the U-value is `null`, which the author guards where an air gap belongs
 in the sum. `null` and not evaluated never mix.
 
+### Documents and approvals
+
+Handover requirements ask that equipment carries its papers: a maintenance
+manual for every pump, a valid approval for every fire door. The member lists
+`documents` and `approvals` hold what an object or its type refers to, as the
+source states it (`DocumentServiceHandle`, see
+[Typed host services](./services.md)). No document is opened, and no location is
+tried.
+
+| List | Fields |
+|---|---|
+| both | `citation` (its identity in the source and its number or name, as findings name it), `identification`, `name`, `description`, `status`, `from_type` (whether the object's type refers to it) |
+| `documents` | `location`, `revision`, `purpose`, `format`, and the dates `valid_from` and `valid_until` |
+| `approvals` | `level`, `qualifier`, and the date `approved_on` |
+
+A field the source does not state is `null`. The object's own come first, and
+one both the object and its type refer to is listed once, as the object's. "Every
+fire door has a certificate valid on the day of handover":
+
+```json
+{"kind": "aggregate", "function": "any",
+ "over": {"kind": "measured", "name": "documents"},
+ "value": {"kind": "and", "operands": [
+   {"kind": "compare", "operator": "like",
+    "left": {"kind": "property", "propertySet": "axioval:member", "property": "identification"},
+    "right": {"kind": "literal", "value": {"type": "string", "value": "Z-*"}}},
+   {"kind": "compare", "operator": "greaterThanOrEquals",
+    "left": {"kind": "property", "propertySet": "axioval:member", "property": "valid_until"},
+    "right": {"kind": "parameter", "name": "handover"}}]}}
+```
+
+An object referring to no document has an empty list, so `any` fails it. A date
+that is stated and is none (`30.06.2030`) leaves what reads it not evaluated and
+says so; a malformed document leaves open the objects referring to it.
+
 ### Parking bays
 
 A bay's own measurements are measured by `parking-bay`'s own code, so the

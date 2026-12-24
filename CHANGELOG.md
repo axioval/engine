@@ -28,6 +28,11 @@ All notable changes are documented here. This project follows Semantic Versionin
   heater and the farthest tap, and `network_routes` lists the routes. Undecided
   flow directions widen the value; a mesh with too many routes is not evaluated
   (#592).
+- The member lists `documents` and `approvals` hold the documents and approvals
+  an object or its type refers to, with their numbers, locations, status and
+  dates, so a rule can ask for a manual, or for a certificate valid on a stated
+  day. The IFC adapter reads them from IFC2X3, IFC4 and IFC4X3; other adapters
+  answer `DocumentServiceHandle`. Member fields may be dates (#593).
 
 ### Fixed
 

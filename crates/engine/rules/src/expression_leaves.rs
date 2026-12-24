@@ -784,6 +784,10 @@ impl<'a> ObjectLeaves<'a> {
                 value: Ok(Value::Boolean(*value)),
                 evidence: cited(locator),
             },
+            Some(MemberValue::Date { value, locator }) => Leaf {
+                value: Ok(Value::Date(*value)),
+                evidence: cited(locator),
+            },
             Some(MemberValue::Text { text }) => Leaf {
                 value: Ok(Value::Text(text.clone())),
                 evidence: cited(name),

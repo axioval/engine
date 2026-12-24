@@ -14,8 +14,9 @@ use crate::{
     ClassificationAssignment, ClassificationError, ClassificationService,
     ClassificationServiceHandle, CompleteRelationshipEdges, CompleteRelationshipSelection,
     CoordinateSystemError, CoordinateSystemService, CoordinateSystemServiceHandle,
-    DistributionNetworkService, DistributionNetworkServiceHandle, DoorLeaves, DoorLeavesError,
-    EvidenceSessionError, IntegrityError, IntegrityIssue, MaterialLayerError, MaterialLayerService,
+    DistributionNetworkService, DistributionNetworkServiceHandle, DocumentError, DocumentService,
+    DocumentServiceHandle, Documents, DoorLeaves, DoorLeavesError, EvidenceSessionError,
+    IntegrityError, IntegrityIssue, MaterialLayerError, MaterialLayerService,
     MaterialLayerServiceHandle, MaterialLayers, NetworkServiceError, ObjectFrame, ObjectFrameError,
     ObjectFrameService, ObjectFrameServiceHandle, PropertyEnumeration, PropertyEnumerationRequest,
     PropertyRequest, PropertyResolution, PropertyResolutionError, PropertyResolutionService,
@@ -42,6 +43,7 @@ pub(crate) fn routed(registry: &ServiceRegistry) -> usize {
         + usize::from(registry.get::<ResourceServiceHandle>().is_some())
         + usize::from(registry.get::<DistributionNetworkServiceHandle>().is_some())
         + usize::from(registry.get::<MaterialLayerServiceHandle>().is_some())
+        + usize::from(registry.get::<DocumentServiceHandle>().is_some())
 }
 
 /// Registers one router per semantic interface any member provides.
@@ -72,6 +74,9 @@ pub(crate) fn register(
     }
     if let Some(router) = Router::<DistributionNetworkServiceHandle>::of(members) {
         target.register(DistributionNetworkServiceHandle::new(Arc::new(router)))?;
+    }
+    if let Some(router) = Router::<DocumentServiceHandle>::of(members) {
+        target.register(DocumentServiceHandle::new(Arc::new(router)))?;
     }
     if let Some(router) = Router::<MaterialLayerServiceHandle>::of(members) {
         target.register(MaterialLayerServiceHandle::new(Arc::new(router)))?;
@@ -300,6 +305,18 @@ impl ObjectFrameService for Router<ObjectFrameServiceHandle> {
             .member(&door.source)
             .ok_or_else(|| DoorLeavesError::UncoveredSource(door.source.clone()))?;
         member.leaves(door)
+    }
+}
+
+impl DocumentService for Router<DocumentServiceHandle> {
+    fn source_snapshots(&self) -> &[SourceSnapshot] {
+        &self.snapshots
+    }
+    fn documents(&self, object: &ObjectId) -> Result<Documents, DocumentError> {
+        let (_, member) = self
+            .member(&object.source)
+            .ok_or_else(|| DocumentError::UncoveredSource(object.source.clone()))?;
+        member.documents(object)
     }
 }
 

@@ -526,6 +526,16 @@ material has no layers; a single material, a constituent set, a profile
 set (a tapering usage too) and a material list are refused by name, never
 read as layers, and two associations are a conflict.
 
+Documents and approvals (`DocumentServiceHandle`, `documents.rs`), which the
+member lists `documents` and `approvals` read, come from
+`IfcRelAssociatesDocument` and `IfcRelAssociatesApproval`, of the object and of
+its type. An `IfcDocumentReference` and the `IfcDocumentInformation` it points to
+are one document: the information identifies and describes it, the reference's own
+location comes before the information's. In IFC2X3 an information lists its
+references instead (`DocumentReferences`), a location stands only on a reference
+(several different ones are joined by `, `), and dates are entities. The day of
+an approval is that of `TimeOfApproval` (IFC2X3 `ApprovalDateTime`).
+
 ### Bodies
 
 `axioval:body` is read from the product's body representation (`Body`,

@@ -31,6 +31,7 @@ mod alignment;
 mod angles;
 mod areas;
 mod clearance;
+pub(crate) mod documents;
 pub(crate) mod domain;
 pub(crate) mod elements;
 pub(crate) mod faces;

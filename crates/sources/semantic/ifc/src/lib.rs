@@ -24,6 +24,7 @@ mod attributes;
 mod bodies;
 mod classifications;
 mod coordinates;
+mod documents;
 mod doors;
 mod frames;
 mod glazing;

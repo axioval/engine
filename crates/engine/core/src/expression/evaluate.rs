@@ -291,6 +291,8 @@ pub enum Reason {
     Mismatch(String),
     /// A text pattern does not compile.
     InvalidPattern(String),
+    /// This text states no number.
+    NoNumber(String),
     /// The rule's evaluation budget is spent (#447).
     BudgetExhausted,
     /// An aggregate's result depends on members whose membership cannot
@@ -333,6 +335,13 @@ impl fmt::Display for Reason {
                 f.write_str("a base that may be negative has an exponent that is no whole number")
             }
             Self::Mismatch(why) => f.write_str(why),
+            Self::NoNumber(text) => {
+                write!(
+                    f,
+                    "{}",
+                    message!("the text `{text}` states no number", text)
+                )
+            }
             Self::InvalidPattern(why) => {
                 write!(f, "{}", message!("the pattern is invalid: {why}", why))
             }
@@ -1847,16 +1856,8 @@ impl Evaluator<'_> {
             | Expression::Lower { operand, .. }
             | Expression::Upper { operand, .. }
             | Expression::Trim { operand, .. } => {
-                let text = match self.eval(operand, &child("operand"))? {
-                    Value::Null => return Ok(Value::Null),
-                    Value::Text(text) | Value::Enum(text) => text,
-                    other => {
-                        return Err(here(Reason::Mismatch(message!(
-                            "`{kind}` takes text, not {kind_2}",
-                            kind,
-                            kind_2 = other.kind()
-                        ))));
-                    }
+                let Some(text) = self.operand_text(operand, &child("operand"), kind, &here)? else {
+                    return Ok(Value::Null);
                 };
                 Ok(match expression {
                     Expression::Length { .. } => {
@@ -1867,6 +1868,53 @@ impl Evaluator<'_> {
                     _ => Value::Text(text.trim().to_owned()),
                 })
             }
+            Expression::Extract {
+                operand,
+                pattern,
+                case_sensitive,
+                ..
+            } => {
+                let Some(text) = self.operand_text(operand, &child("operand"), kind, &here)? else {
+                    return Ok(Value::Null);
+                };
+                let regex = crate::comparison::extraction(pattern, *case_sensitive)
+                    .map_err(|why| here(Reason::InvalidPattern(why.to_string())))?;
+                Ok(regex
+                    .captures(&text)
+                    .and_then(|captures| captures.get(1))
+                    .map_or(Value::Null, |part| Value::Text(part.as_str().to_owned())))
+            }
+            Expression::ToNumber {
+                operand,
+                decimal_separator,
+                ..
+            } => {
+                let Some(text) = self.operand_text(operand, &child("operand"), kind, &here)? else {
+                    return Ok(Value::Null);
+                };
+                crate::comparison::stated_number(&text, *decimal_separator)
+                    .map(Value::number)
+                    .ok_or_else(|| here(Reason::NoNumber(text)))
+            }
+        }
+    }
+
+    /// The text `operand` states, `None` where it states no value.
+    fn operand_text(
+        &mut self,
+        operand: &Expression,
+        path: &str,
+        kind: &str,
+        here: &dyn Fn(Reason) -> NotEvaluated,
+    ) -> Result<Option<String>, NotEvaluated> {
+        match self.eval(operand, path)? {
+            Value::Null => Ok(None),
+            Value::Text(text) | Value::Enum(text) => Ok(Some(text)),
+            other => Err(here(Reason::Mismatch(message!(
+                "`{kind}` takes text, not {kind_2}",
+                kind,
+                kind_2 = other.kind()
+            )))),
         }
     }
 

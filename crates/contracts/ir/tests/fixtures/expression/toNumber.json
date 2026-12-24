@@ -1,0 +1,11 @@
+{
+  "kind": "toNumber",
+  "operand": {
+    "kind": "literal",
+    "value": {
+      "type": "string",
+      "value": "1,25"
+    }
+  },
+  "decimalSeparator": "comma"
+}

@@ -561,6 +561,35 @@ pub enum Expression {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         label: Option<String>,
     },
+    /// The part of a text the one capture group of `pattern` matches, the
+    /// pattern matching the whole text as the `matches` comparison does;
+    /// `null` where it does not match, or its group took no part.
+    Extract {
+        operand: Box<Expression>,
+        pattern: String,
+        /// Whether the pattern respects case.
+        #[serde(
+            rename = "caseSensitive",
+            default = "yes",
+            skip_serializing_if = "is_true"
+        )]
+        case_sensitive: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        label: Option<String>,
+    },
+    /// The plain number the whole text states, in digits.
+    ToNumber {
+        operand: Box<Expression>,
+        /// What separates the decimals; a point unless stated.
+        #[serde(
+            rename = "decimalSeparator",
+            default,
+            skip_serializing_if = "DecimalSeparator::is_point"
+        )]
+        decimal_separator: DecimalSeparator,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        label: Option<String>,
+    },
 }
 
 /// Whose property a [`Expression::Property`] reads.
@@ -648,6 +677,36 @@ pub enum ExpressionComparison {
     Like,
     Matches,
     Contains,
+}
+
+/// What separates the decimals of a number stated as text.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub enum DecimalSeparator {
+    /// `1.25`.
+    #[default]
+    Point,
+    /// `1,25`.
+    Comma,
+}
+
+impl DecimalSeparator {
+    /// The character itself.
+    #[must_use]
+    pub const fn character(self) -> char {
+        match self {
+            Self::Point => '.',
+            Self::Comma => ',',
+        }
+    }
+
+    #[allow(clippy::trivially_copy_pass_by_ref)] // As serde calls it.
+    const fn is_point(&self) -> bool {
+        matches!(self, Self::Point)
+    }
 }
 
 /// How a slope is stated.
@@ -747,7 +806,7 @@ pub enum ExpressionError {
 
 impl Expression {
     /// Every node `kind`, in declaration order.
-    pub const KINDS: [&'static str; 60] = [
+    pub const KINDS: [&'static str; 62] = [
         "literal",
         "null",
         "property",
@@ -808,6 +867,8 @@ impl Expression {
         "lower",
         "upper",
         "trim",
+        "extract",
+        "toNumber",
     ];
 
     /// The node's `kind` as written in a package.
@@ -874,6 +935,8 @@ impl Expression {
             Self::Lower { .. } => "lower",
             Self::Upper { .. } => "upper",
             Self::Trim { .. } => "trim",
+            Self::Extract { .. } => "extract",
+            Self::ToNumber { .. } => "toNumber",
         }
     }
 
@@ -940,7 +1003,9 @@ impl Expression {
             | Self::Length { label, .. }
             | Self::Lower { label, .. }
             | Self::Upper { label, .. }
-            | Self::Trim { label, .. } => label.as_deref(),
+            | Self::Trim { label, .. }
+            | Self::Extract { label, .. }
+            | Self::ToNumber { label, .. } => label.as_deref(),
         }
     }
 
@@ -987,6 +1052,8 @@ impl Expression {
             | Self::Lower { operand, .. }
             | Self::Upper { operand, .. }
             | Self::Trim { operand, .. }
+            | Self::Extract { operand, .. }
+            | Self::ToNumber { operand, .. }
             | Self::Previous { operand, .. }
             | Self::Next { operand, .. } => vec![operand],
             Self::Floor { operand, step, .. } | Self::Ceil { operand, step, .. } => {
@@ -1193,6 +1260,8 @@ impl Expression {
             | Self::Lower { operand, .. }
             | Self::Upper { operand, .. }
             | Self::Trim { operand, .. }
+            | Self::Extract { operand, .. }
+            | Self::ToNumber { operand, .. }
             | Self::Previous { operand, .. }
             | Self::Next { operand, .. } => operand.rename_rules(rename),
             Self::Floor { operand, step, .. } | Self::Ceil { operand, step, .. } => {

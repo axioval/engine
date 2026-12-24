@@ -1,0 +1,32 @@
+{
+  "expression": {
+    "kind": "toNumber",
+    "operand": {
+      "kind": "literal",
+      "value": {
+        "type": "string",
+        "value": "1,25"
+      }
+    },
+    "decimalSeparator": "comma"
+  },
+  "blocks": {
+    "type": "expression.toNumber",
+    "fields": {
+      "decimalSeparator": "comma"
+    },
+    "inputs": {
+      "operand": {
+        "block": {
+          "type": "expression.literal",
+          "fields": {
+            "value": {
+              "type": "string",
+              "value": "1,25"
+            }
+          }
+        }
+      }
+    }
+  }
+}

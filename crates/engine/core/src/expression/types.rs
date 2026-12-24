@@ -1205,6 +1205,21 @@ impl<'e> Checker<'e> {
                 self.text(operand, &child("operand"))?;
                 Type::Text
             }
+            Expression::Extract {
+                operand,
+                pattern,
+                case_sensitive,
+                ..
+            } => {
+                crate::comparison::extraction(pattern, *case_sensitive)
+                    .map_err(|why| here(TypeErrorKind::InvalidPattern(why.to_string())))?;
+                self.text(operand, &child("operand"))?;
+                Type::Text
+            }
+            Expression::ToNumber { operand, .. } => {
+                self.text(operand, &child("operand"))?;
+                Type::NUMBER
+            }
         })
     }
 

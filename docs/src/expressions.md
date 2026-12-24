@@ -34,7 +34,8 @@ name reads the parameter (in a takeoff, the column) of that name. The
 functions are `min` and `max` (two values or more), `abs`, `sqrt`,
 `power(base, exponent)`, `exp`, `ln`, `log10`,
 `floor(value[, step])`, `ceil(value[, step])`, `round(value, step)`,
-`if(condition, then, else)` and `coalesce(…)`. Properties, aggregates and rule outcomes are written in the
+`if(condition, then, else)`, `extract(text, "pattern")`,
+`toNumber(text[, ","])` and `coalesce(…)`. Properties, aggregates and rule outcomes are written in the
 tree. Text is at most `MAX_TEXT_LENGTH` (1000) characters and nests at most
 as deeply as the tree.
 
@@ -144,6 +145,39 @@ parts stating their area `S` and their reduction as a plain number `R`:
 A formula with a constant whose unit has broken exponents, such as the
 `m^(1/3)/s` of `v = k · R^(2/3) · I^(1/2)`, takes the numbers in metres and
 seconds as plain numbers.
+
+### Parts of texts and the numbers they state
+
+`extract` reads the part of a text a regular expression finds, and `toNumber`
+the number a text states. "A door of fire rating `T 30`, `EI 60` or `F90-A`
+resists at least 60 minutes":
+
+```json
+{"kind": "compare", "operator": "greaterThanOrEquals",
+ "left": {"kind": "toNumber",
+          "operand": {"kind": "extract",
+                      "operand": {"kind": "property", "propertySet": "Pset_DoorCommon",
+                                  "property": "FireRating"},
+                      "pattern": "(?:[REIW]+|[FTG]) ?(\\d+).*"}},
+ "right": {"kind": "literal", "value": {"type": "integer", "value": 60}}}
+```
+
+- The pattern is written as for the `matches` comparison and matches the whole
+  text or nothing. It has exactly one group in round brackets, the part read;
+  further groups are written `(?:…)`. A pattern that does not compile, or has
+  no group or several, is refused when the ruleset compiles.
+  `caseSensitive: false` ignores case.
+- A text the pattern does not match has no such part: the value is `null`, as
+  is one whose group took no part. A requirement comparing it is then a
+  finding, as for a missing property; `coalesce` or `isDefined` state another
+  meaning.
+- `toNumber` reads digits, an optional sign, and decimals after the
+  `decimalSeparator` (`point` unless `comma` is stated), blanks around them
+  aside. Any other text (`hfh`, `90 min`, `1E3`, `1.250` read with a comma) is
+  not evaluated, naming the text: it is there, and says something the rule
+  cannot read.
+- The number is plain. Multiplied by a quantity of one unit (`× 1 m`) it is a
+  length.
 
 ## Truth
 

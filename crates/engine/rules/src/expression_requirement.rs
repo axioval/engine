@@ -231,6 +231,7 @@ pub(crate) fn reason_of(why: &NotEvaluated) -> NotEvaluatedReason {
         Reason::Mismatch(_)
         | Reason::Domain
         | Reason::LogarithmNotPositive
+        | Reason::NoNumber(_)
         | Reason::NegativeBase
         | Reason::ZeroDivisor
         | Reason::Overflow => NotEvaluatedReason::InvalidEvidence,

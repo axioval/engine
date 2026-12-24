@@ -2083,3 +2083,131 @@ fn powers_carry_the_rounding_of_measured_values() {
     .unwrap_err();
     assert_eq!(why.reason, Reason::LogarithmNotPositive);
 }
+
+/// A part of a text and the number a text states: what is read, what is
+/// `null`, and what is refused.
+#[allow(clippy::too_many_lines)] // Tables of cases.
+#[test]
+fn a_text_gives_its_part_and_its_number() {
+    use axioval_engine::expression::parse_text;
+    let text =
+        |value: &str| json!({"kind": "literal", "value": {"type": "string", "value": value}});
+    let run =
+        |tree: serde_json::Value| evaluate(&expression(tree), "v", &mut Context::default()).outcome;
+    let part = |value: &str, pattern: &str| {
+        run(json!({"kind": "extract", "operand": text(value), "pattern": pattern}))
+    };
+    let is = |value: &str| Ok(Value::Text(value.into()));
+    assert_eq!(part("REI 90", r"REI (\d+)"), is("90"));
+    assert_eq!(part("F90-A", r"[FT]?(\d+)(?:-[AB]+)?"), is("90"));
+    assert_eq!(part("03.117", r"(\d+)\..*"), is("03"));
+    assert_eq!(part("Tür (Süd)", r".*\((.*)\)"), is("Süd"));
+    assert_eq!(part("x", "x()"), is(""));
+    // The whole text matches or none of it, as the `matches` comparison.
+    assert_eq!(part("REI 90 M", r"REI (\d+)"), Ok(Value::Null));
+    assert_eq!(part("rei 90", r"REI (\d+)"), Ok(Value::Null));
+    assert_eq!(part("a", "a|(b)"), Ok(Value::Null));
+    assert_eq!(
+        run(
+            json!({"kind": "extract", "operand": text("rei 90"), "pattern": r"REI (\d+)",
+                   "caseSensitive": false})
+        ),
+        is("90")
+    );
+    assert_eq!(
+        run(json!({"kind": "extract", "operand": {"kind": "null"}, "pattern": "(a)"})),
+        Ok(Value::Null)
+    );
+
+    let number = |value: &str, separator: &str| {
+        run(json!({"kind": "toNumber", "operand": text(value), "decimalSeparator": separator}))
+    };
+    for (value, separator, expected) in [
+        ("90", "point", 90.0),
+        (" 0090 ", "point", 90.0),
+        ("1.25", "point", 1.25),
+        ("0.1", "point", 0.1),
+        ("1,25", "comma", 1.25),
+        ("-3,5", "comma", -3.5),
+        ("−2", "point", -2.0),
+        ("+7", "comma", 7.0),
+    ] {
+        assert_eq!(
+            number(value, separator),
+            Ok(Value::number(expected)),
+            "{value}"
+        );
+    }
+    assert_eq!(
+        run(json!({"kind": "toNumber", "operand": {"kind": "null"}})),
+        Ok(Value::Null)
+    );
+    for (value, separator) in [
+        ("", "point"),
+        ("-", "point"),
+        ("1,25", "point"),
+        ("1.250", "comma"),
+        ("1.250,5", "comma"),
+        ("1.", "point"),
+        (".5", "point"),
+        ("1E3", "point"),
+        ("1 000", "point"),
+        ("--1", "point"),
+        ("90 min", "point"),
+        ("inf", "point"),
+        ("NaN", "point"),
+        ("٣", "point"),
+        (&"9".repeat(400), "point"),
+    ] {
+        let why = number(value, separator).unwrap_err();
+        assert_eq!(why.reason, Reason::NoNumber(value.into()));
+        assert!(why.to_string().contains(value), "{why}");
+    }
+
+    // Refused when the ruleset compiles.
+    for (pattern, words) in [
+        ("(", "unclosed"),
+        (r"REI \d+", "not 0"),
+        (r"(\w+) (\d+)", "not 2"),
+    ] {
+        let (path, kind) =
+            type_error(json!({"kind": "extract", "operand": text("a"), "pattern": pattern}));
+        assert_eq!(path, "requirement");
+        assert!(matches!(kind, TypeErrorKind::InvalidPattern(_)), "{kind:?}");
+        assert!(kind.to_string().contains(words), "{kind}");
+    }
+    for kind in ["extract", "toNumber"] {
+        let mut tree = json!({"kind": kind, "operand": {"kind": "literal", "value": {"type": "number", "value": 1.0}}});
+        if kind == "extract" {
+            tree["pattern"] = json!("(a)");
+        }
+        let (path, found) = type_error(tree);
+        assert_eq!(path, format!("requirement.{kind}.operand"));
+        assert!(matches!(found, TypeErrorKind::NotText(_)), "{found:?}");
+    }
+
+    // The text form.
+    for (written, tree) in [
+        (
+            r#"toNumber(extract(rating, "REI ([0-9]+)"))"#,
+            json!({"kind": "toNumber", "operand": {"kind": "extract",
+                "operand": parameter("rating"), "pattern": "REI ([0-9]+)"}}),
+        ),
+        (
+            r#"toNumber(width, ",")"#,
+            json!({"kind": "toNumber", "operand": parameter("width"), "decimalSeparator": "comma"}),
+        ),
+    ] {
+        assert_eq!(parse_text(written), Ok(expression(tree)), "{written}");
+    }
+    assert!(
+        parse_text("extract(a, b)")
+            .unwrap_err()
+            .contains("in quotes")
+    );
+    assert!(
+        parse_text(r#"toNumber(a, ";")"#)
+            .unwrap_err()
+            .contains("decimal separator")
+    );
+}

@@ -402,6 +402,12 @@ const COVERED: &[(&str, &str, &str)] = &[
         "tests/fall_in_flow.rs",
         "a_placement_cited_approximate_is_refused",
     ),
+    // A sum along a route over a connection that may pass flow either way.
+    (
+        "network_count",
+        "tests/network_route.rs",
+        "an_undecided_connection_widens_what_it_can_change",
+    ),
     // Counted over a selection, which nothing measures.
     (
         "undecided_count",

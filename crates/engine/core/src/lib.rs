@@ -1357,8 +1357,8 @@ pub use metric_routing::{
     ThresholdVerdict, TravelCost, UnreachableRegionEvidence, UnreachableTargetsEvidence,
 };
 pub use network::{
-    DistributionNetworkService, DistributionNetworkServiceHandle, FLOW_RELATIONSHIP, FlowGraph,
-    FlowGraphs, NetworkServiceError,
+    DistributionNetworkService, DistributionNetworkServiceHandle, EndRoute, FLOW_RELATIONSHIP,
+    FlowGraph, FlowGraphs, NetworkServiceError, ROUTE_BOUND, RouteQuery, RouteRefusal, Routes,
 };
 pub use object_frame::{
     ObjectFrame, ObjectFrameError, ObjectFrameService, ObjectFrameServiceHandle, ObjectFront,

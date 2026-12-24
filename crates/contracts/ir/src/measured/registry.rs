@@ -1,5 +1,6 @@
 //! Every measured value's descriptor, sorted by name.
 
+use super::members::network;
 use super::{
     ANGLE_TO, BEARING, CLEAR_HEIGHT, CLEAR_WIDTH, CLEARANCE_BELOW, COUNT_WITHIN, CROSS_FALL,
     DISTANCE, EXTENT, GRADIENT_DIRECTION, HEADROOM, INCLINATION, LENGTH, LocalizedText, MAX_WITHIN,
@@ -6156,6 +6157,101 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
         help: &en_de(
             "How many of the tactile strips required before the first riser and beyond the last of a flight (or a whole stair) no selected object covers.",
             "Wie viele der vor der ersten und hinter der letzten Steigung eines Laufs (oder einer ganzen Treppe) geforderten taktilen Streifen kein ausgewähltes Objekt bedeckt.",
+        ),
+    },
+    MeasuredDescriptor {
+        name: "network_count",
+        parameters: &[
+            network::TO,
+            network::DIRECTION,
+            network::MEASURE,
+            network::ELEMENTS,
+        ],
+        dimension: None,
+        services: network::SERVICES,
+        exactness: MeasuredExactness::Measured,
+        subject: MeasuredSubject::Object,
+        not_evaluated: network::NOT_EVALUATED,
+        label: &en_de("Elements along a route", "Elemente entlang eines Weges"),
+        help: &en_de(
+            "How many elements the route through the distribution network with the most (or fewest) of \
+             them passes from the element to an end, counted over the elements strictly between the two: neither the element measured nor the end \
+             counts. `null` where no end is reached.",
+            "Wie viele Elemente der Weg durch das Leitungsnetz mit den meisten (oder wenigsten) vom \
+             Element zu einem Ende durchläuft, gezählt über die Elemente zwischen beiden: weder das gemessene Element noch das Ende zählt. `null`, \
+             wo kein Ende erreicht wird.",
+        ),
+    },
+    MeasuredDescriptor {
+        name: "network_length",
+        parameters: &[
+            network::TO,
+            network::DIRECTION,
+            network::MEASURE,
+            network::ELEMENTS,
+            network::VALUE,
+        ],
+        dimension: Some(QuantityDimension::Length),
+        services: network::SERVICES,
+        exactness: MeasuredExactness::Measured,
+        subject: MeasuredSubject::Object,
+        not_evaluated: network::NOT_EVALUATED,
+        label: &en_de("Length along a route", "Länge entlang eines Weges"),
+        help: &en_de(
+            "The greatest (or least) sum of a length along one route through the distribution network \
+             from the element to an end, over the elements strictly between the two: neither the element measured nor the end \
+             counts. `null` where no end is reached.",
+            "Die größte (oder kleinste) Summe einer Länge entlang eines Weges durch das Leitungsnetz vom \
+             Element zu einem Ende, über die Elemente zwischen beiden: weder das gemessene Element noch das Ende zählt. `null`, \
+             wo kein Ende erreicht wird.",
+        ),
+    },
+    MeasuredDescriptor {
+        name: "network_sum",
+        parameters: &[
+            network::TO,
+            network::DIRECTION,
+            network::MEASURE,
+            network::ELEMENTS,
+            network::VALUE,
+        ],
+        dimension: None,
+        services: network::SERVICES,
+        exactness: MeasuredExactness::Measured,
+        subject: MeasuredSubject::Object,
+        not_evaluated: network::NOT_EVALUATED,
+        label: &en_de("Sum along a route", "Summe entlang eines Weges"),
+        help: &en_de(
+            "The greatest (or least) sum of a plain number along one route through the distribution network \
+             from the element to an end, over the elements strictly between the two: neither the element measured nor the end \
+             counts. `null` where no end is reached.",
+            "Die größte (oder kleinste) Summe einer reinen Zahl entlang eines Weges durch das Leitungsnetz vom \
+             Element zu einem Ende, über die Elemente zwischen beiden: weder das gemessene Element noch das Ende zählt. `null`, \
+             wo kein Ende erreicht wird.",
+        ),
+    },
+    MeasuredDescriptor {
+        name: "network_volume",
+        parameters: &[
+            network::TO,
+            network::DIRECTION,
+            network::MEASURE,
+            network::ELEMENTS,
+            network::VALUE,
+        ],
+        dimension: Some(QuantityDimension::Volume),
+        services: network::SERVICES,
+        exactness: MeasuredExactness::Measured,
+        subject: MeasuredSubject::Object,
+        not_evaluated: network::NOT_EVALUATED,
+        label: &en_de("Volume along a route", "Volumen entlang eines Weges"),
+        help: &en_de(
+            "The greatest (or least) sum of a volume along one route through the distribution network \
+             from the element to an end, over the elements strictly between the two: neither the element measured nor the end \
+             counts. `null` where no end is reached.",
+            "Die größte (oder kleinste) Summe eines Volumens entlang eines Weges durch das Leitungsnetz vom \
+             Element zu einem Ende, über die Elemente zwischen beiden: weder das gemessene Element noch das Ende zählt. `null`, \
+             wo kein Ende erreicht wird.",
         ),
     },
     MeasuredDescriptor {

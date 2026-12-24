@@ -30,7 +30,7 @@
 
 use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use axioval_ir::network::NetworkError;
 use axioval_ir::{DistributionNetwork, Evidence, FlowDirection, ObjectId, SourceId};
@@ -43,6 +43,10 @@ use crate::relationships::{
 };
 use crate::services::ServiceRegistry;
 use crate::session::{SnapshotBoundService, SourceSnapshot};
+
+mod routes;
+
+pub use routes::{EndRoute, ROUTE_BOUND, RouteQuery, RouteRefusal, Routes};
 
 /// The derived relationship running in flow direction through a network.
 pub const FLOW_RELATIONSHIP: &str = "axioval:derived.flow";
@@ -152,6 +156,8 @@ pub struct FlowGraph {
     /// Every port of each element, with the flow direction it states.
     ports: BTreeMap<ObjectId, Vec<(ObjectId, Option<FlowDirection>)>>,
     evidence: Vec<Evidence>,
+    /// The connections by position, built on the first search for a route.
+    routes: OnceLock<routes::RouteIndex>,
 }
 
 /// The objects a read reached, and the evidence it rests on.
@@ -269,8 +275,7 @@ impl FlowGraph {
         graph
     }
 
-    /// Marks every element on a cycle of decided flow (Tarjan's strongly
-    /// connected components, iteratively).
+    /// Marks every element on a cycle of decided flow ([`components`]).
     fn find_cycles(&mut self) {
         let nodes: Vec<&ObjectId> = self.edges.keys().collect();
         let position: BTreeMap<&ObjectId, usize> =
@@ -285,59 +290,10 @@ impl FlowGraph {
                     .collect()
             })
             .collect();
-        let count = nodes.len();
-        let mut index = vec![usize::MAX; count];
-        let mut low = vec![0; count];
-        let mut on_stack = vec![false; count];
-        let mut stack = Vec::new();
-        let mut next = 0;
-        let mut components: Vec<Vec<usize>> = Vec::new();
-        for root in 0..count {
-            if index[root] != usize::MAX {
+        for component in components(&successors) {
+            if component.len() < 2 {
                 continue;
             }
-            let mut work = vec![(root, 0usize)];
-            index[root] = next;
-            low[root] = next;
-            next += 1;
-            stack.push(root);
-            on_stack[root] = true;
-            while let Some((node, child)) = work.last_mut() {
-                let node = *node;
-                if let Some(&successor) = successors[node].get(*child) {
-                    *child += 1;
-                    if index[successor] == usize::MAX {
-                        index[successor] = next;
-                        low[successor] = next;
-                        next += 1;
-                        stack.push(successor);
-                        on_stack[successor] = true;
-                        work.push((successor, 0));
-                    } else if on_stack[successor] {
-                        low[node] = low[node].min(index[successor]);
-                    }
-                    continue;
-                }
-                work.pop();
-                if let Some((parent, _)) = work.last() {
-                    low[*parent] = low[*parent].min(low[node]);
-                }
-                if low[node] == index[node] {
-                    let mut component = Vec::new();
-                    while let Some(member) = stack.pop() {
-                        on_stack[member] = false;
-                        component.push(member);
-                        if member == node {
-                            break;
-                        }
-                    }
-                    if component.len() > 1 {
-                        components.push(component);
-                    }
-                }
-            }
-        }
-        for component in components {
             let mut members: Vec<ObjectId> =
                 component.iter().map(|at| nodes[*at].clone()).collect();
             members.sort();
@@ -447,6 +403,62 @@ impl FlowGraph {
         evidence.retain(|item| unique.insert((item.source.clone(), item.locator.clone())));
         Ok((reached, evidence))
     }
+}
+
+/// The strongly connected components of the graph `successors` lists, each
+/// after every one it leads to (Tarjan's algorithm, iteratively).
+fn components(successors: &[Vec<usize>]) -> Vec<Vec<usize>> {
+    let count = successors.len();
+    let mut index = vec![usize::MAX; count];
+    let mut low = vec![0; count];
+    let mut on_stack = vec![false; count];
+    let mut stack = Vec::new();
+    let mut next = 0;
+    let mut found: Vec<Vec<usize>> = Vec::new();
+    for root in 0..count {
+        if index[root] != usize::MAX {
+            continue;
+        }
+        let mut work = vec![(root, 0usize)];
+        index[root] = next;
+        low[root] = next;
+        next += 1;
+        stack.push(root);
+        on_stack[root] = true;
+        while let Some((node, child)) = work.last_mut() {
+            let node = *node;
+            if let Some(&successor) = successors[node].get(*child) {
+                *child += 1;
+                if index[successor] == usize::MAX {
+                    index[successor] = next;
+                    low[successor] = next;
+                    next += 1;
+                    stack.push(successor);
+                    on_stack[successor] = true;
+                    work.push((successor, 0));
+                } else if on_stack[successor] {
+                    low[node] = low[node].min(index[successor]);
+                }
+                continue;
+            }
+            work.pop();
+            if let Some((parent, _)) = work.last() {
+                low[*parent] = low[*parent].min(low[node]);
+            }
+            if low[node] == index[node] {
+                let mut component = Vec::new();
+                while let Some(member) = stack.pop() {
+                    on_stack[member] = false;
+                    component.push(member);
+                    if member == node {
+                        break;
+                    }
+                }
+                found.push(component);
+            }
+        }
+    }
+    found
 }
 
 /// Whether flow runs from the relating port's element to the related

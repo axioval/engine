@@ -21,6 +21,7 @@ use crate::QuantityDimension;
 
 mod clash;
 mod materials;
+pub(super) mod network;
 mod searches;
 mod walking;
 mod zones;
@@ -4162,6 +4163,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             ),
         ],
     },
+    network::ROUTES,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "numbering",

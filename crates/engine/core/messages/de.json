@@ -1065,6 +1065,7 @@
   "the-layers-of-overflow": "die Summe der Schichten von {object} läuft über",
   "the-least-area-rectangle-of-is-so-its": "das flächenkleinste Rechteck von {object} ist nicht eindeutig bestimmt ({orientation}), seine Seiten sind daher nicht die der Grundrissfläche selbst",
   "the-linear-unit-is-not-supported": "die Längeneinheit `{linear}` wird nicht unterstützt",
+  "the-loops-through-hold-more-routes-than-the": "die Schleifen durch {members} enthalten mehr Wege, als die {steps} Schritte der Suche probieren",
   "the-material-of-is-a-not-a-layer": "das Material von `{object}` ist kein Schichtaufbau, sondern von der Art {kind}, und hat daher keine Schichten",
   "the-measurement-is-not-finite": "die Messung ist nicht endlich",
   "the-members-by-are-in-and-which-differ": "die `by`-Werte der Einträge sind in {unit} und {own} angegeben, die sich unterscheiden",

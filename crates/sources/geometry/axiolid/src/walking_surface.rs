@@ -1754,8 +1754,20 @@ fn half_plane(polygon: &[[f64; 2]], a: [f64; 2], b: [f64; 2], left: bool) -> Vec
     output
 }
 
+/// The plan area, in square metres, below which two polygons only touch: a
+/// square micrometre.
+const TOUCHING_AREA: f64 = 1e-12;
+
 /// `polygon` less the convex counter-clockwise `hole`, as convex pieces.
+///
+/// One the hole takes nothing from stays whole. Cutting it along the lines of
+/// the hole's edges all the same made pieces of nothing taken, whose number
+/// grew with every hole beside it until memory ran out (#610).
 fn subtract(polygon: Vec<[f64; 2]>, hole: &[[f64; 2]]) -> Vec<Vec<[f64; 2]>> {
+    let taken = clip_convex(polygon.clone(), hole);
+    if taken.len() < 3 || area(&taken) <= TOUCHING_AREA {
+        return vec![polygon];
+    }
     let mut pieces = Vec::new();
     let mut rest = polygon;
     for (index, a) in hole.iter().enumerate() {
@@ -1846,4 +1858,59 @@ fn below(
         }
     }
     Ok(found)
+}
+
+#[cfg(test)]
+mod subtract_tests {
+    use super::{area, subtract};
+
+    /// A tread over a floor of `count` by `count` squares, two triangles
+    /// each, turned so that no edge of one runs along the other's.
+    fn left_of(count: u32) -> Vec<Vec<[f64; 2]>> {
+        let (sin, cos) = 0.3_f64.sin_cos();
+        let side = 4.0 / f64::from(count);
+        let mut rest = vec![vec![[1.0, 1.0], [2.2, 1.0], [2.2, 1.3], [1.0, 1.3]]];
+        for x in 0..count {
+            for y in 0..count {
+                let at = |dx: u32, dy: u32| {
+                    let (u, v) = (f64::from(x + dx) * side, f64::from(y + dy) * side);
+                    [u * cos - v * sin + 0.5, u * sin + v * cos - 1.0]
+                };
+                // Every tenth square is missing from the floor.
+                if (x + y) % 10 == 9 {
+                    continue;
+                }
+                for hole in [
+                    [at(0, 0), at(1, 0), at(1, 1)],
+                    [at(0, 0), at(1, 1), at(0, 1)],
+                ] {
+                    rest = rest
+                        .into_iter()
+                        .flat_map(|piece| subtract(piece, &hole))
+                        .collect();
+                }
+            }
+        }
+        rest
+    }
+
+    /// #610: what a floor of many triangles leaves open of a tread is a few
+    /// pieces however many triangles lie beside it, and as large as before.
+    #[test]
+    fn a_floor_of_many_triangles_leaves_few_pieces() {
+        for count in [4, 20, 60] {
+            let pieces = left_of(count);
+            assert!(
+                pieces.len() < 40 * count as usize,
+                "{count}: {}",
+                pieces.len()
+            );
+            let open: f64 = pieces.iter().map(|piece| area(piece)).sum();
+            assert!(open < 0.36, "{count}: {open}");
+        }
+        // Beside every hole, a piece stays the one it was.
+        let square = vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+        let beside = [[2.0, 0.2], [3.0, 0.4], [2.0, 0.6]];
+        assert_eq!(subtract(square.clone(), &beside), [square]);
+    }
 }

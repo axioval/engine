@@ -1671,8 +1671,12 @@ impl Runtime {
         services: &mut ServiceRegistry,
         derived: &Arc<BTreeMap<String, schema::Expression>>,
         types: &Arc<expression::DeclaredTypes>,
+        refiner: Option<&Arc<dyn OutcomeRefiner>>,
     ) {
-        services.replace(values::ValueExpressions(derived.clone()));
+        services.replace(values::ValueExpressions {
+            expressions: derived.clone(),
+            refiner: refiner.cloned(),
+        });
         services.replace(types.clone());
     }
     /// How many expression nodes each rule may evaluate, its values and
@@ -2186,7 +2190,12 @@ impl Runtime {
         let mut findings = Vec::new();
         let mut tables: Vec<ReportTable> = Vec::new();
         let mut not_evaluated = self.deferred(std::mem::take(&mut plan.deferred), &mut summaries);
-        Self::install_expressions(&mut services, &plan.values, &plan.types);
+        Self::install_expressions(
+            &mut services,
+            &plan.values,
+            &plan.types,
+            self.registry.refiner(),
+        );
         // The catalogues are the plan's: a host copy could state entries it
         // never supplied through the plan.
         services.replace(Arc::new(plan.catalogues.clone()));

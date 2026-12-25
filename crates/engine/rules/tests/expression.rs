@@ -902,6 +902,105 @@ fn an_aggregate_sums_related_objects_and_compares_with_the_subject() {
     assert_eq!(subjects(&report, "smaller"), ["w2"]);
 }
 
+/// #609: a derived value may list related objects, and answers wherever a
+/// value is read as the same aggregate inline does: in a requirement, a
+/// selector, a capability reading a property, and as a member's own value.
+#[test]
+fn a_derived_value_aggregates_as_the_same_expression_inline_does() {
+    let registry = registry();
+    let mut package = vocabulary(&registry, &[]);
+    package
+        .properties
+        .get_mut("t.Cover")
+        .unwrap()
+        .unit_dimension = Some("area".into());
+    let square_metres = |value: f64| json!({"kind": "literal", "value": {"type": "quantity", "value": value, "unit": "m2"}});
+    let at_most = |left: Value| {
+        json!({"requirement": {"type": "expression", "value": {"kind": "compare",
+            "operator": "lessThanOrEquals", "left": left, "right": square_metres(4.5)}}})
+    };
+    let rules = vec![
+        rule(
+            "inline",
+            EXPRESSION,
+            "error",
+            entity("slab"),
+            at_most(openings("sum", Some(property("Cover")))),
+            json!({}),
+        ),
+        rule(
+            "derived",
+            EXPRESSION,
+            "error",
+            entity("slab"),
+            at_most(json!({"kind": "derived", "name": "opened"})),
+            json!({}),
+        ),
+        // Twice the area, summed over the openings' own derived values.
+        rule(
+            "nested",
+            EXPRESSION,
+            "error",
+            entity("slab"),
+            json!({"requirement": {"type": "expression", "value": {"kind": "compare",
+                "operator": "lessThanOrEquals", "left": {"kind": "derived", "name": "doubled"},
+                "right": square_metres(9.0)}}}),
+            json!({}),
+        ),
+        rule(
+            "selected",
+            EXPRESSION,
+            "error",
+            json!({"kind": "allOf", "operands": [entity("slab"),
+                {"kind": "property", "propertySet": "axioval:value", "property": "many",
+                 "operator": "equals", "value": {"type": "boolean", "value": true}}]}),
+            json!({"requirement": {"type": "expression", "value":
+                {"kind": "literal", "value": {"type": "boolean", "value": false}}}}),
+            json!({}),
+        ),
+        rule(
+            "predicate",
+            PREDICATE,
+            "error",
+            entity("slab"),
+            json!({
+                "property_set": {"type": "string", "value": "axioval:value"},
+                "property": {"type": "string", "value": "opened"},
+                "operator": {"type": "string", "value": "less_or_equal"},
+                "quantity": {"type": "quantity", "value": 4.5, "unit": "m2"},
+            }),
+            json!({}),
+        ),
+    ];
+    let mut ruleset = common::runtime::ruleset(rules);
+    ruleset.values = serde_json::from_value(json!({
+        "opened": {"name": text("opened"), "expression": openings("sum", Some(property("Cover")))},
+        "twice": {"name": text("twice"), "expression": {"kind": "add",
+            "left": property("Cover"), "right": property("Cover")}},
+        "doubled": {"name": text("doubled"),
+            "expression": openings("sum", Some(json!({"kind": "derived", "name": "twice"})))},
+        "many": {"name": text("many"), "expression": {"kind": "compare",
+            "operator": "greaterThan", "left": {"kind": "derived", "name": "opened"},
+            "right": square_metres(4.5)}},
+    }))
+    .unwrap();
+    let plan =
+        axioval_engine::compile(&registry, std::slice::from_ref(&package), &ruleset).unwrap();
+    let report = run(registry, plan, &session(walls_with_openings()), |runtime| {
+        runtime
+    })
+    .unwrap();
+    assert!(
+        report.not_evaluated.is_empty(),
+        "{:?}",
+        report.not_evaluated
+    );
+    // w1's openings take 4 m², w2's 5 m².
+    for rule in ["inline", "derived", "nested", "selected", "predicate"] {
+        assert_eq!(subjects(&report, rule), ["w2"], "{rule}");
+    }
+}
+
 #[test]
 fn an_undecided_member_widens_a_count_and_leaves_a_straddling_comparison_open() {
     let registry = registry();

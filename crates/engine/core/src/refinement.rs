@@ -178,6 +178,23 @@ pub trait OutcomeRefiner: Send + Sync {
         )
     }
 
+    /// The value of `expression`, a ruleset value's at `path`, for `object`,
+    /// where it lists other objects (an aggregate, `pairs`): the runtime
+    /// itself reaches none.
+    ///
+    /// The default evaluates nothing, so every such value stays not
+    /// evaluated.
+    fn evaluate_value(
+        &self,
+        context: &RuleContext<'_>,
+        expression: &axioval_ir::contract::Expression,
+        path: &str,
+        object: &Object,
+    ) -> Option<crate::expression::Evaluation> {
+        let _ = (context, expression, path, object);
+        None
+    }
+
     /// The value `object` states for a property, read as a property
     /// selector reads it (the package's concepts bound to the object's
     /// source), for the runtime's own reads of the model: the key a

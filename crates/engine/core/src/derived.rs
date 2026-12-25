@@ -516,9 +516,11 @@ impl PropertyResolutionService for DerivedProperties {
             return self.classifications.resolve(request);
         }
         if request.property_set() == Some(VALUE_SET) {
-            return self
-                .values
-                .resolve(request, &|request: &PropertyRequest| self.resolve(request));
+            return self.values.resolve(
+                request,
+                &|request: &PropertyRequest| self.resolve(request),
+                self.measures.context().as_ref(),
+            );
         }
         if request.property_set() == Some(MEASURED_SET) {
             return self.measures.resolve(request);
@@ -605,7 +607,7 @@ pub(crate) fn install(
     let values = Arc::new(DerivedValues::new(
         services
             .get::<ValueExpressions>()
-            .map(|expressions| expressions.0.clone())
+            .cloned()
             .unwrap_or_default(),
         services.get::<crate::ConceptBindings>().cloned(),
         (
@@ -623,22 +625,24 @@ pub(crate) fn install(
             snapshots: snapshots.clone(),
         })));
     }
+    // Before the measures take the services: a value that lists other objects
+    // reads those objects' values through them.
+    services.replace(values.clone());
+    services.replace(classifications.clone());
     let measures = Measures::of(services, host, project);
     services.replace(crate::MeasuredValues::sharing(&measures));
     let resolver = Arc::new(DerivedProperties {
         inner: host.cloned(),
         measures,
         sources: SourceFacts::of(services),
-        classifications: classifications.clone(),
+        classifications,
         groups,
-        values: values.clone(),
+        values,
         snapshots,
     });
     // Set once: `around` is this install's own.
     let _ = around.set(Arc::downgrade(&resolver));
     services.replace(PropertyResolutionServiceHandle::new(resolver));
-    services.replace(classifications);
-    services.replace(values);
 }
 
 #[cfg(test)]

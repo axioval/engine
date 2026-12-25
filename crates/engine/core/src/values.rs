@@ -15,13 +15,13 @@ use axioval_ir::contract::{AggregateSource, Expression, ValueDefinition};
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall, MeasuredError};
 use axioval_ir::{Evidence, MEASURED_SET, ObjectId, Property, PropertyValue, VALUE_SET};
 
-use crate::EngineError;
 use crate::concepts::ConceptBindings;
 use crate::expression::{ExpressionContext, Leaf, Value, budget, evaluate};
 use crate::properties::{
     CompletePropertyAbsenceEvidence, PropertyRequest, PropertyResolution, PropertyResolutionError,
     ResolvedProperty,
 };
+use crate::{EngineError, OutcomeRefiner, RuleContext};
 
 /// The derived value a measured value or member list named `name` reads of
 /// other objects through a property argument (`value=axioval:value/water`).
@@ -169,8 +169,29 @@ pub(crate) type Resolver<'a> =
 /// on, or why it cannot be computed.
 pub(crate) type Computed = Result<(Value, Vec<Evidence>), String>;
 
+/// Whether `expression` lists other objects, which only the outcome refiner
+/// reaches, itself or in an operand (#609).
+fn lists_members(expression: &Expression) -> bool {
+    let mut pending = vec![expression];
+    while let Some(node) = pending.pop() {
+        if matches!(
+            node,
+            Expression::Aggregate { .. }
+                | Expression::Argmin { .. }
+                | Expression::Argmax { .. }
+                | Expression::Pairs { .. }
+        ) {
+            return true;
+        }
+        pending.extend(node.children());
+    }
+    false
+}
+
 /// The run's derived values and their per-object cache.
 pub(crate) struct DerivedValues {
+    /// Evaluates the values that list other objects.
+    refiner: Option<Arc<dyn OutcomeRefiner>>,
     definitions: Arc<BTreeMap<String, Expression>>,
     bindings: Option<ConceptBindings>,
     types: Option<Arc<crate::expression::DeclaredTypes>>,
@@ -180,16 +201,23 @@ pub(crate) struct DerivedValues {
     cache: Mutex<BTreeMap<(ObjectId, String), (Computed, budget::Cost)>>,
 }
 
-/// The value expressions of a plan, installed in a run's services.
-#[derive(Clone, Debug, Default)]
-pub(crate) struct ValueExpressions(pub(crate) Arc<BTreeMap<String, Expression>>);
+/// The value expressions of a plan, installed in a run's services, and what
+/// evaluates those that list other objects.
+#[derive(Clone, Default)]
+pub(crate) struct ValueExpressions {
+    pub(crate) expressions: Arc<BTreeMap<String, Expression>>,
+    pub(crate) refiner: Option<Arc<dyn OutcomeRefiner>>,
+}
 
 impl DerivedValues {
     /// Values of `definitions`, binding concepts through `bindings`,
     /// typed as `types` declares and reading `catalogues`, with an empty
     /// cache.
     pub(crate) fn new(
-        definitions: Arc<BTreeMap<String, Expression>>,
+        ValueExpressions {
+            expressions: definitions,
+            refiner,
+        }: ValueExpressions,
         bindings: Option<ConceptBindings>,
         (types, catalogues): (
             Option<Arc<crate::expression::DeclaredTypes>>,
@@ -197,6 +225,7 @@ impl DerivedValues {
         ),
     ) -> Self {
         Self {
+            refiner,
             definitions,
             bindings,
             types,
@@ -205,7 +234,8 @@ impl DerivedValues {
         }
     }
 
-    /// The value `name` of `object`, reading through `resolver`, computed
+    /// The value `name` of `object`, reading through `resolver` and, where it
+    /// lists other objects, in `context`, computed
     /// once per run in a budget of its own and charged to every reader as
     /// if built for it ([`budget::built`]): a reader that cannot afford it
     /// is refused it.
@@ -214,6 +244,7 @@ impl DerivedValues {
         object: &ObjectId,
         name: &str,
         resolver: &Resolver<'_>,
+        context: Option<&RuleContext<'_>>,
     ) -> Computed {
         let key = (object.clone(), name.to_owned());
         let cached = self
@@ -222,7 +253,7 @@ impl DerivedValues {
             .ok()
             .and_then(|cache| cache.get(&key).cloned());
         let (computed, cost) = cached.unwrap_or_else(|| {
-            let built = budget::built(|| self.build(object, name, resolver));
+            let built = budget::built(|| self.build(object, name, resolver, context));
             // Held only to store: a value reading another computes it first.
             if let Ok(mut cache) = self.cache.lock() {
                 cache.insert(key, built.clone());
@@ -237,7 +268,13 @@ impl DerivedValues {
     }
 
     /// The value `name` of `object`, computed now.
-    fn build(&self, object: &ObjectId, name: &str, resolver: &Resolver<'_>) -> Computed {
+    fn build(
+        &self,
+        object: &ObjectId,
+        name: &str,
+        resolver: &Resolver<'_>,
+        context: Option<&RuleContext<'_>>,
+    ) -> Computed {
         match self.definitions.get(name) {
             None => Err(message!("the ruleset declares no value `{name}`", name)),
             Some(expression) => {
@@ -245,8 +282,19 @@ impl DerivedValues {
                     values: self,
                     object,
                     resolver,
+                    context,
                 };
-                let evaluation = evaluate(expression, &format!("values.{name}"), &mut leaves);
+                let path = format!("values.{name}");
+                let listed = lists_members(expression)
+                    .then(|| {
+                        let context = context?;
+                        let object = context.project.object(object)?;
+                        self.refiner
+                            .as_ref()?
+                            .evaluate_value(context, expression, &path, object)
+                    })
+                    .flatten();
+                let evaluation = listed.unwrap_or_else(|| evaluate(expression, &path, &mut leaves));
                 let evidence = evaluation
                     .reads
                     .iter()
@@ -265,18 +313,21 @@ impl DerivedValues {
         &self,
         request: &PropertyRequest,
         resolver: &Resolver<'_>,
+        context: Option<&RuleContext<'_>>,
     ) -> Result<PropertyResolution, PropertyResolutionError> {
         let object = request.object_id();
         let name = request.property();
-        let (value, read) = self.compute(object, name, resolver).map_err(|why| {
-            PropertyResolutionError::Incomplete(message!(
-                "`{VALUE_SET}` value `{name}` of {object}: {why}",
-                VALUE_SET,
-                name,
-                object,
-                why
-            ))
-        })?;
+        let (value, read) = self
+            .compute(object, name, resolver, context)
+            .map_err(|why| {
+                PropertyResolutionError::Incomplete(message!(
+                    "`{VALUE_SET}` value `{name}` of {object}: {why}",
+                    VALUE_SET,
+                    name,
+                    object,
+                    why
+                ))
+            })?;
         let mut locators: Vec<String> = read
             .iter()
             .map(|evidence| evidence.locator.clone())
@@ -354,6 +405,7 @@ struct ObjectReads<'a> {
     values: &'a DerivedValues,
     object: &'a ObjectId,
     resolver: &'a Resolver<'a>,
+    context: Option<&'a RuleContext<'a>>,
 }
 
 impl ExpressionContext for ObjectReads<'_> {
@@ -424,7 +476,10 @@ impl ExpressionContext for ObjectReads<'_> {
     }
 
     fn derived(&mut self, name: &str) -> Leaf {
-        match self.values.compute(self.object, name, self.resolver) {
+        match self
+            .values
+            .compute(self.object, name, self.resolver, self.context)
+        {
             Ok((value, evidence)) => Leaf {
                 value: Ok(value),
                 evidence,
@@ -434,19 +489,22 @@ impl ExpressionContext for ObjectReads<'_> {
     }
 }
 
-/// The derived value `name` of `object` in the run whose services these
-/// are, as an expression reads it: the value with its evidence, computed at
+/// The derived value `name` of `object` in the run of `context`, as an expression reads it: the value with its evidence, computed at
 /// most once per run.
-pub fn derived_value(services: &crate::ServiceRegistry, object: &ObjectId, name: &str) -> Leaf {
+pub fn derived_value(context: &RuleContext<'_>, object: &ObjectId, name: &str) -> Leaf {
+    let services = context.services;
     let (Some(values), Some(resolver)) = (
         services.get::<Arc<DerivedValues>>(),
         services.get::<crate::PropertyResolutionServiceHandle>(),
     ) else {
         return Leaf::unreadable(message!("the run derives no value `{name}`", name));
     };
-    match values.compute(object, name, &|request: &PropertyRequest| {
-        resolver.resolve(request)
-    }) {
+    match values.compute(
+        object,
+        name,
+        &|request: &PropertyRequest| resolver.resolve(request),
+        Some(context),
+    ) {
         Ok((value, evidence)) => Leaf {
             value: Ok(value),
             evidence,

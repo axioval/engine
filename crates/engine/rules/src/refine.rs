@@ -84,6 +84,21 @@ impl OutcomeRefiner for Refiner {
         }
     }
 
+    fn evaluate_value(
+        &self,
+        context: &RuleContext<'_>,
+        expression: &axioval_ir::contract::Expression,
+        path: &str,
+        object: &Object,
+    ) -> Option<axioval_engine::expression::Evaluation> {
+        let mut leaves = crate::expression_leaves::ObjectLeaves::new(context, object, None);
+        Some(axioval_engine::expression::evaluate(
+            expression,
+            path,
+            &mut leaves,
+        ))
+    }
+
     fn read_property(
         &self,
         context: &RuleContext<'_>,

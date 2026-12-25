@@ -1273,7 +1273,7 @@ impl ExpressionContext for ObjectLeaves<'_> {
     }
 
     fn derived(&mut self, name: &str) -> Leaf {
-        let leaf = derived_value(self.context.services, &self.object.id, name);
+        let leaf = derived_value(self.context, &self.object.id, name);
         if leaf.value.is_err() {
             // A value the rule's budget cannot afford is refused for it.
             self.reasons.borrow_mut().push(if budget::exhausted() {

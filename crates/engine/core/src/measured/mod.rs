@@ -722,6 +722,17 @@ impl Measures {
         }
     }
 
+    /// The project and the services measured in, where a provider is
+    /// registered.
+    pub(crate) fn context(&self) -> Option<crate::RuleContext<'_>> {
+        self.providers
+            .as_ref()
+            .map(|(providers, services)| crate::RuleContext {
+                project: &providers.project,
+                services,
+            })
+    }
+
     /// Notes on the host's watch that a built-in measured value is read,
     /// which may ask any service taken at [`Self::of`].
     fn asked(&self) {

@@ -27,14 +27,13 @@
 //! Besides `GeoJSON`, cadastral parcels and public traffic areas are read
 //! from a GML subset ([`ContextZones::read_cadastre_gml`], #319), and the
 //! regulating areas and lines of a zoning plan from an `XPlanGML` subset
-//! with the values they state ([`ContextZones::read_xplan_gml`], #321),
+//! with the values they state (read by a source adapter through [`ContextZones::new`], #321),
 //! both through the GML 3 geometry subset of [`gml`]. A rule names a zone by its id, or
 //! by the kind of zone the object stands in (`stands_in`), which the rules
 //! crate resolves per object by plan containment, never by a guess.
 
 mod cadastre;
 mod gml;
-mod xplan;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -62,6 +61,24 @@ pub enum ZoneReference {
     /// A map coordinate reference system, by the name the file gives (such
     /// as `EPSG:25832`), in that system's unit.
     Map(String),
+}
+
+impl ZoneReference {
+    /// The one reference system a map document's geometries name, each `None`
+    /// where it states none and `document`'s holds, checked to be one whose
+    /// coordinates are known to be easting first: ETRS89 / UTM, or the
+    /// model's own ([`MODEL_REFERENCE`]).
+    ///
+    /// # Errors
+    ///
+    /// No system, two different ones, or one whose axis order is not known,
+    /// which is never guessed.
+    pub fn of_names(
+        names: impl IntoIterator<Item = Option<String>>,
+        document: Option<&str>,
+    ) -> Result<Self, String> {
+        gml::reference(names, document)
+    }
 }
 
 /// A zone's geometry.
@@ -478,6 +495,7 @@ pub struct ContextZones {
     reference: ZoneReference,
     zones: Vec<ContextZone>,
     format: Option<&'static str>,
+    passed_over: BTreeMap<String, usize>,
 }
 
 /// A zone id usable in a measured name and a locator.
@@ -614,13 +632,37 @@ impl ContextZones {
             reference,
             zones,
             format: None,
+            passed_over: BTreeMap::new(),
         })
     }
 
     /// The same zones, read from the exchange `format`.
-    pub(crate) fn read_as(mut self, format: &'static str) -> Self {
+    #[must_use]
+    pub fn read_as(mut self, format: &'static str) -> Self {
         self.format = Some(format);
         self
+    }
+
+    /// The same zones, the file stating besides them what is no zone: how
+    /// often each `kind` of it does.
+    #[must_use]
+    pub fn with_passed_over(mut self, passed_over: BTreeMap<String, usize>) -> Self {
+        self.passed_over = passed_over;
+        self
+    }
+
+    /// What the file states that is no zone, and how often, by the name its
+    /// exchange gives it: features a reader passed over rather than refusing
+    /// the file for them. A reader that passes nothing over states none.
+    #[must_use]
+    pub fn passed_over(&self) -> &BTreeMap<String, usize> {
+        &self.passed_over
+    }
+
+    /// The SHA-256 of `bytes` as [`Self::new`] takes it, in hexadecimal.
+    #[must_use]
+    pub fn digest(bytes: &[u8]) -> String {
+        crate::table_files::sha256_hex(bytes)
     }
 
     /// The exchange the zones were read from: `geojson`, `cadastre-gml`
@@ -760,22 +802,6 @@ impl ContextZones {
             zones,
         )
         .map(|zones| zones.read_as("geojson"))
-    }
-
-    /// Reads the zones of a GML document, the file `name`, whose
-    /// boundaries are stated within `accuracy_metres` (GML states none): a
-    /// zoning plan, rooted in `XPlanAuszug` ([`Self::read_xplan_gml`]), or
-    /// else cadastral parcels ([`Self::read_cadastre_gml`]).
-    ///
-    /// # Errors
-    ///
-    /// As the reader of its exchange.
-    pub fn read_gml(bytes: &[u8], name: &str, accuracy_metres: f64) -> Result<Self, String> {
-        let root = gml::parse(bytes, "GML")?;
-        if root.name == "XPlanAuszug" {
-            return Self::xplan_from(&root, bytes, name, accuracy_metres);
-        }
-        Self::cadastre_from(&root, bytes, name, accuracy_metres)
     }
 
     /// Where the zones came from.

@@ -15,6 +15,7 @@ repository.workspace = true
 axioval-city.workspace = true
 axioval-engine.workspace = true
 axioval-ir.workspace = true
+openbim-xplanung.workspace = true
 quick-xml.workspace = true
 thiserror.workspace = true
 

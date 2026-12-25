@@ -23,6 +23,12 @@ mixing the two is refused.
   number.
 - Every `srsName` of the document must state one system
   (`src/model.rs`, `Survey`); a template's own coordinates have none.
+- `src/zoning_plan.rs` reads zoning plans as the engine's context zones (#603).
+  `openbim-xplanung` owns the format, its versions and code lists; here is only
+  which features are zones, under which neutral key each value goes, and what
+  is not read. Never read a value that does not hold outright (alternative
+  roofs, an event, another height datum, a note), and count what is no zone in
+  `passed_over`, never drop or refuse it.
 - What a city model means (types, levels of detail, services) belongs in
   `axioval-city`, never here. No IFC crate, no geometry kernel
   (`SIDELESS_ADAPTERS` in `scripts/architecture.py`).

@@ -733,6 +733,7 @@ dependencies = [
  "axioval-city",
  "axioval-engine",
  "axioval-ir",
+ "openbim-xplanung",
  "quick-xml",
  "thiserror",
 ]
@@ -2325,6 +2326,15 @@ checksum = "27b2bd5375c2ea4755f4ce12dfe5827f9c644c9a3be275c2178c9f35babd97b0"
 dependencies = [
  "encoding_rs",
  "memchr",
+]
+
+[[package]]
+name = "openbim-xplanung"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8968455b13e155486e1499d3e9aa315d3362de284c536614725c5ad2df16a2f4"
+dependencies = [
+ "quick-xml",
 ]
 
 [[package]]

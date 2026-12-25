@@ -120,6 +120,10 @@ pub struct ZoneFileRecord {
     /// an exchange stating none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accuracy_metres: Option<f64>,
+    /// What the file states that is no zone, and how often, by the name its
+    /// exchange gives it: the other features of a zoning plan, say.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub passed_over: BTreeMap<String, usize>,
     /// Per model, whether the zones' reference system and coordinates
     /// match the model's, in source order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

@@ -10,9 +10,10 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 
 use axioval_engine::{
-    CapabilityRegistry, ContextZones, Measurement, MemberValue, PlanArea, PlanAreaError,
-    PlanAreaService, PlanAreaServiceHandle, PropertyResolution, ServiceRegistry, SuppliedZones,
-    ZoneArea, ZoneAreaRequest, measured_members, measured_value,
+    CapabilityRegistry, ContextZone, ContextZones, Measurement, MemberValue, PlanArea,
+    PlanAreaError, PlanAreaService, PlanAreaServiceHandle, PlanPolygon, PropertyResolution,
+    ServiceRegistry, SuppliedZones, ZoneArea, ZoneAreaRequest, ZoneReference, ZoneShape, ZoneValue,
+    measured_members, measured_value,
 };
 use axioval_ir::{Evidence, ObjectId, Project, PropertyValue};
 use common::{Model, id, source};
@@ -414,39 +415,45 @@ fn a_zone_is_named_by_id_or_by_kind_never_both() {
     );
 }
 
-/// A zoning plan (#321) beside [`cadastre`], in the model's coordinates:
-/// the use area `WA1` over the three parcels (x 0..60, y 0..30) stating a
-/// greatest coverage ratio of 0.4, roof pitches of 30 to 45 degrees, an
-/// eaves height of at most 6.5 m above the terrain and a ridge height
-/// above sea level, which is not read.
-const PLAN: &str = r#"<xplan:XPlanAuszug xmlns:xplan="http://www.xplanung.de/xplangml/6/0"
-    xmlns:gml="http://www.opengis.net/gml/3.2" gml:id="A">
-  <gml:boundedBy><gml:Envelope srsName="axioval:model"/></gml:boundedBy>
-  <gml:featureMember><xplan:BP_Plan gml:id="P"/></gml:featureMember>
-  <gml:featureMember>
-    <xplan:BP_BaugebietsTeilFlaeche gml:id="WA1">
-      <xplan:position><gml:Polygon><gml:exterior><gml:LinearRing>
-        <gml:posList>0 0 60 0 60 30 0 30 0 0</gml:posList>
-      </gml:LinearRing></gml:exterior></gml:Polygon></xplan:position>
-      <xplan:GRZ>0.4</xplan:GRZ>
-      <xplan:dachgestaltung><xplan:BP_Dachgestaltung>
-        <xplan:DNmin uom="grad">30</xplan:DNmin><xplan:DNmax uom="grad">45</xplan:DNmax>
-      </xplan:BP_Dachgestaltung></xplan:dachgestaltung>
-      <xplan:hoehenangabe><xplan:XP_Hoehenangabe>
-        <xplan:hoehenbezug>2000</xplan:hoehenbezug><xplan:bezugspunkt>1000</xplan:bezugspunkt>
-        <xplan:hMax uom="m">6.5</xplan:hMax>
-      </xplan:XP_Hoehenangabe></xplan:hoehenangabe>
-      <xplan:hoehenangabe><xplan:XP_Hoehenangabe>
-        <xplan:hoehenbezug>1000</xplan:hoehenbezug><xplan:bezugspunkt>2000</xplan:bezugspunkt>
-        <xplan:h uom="m">62.0</xplan:h>
-      </xplan:XP_Hoehenangabe></xplan:hoehenangabe>
-    </xplan:BP_BaugebietsTeilFlaeche>
-  </gml:featureMember>
-</xplan:XPlanAuszug>"#;
-
-/// [`on_parcels`] with the zoning plan [`PLAN`] supplied too.
+/// [`on_parcels`] with the zoning plan supplied too: the use area `WA1` over
+/// the three parcels (x 0..60, y 0..30) stating a greatest coverage ratio of
+/// 0.4, roof pitches of 30 to 45 degrees, an eaves height of at most 6.5 m
+/// above the terrain and a ridge height above sea level, which is not read.
 fn zoned() -> (Project, ServiceRegistry) {
-    let plan = ContextZones::read_gml(PLAN.as_bytes(), "plan.gml", 0.0).unwrap();
+    let stated = |value: f64, degrees: bool, statement: &str| ZoneValue::Stated {
+        value,
+        degrees,
+        statement: statement.to_owned(),
+    };
+    let area = PlanPolygon::try_new(
+        vec![[0.0, 0.0], [60.0, 0.0], [60.0, 30.0], [0.0, 30.0]],
+        Vec::new(),
+    )
+    .unwrap();
+    let zone = ContextZone::try_new("WA1", "use-area", ZoneShape::Area(vec![area]), 0.0, 2)
+        .unwrap()
+        .with_values(BTreeMap::from([
+            ("coverage_ratio_max".to_owned(), stated(0.4, false, "GRZ")),
+            ("roof_pitch_min".to_owned(), stated(30.0, true, "DNmin")),
+            ("roof_pitch_max".to_owned(), stated(45.0, true, "DNmax")),
+            (
+                "eaves_height_max".to_owned(),
+                stated(6.5, false, "hoehenangabe[1000].hMax"),
+            ),
+            (
+                "ridge_height_max".to_owned(),
+                ZoneValue::Unread {
+                    why: "it is stated above the reference `1000`, not above the terrain".into(),
+                },
+            ),
+        ]));
+    let plan = ContextZones::new(
+        "plan.gml",
+        ContextZones::digest(b"plan"),
+        ZoneReference::Model,
+        vec![zone],
+    )
+    .unwrap();
     on_parcels_with(0.0, vec![plan])
 }
 

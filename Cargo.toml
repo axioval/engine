@@ -232,6 +232,8 @@ openbim-bcf = "0.7.2"
 # `audit-schema` is the document audit against the IFC schemas (AGPL
 # `ifc-schema`). Never `audit`: it embeds the CC BY-ND template catalog.
 openbim-ids = { version = "0.2.2", features = ["audit-schema"] }
+# Reads zoning plans (XPlanGML 5.0 to 6.1) for `axioval-citygml` (#603).
+openbim-xplanung = "0.1.1"
 # Door and window operation geometry (openbimrs/ifc#148, #170) is published
 # only in the IFC facade, which joins `ifc-geometry` and `ifc-properties`; `geometry-select`
 # compiles no geometry kernel.

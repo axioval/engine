@@ -279,7 +279,7 @@ data](./context-zones.md#location-dependent-design-data)).
 `--zones 0.05=alkis.xml` supplies a GML document instead: cadastral
 parcels and public traffic areas (see
 [Cadastral parcels](./context-zones.md#cadastral-parcels-gml)), or a
-zoning plan rooted in `XPlanAuszug` with the values its areas state (see
+zoning plan (XPlanGML 5.0 to 6.1) with the values its areas state (see
 [Zoning plans](./context-zones.md#zoning-plans-xplangml)). GML states
 no accuracy of its boundaries, so the argument states it before the first
 `=`, in metres (a trailing `m` is allowed); a GeoJSON file given an
@@ -311,8 +311,8 @@ apart `zones-apart-from-model`, both located at
 `axioval:zone;sha256=<digest>`.
 
 The result's additive `zone_files` records each file supplied, its format,
-reference system, the accuracy its argument stated, its zones and those
-placements, so the run can be reproduced; every value read from a zone
+reference system, the accuracy its argument stated, its zones, what else it
+states that is no zone (`passed_over`, counted by class) and those placements, so the run can be reproduced; every value read from a zone
 cites the same digest:
 
 ```json

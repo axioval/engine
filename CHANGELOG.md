@@ -138,6 +138,16 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Changed
 
+- Real zoning plans are read (`check --zones` on XPlanGML): versions 5.0 to
+  6.1, arcs, the answers of feature services, and the class names of the
+  standard (`BP_BauGrenze`, `BP_BauLinie`). Every published plan tried was
+  refused before, for a feature that states no zone; those are now counted in
+  `passed_over` of the result's `zone_files`. A feature that does not bind, or
+  holds for other levels or some storeys only, is no zone, and a value that
+  does not hold outright is not evaluated. The reader moved out of the engine
+  core: `axioval_citygml::read_zoning_plan` replaces
+  `ContextZones::read_xplan_gml`, and `ContextZones::read_gml` is gone; use
+  `read_cadastre_gml` for a cadastre (#603).
 - The IFC and geometry libraries are updated (openbim-ifc 0.44, ifc-geometry
   0.35, axiolid-mesh-compile 0.3.69), and only one version of each is built
   (#585). Bodies with elliptical cuts are measured, and a curved wall with a

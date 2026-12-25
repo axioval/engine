@@ -5,6 +5,7 @@
 //! each file's reference system and coordinates are compared with each
 //! model's (#319).
 
+use axioval::citygml;
 use axioval::ir::message;
 use std::error::Error;
 use std::fs;
@@ -71,7 +72,10 @@ fn read(bytes: &[u8], name: &str, accuracy: Option<f64>) -> Result<ContextZones,
             "a GeoJSON file states the accuracy of its zones itself; give it as FILE alone"
                 .to_owned(),
         ),
-        (Some(b'<'), Some(accuracy)) => ContextZones::read_gml(bytes, name, accuracy),
+        (Some(b'<'), Some(accuracy)) if citygml::is_zoning_plan(bytes) => {
+            citygml::read_zoning_plan(bytes, name, accuracy)
+        }
+        (Some(b'<'), Some(accuracy)) => ContextZones::read_cadastre_gml(bytes, name, accuracy),
         (Some(b'<'), None) => Err(
             "a GML document states no accuracy of its boundaries; give it as \
              ACCURACY=FILE, in metres"
@@ -129,6 +133,7 @@ pub(crate) fn supply(
                 .collect(),
             format: zones.format().map(str::to_owned),
             accuracy_metres: arg.accuracy_metres,
+            passed_over: zones.passed_over().clone(),
             placements: Vec::new(),
         });
         plan.supply_context_zones(zones)

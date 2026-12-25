@@ -30394,10 +30394,12 @@ fn zoning_plan(grz: f64) -> String {
          </xplan:BP_BaugebietsTeilFlaeche></gml:featureMember>\
          <gml:featureMember><xplan:BP_UeberbaubareGrundstuecksFlaeche gml:id=\"UGF1\">{}\
          </xplan:BP_UeberbaubareGrundstuecksFlaeche></gml:featureMember>\
-         <gml:featureMember><xplan:BP_BaugrenzeLinie gml:id=\"BG1\">{}</xplan:BP_BaugrenzeLinie>\
+         <gml:featureMember><xplan:BP_BauGrenze gml:id=\"BG1\">{}</xplan:BP_BauGrenze>\
          </gml:featureMember>\
-         <gml:featureMember><xplan:BP_BaulinieLinie gml:id=\"BL1\">{}</xplan:BP_BaulinieLinie>\
-         </gml:featureMember></xplan:XPlanAuszug>\n",
+         <gml:featureMember><xplan:BP_BauLinie gml:id=\"BL1\">{}</xplan:BP_BauLinie>\
+         </gml:featureMember>\
+         <gml:featureMember><xplan:BP_Wegerecht gml:id=\"W1\"/></gml:featureMember>\
+         </xplan:XPlanAuszug>\n",
         point(0.0, 0.0),
         point(50.0, 20.0),
         polygon(ring(0.0, 0.0, 50.0, 20.0)),
@@ -30457,6 +30459,12 @@ fn a_rule_compares_a_measured_grz_with_the_one_the_zoning_plan_states() {
     let plan = &result["zone_files"][1];
     assert_eq!(plan["format"], "xplan-gml", "{result:#}");
     assert_eq!(plan["zones"], json!(["WA1", "UGF1", "BG1", "BL1"]));
+    // What is no zone is listed, neither refused nor left out.
+    assert_eq!(
+        plan["passed_over"],
+        json!({"BP_Plan": 1, "BP_Wegerecht": 1}),
+        "{plan:#}"
+    );
     assert_eq!(plan["placements"][0]["reference"], "matches", "{plan:#}");
     assert_eq!(plan["placements"][0]["coordinates"], "overlap", "{plan:#}");
 

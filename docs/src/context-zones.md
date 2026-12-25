@@ -130,7 +130,7 @@ Every other feature (a building, a boundary point, a use other than
 traffic) is refused by its name, as is a feature without its id or an
 area: a cadastre read in part is never taken for the whole one.
 
-The GML 3 geometry subset read for it (and for [zoning plans](#zoning-plans-xplangml)):
+The GML 3 geometry subset read for it:
 
 - areas: `Polygon`, `Surface` of `PolygonPatch` patches, `MultiSurface`
   and `CompositeSurface` of them; rings as `LinearRing`, or `Ring` of
@@ -160,24 +160,33 @@ it, never a default: `check --zones 0.05=alkis.xml`.
 
 ## Zoning plans (XPlanGML)
 
-`ContextZones::read_xplan_gml` (`check --zones ACCURACY=FILE` on a
-document rooted in `XPlanAuszug`) reads the regulating areas and lines of
-a zoning plan from a subset of XPlanGML, versions 5 and 6, through the
-same GML subset as the cadastre (reference systems included):
+`axioval_citygml::read_zoning_plan` (`check --zones ACCURACY=FILE` on a
+document naming the XPlanGML namespace) reads the regulating areas and lines
+of a zoning plan. [`openbim-xplanung`](https://docs.rs/openbim-xplanung) reads
+the document: XPlanGML 5.0 to 6.1, an extract (`XPlanAuszug`) or the answer of a
+feature service (WFS 2.0). These of its features are zones:
 
 | Feature | Kind | Shape |
 | --- | --- | --- |
 | `BP_BaugebietsTeilFlaeche` | `use-area` | area, stating values |
 | `BP_UeberbaubareGrundstuecksFlaeche` | `buildable-area` | area, stating values |
-| `BP_BaugrenzeLinie` | `building-limit` | line |
-| `BP_BaulinieLinie` | `building-line` | line |
+| `BP_BauGrenze` | `building-limit` | line |
+| `BP_BauLinie` | `building-line` | line |
 
-each by its `gml:id`, its geometry its `position`. The plan and its
-sections (`BP_Plan`, `BP_Bereich`), text sections and presentation objects
-(`XP_PPO`, `XP_PTO`, `XP_LPO`, `XP_LTO`, `XP_FPO`, `XP_TPO`,
-`XP_Nutzungsschablone`, `XP_Praesentationsobjekt`,
-`XP_Rasterdarstellung`) state no zone and are passed over; any other
-feature is refused by its name.
+each by its `gml:id`; the parts of a line in several are `<id>/1`, `<id>/2` and
+so on. Arcs are read as chords no more than 1 mm off them, which is added to
+the accuracy stated. One of these features whose geometry cannot be read
+refuses the file, and the reference system is read as for the cadastre.
+
+Everything else a plan holds is no zone: rights of way, planting, noise
+protection. Neither are features of these classes a building is not judged by:
+a mere note (`not binding`), one on another level than the ground (`not on the
+ground`) and one holding `for some storeys or heights only`. They neither refuse
+the file nor vanish: `ContextZones::passed_over`, `passed_over` in the result's
+`zone_files`, counts them by class and reason.
+
+A plan's texts can limit or lift a value, and a later plan can change it; the
+reader tells neither.
 
 The footprint is kept within the buildable area with
 `zone_outside_area;zone=<id> <= 0 m²` (or `stands_in=buildable-area`), and
@@ -206,13 +215,15 @@ with the reason, never `null`.
 - A height is read only above the terrain (`hoehenbezug` 2000); one above
   sea level, a street or another reference, or stating none, leaves its
   keys unread, never read as a height above the terrain. A height of
-  another reference point, or without one (a vertical restriction of the
-  area), is no eaves, ridge or top height.
-- A key stated twice with different values (`GRZ` 0.4 and `GRZmax` 0.5,
-  or the pitches of two roof forms) is unread, naming both.
-- A length is read in metres (`uom="m"`), an angle in degrees
-  (`grad`, `deg`) or `rad`; another unit, or a value that is no number,
-  refuses the file.
+  another reference point, or without one, is no eaves, ridge or top height.
+- A key stated twice with different values (`GRZ` 0.4 and `GRZmax` 0.5, or the
+  pitches of two roof forms) is unread, naming both, and so is one stated for
+  some of the permitted roofs only: a building under another is not held to it.
+- A value that holds only from or until an event (`startBedingung`,
+  `endeBedingung`) is unread, and one granted by exception (`GRZ_Ausn`) is not
+  taken for the limit.
+- A value that cannot be made out, no number or in another unit than metres
+  (`m`) or degrees (`grad`), leaves its keys unread with the reason.
 
 Three measured values of an object read them, one per dimension, the
 zone named by `zone=<id>` or `stands_in=<kind>` and the key by `value`:

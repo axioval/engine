@@ -6,6 +6,10 @@
 //! came in. [`read_city_gml`] gives the same document as a [`CityModel`] to a
 //! host that meshes it.
 //!
+//! The same geographic markup carries zoning plans: [`read_zoning_plan`]
+//! reads the regulating areas and lines of an `XPlanGML` document as the
+//! engine's context zones.
+//!
 //! The document is read defensively: no document type and so no entity, no
 //! reference out of the document, bounds on size and depth, and a reference
 //! leading back to itself refused. A malformed document is refused as a whole,
@@ -32,11 +36,13 @@ mod geometry;
 mod model;
 mod objects;
 mod xml;
+mod zoning_plan;
 
 use axioval_city::CityModel;
 use axioval_engine::EvidenceSession;
 
 pub use model::{CityGmlError, MAX_BYTES, is_city_gml, read_city_gml};
+pub use zoning_plan::{is_zoning_plan, read_zoning_plan};
 
 /// The system part of a `CityGML` source's identity: `citygml:<file>`.
 pub const CITYGML_SOURCE: &str = "citygml";

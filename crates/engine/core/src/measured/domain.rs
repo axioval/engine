@@ -9,7 +9,10 @@
 //! open which it is (a proxy), is measured, and what it measures is the
 //! service's to judge.
 
+use std::cell::RefCell;
+
 use axioval_ir::measured::{MeasuredDomain, ObjectKind};
+use axioval_ir::wording::recording;
 use axioval_ir::{MEASURED_SET, ObjectId};
 
 use super::{MeasuredName, Measures};
@@ -85,6 +88,46 @@ impl Measures {
     }
 }
 
+/// What a value `name` defined for `domain` is refused with.
+fn outside(name: &str, domain: MeasuredDomain, why: &str) -> String {
+    message!(
+        "`{name}` is defined for {described} only, and {why}",
+        name,
+        described = domain.described(),
+        why
+    )
+}
+
+/// The refusal of an object of the source kind `kind`: the same words for
+/// every object of it, so the last ones are kept, unless the parts of the
+/// message are being recorded.
+fn of_kind(name: &str, domain: MeasuredDomain, kind: &str) -> String {
+    thread_local! {
+        static LAST: RefCell<Option<(String, MeasuredDomain, String, String)>> =
+            const { RefCell::new(None) };
+    }
+    let words = || {
+        outside(
+            name,
+            domain,
+            &message!("the object is of kind `{kind}`", kind),
+        )
+    };
+    if recording() {
+        return words();
+    }
+    LAST.with_borrow_mut(|last| match last {
+        Some((of, over, was, words)) if of == name && *over == domain && was == kind => {
+            words.clone()
+        }
+        _ => {
+            let words = words();
+            *last = Some((name.to_owned(), domain, kind.to_owned(), words.clone()));
+            words
+        }
+    })
+}
+
 /// Refuses `object`, of the source kind `kind`, where `hierarchy` says it
 /// is outside `domain`, the domain of the value or list `name`: naming the
 /// value, the object's kind and the kinds it is defined for.
@@ -100,18 +143,13 @@ pub(super) fn check(
     };
     // A template drops what stands before the object, so the value is named
     // again after it.
-    let refused = |why: &str| {
+    let refused = |words: String| {
         Err(PropertyResolutionError::InvalidArgument(message!(
             "`{MEASURED_SET}` value `{name}` of {object}: {refused}",
             MEASURED_SET,
             name,
             object,
-            refused = message!(
-                "`{name}` is defined for {described} only, and {why}",
-                name,
-                described = domain.described(),
-                why
-            )
+            refused = words
         )))
     };
     let source = &object.source;
@@ -120,13 +158,42 @@ pub(super) fn check(
         Ok(None) => match hierarchy.nature(source, kind) {
             Ok(nature) => domain.may_hold(ObjectKind::from(nature)),
             Err(TypeHierarchyError::Unmapped(_) | TypeHierarchyError::UncoveredSource(_)) => true,
-            Err(error) => return refused(&error.to_string()),
+            Err(error) => return refused(outside(name, domain, &error.to_string())),
         },
         Err(TypeHierarchyError::Unmapped(_) | TypeHierarchyError::UncoveredSource(_)) => true,
-        Err(error) => return refused(&error.to_string()),
+        Err(error) => return refused(outside(name, domain, &error.to_string())),
     };
     if held {
         return Ok(());
     }
-    refused(&message!("the object is of kind `{kind}`", kind))
+    refused(of_kind(name, domain, kind))
+}
+
+#[cfg(test)]
+mod tests {
+    use axioval_ir::measured::{MeasuredDomain, ObjectKind};
+
+    use super::{of_kind, outside};
+
+    /// The words kept from the last refusal are never another value's, kind's
+    /// or domain's.
+    #[test]
+    fn a_refusal_names_its_own_value_and_kind() {
+        let doors = MeasuredDomain::Kinds(&[ObjectKind::Door]);
+        let both = MeasuredDomain::Kinds(&[ObjectKind::Door, ObjectKind::Window]);
+        for _ in 0..2 {
+            for (name, domain, kind) in [
+                ("leaf_count", doors, "IfcWall"),
+                ("leaf_count", doors, "IfcWall"),
+                ("leaf_count", doors, "IfcSlab"),
+                ("leaf_width", doors, "IfcSlab"),
+                ("leaf_width", both, "IfcSlab"),
+            ] {
+                assert_eq!(
+                    of_kind(name, domain, kind),
+                    outside(name, domain, &format!("the object is of kind `{kind}`")),
+                );
+            }
+        }
+    }
 }

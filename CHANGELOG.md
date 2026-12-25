@@ -56,6 +56,10 @@ All notable changes are documented here. This project follows Semantic Versionin
   `northings`, `originHeight`, `mapScale`, `mapRotation`), and
   `elevation_above_datum` measures an object's elevation above the vertical
   datum, above sea level, say, so floors can be held above a flood level (#598).
+- `axioval:task` answers the scheduled and actual start and finish of a task as
+  dates, its durations in days and its completion, from `IfcTaskTime` or, in
+  IFC2X3, `IfcScheduleTimeControl`; with a path over `IfcRelSequence` a rule
+  holds tasks in order (#602).
 
 ### Fixed
 

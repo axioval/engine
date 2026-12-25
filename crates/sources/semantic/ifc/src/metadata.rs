@@ -77,7 +77,7 @@ fn views(descriptions: &[String]) -> Vec<String> {
 
 /// The units of `kind` every project assigns; `None` when one cannot be
 /// read exactly.
-fn units(release: Release, model: &Model, kind: &str) -> Option<Vec<String>> {
+pub(crate) fn units(release: Release, model: &Model, kind: &str) -> Option<Vec<String>> {
     let context = slot(release, "IfcProject", "UnitsInContext")?;
     let assigned = slot(release, "IfcUnitAssignment", "Units")?;
     let mut names = Vec::new();

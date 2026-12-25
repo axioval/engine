@@ -48,6 +48,7 @@ mod release;
 mod resources;
 mod step;
 mod styles;
+mod tasks;
 mod temporal;
 mod windows;
 mod xml;

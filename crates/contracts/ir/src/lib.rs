@@ -645,6 +645,33 @@ pub const MATERIAL_KIND_PROFILE_SET: &str = "profile-set";
 /// [`MATERIAL_KIND`] of an unstructured list of materials.
 pub const MATERIAL_KIND_LIST: &str = "list";
 
+/// Property set that states when a task takes place, as the source
+/// schedules or records it. Reserved like [`ATTRIBUTE_SET`]. Property names
+/// are matched ignoring ASCII case; each is an exact absence where the
+/// source states none, and for an object that is no task:
+///
+/// - [`TASK_SCHEDULED_START`], [`TASK_SCHEDULED_FINISH`],
+///   [`TASK_ACTUAL_START`], [`TASK_ACTUAL_FINISH`]: calendar dates, without
+///   the time of day.
+/// - [`TASK_SCHEDULED_DURATION`], [`TASK_ACTUAL_DURATION`]: numbers of days of
+///   24 hours. Whether the source counts working time is not converted.
+/// - [`TASK_COMPLETION`]: the share done, `1.0` when complete.
+pub const TASK_SET: &str = "axioval:task";
+/// The scheduled start in [`TASK_SET`].
+pub const TASK_SCHEDULED_START: &str = "ScheduledStart";
+/// The scheduled finish in [`TASK_SET`].
+pub const TASK_SCHEDULED_FINISH: &str = "ScheduledFinish";
+/// The scheduled duration in [`TASK_SET`].
+pub const TASK_SCHEDULED_DURATION: &str = "ScheduledDuration";
+/// The actual start in [`TASK_SET`].
+pub const TASK_ACTUAL_START: &str = "ActualStart";
+/// The actual finish in [`TASK_SET`].
+pub const TASK_ACTUAL_FINISH: &str = "ActualFinish";
+/// The actual duration in [`TASK_SET`].
+pub const TASK_ACTUAL_DURATION: &str = "ActualDuration";
+/// The share done in [`TASK_SET`].
+pub const TASK_COMPLETION: &str = "Completion";
+
 /// Property set that states how an object's body is modelled.
 ///
 /// Read from the body representation the source authors, never from a mesh:
@@ -813,6 +840,7 @@ pub fn is_reserved_set(set: &str) -> bool {
         || set == PRESENTATION_SET
         || set == MATERIAL_SET
         || set == BODY_SET
+        || set == TASK_SET
         || is_derived_set(set)
 }
 

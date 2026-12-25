@@ -447,6 +447,16 @@ applicable to that source. The locator names the object and each assignment, in 
 
 ### Surface transparency
 
+`axioval:task` is read from the `IfcTaskTime` an `IfcTask` refers to, and in IFC2X3 from the `IfcScheduleTimeControl` an `IfcRelAssignsTasks` assigns to it (several are refused). A duration is an ISO 8601 text of fixed length (`P5D`, `P1W`, `PT36H`; years and months are refused), in IFC2X3 a number in the project's time unit, seconds unless it states one. `IfcRelSequence` is a relationship like any other, so "no predecessor ends on or after a task's start" is:
+
+```json
+{"kind": "aggregate", "function": "none",
+ "over": {"kind": "path", "path": ["IfcRelSequence:backward"]},
+ "value": {"kind": "compare", "operator": "greaterThanOrEquals",
+           "left": {"kind": "property", "propertySet": "axioval:task", "property": "ex:finish"},
+           "right": {"kind": "property", "propertySet": "axioval:task", "property": "ex:start", "of": "subject"}}}
+```
+
 `axioval:presentation.Transparency`, and `Colour`, `Red`, `Green` and `Blue` from the same surfaces' `SurfaceColour`, is read from the presentation styles of the object's body through `ifc-style` (0.3.0). Only body representations count (`Body`, `Body-FallBack`, or no identifier), and within them each representation item:
 
 - takes the styles of its own `IfcStyledItem`, or, without one, those of the `IfcPresentationLayerWithStyle`s it is on. This is the cascade of `ifc-style`'s `resolve_item_style`, applied over an index built once per model, and a test pins the two to agree;

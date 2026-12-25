@@ -329,13 +329,40 @@ pub(crate) fn sliver_box(ring: &Ring, tolerance: Tolerance) -> Result<Ring, Free
     ))
 }
 
+/// The tolerances a union refused at the one asked for is tried at again, in
+/// metres: coarser ones, at most a tenth of the margin every shape placed keeps
+/// ([`KNIFE_EDGE_METRES`]). A finer one leaves corners nearer to each other
+/// than the steps after it take, which only moves the refusal there.
+const OTHER_TOLERANCES: [f64; 5] = [2.0e-9, 5.0e-9, 1.0e-8, 3.0e-8, 1.0e-7];
+
 /// The union of counter-clockwise rings, as a validated region.
+///
+/// Over the many strips of finely meshed bodies the overlay may unite the
+/// rings and then refuse what it built, its holes a rounding apart from
+/// overlapping, at one tolerance and not at another; which rooms that struck
+/// changed with every release of it. A refused union is therefore tried at
+/// [`OTHER_TOLERANCES`]: each covers the same rings but for its snapping.
+///
+/// # Errors
+///
+/// What the union was refused for at the tolerance asked for.
 pub(crate) fn union(rings: &[Ring], tolerance: Tolerance) -> Result<Region, FreeSpaceError> {
     if rings.is_empty() {
         return Ok(Region::empty());
     }
-    let polygons = union_soup(rings, tolerance).map_err(|e| refused("footprint", e))?;
-    Region::new(polygons, tolerance).map_err(|e| refused("footprint", e))
+    // Checked at the tolerance every later step takes it at, whatever built it.
+    let united = |snapping: Tolerance| Region::new(union_soup(rings, snapping)?, tolerance);
+    united(tolerance).or_else(|refusal| {
+        // One ring refused alone is no such case: it is a sliver.
+        if rings.len() == 1 {
+            return Err(refused("footprint", refusal));
+        }
+        OTHER_TOLERANCES
+            .into_iter()
+            .filter_map(|other| Tolerance::new(other, other).ok())
+            .find_map(|other| united(other).ok())
+            .ok_or_else(|| refused("footprint", refusal))
+    })
 }
 
 /// A search scene: where a centre may lie, and what it must avoid.

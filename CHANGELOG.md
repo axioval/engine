@@ -80,6 +80,9 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- Fewer rooms are left open by a free-floor check because the plan overlay
+  refuses a footprint it built itself: such a union is tried again at slightly
+  coarser tolerances, far below the margin every shape placed keeps.
 - A derived relationship asked of an object it is not defined for is not
   evaluated, saying so: `adjacent-space` of a door exchanged as a proxy
   answered that no space lies beside it, and a rule counting them found it.

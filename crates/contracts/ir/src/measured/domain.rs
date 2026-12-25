@@ -489,6 +489,7 @@ const DOMAINS: &[(MeasuredDomain, &[&str])] = &[
             "length",
             "obstruction_angle",
             "obstruction_count",
+            "parallel_runs",
             "parking_bay",
             "perimeter",
             "plan_area",

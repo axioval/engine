@@ -191,14 +191,14 @@ use axioval_engine::{
     EnvelopeMembershipError, EnvelopeMembershipEvidence, EnvelopeMembershipRequest,
     EnvelopeMembershipService, EnvelopeMembershipServiceHandle, EvidenceSession,
     FacadeAreaServiceHandle, FreeSpaceServiceHandle, GuardServiceHandle, LeafGlazingServiceHandle,
-    LinearQuantityServiceHandle, LocalOrigin, LocalOrigins, MetricRoutingServiceHandle,
-    PlanAreaServiceHandle, PlanSpanServiceHandle, PropertyRequest, PropertyResolution,
-    PropertyResolutionServiceHandle, ProximityRequest, ProximityService, ProximityServiceHandle,
-    RelationshipEdgesRequest, RelationshipQuery, RelationshipSelectionRequest,
-    RelationshipSelectionServiceHandle, SemanticRelationship, SightServiceHandle, SourceSnapshot,
-    SpaceServiceHandle, TerrainServiceHandle, TraversalDirection, TriangleCountServiceHandle,
-    TypeHierarchyServiceHandle, VerticalExtentServiceHandle, WalkabilityServiceHandle,
-    WalkingSurfaceServiceHandle,
+    LinearQuantityServiceHandle, LocalOrigin, LocalOrigins, MemberAxisServiceHandle,
+    MetricRoutingServiceHandle, PlanAreaServiceHandle, PlanSpanServiceHandle, PropertyRequest,
+    PropertyResolution, PropertyResolutionServiceHandle, ProximityRequest, ProximityService,
+    ProximityServiceHandle, RelationshipEdgesRequest, RelationshipQuery,
+    RelationshipSelectionRequest, RelationshipSelectionServiceHandle, SemanticRelationship,
+    SightServiceHandle, SourceSnapshot, SpaceServiceHandle, TerrainServiceHandle,
+    TraversalDirection, TriangleCountServiceHandle, TypeHierarchyServiceHandle,
+    VerticalExtentServiceHandle, WalkabilityServiceHandle, WalkingSurfaceServiceHandle,
 };
 use axioval_ir::{ObjectId, PropertyValue, SourceId};
 use axioval_rules::{CoordinateAspect, CoordinateTolerance, compare_coordinate_systems};
@@ -224,6 +224,7 @@ pub use model_data::ModelDataCauses;
 
 mod alignment;
 mod authored_faces;
+mod axes;
 mod chain;
 mod city;
 mod cloud;
@@ -380,11 +381,11 @@ pub fn service_types() -> Vec<(std::any::TypeId, &'static str)> {
         AlignmentServiceHandle, BoundaryCoverageServiceHandle, ContactServiceHandle,
         DerivedRelationshipServiceHandle, EnvelopeMembershipServiceHandle, FacadeAreaServiceHandle,
         FreeSpaceServiceHandle, GuardServiceHandle, LeafGlazingServiceHandle,
-        LinearQuantityServiceHandle, LocalOrigins, MetricRoutingServiceHandle,
-        PlanAreaServiceHandle, PlanSpanServiceHandle, PointCloudServiceHandle,
-        ProximityServiceHandle, ServiceWatch, SightServiceHandle, SpaceServiceHandle,
-        TerrainServiceHandle, TriangleCountServiceHandle, VerticalExtentServiceHandle,
-        WalkabilityServiceHandle, WalkingSurfaceServiceHandle,
+        LinearQuantityServiceHandle, LocalOrigins, MemberAxisServiceHandle,
+        MetricRoutingServiceHandle, PlanAreaServiceHandle, PlanSpanServiceHandle,
+        PointCloudServiceHandle, ProximityServiceHandle, ServiceWatch, SightServiceHandle,
+        SpaceServiceHandle, TerrainServiceHandle, TriangleCountServiceHandle,
+        VerticalExtentServiceHandle, WalkabilityServiceHandle, WalkingSurfaceServiceHandle,
     };
     vec![
         ServiceWatch::of::<ContactServiceHandle>(),
@@ -409,6 +410,7 @@ pub fn service_types() -> Vec<(std::any::TypeId, &'static str)> {
         ServiceWatch::of::<DerivedRelationshipServiceHandle>(),
         ServiceWatch::of::<AlignmentServiceHandle>(),
         ServiceWatch::of::<TerrainServiceHandle>(),
+        ServiceWatch::of::<MemberAxisServiceHandle>(),
         ServiceWatch::of::<LocalOrigins>(),
     ]
 }
@@ -1938,10 +1940,13 @@ pub fn attach(
         .collect();
     let ground = (!ground.is_empty()).then(|| AxiolidGroundService::new(geometry.clone(), ground));
     let facade = facade_service(&geometry, &kinds, &is_a);
+    // Shared by what reads the models lazily, on a rule's first question.
+    let parsed = Arc::new(parsed);
+    let axes = axes::Axes::new(parsed.clone(), unaligned.clone());
     // Door bodies item by item, read on a door's first leaf-glazing request.
     let glazing = AxiolidLeafGlazingService::new(
         snapshots.clone(),
-        Arc::new(glazing::BodyItems::new(Arc::new(parsed))),
+        Arc::new(glazing::BodyItems::new(parsed)),
     );
     clock.lap("geometry: alignments and facades");
     // Object frames and door leaves in the frame the bodies are measured in,
@@ -1962,7 +1967,8 @@ pub fn attach(
         routes,
     )?
     .with_host_service(FacadeAreaServiceHandle::new(Arc::new(facade)), &snapshots)?
-    .with_host_service(LeafGlazingServiceHandle::new(Arc::new(glazing)), &snapshots)?;
+    .with_host_service(LeafGlazingServiceHandle::new(Arc::new(glazing)), &snapshots)?
+    .with_host_service(MemberAxisServiceHandle::new(Arc::new(axes)), &snapshots)?;
     let session = match ground {
         Some(ground) => {
             session.with_host_service(TerrainServiceHandle::new(Arc::new(ground)), &snapshots)?

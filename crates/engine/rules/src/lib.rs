@@ -89,6 +89,7 @@ mod opening_spaces;
 mod opening_zone;
 mod orientation;
 mod pairs;
+mod parallel_run;
 pub mod parity;
 mod parking_bay;
 mod passing_spaces;
@@ -409,6 +410,7 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register_measured(fall_in_flow::FallMeasures))
         .and_then(|registry| registry.register_measured(network_route::NetworkRouteMeasures))
         .and_then(|registry| registry.register_measured(grid_position::GridMeasures))
+        .and_then(|registry| registry.register_measured(parallel_run::RunMeasures))
         .and_then(|registry| registry.register_measured(cover::CoverMeasures))
         .and_then(|registry| registry.register_measured(height_above::HeightMeasures))
         .and_then(|registry| registry.register_measured(facade_orientation::FacingMeasures))

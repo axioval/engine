@@ -63,6 +63,10 @@ All notable changes are documented here. This project follows Semantic Versionin
 - `check --geometry` warns (`models-apart`) of a model whose bodies all lie
   apart from the first model's, and from every model overlapping it, though both
   state one frame: a clash or clearance between them finds nothing (#584).
+- The member list `parallel_runs` measures how far other members run side by
+  side with a bar in space, and where along it, so a rule can hold laps of
+  reinforcement to a length by diameter. A new `MemberAxisServiceHandle` states
+  the axes of swept disks and round extrusions (#601).
 
 ### Fixed
 

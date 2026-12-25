@@ -2115,6 +2115,39 @@ A source without a grid gives `null` and empty lists, never a distance. Left ope
 with the axis named: an axis along any other curve, which might be the nearest;
 two axes that touch without crossing; a grid that is not level.
 
+### Members side by side
+
+Reinforcing bars overlap by a lap length, and neighbouring laps keep a
+distance. `parallel_runs;with=<kinds>;distance=<metres>` lists every other
+member that comes within `distance` of the object, axis to axis in space, with
+
+- `overlap`: the length along which the two run side by side, whichever way
+  they point (within `angle` degrees, 1 unless stated); zero where they meet
+  end to end or cross;
+- `axis_distance` and `clear_distance`, which leaves out both radii;
+- `from` and `to`: where on the object's own axis the overlap lies, so the
+  distance to the next lap is a difference of two;
+- `axis`: which bar of an object drawn as several, from 1; and `other`.
+
+The axes come from `MemberAxisServiceHandle` (see
+[Typed host services](./services.md)). The bends of a bent bar run beside
+nothing; its straight stretches each count. "Every bar laps another by the
+length its diameter asks for", the lengths a table of the rule by the bar's
+diameter:
+
+```json
+{"kind": "aggregate", "function": "any",
+ "over": {"kind": "measured", "name": "parallel_runs;with=IfcReinforcingBar;distance=0.1"},
+ "value": {"kind": "compare", "operator": "greaterThanOrEquals",
+           "left": {"kind": "property", "propertySet": "axioval:member", "property": "overlap"},
+           "right": {"kind": "lookup", "table": "lap_lengths", "column": "length",
+                     "keys": {"diameter": {"kind": "property", "of": "subject",
+                       "propertySet": "axioval:attributes", "property": "ex:nominal-diameter"}}}}}
+```
+
+A bar whose axis is not known (its body is no swept disk and no extruded circle)
+is not evaluated, and leaves open the bars its body comes near.
+
 ### Documents and approvals
 
 Handover requirements ask that equipment carries its papers: a maintenance

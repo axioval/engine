@@ -116218,6 +116218,289 @@
       "available": true
     },
     {
+      "name": "parallel_runs",
+      "parameters": [
+        {
+          "key": "with",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The other members: their source kinds, or `@` a selector parameter of the rule. The object itself is never among them."
+            },
+            {
+              "language": "de",
+              "text": "Die anderen Bauteile: ihre Quellarten oder mit `@` ein Selektorparameter der Regel. Das Objekt selbst gehört nie dazu."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "distance",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "How far apart the two axes may lie and still run side by side."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit die beiden Achsen auseinander liegen dürfen, um noch nebeneinander zu verlaufen."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "angle",
+          "kind": {
+            "type": "angle",
+            "below": 90.0
+          },
+          "required": false,
+          "default": "1",
+          "help": [
+            {
+              "language": "en",
+              "text": "How far the two directions may turn from parallel, in degrees."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit die beiden Richtungen von der Parallelen abweichen dürfen, in Grad."
+            }
+          ],
+          "references": "angle"
+        }
+      ],
+      "services": [
+        "member-axis",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the axis the object or another member follows is not known: only swept disks and straight round bars state one"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Parallel runs"
+        },
+        {
+          "language": "de",
+          "text": "Parallele Verläufe"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Every other member that comes within `distance` of the object, axis to axis, with the length along which the two run side by side in space, whichever way they point: the lap of two reinforcing bars, zero where they only meet end to end or cross. Only the straight stretches of a bent bar count. A member drawn as several bars is listed bar by bar."
+        },
+        {
+          "language": "de",
+          "text": "Jedes andere Bauteil, das dem Objekt von Achse zu Achse auf `distance` nahekommt, mit der Länge, auf der beide im Raum nebeneinander verlaufen, gleich in welche Richtung sie zeigen: der Übergreifungsstoß zweier Bewehrungsstäbe, null, wo sie nur aneinander enden oder sich kreuzen. Von einem gebogenen Stab zählen nur die geraden Abschnitte. Ein aus mehreren Stäben gezeichnetes Bauteil wird Stab für Stab aufgeführt."
+        }
+      ],
+      "fields": [
+        {
+          "name": "overlap",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Overlap"
+            },
+            {
+              "language": "de",
+              "text": "Übergreifung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The length of the object's axis with the other's beside it."
+            },
+            {
+              "language": "de",
+              "text": "Die Länge der Achse des Objekts, neben der die des anderen verläuft."
+            }
+          ]
+        },
+        {
+          "name": "axis_distance",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Axis distance"
+            },
+            {
+              "language": "de",
+              "text": "Achsabstand"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How near the two axes come where they run side by side, or, where they do not, their straight stretches anywhere."
+            },
+            {
+              "language": "de",
+              "text": "Wie nah sich die beiden Achsen kommen, wo sie nebeneinander verlaufen, sonst ihre geraden Abschnitte überhaupt."
+            }
+          ]
+        },
+        {
+          "name": "clear_distance",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Clear distance"
+            },
+            {
+              "language": "de",
+              "text": "Lichter Abstand"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The axis distance less the radii of both; `null` where one is not round."
+            },
+            {
+              "language": "de",
+              "text": "Der Achsabstand abzüglich beider Radien; `null`, wo eines nicht rund ist."
+            }
+          ]
+        },
+        {
+          "name": "from",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Begin"
+            },
+            {
+              "language": "de",
+              "text": "Beginn"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Where on the object's axis the overlap begins, from the axis's own beginning; `null` without one."
+            },
+            {
+              "language": "de",
+              "text": "Wo auf der Achse des Objekts die Übergreifung beginnt, ab dem Beginn der Achse; `null` ohne Übergreifung."
+            }
+          ]
+        },
+        {
+          "name": "to",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End"
+            },
+            {
+              "language": "de",
+              "text": "Ende"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Where on the object's axis the overlap ends; `null` without one."
+            },
+            {
+              "language": "de",
+              "text": "Wo auf der Achse des Objekts die Übergreifung endet; `null` ohne Übergreifung."
+            }
+          ]
+        },
+        {
+          "name": "axis",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Axis number"
+            },
+            {
+              "language": "de",
+              "text": "Nummer der Achse"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Which of the object's axes it is, from 1: always 1 but for a member drawn as several bars."
+            },
+            {
+              "language": "de",
+              "text": "Welche Achse des Objekts es ist, ab 1: immer 1, außer bei einem aus mehreren Stäben gezeichneten Bauteil."
+            }
+          ]
+        },
+        {
+          "name": "other",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Other member"
+            },
+            {
+              "language": "de",
+              "text": "Anderes Bauteil"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The other member."
+            },
+            {
+              "language": "de",
+              "text": "Das andere Bauteil."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "available": true
+    },
+    {
       "name": "parking_bay",
       "parameters": [
         {

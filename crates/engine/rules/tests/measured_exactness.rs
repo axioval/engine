@@ -330,6 +330,12 @@ const COVERED: &[(&str, &str, &str)] = &[
         "tests/grid_position.rs",
         "a_distance_from_an_approximate_centre_is_inexact",
     ),
+    // Axes are stated: the service's evidence must be exact.
+    (
+        "parallel_runs",
+        "tests/parallel_run.rs",
+        "a_lap_is_known_as_well_as_the_axes_are",
+    ),
     // Documents are stated: the service's evidence must be exact.
     (
         "documents",

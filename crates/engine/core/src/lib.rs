@@ -29,6 +29,7 @@ use axioval_ir::{
 };
 use thiserror::Error;
 
+mod member_axis;
 pub mod rounding;
 mod session;
 
@@ -233,6 +234,10 @@ pub enum EngineError {
     InvalidModelRevision { source_id: String, detail: String },
 }
 
+pub use member_axis::{
+    AxisStretch, Beside, MemberAxes, MemberAxis, MemberAxisError, MemberAxisService,
+    MemberAxisServiceHandle,
+};
 pub use schema::ColumnKind;
 
 /// One trusted column of a table parameter.

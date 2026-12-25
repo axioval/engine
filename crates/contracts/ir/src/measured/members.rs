@@ -24,6 +24,7 @@ mod documents;
 pub(super) mod grids;
 mod materials;
 pub(super) mod network;
+mod runs;
 mod searches;
 mod walking;
 mod zones;
@@ -4571,6 +4572,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             ),
         )],
     },
+    runs::RUNS,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "parking_bay",

@@ -555,6 +555,8 @@
   "the-free-region-about-it": "the free region about it: {described}",
   "the-glazed-items-of-leaf-cannot-be-projected": "the glazed items of leaf {index} cannot be projected onto its plane",
   "the-graph-does-not-hold-the-node": "the graph does not hold the node",
+  "the-ground-has-too-many-points": "the ground has too many points",
+  "the-ground-is-the-body-of-and": "the ground is the body of {object}, and {why}",
   "the-headroom-above-is-at-least-m-which": "the headroom above {id} is at least {clearance} m, which may not clear the body",
   "the-headroom-above-is-at-most-m-less": "the headroom above {id} is at most {clearance} m, less than the body's height",
   "the-headroom-above-is-unknown": "the headroom above {id} is unknown: {error}",

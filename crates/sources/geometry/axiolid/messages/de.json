@@ -555,6 +555,8 @@
   "the-free-region-about-it": "der freie Bereich darum: {described}",
   "the-glazed-items-of-leaf-cannot-be-projected": "die verglasten Teile von Türflügel {index} lassen sich nicht auf dessen Ebene projizieren",
   "the-graph-does-not-hold-the-node": "der Graph enthält den Knoten nicht",
+  "the-ground-has-too-many-points": "das Gelände hat zu viele Punkte",
+  "the-ground-is-the-body-of-and": "das Gelände ist der Körper von {object}, und {why}",
   "the-headroom-above-is-at-least-m-which": "die Durchgangshöhe über {id} beträgt mindestens {clearance} m, was für den Körper möglicherweise nicht reicht",
   "the-headroom-above-is-at-most-m-less": "die Durchgangshöhe über {id} beträgt höchstens {clearance} m, weniger als die Höhe des Körpers",
   "the-headroom-above-is-unknown": "die Durchgangshöhe über {id} ist unbekannt: {error}",

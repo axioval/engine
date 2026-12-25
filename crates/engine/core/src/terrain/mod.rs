@@ -498,6 +498,48 @@ pub fn terrain_kinds_read(plan: &crate::ExecutionPlan) -> BTreeSet<TerrainKind> 
     found
 }
 
+/// Two terrains as one, the first serving every kind it has.
+struct Layered {
+    above: TerrainServiceHandle,
+    beneath: TerrainServiceHandle,
+}
+
+impl Layered {
+    fn serving(&self, kind: TerrainKind) -> &TerrainServiceHandle {
+        if self.above.0.surfaces().iter().any(|s| s.kind() == kind) {
+            &self.above
+        } else {
+            &self.beneath
+        }
+    }
+}
+
+impl TerrainService for Layered {
+    fn surfaces(&self) -> Vec<TerrainSurfaceStatement> {
+        let mut found = self.above.0.surfaces();
+        let beneath = self.beneath.0.surfaces();
+        let own: BTreeSet<TerrainKind> = found.iter().map(TerrainSurfaceStatement::kind).collect();
+        found.extend(beneath.into_iter().filter(|s| !own.contains(&s.kind())));
+        found
+    }
+
+    fn measure_elevation(
+        &self,
+        request: &TerrainPointRequest,
+    ) -> Result<TerrainElevation, TerrainError> {
+        self.serving(request.kind()).0.measure_elevation(request)
+    }
+
+    fn measure_mean_elevation(
+        &self,
+        request: &TerrainOutlineRequest,
+    ) -> Result<TerrainElevation, TerrainError> {
+        self.serving(request.kind())
+            .0
+            .measure_mean_elevation(request)
+    }
+}
+
 /// Registry handle for a [`TerrainService`].
 #[derive(Clone)]
 pub struct TerrainServiceHandle(Arc<dyn TerrainService>);
@@ -507,6 +549,16 @@ impl TerrainServiceHandle {
     #[must_use]
     pub fn new(service: Arc<dyn TerrainService>) -> Self {
         Self(service)
+    }
+
+    /// This terrain, and `beneath`'s surfaces of the kinds it does not
+    /// serve.
+    #[must_use]
+    pub fn over(self, beneath: Self) -> Self {
+        Self(Arc::new(Layered {
+            above: self,
+            beneath,
+        }))
     }
 
     /// The surfaces served, by kind.

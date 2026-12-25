@@ -253,6 +253,17 @@ impl Case {
         requirement: Value,
         extra: &[&str],
     ) -> (Output, Value) {
+        self.rule_over("storey", models, requirement, extra)
+    }
+
+    /// [`Self::storey_rule`] over the objects of `kind`, `storey` or `slab`.
+    fn rule_over(
+        &self,
+        kind: &str,
+        models: &[(&str, String)],
+        requirement: Value,
+        extra: &[&str],
+    ) -> (Output, Value) {
         let text = std::fs::read_to_string(format!("{FIXTURES}/definitions.json")).unwrap();
         let mut definitions: Value = serde_json::from_str(&text).unwrap();
         for (id, name) in [("storey", "IfcBuildingStorey"), ("slab", "IfcSlab")] {
@@ -280,7 +291,7 @@ impl Case {
         rule["definitionId"] = json!("axioval:example.under-test");
         rule["parameters"] = requirement;
         rule["applicability"]["groups"]["walls"]["selector"] = json!({
-            "kind": "entityType", "objectType": "axioval:example.ifc.storey",
+            "kind": "entityType", "objectType": format!("axioval:example.ifc.{kind}"),
             "includeSubtypes": true});
         self.write("definitions.json", &definitions.to_string());
         self.write("ruleset.json", &ruleset.to_string());
@@ -705,4 +716,148 @@ fn the_mean_terrain_height_follows_the_outline() {
             "{lower}..{upper}"
         );
     }
+}
+
+/// [`building`] with a site #200 whose body is `item` (from #210 on), as
+/// `kind` of representation.
+fn on_site(item: &str, kind: &str) -> String {
+    building(0.0).replace(
+        "ENDSEC;\nEND-ISO",
+        &format!(
+            "{item}\
+             #201=IFCSHAPEREPRESENTATION(#5,'Body','{kind}',(#210));\n\
+             #202=IFCPRODUCTDEFINITIONSHAPE($,$,(#201));\n\
+             #200=IFCSITE('0000000000000000000200',$,'Site',$,$,#3,#202,$,.ELEMENT.,$,$,$,$,$);\n\
+             ENDSEC;\nEND-ISO"
+        ),
+    )
+}
+
+/// The site as an extruded solid 60 m square with its top at `top`.
+fn extruded_site(top: f64) -> String {
+    on_site(
+        &format!(
+            "#211=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,60.,60.);\n\
+             #212=IFCCARTESIANPOINT((5.,5.,{:?}));\n\
+             #213=IFCAXIS2PLACEMENT3D(#212,$,$);\n\
+             #210=IFCEXTRUDEDAREASOLID(#211,#213,#4,5.);\n",
+            top - 5.0
+        ),
+        "SweptSolid",
+    )
+}
+
+/// The site as a surface of faces, 60 m square, rising 10 % eastwards
+/// through `level` at x 5.
+fn sloped_site(level: f64) -> String {
+    let (low, high) = (level - 3.0, level + 3.0);
+    on_site(
+        &format!(
+            "#211=IFCCARTESIANPOINTLIST3D(((-25.,-25.,{low:?}),(35.,-25.,{high:?}),(35.,35.,{high:?}),(-25.,35.,{low:?})),$);\n\
+             #212=IFCINDEXEDPOLYGONALFACE((1,2,3,4));\n\
+             #210=IFCPOLYGONALFACESET(#211,.F.,(#212),$);\n"
+        ),
+        "Tessellation",
+    )
+}
+
+/// engine#607: the body of a site is ground: the finished terrain heights
+/// are measured above, unless a terrain file states one.
+#[test]
+fn a_sites_body_is_the_finished_terrain() {
+    let case = Case::new("terrain-site-height");
+    let height = json!({"kind": "property", "propertySet": "axioval:measured",
+                        "property": "above_terrain;terrain=finished;of=level;outline=IfcSlab",
+                        "label": "height"});
+    for (name, model) in [
+        ("extruded", extruded_site(99.6)),
+        ("sloped", sloped_site(99.6)),
+    ] {
+        let (output, result) = case.storey_rule(&[("m.ifc", model)], below(&height), &[]);
+        assert_eq!(output.status.code(), Some(3), "{name}: {}", stderr(&output));
+        let mut heights: Vec<f64> = result["report"]["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|finding| bounds_of(finding["message"].as_str().unwrap()).0)
+            .collect();
+        heights.sort_by(f64::total_cmp);
+        assert_eq!(heights.len(), 3, "{name}: {result:#}");
+        for (measured, expected) in heights.iter().zip([0.9, 3.9, 6.9]) {
+            assert!((measured - expected).abs() < 1e-6, "{name}: {measured}");
+        }
+    }
+    // A finished terrain stated beside the model takes its place.
+    case.write(
+        "ground.xml",
+        &sloped_landxml("Ground", (-50.0, -50.0, 100.0), 5, (100.0, 0.0)),
+    );
+    let stated = [
+        "--terrain",
+        "finished@0=ground.xml",
+        "--terrain-in",
+        "model",
+    ];
+    let model = extruded_site(99.6);
+    let (_, result) = case.storey_rule(&[("m.ifc", model)], below(&height), &stated);
+    let highest = result["report"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|finding| bounds_of(finding["message"].as_str().unwrap()).0)
+        .fold(f64::MIN, f64::max);
+    assert!((highest - 6.5).abs() < 1e-6, "{highest}: {result:#}");
+}
+
+/// engine#607: a slab 0.9 m above the site's body needs no guard, one
+/// 1.1 m above it does, extruded or sloping; a site without a body is no
+/// landing, and one whose body cannot be read is named.
+#[test]
+fn a_sites_body_is_a_landing() {
+    let case = Case::new("terrain-site-guard");
+    let edges = "guard_edges;barrier_gap=0.1;platform_gap=0.1;landing_gap=0.3;landing_width=0.5;\
+                 climb_distance=0.3;climb_side=0.1;barriers=IfcRailing;landings=IfcSite";
+    let requirement = json!({"requirement": {"type": "expression", "value": {
+        "kind": "aggregate", "function": "all", "over": {"kind": "measured", "name": edges},
+        "value": {"kind": "compare", "operator": "lessThanOrEquals",
+            "left": {"kind": "coalesce", "operands": [
+                {"kind": "property", "propertySet": "axioval:member", "property": "landing_fall"},
+                {"kind": "literal", "value": {"type": "quantity", "value": 99.0, "unit": "m"}}]},
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}}}}});
+    let run = |model: String| {
+        let (_, result) = case.rule_over("slab", &[("m.ifc", model)], requirement.clone(), &[]);
+        let count = |list: &str| result["report"][list].as_array().map_or(0, Vec::len);
+        (count("findings"), count("not_evaluated"), result)
+    };
+    for (top, findings) in [(99.6, 0), (99.4, 1)] {
+        let (found, open, result) = run(extruded_site(top));
+        assert_eq!((found, open), (findings, 0), "{top}: {result:#}");
+    }
+    // Sloping 10 %, it lies 0.5 m lower at the low edge than in the middle.
+    for (level, findings) in [(100.1, 0), (99.9, 1)] {
+        let (found, open, result) = run(sloped_site(level));
+        assert_eq!((found, open), (findings, 0), "{level}: {result:#}");
+    }
+    let bare = building(0.0).replace(
+        "ENDSEC;\nEND-ISO",
+        "#200=IFCSITE('0000000000000000000200',$,'Site',$,$,#3,$,$,.ELEMENT.,$,$,$,$,$);\nENDSEC;\nEND-ISO",
+    );
+    let (found, open, result) = run(bare);
+    assert_eq!((found, open), (1, 0), "{result:#}");
+    assert_eq!(
+        result["geometry"]["unmeasured"]
+            .as_array()
+            .map_or(0, Vec::len),
+        0,
+        "{result:#}"
+    );
+    let broken = extruded_site(99.6).replace(
+        "#211=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,60.,60.)",
+        "#211=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,-60.,60.)",
+    );
+    let (_, _, result) = run(broken);
+    assert!(
+        result["geometry"].to_string().contains("#200"),
+        "{result:#}"
+    );
 }

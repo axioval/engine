@@ -105,7 +105,7 @@ pub(crate) fn read_terrains(
             wording: None,
             code: "terrain-not-supplied".into(),
             severity: "warning".into(),
-            message: message!("the rules measure heights above the {kind} terrain, and none was supplied (`--terrain {kind}@ACCURACY=FILE`); every such value is not evaluated", kind),
+            message: message!("the rules measure heights above the {kind} terrain, and none was supplied (`--terrain {kind}@ACCURACY=FILE`); unless a model's site has a body, which is the finished ground, every such value is not evaluated", kind),
             locator: format!("{TERRAIN_LOCATOR_PREFIX};kind={kind}"),
         })
         .collect();

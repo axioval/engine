@@ -40,6 +40,7 @@ mod face_normals;
 pub(crate) mod flight;
 pub mod free_space;
 pub mod geometry;
+pub mod ground;
 pub mod guard;
 mod height_above;
 pub mod leaf_glazing;
@@ -76,6 +77,7 @@ pub use exact_boundary::{ExactBody, ExactBoundary, exact_boundary};
 pub use facade_area::AxiolidFacadeAreaService;
 pub use free_space::AxiolidFreeSpaceService;
 pub use geometry::{AxiolidGeometry, ComposedBody, LeftOutWatch, VerticalExtentBounds};
+pub use ground::AxiolidGroundService;
 pub use guard::AxiolidGuardService;
 pub use leaf_glazing::{
     AxiolidLeafGlazingService, GlazingItem, GlazingItems, ItemMaterial, RegisteredGlazingItems,

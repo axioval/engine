@@ -74,7 +74,7 @@
   "the-objects-reading-it-are-not-evaluated": "die Objekte, die es lesen, sind nicht ausgewertet",
   "the-objects-reading-it-are-not-evaluated-until": "die Objekte, die es lesen, sind nicht ausgewertet, bis es am geprüften Modell neu berechnet ist",
   "the-rules-compare-objects-with-a-scan-and": "die Regeln vergleichen Objekte mit einem Scan, und es wurde keiner bereitgestellt (`--point-cloud ACCURACY=FILE`); kein solcher Wert ist ausgewertet",
-  "the-rules-measure-heights-above-the-terrain-and": "die Regeln messen Höhen über dem Gelände ({kind}), und es wurde keines bereitgestellt (`--terrain {kind}@ACCURACY=FILE`); kein solcher Wert ist ausgewertet",
+  "the-rules-measure-heights-above-the-terrain-and-2": "die Regeln messen Höhen über dem Gelände ({kind}), und es wurde keines bereitgestellt (`--terrain {kind}@ACCURACY=FILE`); sofern nicht das Grundstück eines Modells einen Körper hat, der das fertige Gelände ist, ist kein solcher Wert ausgewertet",
   "the-rules-read-context-zone-which-no-zones": "die Regeln lesen die Kontextzone `{id}`, die keine `--zones`-Datei angibt; kein Wert, der sie liest, ist ausgewertet",
   "the-rules-read-context-zones-parcels-zoning-areas": "die Regeln lesen Kontextzonen (Flurstücke, Baugebiete, Baulinien) neben dem Modell, und es wurden keine bereitgestellt (`--zones FILE`); kein Wert, der eine liest, ist ausgewertet",
   "the-rules-read-the-zone-of-kind-an": "die Regeln lesen die Zone der Art `{kind}`, in der ein Objekt liegt, und keine `--zones`-Datei gibt eine solche Zone an; kein Wert, der eine liest, ist ausgewertet",

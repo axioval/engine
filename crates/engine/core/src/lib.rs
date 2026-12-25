@@ -1831,9 +1831,10 @@ impl Runtime {
     }
     /// Serves `terrain` to every run as context beside the model: the
     /// ground surfaces heights above the terrain are measured against. It
-    /// replaces any terrain a host registered among a session's services,
-    /// so a run measures against the one the runtime was given. Without
-    /// one, every value reading the terrain is not evaluated.
+    /// takes the place of a surface of the same kind a host registered among
+    /// a session's services (the ground a model states as a body), so a run
+    /// measures against the one the runtime was given. A value reading a
+    /// ground neither serves is not evaluated.
     #[must_use]
     pub fn with_terrain(mut self, terrain: TerrainServiceHandle) -> Self {
         self.terrain = Some(terrain);
@@ -2160,7 +2161,11 @@ impl Runtime {
         services.replace(parallelism);
         // The terrain is context the host gave the runtime.
         if let Some(terrain) = &self.terrain {
-            services.replace(terrain.clone());
+            let terrain = match services.peek::<TerrainServiceHandle>() {
+                Some(own) => terrain.clone().over(own.clone()),
+                None => terrain.clone(),
+            };
+            services.replace(terrain);
         }
         // And the resource objects the rules name: a host copy could claim
         // resource objects the session never listed.

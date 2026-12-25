@@ -74,7 +74,7 @@
   "the-objects-reading-it-are-not-evaluated": "the objects reading it are not evaluated",
   "the-objects-reading-it-are-not-evaluated-until": "the objects reading it are not evaluated until it is computed again on the checked model",
   "the-rules-compare-objects-with-a-scan-and": "the rules compare objects with a scan, and none was supplied (`--point-cloud ACCURACY=FILE`); every such value is not evaluated",
-  "the-rules-measure-heights-above-the-terrain-and": "the rules measure heights above the {kind} terrain, and none was supplied (`--terrain {kind}@ACCURACY=FILE`); every such value is not evaluated",
+  "the-rules-measure-heights-above-the-terrain-and-2": "the rules measure heights above the {kind} terrain, and none was supplied (`--terrain {kind}@ACCURACY=FILE`); unless a model's site has a body, which is the finished ground, every such value is not evaluated",
   "the-rules-read-context-zone-which-no-zones": "the rules read context zone `{id}`, which no `--zones` file states; every value reading it is not evaluated",
   "the-rules-read-context-zones-parcels-zoning-areas": "the rules read context zones (parcels, zoning areas, building lines) beside the model, and none were supplied (`--zones FILE`); every value reading one is not evaluated",
   "the-rules-read-the-zone-of-kind-an": "the rules read the zone of kind `{kind}` an object stands in, and no `--zones` file states a zone of that kind; every value reading one is not evaluated",

@@ -168,6 +168,10 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   hole half a micrometre off the flange is decided exactly at no
   tolerance, where a reading within tolerance would be refused by name)
   and the fallbacks.
+- `src/ground.rs` serves the bodies a host names as ground (its sites', #607)
+  as the finished terrain: upward faces only, in model coordinates, accurate
+  to the body's deviation along the slope. Built on the first question, so a
+  body left out of the run is noticed then.
 - `src/guard.rs` implements `GuardService`: barriers, landings and climbing
   aids around a walking surface's edge. Proximity is footprint-to-footprint,
   never vertex-to-vertex. Every ring of the plan outline, openings

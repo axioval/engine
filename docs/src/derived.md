@@ -1170,7 +1170,10 @@ footprint, 4.85√2 = 6.86 m in plan.
 check is given beside the model ([Terrain as context](./terrain.md)).
 `terrain` names the ground, `original` or `finished`, and is required: a
 ground not supplied leaves the value not evaluated (`no finished terrain is
-supplied`), never measured against the other one.
+supplied`), never measured against the other one. With geometry, the body of a
+model's `IfcSite` is the `finished` ground where no file supplies one: what
+faces up of it, off by the deviation of a curved body. A site whose body
+cannot be measured leaves the value not evaluated with the reason.
 
 `mean_terrain_height` is the mean terrain elevation along an outline,
 weighted by length, in the model's heights. The outline is the outer

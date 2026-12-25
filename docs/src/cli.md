@@ -349,7 +349,8 @@ usage errors (status 2). A ground the rules measure against (any
 `above_terrain` or `mean_terrain_height` naming it, or both grounds where a
 rule binds `terrain` from a parameter) that no file supplies is listed in
 `integrity` as the warning `terrain-not-supplied` (locator
-`axioval:terrain;kind=<kind>`); every such value is not evaluated.
+`axioval:terrain;kind=<kind>`); every such value is not evaluated, unless a
+model's site has a body, which is the finished ground.
 
 The result's additive `terrain_files` records each surface supplied:
 
@@ -1611,7 +1612,7 @@ states:
 |---|---|---|
 | exact | every face is planar and the mesh of any boolean is proven to be it (polygonal extrusions, including steel sections without fillets or rounded edges, faceted B-reps and polygon meshes whose faces are planar but for the rounding of their coordinates, booleans of these and clips by half-spaces, bounded by a polygon or not), so the mesh is the shape; a whole measured through its parts when every part is exact | measured as exact |
 | tessellated | some face is curved, or an authored face is warped off its plane by more than its coordinates' rounding; the mesh is within the deviation the mesh compiler certifies for it (the 1 mm chord budget, or the bound it computed), and within the reported slab width of a warped face; a whole measured through its parts when some part is tessellated, within the largest deviation of its parts | measured as approximate, never exact |
-| no body | the object occupies no material: spatial structure, openings, annotations, grids, ports, structural analysis items, non-products | ignored as an obstacle; an opening is measured as the solid of its void where a rule names it (distance, containment, extents; see [Openings as voids](./clash.md#openings-as-voids)) |
+| no body | the object occupies no material: spatial structure but spaces and sites with a body (a site's is the ground), openings, annotations, grids, ports, structural analysis items, non-products | ignored as an obstacle; an opening is measured as the solid of its void where a rule names it (distance, containment, extents; see [Openings as voids](./clash.md#openings-as-voids)) |
 | unmeasured | a physical product that could not be meshed: one with no representation at all and without parts (`no shape representation`, model data; see below), one whose representations include no body and without parts (`no body representation; it has Axis, FootPrint`, naming their identifiers), a whole one of whose parts is unmeasured, or a curved one whose mesh the compiler certifies no deviation for | measurements it could affect are not evaluated; with a bound (below), space measurements it cannot reach are evaluated; a product with no representation and no parts obstructs nothing in free-space obstacle loops, which name it as skipped, while every measurement of the product itself stays not evaluated |
 
 The two bodiless reasons tell model data from engine coverage. A product

@@ -178,11 +178,12 @@ use axiolid_surface::Surface;
 use axioval_axiolid::{
     AxiolidBoundaryCoverageService, AxiolidContactService, AxiolidDerivedRelationshipService,
     AxiolidEnvelopeMembershipService, AxiolidFacadeAreaService, AxiolidFreeSpaceService,
-    AxiolidGeometry, AxiolidGuardService, AxiolidLeafGlazingService, AxiolidLinearQuantityService,
-    AxiolidMetricRoutingService, AxiolidPlanAreaService, AxiolidPlanSpanService,
-    AxiolidProximityService, AxiolidSightService, AxiolidSpaceService, AxiolidTriangleCountService,
-    AxiolidVerticalExtentService, AxiolidWalkabilityService, AxiolidWalkingSurfaceService,
-    ExactBoundary, VerticalExtentBounds, certified_vertical_extent, difference_subjects,
+    AxiolidGeometry, AxiolidGroundService, AxiolidGuardService, AxiolidLeafGlazingService,
+    AxiolidLinearQuantityService, AxiolidMetricRoutingService, AxiolidPlanAreaService,
+    AxiolidPlanSpanService, AxiolidProximityService, AxiolidSightService, AxiolidSpaceService,
+    AxiolidTriangleCountService, AxiolidVerticalExtentService, AxiolidWalkabilityService,
+    AxiolidWalkingSurfaceService, ExactBoundary, VerticalExtentBounds, certified_vertical_extent,
+    difference_subjects,
 };
 use axioval_engine::{
     AlignmentServiceHandle, BodyContainment, BoundaryCoverageServiceHandle, ContactServiceHandle,
@@ -195,8 +196,9 @@ use axioval_engine::{
     PropertyResolutionServiceHandle, ProximityRequest, ProximityService, ProximityServiceHandle,
     RelationshipEdgesRequest, RelationshipQuery, RelationshipSelectionRequest,
     RelationshipSelectionServiceHandle, SemanticRelationship, SightServiceHandle, SourceSnapshot,
-    SpaceServiceHandle, TraversalDirection, TriangleCountServiceHandle, TypeHierarchyServiceHandle,
-    VerticalExtentServiceHandle, WalkabilityServiceHandle, WalkingSurfaceServiceHandle,
+    SpaceServiceHandle, TerrainServiceHandle, TraversalDirection, TriangleCountServiceHandle,
+    TypeHierarchyServiceHandle, VerticalExtentServiceHandle, WalkabilityServiceHandle,
+    WalkingSurfaceServiceHandle,
 };
 use axioval_ir::{ObjectId, PropertyValue, SourceId};
 use axioval_rules::{CoordinateAspect, CoordinateTolerance, compare_coordinate_systems};
@@ -381,8 +383,8 @@ pub fn service_types() -> Vec<(std::any::TypeId, &'static str)> {
         LinearQuantityServiceHandle, LocalOrigins, MetricRoutingServiceHandle,
         PlanAreaServiceHandle, PlanSpanServiceHandle, PointCloudServiceHandle,
         ProximityServiceHandle, ServiceWatch, SightServiceHandle, SpaceServiceHandle,
-        TriangleCountServiceHandle, VerticalExtentServiceHandle, WalkabilityServiceHandle,
-        WalkingSurfaceServiceHandle,
+        TerrainServiceHandle, TriangleCountServiceHandle, VerticalExtentServiceHandle,
+        WalkabilityServiceHandle, WalkingSurfaceServiceHandle,
     };
     vec![
         ServiceWatch::of::<ContactServiceHandle>(),
@@ -406,6 +408,7 @@ pub fn service_types() -> Vec<(std::any::TypeId, &'static str)> {
         ServiceWatch::of::<LeafGlazingServiceHandle>(),
         ServiceWatch::of::<DerivedRelationshipServiceHandle>(),
         ServiceWatch::of::<AlignmentServiceHandle>(),
+        ServiceWatch::of::<TerrainServiceHandle>(),
         ServiceWatch::of::<LocalOrigins>(),
     ]
 }
@@ -1590,7 +1593,8 @@ pub fn attach(
         else {
             return Err(message!("no model for source `{source}`", source = id.source).into());
         };
-        let is_space = is_a(&id, "IfcSpace");
+        // Neither needs a body, nor is one missing where it has none.
+        let is_space = is_a(&id, "IfcSpace") || is_a(&id, "IfcSite");
         let bodiless = !bodied(&id, &is_a);
         let units = units.as_ref().map_err(Clone::clone);
         // Why this source's objects are unmeasured: its units first, then
@@ -1927,6 +1931,12 @@ pub fn attach(
         &kinds.keys().cloned().collect::<Vec<_>>(),
         geometry.clone(),
     );
+    let ground: Vec<(ObjectId, LocalOrigin)> = kinds
+        .keys()
+        .filter(|id| is_a(id, "IfcSite") && !geometry.has_no_body(id))
+        .map(|id| (id.clone(), origins.of(&id.source)))
+        .collect();
+    let ground = (!ground.is_empty()).then(|| AxiolidGroundService::new(geometry.clone(), ground));
     let facade = facade_service(&geometry, &kinds, &is_a);
     // Door bodies item by item, read on a door's first leaf-glazing request.
     let glazing = AxiolidLeafGlazingService::new(
@@ -1952,7 +1962,13 @@ pub fn attach(
         routes,
     )?
     .with_host_service(FacadeAreaServiceHandle::new(Arc::new(facade)), &snapshots)?
-    .with_host_service(LeafGlazingServiceHandle::new(Arc::new(glazing)), &snapshots)?
+    .with_host_service(LeafGlazingServiceHandle::new(Arc::new(glazing)), &snapshots)?;
+    let session = match ground {
+        Some(ground) => {
+            session.with_host_service(TerrainServiceHandle::new(Arc::new(ground)), &snapshots)?
+        }
+        None => session,
+    }
     .with_derived_relationships(
         DerivedRelationshipServiceHandle::new(Arc::new(derived)),
         &snapshots,
@@ -1989,10 +2005,13 @@ pub fn attach(
 
 /// Whether `id` may have a body of its own: a product that is no spatial
 /// element, opening, virtual element, annotation, grid, port or
-/// structural item ([`NO_BODY`]), and every space.
+/// structural item ([`NO_BODY`]), and every space and site, whose body is
+/// the ground (#607).
 fn bodied(id: &ObjectId, is_a: &impl Fn(&ObjectId, &str) -> bool) -> bool {
     is_a(id, "IfcProduct")
-        && (is_a(id, "IfcSpace") || !NO_BODY.iter().any(|ancestor| is_a(id, ancestor)))
+        && (is_a(id, "IfcSpace")
+            || is_a(id, "IfcSite")
+            || !NO_BODY.iter().any(|ancestor| is_a(id, ancestor)))
 }
 
 /// What a host that attaches no geometry at all, because no rule of its

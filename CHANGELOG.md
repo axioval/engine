@@ -39,6 +39,12 @@ All notable changes are documented here. This project follows Semantic Versionin
   and walls run along axes. The IFC adapter reads `IfcGrid`, straight and
   circular axes; other adapters answer `StructuralGridServiceHandle` (#591).
 
+- The body of an `IfcSite` is measured like that of any product, so it may be a
+  counterpart of distances and free volumes and a landing of `guard_edges`; it
+  is the finished terrain of `above_terrain`, `mean_terrain_height` and the
+  setbacks unless a file supplies one. One that cannot be measured is listed as
+  unmeasured. `TerrainServiceHandle::over` layers two terrains (#607).
+
 ### Fixed
 
 - A measured value reading a property of other objects (`sum_within;value=…`)

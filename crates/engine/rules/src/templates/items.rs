@@ -1018,9 +1018,14 @@ fn alternative(
     kept
 }
 
+/// The most evidence the findings merged into one add to the first's: an
+/// outline may leave a hundred stretches open, and the same list cited for
+/// each says no more than for some.
+const CITED: usize = 16;
+
 /// `outcomes` with the findings worded alike made one, in the place of the
 /// first: relating the objects each related, sorted and each once, citing
-/// what each cited, graded by the worst.
+/// what each cited up to [`CITED`] of them, graded by the worst.
 fn merged(outcomes: Vec<Outcome>) -> Vec<Outcome> {
     let mut merged: Vec<Outcome> = Vec::with_capacity(outcomes.len());
     for outcome in outcomes {
@@ -1048,7 +1053,7 @@ fn merged(outcomes: Vec<Outcome>) -> Vec<Outcome> {
         if let Some((kept_evidence, kept_related, kept_deviation)) = alike {
             {
                 for cited in evidence {
-                    if !kept_evidence.contains(&cited) {
+                    if kept_evidence.len() < CITED && !kept_evidence.contains(&cited) {
                         kept_evidence.push(cited);
                     }
                 }

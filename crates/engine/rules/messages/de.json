@@ -3188,6 +3188,7 @@
   "what-basis": "{what}; {basis}",
   "what-error": "{what}: {error}",
   "what-part": "{what} {part}",
+  "what-stands-at-this-edge-depends-on-bodies": "was an dieser Kante steht, hängt von Körpern ab, die nicht genau bekannt sind: {objects}",
   "where-it-lies-in-the-hosts-section-is": "ihre Lage im Querschnitt des Wirtsbauteils ist nur innerhalb von Grenzen bekannt",
   "where-stands-is-unknown": "wo {obstacle} steht, ist unbekannt: {message}",
   "where-the-flights-last-riser-lies-is-not": "wo die letzte Setzstufe des Treppenlaufs liegt, ist nicht bekannt: {why}",

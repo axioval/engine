@@ -320,6 +320,39 @@ pub struct GuardEdge {
     barriers: Vec<GuardCandidate>,
     landings: Vec<GuardCandidate>,
     climbables: Vec<ClimbableCandidate>,
+    possible: Option<Box<GuardPossible>>,
+}
+
+/// What may stand at an edge beyond what surely does: each candidate as
+/// favourable to its role as it may be, those that surely stand there among
+/// them, for bodies known only within a deviation or a box.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuardPossible {
+    barriers: Vec<GuardCandidate>,
+    landings: Vec<GuardCandidate>,
+    climbables: Vec<ClimbableCandidate>,
+    because: Vec<ObjectId>,
+}
+
+impl GuardPossible {
+    /// `because` names the bodies, or the surface, not known exactly.
+    pub fn new(
+        barriers: Vec<GuardCandidate>,
+        landings: Vec<GuardCandidate>,
+        climbables: Vec<ClimbableCandidate>,
+        because: Vec<ObjectId>,
+    ) -> Self {
+        Self {
+            barriers,
+            landings,
+            climbables,
+            because: canonical(because),
+        }
+    }
+    /// The bodies not known exactly, sorted.
+    pub fn because(&self) -> &[ObjectId] {
+        &self.because
+    }
 }
 
 impl GuardEdge {
@@ -334,7 +367,31 @@ impl GuardEdge {
             barriers,
             landings,
             climbables,
+            possible: None,
         }
+    }
+    /// States what may stand at the edge beyond what surely does.
+    #[must_use]
+    pub fn with_possible(mut self, possible: GuardPossible) -> Self {
+        self.possible = Some(Box::new(possible));
+        self
+    }
+    /// Which bodies leave it open what stands at the edge; none where all of
+    /// it is known.
+    pub fn because(&self) -> &[ObjectId] {
+        self.possible.as_deref().map_or(&[], GuardPossible::because)
+    }
+    /// The edge with everything that may stand at it, where that is not what
+    /// surely does.
+    #[must_use]
+    pub fn at_most(&self) -> Option<Self> {
+        let possible = self.possible.as_deref()?;
+        Some(Self::new(
+            self.surface.clone(),
+            possible.barriers.clone(),
+            possible.landings.clone(),
+            possible.climbables.clone(),
+        ))
     }
     pub fn surface(&self) -> &ObjectId {
         &self.surface
@@ -381,6 +438,30 @@ pub struct GuardEvidence {
     edges: Vec<GuardEdge>,
     evaluated_surfaces: usize,
     evidence: Evidence,
+    refused: Vec<GuardRefusal>,
+}
+
+/// A surface whose edges could not be measured, beside others that were.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuardRefusal {
+    surface: ObjectId,
+    why: String,
+}
+
+impl GuardRefusal {
+    pub fn new(surface: ObjectId, why: impl Into<String>) -> Self {
+        Self {
+            surface,
+            why: why.into(),
+        }
+    }
+    pub fn surface(&self) -> &ObjectId {
+        &self.surface
+    }
+    /// Why, in plain words.
+    pub fn why(&self) -> &str {
+        &self.why
+    }
 }
 
 impl GuardEvidence {
@@ -396,7 +477,21 @@ impl GuardEvidence {
             edges,
             evaluated_surfaces,
             evidence,
+            refused: Vec::new(),
         })
+    }
+    /// States surfaces whose edges could not be measured.
+    #[must_use]
+    pub fn with_refused(mut self, refused: Vec<GuardRefusal>) -> Self {
+        self.refused = refused;
+        self
+    }
+    /// Why `surface`'s edges could not be measured, where they could not.
+    pub fn refusal(&self, surface: &ObjectId) -> Option<&str> {
+        self.refused
+            .iter()
+            .find(|refusal| refusal.surface == *surface)
+            .map(GuardRefusal::why)
     }
     pub fn edges(&self) -> &[GuardEdge] {
         &self.edges
@@ -445,8 +540,10 @@ impl GuardServiceHandle {
 crate::renamed::named! {
     struct ClimbableCandidate { element, barrier, distance_to_barrier_metres, top_offset_metres, minimum_side_length_metres }
     struct GuardCandidate { element, horizontal_gap_metres, top_offset_metres, edge_interval, landing_width_metres, curb_top_offset_metres }
-    struct GuardEdge { surface, barriers, landings, climbables }
-    struct GuardEvidence { edges, evaluated_surfaces, evidence }
+    struct GuardPossible { barriers, landings, climbables, because }
+    struct GuardEdge { surface, barriers, landings, climbables, possible }
+    struct GuardRefusal { surface, why }
+    struct GuardEvidence { edges, evaluated_surfaces, evidence, refused }
 }
 
 crate::renamed::nameless!(GuardError);

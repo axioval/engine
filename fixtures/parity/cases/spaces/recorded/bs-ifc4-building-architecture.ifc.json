@@ -142,6 +142,1160 @@
       "evidence": [
         {
           "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#1",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#10",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#11",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#12",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#13",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#14",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#15",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#16",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#2",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#3",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#4",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#5",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#6",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#7",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#8",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#9",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "34a3a0bd-a2bc-5b76-b919-1d5b776452ad",
+      "message": "landing_too_low",
+      "object_id": {
+        "local_id": "#261",
+        "source": {
+          "document": "bs-ifc4-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#252",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "guarded-slabs",
+      "severity": "error"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#20",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#21",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#22",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#23",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#24",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#25",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#26",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#28",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#29",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#30",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#31",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#32",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#33",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#34",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#35",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#36",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "1ee6f223-b96a-5e3a-97aa-7b1ec42f4cff",
+      "message": "landings_too_small",
+      "object_id": {
+        "local_id": "#261",
+        "source": {
+          "document": "bs-ifc4-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#252",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "guarded-slabs",
+      "severity": "error"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#31",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#32",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#33",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#34",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#35",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#36",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#37",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#38",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#39",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#40",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#41",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#42",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#43",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#44",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#45",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#46",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "c1ce639b-d95b-566e-a6f3-d5cb6e4c1d59",
+      "message": "landing_too_low",
+      "object_id": {
+        "local_id": "#285",
+        "source": {
+          "document": "bs-ifc4-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#182",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#252",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#53",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#85",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "guarded-slabs",
+      "severity": "error"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#1",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#10",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#11",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#12",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#13",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#14",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#15",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#16",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#2",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#3",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#4",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#5",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#6",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#7",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#8",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#9",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "799df0b4-9025-509e-b618-864b70659e55",
+      "message": "landings_too_small",
+      "object_id": {
+        "local_id": "#285",
+        "source": {
+          "document": "bs-ifc4-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#252",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "guarded-slabs",
+      "severity": "error"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#1",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#10",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#11",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#12",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#13",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#14",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#15",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#16",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#2",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#3",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#4",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#5",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#6",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#7",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#8",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#9",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "8ac1372e-8ca8-5fae-ab45-4f41e1c78884",
+      "message": "barrier_too_low_due_to_climbable_object",
+      "object_id": {
+        "local_id": "#53",
+        "source": {
+          "document": "bs-ifc4-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#319",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "guarded-slabs",
+      "severity": "error"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#2",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "6aae7c26-94a1-5ff4-b7ac-a0d8d0c41ce3",
+      "message": "landing_too_low",
+      "object_id": {
+        "local_id": "#261",
+        "source": {
+          "document": "bs-ifc4-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#53",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "guarded-slabs-by-role",
+      "severity": "error"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#3",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "7749197c-9484-5e51-b092-8604dab8d614",
+      "message": "landings_too_small",
+      "object_id": {
+        "local_id": "#261",
+        "source": {
+          "document": "bs-ifc4-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#285",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "guarded-slabs-by-role",
+      "severity": "error"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#1",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#4",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "a9f3c033-74f5-50b5-9f6d-9fa1b799d2e3",
+      "message": "missing_barrier",
+      "object_id": {
+        "local_id": "#261",
+        "source": {
+          "document": "bs-ifc4-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "rule_id": "guarded-slabs-by-role",
+      "severity": "error"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#2",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#5",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#6",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#8",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#9",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "41837c19-5c02-5ed0-ae9f-90c123b4937a",
+      "message": "landing_too_low",
+      "object_id": {
+        "local_id": "#285",
+        "source": {
+          "document": "bs-ifc4-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#53",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "guarded-slabs-by-role",
+      "severity": "error"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#1",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#4",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "9c1f3f02-fd19-5e45-a5cb-c15156ab0a72",
+      "message": "landings_too_small",
+      "object_id": {
+        "local_id": "#285",
+        "source": {
+          "document": "bs-ifc4-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#261",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "guarded-slabs-by-role",
+      "severity": "error"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#3",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#7",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "2a70e6f5-4696-5733-a48a-f85ae5926543",
+      "message": "missing_barrier",
+      "object_id": {
+        "local_id": "#285",
+        "source": {
+          "document": "bs-ifc4-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "rule_id": "guarded-slabs-by-role",
+      "severity": "error"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#1",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#10",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#11",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#12",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#13",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#14",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#19",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#2",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#20",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#21",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#25",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#26",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#27",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#3",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#30",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector#6",
+          "source": {
+            "document": "bs-ifc4-building-architecture.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "7ab8d556-dc51-5fda-837c-301f50f68219",
+      "message": "missing_barrier",
+      "object_id": {
+        "local_id": "#53",
+        "source": {
+          "document": "bs-ifc4-building-architecture.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "rule_id": "guarded-slabs-by-role",
+      "severity": "error"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
           "locator": "axioval:measured/space_height: axiolid:space",
           "source": {
             "document": "bs-ifc4-building-architecture.ifc",
@@ -337,18 +1491,6 @@
       "rule_id": "bounded-spaces-on-planes"
     },
     {
-      "message": "guard measurement is unavailable",
-      "object_id": null,
-      "reason": "incomplete_evidence",
-      "rule_id": "guarded-slabs"
-    },
-    {
-      "message": "guard measurement is unavailable",
-      "object_id": null,
-      "reason": "incomplete_evidence",
-      "rule_id": "guarded-slabs-by-role"
-    },
-    {
       "message": "space unallocated regions is unavailable: 1 unmeasured object(s) could change it (ifc-step:bs-ifc4-building-architecture.ifc/#220)",
       "object_id": null,
       "reason": "incomplete_evidence",
@@ -444,17 +1586,17 @@
     },
     {
       "checked": 3,
-      "failed": 0,
+      "failed": 3,
       "not_evaluated": 0,
       "rule_id": "guarded-slabs",
-      "status": "not_evaluated"
+      "status": "failed"
     },
     {
       "checked": 3,
-      "failed": 0,
+      "failed": 3,
       "not_evaluated": 0,
       "rule_id": "guarded-slabs-by-role",
-      "status": "not_evaluated"
+      "status": "failed"
     },
     {
       "checked": 2,

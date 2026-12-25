@@ -63,6 +63,15 @@ All notable changes are documented here. This project follows Semantic Versionin
   opening below or within a barrier, 1.5 m unless stated. A definition bound to
   `horizontal-guard` must declare the parameter (#606).
 
+### Changed
+
+- `guard_edges` and `horizontal-guard` no longer refuse every edge of a model
+  for one body that is curved or could not be meshed. Such a body leaves open
+  only the stretches it may reach, in the roles the rule admits it to, and is
+  named; a curved surface is judged within its deviation. `GuardEdge::at_most`
+  is what may stand at an edge, and `GuardEvidence::refusal` why one surface
+  was not measured (#605).
+
 ## [0.11.0] - 2026-12-23
 
 More of a real model is decided, clashes that were missed are found, and a

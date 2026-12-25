@@ -457,7 +457,16 @@ mod stretches {
         geometry: AxiolidGeometry,
         barriers: Vec<ObjectId>,
         landings: Vec<ObjectId>,
+        climbables: Vec<ObjectId>,
         opening: f64,
+    }
+
+    /// Whether every stretch surely is guarded, or whether that is open.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Verdict {
+        Guarded,
+        Open,
+        Undecided,
     }
 
     impl Case {
@@ -466,6 +475,7 @@ mod stretches {
                 geometry: AxiolidGeometry::new().with_mesh(id("deck"), deck),
                 barriers: Vec::new(),
                 landings: Vec::new(),
+                climbables: Vec::new(),
                 opening: 1.5,
             }
         }
@@ -500,19 +510,25 @@ mod stretches {
             self
         }
         fn guarded(self) -> bool {
+            let verdict = self.verdict();
+            assert_ne!(verdict, Verdict::Undecided);
+            verdict == Verdict::Guarded
+        }
+        fn verdict(self) -> Verdict {
             let search = GuardSearch::try_new(0.5, 0.1)
                 .unwrap()
                 .with_reaches(vec![GAP])
                 .with_barrier_opening(self.opening)
                 .with_surfaces(vec![id("deck")])
                 .with_barrier_candidates(self.barriers)
-                .with_landing_candidates(self.landings);
+                .with_landing_candidates(self.landings)
+                .with_climbable_candidates(self.climbables);
             let evidence = AxiolidGuardService::new(self.geometry, source())
                 .measure_guard_edges(search)
                 .expect("measurable");
             assert!(!evidence.edges().is_empty());
             let near = |candidate: &&GuardCandidate| candidate.horizontal_gap_metres() <= GAP;
-            evidence.edges().iter().all(|edge| {
+            let holds = |edge: &GuardEdge| {
                 edge.barriers()
                     .iter()
                     .filter(near)
@@ -521,8 +537,178 @@ mod stretches {
                         -landing.top_offset_metres() <= FALL
                             && landing.landing_width_metres() >= WIDE
                     })
-            })
+            };
+            let climbed = |edge: &GuardEdge| {
+                edge.climbables().iter().any(|aid| {
+                    aid.distance_to_barrier_metres() <= 0.5 && aid.top_offset_metres() <= 0.6
+                })
+            };
+            let mut verdict = Verdict::Guarded;
+            for edge in evidence.edges() {
+                let most = edge.at_most().unwrap_or_else(|| edge.clone());
+                if !holds(&most) || climbed(edge) {
+                    return Verdict::Open;
+                }
+                if !holds(edge) || climbed(&most) {
+                    assert!(!edge.because().is_empty());
+                    verdict = Verdict::Undecided;
+                }
+            }
+            verdict
         }
+        fn curved(mut self, mesh: TriMesh, role: fn(&mut Self) -> &mut Vec<ObjectId>) -> Self {
+            let name = id("curved");
+            self.geometry = self
+                .geometry
+                .with_tessellated_mesh(name.clone(), mesh, 0.001);
+            role(&mut self).push(name);
+            self
+        }
+        fn unmeasured(
+            mut self,
+            bound: ([f64; 3], [f64; 3]),
+            role: fn(&mut Self) -> &mut Vec<ObjectId>,
+        ) -> Self {
+            let name = id("unmeasured");
+            self.geometry = self
+                .geometry
+                .with_unmeasured(name.clone(), "not meshed")
+                .with_unmeasured_bound(name.clone(), bound.0, bound.1);
+            role(&mut self).push(name);
+            self
+        }
+    }
+
+    /// A body no role admits, and one apart from every edge, leave nothing
+    /// open, curved or unmeasured (#605).
+    #[test]
+    fn a_body_elsewhere_or_in_no_role_leaves_nothing_open() {
+        let column = || boxes(&[[1.8, 1.8, 2.2, 2.2]], 3.0, 6.0);
+        let mut other = Case::deck().railings(&SIDES);
+        other.geometry = other
+            .geometry
+            .with_tessellated_mesh(id("column"), column(), 0.001)
+            .with_unmeasured(id("lamp"), "no body");
+        assert_eq!(other.verdict(), Verdict::Guarded);
+        let railed = || Case::deck().railings(&SIDES);
+        assert_eq!(
+            railed()
+                .curved(column(), |case| &mut case.barriers)
+                .verdict(),
+            Verdict::Guarded
+        );
+        let far = ([20.0, 20.0, 3.0], [21.0, 21.0, 4.0]);
+        assert_eq!(
+            railed()
+                .unmeasured(far, |case| &mut case.barriers)
+                .verdict(),
+            Verdict::Guarded
+        );
+        let bare = || Case::deck().railings(&SIDES[..3]);
+        assert_eq!(
+            bare().unmeasured(far, |case| &mut case.barriers).verdict(),
+            Verdict::Open
+        );
+    }
+
+    /// An unmeasured railing leaves its own side open and no more; a curved
+    /// one is judged within its deviation.
+    #[test]
+    fn a_railing_not_known_exactly_is_bracketed() {
+        let bare = || Case::deck().railings(&SIDES[..3]);
+        let west = ([0.0, 0.0, 3.0], [0.05, 4.0, 4.1]);
+        assert_eq!(
+            bare().unmeasured(west, |case| &mut case.barriers).verdict(),
+            Verdict::Undecided
+        );
+        // Along half of it only, the rest is surely open.
+        let half = ([0.0, 0.0, 3.0], [0.05, 2.0, 4.1]);
+        assert_eq!(
+            bare().unmeasured(half, |case| &mut case.barriers).verdict(),
+            Verdict::Open
+        );
+        // Too low wherever in its box it is.
+        let low = ([0.0, 0.0, 3.0], [0.05, 4.0, 3.5]);
+        assert_eq!(
+            bare().unmeasured(low, |case| &mut case.barriers).verdict(),
+            Verdict::Open
+        );
+        for (top, verdict) in [
+            (4.1, Verdict::Guarded),
+            (3.9, Verdict::Undecided),
+            (3.8, Verdict::Open),
+        ] {
+            let rail = boxes(&[WEST], 3.0, top);
+            assert_eq!(
+                bare().curved(rail, |case| &mut case.barriers).verdict(),
+                verdict,
+                "{top}"
+            );
+        }
+    }
+
+    /// A landing or something to climb that is not known exactly leaves
+    /// open what it could change.
+    #[test]
+    fn landings_and_climbing_aids_not_known_exactly_are_bracketed() {
+        let deck = || Case::over(boxes(&[[0.0, 0.0, 4.0, 4.0]], 2.8, 3.0));
+        let ground = |low: f64, high: f64| ([-10.0, -10.0, low], [14.0, 14.0, high]);
+        assert_eq!(
+            deck()
+                .unmeasured(ground(1.0, 2.9), |case| &mut case.landings)
+                .verdict(),
+            Verdict::Undecided
+        );
+        assert_eq!(
+            deck()
+                .unmeasured(ground(0.0, 1.5), |case| &mut case.landings)
+                .verdict(),
+            Verdict::Open
+        );
+        let curved = |top: f64| boxes(&[[-10.0, -10.0, 14.0, 14.0]], top - 0.2, top);
+        assert_eq!(
+            deck()
+                .curved(curved(2.5), |case| &mut case.landings)
+                .verdict(),
+            Verdict::Guarded
+        );
+        assert_eq!(
+            deck()
+                .curved(curved(1.5), |case| &mut case.landings)
+                .verdict(),
+            Verdict::Open
+        );
+        let crate_at = |z: f64| ([0.2, 1.0, z], [0.6, 1.4, z + 0.4]);
+        let railed = || Case::deck().railings(&SIDES);
+        assert_eq!(
+            railed()
+                .unmeasured(crate_at(3.0), |case| &mut case.climbables)
+                .verdict(),
+            Verdict::Undecided
+        );
+        assert_eq!(
+            railed()
+                .unmeasured(crate_at(3.7), |case| &mut case.climbables)
+                .verdict(),
+            Verdict::Guarded
+        );
+    }
+
+    /// A surface with a curved side is judged as its outline may lie.
+    #[test]
+    fn a_curved_surface_is_judged_within_its_deviation() {
+        let deck = |sides: &[[f64; 4]]| {
+            let mut case = Case::deck();
+            case.geometry = AxiolidGeometry::new().with_tessellated_mesh(
+                id("deck"),
+                boxes(&[[0.0, 0.0, 4.0, 4.0]], 2.8, 3.0),
+                0.001,
+            );
+            case.landings.clear();
+            case.railings(sides)
+        };
+        assert_eq!(deck(&SIDES).verdict(), Verdict::Guarded);
+        assert_eq!(deck(&SIDES[..3]).verdict(), Verdict::Open);
     }
 
     #[test]

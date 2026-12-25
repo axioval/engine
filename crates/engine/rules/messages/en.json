@@ -3188,6 +3188,7 @@
   "what-basis": "{what}; {basis}",
   "what-error": "{what}: {error}",
   "what-part": "{what} {part}",
+  "what-stands-at-this-edge-depends-on-bodies": "what stands at this edge depends on bodies not known exactly: {objects}",
   "where-it-lies-in-the-hosts-section-is": "where it lies in the host's section is known only within bounds",
   "where-stands-is-unknown": "where {obstacle} stands is unknown: {message}",
   "where-the-flights-last-riser-lies-is-not": "where the flight's last riser lies is not known: {why}",

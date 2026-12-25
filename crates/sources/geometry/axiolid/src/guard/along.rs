@@ -352,6 +352,26 @@ pub(super) fn spans(faces: &[[Local3; 3]], length: f64, reach: f64) -> Vec<Span>
     envelope(parts)
 }
 
+/// [`spans`] of a body that may differ from its triangles by `grown`, each
+/// gap and height as that leaves it.
+pub(super) fn spans_grown(
+    faces: &[[Local3; 3]],
+    length: f64,
+    reach: f64,
+    grown: Grown,
+) -> Vec<Span> {
+    let within = reach + grown.plan;
+    if within < 0.0 {
+        return Vec::new();
+    }
+    let mut found = spans(faces, length, within);
+    for span in &mut found {
+        span.gap = (span.gap - grown.plan).clamp(0.0, reach);
+        span.top += grown.up;
+    }
+    found
+}
+
 /// The highest of `parts` everywhere, equal neighbours joined.
 fn envelope(mut parts: Vec<Span>) -> Vec<Span> {
     parts.sort_by(|a, b| a.from.total_cmp(&b.from));
@@ -394,6 +414,16 @@ pub(super) enum Closed {
     To(f64),
 }
 
+/// By how much a body may differ from its triangles: positive to find where
+/// it may be, negative where it surely is.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct Grown {
+    /// In plan.
+    pub(super) plan: f64,
+    /// In height.
+    pub(super) up: f64,
+}
+
 /// The heights a triangle spans within `reach` everywhere from `from` to
 /// `to`; `None` where it is not all along.
 struct Band {
@@ -404,29 +434,25 @@ struct Band {
     high: f64,
 }
 
-/// For each of `bodies`, the parts of a segment `length` long at which it
-/// stands within `reach`, with how far it is closed from the walking level
-/// up: across openings no wider than `opening`, the bodies closing them
-/// together. A part a body is left out of is one it only stands above.
-pub(super) fn closed(
-    bodies: &[&[[Local3; 3]]],
-    length: f64,
-    (reach, opening): (f64, f64),
-    spacing: f64,
-) -> Vec<Vec<(f64, f64, Closed)>> {
-    let widened = reach + ROUNDING;
+/// The heights every triangle of `bodies` spans along a segment `length`
+/// long, in parts along each of which it spans them throughout.
+fn bands(bodies: &[(&[[Local3; 3]], Grown)], length: f64, reach: f64, spacing: f64) -> Vec<Band> {
     // Two halves of one upright face overlap within the reach in a part no
     // longer than it, so its diagonal leaves no opening.
     let step = spacing.min(reach.max(SLOPE));
     let mut bands: Vec<Band> = Vec::new();
-    for (body, faces) in bodies.iter().enumerate() {
+    for (body, (faces, grown)) in bodies.iter().enumerate() {
+        let widened = reach + grown.plan + ROUNDING;
+        if widened < 0.0 {
+            continue;
+        }
         for face in *faces {
             let Some((from, to)) = within(face, widened) else {
                 continue;
             };
             let (from, to) = (from.max(0.0), to.min(length));
             let top = face[0][2].max(face[1][2]).max(face[2][2]);
-            if to - from <= ROUNDING || top <= 0.0 {
+            if to - from <= ROUNDING || top + grown.up <= 0.0 {
                 continue;
             }
             let flipped = face.map(|[x, y, z]| [x, y, -z]);
@@ -449,6 +475,7 @@ pub(super) fn closed(
                 let end = (x, range(x));
                 // Convex, so all along it spans at least what both ends do.
                 let (low, high) = (start.1.0.max(end.1.0), start.1.1.min(end.1.1));
+                let (low, high) = (low - grown.up, high + grown.up);
                 if low <= high {
                     match bands.last_mut() {
                         Some(last)
@@ -473,6 +500,20 @@ pub(super) fn closed(
             }
         }
     }
+    bands
+}
+
+/// For each of `bodies`, the parts of a segment `length` long at which it
+/// stands within `reach`, with how far it is closed from the walking level
+/// up: across openings no wider than `opening`, the bodies closing them
+/// together. A part a body is left out of is one it only stands above.
+pub(super) fn closed(
+    bodies: &[(&[[Local3; 3]], Grown)],
+    length: f64,
+    (reach, opening): (f64, f64),
+    spacing: f64,
+) -> Vec<Vec<(f64, f64, Closed)>> {
+    let mut bands = bands(bodies, length, reach, spacing);
     bands.sort_by(|a, b| a.from.total_cmp(&b.from));
     let mut cuts: Vec<f64> = bands.iter().flat_map(|band| [band.from, band.to]).collect();
     cuts.sort_by(f64::total_cmp);

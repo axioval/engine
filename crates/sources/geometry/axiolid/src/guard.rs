@@ -20,18 +20,18 @@ use std::collections::{BTreeMap, BTreeSet};
 use axiolid_core::Point2;
 use axiolid_overlay::{Polygon, Ring};
 use axioval_engine::{
-    ClimbableCandidate, GuardCandidate, GuardEdge, GuardError, GuardEvidence, GuardSearch,
-    GuardService,
+    ClimbableCandidate, GuardCandidate, GuardEdge, GuardError, GuardEvidence, GuardPossible,
+    GuardRefusal, GuardSearch, GuardService,
 };
 use axioval_ir::{Evidence, ObjectId, SourceId};
 
 use crate::content::Declared;
-use crate::geometry::{AxiolidGeometry, Triangle, triangles};
+use crate::geometry::{AxiolidGeometry, Extent, NOWHERE, Triangle, mesh_extent, triangles};
 use crate::planar::{footprint_polygons, ring_area, ring_segments};
 
 mod along;
 
-use along::{Local, STEP, Span};
+use along::{Grown, Local, STEP, Span};
 
 /// What a rounded coordinate may put between two bodies, in metres: heights
 /// this close are one, and a stretch this short is none.
@@ -64,53 +64,63 @@ impl AxiolidGuardService {
 }
 
 impl AxiolidGuardService {
-    /// Objects near a barrier, which could be climbed to defeat it where it
-    /// is taller than they are.
-    ///
-    /// Separate from the edge pass because a climbing aid is measured
-    /// against the barrier it would defeat, not against the surface edge.
-    fn climbing_aids(
+    /// Whether every body the search admits to some role is known to lie
+    /// somewhere: one that may be anywhere may be the rail at any edge.
+    fn placed(
         &self,
-        barrier: &ObjectId,
-        walking_level: f64,
         search: &GuardSearch,
         surfaces: &BTreeSet<ObjectId>,
-    ) -> Result<Vec<ClimbableCandidate>, GuardError> {
-        let radius = search.candidate_radius_metres();
-        let mut aids = Vec::new();
-        let Some(barrier_mesh) = self.geometry.mesh(barrier) else {
-            return Ok(aids);
+    ) -> Result<(), GuardError> {
+        let admitted = |id: &ObjectId| {
+            search.admits_landing(id)
+                || (!surfaces.contains(id)
+                    && (search.admits_barrier(id) || search.admits_climbable(id)))
         };
-        let barrier_points = plan_points(&triangles(barrier_mesh));
-        for (candidate_id, candidate_mesh) in self.geometry.objects() {
-            if candidate_id == barrier
-                || surfaces.contains(candidate_id)
-                || !search.admits_climbable(candidate_id)
+        for (id, _) in self.geometry.unmeasured() {
+            if admitted(id)
+                && !self.geometry.is_shapeless(id)
+                && self.geometry.certified_boxes(id).is_none()
             {
-                continue;
+                return Err(GuardError::Unavailable);
             }
-            let candidate_triangles = triangles(candidate_mesh);
-            let Some((_, candidate_top)) = vertical_span(&candidate_triangles) else {
-                continue;
-            };
-            let points = plan_points(&candidate_triangles);
-            let distance = footprint_gap(&points, &barrier_points);
-            if !distance.is_finite() || distance > radius {
-                continue;
-            }
-            let (min_x, max_x, min_y, max_y) = points.iter().fold(
-                (f64::MAX, f64::MIN, f64::MAX, f64::MIN),
-                |(lx, hx, ly, hy), p| (lx.min(p.x), hx.max(p.x), ly.min(p.y), hy.max(p.y)),
-            );
-            aids.push(ClimbableCandidate::try_new(
-                candidate_id.clone(),
-                barrier.clone(),
-                distance,
-                candidate_top - walking_level,
-                (max_x - min_x).min(max_y - min_y),
-            )?);
         }
-        Ok(aids)
+        // A tessellation whose deviation bounds nothing is no better.
+        for (id, _) in self.geometry.objects() {
+            if self.geometry.deviation(id).is_none() && admitted(id) {
+                return Err(GuardError::InexactEvidence);
+            }
+        }
+        Ok(())
+    }
+
+    /// The bodies the search admits as climbing aids or barriers, as boxes
+    /// in plan with their heights.
+    fn shapes(&self, admits: impl Fn(&ObjectId) -> bool) -> Vec<Shape<'_>> {
+        let mut found = Vec::new();
+        for (id, mesh) in self.geometry.objects() {
+            if admits(id)
+                && let Some(extent) = mesh_extent(mesh)
+                && let Some(deviation) = self.geometry.deviation(id)
+            {
+                found.push(Shape::new(id, &extent, &extent, Known::Within(deviation)));
+            }
+        }
+        for (id, _) in self.geometry.unmeasured() {
+            if admits(id)
+                && let Some(boxes) = self.geometry.certified_boxes(id)
+            {
+                let whole = boxes.iter().fold(NOWHERE, |(low, high), (min, max)| {
+                    (
+                        [0, 1, 2].map(|axis| f64::min(low[axis], min[axis])),
+                        [0, 1, 2].map(|axis| f64::max(high[axis], max[axis])),
+                    )
+                });
+                for part in &boxes {
+                    found.push(Shape::new(id, part, &whole, Known::Boxed));
+                }
+            }
+        }
+        found
     }
 
     /// The bodies other than `surface` near enough to stand at its edge.
@@ -120,109 +130,255 @@ impl AxiolidGuardService {
         search: &GuardSearch,
         surfaces: &BTreeSet<ObjectId>,
     ) -> Vec<Body<'_>> {
-        let radius = search.candidate_radius_metres() + ROUNDING;
         let Some((low, high)) = self.geometry.enclosing_extent(surface) else {
             return Vec::new();
         };
-        self.geometry
-            .objects()
-            .filter(|(id, _)| {
-                *id != surface
-                    && (search.admits_landing(id)
-                        || (search.admits_barrier(id) && !surfaces.contains(id)))
-            })
-            .filter_map(|(id, mesh)| {
-                let near: Vec<Triangle> = triangles(mesh)
-                    .into_iter()
-                    .filter(|triangle| {
-                        let span = |axis: fn(&axiolid_core::Point3) -> f64| {
-                            triangle
-                                .iter()
-                                .map(axis)
-                                .fold((f64::MAX, f64::MIN), |(l, h), v| (l.min(v), h.max(v)))
-                        };
-                        let (x, y) = (span(|p| p.x), span(|p| p.y));
-                        x.0 <= high[0] + radius
-                            && x.1 >= low[0] - radius
-                            && y.0 <= high[1] + radius
-                            && y.1 >= low[1] - radius
-                    })
-                    .collect();
-                (!near.is_empty()).then_some(Body {
+        let admitted = |id: &ObjectId| {
+            id != surface
+                && (search.admits_landing(id)
+                    || (search.admits_barrier(id) && !surfaces.contains(id)))
+        };
+        let near = |triangle: &Triangle, radius: f64| {
+            let span = |axis: fn(&axiolid_core::Point3) -> f64| {
+                triangle
+                    .iter()
+                    .map(axis)
+                    .fold((f64::MAX, f64::MIN), |(l, h), v| (l.min(v), h.max(v)))
+            };
+            let (x, y) = (span(|p| p.x), span(|p| p.y));
+            x.0 <= high[0] + radius
+                && x.1 >= low[0] - radius
+                && y.0 <= high[1] + radius
+                && y.1 >= low[1] - radius
+        };
+        let radius = search.candidate_radius_metres() + ROUNDING;
+        let mut found = Vec::new();
+        for (id, mesh) in self.geometry.objects() {
+            let Some(deviation) = self.geometry.deviation(id).filter(|_| admitted(id)) else {
+                continue;
+            };
+            let mut faces = triangles(mesh);
+            faces.retain(|triangle| near(triangle, radius + deviation));
+            if !faces.is_empty() {
+                found.push(Body {
                     id,
-                    triangles: near,
-                })
-            })
-            .collect()
+                    triangles: faces,
+                    known: Known::Within(deviation),
+                });
+            }
+        }
+        for (id, _) in self.geometry.unmeasured() {
+            if !admitted(id) {
+                continue;
+            }
+            for part in self.geometry.certified_boxes(id).unwrap_or_default() {
+                let faces = box_triangles(&part);
+                if faces.iter().any(|triangle| near(triangle, radius)) {
+                    found.push(Body {
+                        id,
+                        triangles: faces,
+                        known: Known::Boxed,
+                    });
+                }
+            }
+        }
+        found
     }
 
     /// The stretches of every ring of `own`'s outline, each an edge with
-    /// what stands all along it.
+    /// what stands all along it, and what may.
     fn ring_edges<'mesh>(
-        &self,
-        asked: &Asked<'_>,
+        asked: &Asked<'mesh>,
         own: &Body<'mesh>,
         rings: &[Ring],
         bodies: &[Body<'mesh>],
     ) -> Result<Vec<GuardEdge>, GuardError> {
+        // Where every body is known exactly, what may stand there does.
+        let open = !own.known.exact()
+            || bodies.iter().any(|body| !body.known.exact())
+            || asked.climbables.iter().any(|shape| !shape.known.exact());
         let mut edges = Vec::new();
-        let mut aids: BTreeMap<&ObjectId, Vec<ClimbableCandidate>> = BTreeMap::new();
+        let mut aids: BTreeMap<(&ObjectId, bool), Vec<ClimbableCandidate>> = BTreeMap::new();
         // Every segment an opposite rim may lie on, whichever ring.
         let rims: Vec<(Point2, Point2)> = rings.iter().flat_map(ring_segments).collect();
         for ring in rings {
             let mut pieces = Vec::new();
             let mut length = 0.0;
             for (a, b) in ring_segments(ring) {
-                pieces.extend(segment_pieces(asked, (a, b), length, own, &rims, bodies));
+                for sure in [true, false] {
+                    if sure || open {
+                        let segment = (a, b, length);
+                        pieces.extend(segment_pieces(asked, segment, sure, own, &rims, bodies));
+                    }
+                }
                 length += (b - a).length();
             }
             for stretch in stretches(length, pieces) {
-                let (mut barriers, mut landings) = (Vec::new(), Vec::new());
-                let mut climbables = Vec::new();
-                for piece in &stretch.pieces {
-                    let entry = GuardCandidate::try_new(
-                        piece.id.clone(),
-                        piece.gap,
-                        piece.top,
-                        // It stands all along the stretch.
-                        [0.0, 1.0],
-                        piece.width.unwrap_or(0.0),
-                        None,
-                    )?;
-                    if piece.width.is_some() {
-                        landings.push(entry);
-                        continue;
+                let mut side = |may: bool| -> Result<Side, GuardError> {
+                    let mut side = Side::default();
+                    for piece in stretch.pieces.iter().filter(|piece| may || piece.sure) {
+                        side.add(asked, piece, may, &mut aids)?;
                     }
-                    barriers.push(entry);
-                    if !aids.contains_key(piece.id) {
-                        aids.insert(
-                            piece.id,
-                            self.climbing_aids(
-                                piece.id,
-                                asked.level,
-                                asked.search,
-                                asked.surfaces,
-                            )?,
-                        );
-                    }
-                    // Only a LOWER object helps defeat a barrier:
-                    // something taller is a barrier in its own right,
-                    // not a step up to this one.
-                    for aid in &aids[piece.id] {
-                        if aid.top_offset_metres() < piece.top && !climbables.contains(aid) {
-                            climbables.push(aid.clone());
-                        }
-                    }
-                }
-                edges.push(GuardEdge::new(
+                    Ok(side)
+                };
+                let sure = side(false)?;
+                let may = if open { Some(side(true)?) } else { None };
+                let edge = GuardEdge::new(
                     own.id.clone(),
-                    barriers,
-                    landings,
-                    climbables,
-                ));
+                    sure.barriers.clone(),
+                    sure.landings.clone(),
+                    sure.climbables.clone(),
+                );
+                edges.push(match may {
+                    Some(may)
+                        if may.barriers != sure.barriers
+                            || may.landings != sure.landings
+                            || may.climbables != sure.climbables =>
+                    {
+                        let named = may
+                            .barriers
+                            .iter()
+                            .chain(&may.landings)
+                            .map(GuardCandidate::element)
+                            .chain(may.climbables.iter().map(ClimbableCandidate::element));
+                        let because = named
+                            .chain([own.id])
+                            .filter(|id| asked.inexact.contains(id))
+                            .cloned()
+                            .collect();
+                        edge.with_possible(GuardPossible::new(
+                            may.barriers,
+                            may.landings,
+                            may.climbables,
+                            because,
+                        ))
+                    }
+                    _ => edge,
+                });
             }
         }
         Ok(edges)
+    }
+}
+
+/// How well a body is known.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Known {
+    /// Within this deviation of its triangles; zero for an exact body.
+    Within(f64),
+    /// Only somewhere in the box its triangles are.
+    Boxed,
+}
+
+impl Known {
+    fn exact(self) -> bool {
+        matches!(self, Self::Within(deviation) if deviation <= 0.0)
+    }
+}
+
+/// A body as its box in plan, with its heights: what climbing it needs.
+struct Shape<'mesh> {
+    id: &'mesh ObjectId,
+    /// `(min_x, max_x, min_y, max_y)`.
+    plan: [f64; 4],
+    low: f64,
+    high: f64,
+    /// The shorter side of the whole body's box in plan.
+    side: f64,
+    known: Known,
+}
+
+impl<'mesh> Shape<'mesh> {
+    fn new(id: &'mesh ObjectId, (min, max): &Extent, whole: &Extent, known: Known) -> Self {
+        Self {
+            id,
+            plan: [min[0], max[0], min[1], max[1]],
+            low: min[2],
+            high: max[2],
+            side: (whole.1[0] - whole.0[0]).min(whole.1[1] - whole.0[1]),
+            known,
+        }
+    }
+}
+
+/// The box's twelve triangles.
+fn box_triangles((min, max): &Extent) -> Vec<Triangle> {
+    let corner = |index: usize| {
+        let pick = |axis: usize| {
+            if index >> axis & 1 == 0 {
+                min[axis]
+            } else {
+                max[axis]
+            }
+        };
+        axiolid_core::Point3::new(pick(0), pick(1), pick(2))
+    };
+    [
+        [0, 1, 3, 2],
+        [4, 5, 7, 6],
+        [0, 1, 5, 4],
+        [2, 3, 7, 6],
+        [0, 2, 6, 4],
+        [1, 3, 7, 5],
+    ]
+    .iter()
+    .flat_map(|[a, b, c, d]| {
+        let [a, b, c, d] = [a, b, c, d].map(|index| corner(*index));
+        [[a, b, c], [a, c, d]]
+    })
+    .collect()
+}
+
+/// What stands at one stretch, by role.
+#[derive(Default)]
+struct Side {
+    barriers: Vec<GuardCandidate>,
+    landings: Vec<GuardCandidate>,
+    climbables: Vec<ClimbableCandidate>,
+}
+
+impl Side {
+    fn add<'mesh>(
+        &mut self,
+        asked: &Asked<'mesh>,
+        piece: &Piece<'mesh>,
+        may: bool,
+        aids: &mut BTreeMap<(&'mesh ObjectId, bool), Vec<ClimbableCandidate>>,
+    ) -> Result<(), GuardError> {
+        let entry = GuardCandidate::try_new(
+            piece.id.clone(),
+            piece.gap,
+            piece.top,
+            // It stands all along the stretch.
+            [0.0, 1.0],
+            piece.width.unwrap_or(0.0),
+            None,
+        )?;
+        let list = if piece.width.is_some() {
+            &mut self.landings
+        } else {
+            &mut self.barriers
+        };
+        if !list.contains(&entry) {
+            list.push(entry);
+        }
+        if piece.width.is_some() {
+            return Ok(());
+        }
+        let near = match aids.entry((piece.id, may)) {
+            std::collections::btree_map::Entry::Occupied(found) => found.into_mut(),
+            std::collections::btree_map::Entry::Vacant(place) => {
+                place.insert(asked.climbing_aids(piece.id, may)?)
+            }
+        };
+        // Only a LOWER object helps defeat a barrier: something taller is a
+        // barrier in its own right, not a step up to this one.
+        for aid in near.iter() {
+            if aid.top_offset_metres() < piece.top && !self.climbables.contains(aid) {
+                self.climbables.push(aid.clone());
+            }
+        }
+        Ok(())
     }
 }
 
@@ -231,15 +387,91 @@ struct Asked<'a> {
     search: &'a GuardSearch,
     surfaces: &'a BTreeSet<ObjectId>,
     level: f64,
+    /// By how much the surface may differ from its mesh: its outline in
+    /// plan, and its walking level.
+    surface: Grown,
+    /// What may be climbed, and the barriers it stands beside.
+    climbables: &'a [Shape<'a>],
+    barriers: &'a [Shape<'a>],
+    /// The bodies, or the surface, not known exactly.
+    inexact: BTreeSet<&'a ObjectId>,
 }
 
-/// What stands along one segment of a ring, `start` metres from its start.
+impl Asked<'_> {
+    /// By how much `body` is shrunk to where it surely is relative to the
+    /// surface, or grown to where it may be; `None` where it surely is
+    /// nowhere.
+    fn grown(&self, body: Known, sure: bool) -> Option<Grown> {
+        let deviation = match body {
+            Known::Within(deviation) => deviation,
+            Known::Boxed if sure => return None,
+            Known::Boxed => 0.0,
+        };
+        let sign = if sure { -1.0 } else { 1.0 };
+        Some(Grown {
+            plan: sign * (deviation + self.surface.plan),
+            up: sign * (deviation + self.surface.up),
+        })
+    }
+
+    /// The objects near `barrier` that could be climbed to defeat it where
+    /// it is taller than they are: those that surely stand there, or those
+    /// that `may`, each as easy to climb as it may be.
+    ///
+    /// Separate from the edge pass because a climbing aid is measured
+    /// against the barrier it would defeat, not against the surface edge.
+    fn climbing_aids(
+        &self,
+        barrier: &ObjectId,
+        may: bool,
+    ) -> Result<Vec<ClimbableCandidate>, GuardError> {
+        let radius = self.search.candidate_radius_metres();
+        let mut aids: Vec<ClimbableCandidate> = Vec::new();
+        let sign = if may { -1.0 } else { 1.0 };
+        for own in self.barriers.iter().filter(|shape| shape.id == barrier) {
+            for aid in self.climbables.iter().filter(|shape| shape.id != barrier) {
+                let deviation = |known: Known| match known {
+                    Known::Within(deviation) => Some(deviation),
+                    Known::Boxed => may.then_some(0.0),
+                };
+                let (Some(first), Some(second)) = (deviation(own.known), deviation(aid.known))
+                else {
+                    continue;
+                };
+                let gap = (footprint_gap(&aid.plan, &own.plan) + sign * (first + second)).max(0.0);
+                if !gap.is_finite() || gap > radius {
+                    continue;
+                }
+                // A body somewhere in a box may be as low as the box.
+                let top = if aid.known == Known::Boxed {
+                    aid.low
+                } else {
+                    aid.high
+                };
+                let found = ClimbableCandidate::try_new(
+                    aid.id.clone(),
+                    barrier.clone(),
+                    gap,
+                    top - self.level + sign * (second + self.surface.up),
+                    (aid.side - sign * 2.0 * second).max(0.0),
+                )?;
+                if !aids.contains(&found) {
+                    aids.push(found);
+                }
+            }
+        }
+        Ok(aids)
+    }
+}
+
+/// What stands along one segment of a ring, from `a` to `b` and `start`
+/// metres from the ring's start: what surely does, or what may.
 fn segment_pieces<'mesh>(
     asked: &Asked<'_>,
-    (a, b): (Point2, Point2),
-    start: f64,
+    (a, b, start): (Point2, Point2, f64),
+    sure: bool,
     own: &Body<'mesh>,
-    ring: &[(Point2, Point2)],
+    rims: &[(Point2, Point2)],
     bodies: &[Body<'mesh>],
 ) -> Vec<Piece<'mesh>> {
     let Some(local) = Local::along(a, b, asked.level) else {
@@ -265,12 +497,17 @@ fn segment_pieces<'mesh>(
             to,
             gap: span.gap,
             top: span.top,
+            highest: span.top,
             width,
+            sure,
         });
     };
-    let faces: Vec<_> = bodies
+    let bodies: Vec<_> = bodies
         .iter()
-        .map(|body| local.faces(&body.triangles))
+        .filter_map(|body| {
+            let grown = asked.grown(body.known, sure)?;
+            Some((body, local.faces(&body.triangles), grown))
+        })
         .collect();
     let barrier =
         |body: &Body<'_>| asked.search.admits_barrier(body.id) && !asked.surfaces.contains(body.id);
@@ -278,28 +515,35 @@ fn segment_pieces<'mesh>(
         // How far each barrier is closed from the walking level up, all of
         // them together: a railing stands on its parapet.
         let closed = asked.search.barrier_opening_metres().map(|opening| {
-            let standing: Vec<&[_]> = bodies
+            let standing: Vec<(&[_], Grown)> = bodies
                 .iter()
-                .zip(&faces)
-                .map(|(body, faces)| if barrier(body) { &faces[..] } else { &[] })
+                .map(|(body, faces, grown)| {
+                    let faces: &[_] = if barrier(body) { faces } else { &[] };
+                    (faces, *grown)
+                })
                 .collect();
             along::closed(&standing, local.length, (reach, opening), spacing)
         });
-        for (index, body) in bodies.iter().enumerate() {
-            let (faces, barrier) = (&faces[index], barrier(body));
-            let spans = along::spans(faces, local.length, reach);
+        for (index, (body, faces, grown)) in bodies.iter().enumerate() {
+            let barrier = barrier(body);
+            let spans = along::spans_grown(faces, local.length, reach, *grown);
             // Sign is the whole distinction: a body above the walking level
             // is a barrier, one at or below it a landing. One a step up is a
             // landing too, unless it may be a barrier: the next slab, two
             // centimetres higher.
             if asked.search.admits_landing(body.id) {
+                let highest = if barrier { ROUNDING } else { STEP };
                 for span in &spans {
-                    if span.top <= if barrier { ROUNDING } else { STEP } {
-                        push(
-                            body.id,
-                            span,
-                            Some(along::width(faces, span, reach, spacing)),
-                        );
+                    if body.known == Known::Boxed {
+                        // Somewhere in the box, as near the level and as
+                        // wide as that lets it be.
+                        if body.low() - asked.level <= highest + grown.up {
+                            let top = span.top.min(0.0);
+                            push(body.id, &Span { top, ..*span }, Some(body.diagonal()));
+                        }
+                    } else if span.top <= highest {
+                        let width = along::width(faces, span, reach, spacing);
+                        push(body.id, span, Some((width + 2.0 * grown.plan).max(0.0)));
                     }
                 }
             }
@@ -316,13 +560,13 @@ fn segment_pieces<'mesh>(
     }
     // Across an opening or a notch no wider than the reach, the surface
     // itself catches the step.
-    if ring.len() > 2 {
-        let faces = local.faces(&own.triangles);
-        for reach in asked.search.reaches() {
-            for span in local.across(ring, reach) {
-                let width = along::width_across(&faces, &span, spacing);
-                push(own.id, &span, Some(width));
-            }
+    let slack = if sure { -2.0 } else { 2.0 } * asked.surface.plan;
+    let faces = local.faces(&own.triangles);
+    for reach in asked.search.reaches().filter(|reach| reach + slack >= 0.0) {
+        for mut span in local.across(rims, reach + slack) {
+            let width = along::width_across(&faces, &span, spacing);
+            span.gap = (span.gap - slack).clamp(0.0, reach);
+            push(own.id, &span, Some((width + slack).max(0.0)));
         }
     }
     pieces
@@ -358,43 +602,38 @@ fn outline(polygons: Vec<Polygon>) -> Vec<Ring> {
         .collect()
 }
 
-/// Footprint of a candidate as plan points, for edge proximity tests.
-fn plan_points(triangles: &[Triangle]) -> Vec<Point2> {
-    triangles
-        .iter()
-        .flatten()
-        .map(|p| Point2::new(p.x, p.y))
-        .collect()
-}
-
-/// Plan bounding extent of a point set as `(min_x, max_x, min_y, max_y)`.
-fn plan_extent(points: &[Point2]) -> Option<(f64, f64, f64, f64)> {
-    let first = points.first()?;
-    Some(points.iter().fold(
-        (first.x, first.x, first.y, first.y),
-        |(lx, hx, ly, hy), p| (lx.min(p.x), hx.max(p.x), ly.min(p.y), hy.max(p.y)),
-    ))
-}
-
 /// Separation between two footprints in plan, zero when they overlap.
 ///
 /// Vertex-to-vertex distance is not the question: two boxes whose faces are
 /// 50 mm apart have corner vertices a metre apart, so a real climbing aid
 /// would read as remote. The gap between footprints is what a person steps
 /// across.
-fn footprint_gap(candidate: &[Point2], barrier: &[Point2]) -> f64 {
-    let (Some(a), Some(b)) = (plan_extent(candidate), plan_extent(barrier)) else {
-        return f64::INFINITY;
-    };
-    let dx = (b.0 - a.1).max(a.0 - b.1).max(0.0);
-    let dy = (b.2 - a.3).max(a.2 - b.3).max(0.0);
-    (dx * dx + dy * dy).sqrt()
+fn footprint_gap(a: &[f64; 4], b: &[f64; 4]) -> f64 {
+    let dx = (b[0] - a[1]).max(a[0] - b[1]).max(0.0);
+    let dy = (b[2] - a[3]).max(a[2] - b[3]).max(0.0);
+    dx.hypot(dy)
 }
 
 /// A body that may guard or catch at an edge, or be climbed there.
 struct Body<'mesh> {
     id: &'mesh ObjectId,
     triangles: Vec<Triangle>,
+    known: Known,
+}
+
+impl Body<'_> {
+    fn low(&self) -> f64 {
+        vertical_span(&self.triangles).map_or(f64::INFINITY, |(low, _)| low)
+    }
+
+    /// The longest way across it in plan.
+    fn diagonal(&self) -> f64 {
+        let points = self.triangles.iter().flatten();
+        let (x, y) = points.fold(((f64::MAX, f64::MIN), (f64::MAX, f64::MIN)), |(x, y), p| {
+            ((x.0.min(p.x), x.1.max(p.x)), (y.0.min(p.y), y.1.max(p.y)))
+        });
+        (x.1 - x.0).hypot(y.1 - y.0)
+    }
 }
 
 /// One body along part of a ring, in metres from the ring's start.
@@ -404,9 +643,14 @@ struct Piece<'mesh> {
     from: f64,
     to: f64,
     gap: f64,
+    /// The least height it keeps along the piece.
     top: f64,
+    /// The greatest height it has in the stretch the piece is told in.
+    highest: f64,
     /// How wide it is to stand on; `None` for a barrier.
     width: Option<f64>,
+    /// Whether it surely stands there, or only may.
+    sure: bool,
 }
 
 /// One stretch of a ring and the pieces standing all along it.
@@ -415,22 +659,74 @@ struct Stretch<'mesh> {
     pieces: Vec<Piece<'mesh>>,
 }
 
-impl Stretch<'_> {
-    /// Whether `next` has the same bodies at the same heights, so the two
-    /// are one stretch.
-    fn continues(&self, next: &[Piece<'_>]) -> bool {
-        self.pieces.len() == next.len()
-            && self.pieces.iter().zip(next).all(|(a, b)| {
-                a.id == b.id
-                    && (a.top - b.top).abs() <= ROUNDING
-                    && (a.gap - b.gap).abs() <= ROUNDING
-                    && match (a.width, b.width) {
-                        (Some(a), Some(b)) => (a - b).abs() <= ROUNDING,
-                        (None, None) => true,
-                        _ => false,
-                    }
-            })
+/// How much a body's height may change along one stretch, in metres; its
+/// least height along it is stated.
+const VARIES: f64 = 0.1;
+
+impl<'mesh> Stretch<'mesh> {
+    /// Takes in the stretch `next` to it up to `to`, where that leaves
+    /// every verdict on the two as it is: the same bodies stand at both,
+    /// and at the stronger of them each is as near, as high and as wide as
+    /// wherever it is told at the weaker, or more, so what guards the weaker
+    /// guards both. The weaker is kept. `None` where they stay two.
+    fn join(&mut self, next: &[Piece<'mesh>], to: f64) -> Option<()> {
+        let roles = |pieces: &[Piece<'mesh>]| -> BTreeSet<_> {
+            pieces
+                .iter()
+                .map(|piece| (piece.id, piece.sure, piece.width.is_some()))
+                .collect()
+        };
+        // The weaker's pieces, each reaching up to what the stronger has.
+        let weaker = |weak: &[Piece<'mesh>], strong: &[Piece<'mesh>]| -> Option<Vec<_>> {
+            weak.iter()
+                .map(|piece| {
+                    let highest = strong
+                        .iter()
+                        .filter(|other| other.id == piece.id && other.covers(piece))
+                        .map(|other| other.highest.max(piece.highest))
+                        .reduce(f64::min)?;
+                    (highest - piece.top <= VARIES).then(|| Piece {
+                        highest,
+                        ..piece.clone()
+                    })
+                })
+                .collect()
+        };
+        if roles(&self.pieces) != roles(next) {
+            return None;
+        }
+        self.pieces = weaker(&self.pieces, next).or_else(|| weaker(next, &self.pieces))?;
+        self.to = to;
+        Some(())
     }
+}
+
+impl Piece<'_> {
+    /// Whether it does all `other` does in the same role: as near, as high
+    /// and as wide, or more.
+    fn covers(&self, other: &Self) -> bool {
+        self.sure == other.sure
+            && self.width.is_some() == other.width.is_some()
+            && self.gap <= other.gap + ROUNDING
+            && self.top >= other.top - ROUNDING
+            && self.width.unwrap_or(0.0) >= other.width.unwrap_or(0.0) - ROUNDING
+    }
+}
+
+/// `pieces` without those another of the same body, or for landings of any,
+/// makes needless: as near, as high and as wide or more.
+fn foremost<'mesh>(pieces: &[Piece<'mesh>]) -> Vec<Piece<'mesh>> {
+    let beats = |a: &Piece<'_>, b: &Piece<'_>| (a.id == b.id || a.width.is_some()) && a.covers(b);
+    pieces
+        .iter()
+        .enumerate()
+        .filter(|(index, piece)| {
+            !pieces.iter().enumerate().any(|(other, better)| {
+                other != *index && beats(better, piece) && (other < *index || !beats(piece, better))
+            })
+        })
+        .map(|(_, piece)| piece.clone())
+        .collect()
 }
 
 /// The ring split wherever a piece begins or ends.
@@ -455,15 +751,20 @@ fn stretches<'mesh>(length: f64, mut pieces: Vec<Piece<'mesh>>) -> Vec<Stretch<'
             open.push(piece);
         }
         open.retain(|piece| piece.to >= to - ROUNDING);
-        let mut here = open.clone();
+        let mut here = foremost(&open);
         here.sort_by(|a, b| {
-            a.id.cmp(b.id)
+            b.sure
+                .cmp(&a.sure)
+                .then(a.id.cmp(b.id))
                 .then(a.top.total_cmp(&b.top))
                 .then(a.gap.total_cmp(&b.gap))
         });
-        match found.last_mut() {
-            Some(last) if last.continues(&here) => last.to = to,
-            _ => found.push(Stretch { to, pieces: here }),
+        if found
+            .last_mut()
+            .and_then(|last| last.join(&here, to))
+            .is_none()
+        {
+            found.push(Stretch { to, pieces: here });
         }
         from = to;
     }
@@ -488,22 +789,19 @@ impl GuardService for AxiolidGuardService {
     fn measure_guard_edges(&self, search: GuardSearch) -> Result<GuardEvidence, GuardError> {
         let tolerance =
             axiolid_core::Tolerance::new(1.0e-9, 1.0e-9).map_err(|_| GuardError::Unavailable)?;
-        let radius = search.candidate_radius_metres();
-        // A body that could not be meshed may be exactly the rail that guards
-        // an edge, and its extent is unknown, so no edge answer is complete.
-        if self.geometry.unmeasured().next().is_some() {
-            return Err(GuardError::Unavailable);
-        }
         let surfaces: BTreeSet<ObjectId> = self
             .surfaces
             .iter()
             .chain(search.surfaces())
             .cloned()
             .collect();
+        self.placed(&search, &surfaces)?;
+        let climbables = self.shapes(|id| search.admits_climbable(id) && !surfaces.contains(id));
+        let barriers = self.shapes(|id| search.admits_barrier(id) && !surfaces.contains(id));
 
         let mut edges = Vec::new();
+        let mut refused = Vec::new();
         let mut evaluated = 0usize;
-
         for surface in &surfaces {
             let Some(mesh) = self.geometry.mesh(surface) else {
                 continue;
@@ -518,43 +816,68 @@ impl GuardService for AxiolidGuardService {
             else {
                 continue;
             };
-            // Barriers and landings lie within the search radius of the edge,
-            // climbing aids within the radius of a barrier. A tessellated
-            // surface, or a tessellated candidate whose true body could fall
-            // within that reach, makes the edge evidence an estimate.
-            let extent = self
-                .geometry
-                .enclosing_extent(surface)
-                .ok_or(GuardError::Unavailable)?;
-            if self.geometry.is_tessellated(surface)
-                || self
-                    .geometry
-                    .tessellated_near(&extent, 2.0 * radius, true, |object| {
-                        surfaces.contains(object) && !search.admits_landing(object)
-                    })
-                    .is_some()
-            {
-                return Err(GuardError::InexactEvidence);
-            }
+            let (Some(deviation), Some(bounds)) = (
+                self.geometry.deviation(surface),
+                self.geometry.vertical_bounds(surface),
+            ) else {
+                refused.push(GuardRefusal::new(
+                    surface.clone(),
+                    "nothing bounds how far the surface lies from its mesh",
+                ));
+                continue;
+            };
             evaluated += 1;
 
             let bodies = self.bodies(surface, &search, &surfaces);
             let own = Body {
                 id: surface,
                 triangles: surface_triangles,
+                known: Known::Within(deviation),
             };
+            let inexact = bodies
+                .iter()
+                .chain([&own])
+                .map(|body| (body.id, body.known))
+                .chain(climbables.iter().map(|shape| (shape.id, shape.known)))
+                .filter(|(_, known)| !known.exact())
+                .map(|(id, _)| id)
+                .collect();
             let asked = Asked {
                 search: &search,
                 surfaces: &surfaces,
                 level: walking_level,
+                surface: Grown {
+                    plan: deviation,
+                    up: (bounds.top.1 - walking_level).max(walking_level - bounds.top.0),
+                },
+                climbables: &climbables,
+                barriers: &barriers,
+                inexact,
             };
-            edges.extend(self.ring_edges(&asked, &own, &rings, &bodies)?);
+            edges.extend(Self::ring_edges(&asked, &own, &rings, &bodies)?);
         }
 
-        GuardEvidence::try_new(
+        let shapeless: Vec<ObjectId> = self
+            .geometry
+            .shapeless()
+            .filter(|id| {
+                search.admits_landing(id)
+                    || search.admits_barrier(id)
+                    || search.admits_climbable(id)
+            })
+            .cloned()
+            .collect();
+        Ok(GuardEvidence::try_new(
             edges,
             evaluated,
-            Evidence::exact(self.source.clone(), "axiolid:guard"),
-        )
+            Evidence::exact(
+                self.source.clone(),
+                locator!(
+                    "axiolid:guard{without_shape}",
+                    without_shape = crate::free_space::without_shape(&shapeless)
+                ),
+            ),
+        )?
+        .with_refused(refused))
     }
 }

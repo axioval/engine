@@ -349,6 +349,7 @@
   "notclosedorientedcycle": "kein geschlossenes orientiertes Netz",
   "notfiniteandnonnegative": "nicht endlich oder negativ",
   "nothing-bounds-how-far-lies-from-its-mesh": "nichts begrenzt, wie weit {object} von seinem Netz abweicht",
+  "nothing-bounds-how-far-the-surface-lies-from": "nichts begrenzt, wie weit die Fläche von ihrem Netz abweicht",
   "notinside": "Punkt nicht innerhalb",
   "notperpendicular": "Achsen nicht senkrecht zueinander",
   "notrighthanded": "kein Rechtssystem",

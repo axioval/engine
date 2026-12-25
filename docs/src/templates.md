@@ -1680,7 +1680,8 @@ otherwise `barrier_share` above one half: `tallest_barrier` too low
 applies, `landing_fall` at most the fall height, else the nearest landing
 too far (`landing_too_far_away`), too low, too small or too few
 (`insufficient_landings`), relating `nearest`, else `missing_barrier`.
-Findings of one defect on a surface are one (`merged`), graded error
+Findings of one defect on a surface are one (`merged`), citing up to
+sixteen of the edges, graded error
 whatever the rule's severity. The declaration is refused once, after
 selecting (`selected`): every threshold a finite number of at least zero
 and the curb flag stated (`horizontal-guard declaration is missing or not

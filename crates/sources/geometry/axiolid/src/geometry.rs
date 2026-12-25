@@ -1294,25 +1294,6 @@ impl AxiolidGeometry {
             .min()
     }
 
-    /// [`Self::tessellated_among`] every object of the set.
-    pub(crate) fn tessellated_near(
-        &self,
-        probe: &Extent,
-        reach: f64,
-        plan: bool,
-        skip: impl Fn(&ObjectId) -> bool,
-    ) -> Option<&ObjectId> {
-        revision::note_every();
-        // A left-out object the search would not skip might have been one.
-        if let Some(left_out) = &self.data.left_out
-            && left_out.armed.load(Ordering::Relaxed)
-            && left_out.objects.iter().any(|object| !skip(object))
-        {
-            left_out.reached.store(true, Ordering::Relaxed);
-        }
-        self.tessellated_among(self.data.chord_deviations.keys(), probe, reach, plan, skip)
-    }
-
     /// The box a measured body surely lies in, grown by its deviation, and
     /// [`NOWHERE`] for an object declared to have no body: it takes part in
     /// no search. `None` for one with a mesh all the same or no shape, one

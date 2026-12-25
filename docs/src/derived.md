@@ -1654,7 +1654,7 @@ sites that cite a value exact:
 | `profile_dimension`, `profile_slope`, `section_area`, `section_modulus` | every dimension the formula reads is stated | rounding, π included; an unset radius widens the value and makes it inexact |
 | `flight_*`, `landing_*`, `stair_rise`, `end_width`, `walking_line_turns` | the flight's, run's or landing's evidence is exact | rounding of derived positions |
 | `steps`, `runs`, `handrails` (members) | the flight's, runs' and landings' evidence is (handrails never are) | rounding |
-| `guard_edges` (members) | always: the guard service refuses inexact evidence | nothing |
+| `guard_edges` (members) | every body that may stand at the stretch, and the surface, is known exactly | what may stand there beside what surely does; undecided where only that gives a value |
 | `plan_diameter`, `well_*`, `centre_line_distance`, `recesses`, `end_walls`, `exit_pairs` | the plan-span, section or extent evidence (and for the centre line its rectangle and side distances) is exact | differences rounded outward; the centre line's walls that may lie nearer |
 | `travel_distance` | walked with exact evidence | the possible exits, as `escape-route` cites them (`Cited`) |
 | `free_placements` (members) | a placement is surely found (exact witness and support by contract) | nothing; an open search's placement is never exact |

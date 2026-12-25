@@ -2563,8 +2563,11 @@ exposed edges are measured:
 - A selected object without a measurable body is reported not evaluated, never
   "no edge to guard".
 - Findings name only selected surfaces.
-- While any body in the model could not be meshed, guard rules are not
-  evaluated, since the unmeasured body may be the rail that guards an edge.
+- A body that could not be meshed leaves open the edges its certified box can
+  reach, and only in the roles the rule admits it to, since it may be the rail
+  that guards them; the message names it. One without any box leaves the rule
+  not evaluated. A curved body is judged within its deviation.
+- A body that states no shape at all guards nothing; the evidence names it.
 
 A mesh does not say whether a body is a railing or a cupboard either. The
 rule's optional `barrier_selector`, `landing_selector` and

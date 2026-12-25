@@ -35,6 +35,7 @@ use axioval_engine::{
     RuleContext,
 };
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall, MeasuredSelection};
+use axioval_ir::wording::Listed as _;
 use axioval_ir::{ObjectId, QuantityDimension};
 
 use super::{
@@ -82,6 +83,8 @@ struct Measured {
     /// The edges of each surface, every candidate the search does not
     /// admit for its role removed.
     edges: BTreeMap<ObjectId, Vec<GuardEdge>>,
+    /// Why a surface's edges could not be measured.
+    refused: BTreeMap<ObjectId, String>,
     evaluated: usize,
     exact: bool,
     locator: String,
@@ -180,8 +183,14 @@ fn measured(
                 .or_default()
                 .push(admitted(edge, &search));
         }
+        let refused = search
+            .surfaces()
+            .iter()
+            .filter_map(|surface| Some((surface.clone(), evidence.refusal(surface)?.to_owned())))
+            .collect();
         Ok(Arc::new(Measured {
             edges,
+            refused,
             evaluated: evidence.evaluated_surfaces(),
             exact: evidence.evidence().exact,
             locator: evidence.evidence().locator.clone(),
@@ -245,14 +254,94 @@ fn objects(found: Option<&ObjectId>) -> MemberValue {
 
 const LENGTH: Option<QuantityDimension> = Some(QuantityDimension::Length);
 
-/// What guards one edge, under the searches and gaps `call` states.
-#[allow(clippy::too_many_lines)]
+/// What guards one edge: what surely stands there, and, where bodies are
+/// not known exactly, every field an interval up to what may stand there
+/// too, or undecided where that alone gives it a value.
 fn edge_member(
     exact: bool,
     call: &MeasuredCall,
     edge: &GuardEdge,
     at: &dyn Fn(&str) -> String,
 ) -> MeasuredMember {
+    let mut fields = edge_fields(call, edge, at);
+    let possible = edge.at_most();
+    if let Some(possible) = &possible {
+        let because: Vec<String> = edge.because().iter().map(ToString::to_string).collect();
+        let most = edge_fields(call, possible, at);
+        for (name, value) in &mut fields {
+            // An object that may stand there, but too tall to climb, is
+            // none whichever it is.
+            if *name == "climbable_height"
+                && let (Some(height), Some(limit)) = (known(&most[name]), climb_height(call))
+                && !at_most(height, limit)
+            {
+                continue;
+            }
+            if let Some(open) = between(value, &most[name], &because) {
+                *value = open;
+            }
+        }
+    }
+    MeasuredMember {
+        certain: true,
+        exact: exact && possible.is_none(),
+        fields,
+        evidence: Vec::new(),
+    }
+}
+
+/// The number a field states exactly.
+fn known(value: &MemberValue) -> Option<f64> {
+    match value {
+        MemberValue::Measured(Measurement::Value { lower, .. }) => Some(*lower),
+        _ => None,
+    }
+}
+
+/// A field between what surely stands at an edge and what may; `None`
+/// where both say the same, and for objects, which are those surely there.
+fn between(sure: &MemberValue, most: &MemberValue, because: &[String]) -> Option<MemberValue> {
+    let (MemberValue::Measured(first), MemberValue::Measured(_)) = (sure, most) else {
+        return None;
+    };
+    match (known(sure), known(most)) {
+        (None, None) => None,
+        (Some(a), Some(b)) if a.total_cmp(&b).is_eq() => None,
+        (Some(a), Some(b)) => match first {
+            Measurement::Value {
+                dimension, locator, ..
+            } => Some(MemberValue::Measured(Measurement::Value {
+                lower: a.min(b),
+                upper: a.max(b),
+                dimension: *dimension,
+                locator: locator.clone(),
+            })),
+            _ => None,
+        },
+        _ => Some(MemberValue::Undecided {
+            why: message!(
+                "what stands at this edge depends on bodies not known exactly: {objects}",
+                objects = because.listed(", ")
+            ),
+        }),
+    }
+}
+
+/// How tall an object may be and still be climbed, where stated.
+fn climb_height(call: &MeasuredCall) -> Option<f64> {
+    match call.argument("climb_height") {
+        Some(MeasuredArgument::Length(most) | MeasuredArgument::Number(most)) => Some(*most),
+        _ => None,
+    }
+}
+
+/// The fields of one edge, under the searches and gaps `call` states.
+#[allow(clippy::too_many_lines)]
+fn edge_fields(
+    call: &MeasuredCall,
+    edge: &GuardEdge,
+    at: &dyn Fn(&str) -> String,
+) -> BTreeMap<&'static str, MemberValue> {
     // Every filter is the capability's own, under the gaps the list states.
     let (barrier_gap, platform_gap) = (length(call, "barrier_gap"), length(call, "platform_gap"));
     let gap = coverage_gap(barrier_gap, platform_gap);
@@ -293,12 +382,11 @@ fn edge_member(
         .map(axioval_engine::ClimbableCandidate::top_offset_metres)
         .reduce(f64::min);
     // The first no taller than `climb_height`, as the capability names it.
-    let defeating = match call.argument("climb_height") {
-        Some(MeasuredArgument::Length(most) | MeasuredArgument::Number(most)) => climbing()
-            .find(|climbable| at_most(climbable.top_offset_metres(), *most))
-            .map(|climbable| climbable.element().clone()),
-        _ => None,
-    };
+    let defeating = climb_height(call).and_then(|most| {
+        climbing()
+            .find(|climbable| at_most(climbable.top_offset_metres(), most))
+            .map(|climbable| climbable.element().clone())
+    });
     let guarded = covering(edge.barriers(), gap, height, true);
     let fall = covering(
         &wide,
@@ -310,68 +398,63 @@ fn edge_member(
         .as_ref()
         .filter(|barrier| from_curb && barrier.curb_top_offset_metres().is_some())
         .map(GuardCandidate::top_offset_metres);
-    MeasuredMember {
-        certain: true,
-        exact,
-        fields: BTreeMap::from([
-            (
-                "guarded_height",
-                number(guarded, LENGTH, at("guarded_height")),
+    BTreeMap::from([
+        (
+            "guarded_height",
+            number(guarded, LENGTH, at("guarded_height")),
+        ),
+        (
+            "tallest_barrier",
+            number(tallest.as_ref().map(height), LENGTH, at("tallest_barrier")),
+        ),
+        (
+            "tallest",
+            objects(tallest.as_ref().map(GuardCandidate::element)),
+        ),
+        ("tallest_top", number(curb_top, LENGTH, at("tallest_top"))),
+        (
+            "partial_height",
+            number(partial, LENGTH, at("partial_height")),
+        ),
+        (
+            "barrier_share",
+            number(Some(share), None, at("barrier_share")),
+        ),
+        ("landing_fall", number(fall, LENGTH, at("landing_fall"))),
+        (
+            "nearest_gap",
+            number(
+                nearest.as_ref().map(GuardCandidate::horizontal_gap_metres),
+                LENGTH,
+                at("nearest_gap"),
             ),
-            (
-                "tallest_barrier",
-                number(tallest.as_ref().map(height), LENGTH, at("tallest_barrier")),
+        ),
+        (
+            "nearest_fall",
+            number(
+                nearest.as_ref().map(|landing| -landing.top_offset_metres()),
+                LENGTH,
+                at("nearest_fall"),
             ),
-            (
-                "tallest",
-                objects(tallest.as_ref().map(GuardCandidate::element)),
+        ),
+        (
+            "nearest_width",
+            number(
+                nearest.as_ref().map(GuardCandidate::landing_width_metres),
+                LENGTH,
+                at("nearest_width"),
             ),
-            ("tallest_top", number(curb_top, LENGTH, at("tallest_top"))),
-            (
-                "partial_height",
-                number(partial, LENGTH, at("partial_height")),
-            ),
-            (
-                "barrier_share",
-                number(Some(share), None, at("barrier_share")),
-            ),
-            ("landing_fall", number(fall, LENGTH, at("landing_fall"))),
-            (
-                "nearest_gap",
-                number(
-                    nearest.as_ref().map(GuardCandidate::horizontal_gap_metres),
-                    LENGTH,
-                    at("nearest_gap"),
-                ),
-            ),
-            (
-                "nearest_fall",
-                number(
-                    nearest.as_ref().map(|landing| -landing.top_offset_metres()),
-                    LENGTH,
-                    at("nearest_fall"),
-                ),
-            ),
-            (
-                "nearest_width",
-                number(
-                    nearest.as_ref().map(GuardCandidate::landing_width_metres),
-                    LENGTH,
-                    at("nearest_width"),
-                ),
-            ),
-            (
-                "nearest",
-                objects(nearest.as_ref().map(GuardCandidate::element)),
-            ),
-            (
-                "climbable_height",
-                number(climbable, LENGTH, at("climbable_height")),
-            ),
-            ("climbable", objects(defeating.as_ref())),
-        ]),
-        evidence: Vec::new(),
-    }
+        ),
+        (
+            "nearest",
+            objects(nearest.as_ref().map(GuardCandidate::element)),
+        ),
+        (
+            "climbable_height",
+            number(climbable, LENGTH, at("climbable_height")),
+        ),
+        ("climbable", objects(defeating.as_ref())),
+    ])
 }
 
 /// The edges of `object` the search measured.
@@ -388,8 +471,10 @@ fn edges(
         .ok_or_else(|| {
             (
                 NotEvaluatedReason::IncompleteEvidence,
-                "no edge was measured for this walking surface; it has no measurable body"
-                    .to_owned(),
+                measured.refused.get(object).cloned().unwrap_or_else(|| {
+                    "no edge was measured for this walking surface; it has no measurable body"
+                        .to_owned()
+                }),
             )
         })?;
     let total = edges.len();

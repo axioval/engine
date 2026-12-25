@@ -51,7 +51,7 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   `with_unmeasured_void` register the solid of space a bodiless object (an
   opening) keeps free, in their own map beside `meshes`; the object stays
   in `bodiless`. Never put a void in `meshes` or `chord_deviations`: every
-  service iterating bodies (`objects`, `tessellated_near`, obstacles, clash
+  service iterating bodies (`objects`, obstacles, clash
   candidates, supports, space boundaries, facades, routes) must keep not
   seeing it, and `mesh` answers `None` for it. Only two readers measure a
   void, and only for an object named in the request: the proximity
@@ -175,7 +175,11 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   each a `GuardEdge` (#604); `src/guard/along.rs` finds, per segment, where
   each triangle is within a reach and the least height it keeps there
   (concave, so decided at the ends) and takes the upper envelope. Never
-  merge a body's stretches into one interval.
+  merge a body's stretches into one interval. Each stretch says what surely
+  stands there and, where a body is curved or unmeasured, what may
+  (`GuardEdge::at_most`): bodies shrunk and grown by their deviation and the
+  surface's, unmeasured ones anywhere in their certified boxes. Only an
+  admitted body without any box refuses the whole request (#605).
 - `src/free_space.rs` implements `FreeSpaceService` for clearance, placement (#423: `assess_clearance` and the placement scene set aside every unmeasured obstacle and refuse once with `UnmeasuredObstacles`, naming each with the host's reason; a clearance leaves one out only through `unmeasured_misses`, its bound or enclosure grown by the deviation strictly apart from the volume, and a measured blocker is reported first; never refuse on the first)
   and free area. `find_placement` builds the scene (scope footprint, and each
   obstacle's `walkable::band_footprint` in the open band from the scope's
@@ -1188,11 +1192,11 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   the value is widened by sixteen ulps of the largest coordinate.
 - **Every service honours fidelity.** Proximity reports approximate evidence.
   The services whose contracts only accept exact evidence -- contact,
-  envelope, clearance and free area, guard -- refuse with their inexact-evidence
+  envelope, clearance and free area -- refuse with their inexact-evidence
   error when a tessellation could change the answer (placement,
-  circulation and space bracket it instead, above): the subject itself, or a
+  circulation, space and guard bracket it instead, above): the subject itself, or a
   part whose enclosing extent (mesh box grown by its chord deviation) comes
-  within the measurement's reach (`AxiolidGeometry::tessellated_near`). A
+  within the measurement's reach (`AxiolidGeometry::tessellated_among`). A
   curved part elsewhere in the model blocks nothing. Shelf length is an
   interval, so a curved space widens it by its chord deviation instead.
   `tests/fidelity.rs` pins each case and fails without the guards.
@@ -1419,8 +1423,7 @@ when the object is left out, a reader of the whole set (`objects`,
 the object once the host registered any exact body and of the whole set
 while it registered none (it registers them only when some tessellated
 body of the set it meshed has one, so the bodies left out might have made
-it register some), and `tessellated_near` when a left-out object would not
-be skipped. A service asking whether one object is unmeasured asks
+it register some). A service asking whether one object is unmeasured asks
 `unmeasured_of`, never `unmeasured().find(…)`, which is a question about
 every object and makes the host check again with every body (#448). Add
 the note to every new reader; a service keeping its own copy of objects

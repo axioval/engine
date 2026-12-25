@@ -214,13 +214,21 @@ fn guard(column_x: f64) -> Result<usize, GuardError> {
     AxiolidGuardService::new(geometry, source())
         .with_walking_surface(id("deck"))
         .measure_guard_edges(GuardSearch::try_new(0.5, 0.1).unwrap())
-        .map(|evidence| evidence.edges().len())
+        .map(|evidence| {
+            evidence
+                .edges()
+                .iter()
+                .filter(|edge| edge.at_most().is_some())
+                .count()
+        })
 }
 
+/// A curved body within reach leaves open only the stretches it reaches
+/// (#605).
 #[test]
-fn guard_refuses_a_curved_candidate_within_reach() {
-    assert_eq!(guard(1.0), Err(GuardError::InexactEvidence));
-    assert_eq!(guard(30.0), Ok(1));
+fn guard_brackets_a_curved_candidate_within_reach() {
+    assert!(guard(1.0).unwrap() > 0);
+    assert_eq!(guard(30.0), Ok(0));
 }
 
 fn spaces(column_x: f64) -> AxiolidSpaceService {

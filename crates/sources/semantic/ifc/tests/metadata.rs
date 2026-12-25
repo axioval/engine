@@ -108,3 +108,83 @@ fn the_header_time_stamp_is_read_as_written() {
         Some(vec!["2024-01-15T10:20:30"])
     );
 }
+
+/// The header's description, author and organisation and the project's
+/// units, each as the file states it (#599).
+#[test]
+fn the_view_definition_units_and_author_are_read() {
+    let read = |schema: &str, header: &str, data: &str| {
+        let text = String::from_utf8(file(schema, data)).unwrap().replace(
+            "FILE_DESCRIPTION((''),'2;1');\nFILE_NAME('n','t',(''),(''),",
+            header,
+        );
+        let session = import_ifc_session("m.ifc", text.as_bytes()).unwrap();
+        let source = SourceId::new("ifc-step", "m.ifc").unwrap();
+        session.source_metadata(&source).unwrap().clone()
+    };
+    let project = |units: &str| {
+        format!(
+            "#3=IFCPROJECT('0000000000000000000003',$,'P',$,$,$,$,$,#4);\n{units}\
+             #20=IFCDIMENSIONALEXPONENTS(1,0,0,0,0,0,0);\n"
+        )
+    };
+    let metric = project(
+        "#4=IFCUNITASSIGNMENT((#5,#6,#7,#8));\n\
+         #5=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);\n\
+         #6=IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.);\n\
+         #7=IFCSIUNIT(*,.VOLUMEUNIT.,.DECI.,.CUBIC_METRE.);\n\
+         #8=IFCMONETARYUNIT('EUR');\n",
+    );
+    let header = "FILE_DESCRIPTION(('ViewDefinition [ReferenceView_V1.2, DesignTransferView]','Comment [x]'),'2;1');\nFILE_NAME('n','t',('Jane Doe','John Roe'),('Firm'),";
+    for schema in ["IFC4", "IFC4X3_ADD2"] {
+        let metadata = read(schema, header, &metric);
+        for (field, expected) in [
+            (
+                SourceField::ViewDefinition,
+                vec!["DesignTransferView", "ReferenceView_V1.2"],
+            ),
+            (SourceField::Author, vec!["Jane Doe", "John Roe"]),
+            (SourceField::Organization, vec!["Firm"]),
+            (SourceField::LengthUnit, vec!["millimetre"]),
+            (SourceField::AreaUnit, vec!["square metre"]),
+            (SourceField::VolumeUnit, vec!["cubic decimetre"]),
+        ] {
+            assert_eq!(
+                values(&metadata, field),
+                Some(expected),
+                "{schema} {field:?}"
+            );
+        }
+        // The host's to state.
+        assert_eq!(metadata.values(SourceField::FileSize), None);
+    }
+    let imperial = project(
+        "#4=IFCUNITASSIGNMENT((#5));\n\
+         #5=IFCCONVERSIONBASEDUNIT(#20,.LENGTHUNIT.,'FOOT',#6);\n\
+         #6=IFCMEASUREWITHUNIT(IFCLENGTHMEASURE(0.3048),#7);\n\
+         #7=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n",
+    );
+    let header = "FILE_DESCRIPTION(('viewDefinition[CoordinationView]'),'2;1');\nFILE_NAME('n','t',(''),(''),";
+    let metadata = read("IFC2X3", header, &imperial);
+    assert_eq!(
+        values(&metadata, SourceField::ViewDefinition),
+        Some(vec!["CoordinationView"])
+    );
+    assert_eq!(
+        values(&metadata, SourceField::LengthUnit),
+        Some(vec!["foot"])
+    );
+    // Stated nowhere: none, not unread.
+    for field in [
+        SourceField::AreaUnit,
+        SourceField::Author,
+        SourceField::Organization,
+    ] {
+        assert_eq!(values(&metadata, field), Some(vec![]), "{field:?}");
+    }
+    let plain = "FILE_DESCRIPTION((''),'2;1');\nFILE_NAME('n','t',(''),(''),";
+    assert_eq!(
+        values(&read("IFC4", plain, &metric), SourceField::ViewDefinition),
+        Some(vec![])
+    );
+}

@@ -3040,7 +3040,9 @@ The set `axioval:source` (`axioval_ir::SOURCE_SET`) states what an evidence
 session knows about an object's source, as text (several values as a list):
 `discipline` (`SOURCE_DISCIPLINE`), the discipline the session declares for
 the source, and the metadata the `source` selector reads, `fileName`,
-`application`, `schema`, `project` and `timestamp`. A source with no declared
+`application`, `schema`, `project`, `timestamp`, `viewDefinition`,
+`lengthUnit`, `areaUnit`, `volumeUnit`, `fileSize` (a whole number of bytes),
+`author` and `organization`. A source with no declared
 discipline has none (an exact absence); a metadata field the source never
 records is not recorded. Outside an evidence session the set is a missing
 service. Any other name in the set is refused when the ruleset compiles.

@@ -146,6 +146,12 @@ fn an_ifcxml_model_reads_into_the_same_ir_as_its_step_form() {
         let session = import_ifc_xml_session("model.ifcxml", &bytes)
             .unwrap_or_else(|error| panic!("{label}: {error}"));
         assert_eq!(ir(&session), expected, "{label}");
+        // What the header states of the file as a whole reads alike (#599).
+        let metadata = |session: &EvidenceSession| {
+            let source = session.snapshots().next().unwrap().source().clone();
+            session.source_metadata(&source).cloned()
+        };
+        assert_eq!(metadata(&session), metadata(&step), "{label}");
         let object = session.project().objects().next().unwrap();
         assert_eq!(
             object.id,

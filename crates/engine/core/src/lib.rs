@@ -1451,7 +1451,7 @@ pub use sight::{
     SightSurvey, SightView, SightViews, SkyObstruction, SkyObstructionRequest,
 };
 pub use sight_distance::{SightDistance, SightDistanceRequest, SightObstruction};
-pub use source_metadata::{SourceMetadata, SourceMetadataIndex};
+pub use source_metadata::{SourceMetadata, SourceMetadataIndex, source_field_value};
 pub use space::{
     BoundaryGap, BoundaryRequest, Cap, CapCoverage, CapRequest, ClearHeightEvidence, Containment,
     FloorAreaByHeight, HeightBand, OVERLAP_AREA_EPSILON_M2, OverlapReading, OverlapRequest,

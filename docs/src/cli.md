@@ -592,7 +592,8 @@ axioval check --model a.ifc --model s.ifc --model m.ifc:mep \
   --definitions d.json --ruleset r.json
 ```
 
-FIELD is `application`, `fileName`, `project` or `schema` (see
+FIELD is any of the source metadata fields, such as `application`,
+`fileName`, `project` or `schema` (see
 [Source selectors](./capabilities.md#source-selectors)); PATTERN is a
 wildcard pattern over the whole value, as the `like` operator reads it (`*`,
 `?`, `\` escapes), compared case-sensitively; the discipline is the text

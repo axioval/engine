@@ -10,8 +10,8 @@
 
 use std::collections::BTreeMap;
 
-use axioval_ir::SourceId;
 use axioval_ir::contract::SourceField;
+use axioval_ir::{PropertyValue, SourceId};
 
 /// What is known about one source.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -79,6 +79,16 @@ impl SourceMetadata {
             }
         }
         Ok(self)
+    }
+}
+
+/// One stated value of `field` as a comparison reads it: a file's size a
+/// whole number of bytes, everything else its text.
+#[must_use]
+pub fn source_field_value(field: SourceField, stated: &str) -> PropertyValue {
+    match (field, stated.parse()) {
+        (SourceField::FileSize, Ok(bytes)) => PropertyValue::Integer(bytes),
+        _ => PropertyValue::String(stated.to_owned()),
     }
 }
 

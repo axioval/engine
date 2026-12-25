@@ -9,6 +9,7 @@
   "assigns-to-zone-a-zone-may-only-group": "{relation} assigns {member} ({type_name}) to zone {zone}; a zone may only group zones, spaces and spatial zones",
   "at-slot-violates": "{entity} {name} at slot {index} violates {rule}",
   "axis-follows-no-curve": "axis {id} follows no curve",
+  "base-power-prefix": "{power} {prefix}{base}",
   "body-cache-lock-is-poisoned": "body cache lock is poisoned",
   "bytes-it-is-read-as-the-real-it": "bytes {start}..{end}: {detail}; it is read as the real it spells",
   "cannot-author-not-an-instantiable-entity-of": "cannot author {entity}: not an instantiable entity of {schema}",

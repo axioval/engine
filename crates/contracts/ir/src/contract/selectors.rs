@@ -247,8 +247,45 @@ pub enum SourceField {
     /// When the source states it was written, as written: for IFC the
     /// header's `FILE_NAME.time_stamp`.
     Timestamp,
+    /// Every view definition the source declares it follows, such as
+    /// `ReferenceView_V1.2`.
+    ViewDefinition,
+    /// The unit lengths are stated in, such as `metre` or `millimetre`.
+    LengthUnit,
+    /// The unit areas are stated in, such as `square metre`.
+    AreaUnit,
+    /// The unit volumes are stated in, such as `cubic metre`.
+    VolumeUnit,
+    /// The size of the file the host read, in bytes: a whole number.
+    FileSize,
+    /// Every author the source names.
+    Author,
+    /// Every organisation the source names as its author's.
+    Organization,
 }
 impl SourceField {
+    /// Every field, in order.
+    pub const ALL: [Self; 12] = [
+        Self::FileName,
+        Self::Application,
+        Self::Schema,
+        Self::Project,
+        Self::Timestamp,
+        Self::ViewDefinition,
+        Self::LengthUnit,
+        Self::AreaUnit,
+        Self::VolumeUnit,
+        Self::FileSize,
+        Self::Author,
+        Self::Organization,
+    ];
+
+    /// The field spelled `name` in a package.
+    #[must_use]
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|field| field.as_str() == name)
+    }
+
     /// The field's spelling in a package.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -258,6 +295,13 @@ impl SourceField {
             Self::Schema => "schema",
             Self::Project => "project",
             Self::Timestamp => "timestamp",
+            Self::ViewDefinition => "viewDefinition",
+            Self::LengthUnit => "lengthUnit",
+            Self::AreaUnit => "areaUnit",
+            Self::VolumeUnit => "volumeUnit",
+            Self::FileSize => "fileSize",
+            Self::Author => "author",
+            Self::Organization => "organization",
         }
     }
 }

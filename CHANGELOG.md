@@ -44,6 +44,10 @@ All notable changes are documented here. This project follows Semantic Versionin
   is the finished terrain of `above_terrain`, `mean_terrain_height` and the
   setbacks unless a file supplies one. One that cannot be measured is listed as
   unmeasured. `TerrainServiceHandle::over` layers two terrains (#607).
+- `axioval:source`, `source` selectors and `--discipline-map` read the view
+  definitions, the length, area and volume units, the authors, the
+  organisations and the size of the file a source came from, so a rule can ask
+  for `ReferenceView_V1.2` or metres (#599).
 
 ### Fixed
 

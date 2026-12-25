@@ -303,20 +303,10 @@ pub(crate) enum SourceFact {
 /// What a field of [`axioval_ir::SOURCE_SET`] reads; `None` for any other
 /// name.
 pub(crate) fn source_field(name: &str) -> Option<SourceFact> {
-    use axioval_ir::contract::SourceField;
     if name == axioval_ir::SOURCE_DISCIPLINE {
         return Some(SourceFact::Discipline);
     }
-    [
-        SourceField::FileName,
-        SourceField::Application,
-        SourceField::Schema,
-        SourceField::Project,
-        SourceField::Timestamp,
-    ]
-    .into_iter()
-    .find(|field| field.as_str() == name)
-    .map(SourceFact::Metadata)
+    axioval_ir::contract::SourceField::parse(name).map(SourceFact::Metadata)
 }
 
 /// What the session knows about each source, answering
@@ -384,7 +374,10 @@ impl SourceFacts {
                     CompletePropertyAbsenceEvidence::try_new(request.clone(), evidence())?,
                 ));
             }
-            [one] => PropertyValue::String(one.clone()),
+            [one] => match field {
+                SourceFact::Metadata(field) => crate::source_field_value(field, one),
+                SourceFact::Discipline => PropertyValue::String(one.clone()),
+            },
             several => {
                 PropertyValue::List(several.iter().cloned().map(PropertyValue::String).collect())
             }

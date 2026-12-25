@@ -743,7 +743,7 @@ pub const VALUE_SET: &str = "axioval:value";
 
 /// Property set holding what a session knows about an object's source: its
 /// declared `discipline` and the source metadata the `source` selector reads
-/// (`fileName`, `application`, `schema`, `project`, `timestamp`), as text,
+/// ([`contract::SourceField`]), as text (a file's size a whole number),
 /// several values as a list. A field the source never records is not
 /// recorded, never absent. Reserved like [`ATTRIBUTE_SET`].
 pub const SOURCE_SET: &str = "axioval:source";

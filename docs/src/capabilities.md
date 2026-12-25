@@ -413,6 +413,10 @@ A `source` selector selects the objects of the sources whose metadata satisfies 
 | `schema` | the schema the source declares | `IFC2X3` or `IFC4`, from the snapshot |
 | `project` | the name of every project the source describes | `IfcProject.Name` |
 | `timestamp` | when the source states it was written, as written | `FILE_NAME.time_stamp` of the header |
+| `viewDefinition` | every view definition the source declares it follows | the `ViewDefinition [A, B]` of the header's `FILE_DESCRIPTION` |
+| `lengthUnit`, `areaUnit`, `volumeUnit` | the unit lengths, areas and volumes are stated in | the named unit of `IfcProject.UnitsInContext`, such as `millimetre`, `square metre` or `foot` |
+| `fileSize` | the size of the file the host read, in bytes, a whole number | the `--model` file's own size, zipped where it is |
+| `author`, `organization` | every author, and every organisation, the source names | `FILE_NAME.author` and `FILE_NAME.organization` of the header |
 
 The field is compared as a property selector compares a value, with the same `operator`, `value`, `caseSensitive`, `trim` and `quantifier`: one value as a scalar, several (a model written by two applications) as a list that needs a `quantifier`. Every object of a source matches or none does. A field the source states it lacks, such as the application of a file without owner histories, matches no operator, as an absent property does. A field that was never read, because the adapter does not read it or could not read it exactly (an owner history naming no `IfcApplication`), is not evaluated, reported once per rule and source (`not-recorded`), never a non-match. The engine installs the metadata per run as `SourceMetadataIndex`: adapters and hosts state it with `EvidenceSession::with_source_metadata`, field by field, and a field stated twice with other values is refused. Metadata is not part of a snapshot's identity. A selector whose `value` does not fit its operator is an invalid declaration, as for property selectors.
 

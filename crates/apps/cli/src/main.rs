@@ -989,18 +989,13 @@ fn discipline_rule(value: &str) -> Result<DisciplineRule, String> {
     let usage = || format!("`{value}` is not FIELD:PATTERN=DISCIPLINE");
     let (field, rest) = value.split_once(':').ok_or_else(usage)?;
     let (pattern, discipline) = rest.rsplit_once('=').ok_or_else(usage)?;
-    let field = match field {
-        "application" => SourceField::Application,
-        "fileName" => SourceField::FileName,
-        "project" => SourceField::Project,
-        "schema" => SourceField::Schema,
-        "timestamp" => SourceField::Timestamp,
-        other => {
-            return Err(format!(
-                "`{other}` is not `application`, `fileName`, `project`, `schema` or `timestamp`"
-            ));
-        }
-    };
+    let field = SourceField::parse(field).ok_or_else(|| {
+        let known: Vec<String> = SourceField::ALL
+            .iter()
+            .map(|field| format!("`{}`", field.as_str()))
+            .collect();
+        format!("`{field}` is none of {}", known.join(", "))
+    })?;
     let discipline = Discipline::new(discipline).map_err(|error| error.to_string())?;
     DisciplineRule::new(field, pattern, discipline).map_err(|error| error.to_string())
 }
@@ -2971,7 +2966,13 @@ fn sources(models: &[ModelArg]) -> Result<(EvidenceSession, geometry::ModelBytes
         session = session
             .with_source_metadata(
                 &source,
-                SourceMetadata::new().with(SourceField::FileName, [source.document.clone()]),
+                SourceMetadata::new()
+                    .with(SourceField::FileName, [source.document.clone()])
+                    // As delivered: a zipped model's own size.
+                    .with(
+                        SourceField::FileSize,
+                        [fs::metadata(path)?.len().to_string()],
+                    ),
             )
             .map_err(|error| format!("{}: {error}", path.display()))?;
         if let Some(discipline) = &model.discipline {

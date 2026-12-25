@@ -686,7 +686,7 @@ fn source_matches(context: &RuleContext<'_>, object: &Object, selector: &Selecto
     };
     let value = match values {
         [] => return Selection::NoMatch,
-        [one] => PropertyValue::String(one.clone()),
+        [one] => axioval_engine::source_field_value(field, one),
         several => PropertyValue::List(
             several
                 .iter()

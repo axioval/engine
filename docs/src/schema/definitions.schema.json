@@ -3691,6 +3691,41 @@
           "const": "timestamp",
           "description": "When the source states it was written, as written: for IFC the\nheader's `FILE_NAME.time_stamp`.",
           "type": "string"
+        },
+        {
+          "const": "viewDefinition",
+          "description": "Every view definition the source declares it follows, such as\n`ReferenceView_V1.2`.",
+          "type": "string"
+        },
+        {
+          "const": "lengthUnit",
+          "description": "The unit lengths are stated in, such as `metre` or `millimetre`.",
+          "type": "string"
+        },
+        {
+          "const": "areaUnit",
+          "description": "The unit areas are stated in, such as `square metre`.",
+          "type": "string"
+        },
+        {
+          "const": "volumeUnit",
+          "description": "The unit volumes are stated in, such as `cubic metre`.",
+          "type": "string"
+        },
+        {
+          "const": "fileSize",
+          "description": "The size of the file the host read, in bytes: a whole number.",
+          "type": "string"
+        },
+        {
+          "const": "author",
+          "description": "Every author the source names.",
+          "type": "string"
+        },
+        {
+          "const": "organization",
+          "description": "Every organisation the source names as its author's.",
+          "type": "string"
         }
       ]
     },

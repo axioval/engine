@@ -9,6 +9,7 @@
   "assigns-to-zone-a-zone-may-only-group": "{relation} ordnet {member} ({type_name}) der Zone {zone} zu; eine Zone darf nur Zonen, Räume und räumliche Zonen gruppieren",
   "at-slot-violates": "{entity}: {name} an Stelle {index} verletzt die Regel {rule}",
   "axis-follows-no-curve": "Achse {id} folgt keiner Kurve",
+  "base-power-prefix": "{power} {prefix}{base}",
   "body-cache-lock-is-poisoned": "die Sperre des Körper-Zwischenspeichers ist beschädigt",
   "bytes-it-is-read-as-the-real-it": "Bytes {start}..{end}: {detail}; gelesen wird die Dezimalzahl, die dort steht",
   "cannot-author-not-an-instantiable-entity-of": "{entity} kann nicht geschrieben werden: keine instanziierbare Entität von {schema}",

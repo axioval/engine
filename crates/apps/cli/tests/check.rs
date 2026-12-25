@@ -11765,6 +11765,46 @@ fn a_source_selector_selects_the_objects_of_models_a_matching_application_wrote(
     assert_eq!(result["report"]["not_evaluated"], json!([]), "{result:#}");
 }
 
+/// engine#599: a file's size is the delivered file's, compared as a number,
+/// and the units and view definitions are the model's own.
+#[test]
+fn source_facts_state_the_size_and_units_of_the_file() {
+    let case = Case::new("source-facts");
+    let select = |field: &str, operator: &str, value: Value| json!({"kind": "source", "field": field, "operator": operator, "value": value});
+    let found = |selector: &Value| {
+        let output = case.authored_check(&["arch.ifc", "struct.ifc"], selector, &[]);
+        let result = json(&output);
+        assert_eq!(result["report"]["not_evaluated"], json!([]), "{result:#}");
+        finding_documents(&result)
+    };
+    let every = select(
+        "fileSize",
+        "greaterThan",
+        json!({"type": "integer", "value": 9}),
+    );
+    assert_eq!(found(&every), ["arch.ifc", "struct.ifc"]);
+    let size = std::fs::metadata(case.path("arch.ifc")).unwrap().len();
+    let own = select(
+        "fileSize",
+        "equals",
+        json!({"type": "integer", "value": size}),
+    );
+    assert!(found(&own).contains(&"arch.ifc".to_owned()));
+    let less = select(
+        "fileSize",
+        "lessThan",
+        json!({"type": "integer", "value": 9}),
+    );
+    assert_eq!(found(&less), [String::new(); 0]);
+    // Stated nowhere in either file: no match, not undecided.
+    let view = select(
+        "viewDefinition",
+        "equals",
+        json!({"type": "string", "value": "X"}),
+    );
+    assert_eq!(found(&view), [String::new(); 0]);
+}
+
 fn either_discipline() -> Value {
     json!({"kind": "anyOf", "operands": [
         {"kind": "discipline", "value": "architecture"},

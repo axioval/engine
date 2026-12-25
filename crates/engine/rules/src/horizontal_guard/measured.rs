@@ -30,9 +30,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use axioval_engine::{
-    Citation, GuardCandidate, GuardEdge, GuardServiceHandle, MeasuredMember, MeasuredMemo,
-    MeasuredProvider, Measurement, MemberValue, NotEvaluatedReason, PropertyResolutionError,
-    RuleContext,
+    Citation, GuardCandidate, GuardEdge, GuardEvidence, GuardSearch, GuardServiceHandle,
+    MeasuredMember, MeasuredMemo, MeasuredProvider, Measurement, MemberValue, NotEvaluatedReason,
+    PropertyResolutionError, RuleContext,
 };
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall, MeasuredSelection};
 use axioval_ir::wording::Listed as _;
@@ -88,6 +88,38 @@ struct Measured {
     evaluated: usize,
     exact: bool,
     locator: String,
+}
+
+impl Measured {
+    /// What `search` measured. Its edges are taken over, never copied: they
+    /// are most of what the search holds.
+    fn of(evidence: GuardEvidence, search: &GuardSearch) -> Self {
+        let refused = search
+            .surfaces()
+            .iter()
+            .filter_map(|surface| Some((surface.clone(), evidence.refusal(surface)?.to_owned())))
+            .collect();
+        let evaluated = evidence.evaluated_surfaces();
+        let exact = evidence.evidence().exact;
+        let locator = evidence.evidence().locator.clone();
+        let mut edges: BTreeMap<ObjectId, Vec<GuardEdge>> = BTreeMap::new();
+        for edge in evidence.into_edges() {
+            let edge = admitted(edge, search);
+            match edges.get_mut(edge.surface()) {
+                Some(held) => held.push(edge),
+                None => {
+                    edges.insert(edge.surface().clone(), vec![edge]);
+                }
+            }
+        }
+        Self {
+            edges,
+            refused,
+            evaluated,
+            exact,
+            locator,
+        }
+    }
 }
 
 /// The search `call` states for `object`, measured once per run for every
@@ -176,25 +208,7 @@ fn measured(
         let evidence = service
             .measure_guard_edges(search.clone())
             .map_err(|error| (unmeasured_reason(error), error.to_string()))?;
-        let mut edges: BTreeMap<ObjectId, Vec<GuardEdge>> = BTreeMap::new();
-        for edge in evidence.edges() {
-            edges
-                .entry(edge.surface().clone())
-                .or_default()
-                .push(admitted(edge, &search));
-        }
-        let refused = search
-            .surfaces()
-            .iter()
-            .filter_map(|surface| Some((surface.clone(), evidence.refusal(surface)?.to_owned())))
-            .collect();
-        Ok(Arc::new(Measured {
-            edges,
-            refused,
-            evaluated: evidence.evaluated_surfaces(),
-            exact: evidence.evidence().exact,
-            locator: evidence.evidence().locator.clone(),
-        }))
+        Ok(Arc::new(Measured::of(evidence, &search)))
     })
 }
 

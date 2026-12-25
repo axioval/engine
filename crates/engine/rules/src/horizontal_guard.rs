@@ -27,8 +27,7 @@ use std::sync::LazyLock;
 use axioval_engine::template::Template;
 use axioval_engine::{
     CapabilityEvaluation, ClimbableCandidate, CompiledRule, GuardCandidate, GuardEdge, GuardError,
-    GuardPossible, GuardSearch, NotEvaluatedReason, ParameterDescriptor, RuleCapability,
-    RuleContext,
+    GuardSearch, NotEvaluatedReason, ParameterDescriptor, RuleCapability, RuleContext,
 };
 
 use crate::plan_area::{Verdict, judge_length};
@@ -103,47 +102,18 @@ pub(crate) fn unmeasured_reason(error: GuardError) -> NotEvaluatedReason {
 ///
 /// The adapter is asked to filter already; repeating it here keeps a service
 /// that ignores the sets from letting a cupboard count as a railing.
-pub(crate) fn admitted(edge: &GuardEdge, search: &GuardSearch) -> GuardEdge {
-    let sure = filtered(edge, search);
-    match edge.at_most() {
-        Some(possible) => {
-            let possible = filtered(&possible, search);
-            sure.with_possible(GuardPossible::new(
-                possible.barriers().to_vec(),
-                possible.landings().to_vec(),
-                possible.climbables().to_vec(),
-                edge.because().to_vec(),
-            ))
-        }
-        None => sure,
-    }
-}
-
-fn filtered(edge: &GuardEdge, search: &GuardSearch) -> GuardEdge {
-    GuardEdge::new(
-        edge.surface().clone(),
-        edge.barriers()
-            .iter()
-            .filter(|barrier| search.admits_barrier(barrier.element()))
-            .cloned()
-            .collect(),
-        edge.landings()
-            .iter()
-            .filter(|landing| {
-                // Across a narrow opening the surface itself is stepped on.
-                landing.element() == edge.surface() || search.admits_landing(landing.element())
-            })
-            .cloned()
-            .collect(),
-        edge.climbables()
-            .iter()
-            .filter(|climbable| {
-                search.admits_climbable(climbable.element())
-                    && search.admits_barrier(climbable.barrier())
-            })
-            .cloned()
-            .collect(),
-    )
+pub(crate) fn admitted(mut edge: GuardEdge, search: &GuardSearch) -> GuardEdge {
+    let surface = edge.surface().clone();
+    edge.retain(
+        |barrier| search.admits_barrier(barrier.element()),
+        // Across a narrow opening the surface itself is stepped on.
+        |landing| *landing.element() == surface || search.admits_landing(landing.element()),
+        |climbable| {
+            search.admits_climbable(climbable.element())
+                && search.admits_barrier(climbable.barrier())
+        },
+    );
+    edge
 }
 
 /// The widest opening below or within a barrier where a rule states none, in

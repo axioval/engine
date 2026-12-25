@@ -157,7 +157,7 @@ impl RuleCapability for HorizontalGuard {
             if !surfaces.contains(edge.surface()) {
                 continue;
             }
-            let edge = admitted(edge, &search);
+            let edge = admitted(edge.clone(), &search);
             let Some(diagnosis) = edge_diagnosis(&edge, &policy) else {
                 continue;
             };

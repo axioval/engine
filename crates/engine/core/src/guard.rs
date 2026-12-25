@@ -393,6 +393,30 @@ impl GuardEdge {
             possible.climbables.clone(),
         ))
     }
+    /// Keeps only the barriers, landings and climbable objects each test
+    /// admits, among what surely stands at the edge and what may.
+    pub fn retain(
+        &mut self,
+        barrier: impl Fn(&GuardCandidate) -> bool,
+        landing: impl Fn(&GuardCandidate) -> bool,
+        climbable: impl Fn(&ClimbableCandidate) -> bool,
+    ) {
+        fn keep<T>(all: &mut Vec<T>, admits: impl Fn(&T) -> bool) {
+            let before = all.len();
+            all.retain(admits);
+            if all.len() < before {
+                all.shrink_to_fit();
+            }
+        }
+        keep(&mut self.barriers, &barrier);
+        keep(&mut self.landings, &landing);
+        keep(&mut self.climbables, &climbable);
+        if let Some(possible) = &mut self.possible {
+            keep(&mut possible.barriers, &barrier);
+            keep(&mut possible.landings, &landing);
+            keep(&mut possible.climbables, &climbable);
+        }
+    }
     pub fn surface(&self) -> &ObjectId {
         &self.surface
     }
@@ -495,6 +519,12 @@ impl GuardEvidence {
     }
     pub fn edges(&self) -> &[GuardEdge] {
         &self.edges
+    }
+    /// The edges alone, given up rather than copied: an outline may have a
+    /// hundred stretches, each with what stands at it.
+    #[must_use]
+    pub fn into_edges(self) -> Vec<GuardEdge> {
+        self.edges
     }
     /// How many walking surfaces the measurement considered.
     pub fn evaluated_surfaces(&self) -> usize {

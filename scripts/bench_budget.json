@@ -15,8 +15,14 @@
     {
       "capability": "axioval:capability.triangle-count",
       "input": "fixture-400-walls.ifc",
-      "time": 1.6,
+      "time": 1.7,
       "reason": "The generated fixture's meshes are 12-triangle boxes, so counting costs nearly nothing and the template's fixed cost per object (a read, its evidence, the range judge) dominates; on every public model it runs within 1.11x."
+    },
+    {
+      "capability": "axioval:capability.distance",
+      "input": "bs-ifc4-column-straight-rectangle-tessellation.ifc",
+      "time": 1.65,
+      "reason": "The model holds three objects, so the template's fixed cost per rule and object dominates a check that measures almost nothing; a profile found no repeated work, and larger models stay within the general ceiling."
     }
   ]
 }

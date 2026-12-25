@@ -60,6 +60,9 @@ All notable changes are documented here. This project follows Semantic Versionin
   dates, its durations in days and its completion, from `IfcTaskTime` or, in
   IFC2X3, `IfcScheduleTimeControl`; with a path over `IfcRelSequence` a rule
   holds tasks in order (#602).
+- `check --geometry` warns (`models-apart`) of a model whose bodies all lie
+  apart from the first model's, and from every model overlapping it, though both
+  state one frame: a clash or clearance between them finds nothing (#584).
 
 ### Fixed
 

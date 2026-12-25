@@ -966,3 +966,49 @@ fn the_georeference_and_elevations_above_its_datum_are_read() {
     let (found, open, result) = counts(&plain, absent);
     assert_eq!((found, open), (0, 0), "{result:#}");
 }
+
+/// engine#584: two models stating one frame whose bodies lie 95 m apart are
+/// warned of with the gap, whichever bodies the rules ask about; two that
+/// overlap, and a run asking nothing of geometry, are not.
+#[test]
+fn models_apart_in_one_frame_are_warned_of() {
+    let case = Case::new("terrain-models-apart");
+    // Both buildings are 10 m wide, so 105 m on leaves 95 m between them.
+    let moved = |x0: f64| {
+        building(0.0).replace(
+            "#100=IFCSLAB('0000000000000000000100',$,$,$,$,#3,",
+            &format!(
+                "#110=IFCCARTESIANPOINT(({x0:?},0.,0.));\n\
+                 #111=IFCAXIS2PLACEMENT3D(#110,$,$);\n\
+                 #112=IFCLOCALPLACEMENT($,#111);\n\
+                 #100=IFCSLAB('0000000000000000000100',$,$,$,$,#112,"
+            ),
+        )
+    };
+    let bottom = json!({"kind": "property", "propertySet": "axioval:measured",
+                        "property": "bottom", "label": "height"});
+    let stated = json!({"kind": "property", "propertySet": "axioval:source",
+                        "property": "mapScale", "label": "height"});
+    let warned = |other: f64, value: &Value, extra: &[&str]| -> Vec<String> {
+        let models = [("a.ifc", building(0.0)), ("b.ifc", moved(other))];
+        let (output, result) = case.rule_over("slab", &models, below(value), extra);
+        assert!(!result.is_null(), "{}", stderr(&output));
+        result["integrity"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|record| record["code"] == "models-apart")
+            .map(|record| record["message"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    for extra in [&[][..], &["--mesh-all"]] {
+        let apart = warned(105.0, &bottom, extra);
+        assert_eq!(apart.len(), 1, "{apart:?}");
+        assert!(
+            apart[0].contains("b.ifc lies 95.0 m or more apart from those of ifc-step:a.ifc"),
+            "{apart:?}"
+        );
+        assert_eq!(warned(5.0, &bottom, extra), Vec::<String>::new());
+    }
+    assert_eq!(warned(105.0, &stated, &[]), Vec::<String>::new());
+}

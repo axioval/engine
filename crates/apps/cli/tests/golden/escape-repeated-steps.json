@@ -11105,7 +11105,26 @@
     ],
     "not_evaluated": []
   },
-  "integrity": [],
+  "integrity": [
+    {
+      "code": "models-apart",
+      "severity": "warning",
+      "message": "every body of ifc-step:electrical.ifc lies 90.5 m or more apart from those of ifc-step:arch.ifc in plan, though both state the same coordinates: unless they are meant to, a rule between them, such as a clash, finds nothing",
+      "locator": "ifc-step:electrical.ifc"
+    },
+    {
+      "code": "models-apart",
+      "severity": "warning",
+      "message": "every body of ifc-step:mep.ifc lies 50.5 m or more apart from those of ifc-step:arch.ifc in plan, though both state the same coordinates: unless they are meant to, a rule between them, such as a clash, finds nothing",
+      "locator": "ifc-step:mep.ifc"
+    },
+    {
+      "code": "models-apart",
+      "severity": "warning",
+      "message": "every body of ifc-step:structure.ifc lies 10.5 m or more apart from those of ifc-step:arch.ifc in plan, though both state the same coordinates: unless they are meant to, a rule between them, such as a clash, finds nothing",
+      "locator": "ifc-step:structure.ifc"
+    }
+  ],
   "objects": {
     "ifc-step:arch.ifc/#109": {
       "kind": "IFCSPACE",

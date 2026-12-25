@@ -58,7 +58,7 @@ fn of_an_option(name: &str, key: &str) -> bool {
             name.ends_with("_within")
         }
         // Only `of=level`.
-        "path" => name == "above_terrain",
+        "path" => ["above_terrain", "elevation_above_datum"].contains(&name),
         _ => false,
     }
 }

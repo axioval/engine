@@ -31,6 +31,8 @@ pub fn sample(parameter: &MeasuredParameter, stated: &[&str]) -> String {
         MeasuredParameterKind::Pattern => "([0-9]+)".to_owned(),
         // A traversal's direction is a word the engine reads.
         MeasuredParameterKind::Text if parameter.key == "direction" => "forward".to_owned(),
+        // A height system is one the engine knows.
+        MeasuredParameterKind::Text if parameter.key == "datum" => "DHHN2016".to_owned(),
         // The top lies above the bottom.
         MeasuredParameterKind::Length { .. } if parameter.key == "top" => "3".to_owned(),
         MeasuredParameterKind::Choice { options } | MeasuredParameterKind::Choices { options } => {

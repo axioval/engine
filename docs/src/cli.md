@@ -471,6 +471,16 @@ states`) and the summary counts them, so a reader can tell an alignment
 declared from one read. Models placed far out are still measured about one
 local origin, the declared ones shifted by it as the first is.
 
+Two models may state one frame and still lie apart in it, when one was
+exported about another point: a clash between them then finds nothing. A model
+whose bodies all lie apart in plan from the first model's, and from those of
+every model that overlaps it, is listed in `integrity` as the warning
+`models-apart` with the gap. Buildings of one site may lie apart on purpose.
+A run whose rules ask nothing of geometry does not look; one that meshed only
+the bodies its rules ask about looks at the placements of the elements first,
+and meshes the rest only where those lie apart, so with `--mesh-all` it also
+finds models whose placements are alike and whose shapes are not.
+
 A model may be a CityJSON or CityGML city model, told from an IFC file by its
 content.
 It is placed beside the first IFC model through the map both name, and
@@ -691,7 +701,8 @@ object stands in that no file states, and as `zone-reference-mismatch`
 and `zones-apart-from-model` a file whose zones a model cannot place or
 which lie apart from it (see
 [Context zones](#context-zones-supplied-beside-the-model)).
-With `--geometry` it lists, among the bodies it meshed (every body with
+As `models-apart` it lists a model that lies apart from the others, and,
+with `--geometry`, among the bodies it meshed (every body with
 `--mesh-all`; see [Geometry](#geometry)), as `shape.no-representation` warnings, every
 physical product with no shape representation and no parts, and as
 `shape.self-intersecting-face` warnings every product unmeasured for a face

@@ -24,6 +24,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+mod apart;
 mod binary;
 mod bounds;
 mod cloud;
@@ -1528,6 +1529,9 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
     // The zones are placed against every body of the session as checked.
     let placements = zones::check_placements(&session, &plan, &mut supplied.zone_files);
     supplied.unsupplied.extend(placements);
+    supplied
+        .unsupplied
+        .extend(models_apart(&args, &session, &demand));
     supplied.unsupplied.extend(stale);
     // Keyed as the BCF sink keys its topics, so a decision recorded against
     // either is the same.
@@ -1594,6 +1598,27 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
         Outcome::Passed if !complete => Outcome::Incomplete,
         outcome => outcome,
     })
+}
+
+/// A warning for each model lying apart from the first (#584), where some
+/// rule may ask about bodies. A run that meshed only some meshes them all
+/// for it, once the placements of the elements lie apart.
+fn models_apart(
+    args: &CheckArgs,
+    session: &EvidenceSession,
+    demand: &GeometryDemand,
+) -> Vec<digest::IntegrityRecord> {
+    if !args.geometry || matches!(demand, GeometryDemand::Nothing) {
+        return Vec::new();
+    }
+    let every = (!matches!(demand, GeometryDemand::Everything)).then_some(|| {
+        let (session, bytes) = sources(&args.models).ok()?;
+        let options = geometry_options(args, &session).ok()?;
+        geometry::attach(session, &bytes, options)
+            .ok()
+            .map(|(session, _)| session)
+    });
+    apart::warnings(session, every)
 }
 
 /// `session` with the disciplines `--discipline-map` declares.

@@ -182,7 +182,7 @@ fn unsupplied(plan: &ExecutionPlan) -> Vec<IntegrityRecord> {
 /// The plan extent `[west, south, east, north]` of every measured body
 /// of `source`, grown by each one's chord deviation, in model coordinates,
 /// or why there is none.
-fn model_extent(
+pub(crate) fn model_extent(
     session: &EvidenceSession,
     source: &axioval::ir::SourceId,
 ) -> Result<[f64; 4], String> {

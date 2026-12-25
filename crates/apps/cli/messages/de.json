@@ -18,6 +18,7 @@
   "earlier-comment-s": " (+{comments} {comments|früherer Kommentar|frühere Kommentare})",
   "error-is-not-written": "Fehler: {path} ist nicht geschrieben: {error}",
   "error-shown": "{shown}: {error}",
+  "every-body-of-lies-m-or-more-apart": "jeder Körper von {source} liegt im Grundriss mindestens {gap} m von denen von {nearest} entfernt, obwohl beide dieselben Koordinaten angeben: Sofern das nicht gewollt ist, findet eine Regel zwischen ihnen, etwa eine Kollisionsprüfung, nichts",
   "evidence": "Nachweis",
   "exact": "exakt",
   "finding": "Befund {finding}",

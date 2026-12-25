@@ -249,9 +249,12 @@ flock ~/.cache/axioval/gate.lock python3 scripts/bench.py gate
 
 The gate is not part of `./scripts/check.sh`, whose sections must not
 depend on a machine's load. CI runs the report in its own job
-(`Template benchmark (report)`), which `check` does not need; it prints the
-table into the job summary and keeps the records as the
-`template-benchmark` artifact.
+(`Template benchmark`), which prints the table into the job summary and keeps
+the records as the `template-benchmark` artifact. It never judges a run time.
+Peak heaps and parity do not depend on the machine, so there
+`bench.py judge FILE --heap` fails the job, which `check` needs: a template
+past its memory budget is caught on the commit that takes it there
+([#466](https://github.com/axioval/engine/issues/466)).
 
 ### Where the gate runs
 

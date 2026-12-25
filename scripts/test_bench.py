@@ -300,6 +300,19 @@ class SequentialTest(unittest.TestCase):
         self.assertEqual(records[1]["rounds"], [21] * 6)
         self.assertEqual(bench.judge(records, BUDGET, True), [])
 
+    def test_heaps_are_judged_alone_whatever_the_run_times(self) -> None:
+        slow, heavy = record(medians=[9.0, 9.1, 9.2]), public()
+        self.assertEqual(bench.judge([slow, heavy], BUDGET, True, heap_only=True), [])
+        heavy["memory_ratio"] = BUDGET["memory"] + 0.1
+        heavy["template"]["peak_bytes"] = heavy["reference"]["peak_bytes"] + BUDGET["slack_bytes"] + 1
+        failures = bench.judge([slow, heavy], BUDGET, True, heap_only=True)
+        self.assertEqual(len(failures), 1)
+        self.assertIn("peak heap", failures[0])
+        heavy["memory_ratio"], slow["parity"] = 1.0, False
+        failures = bench.judge([slow, heavy], BUDGET, True, heap_only=True)
+        self.assertEqual(len(failures), 1)
+        self.assertIn("parity", failures[0])
+
     def test_nothing_is_decided_between_looks(self) -> None:
         five = record(medians=[1.20, 1.22, 1.21, 1.23, 1.21])
         self.assertLess(bench.time_judgement(five, BUDGET)["upper"], 1.25)

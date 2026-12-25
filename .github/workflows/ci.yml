@@ -122,14 +122,15 @@ jobs:
 
   # Each capability rebuilt as a template timed and weighed against the
   # implementation it replaced, on a generated fixture and the public models
-  # (scripts/bench.py). A report, never a gate: a shared runner's timings are
-  # too noisy to fail a commit on, so `check` does not need this job and a
-  # failing step does not fail the run. Rebuild PRs run the gate locally,
-  # and a release publishes only a commit scripts/release-gate.sh passed.
+  # (scripts/bench.py). Run times are reported, never judged: a shared runner's
+  # are too noisy to fail a commit on. Rebuild PRs run the gate locally, and a
+  # release publishes only a commit scripts/release-gate.sh passed. Peak heaps
+  # and parity are the same on any machine, so those fail the job, and `check`
+  # needs it: a template that doubles its memory is caught on the commit that
+  # does it (#466).
   bench:
-    name: Template benchmark (report)
+    name: Template benchmark
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master 2026-08-31
@@ -150,6 +151,8 @@ jobs:
         run: |
           AXIOVAL_PARITY_MODELS="$HOME/.cache/axioval/parity-models" \
             python3 scripts/bench.py report --out target/bench/templates.jsonl
+      - name: Hold the peak heaps to their budget
+        run: python3 scripts/bench.py judge target/bench/templates.jsonl --heap
       - name: Keep the measurements
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -162,13 +165,13 @@ jobs:
   # single-job gate had. The Pages workflow requires this workflow's run on
   # the commit it publishes to have succeeded.
   check:
-    needs: [deny, gate, package, parity]
+    needs: [deny, gate, package, parity, bench]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Require every gate job to pass
         env:
-          RESULTS: ${{ needs.deny.result }} ${{ needs.gate.result }} ${{ needs.package.result }} ${{ needs.parity.result }}
+          RESULTS: ${{ needs.deny.result }} ${{ needs.gate.result }} ${{ needs.package.result }} ${{ needs.parity.result }} ${{ needs.bench.result }}
         run: |
           for result in $RESULTS; do
             [ "$result" = success ] \

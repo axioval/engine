@@ -6,6 +6,8 @@ Usage:
   scripts/bench.py gate   [--out FILE]   run, then fail on any budget exceeded
   scripts/bench.py report [--out FILE]   run, then print; fail only if it crashes
   scripts/bench.py judge FILE [--gate]   judge a saved result file
+  scripts/bench.py judge FILE --heap     judge its peak heaps and parity alone,
+                                         which any machine measures alike (#466)
 
 `run` builds and runs `cargo bench -p axioval-cli --bench templates`, which
 writes one JSON record per capability and input (see the bench's header),
@@ -234,8 +236,9 @@ def selected(records: list[dict], named: list[dict]) -> list[dict]:
     return [record for record in records if (record.get("capability"), record.get("input")) in keys]
 
 
-def judge(records: list[dict], budget: dict, gate: bool) -> list[str]:
-    """Every way `records` break `budget`, one line each; none means it holds."""
+def judge(records: list[dict], budget: dict, gate: bool, heap_only: bool = False) -> list[str]:
+    """Every way `records` break `budget`, one line each; none means it holds.
+    With `heap_only`, run times are left out: a shared runner cannot judge them."""
     failures: list[str] = []
     if not records:
         return ["the benchmark measured nothing"]
@@ -256,6 +259,8 @@ def judge(records: list[dict], budget: dict, gate: bool) -> list[str]:
                 f"{name}: peak heap {record['memory_ratio']:.2f}x the reference's "
                 f"exceeds {allowed['memory']}x"
             )
+        if heap_only:
+            continue
         if above_floor(record, budget):
             time = time_judgement(record, budget)
             interval = (
@@ -416,6 +421,12 @@ def main(argv: list[str]) -> int:
         if not rest:
             print("judge needs a result file", file=sys.stderr)
             return 2
+        if "--heap" in rest[1:]:
+            failures = judge(load_records(Path(rest[0])), load_budget(), gate=True, heap_only=True)
+            for failure in failures:
+                print(f"FAIL {failure}")
+            print("" if failures else "every template is within its peak heap budget")
+            return 1 if failures else 0
         return verdict(load_records(Path(rest[0])), gate="--gate" in rest[1:])
     if rest and (rest[0] != "--out" or len(rest) > 2):
         print(f"unknown arguments: {' '.join(rest)}", file=sys.stderr)

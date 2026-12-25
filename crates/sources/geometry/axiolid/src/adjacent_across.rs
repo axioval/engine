@@ -8,7 +8,10 @@
 //! apart, and a space lies beside one when the part of its body within the
 //! height the two share comes within the tolerance of the face along at
 //! least the overlap, counted along that face's own length: a mitred end
-//! leaves the two faces of different lengths (#521). A slab's faces are
+//! leaves the two faces of different lengths (#521). A wall that is thicker
+//! over part of its length, by a pier, a niche or a lining, has several faces
+//! on that side, one per stretch (#594), and a space lies beside the side when
+//! it does so along at least the overlap of them together. A slab's faces are
 //! its top and its bottom, and a space lies beside one when the part of its
 //! body within the tolerance of the face shares at least the overlap
 //! squared of footprint with the slab.
@@ -59,16 +62,17 @@ const ROUNDING: f64 = 1e-6;
 /// Hull edges no longer than this have no direction, in metres.
 const ON_SURFACE: f64 = 1e-9;
 
-/// A straight wall: its plan lies between two parallel long faces, one
-/// thickness apart, and is closed at both ends by whatever cut.
+/// A straight wall: its plan lies between long faces parallel to one
+/// another, one on each side or, where its thickness changes along it, one
+/// per stretch, and is closed at both ends by whatever cut.
 #[derive(Clone, Debug)]
 pub(crate) struct Wall {
     /// Unit plan normal through the thickness; the `+` face lies along it.
     normal: Vec2,
     /// Unit plan direction along the wall.
     along: Vec2,
-    /// The `-` and the `+` face.
-    faces: [WallFace; 2],
+    /// The faces of the `-` and of the `+` side, in order along the wall.
+    faces: [Vec<WallFace>; 2],
     /// The edges of its plan's outline that close its two ends.
     cuts: Vec<(Point2, Point2)>,
     bottom: f64,
@@ -248,13 +252,22 @@ fn shape(
     let along = normal.perp();
     let sides = span(&hull, normal);
     let footprint = band_footprint(element, mesh, bottom, top)?;
-    let (faces, cuts) = long_faces(&footprint, (normal, along), sides, close).map_err(|why| {
-        message!(
-            "wall {element} is not a straight wall of one thickness: {why}",
-            element,
-            why
-        )
-    })?;
+    let (faces, cuts) = long_faces(&footprint, (normal, along), sides, close)
+        .map(|(faces, cuts)| (faces.map(|face| vec![face]), cuts))
+        .or_else(|why| {
+            // Refused for what the reading as one strip saw.
+            stepped_faces(&footprint, (normal, along), sides, close)
+                .map(|faces| (faces, Vec::new()))
+                .ok_or(why)
+        })
+        .map_err(|why| {
+            message!(
+                "wall {element} is not a straight wall of one thickness: {why}",
+                element,
+                why
+            )
+        })?;
+    let lines: Vec<f64> = faces.iter().flatten().map(|face| face.at).collect();
     Ok(Shape::Wall(Wall {
         normal,
         along,
@@ -262,17 +275,22 @@ fn shape(
         cuts,
         bottom,
         top,
-        departure: departure(plan.iter().map(|point| point.dot(normal)), sides, close)
+        departure: departure(plan.iter().map(|point| point.dot(normal)), &lines, close)
             + 5.0 * rounding,
     }))
 }
 
-/// How far any corner on one of two faces lies off its plane: the farthest
-/// of `positions` along their normal from the nearer of `low` and `high`,
-/// of those within `close` of one.
-fn departure(positions: impl Iterator<Item = f64>, (low, high): (f64, f64), close: f64) -> f64 {
+/// How far any corner on one of the faces at `lines` lies off its plane: the
+/// farthest of `positions` along their normal from the nearest of them, of
+/// those within `close` of one.
+fn departure(positions: impl Iterator<Item = f64>, lines: &[f64], close: f64) -> f64 {
     positions
-        .map(|position| (high - position).min(position - low))
+        .map(|position| {
+            lines
+                .iter()
+                .map(|line| (position - line).abs())
+                .fold(f64::INFINITY, f64::min)
+        })
         .filter(|off| *off <= close)
         .fold(0.0, f64::max)
 }
@@ -466,6 +484,153 @@ fn long_faces(
     Ok((faces, end_cuts(&outline, &lines, close)))
 }
 
+/// The faces of the `-` and of the `+` side of a wall whose thickness changes
+/// along it (#594), each in order along the wall; `None` where its plan is no
+/// such wall.
+///
+/// The plan is one outline without holes. Each of its edges runs along the
+/// wall, on a line parallel to the others, or across it ([`FLATTEST_CUT`]):
+/// the edges running one way make one side and those running back the other,
+/// each side once and in order, so the wall is solid from side to side
+/// everywhere along it. Where the two sides stand over one another they are
+/// thicker apart than their lines are uncertain, and each side is at least as
+/// long as the wall is thick.
+///
+/// Slivers of the overlay's rounding, smaller than `close`, are left out as in
+/// [`long_faces`].
+#[allow(clippy::too_many_lines)] // One walk round the outline, then its checks.
+fn stepped_faces(
+    footprint: &Plan,
+    (normal, along): (Vec2, Vec2),
+    (low, high): (f64, f64),
+    close: f64,
+) -> Option<[Vec<WallFace>; 2]> {
+    let [polygon] = footprint.polygons() else {
+        return None;
+    };
+    if polygon
+        .holes
+        .iter()
+        .any(|ring| ring_area(ring).abs() > close * ring_perimeter(ring))
+    {
+        return None;
+    }
+    let mut corners: Vec<(f64, f64)> = without_spikes(&polygon.outer.points, close)
+        .iter()
+        .map(|point| (point.dot(along), point.dot(normal)))
+        .collect();
+    let count = corners.len();
+    let area: f64 = (0..count)
+        .map(|index| {
+            let (a, b) = (corners[index], corners[(index + 1) % count]);
+            a.0 * b.1 - b.0 * a.1
+        })
+        .sum();
+    // The `-` side then runs forward along the wall, the `+` side back.
+    if area < 0.0 {
+        corners.reverse();
+    }
+    // Every edge along the wall, with its side and how the edges before and
+    // after it, running across, are cut.
+    let mut longs: Vec<(usize, WallFace)> = Vec::new();
+    let mut before = 1.0_f64;
+    // Start behind an edge across, so no face is split at the start.
+    let across = |from: (f64, f64), to: (f64, f64)| {
+        (to.0 - from.0).abs() <= FLATTEST_CUT * ((to.1 - from.1).abs() + close)
+    };
+    let start = (0..count).find(|&index| {
+        let (from, to) = (corners[index], corners[(index + 1) % count]);
+        across(from, to) && (to.1 - from.1).abs() > close
+    })?;
+    for step in 0..=count {
+        let (from, to) = (
+            corners[(start + step) % count],
+            corners[(start + step + 1) % count],
+        );
+        let (run, rise) = (to.0 - from.0, (to.1 - from.1).abs());
+        if across(from, to) {
+            if rise > close {
+                let drift = 1.0 + (run.abs() / rise).min(FLATTEST_CUT);
+                if let Some((side, face)) = longs.last_mut()
+                    && before == 0.0
+                {
+                    face.drift[usize::from(*side == 0)] = drift;
+                }
+                before = drift;
+            }
+            continue;
+        }
+        if step == count {
+            break;
+        }
+        // Along the wall: on a line parallel to it.
+        if rise > close {
+            return None;
+        }
+        let side = usize::from(run < 0.0);
+        let ends = [from.0.min(to.0), from.0.max(to.0)];
+        let at = f64::midpoint(from.1, to.1);
+        match longs.last_mut() {
+            // The same face, running on past a corner on it.
+            Some((held, face)) if before == 0.0 => {
+                if *held != side || (face.at - at).abs() > close {
+                    return None;
+                }
+                face.ends = [face.ends[0].min(ends[0]), face.ends[1].max(ends[1])];
+            }
+            _ => {
+                let mut drift = [1.0; 2];
+                drift[side] = before;
+                longs.push((side, WallFace { at, ends, drift }));
+            }
+        }
+        before = 0.0;
+    }
+    // One side, then the other, round the outline once.
+    let turns = (0..longs.len())
+        .filter(|&index| longs[index].0 != longs[(index + 1) % longs.len()].0)
+        .count();
+    if turns != 2 {
+        return None;
+    }
+    let mut sides = [0, 1].map(|side| {
+        let mut faces: Vec<WallFace> = longs
+            .iter()
+            .filter(|(held, _)| *held == side)
+            .map(|(_, face)| *face)
+            .collect();
+        faces.sort_by(|a, b| a.ends[0].total_cmp(&b.ends[0]));
+        faces
+    });
+    let ordered = sides.iter().all(|faces| {
+        faces
+            .windows(2)
+            .all(|pair| pair[0].ends[1] <= pair[1].ends[0] + close)
+    });
+    let long = sides.iter().all(|faces| {
+        faces
+            .iter()
+            .map(|face| face.ends[1] - face.ends[0])
+            .sum::<f64>()
+            >= high - low
+    });
+    let solid = sides[0].iter().all(|minus| {
+        sides[1].iter().all(|plus| {
+            minus.ends[1].min(plus.ends[1]) - minus.ends[0].max(plus.ends[0]) <= close
+                || plus.at - minus.at > 4.0 * close
+        })
+    });
+    // The outermost faces lie on the lines the wall's direction was read on.
+    for (faces, line) in sides.iter_mut().zip([low, high]) {
+        for face in faces {
+            if (face.at - line).abs() <= close {
+                face.at = line;
+            }
+        }
+    }
+    (ordered && long && solid).then_some(sides)
+}
+
 /// The straight stretches of `outline` that run off both long faces' lines:
 /// `lines` names the line each corner lies on, zero for none, and corners
 /// within `close` of the stretch through them, where edges a few nanometres
@@ -528,7 +693,11 @@ impl Ends {
             return None;
         };
         let across = Vec2::new(direction[0], direction[1]);
-        let [minus, plus] = wall.faces;
+        // Several faces on a side leave no one thickness between two.
+        let ([minus], [plus]) = (wall.faces[0].as_slice(), wall.faces[1].as_slice()) else {
+            return None;
+        };
+        let (minus, plus) = (*minus, *plus);
         let length = plus.ends[1].max(minus.ends[1]) - plus.ends[0].min(minus.ends[0]);
         let tilt = across.dot(wall.along).abs() + direction[2].abs() * (wall.top - wall.bottom);
         if tilt * length > ROUNDING
@@ -540,7 +709,7 @@ impl Ends {
             return None;
         }
         let sign = across.dot(wall.normal).signum();
-        let mut faces = wall.faces.map(|face| sign * face.at);
+        let mut faces = [minus, plus].map(|face| sign * face.at);
         faces.sort_by(f64::total_cmp);
         Some(Self {
             faces,
@@ -613,7 +782,7 @@ fn slab(
 ) -> Result<Slab, String> {
     let sharp = ROUNDING.max(4.0 * rounding);
     let heights = (0..mesh.position_count()).map(|index| mesh.position(index).z);
-    let departure = departure(heights, (bottom, top), sharp) + rounding;
+    let departure = departure(heights, &[bottom, top], sharp) + rounding;
     let footprint = band_footprint(element, mesh, bottom, top)?;
     if footprint.is_empty() {
         return Err(message!("slab {element} has no footprint", element));
@@ -736,33 +905,40 @@ fn beside_wall(
     }
     let region = band_footprint(space, mesh, low, high)?;
     for sign in [1.0, -1.0] {
-        let long = &wall.faces[usize::from(sign > 0.0)];
-        let face = long.at;
-        let outer = wall_band(
-            wall,
-            (face - sign * margin, face + sign * (tolerance + margin)),
-            long.stretch(margin),
-        );
-        let upper = outer
-            .map(|band| overlay(&region, &band, OverlayOperation::Intersection))
-            .transpose()?
-            .and_then(|(hit, _)| extent_along(&hit, wall.along))
-            .map(|length| length + 2.0 * space_deviation);
-        // An empty stretch or strip makes no band.
-        let inner = (tolerance > 2.0 * margin)
-            .then(|| {
-                wall_band(
-                    wall,
-                    (face + sign * margin, face + sign * (tolerance - margin)),
-                    long.stretch(-margin),
-                )
-            })
-            .flatten();
-        let lower = inner
-            .map(|band| overlay(&region, &band, OverlayOperation::Intersection))
-            .transpose()?
-            .and_then(|(hit, _)| extent_along(&hit, wall.along))
-            .map(|length| length - 2.0 * space_deviation);
+        // Its faces lie side by side along the wall, so what a space has of
+        // each adds up.
+        let mut upper = None;
+        let mut lower = None;
+        for long in &wall.faces[usize::from(sign > 0.0)] {
+            let face = long.at;
+            let shared = |band: Option<Plan>| -> Result<Option<f64>, String> {
+                Ok(band
+                    .map(|band| overlay(&region, &band, OverlayOperation::Intersection))
+                    .transpose()?
+                    .and_then(|(hit, _)| extent_along(&hit, wall.along)))
+            };
+            let outer = shared(wall_band(
+                wall,
+                (face - sign * margin, face + sign * (tolerance + margin)),
+                long.stretch(margin),
+            ))?;
+            if let Some(length) = outer {
+                upper = Some(upper.unwrap_or(0.0) + length + 2.0 * space_deviation);
+            }
+            // An empty stretch or strip makes no band.
+            let inner = (tolerance > 2.0 * margin)
+                .then(|| {
+                    wall_band(
+                        wall,
+                        (face + sign * margin, face + sign * (tolerance - margin)),
+                        long.stretch(-margin),
+                    )
+                })
+                .flatten();
+            if let Some(length) = shared(inner)? {
+                lower = Some(lower.unwrap_or(0.0) + (length - 2.0 * space_deviation).max(0.0));
+            }
+        }
         decide(sign, lower, upper, overlap, found).map_err(|(lower, upper)| {
             message!("whether space {space} lies within {tolerance} m of the {sign} face of wall {element} along at least {overlap} m is undecided: it does along between {lower:.6} and {upper:.6} m", space, tolerance, sign = if sign > 0.0 { '+' } else { '-' }, element, overlap, lower, upper)
         })?;

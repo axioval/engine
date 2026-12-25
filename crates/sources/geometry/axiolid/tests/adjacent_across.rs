@@ -562,8 +562,36 @@ fn a_wall_with_cut_ends_is_read_along_each_faces_own_length() {
     // With 0.3 m on the shorter face, exactly the overlap: undecided.
     let refused = read(&mitred, [[0.0, 4.0], [3.5, 8.0]]).unwrap_err();
     assert!(refused.contains("undecided"), "{refused}");
-    // Not one thickness: a rebate along the end, a recess along a part, a
-    // taper, a slot from face to face.
+    // Not a wall of parallel faces: a taper, a wedge.
+    let tapered = [[0.0, 3.0], [4.0, 3.0], [4.0, 3.19], [0.0, 3.2]];
+    let wedge = [[0.0, 3.0], [4.0, 3.0], [2.0, 3.2], [0.0, 3.2]];
+    for plan in [&tapered[..], &wedge] {
+        let refused = read(plan, whole).unwrap_err();
+        assert!(
+            refused.contains("model/w is not a straight wall of one thickness")
+                || refused.contains("model/w is neither a flat slab nor a wall")
+                    && refused.contains("its long sides are not parallel"),
+            "{plan:?}: {refused}"
+        );
+    }
+    // A rebate along the end leaves the wall two faces on that side.
+    assert_eq!(read(&stepped, whole).as_deref(), Ok("ab"));
+}
+
+/// A wall whose thickness changes along it has a face per stretch (#594): a
+/// space is beside it where it meets those faces along the overlap together,
+/// and not where it lies off a recess farther than the tolerance.
+#[test]
+fn a_wall_that_changes_its_thickness_is_read_along_every_stretch() {
+    let read = |wall: &[[f64; 2]], b: [f64; 2]| {
+        let handle = Storey {
+            wall: wall.to_vec(),
+            rooms: [[0.0, 4.0], b],
+            ..Storey::default()
+        }
+        .service(AS_WRITTEN);
+        reached(&handle, "w")
+    };
     let recess = [
         [0.0, 3.0],
         [4.0, 3.0],
@@ -582,17 +610,50 @@ fn a_wall_with_cut_ends_is_read_along_each_faces_own_length() {
         [3.0, 3.2],
         [0.0, 3.2],
     ];
-    let tapered = [[0.0, 3.0], [4.0, 3.0], [4.0, 3.19], [0.0, 3.2]];
-    let wedge = [[0.0, 3.0], [4.0, 3.0], [2.0, 3.2], [0.0, 3.2]];
-    for plan in [&stepped[..], &recess, &thinner, &tapered, &wedge] {
-        let refused = read(plan, whole).unwrap_err();
-        assert!(
-            refused.contains("model/w is not a straight wall of one thickness")
-                || refused.contains("model/w is neither a flat slab nor a wall")
-                    && refused.contains("its long sides are not parallel"),
-            "{plan:?}: {refused}"
-        );
+    // Room `b` begins at 3.2: on the thick stretches, 0.1 m off the others.
+    for (wall, b, beside) in [
+        (&recess[..], [0.0, 4.0], "ab"),
+        // Off the recess only.
+        (&recess, [1.1, 2.9], "a"),
+        // 0.2 m on each side of the recess: 0.4 m together.
+        (&recess, [0.8, 3.2], "ab"),
+        // 0.1 m on each side: 0.2 m together.
+        (&recess, [0.9, 3.1], "a"),
+        (&thinner, [0.0, 4.0], "ab"),
+        (&thinner, [3.05, 4.0], "a"),
+        (&thinner, [2.8, 4.0], "a"),
+        (&thinner, [2.6, 4.0], "ab"),
+    ] {
+        // Whichever corner the outline starts at.
+        for first in 0..wall.len() {
+            let mut outline = wall.to_vec();
+            outline.rotate_left(first);
+            assert_eq!(
+                read(&outline, b).as_deref(),
+                Ok(beside),
+                "{b:?}: {outline:?}"
+            );
+        }
     }
+    // Exactly the overlap, 0.15 m on each side: undecided.
+    let refused = read(&recess, [0.85, 3.15]).unwrap_err();
+    assert!(refused.contains("undecided"), "{refused}");
+    // Notches from both sides that meet leave no wall between them.
+    let severed = [
+        [0.0, 3.0],
+        [1.0, 3.0],
+        [1.0, 3.1],
+        [3.0, 3.1],
+        [3.0, 3.0],
+        [4.0, 3.0],
+        [4.0, 3.2],
+        [3.0, 3.2],
+        [3.0, 3.1 + 1e-7],
+        [1.0, 3.1 + 1e-7],
+        [1.0, 3.2],
+        [0.0, 3.2],
+    ];
+    assert!(read(&severed, [0.0, 4.0]).is_err());
 }
 
 /// How far the sweep's coordinates are moved, in metres.

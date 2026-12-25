@@ -74,8 +74,8 @@ use axiolid_overlay::{
 };
 use axioval_engine::{
     CentrePlacement, CorridorEndRequest, CorridorEnds, PlanAreaError, PlanCentre, PlanLength,
-    PlanRecess, PlanRecesses, PlanRectangle, PlanSection, PlanSpan, PlanSpanError, PlanSpanService,
-    RectangleOrientation, SideDistanceRequest, SideDistances,
+    PlanOutline, PlanRecess, PlanRecesses, PlanRectangle, PlanSection, PlanSpan, PlanSpanError,
+    PlanSpanService, RectangleOrientation, SideDistanceRequest, SideDistances,
 };
 use axioval_ir::{Evidence, ObjectId, SourceId};
 
@@ -89,8 +89,8 @@ use crate::corridor_end::corridor_ends;
 use crate::geometry::{AxiolidGeometry, Extent, ROUNDED_WITHIN, Triangle};
 use crate::plan_area::{AxiolidPlanAreaService, Footprint, band, tolerance};
 use crate::planar::{
-    PlanarRefusal, footprint_polygons, hull_of, plan_footprint, plan_frame, plan_overlay,
-    polygon_area, polygon_moments, ring_segments,
+    OVERLAY_SNAP, PlanarRefusal, footprint_polygons, hull_of, plan_footprint, plan_frame,
+    plan_overlay, polygon_area, polygon_moments, ring_area, ring_segments,
 };
 use crate::walking_surface::coordinate_rounding;
 
@@ -1094,6 +1094,57 @@ impl PlanSpanService for AxiolidPlanSpanService {
             halves,
             orientation,
             evidence,
+        )
+    }
+    fn measure_outline(&self, object: &ObjectId) -> Result<PlanOutline, PlanSpanError> {
+        let about = self.footprints.origin_of(object);
+        let footprint = self.known(object, about)?;
+        let polygons = Self::polygons(object, &footprint.soup)?;
+        if polygons.is_empty() {
+            return Err(PlanSpanError::Unavailable(message!(
+                "{object} has no footprint (no body)",
+                object
+            )));
+        }
+        let rings: Vec<Vec<[f64; 2]>> = polygons
+            .iter()
+            .flat_map(|polygon| {
+                std::iter::once((&polygon.outer, 1.0))
+                    .chain(polygon.holes.iter().map(|hole| (hole, -1.0)))
+            })
+            .map(|(ring, side)| {
+                let mut points: Vec<[f64; 2]> = ring
+                    .points
+                    .iter()
+                    .map(|point| [point.x + about[0], point.y + about[1]])
+                    .collect();
+                if side * ring_area(ring) < 0.0 {
+                    points.reverse();
+                }
+                points
+            })
+            .collect();
+        // The overlay's grid moves corners beside the deviation, and adding
+        // the origin back rounds them.
+        let magnitude = polygons
+            .iter()
+            .flat_map(|polygon| &polygon.outer.points)
+            .flat_map(|point| [point.x.abs(), point.y.abs()])
+            .fold(1.0, f64::max);
+        let within = footprint.deviation
+            + OVERLAY_SNAP * magnitude
+            + 4.0 * f64::EPSILON * (magnitude + about[0].abs().max(about[1].abs()));
+        let locator = locator!("plan-outline:{object}:{rings}", object, rings = rings.len());
+        PlanOutline::try_new(
+            object.clone(),
+            rings,
+            within,
+            Evidence {
+                source: object.source.clone(),
+                locator,
+                exact: footprint.deviation == 0.0,
+                witness: None,
+            },
         )
     }
     fn measure_recesses(&self, object: &ObjectId) -> Result<PlanRecesses, PlanSpanError> {

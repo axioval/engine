@@ -234,6 +234,10 @@ pub enum EngineError {
     InvalidModelRevision { source_id: String, detail: String },
 }
 
+pub use driving::{
+    Drive, DrivenSide, DrivingError, DrivingOutcome, DrivingRequest, DrivingService,
+    DrivingServiceHandle,
+};
 pub use member_axis::{
     AxisStretch, Beside, MemberAxes, MemberAxis, MemberAxisError, MemberAxisService,
     MemberAxisServiceHandle,
@@ -1179,6 +1183,8 @@ mod discipline_map;
 mod documents;
 mod door_leaves;
 pub mod draft;
+mod driving;
+pub mod edge_curves;
 mod envelope_membership;
 mod expression_binding;
 mod facade_area;
@@ -1233,6 +1239,7 @@ mod timing;
 mod topology;
 mod triangle_count;
 mod values;
+pub mod vehicle_path;
 mod vertical_extent;
 mod walkability;
 mod walking_surface;
@@ -1386,8 +1393,9 @@ pub use plan_area::{
 };
 pub use plan_region::ConvexPlanRegion;
 pub use plan_span::{
-    CentrePlacement, PlanCentre, PlanLength, PlanRecess, PlanRecesses, PlanRectangle, PlanSection,
-    PlanSpan, PlanSpanError, PlanSpanService, PlanSpanServiceHandle, RectangleOrientation,
+    CentrePlacement, PlanCentre, PlanLength, PlanOutline, PlanRecess, PlanRecesses, PlanRectangle,
+    PlanSection, PlanSpan, PlanSpanError, PlanSpanService, PlanSpanServiceHandle,
+    RectangleOrientation,
 };
 pub use point_cloud::{
     POINT_CLOUD_LOCATOR_PREFIX, POINT_CLOUD_VALUES, PointCloudError, PointCloudService,

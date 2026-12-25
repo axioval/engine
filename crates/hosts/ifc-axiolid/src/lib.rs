@@ -379,12 +379,12 @@ impl GeometryReport {
 pub fn service_types() -> Vec<(std::any::TypeId, &'static str)> {
     use axioval_engine::{
         AlignmentServiceHandle, BoundaryCoverageServiceHandle, ContactServiceHandle,
-        DerivedRelationshipServiceHandle, EnvelopeMembershipServiceHandle, FacadeAreaServiceHandle,
-        FreeSpaceServiceHandle, GuardServiceHandle, LeafGlazingServiceHandle,
-        LinearQuantityServiceHandle, LocalOrigins, MemberAxisServiceHandle,
-        MetricRoutingServiceHandle, PlanAreaServiceHandle, PlanSpanServiceHandle,
-        PointCloudServiceHandle, ProximityServiceHandle, ServiceWatch, SightServiceHandle,
-        SpaceServiceHandle, TerrainServiceHandle, TriangleCountServiceHandle,
+        DerivedRelationshipServiceHandle, DrivingServiceHandle, EnvelopeMembershipServiceHandle,
+        FacadeAreaServiceHandle, FreeSpaceServiceHandle, GuardServiceHandle,
+        LeafGlazingServiceHandle, LinearQuantityServiceHandle, LocalOrigins,
+        MemberAxisServiceHandle, MetricRoutingServiceHandle, PlanAreaServiceHandle,
+        PlanSpanServiceHandle, PointCloudServiceHandle, ProximityServiceHandle, ServiceWatch,
+        SightServiceHandle, SpaceServiceHandle, TerrainServiceHandle, TriangleCountServiceHandle,
         VerticalExtentServiceHandle, WalkabilityServiceHandle, WalkingSurfaceServiceHandle,
     };
     vec![
@@ -411,6 +411,7 @@ pub fn service_types() -> Vec<(std::any::TypeId, &'static str)> {
         ServiceWatch::of::<AlignmentServiceHandle>(),
         ServiceWatch::of::<TerrainServiceHandle>(),
         ServiceWatch::of::<MemberAxisServiceHandle>(),
+        ServiceWatch::of::<DrivingServiceHandle>(),
         ServiceWatch::of::<LocalOrigins>(),
     ]
 }
@@ -1943,6 +1944,7 @@ pub fn attach(
     // Shared by what reads the models lazily, on a rule's first question.
     let parsed = Arc::new(parsed);
     let axes = axes::Axes::new(parsed.clone(), unaligned.clone());
+    let driving = axioval_axiolid::driving::driving(geometry.clone());
     // Door bodies item by item, read on a door's first leaf-glazing request.
     let glazing = AxiolidLeafGlazingService::new(
         snapshots.clone(),
@@ -1968,7 +1970,8 @@ pub fn attach(
     )?
     .with_host_service(FacadeAreaServiceHandle::new(Arc::new(facade)), &snapshots)?
     .with_host_service(LeafGlazingServiceHandle::new(Arc::new(glazing)), &snapshots)?
-    .with_host_service(MemberAxisServiceHandle::new(Arc::new(axes)), &snapshots)?;
+    .with_host_service(MemberAxisServiceHandle::new(Arc::new(axes)), &snapshots)?
+    .with_host_service(driving, &snapshots)?;
     let session = match ground {
         Some(ground) => {
             session.with_host_service(TerrainServiceHandle::new(Arc::new(ground)), &snapshots)?

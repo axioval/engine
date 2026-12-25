@@ -46,6 +46,7 @@ mod distance;
 mod door_swing;
 mod door_swing_direction;
 mod drainage;
+mod drivable_targets;
 mod effective_coverage;
 mod empty_host;
 mod envelope_area;
@@ -411,6 +412,7 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register_measured(network_route::NetworkRouteMeasures))
         .and_then(|registry| registry.register_measured(grid_position::GridMeasures))
         .and_then(|registry| registry.register_measured(parallel_run::RunMeasures))
+        .and_then(|registry| registry.register_measured(drivable_targets::DrivingMeasures))
         .and_then(|registry| registry.register_measured(cover::CoverMeasures))
         .and_then(|registry| registry.register_measured(height_above::HeightMeasures))
         .and_then(|registry| registry.register_measured(facade_orientation::FacingMeasures))

@@ -20,7 +20,9 @@ use super::{
 use crate::QuantityDimension;
 
 mod clash;
+mod curves;
 mod documents;
+mod driving;
 pub(super) mod grids;
 mod materials;
 pub(super) mod network;
@@ -2456,6 +2458,8 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
     },
     searches::DISTANCE_ROWS,
     documents::DOCUMENTS,
+    driving::DRIVABLE_TARGETS,
+    curves::EDGE_CURVES,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "effective_missing",

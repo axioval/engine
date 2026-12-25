@@ -9,6 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use axioval_engine::edge_curves::{EdgeSide, edge_curves};
 use axioval_engine::{
     CorridorEndRequest, EndWall, MeasuredMember, MeasuredProvider, Measurement, MemberValue,
     NotEvaluatedReason, PlanLength, PlanSpan, PlanSpanServiceHandle, PropertyResolutionError,
@@ -26,6 +27,9 @@ use crate::wall_sides::{Nearest, Walls};
 pub(crate) struct PlanMeasures;
 
 const LENGTH: Option<QuantityDimension> = Some(QuantityDimension::Length);
+
+/// The radius standing for a straight edge, in metres.
+const STRAIGHT_RADIUS: f64 = 1.0e6;
 
 fn length(call: &MeasuredCall, key: &str) -> f64 {
     match call.argument(key) {
@@ -562,6 +566,78 @@ impl PlanMeasures {
         }
     }
 
+    /// The curves of the footprint's edges, over chords of `chord` metres.
+    fn edge_curves(
+        call: &MeasuredCall,
+        object: &ObjectId,
+        context: &RuleContext<'_>,
+    ) -> Result<Vec<MeasuredMember>, Unavailable> {
+        let number = |key: &str| match call.argument(key) {
+            Some(MeasuredArgument::Length(value) | MeasuredArgument::Number(value)) => Some(*value),
+            _ => None,
+        };
+        let chord = number("chord").ok_or_else(|| {
+            (
+                NotEvaluatedReason::InvalidDeclaration,
+                "the length of the chords is stated by `chord`".to_owned(),
+            )
+        })?;
+        let corner = number("corner").unwrap_or(45.0).to_radians();
+        let outline = spans(context)?
+            .measure_outline(object)
+            .map_err(|error| crate::recess_width::unavailable(object, &error))?;
+        let curves = edge_curves(outline.rings(), outline.within_metres(), chord, corner);
+        let total = curves.len();
+        let exact = outline.evidence().exact;
+        let origin = crate::support::local_origin(context, &object.source);
+        Ok(curves
+            .into_iter()
+            .enumerate()
+            .map(|(index, curve)| {
+                let at =
+                    |field: &str| format!("edge_curves:{object}#{}/{total}:{field}", index + 1);
+                let shown = origin.to_model(curve.at);
+                // One that may as well be straight is a radius nobody states.
+                let radius = (curve.radius.0, curve.radius.1.min(STRAIGHT_RADIUS));
+                let length = (
+                    (curve.length - 2.0 * outline.within_metres()).max(0.0),
+                    curve.length + 2.0 * outline.within_metres(),
+                );
+                MeasuredMember {
+                    certain: curve.radius.1.is_finite(),
+                    exact,
+                    fields: BTreeMap::from([
+                        (
+                            "length",
+                            MemberValue::Measured(value(length, LENGTH, exact, at("length"))),
+                        ),
+                        (
+                            "place",
+                            MemberValue::Text {
+                                text: format!("curve at ({:.3}, {:.3})", shown[0], shown[1]),
+                            },
+                        ),
+                        (
+                            "radius",
+                            MemberValue::Measured(value(radius, LENGTH, exact, at("radius"))),
+                        ),
+                        (
+                            "side",
+                            MemberValue::Text {
+                                text: match curve.side {
+                                    EdgeSide::Inner => "inner",
+                                    EdgeSide::Outer => "outer",
+                                }
+                                .to_owned(),
+                            },
+                        ),
+                    ]),
+                    evidence: vec![outline.evidence().clone()],
+                }
+            })
+            .collect())
+    }
+
     /// The recesses of the footprint, each with the first row of the
     /// `requirements` handed in whose depth range holds it and the width
     /// that row requires: `null` where no row holds it (or none is handed
@@ -888,6 +964,7 @@ impl MeasuredProvider for PlanMeasures {
     fn member_lists(&self) -> &'static [&'static str] {
         &[
             "centre_line_sides",
+            "edge_curves",
             "end_walls",
             "exit_pairs",
             "recesses",
@@ -912,6 +989,7 @@ impl MeasuredProvider for PlanMeasures {
         context: &RuleContext<'_>,
     ) -> Result<Vec<MeasuredMember>, PropertyResolutionError> {
         match call.name() {
+            "edge_curves" => Self::edge_curves(call, object, context),
             "recesses" => Self::recesses(call, object, context),
             "well_gaps" => Self::well_gaps(call, object, context),
             "centre_line_sides" => Self::centre_line_sides(call, object, context),

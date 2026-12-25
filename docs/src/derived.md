@@ -1667,7 +1667,7 @@ sites that cite a value exact:
 | `flight_*`, `landing_*`, `stair_rise`, `end_width`, `walking_line_turns` | the flight's, run's or landing's evidence is exact | rounding of derived positions |
 | `steps`, `runs`, `handrails` (members) | the flight's, runs' and landings' evidence is (handrails never are) | rounding |
 | `guard_edges` (members) | every body that may stand at the stretch, and the surface, is known exactly | what may stand there beside what surely does; undecided where only that gives a value |
-| `plan_diameter`, `well_*`, `centre_line_distance`, `recesses`, `end_walls`, `exit_pairs` | the plan-span, section or extent evidence (and for the centre line its rectangle and side distances) is exact | differences rounded outward; the centre line's walls that may lie nearer |
+| `plan_diameter`, `well_*`, `centre_line_distance`, `edge_curves`, `recesses`, `end_walls`, `exit_pairs` | the plan-span, section or extent evidence (and for the centre line its rectangle and side distances) is exact | differences rounded outward; the centre line's walls that may lie nearer |
 | `travel_distance` | walked with exact evidence | the possible exits, as `escape-route` cites them (`Cited`) |
 | `free_placements` (members) | a placement is surely found (exact witness and support by contract) | nothing; an open search's placement is never exact |
 | `distance_rows` (members) | every measurement the bounding destination's distance rests on is exact, and so is what qualified it (storeys, direct access) | the destinations that might qualify, down to zero for one unmeasured; up to infinity where no sure destination bounds it |
@@ -1846,6 +1846,7 @@ and declare their parameters and typed fields:
 | `runs` (`landing`) | a ramp's sloped runs, lowest first | `run`, `slope`, `length`, `rise`, `width`, and with `landing` `bottom_landing`, `top_landing` and their `_depth` and `_width` |
 | `handrails` (`rails`, `reach_across`, `reach_above`, `level_over`, `from`, `of`) | each rail along a flight or each run of a ramp | `run`, `left`, `right`, `height_lowest`, `height_highest`, `extension_bottom`, `extension_top`, `bottom_rise`, `top_rise`, `first_on_side`, `last_on_side`, `gap_after` |
 | `face_pieces` (`face`, `direction`, `tolerance`) | the planar or smooth pieces of a face of the body, as the vertical-extent service lists them; with `face=facing`, a piece whose facing is undecided is a possible member | `slope`, `area`, `gradient_direction` |
+| `edge_curves` (`chord`, `corner`) | the edges of a footprint that curve, each with its tightest curve to either side (below) | `side` (`inner` for the inside of a bend, `outer`), `radius`, `length` of the whole edge, `place` |
 | `recesses` (`requirements`) | the pockets between a footprint's boundary and its convex hull | `place`, `width`, `depth`, and with `requirements` the first row whose depth range holds the recess (`row`, `null` for none, undecided where the depth straddles a row's bound) and the width it requires (`required`) |
 | `wall_spacing` (every `wall-spacing` parameter under its own name) | what `wall-spacing` judges of a storey | `close`, `distance`, `apart`, `pair` (a pair surely parallel and facing); `doubt`, `spacing` (undecided, why some pair may stand closer); `cover`, `uncovered` (undecided for why it cannot be measured), `what`, `unknown`, `related` (a footprint) |
 | `well_gaps` (`members`) | each pair of consecutive spaces of a light well, ordered by their bottoms | `gap` (none below zero), `below`, `above`, `members` |
@@ -2147,6 +2148,59 @@ diameter:
 
 A bar whose axis is not known (its body is no swept disk and no extruded circle)
 is not evaluated, and leaves open the bars its body comes near.
+
+### Curves and vehicles
+
+`edge_curves;chord=<metres>` lists the edges of an object's footprint that
+curve, each with its tightest curve to either side: `side` (`inner` for the
+inside of a bend, `outer` for its outside), `radius`, the `length` of the whole
+edge and the `place`. An edge runs from corner to corner, a corner being where
+the outline turns by more than `corner` degrees (45 unless stated) at one point.
+
+The radius is read from how far the edge bulges off a chord of the stated
+length, `r = c² / 8s + s / 2`, as curves are surveyed, because a body known
+within a millimetre does not say how it curves at a point. It is an interval that
+holds the true value: with a chord of 2 m, a radius of 5 m is known within
+about 4 %, with one of 5 m within 1 %. Take the chord no longer than twice the
+least radius asked for, since a tighter bend has no lower bound. "A curved ramp
+keeps an inner radius of 5 m":
+
+```json
+{"kind": "aggregate", "function": "none",
+ "over": {"kind": "measured", "name": "edge_curves;chord=5"},
+ "value": {"kind": "and", "operands": [
+   {"kind": "compare", "operator": "equals",
+    "left": {"kind": "property", "propertySet": "axioval:member", "property": "side"},
+    "right": {"kind": "literal", "value": {"type": "string", "value": "inner"}}},
+   {"kind": "compare", "operator": "lessThan",
+    "left": {"kind": "property", "propertySet": "axioval:member", "property": "radius"},
+    "right": {"kind": "literal", "value": {"type": "quantity", "value": 5, "unit": "m"}}}]}}
+```
+
+`drivable_targets` lists every object of `to` with whether a vehicle gets there
+from the object over the surfaces `over` (`reached`) and how far it drives on the
+way found (`way_length`, not the shortest there is). The vehicle is given by its
+`length`, `width`, `wheelbase`, `front_overhang` and `turning_radius` (of the
+circle its outer front wheel runs on), and by the clear `height` it needs. It
+starts with its middle over the object, facing any way, and arrives when its
+middle lies over the target; it drives backwards only with `reversing=true`.
+
+- `reached` is true where a way is found whose whole swept area lies on the
+  surfaces and off the obstacles. The proof covers the area between the
+  positions tried, too.
+- It is false where not even a disc as wide as the vehicle gets through.
+- Everything between is not evaluated: a search that finds no way does not show
+  that there is none. A curve too tight for the vehicle but wider than it is
+  such a case.
+
+Only the obstacles named are looked at, so name everything that may stand there.
+Surfaces join where they lie within `step` (3 cm unless stated) of the same
+height; joints up to 2 cm wide are driven over. This is looked at every 25 cm
+along their edges, and the way found is followed up slopes of up to three in ten.
+A surface lying above itself, such as a spiral ramp drawn as one object, is not
+evaluated; draw each turn as its own. Spaces are driven on their lower side with
+`on=floor`. The measurements come from `DrivingServiceHandle` (see
+[Typed host services](./services.md)).
 
 ### Documents and approvals
 
@@ -3122,6 +3176,7 @@ A ruleset's `values` name expressions once ([Expressions](./expressions.md)), ev
 
 - A value may read stated, measured, classified and other derived values. Compilation orders them so each follows those it reads, and refuses one reading an undeclared value or a cycle, naming it: `value `a`: the values read one another: a → b → c → a`. It type checks each value as it would a requirement, and the types reach every expression that reads them.
 - A value reads no rule parameter: it is the ruleset's, not one rule's.
+- A value may list other objects (an aggregate, `argmin`, `argmax`, `pairs`), and answers as the same expression written into the rule does. It reads those objects' own values too, as long as no value reaches itself that way.
 - The engine evaluates each value at most once per object in a run and caches it. Classifications and groupings derived before the rules read the values as far as they are derived then; rules read the final ones.
 - A number with a unit is a quantity: exact when it is a point computed from exact reads only, otherwise a `measured` interval (a point computed from an approximation included), whose evidence is never exact. Text, enumeration values, truths, dates and date-times are themselves, and `null` is an exact absence. An interval of plain numbers is read only by expressions; anywhere else it cannot be read. A value that cannot be computed leaves its reader not evaluated with the reason.
 - Its evidence is located at `axioval:value/<name>` and cites the locators of every read it was computed from.

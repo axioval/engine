@@ -330,6 +330,12 @@ const COVERED: &[(&str, &str, &str)] = &[
         "tests/grid_position.rs",
         "a_distance_from_an_approximate_centre_is_inexact",
     ),
+    // A way found is not the shortest: its length never is exact.
+    (
+        "drivable_targets",
+        "tests/drivable_targets.rs",
+        "each_target_is_reached_not_reached_or_open_and_never_exact",
+    ),
     // Axes are stated: the service's evidence must be exact.
     (
         "parallel_runs",

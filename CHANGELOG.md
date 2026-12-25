@@ -6,6 +6,16 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Added
 
+- The member list `drivable_targets` tells what a vehicle of stated dimensions
+  gets to from an object over given surfaces, up ramps and between obstacles:
+  true where a way with a clear swept area is found, false where not even a
+  disc as wide as the vehicle gets through, otherwise not evaluated. Hosts
+  register `DrivingServiceHandle` (#597).
+- The member list `edge_curves;chord=…` measures how tightly the edges of a
+  footprint curve, on the inside and the outside of a bend, so a rule can ask
+  for the least radius of a curved ramp or lane. The radius is an interval
+  taken from the edge's bulge over a chord, so it also holds for a tessellated
+  body; other adapters answer `measure_outline` (#597).
 - Expressions compute powers and logarithms: `power(base, exponent)`, `exp`,
   `ln` and `log10`, in the tree and in the text form. Results are intervals
   that hold the exact value and are the same on every platform. A quantity is
@@ -70,6 +80,14 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- A value of the ruleset (`values`) may list other objects: an aggregate,
+  `argmin`, `argmax` or `pairs` in one is evaluated wherever the value is read,
+  as the same expression inline is. The ruleset loaded, but every object reading
+  such a value was not evaluated (#609).
+- Measuring a stair flight in several pieces over a finely meshed floor no
+  longer grows until memory runs out: what the floor leaves open of a tread was
+  cut again along every floor triangle, also those beside it. This concerns every
+  value and capability that reads a flight, `handrails` among them (#610).
 - `axioval:derived.adjacent-across` reads a straight wall whose thickness
   changes along it (a pier, a niche, a lining): each side has one face per
   stretch, and a space's overlaps with the faces of a side add up. Such a wall

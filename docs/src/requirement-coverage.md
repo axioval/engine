@@ -1,6 +1,6 @@
 # Requirement coverage
 
-Which requirements can a rule check, and which building blocks are missing? This
+Which requirements can a rule check, and which building blocks were missing? This
 study maps 260 requirements from building codes, standards and information
 requirements to the blocks rules are composed of: measured values and lists,
 relations, selectors, expression operators and the built-in capabilities.
@@ -22,36 +22,27 @@ sample to find gaps with, not a rule set:
 
 ## Result
 
-| Field | Requirements | Covered before | Covered since #586 | Gap | Outside the model | Judgement |
-|---|---:|---:|---:|---:|---:|---:|
-| Access and use | 16 | 13 | 2 | 0 | 1 | 0 |
-| Accessibility | 22 | 21 | 0 | 0 | 1 | 0 |
-| Stairs and doors | 13 | 13 | 0 | 0 | 0 | 0 |
-| Fire safety | 40 | 32 | 4 | 2 | 2 | 0 |
-| Workplaces | 14 | 13 | 0 | 0 | 1 | 0 |
-| Areas | 8 | 7 | 1 | 0 | 0 | 0 |
-| Parking | 8 | 6 | 0 | 2 | 0 | 0 |
-| Planning law | 17 | 13 | 1 | 2 | 1 | 0 |
-| Roof and envelope | 22 | 15 | 3 | 0 | 4 | 0 |
-| Building services | 32 | 23 | 8 | 1 | 0 | 0 |
-| Structure and civil works | 31 | 26 | 2 | 2 | 1 | 0 |
-| Information | 31 | 21 | 4 | 6 | 0 | 0 |
-| Judgement | 6 | 0 | 0 | 0 | 0 | 6 |
-| **All** | 260 | 203 | 25 | 15 | 11 | 6 |
+| Field | Requirements | Covered before | Covered since #586 | Outside the model | Judgement |
+|---|---:|---:|---:|---:|---:|
+| Access and use | 16 | 13 | 2 | 1 | 0 |
+| Accessibility | 22 | 21 | 0 | 1 | 0 |
+| Stairs and doors | 13 | 13 | 0 | 0 | 0 |
+| Fire safety | 40 | 32 | 6 | 2 | 0 |
+| Workplaces | 14 | 13 | 0 | 1 | 0 |
+| Areas | 8 | 7 | 1 | 0 | 0 |
+| Parking | 8 | 6 | 2 | 0 | 0 |
+| Planning law | 17 | 13 | 3 | 1 | 0 |
+| Roof and envelope | 22 | 15 | 3 | 4 | 0 |
+| Building services | 32 | 23 | 9 | 0 | 0 |
+| Structure and civil works | 31 | 26 | 4 | 1 | 0 |
+| Information | 31 | 21 | 10 | 0 | 0 |
+| Judgement | 6 | 0 | 0 | 0 | 6 |
+| **All** | 260 | 203 | 40 | 11 | 6 |
 
-Of the 243 requirements a model can answer, 228 (93 %) can be composed, 25 of
-them only with the blocks added in #587 to #593.
-
-## Gaps
-
-| Missing block | Requirements it holds back | Issue |
-|---|---:|---|
-| Curvature of ways, and whether a vehicle can follow them | 5 | [#597](https://github.com/axioval/engine/issues/597) |
-| Values of a georeference, and elevations above its vertical datum | 4 | [#598](https://github.com/axioval/engine/issues/598) |
-| View definition, units, size and author of a source file | 3 | [#599](https://github.com/axioval/engine/issues/599) |
-| Surface colour as a property | 1 | [#600](https://github.com/axioval/engine/issues/600) |
-| How far parallel members run side by side | 1 | [#601](https://github.com/axioval/engine/issues/601) |
-| Dates of tasks | 1 | [#602](https://github.com/axioval/engine/issues/602) |
+All 243 requirements of the sample that a model can answer can be composed, 40
+of them only with the blocks added in #587 to #593 and #597 to #602. The first
+pass left 15 open, and those six issues closed them. That says the sample
+finds no further gap, not that there is none.
 
 ## Requirements
 
@@ -144,10 +135,10 @@ value, a list or a capability.
 | State building codes | Facades meeting in an inner corner have closed parts near it | covered | `angle_to`, `distance` |
 | State building codes | Buildings keep 5 m apart on one plot | covered | `distance` |
 | Fire brigade areas guideline | Access ways are 3 m wide and 3.50 m high | covered | `clear_width`, `headroom` |
-| Fire brigade areas guideline | Curves of access ways suit the outer radius of the engine | gap [#597](https://github.com/axioval/engine/issues/597) |  |
+| Fire brigade areas guideline | Curves of access ways suit the outer radius of the engine | covered since [#597](https://github.com/axioval/engine/issues/597) | `edge_curves`, `drivable_targets` |
 | Fire brigade areas guideline | Set-up areas lie 3 to 9 m from the wall | covered | `distance` |
 | Fire brigade areas guideline | Set-up areas slope at most 5 percent | covered | `slope` |
-| Fire brigade areas guideline | Ramps of access ways keep 8 m from curves | gap [#597](https://github.com/axioval/engine/issues/597) |  |
+| Fire brigade areas guideline | Ramps of access ways keep 8 m from curves | covered since [#597](https://github.com/axioval/engine/issues/597) | `edge_curves`, `distance`, where the curves are objects of their own |
 | Assembly places guideline | Escape widths of 1.20 m for each 200 people | covered | `escape-route`, `@ceil` |
 | Assembly places guideline | At most 10 seats lie between two aisles | covered | `parallel_pairs`, `object-count` |
 | High-rise guideline | Fire brigade lifts lie at most 50 m from every point | covered | `travel_distance` |
@@ -208,10 +199,10 @@ value, a list or a capability.
 | Garage regulation | Bays are 2.50 m wide, wider beside a wall | covered | `parking-bay`, `obstructed_end_spaces` |
 | Garage regulation | Aisles suit the angle and width of the bays | covered | `parking-bay`, `zone_checks` |
 | Garage regulation | Ramps slope at most 15 percent | covered | `ramp-geometry` |
-| Garage regulation | Curved ramps keep an inner radius of 5 m | gap [#597](https://github.com/axioval/engine/issues/597) |  |
+| Garage regulation | Curved ramps keep an inner radius of 5 m | covered since [#597](https://github.com/axioval/engine/issues/597) | `edge_curves` |
 | Garage regulation | The clear height is 2 m | covered | `headroom`, `clear_height` |
 | Garage regulation | Flat stretches lie before steep ramps | covered | `runs`, `@pairs` |
-| EAR | Cars can turn into every bay | gap [#597](https://github.com/axioval/engine/issues/597) |  |
+| EAR | Cars can turn into every bay | covered since [#597](https://github.com/axioval/engine/issues/597) | `drivable_targets` |
 | Municipal statutes | Parking spaces by floor area and use | covered | `relative-count`, `@ceil`, `@lookup` |
 
 ### Planning law
@@ -228,12 +219,12 @@ value, a list or a capability.
 | Zoning plan | Buildings stay within the building line | covered | `zone_outside_area` |
 | Zoning plan | Buildings stand on the building line | covered | `zone_distance` |
 | Zoning plan | Eaves and ridge height above the reference point | covered | `above_terrain`, `roof_features` |
-| Zoning plan | Eaves height as an absolute height above sea level | gap [#598](https://github.com/axioval/engine/issues/598) |  |
+| Zoning plan | Eaves height as an absolute height above sea level | covered since [#598](https://github.com/axioval/engine/issues/598) | `elevation_above_datum` |
 | Zoning plan | Roof pitch between stated bounds | covered | `slope`, `zone_angle` |
 | Zoning plan | The ridge runs as drawn | covered | `zone_angle`, `bearing` |
 | Zoning plan | Flat roofs are planted | covered | `slope`, `property-value` |
 | Zoning plan | Trees to be kept lie clear of the pit | covered | `zone_distance` |
-| Flood protection | Floors lie above the flood level stated above sea level | gap [#598](https://github.com/axioval/engine/issues/598) |  |
+| Flood protection | Floors lie above the flood level stated above sea level | covered since [#598](https://github.com/axioval/engine/issues/598) | `elevation_above_datum` |
 | Neighbour law | Shadows of the building on neighbours stay below stated hours | outside the model |  |
 
 ### Roof and envelope
@@ -278,7 +269,7 @@ value, a list or a capability.
 | DIN EN 12056-2 | The flow of a pipe follows from its slope and diameter | covered since [#587](https://github.com/axioval/engine/issues/587) | `@power`, `fall_in_flow` |
 | DIN EN 12056-2 | Every fixture reaches a stack | covered | `@aggregate` |
 | DIN 1986-100 | Cleaning openings lie at stated intervals | covered since [#592](https://github.com/axioval/engine/issues/592) | `network_length` |
-| DIN 1986-100 | Fixtures below the backflow level are protected | gap [#598](https://github.com/axioval/engine/issues/598) |  |
+| DIN 1986-100 | Fixtures below the backflow level are protected | covered since [#598](https://github.com/axioval/engine/issues/598) | `elevation_above_datum` |
 | DIN 1946-6 | Extract air for bathrooms and kitchens | covered | `related-count`, `property-value` |
 | DIN EN 16798-3 | Air speed in a duct stays below a limit | covered | `section_area`, `property-comparison` |
 | VDI 6022 | Intakes keep 3 m above the ground | covered | `above_terrain` |
@@ -308,7 +299,7 @@ value, a list or a capability.
 | DIN EN 1992-1-1 | Bars keep their spacing | covered | `line_spacing` |
 | DIN EN 1992-1-1 | Reinforcement ratio lies between bounds | covered | `volume`, `area-ratio` |
 | DIN EN 1992-1-1 | Slab depth for its span | covered | `thickness`, `distance` |
-| DIN EN 1992-1-1 | Bars overlap by the lap length | gap [#601](https://github.com/axioval/engine/issues/601) |  |
+| DIN EN 1992-1-1 | Bars overlap by the lap length | covered since [#601](https://github.com/axioval/engine/issues/601) | `parallel_runs`, `@lookup` |
 | DIN EN 1993-1-1 | Sections come from the agreed list | covered | `allowed-profile` |
 | DIN EN 1993-1-8 | Bolts keep edge distances | covered | `distance` |
 | DIN EN 1996-1-1 | Masonry walls have a least thickness | covered | `thickness` |
@@ -326,7 +317,7 @@ value, a list or a capability.
 | RAL | Crests and sags keep their radii | covered | `alignment_vertical_radius` |
 | RAL | Stopping sight distance is available | covered | `available_sight_distance` |
 | RAL | Superelevation changes slowly enough | covered | `rate_along`, `cross_fall` |
-| RASt | Junctions leave lorries room to turn | gap [#597](https://github.com/axioval/engine/issues/597) |  |
+| RASt | Junctions leave lorries room to turn | covered since [#597](https://github.com/axioval/engine/issues/597) | `drivable_targets` |
 | RASt | Footways are 2.50 m wide | covered | `clear_width`, `station_section_thickness` |
 | ZTV-ING | Decks fall towards the drains | covered | `cross_fall`, `undrained_area` |
 | RE-ING | Clearance profile below a bridge is free | covered | `envelope_intrusions`, `height_above_gradient` |
@@ -345,11 +336,11 @@ value, a list or a capability.
 | DIN EN ISO 7817-1 | Properties by phase of the project | covered | `property-requirements`, `@lookup` |
 | VDI 2552 | Elements carry a classification | covered | `classification` |
 | DIN 276 | Elements carry a cost group that fits their kind | covered | `classification`, `selector-conformance` |
-| Exchange requirements | The project uses the agreed length unit | gap [#599](https://github.com/axioval/engine/issues/599) |  |
-| Exchange requirements | The file follows the agreed view definition | gap [#599](https://github.com/axioval/engine/issues/599) |  |
+| Exchange requirements | The project uses the agreed length unit | covered since [#599](https://github.com/axioval/engine/issues/599) | `@source` |
+| Exchange requirements | The file follows the agreed view definition | covered since [#599](https://github.com/axioval/engine/issues/599) | `@source` |
 | Exchange requirements | The schema version is as agreed | covered | `@source` |
-| Exchange requirements | The file stays below a size | gap [#599](https://github.com/axioval/engine/issues/599) |  |
-| Exchange requirements | The coordinate reference system is EPSG:25832 | gap [#598](https://github.com/axioval/engine/issues/598) |  |
+| Exchange requirements | The file stays below a size | covered since [#599](https://github.com/axioval/engine/issues/599) | `@source` |
+| Exchange requirements | The coordinate reference system is EPSG:25832 | covered since [#598](https://github.com/axioval/engine/issues/598) | `@source` |
 | Exchange requirements | All models share one origin | covered | `coordinate-consistency` |
 | Exchange requirements | Elements are assigned to their storey | covered | `related-count`, `bottom_above_level` |
 | Exchange requirements | Storeys are named and ordered | covered | `name-sequence`, `level-spacing` |
@@ -358,7 +349,7 @@ value, a list or a capability.
 | Exchange requirements | Spaces fill the storey without overlap | covered | `space-validation`, `unallocated_share` |
 | Exchange requirements | No element is there twice | covered | `clash`, `duplicate_count` |
 | Exchange requirements | Elements lie on the agreed layers | covered | `property-value` |
-| Exchange requirements | Disciplines have their agreed colours | gap [#600](https://github.com/axioval/engine/issues/600) |  |
+| Exchange requirements | Disciplines have their agreed colours | covered since [#600](https://github.com/axioval/engine/issues/600) | `property-value` |
 | Exchange requirements | Walls end at each storey | covered | `bottom_above_level`, `level_height` |
 | Exchange requirements | No proxies are used | covered | `object-count` |
 | Exchange requirements | Bodies are swept solids where possible | covered | `property-value` |
@@ -370,7 +361,7 @@ value, a list or a capability.
 | Handover | Warranties run at least five years | covered since [#589](https://github.com/axioval/engine/issues/589) | `@addMonths`, `@daysBetween` |
 | Handover | Serial numbers are stated and unique | covered | `property-required`, `unique-value` |
 | Scheduling | Every element belongs to a task | covered | `related-count` |
-| Scheduling | Tasks start and end within the milestones | gap [#602](https://github.com/axioval/engine/issues/602) |  |
+| Scheduling | Tasks start and end within the milestones | covered since [#602](https://github.com/axioval/engine/issues/602) | `@compare` |
 
 ### Judgement
 

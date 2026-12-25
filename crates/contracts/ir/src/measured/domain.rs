@@ -469,6 +469,8 @@ const DOMAINS: &[(MeasuredDomain, &[&str])] = &[
             "distance_rows",
             "distance_to_feature",
             "drainage_path",
+            "drivable_targets",
+            "edge_curves",
             "effect_covered_area",
             "effect_covered_share",
             "escape_verdicts",

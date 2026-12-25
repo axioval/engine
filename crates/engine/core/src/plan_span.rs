@@ -545,6 +545,71 @@ impl PlanRecesses {
     }
 }
 
+/// The outline of one object's footprint.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlanOutline {
+    object: ObjectId,
+    rings: Vec<Vec<[f64; 2]>>,
+    within: f64,
+    evidence: Evidence,
+}
+
+impl PlanOutline {
+    /// The outline of `object`: closed rings in world metres, each running
+    /// with the footprint on its left, no point of the true outline farther
+    /// from them than `within` metres, nor of them from it. A ring of fewer
+    /// than three points, a coordinate that is not finite and a negative
+    /// bound are refused.
+    pub fn try_new(
+        object: ObjectId,
+        rings: Vec<Vec<[f64; 2]>>,
+        within: f64,
+        evidence: Evidence,
+    ) -> Result<Self, PlanSpanError> {
+        if evidence.locator.trim().is_empty() {
+            return Err(PlanSpanError::InexactEvidence);
+        }
+        if !within.is_finite()
+            || within < 0.0
+            || rings
+                .iter()
+                .any(|ring| ring.len() < 3 || ring.iter().flatten().any(|value| !value.is_finite()))
+        {
+            return Err(PlanSpanError::InvalidMeasurement);
+        }
+        Ok(Self {
+            object,
+            rings,
+            within,
+            evidence,
+        })
+    }
+
+    /// The object whose footprint it bounds.
+    #[must_use]
+    pub fn object(&self) -> &ObjectId {
+        &self.object
+    }
+
+    /// The rings, outer ones counter-clockwise, holes clockwise.
+    #[must_use]
+    pub fn rings(&self) -> &[Vec<[f64; 2]>] {
+        &self.rings
+    }
+
+    /// How far the rings and the true outline lie apart at most, in metres.
+    #[must_use]
+    pub fn within_metres(&self) -> f64 {
+        self.within
+    }
+
+    /// Reviewable provenance of the measurement.
+    #[must_use]
+    pub fn evidence(&self) -> &Evidence {
+        &self.evidence
+    }
+}
+
 /// The plan section several objects share: the intersection of their
 /// footprints, such as the clear shaft of spaces stacked into a light well.
 #[derive(Clone, Debug, PartialEq)]
@@ -690,6 +755,15 @@ pub trait PlanSpanService: Send + Sync + 'static {
             object
         )))
     }
+    /// The outline of `object`'s footprint. A service that does not trace
+    /// footprints refuses by default.
+    // gate: measures length
+    fn measure_outline(&self, object: &ObjectId) -> Result<PlanOutline, PlanSpanError> {
+        Err(PlanSpanError::Unavailable(message!(
+            "this plan-span service does not trace the outline of {object}",
+            object
+        )))
+    }
     /// The plan section `objects` share: the intersection of their
     /// footprints, its area and its minimum-area rectangle. A service that
     /// does not intersect footprints refuses by default.
@@ -821,6 +895,23 @@ impl PlanSpanServiceHandle {
         Ok(recesses)
     }
 
+    /// The outline of `object`'s footprint; one naming another object is
+    /// refused.
+    pub fn measure_outline(&self, object: &ObjectId) -> Result<PlanOutline, PlanSpanError> {
+        let outline =
+            crate::revision::kept(("plan-span", "outline"), self.0.content(), object, || {
+                self.0.measure_outline(object)
+            })?;
+        if outline.object() != object {
+            return Err(PlanSpanError::Unavailable(message!(
+                "the outline of {object_2} was returned for {object}",
+                object_2 = outline.object(),
+                object
+            )));
+        }
+        Ok(outline)
+    }
+
     /// The section `objects` share. No object is refused, and so is a
     /// section naming other objects than those asked for.
     pub fn measure_section(&self, objects: &[ObjectId]) -> Result<PlanSection, PlanSpanError> {
@@ -882,6 +973,7 @@ crate::renamed::named! {
     struct PlanCentre { object, point, radius, placement, evidence }
     struct PlanLength { lower, upper, evidence }
     struct PlanRecess { mouth, width, depth }
+    struct PlanOutline { object, rings, within, evidence }
     struct PlanRecesses { object, recesses, evidence }
     struct PlanRectangle { object, centre, centre_radius, axes, axis_error, half_extents, orientation, evidence }
     struct PlanSection { objects, area, sides, evidence }

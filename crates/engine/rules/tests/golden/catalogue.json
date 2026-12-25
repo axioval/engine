@@ -105404,6 +105404,538 @@
       "available": true
     },
     {
+      "name": "drivable_targets",
+      "parameters": [
+        {
+          "key": "to",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "What the vehicle is to reach: source kinds, or `@` a selector parameter of the rule. It is reached when the middle of the vehicle comes to lie over it."
+            },
+            {
+              "language": "de",
+              "text": "Was das Fahrzeug erreichen soll: Quellarten oder mit `@` ein Selektorparameter der Regel. Es gilt als erreicht, wenn die Mitte des Fahrzeugs darüber zu liegen kommt."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "over",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The surfaces it drives on, named the same way: slabs, ramps, roads or spaces."
+            },
+            {
+              "language": "de",
+              "text": "Die Flächen, auf denen es fährt, ebenso benannt: Decken, Rampen, Fahrbahnen oder Räume."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "obstacles",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "What stands in its way, named the same way. Only what is named here is looked at."
+            },
+            {
+              "language": "de",
+              "text": "Was ihm im Weg steht, ebenso benannt. Nur das hier Genannte wird betrachtet."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "length",
+          "kind": {
+            "type": "length",
+            "minimum": 0.1
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The length of the vehicle, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Die Länge des Fahrzeugs in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "width",
+          "kind": {
+            "type": "length",
+            "minimum": 0.1
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "Its width, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Seine Breite in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "wheelbase",
+          "kind": {
+            "type": "length",
+            "minimum": 0.1
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The distance between its axles, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Der Abstand seiner Achsen in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "front_overhang",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "How far it reaches past its front axle, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit es über die Vorderachse hinausragt, in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "turning_radius",
+          "kind": {
+            "type": "length",
+            "minimum": 0.1
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The radius of the least circle its outer front wheel runs on, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Der Radius des kleinsten Kreises in Metern, auf dem sein äußeres Vorderrad läuft."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "height",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The height it needs clear above the surface, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Die lichte Höhe in Metern, die es über der Fläche braucht."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "step",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0.03",
+          "help": [
+            {
+              "language": "en",
+              "text": "The highest step it drives over, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Die höchste Stufe in Metern, über die es fährt."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "on",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "top",
+              "floor"
+            ]
+          },
+          "required": false,
+          "default": "top",
+          "help": [
+            {
+              "language": "en",
+              "text": "Which side of the surfaces is driven on: `top` of a slab or ramp, `floor` for the lower side of a space."
+            },
+            {
+              "language": "de",
+              "text": "Welche Seite der Flächen befahren wird: `top` bei Decke oder Rampe, `floor` für die Unterseite eines Raums."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "reversing",
+          "kind": {
+            "type": "truth"
+          },
+          "required": false,
+          "default": "false",
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether it may also drive backwards."
+            },
+            {
+              "language": "de",
+              "text": "Ob es auch rückwärts fahren darf."
+            }
+          ],
+          "references": "boolean"
+        }
+      ],
+      "services": [
+        "driving",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "no way was found for the vehicle, though nothing shows that there is none",
+        "the object or a surface has no measured body"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Drivable targets"
+        },
+        {
+          "language": "de",
+          "text": "Anfahrbare Ziele"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Every target with whether the vehicle gets there from the object over the surfaces, its middle starting over the object, facing any way. It does where a way is found whose whole swept area lies on the surfaces and clear of the obstacles, and does not where not even a disc as wide as the vehicle gets through; everything between is not evaluated."
+        },
+        {
+          "language": "de",
+          "text": "Jedes Ziel mit der Angabe, ob das Fahrzeug vom Objekt aus über die Flächen dorthin gelangt; seine Mitte beginnt über dem Objekt, die Richtung ist beliebig. Es gelangt dorthin, wo ein Weg gefunden wird, dessen ganze überstrichene Fläche auf den Flächen und frei von Hindernissen liegt, und nicht dorthin, wo nicht einmal eine Scheibe von der Breite des Fahrzeugs hindurchpasst; alles dazwischen wird nicht ausgewertet."
+        }
+      ],
+      "fields": [
+        {
+          "name": "target",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Target"
+            },
+            {
+              "language": "de",
+              "text": "Ziel"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The target."
+            },
+            {
+              "language": "de",
+              "text": "Das Ziel."
+            }
+          ]
+        },
+        {
+          "name": "reached",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Reached"
+            },
+            {
+              "language": "de",
+              "text": "Erreicht"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether the vehicle gets there."
+            },
+            {
+              "language": "de",
+              "text": "Ob das Fahrzeug dorthin gelangt."
+            }
+          ]
+        },
+        {
+          "name": "way_length",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Length of the way"
+            },
+            {
+              "language": "de",
+              "text": "Länge des Wegs"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How far it drives along the way found, not the shortest there is; `null` where none was found."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit es auf dem gefundenen Weg fährt, nicht dem kürzesten möglichen; `null`, wo keiner gefunden wurde."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "available": true
+    },
+    {
+      "name": "edge_curves",
+      "parameters": [
+        {
+          "key": "chord",
+          "kind": {
+            "type": "length",
+            "minimum": 0.01
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The length of the chord the edge's bulge is measured over, in metres. Take it no longer than twice the least radius asked for: a tighter bend is not told apart."
+            },
+            {
+              "language": "de",
+              "text": "Die Länge der Sehne in Metern, über der die Wölbung des Rands gemessen wird. Sie sollte höchstens das Doppelte des verlangten Mindestradius sein: engere Bögen werden nicht unterschieden."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "corner",
+          "kind": {
+            "type": "angle",
+            "below": 180.0
+          },
+          "required": false,
+          "default": "45",
+          "help": [
+            {
+              "language": "en",
+              "text": "The outline turning by more than this at one point is a corner, where one edge ends and the next begins, in degrees."
+            },
+            {
+              "language": "de",
+              "text": "Knickt der Umriss an einem Punkt um mehr als diesen Winkel in Grad ab, ist das eine Ecke, an der ein Rand endet und der nächste beginnt."
+            }
+          ],
+          "references": "angle"
+        }
+      ],
+      "services": [
+        "plan-span"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the plan-span service does not trace the outline"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Edge curves"
+        },
+        {
+          "language": "de",
+          "text": "Randbögen"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The curves of the edges of the object's footprint, as of a ramp or a lane: for each edge between two corners its tightest curve to either side. The radius is that of the arc bulging as far off a chord of `chord` metres as the edge does where it does so most, an interval that holds the true one. A straight edge has no member; one known too coarsely to tell is a possible member with a large radius."
+        },
+        {
+          "language": "de",
+          "text": "Die Bögen der Ränder des Grundrisses, etwa einer Rampe oder Fahrspur: für jeden Rand zwischen zwei Ecken sein engster Bogen nach jeder Seite. Der Radius ist der des Kreisbogens, der sich über einer Sehne von `chord` Metern so weit wölbt wie der Rand an seiner stärksten Stelle, ein Intervall, das den wahren Wert enthält. Ein gerader Rand hat kein Element; einer, der dafür zu grob bekannt ist, ist ein mögliches Element mit großem Radius."
+        }
+      ],
+      "fields": [
+        {
+          "name": "side",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Side"
+            },
+            {
+              "language": "de",
+              "text": "Seite"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "`inner` for the inside of a bend, `outer` for its outside."
+            },
+            {
+              "language": "de",
+              "text": "`inner` für die Innenseite einer Kurve, `outer` für ihre Außenseite."
+            }
+          ]
+        },
+        {
+          "name": "radius",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Radius"
+            },
+            {
+              "language": "de",
+              "text": "Radius"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The least radius of the curve; a million metres stands for a straight edge."
+            },
+            {
+              "language": "de",
+              "text": "Der kleinste Radius des Bogens; eine Million Meter steht für einen geraden Rand."
+            }
+          ]
+        },
+        {
+          "name": "length",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Edge length"
+            },
+            {
+              "language": "de",
+              "text": "Randlänge"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The length of the whole edge from corner to corner."
+            },
+            {
+              "language": "de",
+              "text": "Die Länge des ganzen Rands von Ecke zu Ecke."
+            }
+          ]
+        },
+        {
+          "name": "place",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Place"
+            },
+            {
+              "language": "de",
+              "text": "Lage"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Where the edge curves most tightly: `curve at (x, y)`, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Wo der Rand am engsten gebogen ist: `curve at (x, y)`, in Metern."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "available": true
+    },
+    {
       "name": "effective_missing",
       "parameters": [
         {

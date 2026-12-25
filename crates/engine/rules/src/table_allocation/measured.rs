@@ -191,7 +191,7 @@ fn item(allocated: Allocated) -> MeasuredMember {
     MeasuredMember {
         certain: true,
         exact: exact(&evidence),
-        fields,
+        fields: fields.into(),
         evidence,
     }
 }

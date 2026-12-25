@@ -10,8 +10,8 @@ use std::collections::BTreeMap;
 
 use axioval_engine::template::scope_stand_in;
 use axioval_engine::{
-    MeasuredMember, MeasuredProvider, Measurement, MemberValue, PropertyResolutionError,
-    RuleContext,
+    MeasuredMember, MeasuredProvider, Measurement, MemberFields, MemberValue,
+    PropertyResolutionError, RuleContext,
 };
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall, MeasuredSelection};
 use axioval_ir::{Evidence, Object, ObjectId, Scope};
@@ -126,7 +126,7 @@ fn verdicts(
             MeasuredMember {
                 certain: true,
                 exact: evidence.iter().all(|evidence| evidence.exact),
-                fields: BTreeMap::from([
+                fields: MemberFields::from([
                     ("at", at(&found.scope)),
                     (
                         "met",
@@ -170,7 +170,7 @@ fn verdicts(
             MeasuredMember {
                 certain: true,
                 exact: true,
-                fields,
+                fields: fields.into(),
                 evidence: Vec::new(),
             },
         ));

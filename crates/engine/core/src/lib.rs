@@ -1362,7 +1362,7 @@ pub use measured::faces::FacePieceMeasures;
 pub use measured::layers::MaterialLayerMeasures;
 pub use measured::provider::{
     ArgumentsKey, Citation, MeasuredMember, MeasuredMemo, MeasuredProvider, Measurement,
-    MemberValue, measured_members, measured_members_bound, measured_members_cited,
+    MemberFields, MemberValue, measured_members, measured_members_bound, measured_members_cited,
 };
 pub use measured::{BoundRead, MeasuredRead, MeasuredValues, PreparedRead, measured_value};
 pub use memory::MemoryBudget;

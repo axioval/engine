@@ -17,11 +17,10 @@
 //! undecided, and so are `first`, `last` and the end gaps where the end
 //! member is not surely the end one.
 
-use std::collections::BTreeMap;
-
 use axioval_engine::{
-    DirectionalExtent, MeasuredMember, MeasuredProvider, Measurement, MemberValue, MetricDirection,
-    NotEvaluatedReason, PropertyResolutionError, RuleContext, VerticalExtentServiceHandle,
+    DirectionalExtent, MeasuredMember, MeasuredProvider, Measurement, MemberFields, MemberValue,
+    MetricDirection, NotEvaluatedReason, PropertyResolutionError, RuleContext,
+    VerticalExtentServiceHandle,
 };
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
 use axioval_ir::{Evidence, ObjectId, QuantityDimension};
@@ -295,7 +294,7 @@ fn items(
                 )
                 .chain(std::iter::once(line.evidence.clone()))
                 .collect(),
-            fields: BTreeMap::from([
+            fields: MemberFields::from([
                 (
                     "member",
                     MemberValue::Objects {

@@ -241,19 +241,19 @@ impl PlacementMeasures {
                     (Ok(placed), Some(host)) => MeasuredMember {
                         certain: true,
                         exact: placed.evidence.iter().all(|evidence| evidence.exact),
-                        fields: judge.fields(host, placed),
+                        fields: judge.fields(host, placed).into(),
                         evidence: Vec::new(),
                     },
                     (Err((_, why)), _) => MeasuredMember {
                         certain: true,
                         exact: false,
-                        fields: undecided(why),
+                        fields: undecided(why).into(),
                         evidence: Vec::new(),
                     },
                     (Ok(_), None) => MeasuredMember {
                         certain: true,
                         exact: false,
-                        fields: undecided("its host was not read"),
+                        fields: undecided("its host was not read").into(),
                         evidence: Vec::new(),
                     },
                 }

@@ -11,9 +11,9 @@ use std::sync::Arc;
 
 use axioval_engine::edge_curves::{EdgeSide, edge_curves};
 use axioval_engine::{
-    CorridorEndRequest, EndWall, MeasuredMember, MeasuredProvider, Measurement, MemberValue,
-    NotEvaluatedReason, PlanLength, PlanSpan, PlanSpanServiceHandle, PropertyResolutionError,
-    RectangleSide, RuleContext,
+    CorridorEndRequest, EndWall, MeasuredMember, MeasuredProvider, Measurement, MemberFields,
+    MemberValue, NotEvaluatedReason, PlanLength, PlanSpan, PlanSpanServiceHandle,
+    PropertyResolutionError, RectangleSide, RuleContext,
 };
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
 use axioval_ir::{Object, ObjectId, QuantityDimension};
@@ -346,7 +346,7 @@ impl PlanMeasures {
                 MeasuredMember {
                     certain: true,
                     exact,
-                    fields: BTreeMap::from([
+                    fields: MemberFields::from([
                         ("label", MemberValue::Text { text: label }),
                         ("distance", distance),
                         ("lower", lower),
@@ -388,7 +388,7 @@ impl PlanMeasures {
                 MeasuredMember {
                     certain: true,
                     exact: stack_exact,
-                    fields: BTreeMap::from([
+                    fields: MemberFields::from([
                         (
                             "gap",
                             MemberValue::Measured(value(
@@ -524,7 +524,7 @@ impl PlanMeasures {
             exact: extents_exact
                 && section.evidence().exact
                 && section.width().is_none_or(|width| width.evidence().exact),
-            fields: BTreeMap::from([
+            fields: MemberFields::from([
                 (
                     "count",
                     MemberValue::Measured(value((count, count), None, true, at("count"))),
@@ -606,7 +606,7 @@ impl PlanMeasures {
                 MeasuredMember {
                     certain: curve.radius.1.is_finite(),
                     exact,
-                    fields: BTreeMap::from([
+                    fields: MemberFields::from([
                         (
                             "length",
                             MemberValue::Measured(value(length, LENGTH, exact, at("length"))),
@@ -708,7 +708,7 @@ impl PlanMeasures {
                     // One no deeper than it is known within may be none.
                     certain: depth.lower_metres() > 0.0,
                     exact,
-                    fields: BTreeMap::from([
+                    fields: MemberFields::from([
                         (
                             "place",
                             MemberValue::Text {
@@ -777,7 +777,7 @@ impl PlanMeasures {
                 members.push(MeasuredMember {
                     certain: true,
                     exact: ends.evidence().exact,
-                    fields,
+                    fields: fields.into(),
                     evidence: Vec::new(),
                 });
             }
@@ -831,7 +831,7 @@ impl PlanMeasures {
                 MeasuredMember {
                     certain: true,
                     exact,
-                    fields: BTreeMap::from([("separation", separation)]),
+                    fields: MemberFields::from([("separation", separation)]),
                     evidence: Vec::new(),
                 }
             })

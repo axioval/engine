@@ -255,7 +255,7 @@ fn pair(
             return Ok(Some(MeasuredMember {
                 certain: true,
                 exact: evidence.iter().all(|cited| cited.exact),
-                fields,
+                fields: fields.into(),
                 evidence,
             }));
         }
@@ -315,7 +315,7 @@ fn pair(
     Ok(Some(MeasuredMember {
         certain: true,
         exact: evidence.iter().all(|cited| cited.exact),
-        fields,
+        fields: fields.into(),
         evidence,
     }))
 }

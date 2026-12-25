@@ -1,13 +1,11 @@
 //! What a vehicle gets to from an object: the member list
 //! `drivable_targets` (#597).
 
-use std::collections::BTreeMap;
-
 use axioval_engine::vehicle_path::Vehicle;
 use axioval_engine::{
     Drive, DrivenSide, DrivingOutcome, DrivingRequest, DrivingServiceHandle, MeasuredMember,
-    MeasuredProvider, Measurement, MemberValue, NotEvaluatedReason, PropertyResolutionError,
-    RuleContext,
+    MeasuredProvider, Measurement, MemberFields, MemberValue, NotEvaluatedReason,
+    PropertyResolutionError, RuleContext,
 };
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall, MeasuredSelection};
 use axioval_ir::{ObjectId, QuantityDimension};
@@ -139,7 +137,7 @@ fn member(object: &ObjectId, drive: Drive, certain: bool) -> MeasuredMember {
     MeasuredMember {
         certain,
         exact: false,
-        fields: BTreeMap::from([
+        fields: MemberFields::from([
             ("reached", reached),
             (
                 "target",

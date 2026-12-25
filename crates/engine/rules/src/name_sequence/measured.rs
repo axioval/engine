@@ -9,12 +9,10 @@
 //! interrupt it, as the capability read it; the template judges each
 //! number against what is expected.
 
-use std::collections::BTreeMap;
-
 use std::sync::Arc;
 
 use axioval_engine::{
-    MeasuredMember, MeasuredMemo, MeasuredProvider, Measurement, MemberValue,
+    MeasuredMember, MeasuredMemo, MeasuredProvider, Measurement, MemberFields, MemberValue,
     PropertyResolutionError, RuleContext,
 };
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall, SelectionIdentity};
@@ -136,7 +134,7 @@ fn items(
             certain: true,
             exact: exact(&evidence),
             evidence: Vec::new(),
-            fields: BTreeMap::from([
+            fields: MemberFields::from([
                 (
                     "member",
                     MemberValue::Objects {

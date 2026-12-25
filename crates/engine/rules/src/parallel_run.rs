@@ -7,13 +7,13 @@
 //! undecided member naming why, unless the boxes of the two bodies lie
 //! farther apart than the distance asked.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use axioval_engine::{
     MeasuredMember, MeasuredMemo, MeasuredProvider, Measurement, MemberAxes,
-    MemberAxisServiceHandle, MemberValue, NotEvaluatedReason, PropertyResolutionError,
-    ProximityServiceHandle, RuleContext,
+    MemberAxisServiceHandle, MemberFields, MemberValue, NotEvaluatedReason,
+    PropertyResolutionError, ProximityServiceHandle, RuleContext,
 };
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall, MeasuredSelection};
 use axioval_ir::{Evidence, ObjectId, QuantityDimension};
@@ -213,7 +213,7 @@ fn listed(
                 members.push(MeasuredMember {
                     certain: other.certain,
                     exact: true,
-                    fields: BTreeMap::from([
+                    fields: MemberFields::from([
                         (
                             "axis",
                             MemberValue::Measured(interval(
@@ -260,7 +260,7 @@ fn unknown(other: &Other, why: &str) -> MeasuredMember {
     MeasuredMember {
         certain: false,
         exact: true,
-        fields: BTreeMap::from([
+        fields: MemberFields::from([
             ("axis", undecided()),
             ("axis_distance", undecided()),
             ("clear_distance", undecided()),

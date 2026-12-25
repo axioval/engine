@@ -24,14 +24,14 @@ pub struct DocumentMeasures;
 /// The fields of one member, each located in the statement it comes from.
 struct Fields {
     at: String,
-    fields: BTreeMap<&'static str, MemberValue>,
+    fields: crate::MemberFields,
 }
 
 impl Fields {
     fn of(list: &str, locator: &str) -> Self {
         Self {
             at: format!("{list}#{locator}"),
-            fields: BTreeMap::new(),
+            fields: BTreeMap::new().into(),
         }
     }
 

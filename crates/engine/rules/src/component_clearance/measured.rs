@@ -140,7 +140,7 @@ fn item(object: &ObjectId, label: String, result: super::Judged) -> MeasuredMemb
     MeasuredMember {
         certain: true,
         exact: evidence.iter().all(|evidence| evidence.exact),
-        fields,
+        fields: fields.into(),
         evidence,
     }
 }

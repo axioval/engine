@@ -264,7 +264,7 @@ fn item(
     MeasuredMember {
         certain: true,
         exact: evidence.iter().all(|evidence| evidence.exact),
-        fields,
+        fields: fields.into(),
         evidence,
     }
 }

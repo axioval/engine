@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use axioval_engine::{
-    MeasuredMember, MeasuredMemo, MeasuredProvider, Measurement, MemberValue,
+    MeasuredMember, MeasuredMemo, MeasuredProvider, Measurement, MemberFields, MemberValue,
     PropertyResolutionError, RuleContext,
 };
 use axioval_ir::contract::ParameterValue;
@@ -171,7 +171,7 @@ fn items(
             certain: true,
             exact,
             evidence: Vec::new(),
-            fields: BTreeMap::from([
+            fields: MemberFields::from([
                 ("counted", truth(true)),
                 (
                     "exits",
@@ -212,7 +212,7 @@ fn items(
             certain: true,
             exact,
             evidence: Vec::new(),
-            fields: all,
+            fields: all.into(),
         }
     };
     if exits.len() < 2 {

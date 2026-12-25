@@ -14,8 +14,6 @@
 //! of an arc, the gradient of a plan element, the one radius of a
 //! transition) is `null`.
 
-use std::collections::BTreeMap;
-
 use axioval_ir::measured::MeasuredCall;
 use axioval_ir::{Evidence, MEASURED_SET, ObjectId, QuantityDimension};
 
@@ -121,7 +119,7 @@ impl AlignmentElementMeasures {
             members.push(MeasuredMember {
                 certain: true,
                 exact,
-                fields: BTreeMap::from([
+                fields: crate::MemberFields::from([
                     ("index", number((position, position), None, "index")),
                     (
                         "kind",

@@ -244,7 +244,7 @@ fn fit(
         MeasuredMember {
             certain: true,
             exact,
-            fields,
+            fields: fields.into(),
             evidence,
         }
     };
@@ -384,7 +384,7 @@ fn placements(
     let member = |certain| MeasuredMember {
         certain,
         exact: certain,
-        fields: BTreeMap::new(),
+        fields: BTreeMap::new().into(),
         evidence: Vec::new(),
     };
     match placed(call, &PLACEMENTS, object, context)? {

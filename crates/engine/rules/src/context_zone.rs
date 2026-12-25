@@ -996,7 +996,7 @@ fn neighbours(
         members.push(MeasuredMember {
             certain: sure,
             exact,
-            fields,
+            fields: fields.into(),
             evidence: vec![statement(&other, &object.source)],
         });
     }

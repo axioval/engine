@@ -29,13 +29,12 @@
 //! member of every list it might belong to, never guessed.
 
 use axioval_ir::wording::Listed as _;
-use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::f64::consts::PI;
 
 use axioval_engine::expression::Interval;
 use axioval_engine::{
-    EdgeSide, FaceEdge, MeasuredMember, MeasuredProvider, Measurement, MemberValue,
+    EdgeSide, FaceEdge, MeasuredMember, MeasuredProvider, Measurement, MemberFields, MemberValue,
     NotEvaluatedReason, ObjectFrameServiceHandle, PointBox, PropertyResolutionError, RuleContext,
     VerticalExtentServiceHandle,
 };
@@ -654,7 +653,7 @@ fn items(
             certain,
             exact,
             evidence: cited,
-            fields: BTreeMap::from([
+            fields: MemberFields::from([
                 ("feature", feature),
                 ("what", MemberValue::Text { text: what }),
                 ("length", measured(span, "length")),

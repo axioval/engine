@@ -138,6 +138,10 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Changed
 
+- `MeasuredMember::fields` is a `MemberFields`, read as the map it replaces:
+  one sorted run rather than a tree, which takes a third of the memory. A
+  provider builds it from an array, an iterator or a `BTreeMap` (#466).
+- axiolid-overlay 0.4.13, which takes thin strips it refused before.
 - Real zoning plans are read (`check --zones` on XPlanGML): versions 5.0 to
   6.1, arcs, the answers of feature services, and the class names of the
   standard (`BP_BauGrenze`, `BP_BauLinie`). Every published plan tried was

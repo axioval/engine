@@ -7,12 +7,11 @@
 //! axes may lie from where they are computed. A source without a grid has no
 //! distance: absent, never far.
 
-use std::collections::BTreeMap;
 use std::f64::consts::{FRAC_PI_2, TAU};
 
 use axioval_engine::{
     AgainstAxis, Citation, GridCurve, GridError, MeasuredMember, MeasuredProvider, Measurement,
-    MemberValue, NotEvaluatedReason, ObjectFrameServiceHandle, PlanRectangle,
+    MemberFields, MemberValue, NotEvaluatedReason, ObjectFrameServiceHandle, PlanRectangle,
     PropertyResolutionError, RuleContext, StructuralGrid, StructuralGridServiceHandle,
 };
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
@@ -216,7 +215,7 @@ fn listed(
                 let apart = (place.point[0] - x).hypot(place.point[1] - y);
                 let off = place.off + grid.off() + crossing.off;
                 let (first, second) = (&grid.axes()[crossing.first], &grid.axes()[crossing.second]);
-                members.push(member(BTreeMap::from([
+                members.push(member(MemberFields::from([
                     ("crossing", MemberValue::Text { text: called }),
                     ("distance", length(within(apart, off), at.clone())),
                     ("first", text(first.tag.as_deref(), &at)),
@@ -251,7 +250,7 @@ fn listed(
                 },
             };
             let family = ["u", "v", "w"].get(axis.family).copied();
-            members.push(member(BTreeMap::from([
+            members.push(member(MemberFields::from([
                 ("angle", angle),
                 (
                     "axis",

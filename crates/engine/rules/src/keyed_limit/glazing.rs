@@ -8,12 +8,10 @@
 //! door stating no leaves, or without a body, states nothing to measure:
 //! the capability may then take its type's default, the list refuses.
 
-use std::collections::BTreeMap;
-
 use axioval_engine::{
     DoorLeavesError, LeafGlazing, LeafGlazingError, LeafGlazingServiceHandle, MeasuredMember,
-    MeasuredProvider, Measurement, MemberValue, NotEvaluatedReason, ObjectFrameServiceHandle,
-    PropertyResolutionError, RuleContext,
+    MeasuredProvider, Measurement, MemberFields, MemberValue, NotEvaluatedReason,
+    ObjectFrameServiceHandle, PropertyResolutionError, RuleContext,
 };
 use axioval_ir::measured::MeasuredCall;
 use axioval_ir::{Evidence, ObjectId, QuantityDimension};
@@ -164,7 +162,7 @@ fn members(
             MeasuredMember {
                 certain: true,
                 exact,
-                fields: BTreeMap::from([
+                fields: MemberFields::from([
                     (
                         "leaf",
                         MemberValue::Text {

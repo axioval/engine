@@ -228,7 +228,7 @@ fn steps(flight: &TreadFlight, object: &ObjectId) -> Vec<MeasuredMember> {
             MeasuredMember {
                 certain: true,
                 exact: flight.evidence().exact,
-                fields,
+                fields: fields.into(),
                 evidence: Vec::new(),
             }
         })
@@ -277,7 +277,7 @@ fn further_step(flight: &TreadFlight, object: &ObjectId, why: &str) -> MeasuredM
         certain: false,
         // The other steps are as exact as the flight whether it is there.
         exact: flight.evidence().exact,
-        fields,
+        fields: fields.into(),
         evidence: Vec::new(),
     }
 }
@@ -434,7 +434,7 @@ fn rails_along(
         members.push(MeasuredMember {
             certain: true,
             exact: measured.evidence().exact,
-            fields,
+            fields: fields.into(),
             evidence: Vec::new(),
         });
     }
@@ -907,7 +907,7 @@ impl MeasuredProvider for StairMeasures {
             members.push(MeasuredMember {
                 certain: true,
                 exact,
-                fields,
+                fields: fields.into(),
                 evidence: Vec::new(),
             });
         }

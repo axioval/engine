@@ -745,7 +745,7 @@ fn unread_ranges(
         members.push(MeasuredMember {
             certain: true,
             exact: evidence.iter().all(|cited| cited.exact),
-            fields,
+            fields: fields.into(),
             evidence,
         });
     }

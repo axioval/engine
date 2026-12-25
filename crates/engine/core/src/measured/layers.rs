@@ -16,8 +16,6 @@
 //! `position` and `from_inside` undecided with the reason, and the layers
 //! listed in the source's order; every field the source states stands.
 
-use std::collections::BTreeMap;
-
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
 use axioval_ir::{Evidence, MEASURED_SET, ObjectId, QuantityDimension};
 
@@ -188,7 +186,7 @@ impl MaterialLayerMeasures {
             members.push(MeasuredMember {
                 certain: true,
                 exact,
-                fields: BTreeMap::from([
+                fields: crate::MemberFields::from([
                     ("layer", MemberValue::Text { text: words(layer) }),
                     ("index", point(stated, None, "index")),
                     ("position", position),

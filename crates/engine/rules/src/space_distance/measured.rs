@@ -111,7 +111,7 @@ fn item(space: &ObjectId, answer: Answer) -> MeasuredMember {
             return MeasuredMember {
                 certain: true,
                 exact: true,
-                fields,
+                fields: fields.into(),
                 evidence: Vec::new(),
             };
         }
@@ -165,7 +165,7 @@ fn item(space: &ObjectId, answer: Answer) -> MeasuredMember {
     MeasuredMember {
         certain: true,
         exact: sure,
-        fields,
+        fields: fields.into(),
         evidence,
     }
 }

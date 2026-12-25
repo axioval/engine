@@ -31,8 +31,8 @@ use std::sync::Arc;
 
 use axioval_engine::{
     Citation, GuardCandidate, GuardEdge, GuardEvidence, GuardSearch, GuardServiceHandle,
-    MeasuredMember, MeasuredMemo, MeasuredProvider, Measurement, MemberValue, NotEvaluatedReason,
-    PropertyResolutionError, RuleContext,
+    MeasuredMember, MeasuredMemo, MeasuredProvider, Measurement, MemberFields, MemberValue,
+    NotEvaluatedReason, PropertyResolutionError, RuleContext,
 };
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall, MeasuredSelection};
 use axioval_ir::wording::Listed as _;
@@ -282,7 +282,7 @@ fn edge_member(
     if let Some(possible) = &possible {
         let because: Vec<String> = edge.because().iter().map(ToString::to_string).collect();
         let most = edge_fields(call, possible, at);
-        for (name, value) in &mut fields {
+        for (name, value) in fields.iter_mut() {
             // An object that may stand there, but too tall to climb, is
             // none whichever it is.
             if *name == "climbable_height"
@@ -351,11 +351,7 @@ fn climb_height(call: &MeasuredCall) -> Option<f64> {
 
 /// The fields of one edge, under the searches and gaps `call` states.
 #[allow(clippy::too_many_lines)]
-fn edge_fields(
-    call: &MeasuredCall,
-    edge: &GuardEdge,
-    at: &dyn Fn(&str) -> String,
-) -> BTreeMap<&'static str, MemberValue> {
+fn edge_fields(call: &MeasuredCall, edge: &GuardEdge, at: &dyn Fn(&str) -> String) -> MemberFields {
     // Every filter is the capability's own, under the gaps the list states.
     let (barrier_gap, platform_gap) = (length(call, "barrier_gap"), length(call, "platform_gap"));
     let gap = coverage_gap(barrier_gap, platform_gap);
@@ -412,7 +408,7 @@ fn edge_fields(
         .as_ref()
         .filter(|barrier| from_curb && barrier.curb_top_offset_metres().is_some())
         .map(GuardCandidate::top_offset_metres);
-    BTreeMap::from([
+    MemberFields::from([
         (
             "guarded_height",
             number(guarded, LENGTH, at("guarded_height")),
@@ -498,7 +494,10 @@ fn edges(
         .enumerate()
         .map(|(index, edge)| {
             edge_member(measured.exact, call, edge, &|field: &str| {
-                format!("{name}:{object}#{}/{total}:{field}", index + 1)
+                // Kept for every field of every edge: without spare room.
+                let mut locator = format!("{name}:{object}#{}/{total}:{field}", index + 1);
+                locator.shrink_to_fit();
+                locator
             })
         })
         .collect())

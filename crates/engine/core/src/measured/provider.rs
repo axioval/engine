@@ -182,6 +182,137 @@ pub enum MemberValue {
     },
 }
 
+/// The fields of a measured member, by name, in the names' order.
+///
+/// A list may have a thousand members of a dozen fields each (the edges of a
+/// slab), and a tree of them takes three times what they hold; so they are one
+/// sorted run, read as a map is.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MemberFields(Box<[(&'static str, MemberValue)]>);
+
+impl MemberFields {
+    fn place(&self, name: &str) -> Result<usize, usize> {
+        self.0.binary_search_by(|(held, _)| (*held).cmp(name))
+    }
+
+    /// The field `name`, if the member has it.
+    #[must_use]
+    pub fn get(&self, name: &str) -> Option<&MemberValue> {
+        self.place(name).ok().map(|place| &self.0[place].1)
+    }
+
+    /// The field `name` to change, if the member has it.
+    pub fn get_mut(&mut self, name: &str) -> Option<&mut MemberValue> {
+        self.place(name).ok().map(|place| &mut self.0[place].1)
+    }
+
+    /// Whether the member has the field `name`.
+    #[must_use]
+    pub fn contains_key(&self, name: &str) -> bool {
+        self.place(name).is_ok()
+    }
+
+    /// Sets the field `name`; what it held before.
+    pub fn insert(&mut self, name: &'static str, value: MemberValue) -> Option<MemberValue> {
+        match self.place(name) {
+            Ok(place) => Some(std::mem::replace(&mut self.0[place].1, value)),
+            Err(place) => {
+                let mut fields = std::mem::take(&mut self.0).into_vec();
+                fields.reserve_exact(1);
+                fields.insert(place, (name, value));
+                self.0 = fields.into_boxed_slice();
+                None
+            }
+        }
+    }
+
+    /// The names of the fields, in order.
+    pub fn keys(&self) -> impl Iterator<Item = &&'static str> {
+        self.0.iter().map(|(name, _)| name)
+    }
+
+    /// What the fields hold, in their names' order.
+    pub fn values(&self) -> impl Iterator<Item = &MemberValue> {
+        self.0.iter().map(|(_, value)| value)
+    }
+
+    /// Every field with its name, in order.
+    pub fn iter(&self) -> impl Iterator<Item = (&&'static str, &MemberValue)> {
+        self.0.iter().map(|(name, value)| (name, value))
+    }
+
+    /// Every field with its name, in order, to change.
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = (&&'static str, &mut MemberValue)> {
+        self.0.iter_mut().map(|(name, value)| (&*name, value))
+    }
+
+    /// How many fields it has.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    /// Whether it has none.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl FromIterator<(&'static str, MemberValue)> for MemberFields {
+    /// Of two fields of one name the later holds, as in a map.
+    fn from_iter<I: IntoIterator<Item = (&'static str, MemberValue)>>(fields: I) -> Self {
+        let mut fields: Vec<_> = fields.into_iter().collect();
+        // Stable, so the later of two alike stays the later.
+        fields.sort_by_key(|(a, _)| *a);
+        fields.reverse();
+        fields.dedup_by(|(a, _), (b, _)| a == b);
+        fields.reverse();
+        Self(fields.into_boxed_slice())
+    }
+}
+
+impl Extend<(&'static str, MemberValue)> for MemberFields {
+    fn extend<I: IntoIterator<Item = (&'static str, MemberValue)>>(&mut self, fields: I) {
+        *self = std::mem::take(self).into_iter().chain(fields).collect();
+    }
+}
+
+impl<const N: usize> From<[(&'static str, MemberValue); N]> for MemberFields {
+    fn from(fields: [(&'static str, MemberValue); N]) -> Self {
+        fields.into_iter().collect()
+    }
+}
+
+impl From<BTreeMap<&'static str, MemberValue>> for MemberFields {
+    fn from(fields: BTreeMap<&'static str, MemberValue>) -> Self {
+        fields.into_iter().collect()
+    }
+}
+
+impl IntoIterator for MemberFields {
+    type Item = (&'static str, MemberValue);
+    type IntoIter = std::vec::IntoIter<Self::Item>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.into_vec().into_iter()
+    }
+}
+
+impl std::ops::Index<&str> for MemberFields {
+    type Output = MemberValue;
+
+    /// The field `name`.
+    ///
+    /// # Panics
+    ///
+    /// Where the member has no such field.
+    fn index(&self, name: &str) -> &MemberValue {
+        self.get(name)
+            .unwrap_or_else(|| panic!("the member has no field `{name}`"))
+    }
+}
+
 /// One measured member: a flight's step, a ramp's run.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MeasuredMember {
@@ -194,7 +325,7 @@ pub struct MeasuredMember {
     /// provider from the evidence it measured from, never from its values.
     pub exact: bool,
     /// Every field its list declares, by name.
-    pub fields: BTreeMap<&'static str, MemberValue>,
+    pub fields: MemberFields,
     /// What the member itself was measured from, beside what the whole
     /// list was (a window's sill height above one floor: that floor's
     /// extent): an outcome on the member cites it, an outcome on another
@@ -1030,5 +1161,54 @@ mod tests {
             located,
             share().located(|own| format!("a: {own}")).within(1e-7)
         );
+    }
+}
+
+#[cfg(test)]
+mod member_fields_tests {
+    use std::collections::BTreeMap;
+
+    use super::{MemberFields, MemberValue};
+
+    fn text(text: &str) -> MemberValue {
+        MemberValue::Text { text: text.into() }
+    }
+
+    /// The fields read, change and order as the map of the same steps does.
+    #[test]
+    fn member_fields_are_read_as_a_map_is() {
+        let steps = [
+            ("m", "1"),
+            ("a", "2"),
+            ("z", "3"),
+            ("a", "4"),
+            ("k", "5"),
+            ("m", "6"),
+        ];
+        let mut map = BTreeMap::new();
+        let mut fields = MemberFields::default();
+        for (name, value) in steps {
+            assert_eq!(
+                fields.insert(name, text(value)),
+                map.insert(name, text(value))
+            );
+            assert!(fields.iter().eq(map.iter()));
+            assert!(fields.keys().eq(map.keys()) && fields.values().eq(map.values()));
+            assert_eq!(fields.len(), map.len());
+        }
+        let steps = steps.map(|(name, value)| (name, text(value)));
+        assert_eq!(MemberFields::from(steps.clone()), fields);
+        let (first, rest) = steps.split_at(3);
+        let mut extended: MemberFields = first.iter().cloned().collect();
+        extended.extend(rest.iter().cloned());
+        assert_eq!(extended, fields);
+        assert_eq!(MemberFields::from(map.clone()), fields);
+        for name in ["", "a", "b", "k", "m", "z", "zz"] {
+            assert_eq!(fields.get(name), map.get(name), "{name}");
+            assert_eq!(fields.contains_key(name), map.contains_key(name));
+        }
+        *fields.get_mut("k").unwrap() = text("7");
+        assert_eq!(fields["k"], text("7"));
+        assert!(fields.into_iter().map(|(name, _)| name).eq(map.into_keys()));
     }
 }

@@ -150,7 +150,7 @@ fn member(exact: bool, fields: BTreeMap<&'static str, MemberValue>) -> MeasuredM
     MeasuredMember {
         certain: true,
         exact,
-        fields,
+        fields: fields.into(),
         evidence: Vec::new(),
     }
 }

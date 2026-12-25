@@ -22,10 +22,10 @@ use axioval_ir::wording::Listed as _;
 use std::collections::BTreeMap;
 
 use axioval_engine::{
-    BodyContainment, LengthInterval, MeasuredMember, MeasuredProvider, Measurement, MemberValue,
-    MetricDirection, ObjectFrameServiceHandle, OverlapAlongRequest, PropertyResolutionError,
-    ProximityError, ProximityEvidence, ProximityProjection, ProximityRequest,
-    ProximityServiceHandle, RuleContext,
+    BodyContainment, LengthInterval, MeasuredMember, MeasuredProvider, Measurement, MemberFields,
+    MemberValue, MetricDirection, ObjectFrameServiceHandle, OverlapAlongRequest,
+    PropertyResolutionError, ProximityError, ProximityEvidence, ProximityProjection,
+    ProximityRequest, ProximityServiceHandle, RuleContext,
 };
 use axioval_ir::contract::ParameterValue;
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
@@ -333,7 +333,7 @@ fn open(object: &ObjectId, reason: &NotEvaluatedReason, message: String) -> Meas
     MeasuredMember {
         certain: true,
         exact: true,
-        fields: BTreeMap::from([
+        fields: MemberFields::from([
             ("subject", objects_of(&[object])),
             ("open", text(message)),
             ("reason", text(spelled(reason))),
@@ -344,7 +344,7 @@ fn open(object: &ObjectId, reason: &NotEvaluatedReason, message: String) -> Meas
 
 /// The fields stating whether a pair may be excluded.
 fn exclusion(
-    fields: &mut BTreeMap<&'static str, MemberValue>,
+    fields: &mut MemberFields,
     excluded: &Result<Option<String>, Unavailable>,
     counterpart: &ObjectId,
 ) {
@@ -356,7 +356,7 @@ fn exclusion(
 }
 
 /// A text field, where it states words.
-fn put(fields: &mut BTreeMap<&'static str, MemberValue>, name: &'static str, words: String) {
+fn put(fields: &mut MemberFields, name: &'static str, words: String) {
     if !words.is_empty() {
         fields.insert(name, text(words));
     }
@@ -396,7 +396,7 @@ impl Judging<'_, '_> {
         // truth that is false, a switch that is on and a value that is
         // `null` are left out, as the list reads them (a run holds many
         // pairs at once).
-        let mut fields = BTreeMap::from([
+        let mut fields = MemberFields::from([
             ("subject", objects_of(&[subject])),
             ("counterpart", objects_of(&[counterpart])),
             (
@@ -603,7 +603,7 @@ impl Judging<'_, '_> {
     /// is.
     fn group(
         &mut self,
-        fields: &mut BTreeMap<&'static str, MemberValue>,
+        fields: &mut MemberFields,
         pair: &Context<'_>,
         (subject, counterpart): (&ObjectId, &ObjectId),
         unmatched: bool,
@@ -757,7 +757,7 @@ fn matrix_pairs(
                             .iter()
                             .cloned(),
                     );
-                    let mut fields = BTreeMap::from([
+                    let mut fields = MemberFields::from([
                         ("subject", objects_of(&[subject])),
                         ("counterpart", objects_of(&[counterpart])),
                         ("unmatched", truth(true)),

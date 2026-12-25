@@ -3,11 +3,10 @@
 //! surely in view, those that may be, and those hidden in range.
 
 use axioval_ir::wording::Listed as _;
-use std::collections::BTreeMap;
 
 use axioval_engine::{
-    MeasuredMember, MeasuredProvider, Measurement, MemberValue, PropertyResolutionError,
-    RuleContext,
+    MeasuredMember, MeasuredProvider, Measurement, MemberFields, MemberValue,
+    PropertyResolutionError, RuleContext,
 };
 use axioval_ir::ObjectId;
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
@@ -101,7 +100,7 @@ fn view(
     Ok(vec![MeasuredMember {
         certain: true,
         exact,
-        fields: BTreeMap::from([
+        fields: MemberFields::from([
             ("visible", count((sure, most), "visible")),
             ("sure", count((sure, sure), "sure")),
             ("hidden", count((hidden, hidden), "hidden")),

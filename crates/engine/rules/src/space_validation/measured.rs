@@ -27,8 +27,8 @@ use std::sync::Arc;
 
 use axioval_engine::{
     BoundaryRequest, Cap, CapRequest, Citation, MeasuredMember, MeasuredMemo, MeasuredProvider,
-    Measurement, MemberValue, OverlapRequest, PropertyResolutionError, RuleContext, SpaceError,
-    SpaceOverlap, SpaceService, SpaceServiceHandle, SupportCounts, UnallocatedRegion,
+    Measurement, MemberFields, MemberValue, OverlapRequest, PropertyResolutionError, RuleContext,
+    SpaceError, SpaceOverlap, SpaceService, SpaceServiceHandle, SupportCounts, UnallocatedRegion,
 };
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall, MeasuredSelection, SelectionIdentity};
 use axioval_ir::{Evidence, NotEvaluatedReason, ObjectId, QuantityDimension};
@@ -396,7 +396,7 @@ fn overlap_members(
                 certain: true,
                 exact,
                 evidence: Vec::new(),
-                fields: BTreeMap::from([
+                fields: MemberFields::from([
                     (
                         "inside",
                         truth_of(containment == Containment::SubjectInsideOther, at("inside")),
@@ -455,7 +455,7 @@ fn project_members(
                     certain: true,
                     exact,
                     evidence: Vec::new(),
-                    fields: BTreeMap::from([
+                    fields: MemberFields::from([
                         ("storey", objects(vec![region.storey().clone()])),
                         ("area", number(Some((area, area)), AREA, at("area"))),
                         ("elements", objects(region.elements().to_vec())),
@@ -478,7 +478,7 @@ fn project_members(
                     certain: true,
                     exact,
                     evidence: Vec::new(),
-                    fields: BTreeMap::from([
+                    fields: MemberFields::from([
                         ("storey", objects(vec![storey.clone()])),
                         (
                             "share",

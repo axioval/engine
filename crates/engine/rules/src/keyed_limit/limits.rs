@@ -252,7 +252,7 @@ impl LimitMeasures {
             MeasuredMember {
                 certain: true,
                 exact,
-                fields,
+                fields: fields.into(),
                 evidence: own,
             }
         };

@@ -6,13 +6,13 @@
 //! with a tolerance.
 
 use axioval_ir::wording::{Listed as _, because_of};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::f64::consts::FRAC_PI_2;
 
 use axioval_engine::{
-    MeasuredMember, MeasuredProvider, Measurement, MemberValue, NotEvaluatedReason, PlanRectangle,
-    PlanSpanServiceHandle, PropertyResolutionError, ProximityServiceHandle, RuleContext,
-    VerticalExtentServiceHandle,
+    MeasuredMember, MeasuredProvider, Measurement, MemberFields, MemberValue, NotEvaluatedReason,
+    PlanRectangle, PlanSpanServiceHandle, PropertyResolutionError, ProximityServiceHandle,
+    RuleContext, VerticalExtentServiceHandle,
 };
 #[cfg(feature = "parity-reference")]
 use axioval_ir::contract::Selector;
@@ -180,7 +180,7 @@ impl BayMeasures {
         let undecided = |why: String| MeasuredMember {
             certain: false,
             exact: false,
-            fields: BTreeMap::from([
+            fields: MemberFields::from([
                 ("angle", MemberValue::Undecided { why: why.clone() }),
                 ("centre_angle", MemberValue::Undecided { why }),
             ]),
@@ -215,7 +215,7 @@ impl BayMeasures {
             members.push(MeasuredMember {
                 certain: within == Tri::Yes,
                 exact,
-                fields: BTreeMap::from([("angle", angle), ("centre_angle", centre_angle)]),
+                fields: MemberFields::from([("angle", angle), ("centre_angle", centre_angle)]),
                 evidence: Vec::new(),
             });
         }

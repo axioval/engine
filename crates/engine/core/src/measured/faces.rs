@@ -14,7 +14,6 @@
 //! piece whose facing cannot be decided is a possible member, so an
 //! aggregate over the list stays undecided rather than dropping it.
 
-use std::collections::BTreeMap;
 use std::f64::consts::PI;
 
 use axioval_ir::measured::{FACE_PIECES, FACING, MeasuredArgument, MeasuredCall};
@@ -279,7 +278,7 @@ impl FacePieceMeasures {
             members.push(MeasuredMember {
                 certain,
                 exact,
-                fields: BTreeMap::from([
+                fields: crate::MemberFields::from([
                     ("slope", slope),
                     ("area", area),
                     ("gradient_direction", direction),

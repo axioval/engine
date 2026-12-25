@@ -486,7 +486,7 @@ fn items(object: &ObjectId, read: &Read<'_>) -> Vec<MeasuredMember> {
             MeasuredMember {
                 certain: route.certain,
                 exact,
-                fields,
+                fields: fields.into(),
                 evidence: read.contributions.cited(route),
             }
         })

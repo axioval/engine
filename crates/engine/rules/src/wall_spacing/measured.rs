@@ -4,10 +4,10 @@
 //! at most a maximum apart leave uncovered.
 
 use axioval_ir::wording::Listed as _;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use axioval_engine::{
-    MeasuredMember, MeasuredProvider, Measurement, MemberValue, NotEvaluatedReason,
+    MeasuredMember, MeasuredProvider, Measurement, MemberFields, MemberValue, NotEvaluatedReason,
     PlanAreaServiceHandle, PropertyResolutionError, RuleContext,
 };
 #[cfg(feature = "parity-reference")]
@@ -111,7 +111,7 @@ impl SpacingMeasures {
         let undecided = |why: String| MeasuredMember {
             certain: false,
             exact: false,
-            fields: BTreeMap::from([("distance", MemberValue::Undecided { why })]),
+            fields: MemberFields::from([("distance", MemberValue::Undecided { why })]),
             evidence: Vec::new(),
         };
         let mut members: Vec<MeasuredMember> = blind.into_iter().map(undecided).collect();
@@ -138,7 +138,7 @@ impl SpacingMeasures {
             members.push(MeasuredMember {
                 certain: pair.paired == Tri::Yes,
                 exact: pair.evidence.iter().all(|evidence| evidence.exact),
-                fields: BTreeMap::from([("distance", distance)]),
+                fields: MemberFields::from([("distance", distance)]),
                 evidence: Vec::new(),
             });
         }

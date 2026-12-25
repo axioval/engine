@@ -861,3 +861,108 @@ fn a_sites_body_is_a_landing() {
         "{result:#}"
     );
 }
+
+/// engine#598: what a model states of its georeference, and elevations
+/// above the vertical datum it states: a flood level 153 m above DHHN2016,
+/// say. A model without a map conversion has none of it, never zero.
+#[test]
+fn the_georeference_and_elevations_above_its_datum_are_read() {
+    let case = Case::new("terrain-datum");
+    let datum = |scale: &str, model: &str| {
+        model.replace(
+            "#90=IFCPROJECTEDCRS('EPSG:25832',$,$,$,$,$,#6);\n\
+             #91=IFCMAPCONVERSION(#5,#90,500000.,5600000.,50.,$,$,$);",
+            &format!(
+                "#90=IFCPROJECTEDCRS('EPSG:25832',$,'ETRS89','DHHN2016','UTM','32N',#6);\n\
+                 #91=IFCMAPCONVERSION(#5,#90,500000.,5600000.,50.,0.,1.,{scale});"
+            ),
+        )
+    };
+    let models = |scale: &str| [("m.ifc", datum(scale, &building_on_map(0.0)))];
+    let plain = [("plain.ifc", building(0.0))];
+    let property = |set: &str, name: &str| json!({"kind": "property", "propertySet": set, "property": name, "label": "height"});
+    let compare = |operator: &str, left: &Value, right: Value| {
+        json!({"requirement": {"type": "expression", "value": {
+            "kind": "compare", "operator": operator, "left": left,
+            "right": {"kind": "literal", "value": right}}}})
+    };
+    let counts = |models: &[(&str, String)], requirement: Value| {
+        let (output, result) = case.storey_rule(models, requirement, &[]);
+        assert!(!result.is_null(), "{}", stderr(&output));
+        let count = |list: &str| result["report"][list].as_array().map_or(0, Vec::len);
+        (count("findings"), count("not_evaluated"), result)
+    };
+    let metres = |value: f64| json!({"type": "quantity", "value": value, "unit": "m"});
+    let text = |value: &str| json!({"type": "string", "value": value});
+    for (name, operator, right) in [
+        ("coordinateReferenceSystem", "equals", text("EPSG:25832")),
+        ("geodeticDatum", "equals", text("ETRS89")),
+        ("verticalDatum", "equals", text("DHHN2016")),
+        ("eastings", "equals", metres(500_000.0)),
+        ("northings", "equals", metres(5_600_000.0)),
+        ("originHeight", "equals", metres(50.0)),
+        (
+            "mapScale",
+            "equals",
+            json!({"type": "number", "value": 1.0}),
+        ),
+        (
+            "mapRotation",
+            "greaterThan",
+            json!({"type": "quantity", "value": 89.9, "unit": "deg"}),
+        ),
+    ] {
+        let stated = property("axioval:source", name);
+        let (found, open, result) = counts(&models("$"), compare(operator, &stated, right.clone()));
+        assert_eq!((found, open), (0, 0), "{name}: {result:#}");
+        // An ungeoreferenced model states none of it.
+        let absent = json!({"requirement": {"type": "expression", "value": {
+            "kind": "isUndefined", "operand": stated}}});
+        let (found, open, result) = counts(&plain, absent);
+        assert_eq!((found, open), (0, 0), "{name}: {result:#}");
+    }
+    // The storeys lie 150.5, 153.5 and 156.5 m above the datum.
+    let level = "elevation_above_datum;of=level;datum=DHHN2016";
+    for (limit, flagged) in [(150.4, 0), (150.6, 1), (153.6, 2)] {
+        let above = compare(
+            "greaterThanOrEquals",
+            &property("axioval:measured", level),
+            metres(limit),
+        );
+        let (found, open, result) = counts(&models("$"), above);
+        assert_eq!((found, open), (flagged, 0), "{limit}: {result:#}");
+    }
+    // A map scale of 0.9996 leaves 40 mm open at 100 m.
+    for (limit, flagged, open) in [(150.4, 0, 0), (150.47, 0, 1), (150.6, 1, 0)] {
+        let above = compare(
+            "greaterThanOrEquals",
+            &property("axioval:measured", level),
+            metres(limit),
+        );
+        let (found, left, result) = counts(&models("0.9996"), above);
+        assert_eq!((found, left), (flagged, open), "{limit}: {result:#}");
+    }
+    let above = |name: &str| {
+        compare(
+            "greaterThanOrEquals",
+            &property("axioval:measured", name),
+            metres(0.0),
+        )
+    };
+    // Another datum than the model's, or one it does not name.
+    let (_, open, result) = counts(
+        &models("$"),
+        above("elevation_above_datum;of=level;datum=NAP"),
+    );
+    assert_eq!(open, 3, "{result:#}");
+    let unnamed = [("m.ifc", building_on_map(0.0))];
+    assert_eq!(counts(&unnamed, above(level)).1, 3);
+    assert_eq!(
+        counts(&unnamed, above("elevation_above_datum;of=level")).1,
+        0
+    );
+    let absent = json!({"requirement": {"type": "expression", "value": {
+        "kind": "isUndefined", "operand": property("axioval:measured", level)}}});
+    let (found, open, result) = counts(&plain, absent);
+    assert_eq!((found, open), (0, 0), "{result:#}");
+}

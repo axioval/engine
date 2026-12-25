@@ -16,7 +16,7 @@ use axioval_ir::contract::{
 };
 use axioval_ir::{
     CLASSIFICATION_SET, Evidence, GROUP_SET, MEASURED_SET, NotEvaluatedReason, ObjectId, Property,
-    PropertyValue, VALUE_SET,
+    PropertyValue, QuantityDimension, VALUE_SET,
 };
 
 use crate::groupings::DerivedGroups;
@@ -298,6 +298,64 @@ pub(crate) enum SourceFact {
     Discipline,
     /// One metadata field.
     Metadata(axioval_ir::contract::SourceField),
+    /// A value of its georeference.
+    Georeference(Georeference),
+}
+
+/// A value of a source's stated map conversion ([`crate::MapConversion`]),
+/// by its name in [`axioval_ir::SOURCE_SET`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Georeference {
+    System,
+    GeodeticDatum,
+    VerticalDatum,
+    Eastings,
+    Northings,
+    OriginHeight,
+    Scale,
+    Rotation,
+}
+
+impl Georeference {
+    const NAMES: [(&'static str, Self); 8] = [
+        (axioval_ir::SOURCE_REFERENCE_SYSTEM, Self::System),
+        (axioval_ir::SOURCE_GEODETIC_DATUM, Self::GeodeticDatum),
+        (axioval_ir::SOURCE_VERTICAL_DATUM, Self::VerticalDatum),
+        (axioval_ir::SOURCE_EASTINGS, Self::Eastings),
+        (axioval_ir::SOURCE_NORTHINGS, Self::Northings),
+        (axioval_ir::SOURCE_ORIGIN_HEIGHT, Self::OriginHeight),
+        (axioval_ir::SOURCE_MAP_SCALE, Self::Scale),
+        (axioval_ir::SOURCE_MAP_ROTATION, Self::Rotation),
+    ];
+
+    /// The value `map` states; `None` where it states none.
+    ///
+    /// # Errors
+    ///
+    /// An offset in a unit that is not known exactly.
+    fn of(self, map: &crate::MapConversion) -> Result<Option<PropertyValue>, String> {
+        let text = |name: Option<&str>| name.map(|name| PropertyValue::String(name.to_owned()));
+        let length = |axis: usize| match map.offset_metres() {
+            Some(offset) => Ok(Some(PropertyValue::Quantity {
+                value: offset[axis],
+                dimension: QuantityDimension::Length,
+            })),
+            None => Err("the unit of the map is not known exactly".to_owned()),
+        };
+        Ok(match self {
+            Self::System => text(map.target()),
+            Self::GeodeticDatum => text(map.geodetic_datum()),
+            Self::VerticalDatum => text(map.height_reference()),
+            Self::Eastings => length(0)?,
+            Self::Northings => length(1)?,
+            Self::OriginHeight => length(2)?,
+            Self::Scale => Some(PropertyValue::Decimal(map.scale())),
+            Self::Rotation => Some(PropertyValue::Quantity {
+                value: map.x_axis()[1].atan2(map.x_axis()[0]),
+                dimension: QuantityDimension::PlaneAngle,
+            }),
+        })
+    }
 }
 
 /// What a field of [`axioval_ir::SOURCE_SET`] reads; `None` for any other
@@ -306,7 +364,12 @@ pub(crate) fn source_field(name: &str) -> Option<SourceFact> {
     if name == axioval_ir::SOURCE_DISCIPLINE {
         return Some(SourceFact::Discipline);
     }
-    axioval_ir::contract::SourceField::parse(name).map(SourceFact::Metadata)
+    let georeference = Georeference::NAMES
+        .into_iter()
+        .find(|(known, _)| *known == name)
+        .map(|(_, field)| SourceFact::Georeference(field));
+    georeference
+        .or_else(|| axioval_ir::contract::SourceField::parse(name).map(SourceFact::Metadata))
 }
 
 /// What the session knows about each source, answering
@@ -315,6 +378,7 @@ pub(crate) fn source_field(name: &str) -> Option<SourceFact> {
 pub(crate) struct SourceFacts {
     disciplines: Option<crate::SourceDisciplines>,
     metadata: Option<crate::SourceMetadataIndex>,
+    coordinates: Option<crate::CoordinateSystemServiceHandle>,
 }
 
 impl SourceFacts {
@@ -322,6 +386,9 @@ impl SourceFacts {
         Self {
             disciplines: services.get::<crate::SourceDisciplines>().cloned(),
             metadata: services.get::<crate::SourceMetadataIndex>().cloned(),
+            coordinates: services
+                .get::<crate::CoordinateSystemServiceHandle>()
+                .cloned(),
         }
     }
 
@@ -338,7 +405,41 @@ impl SourceFacts {
                 format!("{}/{}", axioval_ir::SOURCE_SET, request.property()),
             )
         };
+        let present = |value: PropertyValue| {
+            let property = Property::new(axioval_ir::SOURCE_SET, request.property(), value)
+                .map_err(|_| PropertyResolutionError::InvalidRequest)?
+                .with_evidence(evidence());
+            Ok(PropertyResolution::Present(ResolvedProperty::try_new(
+                request.clone(),
+                property,
+            )?))
+        };
+        let absent = || {
+            Ok(PropertyResolution::Absent(
+                CompletePropertyAbsenceEvidence::try_new(request.clone(), evidence())?,
+            ))
+        };
         let values: Vec<String> = match field {
+            SourceFact::Georeference(field) => {
+                let system = self
+                    .coordinates
+                    .as_ref()
+                    .ok_or_else(|| {
+                        PropertyResolutionError::MissingService(
+                            "coordinate-system service is not registered".into(),
+                        )
+                    })?
+                    .coordinate_system(source)
+                    .map_err(|error| PropertyResolutionError::Unavailable(error.to_string()))?;
+                // Not georeferenced states none of it, never a zero.
+                let value = system
+                    .map()
+                    .map(|map| field.of(map))
+                    .transpose()
+                    .map_err(PropertyResolutionError::Unavailable)?
+                    .flatten();
+                return value.map_or_else(absent, present);
+            }
             SourceFact::Discipline => {
                 let disciplines = self.disciplines.as_ref().ok_or_else(|| {
                     PropertyResolutionError::MissingService(
@@ -370,25 +471,17 @@ impl SourceFacts {
         };
         let value = match &values[..] {
             [] => {
-                return Ok(PropertyResolution::Absent(
-                    CompletePropertyAbsenceEvidence::try_new(request.clone(), evidence())?,
-                ));
+                return absent();
             }
             [one] => match field {
                 SourceFact::Metadata(field) => crate::source_field_value(field, one),
-                SourceFact::Discipline => PropertyValue::String(one.clone()),
+                _ => PropertyValue::String(one.clone()),
             },
             several => {
                 PropertyValue::List(several.iter().cloned().map(PropertyValue::String).collect())
             }
         };
-        let property = Property::new(axioval_ir::SOURCE_SET, request.property(), value)
-            .map_err(|_| PropertyResolutionError::InvalidRequest)?
-            .with_evidence(evidence());
-        Ok(PropertyResolution::Present(ResolvedProperty::try_new(
-            request.clone(),
-            property,
-        )?))
+        present(value)
     }
 }
 

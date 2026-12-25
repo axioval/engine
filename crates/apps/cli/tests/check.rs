@@ -11795,14 +11795,14 @@ fn source_facts_state_the_size_and_units_of_the_file() {
         "lessThan",
         json!({"type": "integer", "value": 9}),
     );
-    assert_eq!(found(&less), [String::new(); 0]);
+    assert!(found(&less).is_empty());
     // Stated nowhere in either file: no match, not undecided.
     let view = select(
         "viewDefinition",
         "equals",
         json!({"type": "string", "value": "X"}),
     );
-    assert_eq!(found(&view), [String::new(); 0]);
+    assert!(found(&view).is_empty());
 }
 
 fn either_discipline() -> Value {

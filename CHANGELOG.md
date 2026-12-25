@@ -51,6 +51,11 @@ All notable changes are documented here. This project follows Semantic Versionin
 - `axioval:presentation` answers `Colour`, the surface colours of an object as
   `#RRGGBB`, and their components `Red`, `Green` and `Blue`, with the precedence
   `Transparency` follows (#600).
+- `axioval:source` answers the values of a source's georeference
+  (`coordinateReferenceSystem`, `geodeticDatum`, `verticalDatum`, `eastings`,
+  `northings`, `originHeight`, `mapScale`, `mapRotation`), and
+  `elevation_above_datum` measures an object's elevation above the vertical
+  datum, above sea level, say, so floors can be held above a flood level (#598).
 
 ### Fixed
 

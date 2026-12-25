@@ -609,6 +609,7 @@ ignoring ASCII case):
 | `height_above_surface;surface=<objects>[;edge=top\|bottom]` | the least vertical distance from the object's top (or bottom) faces down to the nearest selected surface beneath them, over the whole edge | built in, over `ProximityService::measure_height_above` |
 | `undrained_area;outlets=<objects>[;minimum_fall=<ratio>]`, `drainage_path;outlets=<objects>[;minimum_fall=<ratio>]` | the plan area of the object's top whose water reaches none of the outlets, zero where it drains; and the longest path water runs to one, `null` where none drains (see [Drainage to outlets](#drainage-to-outlets)) | built in, over `ProximityService::measure_drainage` |
 | `above_terrain;terrain=original\|finished;of=point\|bottom\|top\|level[;reference=mean\|beneath][;path=<steps>][;outline=<kinds>][;outline_path=<steps>]` | the height of the object's placement origin, lowest or highest point, or level above the mean terrain along its outline, or above the terrain beneath the point (see [Heights above the terrain](#heights-above-the-terrain)) | built in, over `TerrainService`, `PlanAreaService::measure_footprint_outline`, `ObjectFrameService`, `VerticalExtentService`, `CoordinateSystemService` for a map terrain |
+| `elevation_above_datum;of=point\|bottom\|top\|level[;path=<steps>][;datum=<height system>]` | the elevation of the object's placement origin, lowest or highest point or level above the vertical datum of its source's map conversion ([Heights above the terrain](#heights-above-the-terrain)); `null` without a conversion | the coordinate system and the vertical extents |
 | `mean_terrain_height;terrain=original\|finished[;outline=<kinds>][;outline_path=<steps>]` | the mean terrain elevation along the outline of the object's footprint, or of the outline's objects united | the same |
 | `scan_deviation;direction=<axis>;side=front\|back\|both\|seen;reach=<m>;spacing=<m>[;coverage=<share>]`, `scan_coverage;direction=…;side=…;reach=…;spacing=…` | how far a side of the object lies, at most, from the surface a point cloud samples; and the share of the side sampled (see [Point clouds beside a model](./point-clouds.md)) | built in, over `PointCloudService`, `ProximityService::body_surface`, `ObjectFrameService` or `PlanSpanService` for the axis |
 | `scan_distance;reach=<m>[;surroundings_spacing=<m>]` | the least distance between the object's body and anything scanned | built in, over `PointCloudService` and `ProximityService::body_surface` |
@@ -1174,6 +1175,14 @@ supplied`), never measured against the other one. With geometry, the body of a
 model's `IfcSite` is the `finished` ground where no file supplies one: what
 faces up of it, off by the deviation of a curved body. A site whose body
 cannot be measured leaves the value not evaluated with the reason.
+
+`elevation_above_datum;of=point|bottom|top|level` needs no terrain: it is the
+same height above the vertical datum the model's map conversion states, `H = z +
+H0`, such as an eaves height or a floor above a flood level stated above sea
+level. `datum=DHHN2016` (or `EPSG:7837`) asks for one height system: a model
+stating another, or none, is not evaluated. A map scale other than one leaves
+the interval between the unscaled and the scaled height. A model without a map
+conversion has none (`null`), never its height above its own origin.
 
 `mean_terrain_height` is the mean terrain elevation along an outline,
 weighted by length, in the model's heights. The outline is the outer
@@ -3042,7 +3051,12 @@ session knows about an object's source, as text (several values as a list):
 the source, and the metadata the `source` selector reads, `fileName`,
 `application`, `schema`, `project`, `timestamp`, `viewDefinition`,
 `lengthUnit`, `areaUnit`, `volumeUnit`, `fileSize` (a whole number of bytes),
-`author` and `organization`. A source with no declared
+`author` and `organization`. The values of the source's georeference are
+there too: `coordinateReferenceSystem`, `geodeticDatum` and `verticalDatum` as
+the source names them, `eastings`, `northings` and `originHeight` as lengths,
+`mapScale` as stated and `mapRotation`, the direction of the model's x axis on
+the map anticlockwise from east; a source stating no map conversion has none of
+them (an exact absence). A source with no declared
 discipline has none (an exact absence); a metadata field the source never
 records is not recorded. Outside an evidence session the set is a missing
 service. Any other name in the set is refused when the ruleset compiles.

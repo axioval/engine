@@ -762,12 +762,42 @@ pub const VALUE_SET: &str = "axioval:value";
 /// Property set holding what a session knows about an object's source: its
 /// declared `discipline` and the source metadata the `source` selector reads
 /// ([`contract::SourceField`]), as text (a file's size a whole number),
-/// several values as a list. A field the source never records is not
+/// several values as a list; and the values of its georeference
+/// ([`SOURCE_REFERENCE_SYSTEM`] and those after it). A field the source never records is not
 /// recorded, never absent. Reserved like [`ATTRIBUTE_SET`].
 pub const SOURCE_SET: &str = "axioval:source";
 
 /// The declared discipline of the object's source, in [`SOURCE_SET`].
 pub const SOURCE_DISCIPLINE: &str = "discipline";
+
+/// The projected coordinate reference system the object's source maps its
+/// coordinates onto, as the source names it, such as `EPSG:25832`, in
+/// [`SOURCE_SET`]. Like every value of the georeference, an exact absence in
+/// a source that states no map conversion.
+pub const SOURCE_REFERENCE_SYSTEM: &str = "coordinateReferenceSystem";
+
+/// The geodetic datum of [`SOURCE_REFERENCE_SYSTEM`], as named.
+pub const SOURCE_GEODETIC_DATUM: &str = "geodeticDatum";
+
+/// The vertical datum the heights of the map are in, as named beside the
+/// reference system, such as `DHHN2016`.
+pub const SOURCE_VERTICAL_DATUM: &str = "verticalDatum";
+
+/// The easting of the source's origin on the map, a length.
+pub const SOURCE_EASTINGS: &str = "eastings";
+
+/// The northing of the source's origin on the map, a length.
+pub const SOURCE_NORTHINGS: &str = "northings";
+
+/// The height of the source's origin above the vertical datum, a length.
+pub const SOURCE_ORIGIN_HEIGHT: &str = "originHeight";
+
+/// The scale from the source's lengths to the map's, as stated.
+pub const SOURCE_MAP_SCALE: &str = "mapScale";
+
+/// The direction of the source's X axis on the map, anticlockwise from
+/// east, a plane angle above -180° up to 180°.
+pub const SOURCE_MAP_ROTATION: &str = "mapRotation";
 
 /// Property set holding the fields of a measured member (a flight's step,
 /// a ramp's run), read inside an aggregate over a measured member list

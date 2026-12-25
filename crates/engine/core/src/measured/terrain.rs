@@ -16,6 +16,12 @@
 //! that may convert units, another reference system than the terrain
 //! names) leaves the value not evaluated.
 //!
+//! `elevation_above_datum` asks no terrain: it is the height of the same
+//! point, extent or level on the map, `H = z + H0`. Whether a map's scale
+//! stretches heights too is read either way, so a scale other than one makes
+//! it the interval between `z` and `s z`. A source without a map conversion
+//! has none.
+//!
 //! Every value is an interval: the terrain's, widened by its stated
 //! accuracy, against the object's, rounded outward.
 
@@ -37,8 +43,12 @@ pub(super) const ABOVE: &str = "above_terrain";
 /// The mean terrain elevation along an outline.
 pub(super) const MEAN: &str = "mean_terrain_height";
 
+/// The elevation of a point, extent or level above the vertical datum its
+/// source's map conversion states heights in.
+pub(super) const DATUM: &str = "elevation_above_datum";
+
 /// The names measured here.
-pub(super) const NAMES: &[&str] = &[ABOVE, MEAN];
+pub(super) const NAMES: &[&str] = &[ABOVE, MEAN, DATUM];
 
 /// How far, in metres, rounding a model point onto a map may move the
 /// ground's elevation there: far above the error of the conversion's few
@@ -51,10 +61,25 @@ const MAP_ROUNDING_METRES: f64 = 1e-6;
 pub(super) fn validate(call: &MeasuredCall) -> Result<(), String> {
     let name = call.name();
     let stated = |key: &str| call.argument(key).is_some();
+    let of = call.choice("of");
+    if name == DATUM {
+        if let Some(MeasuredArgument::Text(datum)) = call.argument("datum")
+            && crate::reference_system::height_system(datum).is_none()
+        {
+            return Err(message!(
+                "`{name}` takes a known height system as `datum`, which `{datum}` is not",
+                name,
+                datum
+            ));
+        }
+        if stated("path") && of != Some("level") {
+            return Err(message!("`{name}` takes `path` only `of=level`", name));
+        }
+        return Ok(());
+    }
     if name != ABOVE {
         return Ok(());
     }
-    let of = call.choice("of");
     if call.choice("reference") == Some("beneath") {
         if of != Some("point") {
             return Err(message!(
@@ -73,6 +98,20 @@ pub(super) fn validate(call: &MeasuredCall) -> Result<(), String> {
         return Err(message!("`{name}` takes `path` only `of=level`", name));
     }
     Ok(())
+}
+
+/// What a height is measured of.
+struct Standing {
+    /// Its elevation in the model's coordinates.
+    range: (f64, f64),
+    exact: bool,
+    cited: String,
+    /// Its plan position, where it is a point.
+    point: Option<[f64; 2]>,
+}
+
+fn no_level(object: &ObjectId) -> Answer {
+    Answer::Absent(message!("the path from {object} reaches no level", object))
 }
 
 /// Where a measured point lies in a terrain's coordinates: the source's
@@ -145,6 +184,9 @@ impl Measures {
         object: &ObjectId,
     ) -> Result<Answer, PropertyResolutionError> {
         let name = call.name();
+        if name == DATUM {
+            return self.elevation_above_datum(call, object);
+        }
         let service = self
             .terrain
             .as_ref()
@@ -169,47 +211,14 @@ impl Measures {
                 exact,
             ));
         }
-        // What stands above the terrain: an interval, its exactness, its
-        // locator and its plan position where it is a point.
-        let ((low, high), exact, cited, point) = match call.choice("of") {
-            Some("point") => {
-                let (origin, locator) = self.origin(name, object)?;
-                (
-                    (origin[2], origin[2]),
-                    true,
-                    locator,
-                    Some([origin[0], origin[1]]),
-                )
-            }
-            Some(end @ ("bottom" | "top")) => {
-                let extent = self
-                    .vertical
-                    .as_ref()
-                    .ok_or_else(|| Self::missing(name, "vertical-extent"))?
-                    .measure_vertical_extent(object)
-                    .map_err(|error| Self::unavailable(name, object, &error.to_string()))?;
-                let bound = if end == "bottom" {
-                    extent.bottom()
-                } else {
-                    extent.top()
-                };
-                (
-                    (bound.lower_metres(), bound.upper_metres()),
-                    extent.evidence().exact,
-                    extent.evidence().locator.clone(),
-                    None,
-                )
-            }
-            Some("level") => {
-                let Some((level, elevation)) = self.level(call, object)? else {
-                    return Ok(Answer::Absent(message!(
-                        "the path from {object} reaches no level",
-                        object
-                    )));
-                };
-                ((elevation, elevation), true, format!("level:{level}"), None)
-            }
-            _ => return Err(PropertyResolutionError::InvalidRequest),
+        let Some(Standing {
+            range: (low, high),
+            exact,
+            cited,
+            point,
+        }) = self.standing(call, object)?
+        else {
+            return Ok(no_level(object));
         };
         let (terrain, terrain_exact, locator) = if call.choice("reference") == Some("beneath") {
             let point = point.ok_or(PropertyResolutionError::InvalidRequest)?;
@@ -236,6 +245,122 @@ impl Measures {
             length,
             format!("{name}:{object};{cited};{locator}"),
             exact && terrain_exact,
+        ))
+    }
+
+    /// What a height is measured of: `call`'s `of` of `object`; `None` where
+    /// its path reaches no level.
+    fn standing(
+        &self,
+        call: &MeasuredCall,
+        object: &ObjectId,
+    ) -> Result<Option<Standing>, PropertyResolutionError> {
+        let name = call.name();
+        Ok(Some(match call.choice("of") {
+            Some("point") => {
+                let (origin, cited) = self.origin(name, object)?;
+                Standing {
+                    range: (origin[2], origin[2]),
+                    exact: true,
+                    cited,
+                    point: Some([origin[0], origin[1]]),
+                }
+            }
+            Some(end @ ("bottom" | "top")) => {
+                let extent = self
+                    .vertical
+                    .as_ref()
+                    .ok_or_else(|| Self::missing(name, "vertical-extent"))?
+                    .measure_vertical_extent(object)
+                    .map_err(|error| Self::unavailable(name, object, &error.to_string()))?;
+                let bound = if end == "bottom" {
+                    extent.bottom()
+                } else {
+                    extent.top()
+                };
+                Standing {
+                    range: (bound.lower_metres(), bound.upper_metres()),
+                    exact: extent.evidence().exact,
+                    cited: extent.evidence().locator.clone(),
+                    point: None,
+                }
+            }
+            Some("level") => {
+                let Some((level, elevation)) = self.level(call, object)? else {
+                    return Ok(None);
+                };
+                Standing {
+                    range: (elevation, elevation),
+                    exact: true,
+                    cited: format!("level:{level}"),
+                    point: None,
+                }
+            }
+            _ => return Err(PropertyResolutionError::InvalidRequest),
+        }))
+    }
+
+    /// The elevation of what `call` names of `object` on the map of its
+    /// source, above the height system the map conversion states or, with
+    /// `datum`, the one named, refused where that is not surely it.
+    fn elevation_above_datum(
+        &self,
+        call: &MeasuredCall,
+        object: &ObjectId,
+    ) -> Result<Answer, PropertyResolutionError> {
+        let name = call.name();
+        let refused = |why: String| Self::unavailable(name, object, &why);
+        let system = self
+            .coordinates
+            .as_ref()
+            .ok_or_else(|| Self::missing(name, "coordinate-system"))?
+            .coordinate_system(&object.source)
+            .map_err(|error| refused(error.to_string()))?;
+        let Some(map) = system.map() else {
+            return Ok(Answer::Absent(message!(
+                "the source of {object} states no map conversion",
+                object
+            )));
+        };
+        if let Some(MeasuredArgument::Text(datum)) = call.argument("datum") {
+            let asked = crate::reference_system::height_system(datum)
+                .ok_or(PropertyResolutionError::InvalidRequest)?;
+            let stated = map
+                .heights()
+                .map_err(|why| refused(message!("the model's map conversion {why}", why)))?;
+            if stated != asked {
+                return Err(refused(message!(
+                    "the model's heights are in EPSG:{stated}, not in `{datum}`",
+                    stated,
+                    datum
+                )));
+            }
+        }
+        let placement =
+            MapPlacement::of(&system, None).map_err(|refusal| refused(refusal.to_string()))?;
+        let Some(standing) = self.standing(call, object)? else {
+            return Ok(no_level(object));
+        };
+        let (low, high) = standing.range;
+        let scale = placement.scale();
+        let offset = placement.offset_metres()[2];
+        let (lower, upper) = super::bounds(
+            super::span(low.min(low * scale), high.max(high * scale))
+                .plus(super::span(offset, offset)),
+        )?;
+        // One is stated, not computed, so it is compared exactly.
+        #[allow(clippy::float_cmp)]
+        let unscaled = scale == 1.0;
+        Ok(Answer::Value(
+            lower,
+            upper,
+            Some(QuantityDimension::Length),
+            format!(
+                "{name}:{object};{};{}",
+                standing.cited,
+                system.evidence().locator
+            ),
+            standing.exact && unscaled,
         ))
     }
 

@@ -109,6 +109,7 @@ pub struct MapConversion {
     metres_per_map_unit: Option<f64>,
     map_unit_by_default: bool,
     height_reference: Option<String>,
+    geodetic_datum: Option<String>,
     metres_per_source_unit: Option<f64>,
 }
 
@@ -148,6 +149,7 @@ impl MapConversion {
             metres_per_map_unit,
             map_unit_by_default: false,
             height_reference: None,
+            geodetic_datum: None,
             metres_per_source_unit: None,
         })
     }
@@ -176,6 +178,22 @@ impl MapConversion {
     pub fn with_height_reference(mut self, name: Option<String>) -> Self {
         self.height_reference = name.filter(|name| !name.trim().is_empty());
         self
+    }
+
+    /// The same conversion, its target on the geodetic datum `name` states
+    /// (for IFC, `IfcProjectedCRS.GeodeticDatum`), as written; a blank name
+    /// states none.
+    #[must_use]
+    pub fn with_geodetic_datum(mut self, name: Option<String>) -> Self {
+        self.geodetic_datum = name.filter(|name| !name.trim().is_empty());
+        self
+    }
+
+    /// The name of the target's geodetic datum the source states, as
+    /// written.
+    #[must_use]
+    pub fn geodetic_datum(&self) -> Option<&str> {
+        self.geodetic_datum.as_deref()
     }
 
     /// The same conversion, stated on source coordinates in a unit of

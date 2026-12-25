@@ -366,6 +366,7 @@ const DOMAINS: &[(MeasuredDomain, &[&str])] = &[
             "effective_reaching",
             "effective_share",
             "effective_unread",
+            "elevation_above_datum",
             "end_walls",
             "envelope_area",
             "envelope_size",

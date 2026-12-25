@@ -4846,6 +4846,79 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
         ),
     },
     MeasuredDescriptor {
+        name: "elevation_above_datum",
+        parameters: &[
+            MeasuredParameter {
+                key: "of",
+                kind: MeasuredParameterKind::Choice {
+                    options: &["point", "bottom", "top", "level"],
+                },
+                required: true,
+                default: None,
+                help: &en_de(
+                    "What is measured: the object's placement origin (`point`), its lowest or \
+                     highest point (`bottom`, `top`), or the elevation of its level (`level`, \
+                     the object itself or the one level `path` reaches).",
+                    "Was gemessen wird: der Platzierungsursprung des Objekts (`point`), sein \
+                     tiefster oder höchster Punkt (`bottom`, `top`) oder die Höhe seines \
+                     Geschosses (`level`, das Objekt selbst oder das eine Geschoss, das `path` \
+                     erreicht).",
+                ),
+            },
+            MeasuredParameter {
+                key: "path",
+                kind: MeasuredParameterKind::Path,
+                required: false,
+                default: None,
+                help: &en_de(
+                    "With `of=level`, the relationship steps from the object to its level; \
+                     without it, the object is the level.",
+                    "Mit `of=level` die Beziehungsschritte vom Objekt zu seinem Geschoss; ohne \
+                     sie ist das Objekt das Geschoss.",
+                ),
+            },
+            MeasuredParameter {
+                key: "datum",
+                kind: MeasuredParameterKind::Text,
+                required: false,
+                default: None,
+                help: &en_de(
+                    "The height system the elevation is asked in, such as `DHHN2016` or \
+                     `EPSG:7837`: a model stating another or none is not evaluated. Without it, \
+                     whichever system the model states.",
+                    "Das Höhensystem, in dem die Höhe gefragt ist, etwa `DHHN2016` oder \
+                     `EPSG:7837`: Ein Modell, das ein anderes oder keines angibt, wird nicht \
+                     ausgewertet. Ohne Angabe das System, das das Modell angibt.",
+                ),
+            },
+        ],
+        dimension: Some(QuantityDimension::Length),
+        services: &[
+            "coordinate-system",
+            "vertical-extent",
+            "relationship-selection",
+        ],
+        exactness: MeasuredExactness::Measured,
+        subject: MeasuredSubject::Object,
+        not_evaluated: &[
+            "the map conversion cannot be read exactly, or its unit, world frame or scale leaves the heights open",
+            "the model's heights are surely not, or not surely, in the `datum` asked for",
+            "the object's placement, extent or level cannot be read exactly",
+        ],
+        label: &en_de("Elevation above datum", "Höhe über dem Höhenbezug"),
+        help: &en_de(
+            "The elevation of the object's placement origin, lowest or highest point, or level \
+             above the vertical datum its model's map conversion states heights in: above sea \
+             level, say. None in a model without a map conversion. A map scale other than one \
+             leaves an interval, since it may or may not stretch heights.",
+            "Die Höhe des Platzierungsursprungs, des tiefsten oder höchsten Punkts oder des \
+             Geschosses des Objekts über dem Höhenbezug, in dem die Kartenumrechnung seines \
+             Modells Höhen angibt, etwa über dem Meeresspiegel. Keine in einem Modell ohne \
+             Kartenumrechnung. Ein Kartenmaßstab ungleich eins lässt ein Intervall, da er \
+             Höhen strecken kann oder nicht.",
+        ),
+    },
+    MeasuredDescriptor {
         name: "end_width",
         parameters: &[LANDING_END],
         dimension: Some(QuantityDimension::Length),

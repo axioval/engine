@@ -692,6 +692,7 @@ dependencies = [
  "axiolid-topology",
  "axioval-engine",
  "axioval-ir",
+ "proptest",
  "thiserror",
 ]
 

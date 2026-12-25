@@ -51,6 +51,7 @@ pub enum GuardError {
 pub struct GuardSearch {
     candidate_radius_metres: f64,
     sample_spacing_metres: f64,
+    reaches: Vec<f64>,
     surfaces: Vec<ObjectId>,
     barriers: Option<Vec<ObjectId>>,
     landings: Option<Vec<ObjectId>>,
@@ -81,11 +82,32 @@ impl GuardSearch {
         Ok(Self {
             candidate_radius_metres,
             sample_spacing_metres,
+            reaches: Vec::new(),
             surfaces: Vec::new(),
             barriers: None,
             landings: None,
             climbables: None,
         })
+    }
+    /// The gaps from an edge that matter to the caller, within the search
+    /// radius: a body is reported along the stretches it reaches within each
+    /// of them, so a stretch it reaches only within a wider one is not taken
+    /// for the nearer. Those that are negative or not within the
+    /// radius are left out.
+    #[must_use]
+    pub fn with_reaches(mut self, mut reaches: Vec<f64>) -> Self {
+        reaches.retain(|reach| *reach >= 0.0 && *reach < self.candidate_radius_metres);
+        reaches.sort_by(f64::total_cmp);
+        reaches.dedup();
+        self.reaches = reaches;
+        self
+    }
+    /// The gaps to report within, ascending, the search radius last.
+    pub fn reaches(&self) -> impl Iterator<Item = f64> + '_ {
+        self.reaches
+            .iter()
+            .copied()
+            .chain([self.candidate_radius_metres])
     }
     /// Asks for these walking surfaces to be measured, in canonical order.
     #[must_use]
@@ -269,7 +291,12 @@ impl ClimbableCandidate {
     }
 }
 
-/// One exposed edge of a walking surface, and what sits near it.
+/// One exposed edge of a walking surface, or a stretch of one, and what
+/// sits near it.
+///
+/// A surface has as many as its service measures: a stretch without a
+/// barrier is best an edge of its own, since a candidate covers one interval
+/// of its edge at one height.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GuardEdge {
     surface: ObjectId,

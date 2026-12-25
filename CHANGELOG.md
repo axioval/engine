@@ -46,6 +46,16 @@ All notable changes are documented here. This project follows Semantic Versionin
   source instead, which stopped a debug build and found nothing in a release
   build. A computed value reading itself that way is refused when the ruleset
   compiles (#596).
+- `guard_edges` and `horizontal-guard` measure what stands at each stretch of a
+  walking surface's edge. A railing touching the corner where the outline
+  starts, one body on several sides, a railing low in part, and railings
+  elsewhere than around an opening made whole open sides pass; long walls and
+  wide ground beside an edge were missed. Every stretch is now an edge of its
+  own, openings in the surface have edges, a landing falls as deep as it lies
+  at the edge and is as wide as it runs on, and the slab next door is a
+  landing. A hole in a barrier is reported as the stretch it leaves open
+  (`missing_barrier` or what is wrong with the landing there) rather than as
+  `hole_in_barrier`. Expect other findings than before (#604).
 
 ## [0.11.0] - 2026-12-23
 

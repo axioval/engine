@@ -1953,6 +1953,13 @@ An exposed edge's fields leave out the thresholds a standard varies by
 use: `guarded_height` is the greatest height such that barriers at least
 that tall (within the gaps) cover the whole edge, and `landing_fall` the
 least fall such that landings no deeper (wide and close enough) cover it.
+The geometry adapter splits the outline of a surface, and of every opening in
+it, into stretches along each of which the same bodies stand at the same
+height, and lists each stretch as an edge of its own. So "every edge is
+guarded" asks it of every stretch, and a stair arriving between two railings
+needs none where it arrives. A landing is as wide as its top runs on from the
+edge without a drop or rise of more than 0.25 m; across an opening no wider
+than `landing_gap` the surface itself is the landing.
 `horizontal-guard` finds an edge guarded exactly when `guarded_height`
 reaches the barrier height and no `climbable_height` is low enough to
 defeat it, or else, with barriers reaching at most half of it

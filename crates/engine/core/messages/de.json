@@ -842,6 +842,7 @@
   "relation-row-is-undecided": "Beziehung `{id}`, Zeile {row} ({from} -> {to}) ist nicht entscheidbar: {flatten}",
   "relation-states-its-own-pairs-none-are-supplied": "Beziehung `{definition}` gibt ihre Paare selbst an; es werden keine übergeben",
   "relation-takes-its-pairs-from-the-host-at": "Beziehung `{definition}` erhält ihre Paare bei der Prüfung von der Host-Anwendung, und es wurden keine übergeben",
+  "relationship-not-defined-here": "die Beziehung ist hier nicht definiert: {value}",
   "relationship-selection-contains-a-duplicate-candidate": "die Beziehungsauswahl enthält einen Kandidaten doppelt",
   "relationship-selection-contains-duplicate-evidence": "die Beziehungsauswahl enthält einen Nachweis doppelt",
   "relationship-selection-evidence-is-not-exact-and-reviewable": "der Nachweis der Beziehungsauswahl ist nicht exakt und prüfbar",

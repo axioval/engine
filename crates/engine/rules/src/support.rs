@@ -581,7 +581,20 @@ impl Traversal {
         universe: &CandidateUniverse,
     ) -> Result<(Vec<ObjectId>, Vec<Evidence>), Unavailable> {
         let everything = everything_universe(context).map_err(refused)?;
-        self.related_in(context, anchor, universe, &everything)
+        self.related_in(context, (anchor, true), universe, &everything)
+    }
+
+    /// [`Self::related_within`] for a selector asking many objects of every
+    /// kind: one the first step is not defined for has no relatives, so it is
+    /// not selected, rather than left undecided (#611).
+    pub(crate) fn related_where_defined(
+        &self,
+        context: &RuleContext<'_>,
+        anchor: &ObjectId,
+        universe: &CandidateUniverse,
+    ) -> Result<(Vec<ObjectId>, Vec<Evidence>), Unavailable> {
+        let everything = everything_universe(context).map_err(refused)?;
+        self.related_in(context, (anchor, false), universe, &everything)
     }
 
     /// [`Self::related_ids`], every object of the project listed already
@@ -595,15 +608,16 @@ impl Traversal {
     ) -> Result<(Vec<ObjectId>, Vec<Evidence>), Unavailable> {
         let universe = CandidateUniverse::try_new(universe.to_vec()).map_err(refused)?;
         let everything = CandidateUniverse::try_new(everything.to_vec()).map_err(refused)?;
-        self.related_in(context, anchor, &universe, &everything)
+        self.related_in(context, (anchor, true), &universe, &everything)
     }
 
     /// Objects of `universe` related to `anchor`, every step but the last
-    /// passing through `everything`.
+    /// passing through `everything`. Where the first step is not defined for
+    /// `anchor` it is refused if the rule `asked` about that very object.
     fn related_in(
         &self,
         context: &RuleContext<'_>,
-        anchor: &ObjectId,
+        (anchor, asked): (&ObjectId, bool),
         universe: &CandidateUniverse,
         everything: &CandidateUniverse,
     ) -> Result<(Vec<ObjectId>, Vec<Evidence>), Unavailable> {
@@ -616,8 +630,8 @@ impl Traversal {
             // One walk from the whole frontier: a closed chain is never
             // asked again from what it reached (#428).
             let chain = self.follow_chain || step.chain();
-            let (mut reached, cited) = step
-                .walk_from_each(
+            let walked = if index == 0 && asked {
+                step.walk_from_each(
                     service,
                     &frontier,
                     everything,
@@ -625,7 +639,19 @@ impl Traversal {
                     chain,
                     self.absent_ends,
                 )
-                .map_err(refused)?;
+            } else {
+                // From what an earlier step reached, or a selector tries: where
+                // this one is not defined, it leads nowhere.
+                step.walk_on_from_each(
+                    service,
+                    &frontier,
+                    everything,
+                    scope,
+                    chain,
+                    self.absent_ends,
+                )
+            };
+            let (mut reached, cited) = walked.map_err(refused)?;
             evidence.extend(cited);
             // The anchor is never its own relative, even through a round trip.
             reached.remove(anchor);
@@ -678,6 +704,10 @@ pub(crate) fn refused(error: RelationshipSelectionError) -> Unavailable {
     match error {
         RelationshipSelectionError::Unavailable(message) => {
             (NotEvaluatedReason::BackendUnavailable, message)
+        }
+        // The model does not say the object is one the relationship runs from.
+        RelationshipSelectionError::NotDefined(message) => {
+            (NotEvaluatedReason::IncompleteEvidence, message)
         }
         RelationshipSelectionError::OverBudget(_) => {
             (NotEvaluatedReason::ResourceLimit, error.to_string())

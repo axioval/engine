@@ -583,6 +583,59 @@ impl Declared {
         }
     }
 
+    /// Why `derivation` says nothing of `object`, asked in `direction`;
+    /// `None` where it does, if only that nothing is related.
+    fn undefined(
+        &self,
+        derivation: &Derivation,
+        object: &ObjectId,
+        direction: TraversalDirection,
+    ) -> Option<String> {
+        if matches!(derivation, Derivation::Intersects) {
+            return None;
+        }
+        let from = self.is_subject(derivation, object);
+        let to = self.is_target(derivation, object);
+        let defined = match direction {
+            TraversalDirection::Forward => from,
+            TraversalDirection::Backward => to,
+            TraversalDirection::Either => from || to,
+        };
+        if defined {
+            return None;
+        }
+        Some(match (direction, derivation) {
+            (TraversalDirection::Backward, Derivation::SpansLevel { .. }) => message!(
+                "it leads to storeys of known elevation, and {object} is not known as one",
+                object
+            ),
+            (TraversalDirection::Backward, _) => {
+                message!(
+                    "it leads to spaces, and {object} is not known as one",
+                    object
+                )
+            }
+            (_, Derivation::ContainedInSpace { .. }) => {
+                message!(
+                    "it leads from what lies in spaces, and {object} is a space itself",
+                    object
+                )
+            }
+            (_, Derivation::AdjacentSpace { .. }) => message!(
+                "it leads from doors, windows and openings, and {object} is not known as one",
+                object
+            ),
+            (_, Derivation::AdjacentAcross { .. }) => message!(
+                "it leads from walls and slabs that separate spaces, and {object} is not known as one",
+                object
+            ),
+            (_, _) => message!(
+                "it leads from spaces, and {object} is not known as one",
+                object
+            ),
+        })
+    }
+
     /// How far `object`'s true surface may lie from its mesh.
     fn deviation(&self, object: &ObjectId) -> Result<f64, String> {
         self.geometry
@@ -1642,6 +1695,17 @@ impl DerivedRelationshipService for AxiolidDerivedRelationshipService {
         let identity = derivation.to_string();
         let anchor = request.anchor();
         let universe = request.candidate_universe();
+        let direction = match request.query() {
+            RelationshipQuery::Related { direction, .. } => *direction,
+            RelationshipQuery::SharedGroup { .. } => TraversalDirection::Forward,
+        };
+        if let Some(why) = self.declared.undefined(derivation, anchor, direction) {
+            return Err(RelationshipSelectionError::NotDefined(message!(
+                "`{identity}`: {why}",
+                identity,
+                why
+            )));
+        }
         let mut walk = Walk {
             service: &self.declared,
             derivation: *derivation,

@@ -495,15 +495,37 @@ fn a_bodiless_opening_is_probed_through_its_void() {
     )
     .unwrap();
     assert_eq!(spaces, ["a", "b"]);
-    // Non-openings have no adjacent spaces, exactly.
-    let (none, _) = select(
-        &handle,
-        "chair",
-        &["a", "b"],
-        ADJACENT,
-        TraversalDirection::Forward,
-    )
-    .unwrap();
+}
+
+/// #611: asked of what a relationship is not defined for, it says so; that
+/// nothing is related would be a claim nothing was examined for.
+#[test]
+fn what_a_relationship_is_not_defined_for_is_refused_rather_than_unrelated() {
+    use TraversalDirection::{Backward, Either, Forward};
+    let handle = handle(service(rooms()));
+    let across = "axioval:derived.adjacent-across";
+    for (relationship, anchor, direction, why) in [
+        (ADJACENT, "chair", Forward, "doors, windows and openings"),
+        (ADJACENT, "chair", Either, "doors, windows and openings"),
+        (ADJACENT, "door", Backward, "leads to spaces"),
+        (CONTAINED, "a", Forward, "is a space itself"),
+        (CONTAINED, "chair", Backward, "leads to spaces"),
+        (across, "chair", Forward, "walls and slabs"),
+        (GROUP, "chair", Forward, "leads from spaces"),
+        ("axioval:derived.spans-level", "a", Backward, "storeys"),
+    ] {
+        let error =
+            select(&handle, anchor, &["b", "cabinet"], relationship, direction).unwrap_err();
+        let RelationshipSelectionError::NotDefined(message) = &error else {
+            panic!("{relationship} of {anchor}: {error:?}");
+        };
+        assert!(
+            message.contains(why) && message.contains(anchor),
+            "{relationship} of {anchor}: {message}"
+        );
+    }
+    // Where it is defined, that nothing is related is an answer.
+    let (none, _) = select(&handle, "a", &["cabinet"], ADJACENT, Either).unwrap();
     assert!(none.is_empty());
 }
 

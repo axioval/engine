@@ -842,6 +842,7 @@
   "relation-row-is-undecided": "relation `{id}` row {row} ({from} -> {to}) is undecided: {flatten}",
   "relation-states-its-own-pairs-none-are-supplied": "relation `{definition}` states its own pairs; none are supplied",
   "relation-takes-its-pairs-from-the-host-at": "relation `{definition}` takes its pairs from the host at check time, and none were supplied",
+  "relationship-not-defined-here": "relationship not defined here: {value}",
   "relationship-selection-contains-a-duplicate-candidate": "relationship selection contains a duplicate candidate",
   "relationship-selection-contains-duplicate-evidence": "relationship selection contains duplicate evidence",
   "relationship-selection-evidence-is-not-exact-and-reviewable": "relationship selection evidence is not exact and reviewable",

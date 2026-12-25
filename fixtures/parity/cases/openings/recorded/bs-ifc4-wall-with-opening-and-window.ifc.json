@@ -1717,7 +1717,7 @@
       "rule_id": "kl-bad"
     },
     {
-      "message": "the applicable limit row cannot be decided: the adjacency evidence of ifc-step:bs-ifc4-wall-with-opening-and-window.ifc/#45 records neither a space nor the outside on its + face; the adjacency evidence of ifc-step:bs-ifc4-wall-with-opening-and-window.ifc/#45 records neither a space nor the outside on its - face",
+      "message": "`axioval:derived.adjacent-space;reach=1`: it leads from doors, windows and openings, and ifc-step:bs-ifc4-wall-with-opening-and-window.ifc/#45 is not known as one",
       "object_id": {
         "local_id": "#45",
         "source": {

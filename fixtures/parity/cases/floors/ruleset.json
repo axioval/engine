@@ -158,7 +158,7 @@
           "merge_path": {
             "type": "stringList",
             "value": [
-              "axioval:derived.adjacent-space"
+              "axioval:derived.overlapping-group-space:backward"
             ]
           }
         }
@@ -1295,7 +1295,7 @@
           "merge_path": {
             "type": "stringList",
             "value": [
-              "axioval:derived.adjacent-space"
+              "axioval:derived.overlapping-group-space:backward"
             ]
           }
         }

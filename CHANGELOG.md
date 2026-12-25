@@ -80,6 +80,15 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- A derived relationship asked of an object it is not defined for is not
+  evaluated, saying so: `adjacent-space` of a door exchanged as a proxy
+  answered that no space lies beside it, and a rule counting them found it.
+  The same holds for `contained-in-space`, `adjacent-across`,
+  `overlapping-group-space` and `spans-level`, in either direction. In a
+  selector, and after the first step of a path, such an object still has no
+  relatives (#611). `RelationshipSelectionError` has a new case, `NotDefined`.
+- `horizontal-guard` and `guard_edges` keep the measured edges once rather than
+  twice, which halves their peak memory on models with many edge stretches.
 - A value of the ruleset (`values`) may list other objects: an aggregate,
   `argmin`, `argmax` or `pairs` in one is evaluated wherever the value is read,
   as the same expression inline is. The ruleset loaded, but every object reading

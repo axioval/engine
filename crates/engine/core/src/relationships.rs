@@ -28,6 +28,11 @@ pub enum RelationshipSelectionError {
     /// The source cannot currently provide a conclusive selection.
     #[error("{}", message!("relationship selection unavailable: {value}", value = _0))]
     Unavailable(String),
+    /// The relationship is not defined for the object asked from (the
+    /// spaces beside a door, asked of an object nothing declares a door), so
+    /// that it leads nowhere says nothing (#611): why, in plain words.
+    #[error("{}", message!("relationship not defined here: {value}", value = _0))]
+    NotDefined(String),
     /// A walk read more than its budget allows and was refused rather than
     /// walked on (#428): the reason names the step, what it read and the
     /// budget.

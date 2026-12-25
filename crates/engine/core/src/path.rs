@@ -209,6 +209,7 @@ impl PathSegment {
             absent_ends,
             closed: false,
             memo: None,
+            reached: false,
         };
         let mut evidence = Vec::new();
         let reached = walk.from(from, &mut Budget::new(WALK_BUDGET), &mut evidence)?;
@@ -247,7 +248,7 @@ impl PathSegment {
     ) -> Result<(BTreeSet<ObjectId>, Vec<Evidence>), RelationshipSelectionError> {
         self.walk_from_each_within(
             service,
-            starts,
+            (starts, false),
             (everything, scope),
             chain,
             absent_ends,
@@ -255,11 +256,40 @@ impl PathSegment {
         )
     }
 
-    /// [`Self::walk_from_each`] within a budget of `limit`.
-    fn walk_from_each_within<'o>(
+    /// [`Self::walk_from_each`] from `starts` an earlier step of a path
+    /// reached rather than ones asked about: from a start the step's
+    /// relationships are not defined for
+    /// ([`RelationshipSelectionError::NotDefined`]) it leads nowhere, as from
+    /// a column among a storey's elements to the spaces beside its doors.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::walk_from_each`], but for that one.
+    pub fn walk_on_from_each<'o>(
         &self,
         service: &RelationshipSelectionServiceHandle,
         starts: impl IntoIterator<Item = &'o ObjectId>,
+        everything: &CandidateUniverse,
+        scope: &CandidateUniverse,
+        chain: bool,
+        absent_ends: AbsentEndPolicy,
+    ) -> Result<(BTreeSet<ObjectId>, Vec<Evidence>), RelationshipSelectionError> {
+        self.walk_from_each_within(
+            service,
+            (starts, true),
+            (everything, scope),
+            chain,
+            absent_ends,
+            WALK_BUDGET,
+        )
+    }
+
+    /// [`Self::walk_from_each`] within a budget of `limit`, the starts
+    /// `reached` by an earlier step or not.
+    fn walk_from_each_within<'o>(
+        &self,
+        service: &RelationshipSelectionServiceHandle,
+        (starts, reached_before): (impl IntoIterator<Item = &'o ObjectId>, bool),
         (everything, scope): (&CandidateUniverse, &CandidateUniverse),
         chain: bool,
         absent_ends: AbsentEndPolicy,
@@ -278,6 +308,7 @@ impl PathSegment {
                     .iter()
                     .all(|relationship| service.closes_chains(relationship)),
             memo: Some(RefCell::default()),
+            reached: reached_before,
         };
         let mut budget = Budget::new(limit);
         let mut evidence = Vec::new();
@@ -354,6 +385,9 @@ struct Walk<'w> {
     /// The answers already asked for, by anchor and relationship, where the
     /// walk goes from several starts: one request is answered once.
     memo: Option<Memo>,
+    /// Whether the starts were reached by an earlier step: one the step is
+    /// not defined for leads nowhere then.
+    reached: bool,
 }
 
 impl Walk<'_> {
@@ -436,6 +470,34 @@ impl Walk<'_> {
         Ok(())
     }
 
+    /// [`Self::hop`] over the step's relationships in turn: one not defined
+    /// for `anchor` leads nowhere where another of them is, or where `anchor`
+    /// is not what was asked about.
+    fn hops(
+        &self,
+        anchor: &ObjectId,
+        asked: bool,
+        indices: impl Iterator<Item = usize>,
+        budget: &mut Budget,
+        evidence: &mut Vec<Evidence>,
+    ) -> Result<Vec<(usize, Vec<ObjectId>)>, RelationshipSelectionError> {
+        let mut found = Vec::new();
+        let mut undefined = None;
+        for index in indices {
+            match self.hop(anchor, index, budget, evidence) {
+                Ok(answer) => found.push((index, answer)),
+                Err(error @ RelationshipSelectionError::NotDefined(_)) => {
+                    undefined.get_or_insert(error);
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        match undefined {
+            Some(error) if found.is_empty() && asked && !self.reached => Err(error),
+            _ => Ok(found),
+        }
+    }
+
     /// The objects of `scope` the step reaches from `from`, `from` left out.
     fn from(
         &self,
@@ -446,8 +508,8 @@ impl Walk<'_> {
         let relationships = &self.step.relationships;
         let mut reached = BTreeSet::new();
         if !self.chain || relationships.len() == 1 {
-            for index in 0..relationships.len() {
-                reached.extend(self.hop(from, index, budget, evidence)?);
+            for (_, answer) in self.hops(from, true, 0..relationships.len(), budget, evidence)? {
+                reached.extend(answer);
             }
         } else {
             let mut seen = BTreeSet::from([from.clone()]);
@@ -456,13 +518,16 @@ impl Walk<'_> {
             // closed chain from one of them reaches only what is seen.
             let mut covered = vec![BTreeSet::new(); relationships.len()];
             while let Some(current) = frontier.pop() {
-                for (index, covered) in covered.iter_mut().enumerate() {
-                    if self.closed && covered.contains(&current) {
-                        continue;
-                    }
-                    for object in self.hop(&current, index, budget, evidence)? {
+                let open: Vec<usize> = (0..relationships.len())
+                    .filter(|index| !(self.closed && covered[*index].contains(&current)))
+                    .collect();
+                let asked = current == *from;
+                for (index, answer) in
+                    self.hops(&current, asked, open.into_iter(), budget, evidence)?
+                {
+                    for object in answer {
                         if self.closed {
-                            covered.insert(object.clone());
+                            covered[index].insert(object.clone());
                         }
                         if seen.insert(object.clone()) {
                             frontier.push(object);
@@ -723,6 +788,63 @@ mod tests {
         assert_eq!(asked_closed, 29);
     }
 
+    /// Asks `a` and `b` of the first ten objects only; `c` of any.
+    struct Partly(Arc<Graph>);
+
+    impl RelationshipSelectionService for Partly {
+        fn source_snapshots(&self) -> &[crate::SourceSnapshot] {
+            self.0.source_snapshots()
+        }
+
+        fn select(
+            &self,
+            request: &RelationshipSelectionRequest,
+        ) -> Result<CompleteRelationshipSelection, RelationshipSelectionError> {
+            let RelationshipQuery::Related { relationship, .. } = request.query() else {
+                return Err(RelationshipSelectionError::InvalidRequest);
+            };
+            if relationship.as_str() == "b" || *request.anchor() >= object(10) {
+                return Err(RelationshipSelectionError::NotDefined(format!(
+                    "{relationship:?} of {}",
+                    request.anchor()
+                )));
+            }
+            self.0.select(request)
+        }
+    }
+
+    /// #611: a step not defined for the object asked about is refused; for
+    /// one an earlier step or the chain itself reached it leads nowhere, and
+    /// so does one of several relationships where another is defined.
+    #[test]
+    fn a_step_not_defined_for_an_object_is_refused_only_where_it_was_asked() {
+        let handle = RelationshipSelectionServiceHandle::new(Arc::new(Partly(graph(false).0)));
+        let everything = universe(0..30);
+        let walk = |step: &str, starts: &[usize], on: bool| {
+            let step = PathSegment::parse(step).unwrap();
+            let starts: Vec<ObjectId> = starts.iter().copied().map(object).collect();
+            let (chain, ends) = (step.chain(), AbsentEndPolicy::Refuse);
+            if on {
+                step.walk_on_from_each(&handle, &starts, &everything, &everything, chain, ends)
+            } else {
+                step.walk_from_each(&handle, &starts, &everything, &everything, chain, ends)
+            }
+            .map(|(reached, _)| reached)
+        };
+        let refused = |found| matches!(found, Err(RelationshipSelectionError::NotDefined(_)));
+        let objects = |found: &[usize]| found.iter().copied().map(object).collect();
+        for step in ["b", "b+"] {
+            assert!(refused(walk(step, &[0], false)), "{step}");
+            assert_eq!(walk(step, &[0], true).unwrap(), objects(&[]), "{step}");
+        }
+        assert!(refused(walk("a", &[12], false)));
+        assert!(refused(walk("a|b+", &[12], false)));
+        assert_eq!(walk("a|b", &[2], false).unwrap(), objects(&[3]));
+        assert_eq!(walk("a", &[2, 12], true).unwrap(), objects(&[3]));
+        // 5 leads on to 10, for which neither is defined.
+        assert!(walk("a|b+", &[5], false).unwrap().contains(&object(10)));
+    }
+
     /// The least budget a walk of `step` from `starts` is admitted
     /// within, and the queries the service answered.
     fn least_budget(step: &str, closed: bool, starts: &[usize]) -> (usize, usize) {
@@ -733,7 +855,7 @@ mod tests {
         let walk = |limit| {
             step.walk_from_each_within(
                 &handle,
-                &starts,
+                (&starts, false),
                 (&everything, &everything),
                 step.chain(),
                 AbsentEndPolicy::Refuse,
@@ -790,7 +912,7 @@ mod tests {
         let walk = |limit| {
             step.walk_from_each_within(
                 &handle,
-                &starts,
+                (&starts, false),
                 (&everything, &everything),
                 true,
                 AbsentEndPolicy::Refuse,

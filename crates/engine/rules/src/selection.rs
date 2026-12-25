@@ -798,7 +798,7 @@ fn related_matches(
     // The project's universe is built once per run, not once per object.
     let reached = crate::support::everything_universe(context)
         .map_err(crate::support::refused)
-        .and_then(|everything| traversal.related_within(context, &object.id, &everything));
+        .and_then(|everything| traversal.related_where_defined(context, &object.id, &everything));
     let (reached, cited) = match reached {
         Ok(found) => found,
         Err((reason, message)) => {

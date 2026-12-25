@@ -802,7 +802,7 @@
       "rule_id": "kl-bad"
     },
     {
-      "message": "the applicable limit row cannot be decided: the adjacency evidence of ifc-step:bs-ifc4x3-building-structural.ifc/#112 records neither a space nor the outside on its + face; the adjacency evidence of ifc-step:bs-ifc4x3-building-structural.ifc/#112 records neither a space nor the outside on its - face",
+      "message": "`axioval:derived.adjacent-space;reach=1`: it leads from doors, windows and openings, and ifc-step:bs-ifc4x3-building-structural.ifc/#112 is not known as one",
       "object_id": {
         "local_id": "#112",
         "source": {
@@ -814,7 +814,7 @@
       "rule_id": "kl-wall-pair"
     },
     {
-      "message": "the applicable limit row cannot be decided: the adjacency evidence of ifc-step:bs-ifc4x3-building-structural.ifc/#147 records neither a space nor the outside on its + face; the adjacency evidence of ifc-step:bs-ifc4x3-building-structural.ifc/#147 records neither a space nor the outside on its - face",
+      "message": "`axioval:derived.adjacent-space;reach=1`: it leads from doors, windows and openings, and ifc-step:bs-ifc4x3-building-structural.ifc/#147 is not known as one",
       "object_id": {
         "local_id": "#147",
         "source": {
@@ -826,7 +826,7 @@
       "rule_id": "kl-wall-pair"
     },
     {
-      "message": "the applicable limit row cannot be decided: the adjacency evidence of ifc-step:bs-ifc4x3-building-structural.ifc/#69 records neither a space nor the outside on its + face; the adjacency evidence of ifc-step:bs-ifc4x3-building-structural.ifc/#69 records neither a space nor the outside on its - face",
+      "message": "`axioval:derived.adjacent-space;reach=1`: it leads from doors, windows and openings, and ifc-step:bs-ifc4x3-building-structural.ifc/#69 is not known as one",
       "object_id": {
         "local_id": "#69",
         "source": {
@@ -838,7 +838,7 @@
       "rule_id": "kl-wall-pair"
     },
     {
-      "message": "the applicable limit row cannot be decided: the adjacency evidence of ifc-step:bs-ifc4x3-building-structural.ifc/#93 records neither a space nor the outside on its + face; the adjacency evidence of ifc-step:bs-ifc4x3-building-structural.ifc/#93 records neither a space nor the outside on its - face",
+      "message": "`axioval:derived.adjacent-space;reach=1`: it leads from doors, windows and openings, and ifc-step:bs-ifc4x3-building-structural.ifc/#93 is not known as one",
       "object_id": {
         "local_id": "#93",
         "source": {

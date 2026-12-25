@@ -8287,6 +8287,33 @@ fn with_geometry_a_model_far_out_measures_as_at_the_origin() {
     }
 }
 
+/// engine#595: a box whose coordinates carry a micrometre of rounding has flat
+/// faces, not curved ones: it is measured within bounds.
+#[test]
+fn with_geometry_a_micrometre_of_rounding_is_no_curved_face() {
+    for turn in [FACE_SETS.turn, turned_28()] {
+        let storey = FaceSetStorey {
+            noise: 1e-6,
+            turn,
+            ..FACE_SETS
+        };
+        for (kind, name, within) in [
+            ("IfcWall", "contact_gap;with=IfcSlab", [0.0, 2e-5]),
+            (
+                "IfcWall",
+                "contact_gap;with=IfcSlab;side=above",
+                [0.0, 2e-5],
+            ),
+            ("IfcWall", "contact_area;with=IfcSlab", [0.7995, 0.8005]),
+            ("IfcSpace", "rectangle_side;side=length", [3.9999, 4.0001]),
+            ("IfcSpace", "rectangle_side;side=width", [2.9999, 3.0001]),
+        ] {
+            let open = storey.measured("geometry-micrometre-rounding", kind, name, within);
+            assert!(open.is_empty(), "{turn:?} {name}: {open:?}");
+        }
+    }
+}
+
 /// A storey whose wall #330 is made of two layers, with a floor covering
 /// #630 that has no representation, and a covering #730 as a mesh whose
 /// corners rounded, 30 m off.
@@ -22262,11 +22289,12 @@ fn with_geometry_a_curved_wall_whose_opening_is_refused_is_bounded_by_its_uncut_
 /// #403: the same wall with its niche flush on the inner face is measured
 /// since the exact boolean reads the two inner faces as one surface
 /// (axiolid/kernel#324), so neither room is left undecided by it: the room
-/// inside the ring holds the circle. The room the wall crosses is left open:
-/// the wall's mesh keeps skins across the niche, which the mesh compiler
-/// measures since axiolid-mesh-compile 0.3.53 (axiolid/kernel#348), so the
-/// wall is declared within the niche's depth (#413). It was decided within a
-/// bound that did not cover them, and is again once the mesh is clean.
+/// inside the ring holds the circle, and the one the wall crosses does not.
+/// The largest circle there lies in the corner beyond the wall, touching its
+/// outer face 5 m out and both sides of the room at 4.5: its radius `r` has
+/// `(4.5 - r) * sqrt(2) = 5 + r`, 0.565 m. The room was open while the
+/// wall's mesh kept skins across the niche (#413); it is clean since
+/// axiolid-mesh-compile 0.3.69.
 #[test]
 fn with_geometry_a_curved_wall_with_a_flush_niche_is_measured() {
     let case = Case::new("geometry-free-floor-flush-niche");
@@ -22281,7 +22309,7 @@ fn with_geometry_a_curved_wall_with_a_flush_niche_is_measured() {
     for args in [&[][..], &["--no-exact-boundaries"][..]] {
         // Inside the ring, and x and y 2.5 to 4.5, where the wall crosses
         // the room.
-        for (centre, side, code) in [(1.5, 3.0, 0), (3.5, 2.0, 4)] {
+        for (centre, side, code) in [(1.5, 3.0, 0), (3.5, 2.0, 3)] {
             let (output, result) = turning_circle(&case, &room(centre, side), args);
             assert_eq!(
                 output.status.code(),
@@ -22292,13 +22320,19 @@ fn with_geometry_a_curved_wall_with_a_flush_niche_is_measured() {
             let reasons = unmeasured_reasons(&result);
             assert!(reasons.is_empty(), "{args:?} {centre}: {reasons:?}");
             let open = not_evaluated_messages(&result);
-            assert_eq!(
-                open.len(),
-                usize::from(code == 4),
-                "{args:?} {centre}: {result:#}"
-            );
+            assert_eq!(open.len(), 0, "{args:?} {centre}: {result:#}");
             let findings = finding_messages(&result);
-            assert!(findings.is_empty(), "{args:?} {centre}: {findings:?}");
+            assert_eq!(
+                findings.len(),
+                usize::from(code == 3),
+                "{args:?} {centre}: {findings:?}"
+            );
+            assert!(
+                findings
+                    .iter()
+                    .all(|(_, message)| message.contains("between 1.127 m and 1.133 m across")),
+                "{args:?} {centre}: {findings:?}"
+            );
         }
     }
 }
@@ -26807,9 +26841,8 @@ fn with_geometry_bodies_cut_down_against_their_profile_normal_are_certified() {
 /// 0.3.19 the exact boolean cuts the oblique elliptical-cylinder walls
 /// (axiolid/kernel#287), so the member under the half-space clip (#356)
 /// and the slab #306 less a sheared round opening, cut up through it or
-/// down from above it, are certified against it, but from the body to the
-/// mesh only while the result has an elliptical face (axiolid/kernel#514):
-/// they are unmeasured by that name (#413). An oblique
+/// down from above it, are certified against it, and since 0.3.63 both ways
+/// (axiolid/kernel#514), so they are measured. An oblique
 /// ellipse under the clip is refused as a basis the kernel does not lower.
 /// A direction in the profile plane is refused by the mesh compiler by
 /// name (#281), alone and clipped. A sheared profile of straight edges is
@@ -26855,10 +26888,10 @@ fn with_geometry_oblique_extrusions_are_built_or_refused_by_the_kernel() {
     for (profile, curved, one_way) in [
         (
             "IFCROUNDEDRECTANGLEPROFILEDEF(.AREA.,$,#342,1.,0.6,0.1)",
-            2,
-            Some("#356"),
+            3,
+            None,
         ),
-        ("IFCCIRCLEPROFILEDEF(.AREA.,$,#342,0.3)", 2, Some("#356")),
+        ("IFCCIRCLEPROFILEDEF(.AREA.,$,#342,0.3)", 3, None),
         ("IFCRECTANGLEPROFILEDEF(.AREA.,$,#342,1.,0.6)", 1, None),
     ] {
         certified(profile, &member(profile), curved, one_way);
@@ -26892,8 +26925,8 @@ fn with_geometry_oblique_extrusions_are_built_or_refused_by_the_kernel() {
             "IFCDIRECTION((0.3,-0.2,1.))",
             "IFCDIRECTION((0.3,-0.2,-1.))",
         );
-    certified("opening up", &up, 2, Some("#306"));
-    certified("opening down", &down, 2, Some("#306"));
+    certified("opening up", &up, 3, None);
+    certified("opening down", &down, 3, None);
 
     let in_plane = unmeasured(&cut_down_bodies("(1.,0.,0.)"));
     let refused = "mesh compilation refused: backend `scalar-generate` cannot apply Sweep to \

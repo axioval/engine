@@ -110,12 +110,14 @@ pub(crate) struct GeometryData {
 
 /// The greatest deviation, in metres, a mesh is still measured within as a
 /// shape whose coordinates rounded, not refused as a chord approximation
-/// (#523): a micrometre, the overlay's own rounding. A host declares a
-/// planar body placed in map coordinates within the rounding its placement
-/// leaves, 2e-8 m at 5,600 km. The bounds taken from it hold for any
+/// (#523). A host declares a planar body placed in map coordinates within the
+/// rounding its placement leaves, 2e-8 m at 5,600 km, and one whose authored
+/// faces are warped within the slab their corners span: corners moved by a
+/// micrometre along each axis span up to `2 * sqrt(3)` of them, 3.5 µm
+/// (#595). The bounds taken from it hold for any
 /// deviation; the limit keeps them too narrow to matter, and curved bodies
 /// refused as they were.
-pub(crate) const ROUNDED_WITHIN: f64 = 1e-6;
+pub(crate) const ROUNDED_WITHIN: f64 = 5e-6;
 
 /// Objects a host left out of a geometry set because no rule of its check
 /// could ask about them (#410), and whether a service asked after all.

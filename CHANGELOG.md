@@ -70,6 +70,23 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Fixed
 
+- `axioval:derived.adjacent-across` reads a straight wall whose thickness
+  changes along it (a pier, a niche, a lining): each side has one face per
+  stretch, and a space's overlaps with the faces of a side add up. Such a wall
+  was refused, and every space beside it stayed open (#594).
+- A body whose coordinates carry a micrometre of rounding is measured within
+  bounds by `contact_gap`, `contact_area` and `rectangle_side`; it was refused
+  as a tessellation of curved faces (#595).
+- A door that states an operation type but no panel properties is read: its
+  leaves follow from the operation type and the width, and the evidence says
+  so. This covers single and double swing doors; a leaf's thickness stays
+  unknown (#424).
+- A property set and a quantity set of one name on one object are told apart by
+  which of them holds the property asked for. Only a name both hold is refused
+  (#420).
+- A free floor beside a finely meshed curved wall is measured where the wall's
+  mesh stands a few micrometres off plumb; the plan overlay refused such
+  strips.
 - A measured value reading a property of other objects (`sum_within;value=…`)
   reads one the ruleset computes or the engine measures. It was looked up in the
   source instead, which stopped a debug build and found nothing in a release
@@ -94,6 +111,10 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Changed
 
+- The IFC and geometry libraries are updated (openbim-ifc 0.44, ifc-geometry
+  0.35, axiolid-mesh-compile 0.3.69), and only one version of each is built
+  (#585). Bodies with elliptical cuts are measured, and a curved wall with a
+  flush niche is decided where it was left open.
 - `guard_edges` and `horizontal-guard` no longer refuse every edge of a model
   for one body that is curved or could not be meshed. Such a body leaves open
   only the stretches it may reach, in the roles the rule admits it to, and is

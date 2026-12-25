@@ -281,8 +281,7 @@ pub(crate) fn plan_region(
                 .collect(),
         })
         .collect();
-    let (inner, outer) = placement::bracketed_rings(rings, tolerance)?;
-    placement::union(if around { &outer } else { &inner }, tolerance)
+    placement::bracketed_union(&rings, around, tolerance)
 }
 
 /// Sides of the polygons that bound a cylinder's disc from inside and outside.

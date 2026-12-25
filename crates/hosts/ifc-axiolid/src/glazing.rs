@@ -200,11 +200,11 @@ pub(super) struct ItemsKey {
 /// versions the workspace locks.
 const IFC_GEOMETRY: Kernel = Kernel {
     name: "ifc-geometry",
-    version: "0.34.1",
+    version: "0.35.1",
 };
 const AXIOLID_MESH_COMPILE: Kernel = Kernel {
     name: "axiolid-mesh-compile",
-    version: "0.3.54",
+    version: "0.3.69",
 };
 
 /// The derivation kind of doors' body items.

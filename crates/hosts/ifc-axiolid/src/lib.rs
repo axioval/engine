@@ -4943,11 +4943,10 @@ struct Undeclared {
 /// true value only if the mesh has no material farther from the body
 /// either (#413). Where the compiler certifies one direction only, the
 /// width is refused by the name of the part without the other: a tube along
-/// an ellipse, a B-spline or an elevated or banked curve, a corner mitred
-/// beside an arc, and a boolean whose exact result has an elliptical or
-/// B-spline face (axiolid/kernel#514). One with cylinders, cones, spheres
-/// and tori among its faces, a round window or a beam's round hole, is
-/// measured both ways (axiolid/kernel#348).
+/// an ellipse, a B-spline or an elevated or banked curve, and a corner
+/// mitred beside an arc. A boolean whose exact result has cylinders, cones,
+/// spheres, tori (axiolid/kernel#348) or elliptical faces
+/// (axiolid/kernel#514) is measured both ways.
 fn declared_width(report: &DeviationReport) -> Result<f64, Undeclared> {
     let certified = |bound: Option<f64>| bound.filter(|bound| bound.is_finite() && *bound >= 0.0);
     if let Some(width) = certified(report.two_sided) {
@@ -7656,11 +7655,11 @@ mod tests {
     }
 
     /// A boolean with a round cut is certified both ways
-    /// (axiolid/kernel#348) and declared; one with an elliptical cut is
-    /// certified one way (axiolid/kernel#514) and refused by name, and so is
-    /// a whole with such a part beside one certified both ways.
+    /// (axiolid/kernel#348) and declared, and so is one with an elliptical
+    /// cut (axiolid/kernel#514); a whole with a part certified one way beside
+    /// one certified both ways is refused by name.
     #[test]
-    fn a_boolean_with_an_elliptical_cut_is_not_measured_and_a_round_one_is() {
+    fn a_boolean_with_a_round_or_an_elliptical_cut_is_measured() {
         use axiolid_profile::{CircleProfile, EllipseProfile, Profile};
         let backend = ifc_geometry::compile::default_backend();
         let round = Profile::Circle(CircleProfile {
@@ -7684,11 +7683,10 @@ mod tests {
             semi_axis_y: 0.2,
         });
         let (graph, root) = plate_with_a_hole(elliptical);
-        let refused = super::compile(&backend, &graph, root, 0.0).unwrap_err();
-        assert!(
-            refused.contains("(a boolean whose result has an elliptical or B-spline face)"),
-            "{refused}"
-        );
+        assert!(matches!(
+            super::compile(&backend, &graph, root, 0.0),
+            Ok((_, super::Fit::Within(width))) if width <= 2.0 * super::TOLERANCE.linear()
+        ));
         let mut tube = beside.contributions[0];
         tube.path = axiolid_mesh_compile::DeviationPath::SweptDisk;
         tube.detail = "";

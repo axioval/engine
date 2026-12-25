@@ -2,7 +2,7 @@
 #![allow(missing_docs)]
 
 use axioval_engine::{
-    NameMatch, PropertyEnumerationRequest, PropertyRequest, PropertyResolution,
+    NameMatch, NamePattern, PropertyEnumerationRequest, PropertyRequest, PropertyResolution,
     PropertyResolutionError, PropertyResolutionServiceHandle,
 };
 use axioval_ifc::import_ifc_session;
@@ -45,6 +45,13 @@ DATA;
 #23=IFCQUANTITYLENGTH('Width',$,$,240.,$);
 #24=IFCELEMENTQUANTITY('0000000000000000000024',$,'Common',$,$,(#23));
 #25=IFCRELDEFINESBYPROPERTIES('0000000000000000000025',$,$,$,(#20),#22);
+#50=IFCWALL('0000000000000000000050',$,$,$,$,$,$,$,$);
+#51=IFCPROPERTYSINGLEVALUE('Category',$,IFCLABEL('Office'),$);
+#52=IFCPROPERTYSET('0000000000000000000052',$,'Common',$,(#21,#51));
+#53=IFCQUANTITYLENGTH('Height',$,$,2500.,$);
+#54=IFCELEMENTQUANTITY('0000000000000000000054',$,'Common',$,$,(#23,#53));
+#55=IFCRELDEFINESBYPROPERTIES('0000000000000000000055',$,$,$,(#50),#52);
+#56=IFCRELDEFINESBYPROPERTIES('0000000000000000000056',$,$,$,(#50),#54);
 #26=IFCRELDEFINESBYPROPERTIES('0000000000000000000026',$,$,$,(#20),#24);
 #30=IFCSLAB('0000000000000000000030',$,$,$,$,$,$,$,$);
 #31=IFCQUANTITYLENGTH('Width',$,$,$,$);
@@ -217,4 +224,39 @@ fn a_numeric_measure_is_a_plain_number() {
         value("#40", Some("Pset_Numbers"), "Ratio"),
         PropertyValue::Decimal(3.5)
     );
+}
+
+/// engine#420: a property set and a quantity set of one name are told apart
+/// by which of them holds the name asked for; only one both hold is refused.
+#[test]
+fn a_property_and_a_quantity_set_may_share_a_name() {
+    let common = Some("Common");
+    assert_eq!(
+        value("#50", common, "Category"),
+        PropertyValue::String("Office".into())
+    );
+    assert!(matches!(
+        value("#50", common, "Height"),
+        PropertyValue::Quantity { value, .. } if (value - 2.5).abs() < 1e-12
+    ));
+    assert!(resolve("#50", common, "Width").is_err());
+    assert!(matches!(
+        resolve("#50", common, "Colour"),
+        Ok(PropertyResolution::Absent(_))
+    ));
+    // A pattern reads the one set holding what it matches, too.
+    let session = import_ifc_session("model.ifc", IFC4.as_bytes()).unwrap();
+    let found = session
+        .service::<PropertyResolutionServiceHandle>()
+        .unwrap()
+        .enumerate(
+            &PropertyEnumerationRequest::try_new(
+                ObjectId::new(SourceId::new("ifc-step", "model.ifc").unwrap(), "#50").unwrap(),
+                NameMatch::Exact("Common".into()),
+                NameMatch::Pattern(NamePattern::new("Cat.*").unwrap()),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    assert_eq!(found.properties().len(), 1);
 }

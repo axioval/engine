@@ -244,6 +244,48 @@ fn a_sliding_leaf_has_no_hinge_and_no_sector() {
     assert_eq!(leaves.hinged().count(), 0);
 }
 
+/// engine#424: without panel properties a hinged door's leaves follow from
+/// its operation type and its width, and the evidence says so.
+#[test]
+fn a_door_without_panels_is_read_from_its_operation_type() {
+    let stated = |operation, panels| Door::new(operation, panels).leaves_of("#20").unwrap();
+    let derived = stated("SINGLE_SWING_LEFT", vec![]);
+    let told = stated("SINGLE_SWING_LEFT", vec![Panel("SWINGING", "LEFT", "$")]);
+    let (ours, theirs) = (&derived.leaves()[0], &told.leaves()[0]);
+    assert_eq!(derived.leaves().len(), 1);
+    assert_eq!(
+        (ours.hinge_side(), ours.motion(), ours.swing()),
+        (theirs.hinge_side(), theirs.motion(), theirs.swing())
+    );
+    assert!(
+        derived
+            .evidence()
+            .locator
+            .contains("panels=derived-from-operation-type"),
+        "{}",
+        derived.evidence().locator
+    );
+    assert!(!told.evidence().locator.contains("derived"));
+    // Nothing states how thick the leaf is.
+    assert_eq!(
+        (ours.depth_metres(), theirs.depth_metres()),
+        (None, Some(0.04))
+    );
+    let double = stated("DOUBLE_DOOR_SINGLE_SWING", vec![]);
+    let sides: Vec<_> = double
+        .leaves()
+        .iter()
+        .map(axioval_engine::DoorLeaf::hinge_side)
+        .collect();
+    assert_eq!(sides, [Some(HingeSide::Left), Some(HingeSide::Right)]);
+    assert!(
+        double
+            .leaves()
+            .iter()
+            .all(|leaf| (leaf.width_metres() - 0.45).abs() < 1e-12)
+    );
+}
+
 #[test]
 fn what_the_source_does_not_state_is_refused_never_defaulted() {
     let undefined = Door::new("NOTDEFINED", vec![Panel("SWINGING", "LEFT", "$")]);
@@ -251,7 +293,8 @@ fn what_the_source_does_not_state_is_refused_never_defaulted() {
         undefined.leaves_of("#20"),
         Err(DoorLeavesError::Refused(_))
     ));
-    let bare = Door::new("SINGLE_SWING_LEFT", vec![]);
+    // Which way the leaves of a sliding door go is its panels' to state.
+    let bare = Door::new("SLIDING_TO_LEFT", vec![]);
     assert!(matches!(
         bare.leaves_of("#20"),
         Err(DoorLeavesError::NotStated(_))

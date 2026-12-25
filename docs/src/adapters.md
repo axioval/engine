@@ -625,7 +625,8 @@ The locator names the object and its placement chain from the object upwards: `p
 Door leaves come from `openbim-ifc`'s `door_operation` (0.7.0, openbimrs/ifc#148), which joins the door's placement, its `OperationType` (the occurrence's or its type's; both stated must agree) and its `IfcDoorPanelProperties` (the occurrence's own sets, else its type's), and cites the IFC4 documentation for each convention: leaves lie on the placement's x axis, partitioning `OverallWidth` by `PanelWidth`, and a swinging leaf opens towards local +y. The adapter depends on the facade with `geometry-select` and `properties` only, so no codec and no geometry kernel come with it; the derivation lives there because it joins two sibling crates.
 
 - `SINGLE_SWING_*`, `DOUBLE_DOOR_SINGLE_SWING`, `DOUBLE_SWING_*`, `DOUBLE_DOOR_DOUBLE_SWING`, `SWING_FIXED_*`, the sliding operations and `ROLLINGUP` are placed; the hinge side is the operation's side seen from above, and the other side for a placement turned over (`Axis` (0,0,-1)).
-- `NOTDEFINED`, `USERDEFINED`, revolving, folding and lifting operations, the two `DOUBLE_DOOR_SINGLE_SWING_OPPOSITE_*` operations (which do not say which leaf opens towards +y), panels contradicting the operation and conflicting operation types are refused (`Refused`); a missing operation type, `OverallWidth` or panel set is `NotStated`.
+- `NOTDEFINED`, `USERDEFINED`, revolving, folding and lifting operations, the two `DOUBLE_DOOR_SINGLE_SWING_OPPOSITE_*` operations (which do not say which leaf opens towards +y), panels contradicting the operation and conflicting operation types are refused (`Refused`); a missing operation type or `OverallWidth` is `NotStated`.
+- A door without any panel set is read from its operation type where that determines the leaves: `SINGLE_SWING_LEFT` and `SINGLE_SWING_RIGHT` have one leaf as wide as `OverallWidth`, `DOUBLE_DOOR_SINGLE_SWING` and `DOUBLE_DOOR_DOUBLE_SWING` two equal ones (#424). Such leaves have no depth, and the locator says `panels=derived-from-operation-type`. Of every other operation the missing set is `NotStated`.
 - The lining thickness is `IfcDoorLiningProperties.LiningThickness` and each leaf's depth its panel set's `PanelDepth`, through the exact project length unit; the occurrence's own lining set governs, else its type's, and several are refused. The panel's offset across the wall (`LiningOffset`, `LiningToPanelOffsetX`) is not applied: IFC defines it only by figures that disagree.
 - The locator names the door, the operation and the sets: `door-operation:#20:SINGLE_SWING_LEFT:panels=#30:lining=#40`. Derivations are cached per door.
 
@@ -1561,7 +1562,11 @@ has no extent, so it refuses every read that probes spaces.
   direction (rotating calipers) and its outline runs once along each of two
   parallel lines one thickness apart, closed at both ends by a cut of any
   shape (square, mitred, pointed) that runs along the wall at most four times
-  as far as across it (#521); a thinner stretch, a gap or a taper refuses,
+  as far as across it (#521). A wall whose thickness changes along it (a
+  pier, a niche, a lining, #594) is read too when its outline has no hole and
+  runs once forward and once back along lines parallel to one another, solid
+  between them: each side then has one face per stretch, and a space's
+  overlaps with the faces of one side add up. A gap or a taper refuses,
   naming it. Each is read strictly first; a body the strict reading refuses
   is read again as one whose corners were rounded to single precision, each
   up to `D / 2²³` off for the diagonal `D` of its box and never more than

@@ -8,6 +8,11 @@
 //! two sibling crates (`ifc-geometry` and `ifc-properties`); it is never
 //! re-derived here.
 //!
+//! A door without `IfcDoorPanelProperties` is given the leaves its operation
+//! type alone states (#424): the evidence then says
+//! `panels=derived-from-operation-type` in place of the panel sets, so a rule's
+//! reader can tell the two apart. Its leaves state no depth.
+//!
 //! Added here, from the same exact property resolver: the lining thickness
 //! (`IfcDoorLiningProperties.LiningThickness`) and each leaf's depth
 //! (`IfcDoorPanelProperties.PanelDepth`), in metres through the exact
@@ -27,7 +32,8 @@ use ifc_properties::{
 };
 use ifc_schema::Schema;
 use openbim_ifc::{
-    DoorOperation, DoorOperationError, DoorOperationType, Leaf, PanelPosition, Side, door_operation,
+    DoorOperation, DoorOperationError, DoorOperationOptions, DoorOperationType, Leaf,
+    PanelPosition, Side, door_operation_with,
 };
 
 /// The operation type's name as `IfcDoorTypeOperationEnum` spells it.
@@ -394,7 +400,8 @@ pub(crate) fn door_leaves(
     door: &ObjectId,
     id: EntityId,
 ) -> Result<DoorLeaves, DoorLeavesError> {
-    let operation: DoorOperation = match door_operation(model, id) {
+    let options = DoorOperationOptions::default().derive_without_panels(true);
+    let operation: DoorOperation = match door_operation_with(model, id, &options) {
         Ok(operation) => operation,
         Err(DoorOperationError::NotADoor { .. }) => {
             return crate::windows::window_leaves(model, fingerprint, door, id);
@@ -418,14 +425,27 @@ pub(crate) fn door_leaves(
     let leaves = operation
         .leaves
         .iter()
-        .map(|placed| leaf(placed, panel_depth(model, &panels, placed.panel_set)?))
+        .map(|placed| {
+            let depth = placed
+                .panel_set
+                .map(|set| panel_depth(model, &panels, set))
+                .transpose()?
+                .flatten();
+            leaf(placed, depth)
+        })
         .collect::<Result<Vec<_>, _>>()?;
-    let sets = operation
+    let mut sets: Vec<String> = operation
         .leaves
         .iter()
-        .map(|leaf| format!("#{}", leaf.panel_set.0))
-        .collect::<Vec<_>>()
-        .join(",");
+        .map(|leaf| {
+            leaf.panel_set.map_or_else(
+                || "derived-from-operation-type".to_owned(),
+                |set| format!("#{}", set.0),
+            )
+        })
+        .collect();
+    sets.dedup();
+    let sets = sets.join(",");
     let lining = lining_set.map_or(String::new(), |set| format!(":lining=#{}", set.0));
     let evidence = Evidence::exact(
         door.source.clone(),

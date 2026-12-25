@@ -160,6 +160,11 @@ const SLIVER_WIDTH_METRES: f64 = 1.0e-7;
 /// [`SLIVER_WIDTH_METRES`] of its longest edge's line, where the overlay's
 /// snapping can fold them onto each other.
 pub(crate) fn sliver(ring: &Ring, tolerance: Tolerance) -> bool {
+    thin(ring, SLIVER_WIDTH_METRES, tolerance)
+}
+
+/// [`sliver`] for corners within `width` of the longest edge's line.
+fn thin(ring: &Ring, width: f64, tolerance: Tolerance) -> bool {
     refused_ring(ring, tolerance) || {
         let points = &ring.points;
         let longest = (0..points.len())
@@ -177,7 +182,7 @@ pub(crate) fn sliver(ring: &Ring, tolerance: Tolerance) -> bool {
                 let t = (*p - origin).dot(across);
                 (low.min(t), high.max(t))
             });
-            high - low <= SLIVER_WIDTH_METRES
+            high - low <= width
         }
     }
 }
@@ -195,10 +200,53 @@ pub(crate) fn bracketed_rings(
     rings: Vec<Ring>,
     tolerance: Tolerance,
 ) -> Result<(Vec<Ring>, Vec<Ring>), FreeSpaceError> {
+    split(rings, SLIVER_WIDTH_METRES, tolerance)
+}
+
+/// The widths up to which strips are taken for slivers, in metres, where the
+/// overlay refuses the union with narrower ones only.
+const WIDER_SLIVERS: [f64; 3] = [1.0e-6, 1.0e-5, 1.0e-4];
+
+/// The union of the rings around (`around`) or inside the footprint `rings`
+/// cover, as [`bracketed_rings`] tells them apart.
+///
+/// The upright faces of a finely meshed curved body lie up to some
+/// micrometres off plumb, so they cast a chain of long strips that wide, and
+/// the overlay may refuse to link their boundary (`SelfIntersection`) at any
+/// tolerance. Wider strips are then taken for slivers too
+/// ([`WIDER_SLIVERS`]): left out inside and boxed around, so either result
+/// stays on its side of the footprint, off by no more than their width.
+///
+/// # Errors
+///
+/// What the narrowest reading was refused for, when none is taken.
+pub(crate) fn bracketed_union(
+    rings: &[Ring],
+    around: bool,
+    tolerance: Tolerance,
+) -> Result<Region, FreeSpaceError> {
+    let read = |width: f64| {
+        let (inner, outer) = split(rings.to_vec(), width, tolerance)?;
+        union(if around { &outer } else { &inner }, tolerance)
+    };
+    read(SLIVER_WIDTH_METRES).or_else(|refused| {
+        WIDER_SLIVERS
+            .into_iter()
+            .find_map(|width| read(width).ok())
+            .ok_or(refused)
+    })
+}
+
+/// [`bracketed_rings`] with every ring no wider than `width` a sliver.
+fn split(
+    rings: Vec<Ring>,
+    width: f64,
+    tolerance: Tolerance,
+) -> Result<(Vec<Ring>, Vec<Ring>), FreeSpaceError> {
     let mut outer = Vec::with_capacity(rings.len());
     let mut inner = Vec::with_capacity(rings.len());
     for ring in rings {
-        if sliver(&ring, tolerance) {
+        if thin(&ring, width, tolerance) {
             outer.push(sliver_box(&ring, tolerance)?);
         } else {
             outer.push(ring.clone());

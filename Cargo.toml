@@ -87,7 +87,7 @@ peak_alloc = "0.3.0"
 mimalloc = "0.1.52"
 tracing = "0.1.41"
 clap = { version = "4.5.46", features = ["derive"] }
-axiolid-brep = "0.3.3"
+axiolid-brep = "0.3.9"
 # 0.3.13 mitres a swept disk's sharp corners again (axiolid/kernel#245);
 # 0.3.14 lowers I sections of decimal (IPE, HEA) sizes at no tolerance (#250);
 # 0.3.15 refuses pinched rings unless asked to accept them (#253, #262);
@@ -97,19 +97,19 @@ axiolid-brep = "0.3.3"
 # extrusions of arc profiles and oblique circles with exact tilted
 # elliptical-cylinder walls and refuses oblique ellipses by name (#280);
 # 0.3.19 builds the new `SolidOperation::BoundedHalfSpaceAlongZ` (#321).
-axiolid-construct = "0.4.1"
+axiolid-construct = "0.4.6"
 axiolid-core = "0.3.0"
 # 0.3.10 answers a false `Hidden` behind a convex blocker (axiolid/kernel#518);
 # 0.3.11 fixes it.
-axiolid-inspect = "0.3.11"
-axiolid-mesh = "0.3.0"
+axiolid-inspect = "0.3.17"
+axiolid-mesh = "0.3.8"
 # 0.3.10 stops the exact boundary distance early on a shown touch or
 # crossing (axiolid/kernel#273); 0.3.11 sums `exact_properties` and
 # `mesh::second_moments` about a point of the body, not the world origin
 # (axiolid/kernel#343, engine#452).
 # 0.3.16 measures nearly coplanar triangles apart in their plane, where 0.3.15
 # took an edge for crossing (axiolid/kernel#517).
-axiolid-measure = "0.3.16"
+axiolid-measure = "0.3.22"
 # 0.3.5 to 0.3.9 regressed coverage through an opening and cut cost regions
 # with a sliver along a turned wall (axiolid/kernel#219, #222); 0.3.10 fixes
 # both; 0.3.11 decides ring orientation and `ZeroArea` exactly relative to
@@ -123,7 +123,7 @@ axiolid-measure = "0.3.16"
 # collinear vertices only; 0.3.17 skips a chord whose trimmed hulls would
 # be zero-area slivers, so footprints 0.3.16 refused give 0.3.15's results
 # bit for bit again (#331).
-axiolid-overlay = "0.4.3"
+axiolid-overlay = "0.4.11"
 axiolid-ray-mesh = "0.4.0"
 axiolid-route = "0.4.0"
 axiolid-spatial = "0.3.0"
@@ -133,14 +133,14 @@ axiolid-contracts = "0.3.3"
 # 0.3.3 and model 0.3.4 carry the exact alignment relations (CUBIC
 # transitions, vertical arcs and clothoids, cant) `ifc-geometry` 0.8 lowers to;
 # 0.3.6 adds curve paths (#289, #290), additively.
-axiolid-curve = "0.3.9"
+axiolid-curve = "0.3.13"
 # The CLI derives IFC4X3 linear placements with its reference evaluator
 # (`ReferenceCurveEvaluator`, through `ifc-geometry` 0.10, engine#224); 0.3.10
 # inverts points on an elliptical cylinder (axiolid/kernel#287) and reads
 # curve paths (#290); projecting onto one is still refused. 0.3.11 certifies
 # piece lengths and seam-snapping windows (#294); 0.3.17 certifies frames
 # read by quadrature along ellipses, B-splines and their offsets (#316).
-axiolid-evaluate = "0.3.17"
+axiolid-evaluate = "0.3.30"
 # 0.3.9 subtracts placed extrusions exactly (axiolid/kernel#228, through
 # axiolid-brep-boolean 0.1.2) and reports a certified deviation per mesh
 # (#232, with axiolid-reference 0.3.4); 0.3.10 clips by half-spaces (#234),
@@ -208,7 +208,7 @@ axiolid-evaluate = "0.3.17"
 # stationed sections exactly (#406). 0.3.51 states each report's bound both
 # ways (`DeviationReport::two_sided`, #492, engine#413); 0.3.53 certifies it
 # for booleans whose result has cylinders, cones, spheres and tori (#348).
-axiolid-mesh-compile = "0.3.54"
+axiolid-mesh-compile = "0.3.69"
 axiolid-exact-compile-contract = "0.3.1"
 # The kernel's filtered exact arithmetic, for the sight search the adapter
 # walks itself (#515).
@@ -222,7 +222,7 @@ axiolid-mesh-boolean-boolmesh = "0.3.6"
 # requires it for the IFC4X3 stations it lowers; 0.3.14 adds
 # `SolidOperation::BoundedHalfSpaceAlongZ` (#321), written as wire 1.4 only
 # when present.
-axiolid-model = "0.3.14"
+axiolid-model = "0.3.20"
 axiolid-primitive = "0.3.0"
 axiolid-profile = "0.3.0"
 axiolid-surface = "0.3.0"
@@ -239,9 +239,9 @@ openbim-ids = { version = "0.2.2", features = ["audit-schema"] }
 # 0.29); its `authoring` feature stays off. 0.39 re-exports `ifc-geometry` 0.32:
 # units resolve fails closed (openbimrs/ifc#585). 0.40 re-exports 0.33, which
 # lowers an opening-less Body holding a boolean, clip or IfcCsgSolid in the
-# product's frame (openbimrs/ifc#655). 0.42 re-exports 0.34.1 and requires
+# product's frame (openbimrs/ifc#655). 0.44.1 re-exports 0.35.1 and requires
 # `ifc-style` 0.7, the one the workspace names (never two copies of it).
-openbim_ifc = { package = "openbim-ifc", version = "0.42.0", default-features = false, features = ["geometry-select", "properties", "ifc2x3", "ifc4", "ifc4x3"] }
+openbim_ifc = { package = "openbim-ifc", version = "0.44.1", default-features = false, features = ["geometry-select", "properties", "ifc2x3", "ifc4", "ifc4x3"] }
 ifc-classification = "0.5.2"
 # The CLI reads each `IfcAlignment`'s centreline, stationing and cant to
 # locate products along it (engine#252). 0.7 evaluates Viennese bends for
@@ -254,7 +254,7 @@ ifc-classification = "0.5.2"
 # is the release ifc-geometry 0.26 requires; its writers refuse malformed
 # GlobalIds. 0.11 holds the plane-angle factor as an `Option`: no declared
 # unit refuses the angle readings (openbimrs/ifc#585).
-ifc-alignment = "0.11.0"
+ifc-alignment = "0.12.0"
 # 0.9 lowers IFC4X3 stations, offset curves by distances and sectioned
 # solids and surfaces (openbimrs/ifc#307) and, since 0.8.2, refuses an
 # `IfcParameterValue` along an alignment by name (openbimrs/ifc#347). 0.10
@@ -318,19 +318,20 @@ ifc-alignment = "0.11.0"
 # clip or IfcCsgSolid in the product's frame (#655). 0.34 returns a scaled or
 # mirrored mapped swept item with no swept solid instead of refusing it
 # (#640; `bodies.rs` refuses such a body), and 0.34.1 refuses swept disks it
-# cannot lower exactly (#661).
-ifc-geometry = { version = "0.34.1", default-features = false, features = ["ifc2x3", "ifc4", "ifc4x3"] }
+# cannot lower exactly (#661). 0.35.1 takes the axiolid-construct 0.4 the
+# workspace names, so only one is built (engine#585).
+ifc-geometry = { version = "0.35.1", default-features = false, features = ["ifc2x3", "ifc4", "ifc4x3"] }
 # Map conversions only: without the default `transform` feature it links no
 # geometry crate (never Axiolid). 0.7 resolves IFC2X3's
 # ePSet_MapConversion and ePSet_ProjectedCRS (openbimrs/ifc#451), where
 # IFC2X3 was refused.
-ifc-georef = { version = "0.8.3", default-features = false, features = ["ifc2x3", "ifc4", "ifc4x3"] }
-ifc-material = "0.6.4"
-ifc-spatial = "0.6.2"
-ifc-model = "0.4.8"
-ifc-properties = "0.10.7"
+ifc-georef = { version = "0.8.4", default-features = false, features = ["ifc2x3", "ifc4", "ifc4x3"] }
+ifc-material = "0.6.5"
+ifc-spatial = "0.6.3"
+ifc-model = "0.4.9"
+ifc-properties = "0.11.1"
 ifc-schema = "0.3.7"
-ifc-step = "0.6.5"
+ifc-step = "0.6.6"
 # ifcXML: the codec's own layout and the buildingSMART XSD configuration,
 # both read schema-strict.
 ifc-xml = "0.5.2"
@@ -338,7 +339,7 @@ ifc-xml = "0.5.2"
 # `axioval-engine` reads xlsx rule parameter tables with it.
 quick-xml = "0.42"
 # 0.7 adds `ColourSource::MaterialSet` and makes `ColourSource` non-`Copy`.
-ifc-style = "0.7.0"
+ifc-style = "0.7.1"
 ifc-systems = "0.6.2"
 regex = "1.11.2"
 sha2 = "0.11.0"

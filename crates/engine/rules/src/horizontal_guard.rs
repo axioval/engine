@@ -112,7 +112,10 @@ pub(crate) fn admitted(edge: &GuardEdge, search: &GuardSearch) -> GuardEdge {
             .collect(),
         edge.landings()
             .iter()
-            .filter(|landing| search.admits_landing(landing.element()))
+            .filter(|landing| {
+                // Across a narrow opening the surface itself is stepped on.
+                landing.element() == edge.surface() || search.admits_landing(landing.element())
+            })
             .cloned()
             .collect(),
         edge.climbables()
@@ -141,7 +144,12 @@ pub(crate) fn guard_search(
         .max(landing_gap)
         .max(climb_distance);
     let spacing = (0.5 * barrier_gap.min(platform_gap)).max(0.1);
-    GuardSearch::try_new(radius, spacing).ok()
+    let search = GuardSearch::try_new(radius, spacing).ok()?;
+    Some(search.with_reaches(vec![
+        platform_gap,
+        barrier_gap.max(platform_gap),
+        landing_gap,
+    ]))
 }
 
 /// The gap a barrier may leave along the edge and still cover it.

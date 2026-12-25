@@ -3,7 +3,7 @@
 use axiolid_core::Point3;
 use axiolid_mesh::TriMesh;
 use axioval_axiolid::{AxiolidGeometry, AxiolidGuardService};
-use axioval_engine::{GuardCandidate, GuardSearch, GuardService};
+use axioval_engine::{GuardCandidate, GuardEdge, GuardEvidence, GuardSearch, GuardService};
 use axioval_ir::{ObjectId, SourceId};
 
 fn source() -> SourceId {
@@ -31,6 +31,33 @@ fn body(x0: f64, x1: f64, y0: f64, y1: f64, z0: f64, z1: f64) -> TriMesh {
     )
 }
 
+/// Everything any stretch of the measured surfaces' edges has beside it.
+fn whole(evidence: &GuardEvidence) -> GuardEdge {
+    let edges = evidence.edges();
+    let all = |of: fn(&GuardEdge) -> &[GuardCandidate]| {
+        let mut found: Vec<GuardCandidate> = Vec::new();
+        for candidate in edges.iter().flat_map(of) {
+            if !found
+                .iter()
+                .any(|seen| seen.element() == candidate.element())
+            {
+                found.push(candidate.clone());
+            }
+        }
+        found
+    };
+    GuardEdge::new(
+        edges[0].surface().clone(),
+        all(GuardEdge::barriers),
+        all(GuardEdge::landings),
+        edges
+            .iter()
+            .flat_map(GuardEdge::climbables)
+            .cloned()
+            .collect(),
+    )
+}
+
 fn search() -> GuardSearch {
     GuardSearch::try_new(0.5, 0.1).expect("valid search")
 }
@@ -47,7 +74,7 @@ fn an_element_above_the_surface_is_a_barrier() {
     let evidence = service.measure_guard_edges(search()).expect("measurable");
 
     assert_eq!(evidence.evaluated_surfaces(), 1);
-    let edge = &evidence.edges()[0];
+    let edge = &whole(&evidence);
     assert_eq!(edge.barriers().len(), 1, "the railing is a barrier");
     assert!(edge.landings().is_empty(), "nothing to step down onto");
     let barrier = &edge.barriers()[0];
@@ -68,7 +95,7 @@ fn an_element_below_the_surface_is_a_landing() {
         .with_mesh(id("terrace"), body(0.0, 4.0, 3.9, 5.0, 0.0, 0.9));
     let service = AxiolidGuardService::new(geometry, source()).with_walking_surface(id("deck"));
     let evidence = service.measure_guard_edges(search()).expect("measurable");
-    let edge = &evidence.edges()[0];
+    let edge = &whole(&evidence);
 
     assert_eq!(edge.landings().len(), 1, "the terrace is a landing");
     assert!(edge.barriers().is_empty(), "nothing stands above the deck");
@@ -78,11 +105,8 @@ fn an_element_below_the_surface_is_a_landing() {
     );
 }
 
-/// A railing along one side of a square deck covers about a quarter of the
-/// perimeter, and the interval says which quarter.
-///
-/// Coverage is what a guard policy unions to decide whether an edge is
-/// protected, so a railing must not report covering the whole edge.
+/// A railing along one side of a deck stands at that side's stretch, which
+/// it covers whole, and leaves the others an edge of their own.
 #[test]
 fn a_barrier_covers_only_the_edge_it_runs_along() {
     let geometry = AxiolidGeometry::new()
@@ -90,14 +114,14 @@ fn a_barrier_covers_only_the_edge_it_runs_along() {
         .with_mesh(id("railing"), body(0.0, 4.0, 3.95, 4.05, 0.2, 1.2));
     let service = AxiolidGuardService::new(geometry, source()).with_walking_surface(id("deck"));
     let evidence = service.measure_guard_edges(search()).expect("measurable");
-    let [start, end] = evidence.edges()[0].barriers()[0].edge_interval();
-
-    let covered = end - start;
-    assert!(
-        covered > 0.0 && covered < 0.5,
-        "one side of a square is a minority of its perimeter, got {covered}"
-    );
-    assert!((0.0..=1.0).contains(&start) && (0.0..=1.0).contains(&end));
+    let (guarded, open): (Vec<_>, Vec<_>) = evidence
+        .edges()
+        .iter()
+        .partition(|edge| !edge.barriers().is_empty());
+    assert!(!guarded.is_empty() && !open.is_empty());
+    for edge in guarded {
+        assert_eq!(edge.barriers()[0].edge_interval(), [0.0, 1.0]);
+    }
 }
 
 /// A crate beside a railing is a climbable, reported against that barrier.
@@ -110,7 +134,7 @@ fn an_object_beside_a_barrier_is_reported_as_climbable() {
         .with_mesh(id("planter"), body(1.0, 1.6, 3.3, 3.9, 0.2, 0.8));
     let service = AxiolidGuardService::new(geometry, source()).with_walking_surface(id("deck"));
     let evidence = service.measure_guard_edges(search()).expect("measurable");
-    let edge = &evidence.edges()[0];
+    let edge = &whole(&evidence);
 
     let climbable = edge
         .climbables()
@@ -148,7 +172,7 @@ fn a_low_barrier_can_still_be_a_climbing_aid_for_a_taller_one() {
         .with_mesh(id("parapet"), body(1.0, 1.6, 3.3, 3.9, 0.2, 0.8));
     let service = AxiolidGuardService::new(geometry, source()).with_walking_surface(id("deck"));
     let evidence = service.measure_guard_edges(search()).expect("measurable");
-    let edge = &evidence.edges()[0];
+    let edge = &whole(&evidence);
 
     assert!(
         edge.barriers()
@@ -185,7 +209,7 @@ fn proximity_is_measured_between_footprints_not_vertices() {
         .with_mesh(id("crate-box"), body(1.0, 1.6, 3.3, 3.9, 0.2, 0.5));
     let service = AxiolidGuardService::new(geometry, source()).with_walking_surface(id("deck"));
     let evidence = service.measure_guard_edges(search()).expect("measurable");
-    let edge = &evidence.edges()[0];
+    let edge = &whole(&evidence);
 
     let aid = edge
         .climbables()
@@ -213,7 +237,7 @@ fn a_distant_object_is_not_a_climbing_aid() {
         .with_mesh(id("far-crate"), body(0.5, 1.1, 0.2, 0.8, 0.2, 0.6));
     let service = AxiolidGuardService::new(geometry, source()).with_walking_surface(id("deck"));
     let evidence = service.measure_guard_edges(search()).expect("measurable");
-    let edge = &evidence.edges()[0];
+    let edge = &whole(&evidence);
 
     assert!(
         !edge
@@ -254,7 +278,7 @@ fn a_closed_deck_has_edges() {
     let service = AxiolidGuardService::new(geometry, source()).with_walking_surface(id("deck"));
     let evidence = service.measure_guard_edges(search()).expect("measurable");
     assert_eq!(evidence.evaluated_surfaces(), 1);
-    assert_eq!(evidence.edges()[0].barriers().len(), 1);
+    assert_eq!(whole(&evidence).barriers().len(), 1);
 }
 
 /// A surface the request names is measured without a host declaration, so
@@ -268,9 +292,10 @@ fn requested_surfaces_are_measured() {
     let evidence = service
         .measure_guard_edges(search().with_surfaces(vec![id("deck")]))
         .expect("measurable");
-    assert_eq!(evidence.edges().len(), 1);
-    assert_eq!(evidence.edges()[0].surface(), &id("deck"));
-    assert_eq!(evidence.edges()[0].barriers()[0].element(), &id("railing"));
+    assert_eq!(evidence.evaluated_surfaces(), 1);
+    let edge = whole(&evidence);
+    assert_eq!(edge.surface(), &id("deck"));
+    assert_eq!(edge.barriers()[0].element(), &id("railing"));
 }
 
 /// A body that could not be meshed may be the rail guarding an edge, so the
@@ -303,7 +328,7 @@ fn a_body_outside_the_barrier_set_is_not_a_barrier() {
 
     let open = service.measure_guard_edges(search()).expect("measurable");
     assert!(
-        open.edges()[0]
+        whole(&open)
             .barriers()
             .iter()
             .any(|b| b.element() == &id("cupboard")),
@@ -317,7 +342,7 @@ fn a_body_outside_the_barrier_set_is_not_a_barrier() {
                 .with_climbable_candidates(Vec::new()),
         )
         .expect("measurable");
-    let edge = &restricted.edges()[0];
+    let edge = &whole(&restricted);
     let barriers: Vec<&ObjectId> = edge
         .barriers()
         .iter()
@@ -328,4 +353,350 @@ fn a_body_outside_the_barrier_set_is_not_a_barrier() {
         edge.climbables().is_empty(),
         "an empty climbable set admits no climbing aid"
     );
+}
+
+/// The questions of #604: a deck 4 m by 4 m, 3 m above a ground slab, and
+/// what stands on it, judged as a rule would.
+mod stretches {
+    use super::*;
+
+    const HIGH: f64 = 0.9;
+    const FALL: f64 = 1.0;
+    const WIDE: f64 = 0.5;
+    const GAP: f64 = 0.3;
+
+    type Corners<'a> = &'a [[f64; 2]];
+
+    /// An upright prism over a convex plan outline, or over several.
+    fn prism(outlines: &[Corners<'_>], z0: f64, z1: f64) -> TriMesh {
+        let (mut points, mut faces) = (Vec::new(), Vec::new());
+        for outline in outlines {
+            let first = u32::try_from(points.len()).unwrap();
+            let count = u32::try_from(outline.len()).unwrap();
+            for z in [z0, z1] {
+                points.extend(outline.iter().map(|[x, y]| Point3::new(*x, *y, z)));
+            }
+            for index in 1..count - 1 {
+                faces.extend([first, first + index + 1, first + index]);
+                faces.extend([first, first + index, first + index + 1].map(|at| at + count));
+            }
+            for index in 0..count {
+                let next = (index + 1) % count;
+                faces.extend([index, next, next + count].map(|at| at + first));
+                faces.extend([index, next + count, index + count].map(|at| at + first));
+            }
+        }
+        TriMesh::new(points, faces)
+    }
+
+    fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> [[f64; 2]; 4] {
+        [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+    }
+
+    fn boxes(rects: &[[f64; 4]], z0: f64, z1: f64) -> TriMesh {
+        let outlines: Vec<_> = rects
+            .iter()
+            .map(|[a, b, c, d]| rect(*a, *b, *c, *d))
+            .collect();
+        let outlines: Vec<Corners<'_>> = outlines.iter().map(<[_; 4]>::as_slice).collect();
+        prism(&outlines, z0, z1)
+    }
+
+    /// Two bodies as one.
+    fn both(first: &TriMesh, second: &TriMesh) -> TriMesh {
+        let offset = u32::try_from(first.positions.len()).unwrap();
+        TriMesh::new(
+            [&first.positions[..], &second.positions[..]].concat(),
+            first
+                .indices
+                .iter()
+                .copied()
+                .chain(second.indices.iter().map(|at| at + offset))
+                .collect(),
+        )
+    }
+
+    /// A flight rising from 0 at `x0` to 3 at `x1`.
+    fn flight(x0: f64, x1: f64, y0: f64, y1: f64) -> TriMesh {
+        let corners = [
+            [x0, y0, 0.0],
+            [x1, y0, 3.0],
+            [x1, y1, 3.0],
+            [x0, y1, 0.0],
+            [x0, y0, -0.0001],
+            [x1, y0, 2.8],
+            [x1, y1, 2.8],
+            [x0, y1, -0.0001],
+        ];
+        TriMesh::new(
+            corners
+                .iter()
+                .map(|[x, y, z]| Point3::new(*x, *y, *z))
+                .collect(),
+            vec![
+                0, 1, 2, 0, 2, 3, 7, 6, 5, 7, 5, 4, 0, 4, 5, 0, 5, 1, 1, 5, 6, 1, 6, 2, 2, 6, 7, 2,
+                7, 3, 3, 7, 4, 3, 4, 0,
+            ],
+        )
+    }
+
+    const SOUTH: [f64; 4] = [0.0, 0.0, 4.0, 0.05];
+    const EAST: [f64; 4] = [3.95, 0.0, 4.0, 4.0];
+    const NORTH: [f64; 4] = [0.0, 3.95, 4.0, 4.0];
+    const WEST: [f64; 4] = [0.0, 0.0, 0.05, 4.0];
+    const SIDES: [[f64; 4]; 4] = [SOUTH, EAST, NORTH, WEST];
+    /// The deck around an opening from (1, 1) to (3, 2).
+    const HOLED: [[f64; 4]; 4] = [
+        [0.0, 0.0, 4.0, 1.0],
+        [0.0, 2.0, 4.0, 4.0],
+        [0.0, 1.0, 1.0, 2.0],
+        [3.0, 1.0, 4.0, 2.0],
+    ];
+
+    struct Case {
+        geometry: AxiolidGeometry,
+        barriers: Vec<ObjectId>,
+        landings: Vec<ObjectId>,
+    }
+
+    impl Case {
+        fn over(deck: TriMesh) -> Self {
+            Self {
+                geometry: AxiolidGeometry::new().with_mesh(id("deck"), deck),
+                barriers: Vec::new(),
+                landings: Vec::new(),
+            }
+        }
+        fn deck() -> Self {
+            Self::over(boxes(&[[0.0, 0.0, 4.0, 4.0]], 2.8, 3.0)).ground()
+        }
+        fn holed() -> Self {
+            Self::over(boxes(&HOLED, 2.8, 3.0)).ground()
+        }
+        fn ground(self) -> Self {
+            self.landing(boxes(&[[-10.0, -10.0, 14.0, 14.0]], -0.2, 0.0))
+        }
+        fn landing(mut self, mesh: TriMesh) -> Self {
+            let name = id(&format!("landing-{}", self.landings.len()));
+            self.geometry = self.geometry.with_mesh(name.clone(), mesh);
+            self.landings.push(name);
+            self
+        }
+        fn barrier(mut self, mesh: TriMesh) -> Self {
+            let name = id(&format!("barrier-{}", self.barriers.len()));
+            self.geometry = self.geometry.with_mesh(name.clone(), mesh);
+            self.barriers.push(name);
+            self
+        }
+        fn railings(self, rects: &[[f64; 4]]) -> Self {
+            rects
+                .iter()
+                .fold(self, |case, rect| case.barrier(boxes(&[*rect], 3.0, 4.1)))
+        }
+        fn guarded(self) -> bool {
+            let search = GuardSearch::try_new(0.5, 0.1)
+                .unwrap()
+                .with_reaches(vec![GAP])
+                .with_surfaces(vec![id("deck")])
+                .with_barrier_candidates(self.barriers)
+                .with_landing_candidates(self.landings);
+            let evidence = AxiolidGuardService::new(self.geometry, source())
+                .measure_guard_edges(search)
+                .expect("measurable");
+            assert!(!evidence.edges().is_empty());
+            let near = |candidate: &&GuardCandidate| candidate.horizontal_gap_metres() <= GAP;
+            evidence.edges().iter().all(|edge| {
+                edge.barriers()
+                    .iter()
+                    .filter(near)
+                    .any(|barrier| barrier.top_offset_metres() >= HIGH)
+                    || edge.landings().iter().filter(near).any(|landing| {
+                        -landing.top_offset_metres() <= FALL
+                            && landing.landing_width_metres() >= WIDE
+                    })
+            })
+        }
+    }
+
+    #[test]
+    fn a_deck_is_guarded_by_railings_on_every_side_only() {
+        assert!(Case::deck().railings(&SIDES).guarded());
+        assert!(!Case::deck().guarded());
+        for index in 0..4 {
+            assert!(
+                !Case::deck().railings(&SIDES[index..=index]).guarded(),
+                "only {index}"
+            );
+            let mut others = SIDES.to_vec();
+            others.remove(index);
+            assert!(!Case::deck().railings(&others).guarded(), "all but {index}");
+            // The same three as one body.
+            assert!(
+                !Case::deck().barrier(boxes(&others, 3.0, 4.1)).guarded(),
+                "one body {index}"
+            );
+        }
+    }
+
+    /// Where the outline starts, and points along a straight side, change
+    /// nothing.
+    #[test]
+    fn the_outline_may_start_and_be_divided_anywhere() {
+        let corners = [
+            [0.0, 0.0],
+            [2.0, 0.0],
+            [4.0, 0.0],
+            [4.0, 4.0],
+            [1.0, 4.0],
+            [0.0, 4.0],
+        ];
+        for start in 0..corners.len() {
+            let mut outline = corners;
+            outline.rotate_left(start);
+            let deck = || Case::over(prism(&[&outline], 2.8, 3.0)).ground();
+            assert!(deck().railings(&SIDES).guarded(), "start {start}");
+            for index in 0..4 {
+                let mut others = SIDES.to_vec();
+                others.remove(index);
+                assert!(
+                    !deck().railings(&others).guarded(),
+                    "start {start} side {index}"
+                );
+            }
+            let corner = boxes(&[[0.0, 0.0, 0.3, 0.05], [0.0, 0.0, 0.05, 0.3]], 3.0, 4.1);
+            assert!(
+                !deck().railings(&[NORTH]).barrier(corner).guarded(),
+                "start {start}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_body_guards_where_it_stands_as_high_as_it_is_there() {
+        let three = [SOUTH, EAST, WEST];
+        let gap = boxes(&[[0.0, 3.95, 1.0, 4.0], [3.0, 3.95, 4.0, 4.0]], 3.0, 4.1);
+        assert!(!Case::deck().railings(&three).barrier(gap).guarded());
+        // One body, half of it 0.4 m high.
+        let joined = both(
+            &boxes(&[[0.0, 3.95, 2.0, 4.0]], 3.0, 4.1),
+            &boxes(&[[2.0, 3.95, 4.0, 4.0]], 3.0, 3.4),
+        );
+        assert!(!Case::deck().railings(&three).barrier(joined).guarded());
+    }
+
+    #[test]
+    fn an_opening_is_guarded_by_what_stands_around_it() {
+        assert!(!Case::holed().railings(&SIDES).guarded());
+        let around = [
+            [1.0, 0.95, 3.0, 1.0],
+            [1.0, 2.0, 3.0, 2.05],
+            [0.95, 1.0, 1.0, 2.0],
+            [3.0, 1.0, 3.05, 2.0],
+        ];
+        assert!(Case::holed().railings(&SIDES).railings(&around).guarded());
+        // A stair arriving at the opening's east side: its sides stay open.
+        let stair = || flight(1.0, 3.0, 1.0, 2.0);
+        assert!(!Case::holed().railings(&SIDES).landing(stair()).guarded());
+        // With railings on the other three it needs none where it arrives.
+        let rest = &around[..3];
+        assert!(
+            Case::holed()
+                .railings(&SIDES)
+                .railings(rest)
+                .landing(stair())
+                .guarded()
+        );
+        assert!(!Case::holed().railings(&SIDES).railings(rest).guarded());
+    }
+
+    /// An opening no wider than the landing gap is stepped across.
+    #[test]
+    fn a_narrow_opening_needs_no_guard() {
+        let around = |x: f64| {
+            boxes(
+                &[
+                    [0.0, 0.0, 4.0, 1.0],
+                    [0.0, 1.0 + x, 4.0, 4.0],
+                    [0.0, 1.0, 1.0, 1.0 + x],
+                    [1.0 + x, 1.0, 4.0, 1.0 + x],
+                ],
+                2.8,
+                3.0,
+            )
+        };
+        assert!(Case::over(around(0.2)).ground().railings(&SIDES).guarded());
+        assert!(!Case::over(around(0.8)).ground().railings(&SIDES).guarded());
+    }
+
+    #[test]
+    fn a_stair_in_a_notch_leaves_the_notch_open() {
+        let notched = boxes(
+            &[
+                [0.0, 1.0, 4.0, 4.0],
+                [0.0, 0.0, 1.0, 1.0],
+                [3.0, 0.0, 4.0, 1.0],
+            ],
+            2.8,
+            3.0,
+        );
+        let front = [[0.0, 0.0, 1.0, 0.05], [3.0, 0.0, 4.0, 0.05]];
+        assert!(
+            !Case::over(notched)
+                .ground()
+                .railings(&[EAST, NORTH, WEST])
+                .railings(&front)
+                .landing(flight(1.0, 3.0, 0.0, 1.0))
+                .guarded()
+        );
+    }
+
+    /// A body reaches an edge with its faces, however far its corners are.
+    #[test]
+    fn long_bodies_are_seen_beside_an_edge() {
+        let walls = [
+            [-10.0, 0.0, 14.0, 0.2],
+            [-10.0, 3.8, 14.0, 4.0],
+            [0.0, -10.0, 0.2, 14.0],
+            [3.8, -10.0, 4.0, 14.0],
+        ];
+        let deck = || Case::over(boxes(&[[0.0, 0.0, 4.0, 4.0]], 2.8, 3.0));
+        assert!(
+            walls
+                .iter()
+                .fold(deck().ground(), |c, w| c.barrier(boxes(&[*w], 3.0, 5.8)))
+                .guarded()
+        );
+        let wide = [-10.0, -10.0, 14.0, 14.0];
+        assert!(deck().landing(boxes(&[wide], 2.3, 2.5)).guarded());
+        assert!(!deck().landing(boxes(&[wide], 1.7, 1.9)).guarded());
+        // 3 m below at the edge, 0.5 m below six metres away.
+        let high = both(
+            &boxes(&[wide], -0.2, 0.0),
+            &boxes(&[[-10.0, 10.0, 14.0, 14.0]], 0.0, 2.5),
+        );
+        assert!(!deck().landing(high).guarded());
+    }
+
+    /// Ground as deep as a step is no landing where it falls away behind.
+    #[test]
+    fn a_ledge_is_as_wide_as_it_runs_on() {
+        let deck = || Case::over(boxes(&[[0.0, 0.0, 4.0, 4.0]], 2.8, 3.0));
+        let around = |w: f64| boxes(&[[-w, -w, 4.0 + w, 4.0 + w]], 2.3, 2.5);
+        assert!(deck().landing(around(0.6)).guarded());
+        assert!(!deck().landing(around(0.4)).guarded());
+    }
+
+    /// The slab next door, level or two centimetres higher, is walked onto.
+    #[test]
+    fn a_neighbouring_slab_guards_the_shared_edge() {
+        for rise in [-0.02, 0.0, 0.02] {
+            let next = boxes(&[[4.0, 0.0, 8.0, 4.0]], 2.8 + rise, 3.0 + rise);
+            let case = || Case::deck().landing(next.clone());
+            assert!(case().railings(&[SOUTH, NORTH, WEST]).guarded(), "{rise}");
+            assert!(!case().railings(&[SOUTH, WEST]).guarded(), "{rise}");
+        }
+        // The slab a storey up is not.
+        let above = boxes(&[[0.0, 0.0, 4.0, 4.0]], 5.8, 6.0);
+        assert!(!Case::deck().landing(above).guarded());
+    }
 }

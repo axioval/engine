@@ -86,6 +86,43 @@ impl Measures {
         let kind = self.kinds.get(object).map(String::as_str);
         check(domain, name.name(), object, kind, self.hierarchy.as_ref())
     }
+
+    /// [`Self::defined`] of each of `objects`. They mostly come in the
+    /// project's order, so each one's kind is looked for just after the last
+    /// one's before the whole project is searched for it.
+    pub(super) fn each_defined(
+        &self,
+        name: &MeasuredName,
+        objects: &[&ObjectId],
+    ) -> Vec<Result<(), PropertyResolutionError>> {
+        /// How many objects ahead one is looked for: past the few of another
+        /// kind lying between two selected ones.
+        const AHEAD: usize = 4;
+        let domain = name.defined_for();
+        let name = name.name();
+        let mut after = self.kinds.range::<ObjectId, _>(..);
+        objects
+            .iter()
+            .map(|object| {
+                let mut near = after.clone();
+                let kind = if let Some((_, kind)) =
+                    near.by_ref().take(AHEAD).find(|(id, _)| *id == *object)
+                {
+                    after = near;
+                    Some(kind)
+                } else {
+                    after = self.kinds.range::<ObjectId, _>(*object..);
+                    after
+                        .clone()
+                        .next()
+                        .filter(|(id, _)| *id == *object)
+                        .map(|(_, kind)| kind)
+                };
+                let kind = kind.map(String::as_str);
+                check(domain, name, object, kind, self.hierarchy.as_ref())
+            })
+            .collect()
+    }
 }
 
 /// What a value `name` defined for `domain` is refused with.

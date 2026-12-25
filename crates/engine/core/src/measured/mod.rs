@@ -892,10 +892,7 @@ impl Measures {
         if !parsed.narrow() {
             return self.read_defined(name, &parsed, objects);
         }
-        let defined: Vec<Result<(), PropertyResolutionError>> = objects
-            .iter()
-            .map(|object| self.defined(&parsed, object))
-            .collect();
+        let defined = self.each_defined(&parsed, objects);
         let held: Vec<&ObjectId> = objects
             .iter()
             .zip(&defined)

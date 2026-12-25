@@ -454,9 +454,9 @@ dependencies = [
 
 [[package]]
 name = "axiolid-overlay"
-version = "0.4.11"
+version = "0.4.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "64364766891b2415c512684aaf41e29e3f87795f77a13217d1c9208f1343b448"
+checksum = "5ce902af0d0aabbf6aae7461b24d0f88ee333a3f705eb10f46047b3f7216ccc2"
 dependencies = [
  "axiolid-contracts",
  "axiolid-core",

@@ -2556,7 +2556,6 @@ mod tests {
     #[test]
     fn a_box_over_a_tilted_sliver_is_one_the_overlay_takes() {
         let tolerance = crate::plan_area::tolerance().unwrap();
-        let mut widened = false;
         for tilt in [0.0_f64, 1.0e-4, 1.0e-3, 0.04, 0.3, 1.2] {
             for origin in [(1.165, 3.88), (-27.0, 6.1), (240.0, -180.0)] {
                 let (along, across) = (
@@ -2572,7 +2571,6 @@ mod tests {
                     ],
                 };
                 let boxed = sliver_box(&sliver, tolerance).unwrap();
-                widened |= union(&[box_over(&sliver, SLIVER_MARGIN_METRES)], tolerance).is_err();
                 assert!(
                     union(std::slice::from_ref(&boxed), tolerance).is_ok(),
                     "{tilt} {origin:?}"
@@ -2589,7 +2587,6 @@ mod tests {
                 }
             }
         }
-        assert!(widened, "no box needed widening");
     }
 
     /// A parallelogram `width` wide and 7.8 mm long some metres from the

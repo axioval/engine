@@ -58,18 +58,24 @@ fn text(value: &str) -> Value {
     json!({ "default": value, "translations": {} })
 }
 
+fn property(id: &str, kind: &str, name: &str) -> Value {
+    json!({
+        "id": format!("axioval:test.{id}"),
+        "name": text(id),
+        "valueKind": kind,
+        "externalNames": [{ "typeSystem": IFC4_TYPE_SYSTEM, "name": name }],
+    })
+}
+
 fn definitions() -> DefinitionPackage {
     serde_json::from_value(json!({
         "schemaVersion": "0.1.0",
         "package": { "id": "axioval:test.definitions", "name": text("test"), "version": "0.1.0", "authors": [] },
         "objectTypes": {},
         "properties": {
-            "axioval:test.transparency": {
-                "id": "axioval:test.transparency",
-                "name": text("transparency"),
-                "valueKind": "number",
-                "externalNames": [{ "typeSystem": IFC4_TYPE_SYSTEM, "name": "Transparency" }],
-            },
+            "axioval:test.transparency": property("transparency", "number", "Transparency"),
+            "axioval:test.colour": property("colour", "string", "Colour"),
+            "axioval:test.green": property("green", "number", "Green"),
         },
         "definitions": {
             "axioval:test.conformance": {
@@ -87,7 +93,22 @@ fn definitions() -> DefinitionPackage {
 }
 
 /// Flags every object the blocker selector keeps.
-fn ruleset() -> RuleSetPackage {
+fn blockers() -> RuleSetPackage {
+    ruleset(
+        &json!({ "kind": "not", "operand": {
+            "kind": "property",
+            "propertySet": PRESENTATION_SET,
+            "property": "axioval:test.transparency",
+            "operator": "greaterThanOrEquals",
+            "value": { "type": "number", "value": 0.5 },
+            "quantifier": "all",
+        }}),
+        &json!({ "kind": "not", "operand": { "kind": "all" } }),
+    )
+}
+
+/// Requires `requirement` of every object `applicability` selects.
+fn ruleset(applicability: &Value, requirement: &Value) -> RuleSetPackage {
     serde_json::from_value(json!({
         "schemaVersion": "0.1.0",
         "package": { "id": "axioval:test.ruleset", "name": text("test"), "version": "0.1.0", "authors": [] },
@@ -101,18 +122,9 @@ fn ruleset() -> RuleSetPackage {
                 "name": text("blockers"),
                 "severity": "error",
                 "parameters": {
-                    "requirement": { "type": "selector", "value": {
-                        "kind": "not", "operand": { "kind": "all" },
-                    }},
+                    "requirement": { "type": "selector", "value": requirement },
                 },
-                "applicability": { "kind": "not", "operand": {
-                    "kind": "property",
-                    "propertySet": PRESENTATION_SET,
-                    "property": "axioval:test.transparency",
-                    "operator": "greaterThanOrEquals",
-                    "value": { "type": "number", "value": 0.5 },
-                    "quantifier": "all",
-                }},
+                "applicability": applicability,
             }],
             "folders": [],
         },
@@ -120,16 +132,16 @@ fn ruleset() -> RuleSetPackage {
     .unwrap()
 }
 
-fn report(data: &str) -> Report {
+fn report(data: &str, ruleset: &RuleSetPackage) -> Report {
     let registry = register_builtins(CapabilityRegistry::new()).unwrap();
-    let plan = compile(&registry, &[definitions()], &ruleset()).unwrap();
+    let plan = compile(&registry, &[definitions()], ruleset).unwrap();
     let session = import_ifc_session("model.ifc", model(data).as_bytes()).unwrap();
     Runtime::new(registry).run_session(&session, plan).unwrap()
 }
 
 #[test]
 fn only_objects_transparent_on_every_surface_stop_blocking() {
-    let report = report(STYLED);
+    let report = report(STYLED, &blockers());
     assert!(
         report.not_evaluated().is_empty(),
         "{:?}",
@@ -143,4 +155,47 @@ fn only_objects_transparent_on_every_surface_stop_blocking() {
     blockers.sort_unstable();
     blockers.dedup();
     assert_eq!(blockers, ["#2", "#3", "#4"]);
+}
+
+/// engine#600: a rule holds objects to the colour agreed for them, exactly
+/// or within a tolerance; one drawn in another colour and one without a
+/// colour both fail it.
+#[test]
+fn objects_are_held_to_their_agreed_colour() {
+    let data = STYLED.replace(
+        "#42=IFCSURFACESTYLESHADING(#40",
+        "#44=IFCCOLOURRGB('Concrete',0.12157,0.47059,0.70588);\n#42=IFCSURFACESTYLESHADING(#44",
+    );
+    let flagged = |property: &str, operator: &str, value: Value| {
+        let requirement = json!({
+            "kind": "property",
+            "propertySet": PRESENTATION_SET,
+            "property": property,
+            "operator": operator,
+            "value": value,
+            "quantifier": "all",
+        });
+        let report = report(&data, &ruleset(&json!({ "kind": "all" }), &requirement));
+        assert!(
+            report.not_evaluated().is_empty(),
+            "{:?}",
+            report.not_evaluated()
+        );
+        let mut flagged: Vec<String> = report
+            .findings()
+            .iter()
+            .map(|finding| finding.object_id().unwrap().local_id.clone())
+            .filter(|id| ["#1", "#2", "#4"].contains(&id.as_str()))
+            .collect();
+        flagged.sort_unstable();
+        flagged.dedup();
+        flagged
+    };
+    let blue = json!({ "type": "string", "value": "#1F78B4" });
+    assert_eq!(flagged("axioval:test.colour", "equals", blue), ["#1", "#4"]);
+    let about = json!({ "type": "number", "value": 0.48 });
+    assert_eq!(
+        flagged("axioval:test.green", "lessThanOrEquals", about),
+        ["#1", "#4"]
+    );
 }

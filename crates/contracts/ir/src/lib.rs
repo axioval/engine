@@ -564,6 +564,12 @@ pub const TYPE_ATTRIBUTE_SET: &str = "axioval:type-attributes";
 ///   (opaque) to `1.0` (fully transparent): every distinct value, ascending.
 ///   A comparison states whether `any` or `all` surfaces must satisfy it. An
 ///   object with no styled surface has none (an exact absence).
+/// - [`PRESENTATION_COLOUR`] lists the colours of the same surfaces, as a
+///   [`PropertyValue::List`] of strings `#RRGGBB` (sRGB, upper case): every
+///   distinct colour, sorted. [`PRESENTATION_RED`], [`PRESENTATION_GREEN`]
+///   and [`PRESENTATION_BLUE`] list the components of those colours in the
+///   same order, as stated, from `0.0` to `1.0`, so a comparison may allow a
+///   tolerance.
 pub const PRESENTATION_SET: &str = "axioval:presentation";
 
 /// The layer list property in [`PRESENTATION_SET`].
@@ -571,6 +577,18 @@ pub const PRESENTATION_LAYER: &str = "Layer";
 
 /// The surface transparency list property in [`PRESENTATION_SET`].
 pub const PRESENTATION_TRANSPARENCY: &str = "Transparency";
+
+/// The surface colour list property in [`PRESENTATION_SET`].
+pub const PRESENTATION_COLOUR: &str = "Colour";
+
+/// The red components of the surface colours in [`PRESENTATION_SET`].
+pub const PRESENTATION_RED: &str = "Red";
+
+/// The green components of the surface colours in [`PRESENTATION_SET`].
+pub const PRESENTATION_GREEN: &str = "Green";
+
+/// The blue components of the surface colours in [`PRESENTATION_SET`].
+pub const PRESENTATION_BLUE: &str = "Blue";
 
 /// Property set that names the material an object is made of.
 ///

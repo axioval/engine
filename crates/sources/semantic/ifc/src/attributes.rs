@@ -24,7 +24,8 @@ use std::sync::OnceLock;
 
 use axioval_engine::PropertyResolutionError;
 use axioval_ir::{
-    ATTRIBUTE_SET, BODY_SET, MATERIAL_SET, ObjectId, PRESENTATION_LAYER, PRESENTATION_SET,
+    ATTRIBUTE_SET, BODY_SET, MATERIAL_SET, ObjectId, PRESENTATION_BLUE, PRESENTATION_COLOUR,
+    PRESENTATION_GREEN, PRESENTATION_LAYER, PRESENTATION_RED, PRESENTATION_SET,
     PRESENTATION_TRANSPARENCY, PropertyValue, SourceId, TYPE_ATTRIBUTE_SET,
 };
 use ifc_model::{EntityId, Model, Value};
@@ -93,6 +94,12 @@ impl Attributes {
         if set == PRESENTATION_SET {
             if name.eq_ignore_ascii_case(PRESENTATION_TRANSPARENCY) {
                 return self.transparency(model, object);
+            }
+            let component = [PRESENTATION_RED, PRESENTATION_GREEN, PRESENTATION_BLUE]
+                .iter()
+                .position(|component| name.eq_ignore_ascii_case(component));
+            if component.is_some() || name.eq_ignore_ascii_case(PRESENTATION_COLOUR) {
+                return self.colour(model, object, component);
             }
             return self.layer(model, object, name);
         }
@@ -174,16 +181,17 @@ impl Attributes {
 }
 
 impl Attributes {
-    /// Every distinct surface transparency of `object`'s body, ascending.
+    /// The surfaces drawing `object`'s body, and where they come from as
+    /// `what`'s evidence; none for an object with no styled surface.
     ///
     /// Items styled themselves state their own; items without a surface
-    /// style are drawn with the styles of the object's material. An object
-    /// with no styled surface is exactly absent.
-    fn transparency(
+    /// style are drawn with the styles of the object's material.
+    fn surfaces(
         &self,
         model: &Model,
         object: EntityId,
-    ) -> Result<Option<AttributeValue>, PropertyResolutionError> {
+        what: &str,
+    ) -> Result<(Vec<styles::Surface>, String), PropertyResolutionError> {
         let schema = self.release.schema;
         let index = self
             .styles
@@ -199,17 +207,6 @@ impl Attributes {
         } else {
             Vec::new()
         };
-        if surfaces.items.is_empty() && material.is_empty() {
-            return Ok(None);
-        }
-        let mut values: Vec<f64> = surfaces
-            .items
-            .iter()
-            .chain(&material)
-            .map(|surface| surface.transparency)
-            .collect();
-        values.sort_by(f64::total_cmp);
-        values.dedup();
         let ids = |surfaces: &[styles::Surface]| {
             let mut ids: Vec<EntityId> = surfaces.iter().map(|surface| surface.style).collect();
             ids.sort_unstable();
@@ -219,18 +216,78 @@ impl Attributes {
                 .collect::<Vec<_>>()
                 .join(",")
         };
-        let mut detail = format!("transparency:{object}");
+        let mut detail = format!("{what}:{object}");
         if !surfaces.items.is_empty() {
             detail = format!("{detail}:{}", ids(&surfaces.items));
         }
         if !material.is_empty() {
             detail = format!("{detail}:material:{}", ids(&material));
         }
+        let mut found = surfaces.items;
+        found.extend(material);
+        Ok((found, detail))
+    }
+
+    /// Every distinct surface transparency of `object`'s body, ascending.
+    /// An object with no styled surface is exactly absent.
+    fn transparency(
+        &self,
+        model: &Model,
+        object: EntityId,
+    ) -> Result<Option<AttributeValue>, PropertyResolutionError> {
+        let (surfaces, detail) = self.surfaces(model, object, "transparency")?;
+        if surfaces.is_empty() {
+            return Ok(None);
+        }
+        let mut values: Vec<f64> = surfaces
+            .iter()
+            .map(|surface| surface.transparency)
+            .collect();
+        values.sort_by(f64::total_cmp);
+        values.dedup();
         Ok(Some(AttributeValue {
             value: PropertyValue::List(values.into_iter().map(PropertyValue::Decimal).collect()),
             detail,
         }))
     }
+
+    /// Every distinct surface colour of `object`'s body, as `#RRGGBB` in
+    /// order, or one `component` of each in that order.
+    fn colour(
+        &self,
+        model: &Model,
+        object: EntityId,
+        component: Option<usize>,
+    ) -> Result<Option<AttributeValue>, PropertyResolutionError> {
+        let (surfaces, detail) = self.surfaces(model, object, "colour")?;
+        if surfaces.is_empty() {
+            return Ok(None);
+        }
+        let mut colours = BTreeMap::new();
+        for surface in surfaces {
+            let colour = surface
+                .colour
+                .map_err(PropertyResolutionError::Incomplete)?;
+            colours.entry(hex(colour)).or_insert(colour);
+        }
+        let values = colours
+            .into_iter()
+            .map(|(written, colour)| match component {
+                Some(component) => PropertyValue::Decimal(colour[component]),
+                None => PropertyValue::String(written),
+            });
+        Ok(Some(AttributeValue {
+            value: PropertyValue::List(values.collect()),
+            detail,
+        }))
+    }
+}
+
+/// A colour as `#RRGGBB`, each component from 0 to 1 rounded to a byte.
+fn hex(colour: [f64; 3]) -> String {
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let [red, green, blue] = colour.map(|component| (component * 255.0).round() as u8);
+    format!("#{red:02X}{green:02X}{blue:02X}")
 }
 
 /// One attribute of one entity, by schema name (ASCII case-insensitive).

@@ -447,7 +447,7 @@ applicable to that source. The locator names the object and each assignment, in 
 
 ### Surface transparency
 
-`axioval:presentation.Transparency` is read from the presentation styles of the object's body through `ifc-style` (0.3.0). Only body representations count (`Body`, `Body-FallBack`, or no identifier), and within them each representation item:
+`axioval:presentation.Transparency`, and `Colour`, `Red`, `Green` and `Blue` from the same surfaces' `SurfaceColour`, is read from the presentation styles of the object's body through `ifc-style` (0.3.0). Only body representations count (`Body`, `Body-FallBack`, or no identifier), and within them each representation item:
 
 - takes the styles of its own `IfcStyledItem`, or, without one, those of the `IfcPresentationLayerWithStyle`s it is on. This is the cascade of `ifc-style`'s `resolve_item_style`, applied over an index built once per model, and a test pins the two to agree;
 - takes, when an `IfcMappedItem` has no surface style of its own, the styles of the items of the representation it maps in, which is how a type's shared geometry reaches its occurrences;

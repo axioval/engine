@@ -325,7 +325,7 @@
   "structure": "Struktur des Modells",
   "styles-with-not-an-ifcstyleditem": "{representation} gestaltet {material} mit {item}, das kein IfcStyledItem ist",
   "supplied-project-frame-is-not-an-invertible-rigid": "das angegebene Projektkoordinatensystem ist keine umkehrbare starre Transformation (Determinante null oder nicht endlich)",
-  "surface-style-has-no-ifcsurfacestyleshading-and-states-no": "Oberflächenstil {style} hat kein IfcSurfaceStyleShading und gibt keine Transparenz an",
+  "surface-style-has-no-ifcsurfacestyleshading-and-states-no-2": "Oberflächenstil {style} hat kein IfcSurfaceStyleShading und gibt weder Transparenz noch Farbe an",
   "syntax-error-at-byte": "Syntaxfehler bei Byte {offset}: {detail}",
   "tapers-between-two-profile-sets-one-material-cannot": "{object} verjüngt sich zwischen zwei Profilsätzen ({usage}); ein einzelnes Material lässt sich nicht nennen",
   "the-body-cannot-be-described": "der Körper lässt sich nicht beschreiben: {angle}",

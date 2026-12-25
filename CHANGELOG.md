@@ -48,6 +48,9 @@ All notable changes are documented here. This project follows Semantic Versionin
   definitions, the length, area and volume units, the authors, the
   organisations and the size of the file a source came from, so a rule can ask
   for `ReferenceView_V1.2` or metres (#599).
+- `axioval:presentation` answers `Colour`, the surface colours of an object as
+  `#RRGGBB`, and their components `Red`, `Green` and `Blue`, with the precedence
+  `Transparency` follows (#600).
 
 ### Fixed
 

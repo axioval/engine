@@ -325,7 +325,7 @@
   "structure": "Structure",
   "styles-with-not-an-ifcstyleditem": "{representation} styles {material} with {item}, not an IfcStyledItem",
   "supplied-project-frame-is-not-an-invertible-rigid": "supplied project frame is not an invertible rigid transform (zero or non-finite determinant)",
-  "surface-style-has-no-ifcsurfacestyleshading-and-states-no": "surface style {style} has no IfcSurfaceStyleShading and states no transparency",
+  "surface-style-has-no-ifcsurfacestyleshading-and-states-no-2": "surface style {style} has no IfcSurfaceStyleShading and states no transparency or colour",
   "syntax-error-at-byte": "syntax error at byte {offset}: {detail}",
   "tapers-between-two-profile-sets-one-material-cannot": "{object} tapers between two profile sets ({usage}); one material cannot be named",
   "the-body-cannot-be-described": "the body cannot be described: {angle}",

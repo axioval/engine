@@ -7,7 +7,10 @@ use axioval_engine::{
     PropertyRequest, PropertyResolution, PropertyResolutionError, PropertyResolutionServiceHandle,
 };
 use axioval_ifc::import_ifc_session;
-use axioval_ir::{ObjectId, PRESENTATION_SET, PRESENTATION_TRANSPARENCY, PropertyValue, SourceId};
+use axioval_ir::{
+    ObjectId, PRESENTATION_BLUE, PRESENTATION_COLOUR, PRESENTATION_GREEN, PRESENTATION_RED,
+    PRESENTATION_SET, PRESENTATION_TRANSPARENCY, PropertyValue, SourceId,
+};
 use ifc_model::{Codec, EntityId};
 use ifc_step::StepCodec;
 use ifc_style::StyleView;
@@ -123,14 +126,18 @@ fn resolve_in(
     data: &str,
     local: &str,
 ) -> Result<PropertyResolution, PropertyResolutionError> {
+    resolve_named(schema, data, local, PRESENTATION_TRANSPARENCY)
+}
+
+fn resolve_named(
+    schema: &str,
+    data: &str,
+    local: &str,
+    name: &str,
+) -> Result<PropertyResolution, PropertyResolutionError> {
     let session = import_ifc_session("model.ifc", step(schema, data).as_bytes()).unwrap();
     let object = ObjectId::new(SourceId::new("ifc-step", "model.ifc").unwrap(), local).unwrap();
-    let request = PropertyRequest::try_new(
-        object,
-        Some(PRESENTATION_SET.into()),
-        PRESENTATION_TRANSPARENCY,
-    )
-    .unwrap();
+    let request = PropertyRequest::try_new(object, Some(PRESENTATION_SET.into()), name).unwrap();
     session
         .service::<PropertyResolutionServiceHandle>()
         .unwrap()
@@ -332,4 +339,69 @@ fn ifc2x3_styles_resolve_through_their_assignment_wrapper() {
         values_of(resolve_in("IFC2X3", &unmaterialed, "#3").unwrap()),
         None
     );
+}
+
+/// The colours of the same surfaces (#600): each distinct one once, by the
+/// precedence transparency follows, and their components in that order.
+#[test]
+fn surface_colours_are_listed_with_their_components() {
+    let data = DATA
+        .replace(
+            "#41=IFCSURFACESTYLESHADING(#40",
+            "#47=IFCCOLOURRGB($,0.12157,0.47059,0.70588);\n#41=IFCSURFACESTYLESHADING(#47",
+        )
+        .replace(
+            "#43=IFCSURFACESTYLESHADING(#40",
+            "#48=IFCCOLOURRGB('Red',1.,0.,0.);\n#43=IFCSURFACESTYLESHADING(#48",
+        )
+        .replace(
+            "#45=IFCSURFACESTYLESHADING(#40",
+            "#49=IFCCOLOURRGB($,0.,1.,0.);\n#45=IFCSURFACESTYLESHADING(#49",
+        );
+    let list = |local: &str, name: &str| match resolve_named("IFC4", &data, local, name).unwrap() {
+        PropertyResolution::Present(resolved) => match resolved.property().value.clone() {
+            PropertyValue::List(values) => Some(values),
+            other => panic!("not a list: {other:?}"),
+        },
+        PropertyResolution::Absent(_) => None,
+    };
+    let text = |colours: &[&str]| {
+        Some(
+            colours
+                .iter()
+                .map(|colour| PropertyValue::String((*colour).to_owned()))
+                .collect(),
+        )
+    };
+    for (local, colours) in [
+        ("#1", &["#1F78B4"][..]),
+        ("#2", &["#808080"]),
+        // Two items of different colours, and a mapped one.
+        ("#3", &["#1F78B4", "#FF0000"]),
+        ("#4", &["#FF0000"]),
+        // The material's, the item's over it, and the layer's.
+        ("#5", &["#00FF00"]),
+        ("#6", &["#808080"]),
+        ("#11000", &["#1F78B4"]),
+    ] {
+        assert_eq!(list(local, PRESENTATION_COLOUR), text(colours), "{local}");
+    }
+    assert_eq!(list("#8", PRESENTATION_COLOUR), None);
+    let decimals =
+        |values: &[f64]| Some(values.iter().copied().map(PropertyValue::Decimal).collect());
+    assert_eq!(list("#3", PRESENTATION_RED), decimals(&[0.12157, 1.0]));
+    assert_eq!(list("#3", PRESENTATION_GREEN), decimals(&[0.47059, 0.0]));
+    assert_eq!(list("#3", PRESENTATION_BLUE), decimals(&[0.70588, 0.0]));
+    // IFC2X3 states a surface's colour alike.
+    for local in ["#1", "#2", "#3"] {
+        let PropertyResolution::Present(found) =
+            resolve_named("IFC2X3", IFC2X3, local, PRESENTATION_COLOUR).unwrap()
+        else {
+            panic!("no colour for {local}");
+        };
+        assert_eq!(
+            found.property().value,
+            PropertyValue::List(vec![PropertyValue::String("#808080".to_owned())])
+        );
+    }
 }

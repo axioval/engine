@@ -299,6 +299,8 @@ A selection that must leave out see-through objects, such as the objects that ma
 
 Combine it with the element types that can block in an `allOf`.
 
+`axioval:presentation.Colour` lists the colours of the same surfaces as `#RRGGBB` text, so a rule can hold a discipline to its colour (declare the property in the definition package with the external name `Colour`): `equals` `#1F78B4` with the quantifier `all`. Where a tolerance is allowed, `Red`, `Green` and `Blue` list the components from `0.0` to `1.0`.
+
 As a visibility rule's `blockers`, glazing (`[0.7]`) drops out; a window whose frame is tinted `0.2` (`[0.2, 0.7]`) and an opaque wall (`[0.0]`) still block. An object without any styled surface has no value, so `all` does not hold and the `not` keeps it: an unstyled object blocks. The positive form, `lessThan 0.5` with `quantifier: any`, selects the same styled objects but would drop every unstyled one.
 
 The selector fails closed:

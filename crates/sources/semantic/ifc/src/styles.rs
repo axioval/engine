@@ -1,4 +1,4 @@
-//! Surface transparency of an object's body, read from its presentation styles.
+//! Surface transparency and colour of an object's body, read from its presentation styles.
 //!
 //! IFC styles geometry, not products: an `IfcStyledItem` binds presentation
 //! styles to one representation item, and an `IfcPresentationLayerWithStyle`
@@ -48,6 +48,9 @@ pub(crate) struct StyleIndex {
 /// One stated surface transparency and the surface style that states it.
 pub(crate) struct Surface {
     pub(crate) transparency: f64,
+    /// Its `SurfaceColour`, red, green and blue from 0 to 1, or why it
+    /// cannot be read.
+    pub(crate) colour: Result<[f64; 3], String>,
     pub(crate) style: EntityId,
 }
 
@@ -261,7 +264,7 @@ fn surfaces(
         });
         let Some(shading) = shading else {
             return Err(PropertyResolutionError::Incomplete(message!(
-                "surface style {style} has no IfcSurfaceStyleShading and states no transparency",
+                "surface style {style} has no IfcSurfaceStyleShading and states no transparency or colour",
                 style
             )));
         };
@@ -271,8 +274,15 @@ fn surfaces(
             .map_err(refuse)?
             // Unset means opaque: the schema states 0.0 as the default.
             .unwrap_or(0.0);
+        let colour = view
+            .surface_style_shading(shading)
+            .and_then(|shading| shading.surface_colour())
+            .and_then(|colour| view.colour_rgb(colour))
+            .and_then(|colour| Ok([colour.red()?, colour.green()?, colour.blue()?]))
+            .map_err(|error| error.worded());
         out.push(Surface {
             transparency,
+            colour,
             style,
         });
     }

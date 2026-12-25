@@ -384,6 +384,168 @@ fn envelope(mut parts: Vec<Span>) -> Vec<Span> {
     found
 }
 
+/// How high a barrier stands in a part of the segment, counting upwards
+/// from the walking level across no opening wider than allowed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Closed {
+    /// To its top.
+    Whole,
+    /// To this height, a wider opening above it.
+    To(f64),
+}
+
+/// The heights a triangle spans within `reach` everywhere from `from` to
+/// `to`; `None` where it is not all along.
+struct Band {
+    from: f64,
+    to: f64,
+    body: usize,
+    low: f64,
+    high: f64,
+}
+
+/// For each of `bodies`, the parts of a segment `length` long at which it
+/// stands within `reach`, with how far it is closed from the walking level
+/// up: across openings no wider than `opening`, the bodies closing them
+/// together. A part a body is left out of is one it only stands above.
+pub(super) fn closed(
+    bodies: &[&[[Local3; 3]]],
+    length: f64,
+    (reach, opening): (f64, f64),
+    spacing: f64,
+) -> Vec<Vec<(f64, f64, Closed)>> {
+    let widened = reach + ROUNDING;
+    // Two halves of one upright face overlap within the reach in a part no
+    // longer than it, so its diagonal leaves no opening.
+    let step = spacing.min(reach.max(SLOPE));
+    let mut bands: Vec<Band> = Vec::new();
+    for (body, faces) in bodies.iter().enumerate() {
+        for face in *faces {
+            let Some((from, to)) = within(face, widened) else {
+                continue;
+            };
+            let (from, to) = (from.max(0.0), to.min(length));
+            let top = face[0][2].max(face[1][2]).max(face[2][2]);
+            if to - from <= ROUNDING || top <= 0.0 {
+                continue;
+            }
+            let flipped = face.map(|[x, y, z]| [x, y, -z]);
+            let range = |x: f64| {
+                let high = highest(face, x, widened);
+                let low = highest(&flipped, x, widened);
+                (low.map_or(top, |z| -z), high.unwrap_or(-top))
+            };
+            let level = (face[1][2] - face[0][2]).abs() <= ROUNDING
+                && (face[2][2] - face[0][2]).abs() <= ROUNDING;
+            let count = if level {
+                1.0
+            } else {
+                ((to - from) / step).ceil().max(1.0)
+            };
+            let mut start = (from, range(from));
+            let mut index = 1.0;
+            while index <= count {
+                let x = from + (to - from) * index / count;
+                let end = (x, range(x));
+                // Convex, so all along it spans at least what both ends do.
+                let (low, high) = (start.1.0.max(end.1.0), start.1.1.min(end.1.1));
+                if low <= high {
+                    match bands.last_mut() {
+                        Some(last)
+                            if last.body == body
+                                && start.0 > from
+                                && (last.low - low).abs() <= ROUNDING
+                                && (last.high - high).abs() <= ROUNDING =>
+                        {
+                            last.to = x;
+                        }
+                        _ => bands.push(Band {
+                            from: start.0,
+                            to: x,
+                            body,
+                            low,
+                            high,
+                        }),
+                    }
+                }
+                start = end;
+                index += 1.0;
+            }
+        }
+    }
+    bands.sort_by(|a, b| a.from.total_cmp(&b.from));
+    let mut cuts: Vec<f64> = bands.iter().flat_map(|band| [band.from, band.to]).collect();
+    cuts.sort_by(f64::total_cmp);
+    cuts.dedup_by(|b, a| *b - *a <= ROUNDING);
+    let mut found: Vec<Vec<(f64, f64, Closed)>> = vec![Vec::new(); bodies.len()];
+    let mut waiting = bands.into_iter().peekable();
+    let mut open: Vec<Band> = Vec::new();
+    for pair in cuts.windows(2) {
+        let (from, to) = (pair[0], pair[1]);
+        while let Some(band) = waiting.next_if(|band| band.from <= from + ROUNDING) {
+            let at = open.partition_point(|other| other.low <= band.low);
+            open.insert(at, band);
+        }
+        open.retain(|band| band.to >= to - ROUNDING);
+        let mut height = 0.0_f64;
+        // By their lower ends, so the first out of reach ends it.
+        let reached = open
+            .iter()
+            .take_while(|band| {
+                let near = band.low <= height + opening + ROUNDING;
+                if near {
+                    height = height.max(band.high);
+                }
+                near
+            })
+            .count();
+        for (body, parts) in found.iter_mut().enumerate() {
+            let top = |bands: &[Band]| {
+                bands
+                    .iter()
+                    .filter(|band| band.body == body)
+                    .map(|band| band.high)
+                    .reduce(f64::max)
+            };
+            let Some(closed) = top(&open[..reached]) else {
+                continue;
+            };
+            let how = if top(&open[reached..]).is_none_or(|above| above <= closed) {
+                Closed::Whole
+            } else {
+                Closed::To(closed)
+            };
+            match parts.last_mut() {
+                Some((_, end, last)) if from - *end <= ROUNDING && *last == how => *end = to,
+                _ => parts.push((from, to, how)),
+            }
+        }
+    }
+    found
+}
+
+/// `spans` as far as a body is `closed` there.
+pub(super) fn cut(spans: &[Span], closed: &[(f64, f64, Closed)]) -> Vec<Span> {
+    let mut found = Vec::new();
+    for span in spans {
+        for (from, to, how) in closed {
+            let (from, to) = (span.from.max(*from), span.to.min(*to));
+            if to - from > ROUNDING {
+                found.push(Span {
+                    from,
+                    to,
+                    gap: span.gap,
+                    top: match how {
+                        Closed::Whole => span.top,
+                        Closed::To(height) => span.top.min(*height),
+                    },
+                });
+            }
+        }
+    }
+    found
+}
+
 /// The places along `span` at which a landing's width is measured.
 fn places(span: &Span, spacing: f64) -> impl Iterator<Item = f64> {
     let count = ((span.to - span.from) / spacing).ceil().clamp(1.0, WIDTHS);

@@ -254,6 +254,15 @@
           "kind": "number",
           "required": true
         },
+        "maximum_barrier_opening_metres": {
+          "id": "maximum_barrier_opening_metres",
+          "name": {
+            "default": "maximum_barrier_opening_metres",
+            "translations": {}
+          },
+          "kind": "number",
+          "required": false
+        },
         "maximum_platform_gap_metres": {
           "id": "maximum_platform_gap_metres",
           "name": {

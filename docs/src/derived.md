@@ -1857,7 +1857,7 @@ and declare their parameters and typed fields:
 | `circulation_verdicts` (every parameter of `local-circulation` under its own name, `selection`), of each selected space | one item per answer the circulation search gives about the space or one of its components, placed on it (`at`); the search runs once over every selected space, and an answer about no one space comes with the first space's | `at`, `met` (undecided with why), `words`, `related`, `reason` |
 | `compositions` (every parameter of `group-composition` under its own name, `selection`), of the project | one item per part every maximum matching leaves short or with a surplus, group no row matches, row no group matches, object no group reaches, and group or object left open | `at`, `open`, `unmatched`, `absent`, `ungrouped`, `keys`, `name`, `subject`, `filled`, `places`, `missing`, `found`, `surplus`, `unfit`, `entries`, `verb`, `via`, `related`, `reason` |
 | `free_floor_fit` (`shape` and every parameter of `free-floor-circle` and `free-floor-rectangle` under its own name) | one item: whether the shape fits on the space's free floor, searched as the capabilities search it; a search refused for another reason than the selections refuses the list | `fits` (undecided where only what the selections cannot decide stands in its way), `related` (merged spaces and entrances), `unreached` (it fits where no path from an entrance reaches it) |
-| `guard_edges` (`barrier_gap`, `platform_gap`, `landing_gap`, `landing_width`, `climb_distance`, `climb_side`, `measure_from` or `from_curb`, `climb_height`, `barriers`, `landings`, `climbables`, `surfaces`) | the exposed edges of a walking surface, as the guard service samples them; with `surfaces`, measured together with the others in one request | `guarded_height`, `tallest_barrier`, `tallest`, `tallest_top`, `partial_height`, `barrier_share`, `landing_fall`, `nearest_gap`, `nearest_fall`, `nearest_width`, `nearest`, `climbable_height`, `climbable` |
+| `guard_edges` (`barrier_gap`, `platform_gap`, `landing_gap`, `landing_width`, `climb_distance`, `climb_side`, `measure_from` or `from_curb`, `climb_height`, `barrier_opening`, `barriers`, `landings`, `climbables`, `surfaces`) | the exposed edges of a walking surface, as the guard service samples them; with `surfaces`, measured together with the others in one request | `guarded_height`, `tallest_barrier`, `tallest`, `tallest_top`, `partial_height`, `barrier_share`, `landing_fall`, `nearest_gap`, `nearest_fall`, `nearest_width`, `nearest`, `climbable_height`, `climbable` |
 | `axes_within` (`of`, `reach`) | the objects of the kinds named within reach of the footprint in plan | `angle`, `centre_angle` |
 | `parking_bay` (every `parking-bay` parameter under its own name, `selection`) | what `parking-bay` judges of a bay, in its order | `counting`, `count`, `allowed`, `found_words`, `open_words`, `related`; `sized`, `size` (undecided for why it cannot be measured), `measured`, `low`, `high`, `suffix`, `doubtful`, `applies_why`, `later`; `judged`, `found`, `message` |
 | `parallel_pairs` (`members`, `member_path`, `angle_tolerance`, `reach`) | the parallel pairs of members the object reaches, as `wall-spacing` pairs them | `distance` |
@@ -1959,7 +1959,11 @@ height, and lists each stretch as an edge of its own. So "every edge is
 guarded" asks it of every stretch, and a stair arriving between two railings
 needs none where it arrives. A landing is as wide as its top runs on from the
 edge without a drop or rise of more than 0.25 m; across an opening no wider
-than `landing_gap` the surface itself is the landing.
+than `landing_gap` the surface itself is the landing. A barrier is as high as
+it is closed from the walking level up, across openings no wider than
+`barrier_opening` (1.5 m unless stated), bodies standing on one another
+together: neither the wall of the storey above nor a lintel guards an edge,
+and with `barrier_opening=0.12` a handrail on posts does not either.
 `horizontal-guard` finds an edge guarded exactly when `guarded_height`
 reaches the barrier height and no `climbable_height` is low enough to
 defeat it, or else, with barriers reaching at most half of it

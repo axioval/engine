@@ -22981,6 +22981,23 @@
           ]
         },
         {
+          "name": "maximum_barrier_opening_metres",
+          "kind": "number",
+          "required": false,
+          "perObject": false,
+          "expressionText": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Widest opening in metres below or within a barrier, upwards from the walking surface; what stands above a wider one is none. 1.5 without it."
+            },
+            {
+              "language": "de",
+              "text": "Größte Öffnung in Metern unter oder in einer Absturzsicherung, von der Lauffläche aufwärts; was über einer größeren steht, ist keine. Ohne Angabe 1,5."
+            }
+          ]
+        },
+        {
           "name": "barrier_selector",
           "kind": "selector",
           "required": false,
@@ -23035,6 +23052,15 @@
       "template": {
         "name": "horizontal-guard",
         "refusals": "selected",
+        "defaults": [
+          {
+            "parameter": "maximum_barrier_opening_metres",
+            "value": {
+              "type": "number",
+              "value": 1.5
+            }
+          }
+        ],
         "declaration": [
           {
             "kind": "finite",
@@ -23050,6 +23076,13 @@
               "minimum_climbable_side_length_metres"
             ],
             "at_least": 0.0,
+            "message": "horizontal-guard declaration is missing or not realisable"
+          },
+          {
+            "kind": "nonNegative",
+            "parameters": [
+              "maximum_barrier_opening_metres"
+            ],
             "message": "horizontal-guard declaration is missing or not realisable"
           },
           {
@@ -23107,7 +23140,7 @@
                 "decision": {
                   "kind": "items",
                   "applies": {},
-                  "list": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector",
+                  "list": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector",
                   "refused": "{why}",
                   "checks": [
                     {
@@ -23686,7 +23719,7 @@
                   "expression": {
                     "kind": "property",
                     "propertySet": "axioval:measured",
-                    "property": "guard_surfaces;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector"
+                    "property": "guard_surfaces;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector"
                   }
                 },
                 "refused": "{why}",
@@ -23706,7 +23739,7 @@
                   "function": "none",
                   "over": {
                     "kind": "measured",
-                    "name": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector"
+                    "name": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector"
                   },
                   "value": {
                     "kind": "not",
@@ -23760,7 +23793,7 @@
                           "block": {
                             "type": "source.measured",
                             "fields": {
-                              "name": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector"
+                              "name": "guard_edges;surfaces=@selection;barrier_gap=@maximum_barrier_gap_metres;platform_gap=@maximum_platform_gap_metres;landing_gap=@maximum_landing_gap_metres;landing_width=@minimum_landing_width_metres;climb_distance=@climbable_barrier_distance_metres;climb_side=@minimum_climbable_side_length_metres;from_curb=@measure_barrier_from_curb;climb_height=@maximum_climbable_height_metres;barrier_opening=@maximum_barrier_opening_metres;barriers=@barrier_selector;landings=@landing_selector;climbables=@climbable_selector"
                             }
                           }
                         },
@@ -79416,6 +79449,26 @@
             }
           ],
           "references": "length"
+        },
+        {
+          "key": "barrier_opening",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "1.5",
+          "help": [
+            {
+              "language": "en",
+              "text": "The widest opening below or within a barrier, upwards from the walking level: what stands above a wider one is none, so neither the wall of the storey above nor a lintel guards an edge. Barriers standing on one another count together."
+            },
+            {
+              "language": "de",
+              "text": "Die größte Öffnung unter oder in einer Absturzsicherung, von der Lauffläche aufwärts: was über einer größeren steht, ist keine, weder die Wand des Geschosses darüber noch ein Sturz. Übereinander stehende Absturzsicherungen zählen zusammen."
+            }
+          ],
+          "references": "length"
         }
       ],
       "services": [
@@ -109977,6 +110030,26 @@
             {
               "language": "de",
               "text": "Wie hoch ein Objekt neben einer Absturzsicherung sein darf, um noch beklettert zu werden: benennt das erste solche Objekt (`climbable`); ohne Angabe keines."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "barrier_opening",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "1.5",
+          "help": [
+            {
+              "language": "en",
+              "text": "The widest opening below or within a barrier, upwards from the walking level: what stands above a wider one is none, so neither the wall of the storey above nor a lintel guards an edge. Barriers standing on one another count together."
+            },
+            {
+              "language": "de",
+              "text": "Die größte Öffnung unter oder in einer Absturzsicherung, von der Lauffläche aufwärts: was über einer größeren steht, ist keine, weder die Wand des Geschosses darüber noch ein Sturz. Übereinander stehende Absturzsicherungen zählen zusammen."
             }
           ],
           "references": "length"

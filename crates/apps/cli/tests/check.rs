@@ -6893,6 +6893,9 @@ fn with_geometry_an_unguarded_landing_edge_is_found() {
         "measure_barrier_from_curb".into(),
         declare("measure_barrier_from_curb", "boolean"),
     );
+    let mut opening = declare("maximum_barrier_opening_metres", "number");
+    opening["required"] = json!(false);
+    parameters.insert("maximum_barrier_opening_metres".into(), opening);
     for role in ["barrier_selector", "landing_selector", "climbable_selector"] {
         let mut optional = declare(role, "selector");
         optional["required"] = json!(false);

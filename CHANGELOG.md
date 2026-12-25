@@ -56,6 +56,12 @@ All notable changes are documented here. This project follows Semantic Versionin
   landing. A hole in a barrier is reported as the stretch it leaves open
   (`missing_barrier` or what is wrong with the landing there) rather than as
   `hole_in_barrier`. Expect other findings than before (#604).
+- A barrier counts only as high as it is closed from the walking surface up:
+  the wall of the storey above, or a lintel over an opening down to the floor,
+  made an open edge pass. The new optional `maximum_barrier_opening_metres` of
+  `horizontal-guard` and `barrier_opening` of `guard_edges` state the widest
+  opening below or within a barrier, 1.5 m unless stated. A definition bound to
+  `horizontal-guard` must declare the parameter (#606).
 
 ## [0.11.0] - 2026-12-23
 

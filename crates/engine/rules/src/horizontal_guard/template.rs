@@ -23,12 +23,14 @@ use axioval_engine::{ParameterDescriptor, ParameterType};
 use axioval_ir::Severity;
 use axioval_ir::contract::{Expression, ScalarValue};
 
-use super::EPSILON_M;
+use super::{BARRIER_OPENING_M, EPSILON_M};
 use crate::guard_diagnosis::GuardDefect;
 
 /// The capability's id.
 pub(crate) const ID: &str = "axioval:capability.horizontal-guard";
 
+/// The widest opening below or within a barrier.
+const BARRIER_OPENING: &str = "maximum_barrier_opening_metres";
 /// Restricts which objects may count as barriers.
 const BARRIER_SELECTOR: &str = "barrier_selector";
 /// Restricts which objects may count as landings.
@@ -52,6 +54,7 @@ pub(crate) fn parameters() -> Vec<ParameterDescriptor> {
             ParameterType::Number,
         ),
         ParameterDescriptor::required("measure_barrier_from_curb", ParameterType::Boolean),
+        ParameterDescriptor::optional(BARRIER_OPENING, ParameterType::Number),
         ParameterDescriptor::optional(BARRIER_SELECTOR, ParameterType::Selector),
         ParameterDescriptor::optional(LANDING_SELECTOR, ParameterType::Selector),
         ParameterDescriptor::optional(CLIMBABLE_SELECTOR, ParameterType::Selector),
@@ -75,6 +78,7 @@ macro_rules! search {
              climb_side=@minimum_climbable_side_length_metres;\
              from_curb=@measure_barrier_from_curb;\
              climb_height=@maximum_climbable_height_metres;\
+             barrier_opening=@maximum_barrier_opening_metres;\
              barriers=@barrier_selector;landings=@landing_selector;\
              climbables=@climbable_selector"
         )
@@ -99,6 +103,10 @@ fn declaration() -> Vec<Check> {
             ],
             above: None,
             at_least: Some(0.0),
+            message: UNREALISABLE,
+        },
+        Check::NonNegative {
+            parameters: &[BARRIER_OPENING],
             message: UNREALISABLE,
         },
         Check::Holds {
@@ -384,7 +392,13 @@ pub(crate) fn template() -> Template {
         grades: false,
         name: "horizontal-guard",
         refusals: Refusals::Selected,
-        defaults: Vec::new(),
+        defaults: vec![axioval_engine::template::ParameterDefault {
+            parameter: BARRIER_OPENING,
+            value: ScalarValue::Number {
+                value: BARRIER_OPENING_M,
+            },
+            from: &[],
+        }],
         declaration: declaration(),
         services: Some(Services {
             needs: vec![Service::Guard],

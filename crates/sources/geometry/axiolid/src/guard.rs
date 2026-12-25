@@ -247,45 +247,71 @@ fn segment_pieces<'mesh>(
     };
     let spacing = asked.search.sample_spacing_metres();
     let mut pieces = Vec::new();
-    let mut push = |id, span: &Span, width| {
+    let mut push = |id: &'mesh ObjectId, span: &Span, width: Option<f64>| {
+        // Told already as near and no lower, within a lesser reach.
+        let (from, to) = (start + span.from, start + span.to);
+        if pieces.iter().any(|told: &Piece<'_>| {
+            told.id == id
+                && told.width.is_some() == width.is_some()
+                && told.from <= from
+                && told.to >= to
+                && told.top >= span.top
+        }) {
+            return;
+        }
         pieces.push(Piece {
             id,
-            from: start + span.from,
-            to: start + span.to,
+            from,
+            to,
             gap: span.gap,
             top: span.top,
             width,
         });
     };
-    for body in bodies {
-        let faces = local.faces(&body.triangles);
-        let barrier = asked.search.admits_barrier(body.id) && !asked.surfaces.contains(body.id);
-        let landing = asked.search.admits_landing(body.id);
-        let mut last: Vec<Span> = Vec::new();
-        for reach in asked.search.reaches() {
-            let spans = along::spans(&faces, local.length, reach);
-            for span in &spans {
-                // Already told, as near and no lower.
-                if last.iter().any(|nearer| {
-                    nearer.from <= span.from && nearer.to >= span.to && nearer.top >= span.top
-                }) {
-                    continue;
-                }
-                // Sign is the whole distinction: a body above the walking
-                // level is a barrier, one at or below it a landing. One a
-                // step up is a landing too, unless it may be a barrier: the
-                // next slab, two centimetres higher.
-                if span.top > ROUNDING && barrier {
-                    push(body.id, span, None);
-                } else if landing && span.top <= if barrier { ROUNDING } else { STEP } {
-                    push(
-                        body.id,
-                        span,
-                        Some(along::width(&faces, span, reach, spacing)),
-                    );
+    let faces: Vec<_> = bodies
+        .iter()
+        .map(|body| local.faces(&body.triangles))
+        .collect();
+    let barrier =
+        |body: &Body<'_>| asked.search.admits_barrier(body.id) && !asked.surfaces.contains(body.id);
+    for reach in asked.search.reaches() {
+        // How far each barrier is closed from the walking level up, all of
+        // them together: a railing stands on its parapet.
+        let closed = asked.search.barrier_opening_metres().map(|opening| {
+            let standing: Vec<&[_]> = bodies
+                .iter()
+                .zip(&faces)
+                .map(|(body, faces)| if barrier(body) { &faces[..] } else { &[] })
+                .collect();
+            along::closed(&standing, local.length, (reach, opening), spacing)
+        });
+        for (index, body) in bodies.iter().enumerate() {
+            let (faces, barrier) = (&faces[index], barrier(body));
+            let spans = along::spans(faces, local.length, reach);
+            // Sign is the whole distinction: a body above the walking level
+            // is a barrier, one at or below it a landing. One a step up is a
+            // landing too, unless it may be a barrier: the next slab, two
+            // centimetres higher.
+            if asked.search.admits_landing(body.id) {
+                for span in &spans {
+                    if span.top <= if barrier { ROUNDING } else { STEP } {
+                        push(
+                            body.id,
+                            span,
+                            Some(along::width(faces, span, reach, spacing)),
+                        );
+                    }
                 }
             }
-            last = spans;
+            if barrier {
+                let standing = match &closed {
+                    Some(closed) => along::cut(&spans, &closed[index]),
+                    None => spans,
+                };
+                for span in standing.iter().filter(|span| span.top > ROUNDING) {
+                    push(body.id, span, None);
+                }
+            }
         }
     }
     // Across an opening or a notch no wider than the reach, the surface

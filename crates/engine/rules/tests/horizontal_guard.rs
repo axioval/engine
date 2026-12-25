@@ -1365,6 +1365,7 @@ mod generated {
             (0u8..20, 0u8..20, 0u8..6, 0u8..20, 0u8..6),
             any::<bool>(),
             (any::<bool>(), any::<bool>(), any::<bool>()),
+            proptest::option::of(0u8..20),
         )
             .prop_map(
                 |(
@@ -1372,6 +1373,7 @@ mod generated {
                     (fall, width, distance, climb, side),
                     curb,
                     (barriers, landings, climbables),
+                    opening,
                 )| {
                     let number = |value: f64| ParameterValue::Number { value };
                     let mut parameters = vec![
@@ -1413,6 +1415,12 @@ mod generated {
                             ParameterValue::Boolean { value: curb },
                         ),
                     ];
+                    if let Some(opening) = opening {
+                        parameters.push((
+                            "maximum_barrier_opening_metres",
+                            number(f64::from(opening) / 10.0),
+                        ));
+                    }
                     if barriers {
                         parameters.push(("barrier_selector", entity("railing")));
                     }

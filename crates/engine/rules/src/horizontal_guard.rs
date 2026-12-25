@@ -129,15 +129,25 @@ pub(crate) fn admitted(edge: &GuardEdge, search: &GuardSearch) -> GuardEdge {
     )
 }
 
-/// The search for the barrier, platform and landing gaps and the climbing
-/// distance, or `None` when they define no usable search.
+/// The widest opening below or within a barrier where a rule states none, in
+/// metres: a handrail on posts is a barrier, a wall or lintel overhead not.
+pub(crate) const BARRIER_OPENING_M: f64 = 1.5;
+
+/// The search for the barrier, platform and landing gaps, the climbing
+/// distance and the widest opening in a barrier, or `None` when they define no usable search.
 ///
 /// The search must reach at least as far as any threshold compared
 /// against, or a candidate that would have passed is never measured and
 /// the edge is wrongly reported unguarded. It samples an edge at half the
 /// tightest gap that matters, so a candidate cannot slip between samples.
 pub(crate) fn guard_search(
-    [barrier_gap, platform_gap, landing_gap, climb_distance]: [f64; 4],
+    [
+        barrier_gap,
+        platform_gap,
+        landing_gap,
+        climb_distance,
+        barrier_opening,
+    ]: [f64; 5],
 ) -> Option<GuardSearch> {
     let radius = barrier_gap
         .max(platform_gap)
@@ -145,11 +155,15 @@ pub(crate) fn guard_search(
         .max(climb_distance);
     let spacing = (0.5 * barrier_gap.min(platform_gap)).max(0.1);
     let search = GuardSearch::try_new(radius, spacing).ok()?;
-    Some(search.with_reaches(vec![
-        platform_gap,
-        barrier_gap.max(platform_gap),
-        landing_gap,
-    ]))
+    Some(
+        search
+            .with_reaches(vec![
+                platform_gap,
+                barrier_gap.max(platform_gap),
+                landing_gap,
+            ])
+            .with_barrier_opening(barrier_opening),
+    )
 }
 
 /// The gap a barrier may leave along the edge and still cover it.

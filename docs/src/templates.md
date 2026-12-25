@@ -1657,7 +1657,8 @@ open (`space-boundary coverage service is not registered`).
 
 Every value names the search as the rule states it (`barrier_gap`,
 `platform_gap`, `landing_gap`, `landing_width`, `climb_distance`,
-`climb_side`, `from_curb`, `climb_height` and the role selectors, an
+`climb_side`, `from_curb`, `climb_height`, `barrier_opening` (1.5 m where
+unstated) and the role selectors, an
 unstated one dropped) and the rule's own selection, so the rule's
 surfaces are measured in one request for the run. `guard_surfaces` is
 read once per rule (`once`, `{why}` its refusal): unusable thresholds (`horizontal-guard thresholds do

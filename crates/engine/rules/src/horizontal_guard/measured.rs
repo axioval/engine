@@ -38,9 +38,9 @@ use axioval_ir::measured::{MeasuredArgument, MeasuredCall, MeasuredSelection};
 use axioval_ir::{ObjectId, QuantityDimension};
 
 use super::{
-    EPSILON_M, REQUIRED_COVERAGE, admitted, at_most, barrier_height, coverage_gap, guard_search,
-    may_climb, nearest_landing, reaching_barriers, tallest_reaching_barrier, unmeasured_reason,
-    wide_enough,
+    BARRIER_OPENING_M, EPSILON_M, REQUIRED_COVERAGE, admitted, at_most, barrier_height,
+    coverage_gap, guard_search, may_climb, nearest_landing, reaching_barriers,
+    tallest_reaching_barrier, unmeasured_reason, wide_enough,
 };
 use crate::measured_kinds::{interval, refused, resolution_error, selection};
 use crate::support::Unavailable;
@@ -95,12 +95,16 @@ fn measured(
     object: Option<&ObjectId>,
 ) -> Result<Arc<Measured>, Unavailable> {
     #[derive(Hash, PartialEq, Eq)]
-    struct Key(Named, [u64; 4], [Option<Named>; 3]);
+    struct Key(Named, [u64; 5], [Option<Named>; 3]);
     let gaps = [
         length(call, "barrier_gap"),
         length(call, "platform_gap"),
         length(call, "landing_gap"),
         length(call, "climb_distance"),
+        match call.argument("barrier_opening") {
+            Some(MeasuredArgument::Length(value) | MeasuredArgument::Number(value)) => *value,
+            _ => BARRIER_OPENING_M,
+        },
     ];
     let pick = |key: &str, leave_out: Option<&ObjectId>| {
         selection(context, call, key, leave_out).map_err(crate::selection::property_error)

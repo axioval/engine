@@ -169,7 +169,7 @@ const fn guard_kinds(key: &'static str, help: &'static [LocalizedText]) -> Measu
 
 /// The search the guard service measures exposed edges under, shared by
 /// `guard_edges` and `guard_surfaces`.
-pub(super) const GUARD: [MeasuredParameter; 13] = [
+pub(super) const GUARD: [MeasuredParameter; 14] = [
     guard_length(
         "barrier_gap",
         &en_de(
@@ -293,6 +293,21 @@ pub(super) const GUARD: [MeasuredParameter; 13] = [
              such object (`climbable`); none without it.",
             "Wie hoch ein Objekt neben einer Absturzsicherung sein darf, um noch beklettert \
              zu werden: benennt das erste solche Objekt (`climbable`); ohne Angabe keines.",
+        ),
+    },
+    MeasuredParameter {
+        key: "barrier_opening",
+        kind: MeasuredParameterKind::Length { minimum: 0.0 },
+        required: false,
+        default: Some("1.5"),
+        help: &en_de(
+            "The widest opening below or within a barrier, upwards from the walking level: \
+             what stands above a wider one is none, so neither the wall of the storey above \
+             nor a lintel guards an edge. Barriers standing on one another count together.",
+            "Die größte Öffnung unter oder in einer Absturzsicherung, von der Lauffläche \
+             aufwärts: was über einer größeren steht, ist keine, weder die Wand des \
+             Geschosses darüber noch ein Sturz. Übereinander stehende Absturzsicherungen \
+             zählen zusammen.",
         ),
     },
 ];

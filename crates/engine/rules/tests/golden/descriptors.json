@@ -3268,6 +3268,13 @@
       },
       {
         "expressionText": false,
+        "kind": "number",
+        "name": "maximum_barrier_opening_metres",
+        "perObject": false,
+        "required": false
+      },
+      {
+        "expressionText": false,
         "kind": "selector",
         "name": "barrier_selector",
         "perObject": false,

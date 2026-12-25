@@ -457,6 +457,7 @@ mod stretches {
         geometry: AxiolidGeometry,
         barriers: Vec<ObjectId>,
         landings: Vec<ObjectId>,
+        opening: f64,
     }
 
     impl Case {
@@ -465,6 +466,7 @@ mod stretches {
                 geometry: AxiolidGeometry::new().with_mesh(id("deck"), deck),
                 barriers: Vec::new(),
                 landings: Vec::new(),
+                opening: 1.5,
             }
         }
         fn deck() -> Self {
@@ -493,10 +495,15 @@ mod stretches {
                 .iter()
                 .fold(self, |case, rect| case.barrier(boxes(&[*rect], 3.0, 4.1)))
         }
+        fn opening(mut self, opening: f64) -> Self {
+            self.opening = opening;
+            self
+        }
         fn guarded(self) -> bool {
             let search = GuardSearch::try_new(0.5, 0.1)
                 .unwrap()
                 .with_reaches(vec![GAP])
+                .with_barrier_opening(self.opening)
                 .with_surfaces(vec![id("deck")])
                 .with_barrier_candidates(self.barriers)
                 .with_landing_candidates(self.landings);
@@ -698,5 +705,114 @@ mod stretches {
         // The slab a storey up is not.
         let above = boxes(&[[0.0, 0.0, 4.0, 4.0]], 5.8, 6.0);
         assert!(!Case::deck().landing(above).guarded());
+    }
+
+    /// What stands only overhead guards nothing (#606): the walls of the
+    /// storey above, or a lintel over an opening down to the floor.
+    #[test]
+    fn a_barrier_reaches_down_to_the_walking_level() {
+        let above = |z: f64| {
+            SIDES.iter().fold(Case::deck(), |case, side| {
+                case.barrier(boxes(&[*side], z, z + 2.8))
+            })
+        };
+        assert!(above(3.0).guarded());
+        assert!(!above(6.0).guarded());
+        let jambs = [[0.0, 3.95, 1.0, 4.0], [3.0, 3.95, 4.0, 4.0]];
+        let north = both(
+            &boxes(&jambs, 3.0, 5.8),
+            &boxes(&[[1.0, 3.95, 3.0, 4.0]], 5.1, 5.8),
+        );
+        assert!(
+            !Case::deck()
+                .railings(&[SOUTH, EAST, WEST])
+                .barrier(north)
+                .guarded()
+        );
+        // A window in the wall, from 1 m up.
+        let sill = both(
+            &boxes(&jambs, 3.0, 5.8),
+            &both(
+                &boxes(&[[1.0, 3.95, 3.0, 4.0]], 3.0, 4.0),
+                &boxes(&[[1.0, 3.95, 3.0, 4.0]], 5.1, 5.8),
+            ),
+        );
+        assert!(
+            Case::deck()
+                .railings(&[SOUTH, EAST, WEST])
+                .barrier(sill)
+                .opening(0.5)
+                .guarded()
+        );
+    }
+
+    /// A railing's openings are measured from the floor up, and what stands
+    /// on a parapet counts with it.
+    #[test]
+    fn a_barrier_is_closed_across_no_wider_opening_than_allowed() {
+        // Rails 0.1 m thick, from 0.1 m up, 0.4 m apart, to 1.1 m.
+        let rails = |side: [f64; 4]| {
+            [3.1, 3.6]
+                .into_iter()
+                .fold(boxes(&[side], 4.0, 4.1), |body, z| {
+                    both(&body, &boxes(&[side], z, z + 0.1))
+                })
+        };
+        let deck = |opening: f64| {
+            SIDES
+                .iter()
+                .fold(Case::deck(), |case, side| case.barrier(rails(*side)))
+                .opening(opening)
+        };
+        assert!(deck(0.41).guarded());
+        assert!(!deck(0.3).guarded());
+        let on = |parapet: bool| {
+            SIDES.iter().fold(Case::deck().opening(0.12), |case, side| {
+                let case = case.barrier(boxes(&[*side], 3.5, 4.1));
+                if parapet {
+                    case.barrier(boxes(&[*side], 3.0, 3.5))
+                } else {
+                    case
+                }
+            })
+        };
+        assert!(on(true).guarded());
+        assert!(!on(false).guarded());
+    }
+
+    /// Bars side by side close the openings between them within the gap; a
+    /// long wall's upright faces, split along their diagonals, have none.
+    #[test]
+    fn upright_faces_and_bars_leave_no_opening() {
+        let mut bars = Vec::new();
+        for step in 0..=33 {
+            let at = f64::from(step) * 0.12;
+            bars.push([at, 0.0, at + 0.02, 0.02]);
+            bars.push([at, 3.98, at + 0.02, 4.0]);
+            bars.push([0.0, at, 0.02, at + 0.02]);
+            bars.push([3.98, at, 4.0, at + 0.02]);
+        }
+        assert!(
+            Case::deck()
+                .barrier(boxes(&bars, 3.0, 4.1))
+                .opening(0.12)
+                .guarded()
+        );
+        let long = [
+            [-10.0, 0.0, 14.0, 0.2],
+            [-10.0, 3.8, 14.0, 4.0],
+            [0.0, -10.0, 0.2, 14.0],
+            [3.8, -10.0, 4.0, 14.0],
+        ];
+        assert!(
+            long.iter()
+                .fold(Case::deck(), |case, wall| case.barrier(boxes(
+                    &[*wall],
+                    3.0,
+                    5.8
+                )))
+                .opening(0.0)
+                .guarded()
+        );
     }
 }

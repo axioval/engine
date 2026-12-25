@@ -2281,6 +2281,11 @@ pub(crate) const CAPABILITY_TEXTS: &[CapabilityText] = &[
                 "Eine Absturzsicherung auf einer Aufkantung ab deren Oberkante statt ab der Lauffläche messen.",
             ),
             param!(
+                "maximum_barrier_opening_metres",
+                "Widest opening in metres below or within a barrier, upwards from the walking surface; what stands above a wider one is none. 1.5 without it.",
+                "Größte Öffnung in Metern unter oder in einer Absturzsicherung, von der Lauffläche aufwärts; was über einer größeren steht, ist keine. Ohne Angabe 1,5.",
+            ),
+            param!(
                 "barrier_selector",
                 "Objects that may act as barriers; any nearby body without it.",
                 "Objekte, die als Absturzsicherung wirken können; ohne Angabe jeder nahe Körper.",

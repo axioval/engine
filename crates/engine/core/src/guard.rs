@@ -52,6 +52,7 @@ pub struct GuardSearch {
     candidate_radius_metres: f64,
     sample_spacing_metres: f64,
     reaches: Vec<f64>,
+    barrier_opening_metres: Option<f64>,
     surfaces: Vec<ObjectId>,
     barriers: Option<Vec<ObjectId>>,
     landings: Option<Vec<ObjectId>>,
@@ -83,6 +84,7 @@ impl GuardSearch {
             candidate_radius_metres,
             sample_spacing_metres,
             reaches: Vec::new(),
+            barrier_opening_metres: None,
             surfaces: Vec::new(),
             barriers: None,
             landings: None,
@@ -101,6 +103,21 @@ impl GuardSearch {
         reaches.dedup();
         self.reaches = reaches;
         self
+    }
+    /// The widest opening, upwards from the walking level, that does not end
+    /// a barrier: what stands above a wider one, such as the wall of the
+    /// storey above or a lintel, is none. Barriers standing on one another
+    /// close openings together. Without it a barrier is as high as its top.
+    /// Anything but a finite length of at least zero is no opening stated.
+    #[must_use]
+    pub fn with_barrier_opening(mut self, opening_metres: f64) -> Self {
+        self.barrier_opening_metres =
+            Some(opening_metres).filter(|opening| opening.is_finite() && *opening >= 0.0);
+        self
+    }
+    /// The widest opening below or within a barrier, where one is stated.
+    pub fn barrier_opening_metres(&self) -> Option<f64> {
+        self.barrier_opening_metres
     }
     /// The gaps to report within, ascending, the search radius last.
     pub fn reaches(&self) -> impl Iterator<Item = f64> + '_ {

@@ -62,6 +62,7 @@ impl RuleCapability for HorizontalGuard {
                 ParameterType::Number,
             ),
             ParameterDescriptor::required("measure_barrier_from_curb", ParameterType::Boolean),
+            ParameterDescriptor::optional("maximum_barrier_opening_metres", ParameterType::Number),
             ParameterDescriptor::optional(BARRIER_SELECTOR, ParameterType::Selector),
             ParameterDescriptor::optional(LANDING_SELECTOR, ParameterType::Selector),
             ParameterDescriptor::optional(CLIMBABLE_SELECTOR, ParameterType::Selector),
@@ -106,6 +107,7 @@ impl RuleCapability for HorizontalGuard {
             policy.maximum_platform_gap_metres,
             policy.maximum_landing_gap_metres,
             policy.climbable_barrier_distance_metres,
+            policy.maximum_barrier_opening_metres,
         ]) else {
             evaluation.push_not_evaluated(
                 NotEvaluatedReason::InvalidDeclaration,
@@ -249,6 +251,7 @@ struct Policy {
     maximum_climbable_height_metres: f64,
     minimum_climbable_side_length_metres: f64,
     measure_barrier_from_curb: bool,
+    maximum_barrier_opening_metres: f64,
 }
 
 impl Policy {
@@ -272,6 +275,14 @@ impl Policy {
             maximum_climbable_height_metres: number("maximum_climbable_height_metres")?,
             minimum_climbable_side_length_metres: number("minimum_climbable_side_length_metres")?,
             measure_barrier_from_curb: boolean("measure_barrier_from_curb")?,
+            maximum_barrier_opening_metres: if rule
+                .parameters
+                .contains_key("maximum_barrier_opening_metres")
+            {
+                number("maximum_barrier_opening_metres")?
+            } else {
+                super::BARRIER_OPENING_M
+            },
         })
     }
 }
